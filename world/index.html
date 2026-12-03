@@ -28,9 +28,9 @@
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#castBar{top:64px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.4</small></h1></header>
+<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.5</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><div id="castBar" hidden><small id="castDestination"></small><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
-<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬 · 벤치 클릭 / F 앉기</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭 · 가까운 벤치 터치: 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
+<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬 · 벤치 클릭: 걸어가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭 · 벤치 터치: 걸어가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
 <script type="module">
 (async()=>{const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{
 const T=await import('three');
@@ -269,7 +269,7 @@ function updateMagic(dt){
  if(mode==='casting'){portalEffects.cast(elapsed);castProgress.value=elapsed;const label=castPhase(elapsed),time=elapsed.toFixed(1)+' / 5.0초';if(castPhaseEl.textContent!==label)castPhaseEl.textContent=label;if(castTime.textContent!==time)castTime.textContent=time;}
  else if(mode==='departed'){portalEffects.cast(5);castProgress.value=5;castPhaseEl.textContent='공간 이동 중';castTime.textContent='5.0 / 5.0초';cancelButton.hidden=true;
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.4');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.5');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);castProgress.value=elapsed*5;}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -278,7 +278,7 @@ function updateMagic(dt){
 window.addEventListener('pageshow',e=>{if(e.persisted&&castClock.mode==='departed'){castClock.finish();portalEffects.hide();closeCastUi();}});
 
 // Bench interaction is separate from movement physics. Only a validated front approach can enter a seat.
-let seat=null,benchTap=null;
+let seat=null,benchTap=null,pendingBench=null;
 const benchAction=document.getElementById('benchAction');
 function seatEase(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
 function benchFrontEligible(p,b){
@@ -294,6 +294,26 @@ function sitOn(b){
  cancelRoute();cancelMagic();keys.clear();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false;
  seat={bench:b,time:0,fromX:player.position.x,fromZ:player.position.z,fromHeading:heading};
  benchAction.textContent='일어나기';benchAction.hidden=false;return true;
+}
+// Same obstacle-aware route planner as right-click navigation, at walking speed.
+const BENCH_WALK_SPEED=1.68;
+function requestBench(b){
+ if(!b||!benches.includes(b)||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
+ if(seat&&seat.bench===b){standUp();return true;}
+ if(seat)standUp();
+ cancelRoute();
+ if(dist2(player.position,b.front)<=.045**2&&canSit(b))return sitOn(b);
+ if(blocked(b.front.x,b.front.z))return false;
+ const found=planRoute(player.position,b.front,obstacles);
+ // Never sit at a snapped destination or after a partial/failed route.
+ if(!found||dist2(found.end,b.front)>.001**2||!found.points.length)return false;
+ pendingBench=b;target=new T.Vector3(b.front.x,0,b.front.z);route=found.points;marker.position.set(target.x,.036,target.z);
+ refreshBenchAction();return true;
+}
+function finishRoute(){
+ const b=pendingBench;
+ if(b&&dist2(player.position,b.front)<=.045**2&&canSit(b)){return sitOn(b);}
+ cancelRoute();return false;
 }
 function standUp(){
  if(!seat)return false;
@@ -315,7 +335,7 @@ function updateSeat(dt){
  return t<1?'벤치에 앉는 중':'벤치에서 휴식 중';
 }
 function refreshBenchAction(){
- const b=seat?seat.bench:closestBench(),label=seat?'일어나기':'벤치에 앉기';
+ const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?'벤치 이동 취소':'벤치에 앉기';
  if(benchAction.textContent!==label)benchAction.textContent=label;benchAction.hidden=!b;
 }
 function tryBenchTap(e){
@@ -324,12 +344,12 @@ function tryBenchTap(e){
  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(benchTargets,false)[0];if(!hit)return;
  const b=benches.find(b=>b.id===hit.object.userData.benchId);
- if(seat&&seat.bench===b){standUp();return;}sitOn(b);
+ requestBench(b);
 }
-benchAction.addEventListener('click',()=>{if(seat)standUp();else sitOn(closestBench());canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){const b=closestBench();if(seat||b){e.preventDefault();if(seat)standUp();else sitOn(b);}}});
+benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingBench)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
+window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingBench)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
-function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(k!=='Walk'){standUp();cancelMagic();}if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
+function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(k!=='Walk'){standUp();cancelMagic();if(pendingBench)cancelRoute();}if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
 document.querySelectorAll('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(b.dataset.key)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>release(b.dataset.key));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(b.dataset.key)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release(b.dataset.key)})});
 // Joystick, jump and camera each own a separate pointer id; no global single-touch lock.
@@ -337,18 +357,18 @@ const stickEl=document.getElementById('joystick'),knob=document.getElementById('
 let stickId=null,jumpId=null,stickX=0,stickY=0;
 function updateStick(e){const r=stickEl.getBoundingClientRect(),radius=Math.max(1,r.width*.32),x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius,len=Math.hypot(x,y),clamp=Math.max(1,len);knob.style.transform='translate(calc(-50% + '+(x/clamp*radius)+'px),calc(-50% + '+(y/clamp*radius)+'px))';const strength=Math.max(0,(Math.min(1,len)-.12)/.88);stickX=len?x/len*strength:0;stickY=len?y/len*strength:0;if(strength>0){standUp();cancelMagic();cancelRoute()}}
 function resetStick(){const id=stickId;stickId=null;stickX=stickY=0;knob.style.transform='translate(-50%,-50%)';stickEl.classList.remove('active');if(id!==null&&stickEl.hasPointerCapture(id))stickEl.releasePointerCapture(id)}
-stickEl.addEventListener('pointerdown',e=>{if(stickId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();standUp();cancelMagic();stickId=e.pointerId;stickEl.setPointerCapture(stickId);stickEl.classList.add('active');updateStick(e)});
+stickEl.addEventListener('pointerdown',e=>{if(stickId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();standUp();cancelMagic();if(pendingBench)cancelRoute();stickId=e.pointerId;stickEl.setPointerCapture(stickId);stickEl.classList.add('active');updateStick(e)});
 stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])stickEl.addEventListener(ev,e=>{if(e.pointerId===stickId)resetStick()});
 function resetJumpTouch(){const id=jumpId;jumpId=null;jumpEl.classList.remove('active');if(id!==null&&jumpEl.hasPointerCapture(id))jumpEl.releasePointerCapture(id)}
-jumpEl.addEventListener('pointerdown',e=>{if(jumpId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();jumpId=e.pointerId;jumpEl.setPointerCapture(jumpId);jumpEl.classList.add('active');standUp();cancelMagic();queuedJump=true});
+jumpEl.addEventListener('pointerdown',e=>{if(jumpId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();jumpId=e.pointerId;jumpEl.setPointerCapture(jumpId);jumpEl.classList.add('active');standUp();cancelMagic();if(pendingBench)cancelRoute();queuedJump=true});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])jumpEl.addEventListener(ev,e=>{if(e.pointerId===jumpId)resetJumpTouch()});
-jumpEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();queuedJump=true}});
+jumpEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();if(pendingBench)cancelRoute();queuedJump=true}});
 const dashEl=document.getElementById('touchDash');let dashId=null;
 function resetDashTouch(){const id=dashId;dashId=null;dashEl.classList.remove('active');if(id!==null&&dashEl.hasPointerCapture(id))dashEl.releasePointerCapture(id)}
-dashEl.addEventListener('pointerdown',e=>{if(dashId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();dashId=e.pointerId;dashEl.setPointerCapture(dashId);dashEl.classList.add('active');standUp();cancelMagic();queuedDash=true});
+dashEl.addEventListener('pointerdown',e=>{if(dashId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();dashId=e.pointerId;dashEl.setPointerCapture(dashId);dashEl.classList.add('active');standUp();cancelMagic();if(pendingBench)cancelRoute();queuedDash=true});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])dashEl.addEventListener(ev,e=>{if(e.pointerId===dashId)resetDashTouch()});
-dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();queuedDash=true}});
+dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();if(pendingBench)cancelRoute();queuedDash=true}});
 for(const el of [stickEl,jumpEl,dashEl])el.addEventListener('contextmenu',e=>e.preventDefault());
 const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(!dashing&&ray.ray.intersectPlane(plane,hit)){setDestination(hit.x,hit.z)}}
 // Track only touches that begin on the scene; joystick/jump pointers remain independent.
@@ -460,7 +480,7 @@ function planRoute(start,requested,obs){
  while(i<raw.length){let j=raw.length-1;while(j>i&&!segmentClear(a,raw[j],obs,NAV_MARGIN))j--;const q=raw[j];if(!segmentClear(a,q,obs))return null;if(dist2(a,q)>1e-10)points.push(q);a=q;i=j+1;}
  return {end,points};
 }
-function cancelRoute(){target=null;route=[];}
+function cancelRoute(){target=null;route=[];pendingBench=null;}
 function setDestination(x,z){
  const found=planRoute(player.position,{x,z},obstacles);cancelRoute();
  if(!found||!found.points.length)return;
@@ -587,11 +607,11 @@ function followCamera(dt,instant=false){
 
 function frame(now){resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(castClock.mode==='departed'){followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}applyAirInput();
 let u=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),v=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),dx=0,dz=0,speed=3.5;
-if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(u||v){cancelRoute();speed*=Math.min(1,Math.hypot(u,v));if(keys.has('Walk')&&!jumpCount)speed*=.48;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){cancelRoute();}else{const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
+if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(u||v){cancelRoute();speed*=Math.min(1,Math.hypot(u,v));if(keys.has('Walk')&&!jumpCount)speed*=.48;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingBench)speed=BENCH_WALK_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z;
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
-advanceAir(dt);const dashAvailable=isCasting()||jumpCount>0&&!dashUsed;if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=poseCharacter(dt,actualSpeed);updateMagic(rawDt);refreshBenchAction();
-marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
+advanceAir(dt);const dashAvailable=isCasting()||jumpCount>0&&!dashUsed;if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):poseCharacter(dt,actualSpeed);updateMagic(rawDt);refreshBenchAction();
+marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingBench?'벤치로 걸어가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;loading.hidden=true;}requestAnimationFrame(frame)}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

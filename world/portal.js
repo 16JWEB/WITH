@@ -42,7 +42,7 @@ export function createPortalEffects(T,scene,player,rig){
  const points=new T.Points(pointsGeo,pointsMat);points.frustumCulled=false;root.add(points);
  const original=[];rig.traverse(m=>{if(m.isMesh){original.push({mesh:m,material:m.material,shadow:m.castShadow,fade:null});}});
  function restore(){for(const o of original){o.mesh.material=o.material;o.mesh.castShadow=o.shadow;if(o.fade){o.fade.dispose();o.fade=null;}}rig.visible=true;}
- function dissolve(amount){amount=sat(amount);if(amount<=.001){restore();return;}for(const o of original){if(!o.fade){o.fade=o.material.clone();o.fade.transparent=true;o.fade.depthWrite=false;o.mesh.material=o.fade;}o.fade.opacity=1-amount;if(o.fade.emissive){o.fade.emissive.setHex(0x9bdfff);o.fade.emissiveIntensity=amount*.85;}o.mesh.castShadow=amount<.25&&o.shadow;}rig.visible=amount<.985;}
+ function dissolve(amount){amount=sat(amount);if(amount<=.001){restore();return;}for(const o of original){if(!o.fade){o.fade=o.material.clone();o.fade.onBeforeCompile=o.material.onBeforeCompile;o.fade.customProgramCacheKey=o.material.customProgramCacheKey;o.fade.transparent=true;o.fade.depthWrite=false;o.mesh.material=o.fade;}o.fade.opacity=1-amount;if(o.fade.emissive){o.fade.emissive.setHex(0x9bdfff);o.fade.emissiveIntensity=amount*.85;}o.mesh.castShadow=amount<.25&&o.shadow;}rig.visible=amount<.985;}
  let seed=481;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  const noise=Array.from({length:N},()=>[rand(),rand(),rand(),rand()]);
  // Sample triangle surfaces in current world pose, then convert to coordinates relative to cast origin.
@@ -50,7 +50,7 @@ export function createPortalEffects(T,scene,player,rig){
  function capture(){
   player.updateMatrixWorld(true);origin.setFromMatrixPosition(player.matrixWorld);
   const list=original.map(o=>{const g=o.mesh.geometry,p=g.getAttribute('position'),idx=g.index;return {mesh:o.mesh,p,idx,count:Math.floor((idx?idx.count:p.count)/3),weight:Math.max(.01,o.mesh.scale.x*o.mesh.scale.y+o.mesh.scale.y*o.mesh.scale.z+o.mesh.scale.z*o.mesh.scale.x)}});let total=list.reduce((v,o)=>v+o.weight,0);
-  for(let i=0;i<N;i++){let k=noise[i][0]*total,o=list[0];for(const a of list){o=a;k-=a.weight;if(k<=0)break;}const j=Math.min(o.count-1,Math.floor(noise[i][1]*o.count))*3,at=n=>o.idx?o.idx.getX(j+n):j+n;va.fromBufferAttribute(o.p,at(0));vb.fromBufferAttribute(o.p,at(1));vc.fromBufferAttribute(o.p,at(2));const r=Math.sqrt(noise[i][2]),q=noise[i][3];tmp.copy(va).multiplyScalar(1-r).addScaledVector(vb,r*(1-q)).addScaledVector(vc,r*q).applyMatrix4(o.mesh.matrixWorld).sub(origin);samples.set([tmp.x,tmp.y,tmp.z],i*3);}
+  for(let i=0;i<N;i++){let k=noise[i][0]*total,o=list[0];for(const a of list){o=a;k-=a.weight;if(k<=0)break;}const j=Math.min(o.count-1,Math.floor(noise[i][1]*o.count))*3,at=n=>o.idx?o.idx.getX(j+n):j+n;o.mesh.getVertexPosition(at(0),va);o.mesh.getVertexPosition(at(1),vb);o.mesh.getVertexPosition(at(2),vc);const r=Math.sqrt(noise[i][2]),q=noise[i][3];tmp.copy(va).multiplyScalar(1-r).addScaledVector(vb,r*(1-q)).addScaledVector(vc,r*q).applyMatrix4(o.mesh.matrixWorld).sub(origin);samples.set([tmp.x,tmp.y,tmp.z],i*3);}
  }
  let previous={g:0,p:0,b:0,d:0,time:0},departureCaptured=false;
  function render(g,p,b,d,time,particleMode='cast',fade=1){

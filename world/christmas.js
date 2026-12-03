@@ -1,3 +1,4 @@
+import {southwestTree,overlapsRink,buildIceRink} from './ice-rink.js?v=1';
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
@@ -10,7 +11,7 @@ export function winterLayout(){
  for(const z of [-14,14])for(const x of [-3.15,3.15])lamps.push({x,z});
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:17,heading:Math.PI},limit:72};
+ return {trees:trees.filter(t=>!southwestTree(t)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
@@ -72,8 +73,8 @@ export function buildChristmas(T){
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
  const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=119+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
  for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(3.65+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
- const bankMesh=batch(sphere,snowCap,banks.length);
- banks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
+ const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz)));const bankMesh=batch(sphere,snowCap,clearBanks.length);
+ clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
  // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
  const heroTiers=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
  const layers=[],trunk=batch(new T.CylinderGeometry(.16,.28,1,12),wood,trees.length+1,true);
@@ -147,5 +148,6 @@ export function buildChristmas(T){
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));root.add(new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false})));
  const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;
+ root.add(buildIceRink(T));
  return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length};
 }

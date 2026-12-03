@@ -29,7 +29,7 @@
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.11</small></h1></header>
+<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.12</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
 <script type="module">
@@ -138,6 +138,7 @@ function makeFaceTexture(closed=0){
    line(.029,p=>{p.moveTo(.249,1.834);p.bezierCurveTo(.420,1.85,.566,1.714,.646,1.547)});
    const {eyeX,eyeY,eyeRX,eyeRY}=FACE;
    if(closed===2){line(.031,p=>{p.moveTo(eyeX-.094,eyeY-.006);p.quadraticCurveTo(eyeX,eyeY-.065,eyeX+.094,eyeY-.006)});}
+   else if(closed===3){line(.031,p=>{p.moveTo(eyeX-.094,eyeY-.026);p.quadraticCurveTo(eyeX,eyeY+.095,eyeX+.094,eyeY-.026)});}
    else if(closed===1){oval(eyeX,eyeY-.012,eyeRX,.045,ink);oval(eyeX-.012*side,eyeY+.003,.027,.012,'#fffdf7');}
    else{
    oval(eyeX,eyeY,eyeRX,eyeRY,ink);
@@ -154,7 +155,7 @@ function makeFaceTexture(closed=0){
    c.restore();
  }
  // W-shaped upper lip and small open, tapered smiling mouth, drawn as a single expression.
- if(!closed){
+ if(!closed||closed===3){
  c.beginPath();c.moveTo(-.093,1.248);c.bezierCurveTo(-.080,1.157,-.040,1.039,0,1.039);c.bezierCurveTo(.040,1.039,.080,1.157,.093,1.248);c.closePath();c.fillStyle=ink;c.fill();
  c.beginPath();c.moveTo(-.056,1.217);c.bezierCurveTo(-.047,1.150,-.024,1.077,0,1.075);c.bezierCurveTo(.024,1.077,.047,1.150,.056,1.217);c.closePath();const tongue=c.createLinearGradient(0,1.08,0,1.217);tongue.addColorStop(0,'#f4aaa7');tongue.addColorStop(1,'#f7b9b5');c.fillStyle=tongue;c.fill();
  line(.034,p=>{p.moveTo(-.139,1.267);p.bezierCurveTo(-.127,1.218,-.044,1.206,-.008,1.257);p.bezierCurveTo(-.004,1.268,0,1.286,0,1.295);p.moveTo(0,1.295);p.bezierCurveTo(0,1.286,.004,1.268,.008,1.257);p.bezierCurveTo(.044,1.206,.127,1.218,.139,1.267)});
@@ -232,9 +233,19 @@ const restRig=adminWorld?rig.clone(true):null;if(restRig)restRig.name=rig.name;
 // Export keeps its own neutral face material even while a cast changes the live expression.
 restRig?.traverse(o=>{if(o.isMesh&&o.material===fur)o.material=fur.clone();});
 const {createCastClock,createPortalEffects}=await import('./portal.js?v=3');
-const {createMeditationController}=await import('./meditation-motion.js?v=2');
-const baseFaceMap=fur.map,baseRoughnessMap=fur.roughnessMap,castFaces=[baseFaceMap,makeFaceTexture(1),makeFaceTexture(2)];let castEyeIndex=0;
-const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){const i=w<.18?0:w<.68?1:2;if(i===castEyeIndex)return;fur.map=castFaces[i];fur.roughnessMap=i===0?baseRoughnessMap:null;fur.roughness=i===0?1:.81;fur.needsUpdate=true;castEyeIndex=i;}});
+const {createMeditationController,MEDITATION}=await import('./meditation-motion.js?v=2');
+const {createDanceController,DANCE,chooseCastMotion}=await import('./dance-motion.js?v=1');
+const baseFaceMap=fur.map,baseRoughnessMap=fur.roughnessMap,castFaces=[baseFaceMap,makeFaceTexture(1),makeFaceTexture(2),null];let castEyeIndex=0;
+function setCastExpression(i){if(i===castEyeIndex)return;if(!castFaces[i])castFaces[i]=makeFaceTexture(i);fur.map=castFaces[i];fur.roughnessMap=i===0?baseRoughnessMap:null;fur.roughness=i===0?1:.81;fur.needsUpdate=true;castEyeIndex=i;}
+const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
+const danceController=createDanceController({rig,arms,feet,ears,setExpression:setCastExpression});
+const CAST_MOTIONS=new Map([[MEDITATION.id,{...MEDITATION,controller:meditationController}],[DANCE.id,{...DANCE,controller:danceController}]]);
+let activeCastMotion=null,lastCastMotion=null;
+const castMemoryKey='WITH.world.lastCastMotion.v1';
+try{lastCastMotion=sessionStorage.getItem(castMemoryKey);}catch{}
+function selectCastMotion(){const id=chooseCastMotion([...CAST_MOTIONS.keys()],lastCastMotion);activeCastMotion=CAST_MOTIONS.get(id);lastCastMotion=id;try{sessionStorage.setItem(castMemoryKey,id);}catch{}activeCastMotion.controller.reset();return activeCastMotion;}
+function resetCastMotion(){if(activeCastMotion){activeCastMotion.controller.reset();activeCastMotion=null;}}
+function applyCastMotion(seconds){activeCastMotion?.controller.apply(seconds,true);}
 const castClock=createCastClock(),portalEffects=createPortalEffects(T,scene,player,rig);
 const marker=mesh(new T.RingGeometry(.22,.29,40),new T.MeshBasicMaterial({color:0x318558,side:T.DoubleSide,transparent:true,opacity:.85}),scene,0,.025,0);marker.rotation.x=-Math.PI/2;marker.visible=false;marker.castShadow=false;
 const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',c:'Walk',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift','Walk']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=winter?{yaw:0,pitch:.10,distance:14}:{yaw:.25,pitch:.30,distance:8.8};let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
@@ -260,7 +271,7 @@ function setSkillHint(msg){(destinationPanel.hidden?skillHint:destinationHint).t
 function isCasting(){return castClock.mode==='casting'}
 function closeCastUi(){skillButton.disabled=false;selectedDestination=null;}
 function cancelMagic(){
- if(castClock.cancel()){portalEffects.cancel();meditationController.reset();closeCastUi();return true;}
+ if(castClock.cancel()){portalEffects.cancel();resetCastMotion();closeCastUi();return true;}
  if(castClock.mode==='arrival'){castClock.finish();portalEffects.hide();closeCastUi();return true;}
  return false;
 }
@@ -272,7 +283,7 @@ function startMagic(mapId){
  if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){setSkillHint('이동을 멈춘 다음 시전해 주세요.');return;}
  cancelRoute();if(!castClock.start())return;
- selectedDestination=chosen.id;meditationController.reset();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
+ selectedDestination=chosen.id;resetCastMotion();selectCastMotion();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
 skillToggle.addEventListener('click',()=>menu(!menuIsOpen()));
 skillButton.addEventListener('click',openDestinations);
@@ -285,16 +296,16 @@ function beginArrival(){castClock.arrive();portalEffects.arrive();skillButton.di
 function updateMagic(dt){
  const was=castClock.mode;if(was==='idle'||was==='departed')return;
  const mode=castClock.tick(dt),elapsed=castClock.elapsed;
- if(mode==='casting'){meditationController.apply(elapsed,true);portalEffects.cast(elapsed);}
- else if(mode==='departed'){meditationController.apply(5,true);portalEffects.cast(5);
-  const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.11');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+ if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed);}
+ else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5);
+  const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.12');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
  else if(mode==='idle'){portalEffects.hide();closeCastUi();}
 }
-window.addEventListener('pageshow',e=>{if(e.persisted&&castClock.mode==='departed'){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&castClock.mode==='departed'){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();}});
 
 // Bench interaction is separate from movement physics. Only a validated front approach can enter a seat.
 let seat=null,benchTap=null,pendingBench=null;
@@ -679,8 +690,8 @@ if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);
 const frameStartX=player.position.x,frameStartZ=player.position.z;
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else if(groundDash){heading=groundDash.heading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
 if(groundDash){groundDash.age=Math.min(GROUND_DASH_DURATION,groundDash.age+dt);const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);if(dt>0&&projected<speed*dt*.20)groundDash.age=Math.max(groundDash.age,GROUND_DASH_DURATION-.18);}
- advanceAir(dt);const dashAvailable=isCasting()||(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0);if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'공중 명상 중':poseCharacter(dt,actualSpeed);if(groundDash&&groundDash.age>=GROUND_DASH_DURATION)groundDash=null;updateMagic(rawDt);refreshBenchAction();
-marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'공중 명상 · 마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
+ advanceAir(dt);const dashAvailable=isCasting()||(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0);if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(groundDash&&groundDash.age>=GROUND_DASH_DURATION)groundDash=null;updateMagic(rawDt);refreshBenchAction();
+marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;loading.hidden=true;}requestAnimationFrame(frame)}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

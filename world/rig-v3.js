@@ -1,7 +1,7 @@
 // V3 test-only articulated short limbs, continuous tapered skin, three bones each.
 export function makeLimb(T,material,{side,kind}){
  const arm=kind==='arm',length=arm?.56:.43,j1=arm?.245:.175,j2=arm?.435:.325;
- const profile=arm?[[0,0],[.08,.128],[.30,.137],[.48,.125],[.65,.124],[.82,.143],[.91,.118],[1,0]]:[[0,0],[.08,.135],[.28,.146],[.45,.137],[.65,.121],[.81,.144],[.92,.115],[1,0]];
+ const profile=arm?[[0,0],[.08,.128],[.30,.137],[.48,.132],[.65,.126],[.76,.117],[.86,.102],[.94,.073],[1,0]]:[[0,0],[.08,.135],[.28,.146],[.45,.137],[.65,.121],[.81,.144],[.92,.115],[1,0]];
  const group=new T.Group();group.name=(side<0?'L ':'R ')+kind;
  group.position.set(side*(arm?.54:.245),arm?.72:.39,arm?.015:.035);
  const bones=[new T.Bone(),new T.Bone(),new T.Bone()];
@@ -26,9 +26,13 @@ export function makeLimb(T,material,{side,kind}){
  for(let i=0;i<rows-1;i++){const a=1+i*stride,b=a+segs;const x=normals.getX(a)+normals.getX(b),y=normals.getY(a)+normals.getY(b),z=normals.getZ(a)+normals.getZ(b),l=Math.hypot(x,y,z)||1;normals.setXYZ(a,x/l,y/l,z/l);normals.setXYZ(b,x/l,y/l,z/l);}
  normals.needsUpdate=true;
  const skin=new T.SkinnedMesh(geo,material);skin.name=group.name+' skin';skin.castShadow=true;skin.receiveShadow=true;skin.frustumCulled=false;
- group.add(skin);skin.add(bones[0]);skin.bind(new T.Skeleton(bones));skin.normalizeSkinWeights();
+ group.add(skin);skin.add(bones[0]);group.updateMatrixWorld(true);skin.bind(new T.Skeleton(bones));skin.normalizeSkinWeights();
  // Sample real skinned foot surface to establish floor contact in preview poses.
  const contact=new T.Vector3();
- function minY(){let y=Infinity;const n=geo.attributes.position.count;for(let i=0;i<n;i+=3){skin.getVertexPosition(i,contact);skin.localToWorld(contact);y=Math.min(y,contact.y);}return y;}
+ function minY(){
+  // SkinnedMesh.updateMatrixWorld refreshes the attached bindMatrixInverse; updateWorldMatrix alone does not.
+  skin.updateMatrixWorld(true);
+  let y=Infinity;const n=geo.attributes.position.count;for(let i=0;i<n;i++){skin.getVertexPosition(i,contact);contact.applyMatrix4(skin.matrixWorld);y=Math.min(y,contact.y);}return y;
+ }
  return {group,bones,skin,minY};
 }

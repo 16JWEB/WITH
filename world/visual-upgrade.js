@@ -33,7 +33,11 @@ function winterDetails(T,scene,layout,existing){
   put('stone',0,.15,3.10,2.20,.30,.88);put('snow',0,.32,3.12,2.22,.08,.88);
   put('stone',index?1.8:-1.8,5.0,-1.1,.70,1.8,.70);put('snow',index?1.8:-1.8,5.96,-1.1,.86,.18,.86);
   batch(group,items);pool(p.x,p.z+3.8,6.2,4.4);
-  obstacles.push({x:p.x,z:p.z,r:p.r,h:p.h,cameraSpheres:[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]});
+  // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
+  for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
+   const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];
+   obstacles.push({x:p.x+dx,z:p.z+dz,r:1.12,h:p.h,cameraSpheres});
+  }
  }
  const lamps={metal:[],glass:[],snow:[]};
  for(const z of [30,42,54,66]){const x=4.8;if(existing.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1))continue;lamps.metal.push([x,1.18,z,.14,2.36,.14],[x,.10,z,.48,.20,.48],[x,2.64,z,.43,.13,.43]);lamps.glass.push([x,2.41,z,.28,.38,.28]);lamps.snow.push([x,2.74,z,.45,.08,.45]);pool(x,z,5.5,5.5);obstacles.push({x,z,r:.30,h:2.8,cameraSpheres:[{x,y:1.4,z,r:.24},{x,y:2.45,z,r:.36}]});}

@@ -10,15 +10,15 @@ export function winterLayout(){
  for(const z of [-14,14])for(const x of [-3.15,3.15])lamps.push({x,z});
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees,lamps,gifts,tree:{x:0,z:0,r:3.87,height:13.48},spawn:{x:0,z:17,heading:Math.PI},limit:24};
+ return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:17,heading:Math.PI},limit:24};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
 function profile(y){for(let i=1;i<PROFILE.length;i++)if(y<=PROFILE[i][0]){const [a,r]=PROFILE[i-1],[b,s]=PROFILE[i];return r+(s-r)*((y-a)/(b-a));}return .022;}
 function ruffle(a,y){return 1+(.075*Math.cos(a*9)+.035*Math.sin(a*17+.6))*(1-y);}
 export function branchRadius(a,y){return profile(y)*ruffle(a,y);}
-function boughGeometry(T,snow=false){
- const N=48,M=16,positions=[],colors=[],indices=[];
+function boughGeometry(T,snow=false,N=48,M=16){
+ const positions=[],colors=[],indices=[];
  for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
   const a=i/N*TAU,edge=.34+.075*Math.sin(a*9+.4)+.028*Math.sin(a*17),y=snow?edge+(1-edge)*j/M:j/M;
   const r=branchRadius(a,y)+(snow?.018:0),yy=y+(snow?.022:0)+.027*Math.sin(a*9)*(1-y);
@@ -84,9 +84,8 @@ export function buildChristmas(T){
  put(trunk,trees.length,0,1.0,0,2.3,2,2.3);const heroSpheres=[];
  heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:l.y+l.h*.43,z:0,r:Math.hypot(l.r*1.11,l.h*.42)});});
  obstacles.push({x:0,z:0,r:tree.r,h:tree.height,cameraSpheres:heroSpheres});
- const foliage=batch(boughGeometry(T),pine,layers.length,true),caps=batch(boughGeometry(T,true),pineSnow,layers.length,true);
  const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
- layers.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});
+ for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});}
  // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.
  const clumps=[];
  heroTiers.forEach((l,j)=>{const n=12-j;for(let i=0;i<n;i++){const a=i*TAU/n+j*.39+.18,y=.34+.12*rand(),r=branchRadius(a-j*.39,y)*l.r;clumps.push([Math.cos(a)*r,l.y+y*l.h+.08,Math.sin(a)*r,.33*l.r/3.58+.08,.095+.055*rand(),.24*l.r/3.58+.07,a]);}});
@@ -111,8 +110,8 @@ export function buildChristmas(T){
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:.91,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();
  const starGeo=new T.ExtrudeGeometry(shape,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.065,bevelThickness:.06});starGeo.translate(0,0,-.085);
  const starMat=std(0xffd375,{metalness:.36,roughness:.32,emissive:0xffaa32,emissiveIntensity:.8});
- const star=add(starGeo,starMat,0,12.48,0);const starSide=add(starGeo,starMat,0,12.48,0);starSide.rotation.y=Math.PI/2;
- const pole=add(new T.CylinderGeometry(.065,.085,.88,12),gold,0,11.88,0);
+ add(starGeo,starMat,0,12.48,0);const starSide=add(starGeo,starMat,0,12.48,0);starSide.rotation.y=Math.PI/2;
+ add(new T.CylinderGeometry(.065,.085,.88,12),gold,0,11.88,0);
  // Wrapped gifts with two crossing ribbons, lids, and little folded bows.
  const giftColors=[0xb9344b,0x447e68,0x536fae,0xd7b160,0x97658d],ribbonColors=[0xffd786,0xf8e9cc,0xf7d0d4,0xa54348,0xe1e8fa];
  const parcels=batch(box,std(0xffffff),gifts.length,true),lids=batch(box,std(0xffffff),gifts.length,true),ribbons=batch(box,std(0xffffff,{metalness:.12,roughness:.45}),gifts.length*4),bows=batch(sphere,std(0xffffff,{roughness:.42}),gifts.length*2);

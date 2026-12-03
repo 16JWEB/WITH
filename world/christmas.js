@@ -1,11 +1,11 @@
 // Christmas Village: independent map assets, shared flat-ground movement contract.
 export function winterLayout(){
  const trees=[],lamps=[];
- for(const x of [-22,-18,-14,-10,10,14,18,22]){
-  trees.push({x,z:-22,h:4.8+((Math.abs(x)*3)%5)*.24});
-  trees.push({x,z:22,h:4.6+((Math.abs(x)*7)%5)*.26});
+ for(const x of [-20,-15,-10,10,15,20]){
+  trees.push({x,z:-21,h:4.8+((Math.abs(x)*3)%5)*.24});
+  trees.push({x,z:21,h:4.6+((Math.abs(x)*7)%5)*.26});
  }
- for(const z of [-17,-10,-3,4,11,18])for(const x of [-22,22])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
+ for(const z of [-15,-8,-1,6,13])for(const x of [-21,21])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
  for(const z of [-14,14])for(const x of [-3.15,3.15])lamps.push({x,z});
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z});
  return {trees,lamps,spawn:{x:0,z:17,heading:Math.PI},limit:24};

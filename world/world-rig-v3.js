@@ -33,7 +33,7 @@ export function createWorldRig(T,rig,material,arms,feet){
    else if(axel){const q=sat(axel.age/1.20),t=ease(q/.16)*(1-ease((q-.80)/.20));v=blend(takeoff,tuck,t);v[3]=l.side*12*t;}
    else if(landing){const q=1-ease((landing.age-.14)/(.52-.14)),planted=i===landing.support;v=blend(neutral,planted?[72,-10,12,0,-35,64,-25]:[72,-10,12,0,48,22,-12],q);}
    else if(dash){
-    const q=ease(dash.age/.15)*(1-ease((dash.age-.67)/.23)),planted=i===dash.support;
+    const q=ease(dash.age/.15)*(1-ease((dash.age-.67)/.23))*(dash.releaseAge==null?1:1-ease(dash.releaseAge/.32)),planted=i===dash.support;
     v=blend(neutral,planted?[90,-4,8,0,-12,22,-8]:[90,-4,8,0,72,12,-12],q);
     if(dash.prep){const p=dash.prep,enter=ease(p.age/.20),release=ease((p.age-p.turn-p.hold)/p.forward);v=blend(blend(v,crouch,enter),takeoff,release);}
    }else if(air){v=blend(v,airDash?[14,35,16,0,32,36,-15]:[28,-25,28,0,-30,62,-25],.5);}

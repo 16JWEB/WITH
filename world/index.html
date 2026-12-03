@@ -246,7 +246,7 @@ function updateMagic(dt){
  const mode=castClock.tick(dt),elapsed=castClock.elapsed;
  if(mode==='casting'){portalEffects.cast(elapsed);castProgress.value=elapsed;const label=castPhase(elapsed),time=elapsed.toFixed(1)+' / 5.0초';if(castPhaseEl.textContent!==label)castPhaseEl.textContent=label;if(castTime.textContent!==time)castTime.textContent=time;}
  else if(mode==='departed'){portalEffects.cast(5);castProgress.value=5;castPhaseEl.textContent='공간 이동 중';castTime.textContent='5.0 / 5.0초';cancelButton.hidden=true;
-  const url=new URL(location.href);url.searchParams.set('map',winter?'meadow':'christmas');url.searchParams.set('arrival','portal');url.searchParams.set('v','1.2');location.assign(url.href);
+  const url=new URL(location.href);url.searchParams.set('map',winter?'meadow':'christmas');url.searchParams.set('arrival','portal');url.searchParams.set('v','1.2');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);castProgress.value=elapsed*5;}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -501,7 +501,7 @@ function followCamera(dt,instant=false){
  viewYaw+=Math.atan2(Math.sin(yaw-viewYaw),Math.cos(yaw-viewYaw))*k;
  viewPitch+=(pitch-viewPitch)*k;viewDistance+=(distance-viewDistance)*k;
  // Keep the character framed in the air without snapping on every landing.
- goal.set(player.position.x,1.20+jump*.48,player.position.z);focus.lerp(goal,fk);
+ const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,1.20+jump*.48+(magicFrame?.85:0),player.position.z);focus.lerp(goal,fk);
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  const clear=cameraClearance(focus,dx,dy,dz,viewDistance,obstacles);
  // Move in immediately if obstructed; ease back out after the obstacle clears.
@@ -517,6 +517,6 @@ let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.p
 advanceAir(dt);const dashAvailable=isCasting()||jumpCount>0&&!dashUsed;if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=poseCharacter(dt,actualSpeed);updateMagic(rawDt);
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;loading.hidden=true;}requestAnimationFrame(frame)}
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');history.replaceState(null,'',clean.href);}last=performance.now();requestAnimationFrame(frame);
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
 </script></body></html>

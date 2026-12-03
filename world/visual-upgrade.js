@@ -79,38 +79,41 @@ function meadowDetails(T,scene,layout,obstacles,compact){
  }
  return {root,obstacles:[],update(camera,t){wind.value=t;const max=compact?27:43;for(const c of chunks)c.mesh.visible=Math.hypot(camera.position.x-c.x,camera.position.z-c.z)<max;}};
 }
-async function attachIceReflection(T,scene,compact){
- const ice=scene.getObjectByName('Ice surface');if(!ice)return false;
- const bump=texture(T,'ice',30,20);ice.material.bumpMap=bump;ice.material.bumpScale=.012;ice.material.roughness=.23;ice.material.needsUpdate=true;
- try{
-  const {Reflector}=await import('three/addons/objects/Reflector.js');
-  const shader={name:'WITH ice reflection',uniforms:{color:{value:new T.Color(0xffffff)},tDiffuse:{value:null},textureMatrix:{value:new T.Matrix4()},ready:{value:0}},
- vertexShader:`uniform mat4 textureMatrix;varying vec4 projected;varying vec2 iceUV;varying vec3 eyeVector;
- void main(){iceUV=uv;projected=textureMatrix*vec4(position,1.0);vec4 world=modelMatrix*vec4(position,1.0);eyeVector=cameraPosition-world.xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
- fragmentShader:`uniform sampler2D tDiffuse;uniform float ready;varying vec4 projected;varying vec2 iceUV;varying vec3 eyeVector;
- void main(){vec2 uv=projected.xy/max(projected.w,.0001);
- vec2 ripple=vec2(sin(iceUV.x*420.0+iceUV.y*170.0),cos(iceUV.y*370.0-iceUV.x*130.0))*.00075;
- vec3 reflected=texture2D(tDiffuse,clamp(uv+ripple,vec2(.001),vec2(.999))).rgb;
- float grazing=pow(1.0-clamp(normalize(eyeVector).y,0.0,1.0),2.0);
- float valid=smoothstep(0.0,.025,uv.x)*smoothstep(0.0,.025,uv.y)*smoothstep(0.0,.025,1.0-uv.x)*smoothstep(0.0,.025,1.0-uv.y);
- float edge=smoothstep(0.0,.018,min(min(iceUV.x,1.0-iceUV.x),min(iceUV.y,1.0-iceUV.y)));
- float distanceFade=1.0-smoothstep(45.0,95.0,length(eyeVector));
- gl_FragColor=vec4(reflected*vec3(.88,.95,1.0),ready*valid*edge*distanceFade*(.16+.44*grazing));
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`};
-  const size=compact?256:768,mirror=new Reflector(ice.geometry.clone(),{textureWidth:size,textureHeight:size,clipBias:.003,shader,multisample:0});
-  mirror.name='Ice · real-time planar reflection';mirror.position.copy(ice.position);mirror.position.y+=.008;mirror.quaternion.copy(ice.quaternion);mirror.scale.copy(ice.scale);mirror.material.transparent=true;mirror.material.depthWrite=false;mirror.renderOrder=1;
-  const original=mirror.onBeforeRender;let last=-Infinity;
-  mirror.onBeforeRender=function(renderer,scene,camera,geometry,material,group){
-   if(renderer.getRenderTarget()!==null||camera.position.y<=mirror.position.y+.03)return;
-   const now=performance.now();if(now-last<(compact?66:33))return;
-   original.call(this,renderer,scene,camera,geometry,material,group);last=now;mirror.material.uniforms.ready.value=1;
-  };
-  ice.parent.add(mirror);return true;
- }catch(error){console.warn('Ice reflection unavailable; using textured ice.',error);return false;}
+// Single-pass static environment approximation. No Reflector, render targets, camera
+// duplication, environment capture, extra meshes or per-frame JS work.
+export function applyLightweightIce(T,scene){
+ const ice=scene.getObjectByName('Ice surface');if(!ice?.material)return false;
+ const material=ice.material;
+ // Preserve the original baked ice color and skate scratches. Remove per-pixel bump
+ // sampling as well: the existing texture and ordinary PBR highlights supply detail.
+ material.bumpMap=null;material.bumpScale=0;material.roughness=.31;material.metalness=.025;
+ const previous=material.onBeforeCompile;
+ material.onBeforeCompile=function(shader,renderer){
+  if(typeof previous==='function')previous.call(this,shader,renderer);
+  const marker='#include <opaque_fragment>';
+  if(!shader.fragmentShader.includes(marker))return;
+  shader.fragmentShader=shader.fragmentShader.replace(marker,`
+  // Static reflected sky gradient evaluated from the existing PBR view normal.
+  // Transform the reflected view-space direction to world space, without a texture lookup.
+  vec3 withIceV = normalize(vViewPosition);
+  vec3 withIceR = reflect(-withIceV, normal);
+  vec3 withIceWorldR = vec3(dot(viewMatrix[0].xyz, withIceR),dot(viewMatrix[1].xyz, withIceR),dot(viewMatrix[2].xyz, withIceR));
+  float withIceHeight = clamp(withIceWorldR.y,0.0,1.0);
+  vec3 withIceSky = mix(vec3(0.69,0.79,0.89),vec3(0.24,0.42,0.66),withIceHeight);
+  // Broad warm horizon highlight, fixed to the environment rather than the camera.
+  float withIceWarm = max(0.0,dot(withIceWorldR,vec3(-0.69,0.18,0.70)));
+  withIceWarm *= withIceWarm;
+  withIceSky += vec3(0.13,0.07,0.025)*withIceWarm*(1.0-withIceHeight);
+  float withIceF = 1.0-clamp(dot(normal,withIceV),0.0,1.0);
+  withIceF *= withIceF;
+  // A restrained grazing-angle sheen keeps scratches and existing shadows visible.
+  outgoingLight = mix(outgoingLight, withIceSky, 0.045+0.18*withIceF);
+  `+marker);
+ };
+ material.customProgramCacheKey=()=> 'with-ice-static-sky-v1';
+ material.needsUpdate=true;return true;
 }
 export async function upgradeScenery(T,scene,layout,obstacles,winter,compact){
  const details=winter?winterDetails(T,scene,layout,obstacles):meadowDetails(T,scene,layout,obstacles,compact);
- scene.add(details.root);if(winter)await attachIceReflection(T,scene,compact);return details;
+ scene.add(details.root);if(winter)applyLightweightIce(T,scene);return details;
 }

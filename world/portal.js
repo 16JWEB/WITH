@@ -52,7 +52,7 @@ export function createPortalEffects(T,scene,player,rig){
   const list=original.map(o=>{const g=o.mesh.geometry,p=g.getAttribute('position'),idx=g.index;return {mesh:o.mesh,p,idx,count:Math.floor((idx?idx.count:p.count)/3),weight:Math.max(.01,o.mesh.scale.x*o.mesh.scale.y+o.mesh.scale.y*o.mesh.scale.z+o.mesh.scale.z*o.mesh.scale.x)}});let total=list.reduce((v,o)=>v+o.weight,0);
   for(let i=0;i<N;i++){let k=noise[i][0]*total,o=list[0];for(const a of list){o=a;k-=a.weight;if(k<=0)break;}const j=Math.min(o.count-1,Math.floor(noise[i][1]*o.count))*3,at=n=>o.idx?o.idx.getX(j+n):j+n;va.fromBufferAttribute(o.p,at(0));vb.fromBufferAttribute(o.p,at(1));vc.fromBufferAttribute(o.p,at(2));const r=Math.sqrt(noise[i][2]),q=noise[i][3];tmp.copy(va).multiplyScalar(1-r).addScaledVector(vb,r*(1-q)).addScaledVector(vc,r*q).applyMatrix4(o.mesh.matrixWorld).sub(origin);samples.set([tmp.x,tmp.y,tmp.z],i*3);}
  }
- let previous={g:0,p:0,b:0,d:0,time:0};
+ let previous={g:0,p:0,b:0,d:0,time:0},departureCaptured=false;
  function render(g,p,b,d,time,particleMode='cast',fade=1){
   root.visible=true;ground.visible=g>.001;portal.visible=p>.001;beam.visible=b>.001;
   ground.scale.setScalar(.30+.70*ease(g));runes.rotation.y=time*.75;
@@ -68,10 +68,10 @@ export function createPortalEffects(T,scene,player,rig){
   }
   pa.needsUpdate=ca.needsUpdate=true;previous={g,p,b,d,time};
  }
- function resetAtPlayer(){restore();root.position.copy(player.position);capture();previous={g:0,p:0,b:0,d:0,time:0};}
+ function resetAtPlayer(){restore();root.position.copy(player.position);departureCaptured=false;capture();previous={g:0,p:0,b:0,d:0,time:0};}
  return {
   start(){resetAtPlayer();render(0,0,0,0,0)},
-  cast(t){const g=ease(t),p=ease((t-1)/3),q=sat(t-4);const b=t>=4?Math.sin(Math.PI*sat(q*.94))* .7+.30*q:0;render(g,p,b,q,t);dissolve(ease(q/.86));},
+  cast(t){if(t>=4&&!departureCaptured){capture();departureCaptured=true;}const g=ease(t),p=ease((t-1)/3),q=sat(t-4);const b=t>=4?Math.sin(Math.PI*sat(q*.94))* .7+.30*q:0;render(g,p,b,q,t);dissolve(ease(q/.86));},
   arrive(){resetAtPlayer();render(1,1,.65,0,0,'arrival');dissolve(1);},
   arrival(t){const q=sat(t);render(1-ease(q),1-ease(q),1-ease(q),ease(q),t,'arrival');dissolve(1-ease(q/.83));},
   cancel(){restore();},

@@ -123,20 +123,44 @@ export function buildChristmas(T){
   const radius=Math.hypot(o.w,o.d)*.5+.04;obstacles.push({x:o.x,z:o.z,r:radius,h:o.h,cameraSpheres:[{x:o.x,y:o.h*.5,z:o.z,r:Math.hypot(radius,o.h*.5)}]});
  });
  const lightPoints=bulbs.map(o=>({...o,color:bulbColors[o.c]}));
- // Framed lanterns, warm light pools and a limited number of real lights.
- const postGeo=new T.CylinderGeometry(.065,.10,2.45,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
+ // Tall festival lanterns: triple the original total height (3.05 -> 9.15).
+ const mobile=typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches;
+ const lampTop=9.15,lampY=8.56,headLift=6.10;
+ const postGeo=new T.CylinderGeometry(.086,.14,8.55,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
+ const collarGeo=new T.CylinderGeometry(.155,.155,.09,12);
+ const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
+ function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
  lamps.forEach(({x,z},i)=>{
-  add(baseGeo,iron,x,.11,z);add(postGeo,iron,x,1.225,z);add(lanternGeo,glass,x,2.46,z,false);
-  for(const dx of [-.17,.17])for(const dz of [-.17,.17]){const b=add(box,iron,x+dx,2.46,z+dz);b.scale.set(.035,.48,.035);}
-  const base=add(box,iron,x,2.21,z);base.scale.set(.38,.075,.38);const roof=add(roofGeo,iron,x,2.79,z);roof.rotation.y=Math.PI/4;add(capGeo,gold,x,2.96,z);
-  obstacles.push({x,z,r:.34,h:2.95,cameraSpheres:[{x,y:.6,z,r:.22},{x,y:1.2,z,r:.22},{x,y:1.8,z,r:.22},{x,y:2.5,z,r:.38}]});
-  lightPoints.push({x,y:2.48,z,color:new T.Color(0xffcb82)});
-  if(i<4){const l=new T.PointLight(0xffbf78,16,7,2);l.position.set(x,2.42,z);root.add(l);}
+  add(baseGeo,iron,x,.11,z);add(postGeo,iron,x,4.275,z);add(lanternGeo,glass,x,lampY,z,false);
+  for(const y of [.28,1.05,4.25,7.95,8.30])add(collarGeo,gold,x,y,z,false);
+  for(const dx of [-.17,.17])for(const dz of [-.17,.17]){const b=add(box,iron,x+dx,lampY,z+dz);b.scale.set(.035,.48,.035);}
+  const base=add(box,iron,x,2.21+headLift,z);base.scale.set(.38,.075,.38);const roof=add(roofGeo,iron,x,2.79+headLift,z);roof.rotation.y=Math.PI/4;add(capGeo,gold,x,2.96+headLift,z);
+  const cameraSpheres=[];for(let y=.45;y<8.35;y+=.55)cameraSpheres.push({x,y,z,r:.31});cameraSpheres.push({x,y:lampY,z,r:.38},{x,y:9,z,r:.35});
+  obstacles.push({x,z,r:.34,h:lampTop,cameraSpheres});
+  lightPoints.push({x,y:lampY,z,color:new T.Color(0xffcb82)});
+  const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
+  const n=Math.ceil(Math.hypot(x,z)/.55);
+  for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
  });
+ const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
+ const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
+ const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
+ festivalMesh.instanceMatrix.setUsage(T.StaticDrawUsage);
+ festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.065,.095,.065);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
+ festivalMesh.instanceColor.setUsage(T.DynamicDrawUsage);
+ const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
+ // All eight pools stay visible, while only a small set of real lights follows the player.
+ // Keep a fixed light count to prevent shader recompilation during walking.
+ const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xffc181,280,20,2);l.castShadow=false;root.add(l);return l;});
+ function placeLampLights(playerPos){const p=playerPos||{x:0,z:0};const nearest=lamps.slice().sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2);lampLights.forEach((l,i)=>l.position.set(nearest[i].x,lampY-.25,nearest[i].z));}
+ placeLampLights();
  const centralLight=new T.PointLight(0xffc27c,38,11,2);centralLight.position.set(0,2.1,0);root.add(centralLight);
  // Soft glow texture for additive point sprites: no post-processing pass.
  const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
  const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
+ // Soft ground illumination for every lantern, including ones outside the real-light budget.
+ const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xffbd74,transparent:true,opacity:.44,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const poolGeo=new T.PlaneGeometry(13,13);for(const {x,z} of lamps){const m=flat(poolGeo,poolMat,x,z,.048);m.renderOrder=1;m.receiveShadow=false;}
  const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
  const glowColor=glowGeo.getAttribute('color');glowColor.setUsage(T.DynamicDrawUsage);
@@ -147,14 +171,14 @@ export function buildChristmas(T){
  root.add(new T.Points(auraGeo,new T.PointsMaterial({map:glowTex,size:1.36,vertexColors:true,transparent:true,opacity:.32,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})));
  bulbMesh.instanceColor.setUsage(T.DynamicDrawUsage);
  // A few representative local lights illuminate physical surfaces; never one light per bulb.
- const mobile=typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches;
  const treeLights=[];
  const specs=[{x:2.45,y:2.5,z:1.8,color:0xffc789,power:14,range:6.4},{x:-1.8,y:5.3,z:-1.5,color:0xa4c9ff,power:12,range:5.7},{x:.9,y:8.9,z:-.45,color:0xffbd93,power:10,range:4.6}];
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
- const flickerColor=new T.Color();let lastTreeLightTick=-Infinity;
- function updateTreeLights(time){
+ const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,lastLampTick=-Infinity;
+ function updateTreeLights(time,playerPos){
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
+  if(time-lastLampTick>=.35){placeLampLights(playerPos);lastLampTick=time;}
   for(let i=0;i<bulbs.length;i++){
    const o=bulbs[i],phase=Math.atan2(o.z,o.x)*2.0+o.y*.62;
    const wave=.5+.5*Math.sin(time*2.1-phase),twinkle=.5+.5*Math.sin(time*(2.7+(i%5)*.18)+i*2.39996);
@@ -162,7 +186,8 @@ export function buildChristmas(T){
    const c=bulbColors[o.c];flickerColor.copy(c).multiplyScalar(brightness);bulbMesh.setColorAt(i,flickerColor);
    glowColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);auraColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);
   }
-  bulbMesh.instanceColor.needsUpdate=glowColor.needsUpdate=auraColor.needsUpdate=true;
+  for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
+  festivalMesh.instanceColor.needsUpdate=bulbMesh.instanceColor.needsUpdate=glowColor.needsUpdate=auraColor.needsUpdate=true;
   for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=power*(.86+.14*Math.sin(time*1.7+i*2.1));}
   starMat.emissiveIntensity=.85+.18*Math.sin(time*1.6);starGlow.material.opacity=.68+.10*Math.sin(time*1.6);
  }
@@ -193,5 +218,5 @@ export function buildChristmas(T){
   for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
- return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights};
+ return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights};
 }

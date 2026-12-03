@@ -10,7 +10,7 @@ export function winterLayout(){
  for(const z of [-14,14])for(const x of [-3.15,3.15])lamps.push({x,z});
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:17,heading:Math.PI},limit:24};
+ return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:17,heading:Math.PI},limit:72};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
@@ -42,8 +42,8 @@ export function buildChristmas(T){
  // Fine snow grain and large-scale color variation are independent of collision height.
  const grain=new Uint8Array(128*128*4);
  for(let i=0;i<128*128;i++){const v=225+Math.floor(rand()*24);grain.set([v,v,Math.min(255,v+4),255],i*4);}
- const snowMap=new T.DataTexture(grain,128,128,T.RGBAFormat);snowMap.colorSpace=T.SRGBColorSpace;snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;snowMap.repeat.set(42,42);snowMap.magFilter=T.LinearFilter;snowMap.minFilter=T.LinearMipmapLinearFilter;snowMap.generateMipmaps=true;snowMap.needsUpdate=true;
- const groundGeo=new T.PlaneGeometry(108,108,48,48),gp=groundGeo.getAttribute('position'),gc=[];
+ const snowMap=new T.DataTexture(grain,128,128,T.RGBAFormat);snowMap.colorSpace=T.SRGBColorSpace;snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;snowMap.repeat.set(95,95);snowMap.magFilter=T.LinearFilter;snowMap.minFilter=T.LinearMipmapLinearFilter;snowMap.generateMipmaps=true;snowMap.needsUpdate=true;
+ const groundGeo=new T.PlaneGeometry(244,244,108,108),gp=groundGeo.getAttribute('position'),gc=[];
  for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getY(i),v=.91+.045*Math.sin(x*.29+z*.21)+.035*Math.cos(z*.61-x*.16);gc.push(v,v+.015,Math.min(1,v+.045));}
  groundGeo.setAttribute('color',new T.Float32BufferAttribute(gc,3));flat(groundGeo,std(0xf1f6ff,{map:snowMap,vertexColors:true}),0,0,0).name='Snow terrain';
  flat(new T.PlaneGeometry(5.4,49),border,0,0,.006);
@@ -70,7 +70,7 @@ export function buildChristmas(T){
  }
  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pp,3));pg.setAttribute('color',new T.Float32BufferAttribute(pc,3));pg.setIndex(pi);pg.computeVertexNormals();add(pg,std(0xffffff,{vertexColors:true}),0,0,0,false);
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
- const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=30+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
+ const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=108+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
  for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(3.65+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
  const bankMesh=batch(sphere,snowCap,banks.length);
  banks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
@@ -142,10 +142,10 @@ export function buildChristmas(T){
  const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48,0);starGlow.scale.set(3.7,3.7,1);root.add(starGlow);
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
- for(let i=0;i<18;i++){const a=i*TAU/18,r=47+rand()*6,h=8+rand()*11,w=7+rand()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
- const sky=new T.Mesh(new T.SphereGeometry(100,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x17284f)},middle:{value:new T.Color(0x566a98)},lower:{value:new T.Color(0xb0a9c7)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
- const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*91;stars.push(Math.cos(a)*k,y*91,Math.sin(a)*k);}
+ for(let i=0;i<18;i++){const a=i*TAU/18,r=111+rand()*10,h=8+rand()*11,w=7+rand()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
+ const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x17284f)},middle:{value:new T.Color(0x566a98)},lower:{value:new T.Color(0xb0a9c7)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
+ const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));root.add(new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.75,depthWrite:false,fog:false})));
- const moon=add(new T.SphereGeometry(2.4,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-25,36,-69,false);moon.receiveShadow=false;
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;
  return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length};
 }

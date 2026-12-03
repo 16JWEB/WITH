@@ -38,7 +38,7 @@
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.34</small></h1></header>
+<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.35</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
 <script type="module">
@@ -65,14 +65,14 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTargets=[],updateWorldLights=null;
 if(winter){
- const {buildChristmas}=await import('./christmas.js?v=8');const map=buildChristmas(T);updateWorldLights=map.update;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import('./christmas.js?v=9');const map=buildChristmas(T);updateWorldLights=map.update;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,38,103);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
 const {buildMeadow}=await import('./meadow.js?v=3');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
-const {buildExpansion}=await import('./expansion.js?v=3');const expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
+const {buildExpansion}=await import('./expansion.js?v=4');const expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=2');
@@ -336,7 +336,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.34');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.35');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -344,7 +344,7 @@ function updateMagic(dt){
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&castClock.mode==='departed'){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();}});
 
-// Bench interaction is separate from movement physics. Only a validated front approach can enter a seat.
+// Bench interaction uses validated approach points; a backless bench exposes both faces.
 let seat=null,benchTap=null,pendingBench=null;
 const benchAction=document.getElementById('benchAction');
 function seatEase(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
@@ -366,16 +366,21 @@ function sitOn(b){
 const BENCH_RUN_SPEED=3.5;
 function requestBench(b){
  if(!b||!benches.includes(b)||groundDash||axelLanding||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
- if(seat&&seat.bench===b){standUp();return true;}
+ if(seat&&seat.bench.id===b.id){standUp();return true;}
  if(seat)standUp();
  cancelRoute();
- if(dist2(player.position,b.front)<=.045**2&&canSit(b))return sitOn(b);
- if(blocked(b.front.x,b.front.z))return false;
- const found=planRoute(player.position,b.front,obstacles);
- // Never sit at a snapped destination or after a partial/failed route.
- if(!found||dist2(found.end,b.front)>.001**2||!found.points.length)return false;
- pendingBench=b;target=new T.Vector3(b.front.x,0,b.front.z);route=found.points;marker.position.set(target.x,.036,target.z);
- refreshBenchAction();return true;
+ // Select the side nearest the character at the time of the request, not the camera.
+ // If that approach cannot be reached, try the opposite face instead.
+ const sides=benches.filter(o=>o.id===b.id).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front));
+ for(const side of sides){
+  if(dist2(player.position,side.front)<=.045**2&&canSit(side))return sitOn(side);
+  if(blocked(side.front.x,side.front.z))continue;
+  const found=planRoute(player.position,side.front,obstacles);
+  if(!found||dist2(found.end,side.front)>.001**2||!found.points.length)continue;
+  pendingBench=side;target=new T.Vector3(side.front.x,0,side.front.z);route=found.points;marker.position.set(target.x,.036,target.z);
+  refreshBenchAction();return true;
+ }
+ return false;
 }
 function finishRoute(){
  const b=pendingBench;

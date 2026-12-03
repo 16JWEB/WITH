@@ -14,9 +14,9 @@
 @media(any-pointer:coarse){#touchControls{display:block}.desktop-help,.dpad,.desktop-jump{display:none}.mobile-help{display:block}#stage{height:clamp(280px,72dvh,850px)}}
 @media(any-pointer:coarse) and (orientation:landscape) and (max-height:600px){main{padding:6px 10px}header{margin-bottom:5px}#stage{height:calc(100dvh - 44px);min-height:180px}#joystick{width:102px;height:102px;bottom:12px}#touchJump{width:66px;height:66px;bottom:16px}.bar{margin-top:6px}}
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 0.2</small></h1></header>
+<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 0.3</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b>USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button></div></div>
-<div class="bar"><p class="desktop-help">방향키 / WASD 이동 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 목적지 이동<br>휠 확대·축소 · 스페이스바 점프</p><p class="mobile-help">왼쪽 조이스틱 이동 · 화면 드래그 시점 회전 · 오른쪽 점프<br>조이스틱을 누른 채 시점 회전 또는 점프 가능</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button></div></div></main>
+<div class="bar"><p class="desktop-help">방향키 / WASD 이동 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 목적지 이동<br>휠 확대·축소 · 스페이스바 점프</p><p class="mobile-help">왼쪽 조이스틱 이동 · 화면 드래그 시점 회전 · 오른쪽 점프<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>조이스틱을 누른 채 시점 회전 또는 점프 가능</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button></div></div></main>
 <script type="module">
 (async()=>{const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{
 const T=await import('three');
@@ -68,12 +68,42 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])jumpEl.addEve
 jumpEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch')queuedJump=true});
 for(const el of [stickEl,jumpEl])el.addEventListener('contextmenu',e=>e.preventDefault());
 const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(ray.ray.intersectPlane(plane,hit)){target=new T.Vector3(T.MathUtils.clamp(hit.x,-19,19),0,T.MathUtils.clamp(hit.z,-19,19));marker.position.set(target.x,.03,target.z)}}
-function endCamera(e){if(!drag||(e&&e.pointerId!==drag.id))return;const id=drag.id;drag=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id)}
+// Track only touches that begin on the scene; joystick/jump pointers remain independent.
+const sceneTouches=new Map();
+let pinch=null;
+function pairDistance(){const [a,b]=sceneTouches.values();return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+function syncTouchGesture(){
+  if(sceneTouches.size>=2){drag=null;pinch={span:pairDistance(),distance};}
+  else if(sceneTouches.size===1){pinch=null;const [id,p]=sceneTouches.entries().next().value;drag={id,x:p.x,y:p.y,touch:true};}
+  else {pinch=null;if(drag?.touch)drag=null;}
+}
+function endCamera(e){
+  if(!e){const ids=new Set(sceneTouches.keys());if(drag)ids.add(drag.id);sceneTouches.clear();drag=null;pinch=null;for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);return;}
+  const id=e.pointerId;
+  if(sceneTouches.has(id)){sceneTouches.delete(id);syncTouchGesture();if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);return;}
+  if(drag?.id===id){drag=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
+}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')canvas.focus({preventScroll:true});if(e.button===2){e.preventDefault();destination(e);return}if(e.button!==0||drag)return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.005,.10,1.05);drag.x=e.clientX;drag.y=e.clientY});
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){
+    if(drag&&!drag.touch||sceneTouches.has(e.pointerId))return;
+    e.preventDefault();sceneTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);syncTouchGesture();return;
+  }
+  canvas.focus({preventScroll:true});
+  if(e.button===2){e.preventDefault();destination(e);return;}
+  if(e.button!==0||drag||sceneTouches.size)return;
+  e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY,touch:false};canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(sceneTouches.has(e.pointerId)){
+    sceneTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&sceneTouches.size>=2){distance=T.MathUtils.clamp(pinch.distance*pinch.span/pairDistance(),4.5,16);return;}
+  }
+  if(!drag||drag.id!==e.pointerId)return;
+  yaw-=(e.clientX-drag.x)*.008;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.005,.10,1.05);drag.x=e.clientX;drag.y=e.clientY;
+});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,endCamera);
-canvas.addEventListener('wheel',e=>{e.preventDefault();distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),4.5,16)},{passive:false});document.getElementById('reset').onclick=()=>{yaw=.25;pitch=.30;distance=8.8;canvas.focus({preventScroll:true})};
+canvas.addEventListener('wheel',e=>{e.preventDefault();distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),4.5,16)},{passive:false});document.getElementById('reset').onclick=()=>{endCamera();yaw=.25;pitch=.30;distance=8.8;canvas.focus({preventScroll:true})};
 document.getElementById('export').onclick=async()=>{const b=document.getElementById('export');b.disabled=true;try{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');let model=rig.clone(true);model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.set(1,1,1);model.children.filter(c=>c.isGroup).forEach(c=>{c.rotation.x=0});const buffer=await new GLTFExporter().parseAsync(model,{binary:true});const url=URL.createObjectURL(new Blob([buffer],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='usagi-world-v01.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert('GLB 저장 실패: '+e.message)}finally{b.disabled=false}};
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function blocked(x,z){return obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.43)}function step(dx,dz,dt){let nx=T.MathUtils.clamp(player.position.x+dx*dt,-19,19),nz=T.MathUtils.clamp(player.position.z+dz*dt,-19,19);if(!blocked(nx,player.position.z))player.position.x=nx;if(!blocked(player.position.x,nz))player.position.z=nz}

@@ -26,17 +26,18 @@
 #skillPanel>small{display:block;margin-bottom:7px}#portalSkill{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:11px 8px;background:#2a3d55}#portalSkill:disabled{opacity:.56}#portalIcon{width:29px;height:33px;flex:none;border:2px solid #c0d6ff;border-radius:50%;background:radial-gradient(ellipse,#29467a,#8b83c5 65%,#c3e8ff);box-shadow:0 0 9px #aacbff66}#portalSkill strong,#portalSkill small{display:block}#portalSkill small{font-size:11px;margin-top:4px}#skillHint{margin:8px 0 0;color:#b9cce0;font-size:11px;line-height:1.5}
 #castBar{position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:2;width:min(280px,calc(100% - 24px));background:#15283ce8;border:1px solid #7294bb;border-radius:10px;padding:9px 11px;pointer-events:none}#castBar>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}#castBar progress{display:block;width:100%;height:8px;margin:7px 0;accent-color:#a8cfff}#cancelCast{pointer-events:auto;padding:6px 10px;font-size:11px;min-height:34px}#castTime{font-variant-numeric:tabular-nums;white-space:nowrap}#hud{max-width:calc(100% - 100px)}
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#castBar{top:64px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
+#benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.3</small></h1></header>
-<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><div id="castBar" hidden><small id="castDestination"></small><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
-<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
+<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.4</small></h1></header>
+<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><div id="castBar" hidden><small id="castDestination"></small><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
+<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬 · 벤치 클릭 / F 앉기</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭 · 가까운 벤치 터치: 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
 <script type="module">
 (async()=>{const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{
 const T=await import('three');
 const mapParams=new URLSearchParams(location.search),arrivalRequested=mapParams.get('arrival')==='portal';
 // Add an entry only after its map builder is connected. The skill destination list is generated from this registry.
 const MAPS=Object.freeze([
- Object.freeze({id:'meadow',name:'초원',icon:'🌿',description:'푸른 초원과 산책로',available:true}),
+ Object.freeze({id:'meadow',name:'초원',icon:'🌿',description:'꽃밭과 원목 벤치가 있는 산책 공원',available:true}),
  Object.freeze({id:'christmas',name:'크리스마스 마을',icon:'🎄',description:'눈 덮인 겨울 광장',available:true})
 ]);
 function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
@@ -49,20 +50,14 @@ const scene=new T.Scene();scene.background=new T.Color(0xc4e6ef);scene.fog=new T
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0};
+const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTargets=[];
 if(winter){
  const {buildChristmas}=await import('./christmas.js?v=2');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0x9aa9c9);scene.fog=new T.Fog(0x9aa9c9,34,90);camera.far=160;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xc4d8ff);hemisphere.groundColor.setHex(0xb4c0d6);hemisphere.intensity=1.65;
  sun.color.setHex(0xffe0bb);sun.intensity=1.55;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const ground=mesh(new T.PlaneGeometry(90,90),grass,scene);ground.rotation.x=-Math.PI/2;ground.castShadow=false;
-const path=mesh(new T.PlaneGeometry(4.5,32),mat(0xe6d8b4),scene,0,.012,0);path.rotation.x=-Math.PI/2;path.castShadow=false;
-let seed=721;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-const ball=new T.SphereGeometry(1,24,16);function round(parent,material,x,y,z,sx,sy,sz){const m=mesh(ball,material,parent,x,y,z);m.scale.set(sx,sy,sz);return m}
-for(let i=0;i<26;i++){const x=(rand()>.5?1:-1)*(6+rand()*15),z=(rand()-.5)*39,h=2.3+rand()*1.4;obstacles.push({x,z,r:.65,h});mesh(new T.CylinderGeometry(.17,.31,h,10),bark,scene,x,h/2,z);round(scene,i%2?leaf:leaf2,x,h,z,1.2,1.4,1.15);round(scene,leaf,x-.65,h-.3,z+.12,.8,.9,.8);round(scene,leaf2,x+.6,h+.05,z-.12,.85,.95,.8)}
-for(let i=0;i<36;i++){const x=(rand()>.5?1:-1)*(3+rand()*17),z=(rand()-.5)*40;round(scene,stone,x,.13,z,.18+rand()*.3,.13,.21)}
-const flowers=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mat(0xffffff),180);const o=new T.Object3D();for(let i=0;i<180;i++){o.position.set((rand()>.5?1:-1)*(3+rand()*17),.06,(rand()-.5)*40);o.scale.set(.055,.045,.055);o.updateMatrix();flowers.setMatrixAt(i,o.matrix);flowers.setColorAt(i,new T.Color(i%3===0?0xffe28c:i%3===1?0xf4b5c1:0xfff9e8))}scene.add(flowers);
+const {buildMeadow}=await import('./meadow.js?v=1');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
@@ -252,6 +247,7 @@ function cancelMagic(){
 }
 function startMagic(mapId){
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
+ if(seat){setSkillHint('벤치에서 일어난 다음 마법을 사용해 주세요.');return;}
  const chosen=destinationMap(mapId,activeMap);if(!chosen){setSkillHint('이동 가능한 다른 맵을 선택해 주세요.');return;}
  if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){setSkillHint('이동을 멈춘 다음 시전해 주세요.');return;}
@@ -273,7 +269,7 @@ function updateMagic(dt){
  if(mode==='casting'){portalEffects.cast(elapsed);castProgress.value=elapsed;const label=castPhase(elapsed),time=elapsed.toFixed(1)+' / 5.0초';if(castPhaseEl.textContent!==label)castPhaseEl.textContent=label;if(castTime.textContent!==time)castTime.textContent=time;}
  else if(mode==='departed'){portalEffects.cast(5);castProgress.value=5;castPhaseEl.textContent='공간 이동 중';castTime.textContent='5.0 / 5.0초';cancelButton.hidden=true;
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.3');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.4');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);castProgress.value=elapsed*5;}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -281,26 +277,78 @@ function updateMagic(dt){
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&castClock.mode==='departed'){castClock.finish();portalEffects.hide();closeCastUi();}});
 
-function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(k!=='Walk')cancelMagic();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
+// Bench interaction is separate from movement physics. Only a validated front approach can enter a seat.
+let seat=null,benchTap=null;
+const benchAction=document.getElementById('benchAction');
+function seatEase(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+function benchFrontEligible(p,b){
+ const dx=p.x-b.x,dz=p.z-b.z,forward=dx*Math.sin(b.yaw)+dz*Math.cos(b.yaw),lateral=dx*Math.cos(b.yaw)-dz*Math.sin(b.yaw);
+ return forward>=1.12&&forward<=3.0&&Math.abs(lateral)<=1.45&&dist2(p,b.front)<=1.7**2;
+}
+function canSit(b){
+ return !!b&&!seat&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&benchFrontEligible(player.position,b)&&segmentClear(player.position,b.front,obstacles)&&!blocked(b.front.x,b.front.z);
+}
+function closestBench(){let best=null,d=Infinity;for(const b of benches){if(canSit(b)&&dist2(player.position,b.front)<d){best=b;d=dist2(player.position,b.front);}}return best;}
+function sitOn(b){
+ if(!canSit(b))return false;
+ cancelRoute();cancelMagic();keys.clear();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false;
+ seat={bench:b,time:0,fromX:player.position.x,fromZ:player.position.z,fromHeading:heading};
+ benchAction.textContent='일어나기';benchAction.hidden=false;return true;
+}
+function standUp(){
+ if(!seat)return false;
+ const b=seat.bench;seat=null;player.position.set(b.front.x,0,b.front.z);heading=b.yaw;player.rotation.y=heading;poseCharacter(0,0);benchAction.hidden=true;return true;
+}
+function updateSeat(dt){
+ const st=seat,b=st.bench;st.time=Math.min(1,st.time+dt);
+ const t=st.time,approach=seatEase(t/.32),sit=seatEase((t-.32)/.68),rise=Math.sin(Math.PI*sit)*.16;
+ const finalX=b.x+Math.sin(b.yaw)*.23,finalZ=b.z+Math.cos(b.yaw)*.23;
+ player.position.x=t<.32?mix(st.fromX,b.front.x,approach):mix(b.front.x,finalX,sit);
+ player.position.z=t<.32?mix(st.fromZ,b.front.z,approach):mix(b.front.z,finalZ,sit);
+ const turn=seatEase(t/.40),angle=Math.atan2(Math.sin(b.yaw-st.fromHeading),Math.cos(b.yaw-st.fromHeading));
+ heading=st.fromHeading+angle*turn;player.rotation.y=heading;
+ poseCharacter(dt,0);
+ // Sit back onto the wooden boards; feet swing forwards and arms rest low.
+ rig.position.y+=sit*(b.seatY-.11)+rise;rig.rotation.x=mix(rig.rotation.x,-.055,sit);
+ rig.scale.set(1+.025*sit,1-.035*sit,1+.025*sit);
+ for(let i=0;i<2;i++){feet[i].rotation.x=mix(feet[i].rotation.x,-.48,sit);feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+.36,sit);feet[i].position.y=mix(feet[i].position.y,restFeet[i].y-.055,sit);arms[i].rotation.x=mix(arms[i].rotation.x,-.20,sit);arms[i].rotation.z=mix(arms[i].rotation.z,(i===0?-1:1)*.07,sit);}
+ return t<1?'벤치에 앉는 중':'벤치에서 휴식 중';
+}
+function refreshBenchAction(){
+ const b=seat?seat.bench:closestBench(),label=seat?'일어나기':'벤치에 앉기';
+ if(benchAction.textContent!==label)benchAction.textContent=label;benchAction.hidden=!b;
+}
+function tryBenchTap(e){
+ if(!benchTargets.length||isCasting()||castClock.mode==='departed')return;
+ const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
+ ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ const hit=ray.intersectObjects(benchTargets,false)[0];if(!hit)return;
+ const b=benches.find(b=>b.id===hit.object.userData.benchId);
+ if(seat&&seat.bench===b){standUp();return;}sitOn(b);
+}
+benchAction.addEventListener('click',()=>{if(seat)standUp();else sitOn(closestBench());canvas.focus({preventScroll:true});});
+window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){const b=closestBench();if(seat||b){e.preventDefault();if(seat)standUp();else sitOn(b);}}});
+
+function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(k!=='Walk'){standUp();cancelMagic();}if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
 document.querySelectorAll('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(b.dataset.key)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>release(b.dataset.key));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(b.dataset.key)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release(b.dataset.key)})});
 // Joystick, jump and camera each own a separate pointer id; no global single-touch lock.
 const stickEl=document.getElementById('joystick'),knob=document.getElementById('stickKnob'),jumpEl=document.getElementById('touchJump');
 let stickId=null,jumpId=null,stickX=0,stickY=0;
-function updateStick(e){const r=stickEl.getBoundingClientRect(),radius=Math.max(1,r.width*.32),x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius,len=Math.hypot(x,y),clamp=Math.max(1,len);knob.style.transform='translate(calc(-50% + '+(x/clamp*radius)+'px),calc(-50% + '+(y/clamp*radius)+'px))';const strength=Math.max(0,(Math.min(1,len)-.12)/.88);stickX=len?x/len*strength:0;stickY=len?y/len*strength:0;if(strength>0){cancelMagic();cancelRoute()}}
+function updateStick(e){const r=stickEl.getBoundingClientRect(),radius=Math.max(1,r.width*.32),x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius,len=Math.hypot(x,y),clamp=Math.max(1,len);knob.style.transform='translate(calc(-50% + '+(x/clamp*radius)+'px),calc(-50% + '+(y/clamp*radius)+'px))';const strength=Math.max(0,(Math.min(1,len)-.12)/.88);stickX=len?x/len*strength:0;stickY=len?y/len*strength:0;if(strength>0){standUp();cancelMagic();cancelRoute()}}
 function resetStick(){const id=stickId;stickId=null;stickX=stickY=0;knob.style.transform='translate(-50%,-50%)';stickEl.classList.remove('active');if(id!==null&&stickEl.hasPointerCapture(id))stickEl.releasePointerCapture(id)}
-stickEl.addEventListener('pointerdown',e=>{if(stickId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();cancelMagic();stickId=e.pointerId;stickEl.setPointerCapture(stickId);stickEl.classList.add('active');updateStick(e)});
+stickEl.addEventListener('pointerdown',e=>{if(stickId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();standUp();cancelMagic();stickId=e.pointerId;stickEl.setPointerCapture(stickId);stickEl.classList.add('active');updateStick(e)});
 stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])stickEl.addEventListener(ev,e=>{if(e.pointerId===stickId)resetStick()});
 function resetJumpTouch(){const id=jumpId;jumpId=null;jumpEl.classList.remove('active');if(id!==null&&jumpEl.hasPointerCapture(id))jumpEl.releasePointerCapture(id)}
-jumpEl.addEventListener('pointerdown',e=>{if(jumpId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();jumpId=e.pointerId;jumpEl.setPointerCapture(jumpId);jumpEl.classList.add('active');cancelMagic();queuedJump=true});
+jumpEl.addEventListener('pointerdown',e=>{if(jumpId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();jumpId=e.pointerId;jumpEl.setPointerCapture(jumpId);jumpEl.classList.add('active');standUp();cancelMagic();queuedJump=true});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])jumpEl.addEventListener(ev,e=>{if(e.pointerId===jumpId)resetJumpTouch()});
-jumpEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){cancelMagic();queuedJump=true}});
+jumpEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();queuedJump=true}});
 const dashEl=document.getElementById('touchDash');let dashId=null;
 function resetDashTouch(){const id=dashId;dashId=null;dashEl.classList.remove('active');if(id!==null&&dashEl.hasPointerCapture(id))dashEl.releasePointerCapture(id)}
-dashEl.addEventListener('pointerdown',e=>{if(dashId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();dashId=e.pointerId;dashEl.setPointerCapture(dashId);dashEl.classList.add('active');cancelMagic();queuedDash=true});
+dashEl.addEventListener('pointerdown',e=>{if(dashId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();dashId=e.pointerId;dashEl.setPointerCapture(dashId);dashEl.classList.add('active');standUp();cancelMagic();queuedDash=true});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])dashEl.addEventListener(ev,e=>{if(e.pointerId===dashId)resetDashTouch()});
-dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){cancelMagic();queuedDash=true}});
+dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();queuedDash=true}});
 for(const el of [stickEl,jumpEl,dashEl])el.addEventListener('contextmenu',e=>e.preventDefault());
 const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(!dashing&&ray.ray.intersectPlane(plane,hit)){setDestination(hit.x,hit.z)}}
 // Track only touches that begin on the scene; joystick/jump pointers remain independent.
@@ -313,7 +361,7 @@ function syncTouchGesture(){
   else {pinch=null;if(drag?.touch)drag=null;}
 }
 function endCamera(e){
-  if(!e){const ids=new Set(sceneTouches.keys());if(drag)ids.add(drag.id);sceneTouches.clear();drag=null;pinch=null;for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);return;}
+  if(!e){benchTap=null;const ids=new Set(sceneTouches.keys());if(drag)ids.add(drag.id);sceneTouches.clear();drag=null;pinch=null;for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);return;}
   const id=e.pointerId;
   if(sceneTouches.has(id)){sceneTouches.delete(id);syncTouchGesture();if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);return;}
   if(drag?.id===id){drag=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
@@ -322,14 +370,15 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
     if(drag&&!drag.touch||sceneTouches.has(e.pointerId))return;
-    e.preventDefault();sceneTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);syncTouchGesture();return;
+    e.preventDefault();if(!sceneTouches.size)benchTap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};else benchTap=null;sceneTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);syncTouchGesture();return;
   }
   canvas.focus({preventScroll:true});
-  if(e.button===2){e.preventDefault();cancelMagic();destination(e);return;}
+  if(e.button===2){e.preventDefault();standUp();cancelMagic();destination(e);return;}
   if(e.button!==0||drag||sceneTouches.size)return;
-  e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY,touch:false};canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();benchTap={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};drag={id:e.pointerId,x:e.clientX,y:e.clientY,touch:false};canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
+  if(benchTap?.id===e.pointerId&&Math.hypot(e.clientX-benchTap.x,e.clientY-benchTap.y)>9)benchTap=null;
   if(sceneTouches.has(e.pointerId)){
     sceneTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch&&sceneTouches.size>=2){distance=T.MathUtils.clamp(pinch.distance*pinch.span/pairDistance(),4.5,16);return;}
@@ -337,7 +386,7 @@ canvas.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const scale=e.pointerType==='touch'?1.12:1;yaw-=(e.clientX-drag.x)*.008*scale;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.005*scale,.10,1.05);drag.x=e.clientX;drag.y=e.clientY;
 });
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,endCamera);
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{const tap=benchTap;if(tap?.id===e.pointerId)benchTap=null;if(ev==='pointerup'&&tap?.id===e.pointerId&&performance.now()-tap.at<500&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=9&&sceneTouches.size<=1)tryBenchTap(e);endCamera(e);});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);distance=T.MathUtils.clamp(distance*Math.exp(Math.max(-600,Math.min(600,dy))*.001),4.5,16)},{passive:false});document.getElementById('reset').onclick=()=>{endCamera();yaw=.25;pitch=.30;distance=8.8;canvas.focus({preventScroll:true})};
 document.getElementById('export').onclick=async()=>{const b=document.getElementById('export');b.disabled=true;try{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');let model=restRig.clone(true);const buffer=await new GLTFExporter().parseAsync(model,{binary:true});const url=URL.createObjectURL(new Blob([buffer],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='usagi-world-v09.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert('GLB 저장 실패: '+e.message)}finally{b.disabled=false}};
 // Use stable CSS viewport heights; only resize the drawing buffer when the actual stage changes.
@@ -528,20 +577,20 @@ function followCamera(dt,instant=false){
  viewYaw+=Math.atan2(Math.sin(yaw-viewYaw),Math.cos(yaw-viewYaw))*k;
  viewPitch+=(pitch-viewPitch)*k;viewDistance+=(distance-viewDistance)*k;
  // Keep the character framed in the air without snapping on every landing.
- const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,1.20+jump*.48+(magicFrame?.85:0),player.position.z);focus.lerp(goal,fk);
+ const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,1.20+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
- const clear=cameraClearance(focus,dx,dy,dz,viewDistance,obstacles);
+ const clear=cameraClearance(focus,dx,dy,dz,viewDistance,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles);
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
  camera.position.set(focus.x+dx*actualCameraDistance,focus.y+dy*actualCameraDistance,focus.z+dz*actualCameraDistance);camera.lookAt(focus);
 }
 
-function frame(now){resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(castClock.mode==='departed'){followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}applyAirInput();
+function frame(now){resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(castClock.mode==='departed'){followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}applyAirInput();
 let u=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),v=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),dx=0,dz=0,speed=3.5;
 if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(u||v){cancelRoute();speed*=Math.min(1,Math.hypot(u,v));if(keys.has('Walk')&&!jumpCount)speed*=.48;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){cancelRoute();}else{const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z;
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
-advanceAir(dt);const dashAvailable=isCasting()||jumpCount>0&&!dashUsed;if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=poseCharacter(dt,actualSpeed);updateMagic(rawDt);
+advanceAir(dt);const dashAvailable=isCasting()||jumpCount>0&&!dashUsed;if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=poseCharacter(dt,actualSpeed);updateMagic(rawDt);refreshBenchAction();
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;loading.hidden=true;}requestAnimationFrame(frame)}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);

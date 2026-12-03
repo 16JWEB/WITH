@@ -37,7 +37,7 @@ export function buildChristmas(T){
  const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
  let seed=12537;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra});
- const snowCap=std(0xf3f8ff),path=std(0x9da5b0),plaza=std(0xb1b4bf),border=std(0x858d9d),wood=std(0x795744),pine=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),pineSnow=std(0xe7f3ff,{vertexColors:true,side:T.DoubleSide}),iron=std(0x313b50,{metalness:.35,roughness:.53}),gold=std(0xd5a450,{metalness:.48,roughness:.35}),glass=std(0xffdb9f,{emissive:0xffb451,emissiveIntensity:2.1,roughness:.38});
+ const snowCap=std(0xf3f8ff),path=std(0x9da5b0),plaza=std(0xb1b4bf),border=std(0x858d9d),wood=std(0x795744),pine=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),pineSnow=std(0xe7f3ff,{vertexColors:true,side:T.DoubleSide}),iron=std(0x313b50,{metalness:.35,roughness:.53}),gold=std(0xd5a450,{metalness:.48,roughness:.35}),glass=new T.MeshBasicMaterial({color:0xe99a45,toneMapped:false});
  function add(geo,mat,x,y,z,shadow=true){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;root.add(m);return m;}
  function flat(geo,mat,x,z,y=.012){const m=add(geo,mat,x,y,z,false);m.rotation.x=-Math.PI/2;return m;}
  // Fine snow grain and large-scale color variation are independent of collision height.
@@ -137,7 +137,7 @@ export function buildChristmas(T){
   const base=add(box,iron,x,2.21+headLift,z);base.scale.set(.38,.075,.38);const roof=add(roofGeo,iron,x,2.79+headLift,z);roof.rotation.y=Math.PI/4;add(capGeo,gold,x,2.96+headLift,z);
   const cameraSpheres=[];for(let y=.45;y<8.35;y+=.55)cameraSpheres.push({x,y,z,r:.31});cameraSpheres.push({x,y:lampY,z,r:.38},{x,y:9,z,r:.35});
   obstacles.push({x,z,r:.34,h:lampTop,cameraSpheres});
-  lightPoints.push({x,y:lampY,z,color:new T.Color(0xffcb82)});
+  lightPoints.push({x,y:lampY,z,color:new T.Color(0xff8d32).multiplyScalar(.62)});
   const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
   const n=Math.ceil(Math.hypot(x,z)/.55);
   for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
@@ -151,7 +151,7 @@ export function buildChristmas(T){
  const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
  // All eight pools stay visible, while only a small set of real lights follows the player.
  // Keep a fixed light count to prevent shader recompilation during walking.
- const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xffc181,280,20,2);l.castShadow=false;root.add(l);return l;});
+ const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xff923c,165,20,2);l.castShadow=false;root.add(l);return l;});
  function placeLampLights(playerPos){const p=playerPos||{x:0,z:0};const nearest=lamps.slice().sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2);lampLights.forEach((l,i)=>l.position.set(nearest[i].x,lampY-.25,nearest[i].z));}
  placeLampLights();
  const centralLight=new T.PointLight(0xffc27c,38,11,2);centralLight.position.set(0,2.1,0);root.add(centralLight);
@@ -159,7 +159,7 @@ export function buildChristmas(T){
  const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
  const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
  // Soft ground illumination for every lantern, including ones outside the real-light budget.
- const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xffbd74,transparent:true,opacity:.44,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.24,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const poolGeo=new T.PlaneGeometry(13,13);for(const {x,z} of lamps){const m=flat(poolGeo,poolMat,x,z,.048);m.renderOrder=1;m.receiveShadow=false;}
  const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));

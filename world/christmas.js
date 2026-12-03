@@ -168,13 +168,13 @@ export function buildChristmas(T){
  const tightGlow=new T.Points(glowGeo,new T.PointsMaterial({map:glowTex,size:.68,vertexColors:true,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
  root.add(tightGlow);
  const auraGeo=new T.BufferGeometry();auraGeo.setAttribute('position',new T.Float32BufferAttribute(lp.slice(0,bulbs.length*3),3));const auraColor=new T.Float32BufferAttribute(lc.slice(0,bulbs.length*3),3).setUsage(T.DynamicDrawUsage);auraGeo.setAttribute('color',auraColor);
- root.add(new T.Points(auraGeo,new T.PointsMaterial({map:glowTex,size:1.36,vertexColors:true,transparent:true,opacity:.32,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})));
+ const aura=new T.Points(auraGeo,new T.PointsMaterial({map:glowTex,size:1.36,vertexColors:true,transparent:true,opacity:.32,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));root.add(aura);
  bulbMesh.instanceColor.setUsage(T.DynamicDrawUsage);
  // A few representative local lights illuminate physical surfaces; never one light per bulb.
  const treeLights=[];
  const specs=[{x:2.45,y:2.5,z:1.8,color:0xffc789,power:14,range:6.4},{x:-1.8,y:5.3,z:-1.5,color:0xa4c9ff,power:12,range:5.7},{x:.9,y:8.9,z:-.45,color:0xffbd93,power:10,range:4.6}];
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
- const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,lastLampTick=-Infinity;
+ const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,lastLampTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
@@ -188,8 +188,8 @@ export function buildChristmas(T){
   }
   for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
   festivalMesh.instanceColor.needsUpdate=bulbMesh.instanceColor.needsUpdate=glowColor.needsUpdate=auraColor.needsUpdate=true;
-  for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=power*(.86+.14*Math.sin(time*1.7+i*2.1));}
-  starMat.emissiveIntensity=.85+.18*Math.sin(time*1.6);starGlow.material.opacity=.68+.10*Math.sin(time*1.6);
+  for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=festivalLevel*power*(.86+.14*Math.sin(time*1.7+i*2.1));}
+  starMat.emissiveIntensity=festivalLevel*(.85+.18*Math.sin(time*1.6));starGlow.material.opacity=festivalLevel*(.68+.10*Math.sin(time*1.6));
  }
  const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48,0);starGlow.scale.set(3.7,3.7,1);root.add(starGlow);updateTreeLights(0);
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
@@ -197,8 +197,10 @@ export function buildChristmas(T){
  for(let i=0;i<18;i++){const a=i*TAU/18,r=129+rand()*10,h=8+rand()*11,w=7+rand()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
  const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
- const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));root.add(new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false})));
- const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;
+ const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
+ function setFestival(a){festivalLevel=a;for(const l of lampLights)l.intensity=165*a;centralLight.intensity=38*a;poolMat.opacity=.24*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.
  const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});
@@ -218,5 +220,5 @@ export function buildChristmas(T){
   for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
- return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights};
+ return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
 }

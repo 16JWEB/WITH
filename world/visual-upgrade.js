@@ -91,11 +91,14 @@ export function applyLightweightIce(T,scene){
  // Preserve the original baked ice color and skate scratches. Remove per-pixel bump
  // sampling as well: the existing texture and ordinary PBR highlights supply detail.
  material.bumpMap=null;material.bumpScale=0;material.roughness=.31;material.metalness=.025;
+ const atmosphere=material.userData.withIceAtmosphere={upper:{value:new T.Color(0x879fc5)},lower:{value:new T.Color(0xc5d7e8)}};
  const previous=material.onBeforeCompile;
  material.onBeforeCompile=function(shader,renderer){
   if(typeof previous==='function')previous.call(this,shader,renderer);
   const marker='#include <opaque_fragment>';
   if(!shader.fragmentShader.includes(marker))return;
+  shader.uniforms.withIceUpper=atmosphere.upper;shader.uniforms.withIceLower=atmosphere.lower;
+  shader.fragmentShader='uniform vec3 withIceUpper; uniform vec3 withIceLower;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace(marker,`
   // Static reflected sky gradient evaluated from the existing PBR view normal.
   // Transform the reflected view-space direction to world space, without a texture lookup.
@@ -103,7 +106,7 @@ export function applyLightweightIce(T,scene){
   vec3 withIceR = reflect(-withIceV, normal);
   vec3 withIceWorldR = vec3(dot(viewMatrix[0].xyz, withIceR),dot(viewMatrix[1].xyz, withIceR),dot(viewMatrix[2].xyz, withIceR));
   float withIceHeight = clamp(withIceWorldR.y,0.0,1.0);
-  vec3 withIceSky = mix(vec3(0.69,0.79,0.89),vec3(0.24,0.42,0.66),withIceHeight);
+  vec3 withIceSky = mix(withIceLower,withIceUpper,withIceHeight);
   // Broad warm horizon highlight, fixed to the environment rather than the camera.
   float withIceWarm = max(0.0,dot(withIceWorldR,vec3(-0.69,0.18,0.70)));
   withIceWarm *= withIceWarm;
@@ -114,7 +117,7 @@ export function applyLightweightIce(T,scene){
   outgoingLight = mix(outgoingLight, withIceSky, 0.045+0.18*withIceF);
   `+marker);
  };
- material.customProgramCacheKey=()=> 'with-ice-static-sky-v1';
+ material.customProgramCacheKey=()=> 'with-ice-static-sky-v2';
  material.needsUpdate=true;return true;
 }
 export async function upgradeScenery(T,scene,layout,obstacles,winter,compact){

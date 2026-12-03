@@ -28,7 +28,7 @@
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#castBar{top:64px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.8</small></h1></header>
+<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.9</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><div id="castBar" hidden><small id="castDestination"></small><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
 <script type="module">
@@ -52,13 +52,17 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTargets=[];
 if(winter){
- const {buildChristmas}=await import('./christmas.js?v=3');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
- scene.background.setHex(0xb0a9c7);scene.fog=new T.Fog(0xa4a9c1,38,103);camera.far=160;camera.fov=54;camera.updateProjectionMatrix();
+ const {buildChristmas}=await import('./christmas.js?v=4');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ scene.background.setHex(0xb0a9c7);scene.fog=new T.Fog(0xa4a9c1,38,103);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xc4d8ff);hemisphere.groundColor.setHex(0xb4c0d6);hemisphere.intensity=1.45;
  sun.color.setHex(0xffe0bb);sun.intensity=1.38;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const {buildMeadow}=await import('./meadow.js?v=1');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
+const {buildMeadow}=await import('./meadow.js?v=2');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
+const {buildExpansion}=await import('./expansion.js?v=1');const expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
+// Keep the original shadow density by moving the same-sized light frustum with the player.
+const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity;
+function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4;if(x!==shadowX||z!==shadowZ){shadowX=x;shadowZ=z;sun.target.position.set(x,0,z);sun.position.set(x+shadowOffset.x,shadowOffset.y,z+shadowOffset.z);}}
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
 const FUR='#ffeab5',FUR_HEX=0xffeab5;
@@ -280,7 +284,7 @@ function updateMagic(dt){
  if(mode==='casting'){meditationController.apply(elapsed,true);portalEffects.cast(elapsed);castProgress.value=elapsed;const label=castPhase(elapsed),time=elapsed.toFixed(1)+' / 5.0초';if(castPhaseEl.textContent!==label)castPhaseEl.textContent=label;if(castTime.textContent!==time)castTime.textContent=time;}
  else if(mode==='departed'){meditationController.apply(5,true);portalEffects.cast(5);castProgress.value=5;castPhaseEl.textContent='공간 이동 중';castTime.textContent='5.0 / 5.0초';cancelButton.hidden=true;
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.8');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.9');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();meditationController.reset();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);castProgress.value=elapsed*5;}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -439,11 +443,16 @@ window.addEventListener('resize',requestResize,{passive:true});
 // Bounded grid A* with exact circle/segment clearance and line-of-sight smoothing.
 // Grid search runs only on a destination click, never inside the rendering loop.
 const WORLD_LIMIT=mapLimit,PLAYER_RADIUS=.43,NAV_MARGIN=.12,GRID_STEP=.5,GRID_N=Math.round(WORLD_LIMIT*2/GRID_STEP)+1;
+// Static obstacles are indexed into 6-unit buckets, including the full navigation clearance.
+const COLLISION_CELL=6,collisionCells=new Map();
+for(const o of obstacles){const r=o.r+PLAYER_RADIUS+NAV_MARGIN;for(let x=Math.floor((o.x-r)/COLLISION_CELL);x<=Math.floor((o.x+r)/COLLISION_CELL);x++)for(let z=Math.floor((o.z-r)/COLLISION_CELL);z<=Math.floor((o.z+r)/COLLISION_CELL);z++){const k=x+':'+z;let list=collisionCells.get(k);if(!list)collisionCells.set(k,list=[]);list.push(o);}}
+function nearbyObstacles(a,b,obs,margin){if(obs!==obstacles||margin>NAV_MARGIN)return obs;const x0=Math.floor(Math.min(a.x,b.x)/COLLISION_CELL),x1=Math.floor(Math.max(a.x,b.x)/COLLISION_CELL),z0=Math.floor(Math.min(a.z,b.z)/COLLISION_CELL),z1=Math.floor(Math.max(a.z,b.z)/COLLISION_CELL);if(x0===x1&&z0===z1)return collisionCells.get(x0+':'+z0)||[];if((x1-x0+1)*(z1-z0+1)>obs.length*1.5)return obs;const found=new Set();for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(const o of collisionCells.get(x+':'+z)||[])found.add(o);return found;}
+const navEdges=new Uint8Array(GRID_N*GRID_N*8);
 const limit=x=>Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT,x));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 function segmentClear(a,b,obs,margin=0){
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
- for(const o of obs){const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0;
+ for(const o of nearbyObstacles(a,b,obs,margin)){const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0;
   const r=o.r+PLAYER_RADIUS+margin;if((a.x+dx*k-o.x)**2+(a.z+dz*k-o.z)**2<r*r-1e-10)return false;}
  return true;
 }
@@ -470,7 +479,7 @@ function planRoute(start,requested,obs){
  const source=nearestGrid(start,obs,true),dest=nearestGrid(end,obs,true);if(source<0||dest<0)return null;
  const N=GRID_N*GRID_N,g=new Float64Array(N),parent=new Int32Array(N),closed=new Uint8Array(N),heap=[];
  g.fill(Infinity);parent.fill(-1);g[source]=0;
- const heuristic=id=>Math.sqrt(dist2(gridPoint(id),gridPoint(dest)));
+ const heuristic=id=>{const dx=Math.abs(id%GRID_N-dest%GRID_N),dz=Math.abs(Math.floor(id/GRID_N)-Math.floor(dest/GRID_N));return GRID_STEP*(Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz));};
  function push(id,score){let i=heap.length;heap.push({id,score});while(i>0){const p=(i-1)>>1;if(heap[p].score<=score)break;heap[i]=heap[p];i=p;}heap[i]={id,score};}
  function pop(){const top=heap[0],tail=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].score<heap[c].score)c++;if(heap[c].score>=tail.score)break;heap[i]=heap[c];i=c;}heap[i]=tail;}return top.id;}
  push(source,heuristic(source));
@@ -481,7 +490,7 @@ function planRoute(start,requested,obs){
    if((!i&&!j)||x+i<0||x+i>=GRID_N||z+j<0||z+j>=GRID_N)continue;
    const next=(z+j)*GRID_N+x+i;if(closed[next])continue;
    const cost=g[id]+GRID_STEP*Math.hypot(i,j);if(cost>=g[next])continue;
-   const b=gridPoint(next);if(!segmentClear(a,b,obs,NAV_MARGIN))continue;
+   const b=gridPoint(next),rawDir=(j+1)*3+i+1,edge=id*8+rawDir-(rawDir>4?1:0);let clear=obs===obstacles?navEdges[edge]:0;if(!clear){clear=segmentClear(a,b,obs,NAV_MARGIN)?1:2;if(obs===obstacles)navEdges[edge]=clear;}if(clear===2)continue;
    g[next]=cost;parent[next]=id;push(next,cost+heuristic(next));
   }
  }
@@ -593,6 +602,7 @@ function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r){
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
  let nearest=wanted;
  for(const o of obs){
+  if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+o.r+4)continue;
   if(o.cameraSpheres){for(const b of o.cameraSpheres){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12);if(t<nearest)nearest=t-.18;}continue;}
   // Match the three existing tree crowns; trunk is approximated by short overlapping spheres.
   for(const [x,y,z,r] of [[o.x,o.h,o.z,1.43],[o.x-.65,o.h-.3,o.z+.12,.94],[o.x+.6,o.h+.05,o.z-.12,1.0]]){
@@ -613,7 +623,7 @@ function followCamera(dt,instant=false){
  const clear=cameraClearance(focus,dx,dy,dz,viewDistance,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles);
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
- camera.position.set(focus.x+dx*actualCameraDistance,focus.y+dy*actualCameraDistance,focus.z+dz*actualCameraDistance);camera.lookAt(focus);
+ camera.position.set(focus.x+dx*actualCameraDistance,focus.y+dy*actualCameraDistance,focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);
 }
 
 function frame(now){resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(castClock.mode==='departed'){followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}applyAirInput();

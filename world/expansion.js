@@ -32,7 +32,7 @@ export function buildExpansion(T,winter){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.9,...extra});
  const road=mat(winter?0xaeb5bf:0xe5d6b5),border=mat(winter?0x858d9d:0xc3b492),wood=mat(0x795744),foliage=mat(0xffffff),snow=mat(0xf3f8ff),rockMat=mat(winter?0xa4b0bf:0xb6bba6);
  function flat(w,d,m,x,z,y){const a=new T.Mesh(new T.PlaneGeometry(w,d),m);a.rotation.x=-Math.PI/2;a.position.set(x,y,z);a.receiveShadow=true;root.add(a);}
- for(const p of layout.roads){flat(p.w+.35,p.d+.35,border,p.x,p.z,.005);flat(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));}
+ for(const p of layout.roads){flat(p.w+.35,p.d+.35,border,p.x,p.z,.005+(p.axis==='x'?.0008:0));flat(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));}
  // Each section owns its batches, so Three.js can frustum-cull them individually.
  const cells=new Map(),size=24;
  function cell(o){const key=Math.floor(o.x/size)+':'+Math.floor(o.z/size);if(!cells.has(key))cells.set(key,{trees:[],rocks:[],banks:[]});return cells.get(key);}

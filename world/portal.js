@@ -121,7 +121,7 @@ export function createPortalEffects(T,scene,player,rig){
   for(let i=0;i<N;i++){let k=noise[i][0]*total,o=list[0];for(const a of list){o=a;k-=a.weight;if(k<=0)break;}const j=Math.min(o.count-1,Math.floor(noise[i][1]*o.count))*3,at=n=>o.idx?o.idx.getX(j+n):j+n;o.mesh.getVertexPosition(at(0),va);o.mesh.getVertexPosition(at(1),vb);o.mesh.getVertexPosition(at(2),vc);const r=Math.sqrt(noise[i][2]),q=noise[i][3];tmp.copy(va).multiplyScalar(1-r).addScaledVector(vb,r*(1-q)).addScaledVector(vc,r*q).applyMatrix4(o.mesh.matrixWorld).sub(origin);samples.set([tmp.x,tmp.y,tmp.z],i*3);}
  }
  let previous={g:0,p:0,b:0,d:0,time:0},departureCaptured=false;
- function render(g,p,b,d,time,particleMode='cast',fade=1){
+ function render(g,p,b,d,time,particleMode='cast',fade=1,charge=false){
   root.visible=true;ground.visible=g>.001;portal.visible=p>.001;beam.visible=b>.001;
   ground.scale.setScalar((.30+.70*ease(g))*(1+.014*g*Math.sin(time*3.1)));runes.rotation.y=time*.43;stars.rotation.y=-time*.31;
   for(let i=0;i<gRings.length;i++){const m=gRings[i];m.material.opacity=g*fade*(.47+.15*Math.sin(time*2.2+i*1.3));}
@@ -134,7 +134,7 @@ export function createPortalEffects(T,scene,player,rig){
   const intensity=Math.max(g*.28,p*.45,b);points.visible=intensity*fade>.002;pointsMat.opacity=fade;
   for(let i=0;i<N;i++){const k=i*3,[r,u,v,w]=noise[i];let x,y,z,alpha;
    let sparkle=.72+.68*w;
-   if(particleMode==='cast'&&time>=4&&i<N*.76){
+   if(particleMode==='cast'&&time>=(charge?4.3:4)&&i<N*.76){
     // Start at the actual character surface, curl into a rising narrow spiral.
     const q=sat((d-r*.26)/.74),travel=ease(q),turn=(4.1+v*2.1)*travel;
     const sx=samples[k],sy=samples[k+1],sz=samples[k+2],c=Math.cos(turn),sn=Math.sin(turn),curl=Math.sin(q*Math.PI);
@@ -176,7 +176,7 @@ export function createPortalEffects(T,scene,player,rig){
  function resetAtPlayer(){restore();root.position.copy(player.position);departureCaptured=false;capture();previous={g:0,p:0,b:0,d:0,time:0};}
  return {
   start(){resetAtPlayer();render(0,0,0,0,0)},
-  cast(t){if(t>=4&&!departureCaptured){capture();departureCaptured=true;}const g=ease(t),p=ease((t-1)/3),q=sat(t-4);const b=t>=4?Math.sin(Math.PI*sat(q*.94))* .7+.30*q:0;render(g,p,b,q,t);dissolve(ease(q/.86));},
+  cast(t,charge=false){const depart=charge?4.3:4;if(t>=depart&&!departureCaptured){capture();departureCaptured=true;}const g=ease(t),p=ease((t-1)/3),q=sat((t-depart)/(5-depart));const b=t>=depart?Math.sin(Math.PI*sat(q*.94))*.7+.30*q:charge?.16*ease((t-3.5)/.8):0;render(g,p,b,q,t,'cast',1,charge);dissolve(ease(q/.86));},
   arrive(){resetAtPlayer();render(1,1,.65,0,0,'arrival');dissolve(1);},
   arrival(t){const q=sat(t);render(1-ease(q),1-ease(q),1-ease(q),ease(q),t,'arrival');dissolve(1-ease(q/.83));},
   cancel(){restore();},

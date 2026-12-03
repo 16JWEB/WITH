@@ -52,14 +52,14 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTargets=[];
 if(winter){
- const {buildChristmas}=await import('./christmas.js?v=4');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import('./christmas.js?v=5');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xb0a9c7);scene.fog=new T.Fog(0xa4a9c1,38,103);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xc4d8ff);hemisphere.groundColor.setHex(0xb4c0d6);hemisphere.intensity=1.45;
  sun.color.setHex(0xffe0bb);sun.intensity=1.38;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const {buildMeadow}=await import('./meadow.js?v=2');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
+const {buildMeadow}=await import('./meadow.js?v=3');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
-const {buildExpansion}=await import('./expansion.js?v=1');const expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
+const {buildExpansion}=await import('./expansion.js?v=2');const expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
 // Keep the original shadow density by moving the same-sized light frustum with the player.
 const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity;
 function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4;if(x!==shadowX||z!==shadowZ){shadowX=x;shadowZ=z;sun.target.position.set(x,0,z);sun.position.set(x+shadowOffset.x,shadowOffset.y,z+shadowOffset.z);}}

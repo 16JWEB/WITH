@@ -32,7 +32,7 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0};
 if(winter){
- const {buildChristmas}=await import('./christmas.js?v=1');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import('./christmas.js?v=2');const map=buildChristmas(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0x9aa9c9);scene.fog=new T.Fog(0x9aa9c9,34,90);camera.far=160;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xc4d8ff);hemisphere.groundColor.setHex(0xb4c0d6);hemisphere.intensity=1.65;
  sun.color.setHex(0xffe0bb);sun.intensity=1.55;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();

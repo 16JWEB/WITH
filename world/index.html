@@ -29,7 +29,7 @@
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.17</small></h1></header>
+<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.18</small></h1></header>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
 <script type="module">
@@ -317,7 +317,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5);
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.17');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.18');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -678,12 +678,49 @@ const restFeet=feet.map(f=>({x:f.position.x,y:f.position.y,z:f.position.z}));
   const sole=m[13]-Math.hypot(m[1],m[5],m[9]);
   rig.position.y+=(.012-sole)*w;
  }
+// Skating crouch for the short-paw rig: bend through body compression and foot placement.
+function skatingCrouchWeight(p){
+ const enter=smooth01(p.age/.20),release=smooth01((p.age-p.turn-p.hold)/p.forward);
+ return enter*(1-release);
+}
+function plantSkatingFeet(weight){
+ if(weight<=0)return;
+ let sole=Infinity;
+ for(const f of feet){
+  const paw=f.children[0];paw.updateWorldMatrix(true,false);const m=paw.matrixWorld.elements;
+  // Conservative lower bound of the paw (the actual mesh has a flattened sole).
+  sole=Math.min(sole,m[13]-Math.hypot(m[1],m[5],m[9]));
+ }
+ rig.position.y+=(.012-sole)*weight;
+}
+function poseSkatingPrep(d){
+ const p=d.prep,release=smooth01((p.age-p.turn-p.hold)/p.forward),bend=skatingCrouchWeight(p);
+ const turn=prepFacing(p),supportSide=d.support===0?-1:1;
+ // YXZ applies the lean in the character's facing direction even at 180 degrees.
+ rig.rotation.set(mix(mix(rig.rotation.x,.24,bend),.16,release),turn,mix(mix(rig.rotation.z,-supportSide*.065,bend),0,release),'YXZ');
+ rig.scale.set(mix(mix(rig.scale.x,1.035,bend),1,release),mix(mix(rig.scale.y,.91,bend),1,release),mix(mix(rig.scale.z,1.025,bend),1,release));
+ rig.position.y=mix(rig.position.y,motion.bodyY,release);
+ for(let i=0;i<2;i++){
+  const side=i===0?-1:1,planted=i===d.support;
+  // A wider, slightly staggered stance and forward-set paws suggest flexed knees.
+  feet[i].position.x=mix(mix(feet[i].position.x,side*(planted?.19:.29),bend),restFeet[i].x,release);
+  feet[i].position.y=mix(mix(feet[i].position.y,restFeet[i].y+(planted?.115:.145),bend),restFeet[i].y+.07,release);
+  feet[i].position.z=mix(mix(feet[i].position.z,restFeet[i].z+(planted?.20:.04),bend),restFeet[i].z,release);
+  feet[i].rotation.x=mix(mix(feet[i].rotation.x,-.24,bend),-.10,release);
+  arms[i].position.x=mix(mix(arms[i].position.x,restArms[i].x+side*.045,bend),restArms[i].x+side*.12,release);
+  arms[i].position.y=mix(mix(arms[i].position.y,restArms[i].y+.025,bend),restArms[i].y+.09,release);
+  arms[i].rotation.x=mix(mix(arms[i].rotation.x,-.30,bend),.12,release);
+  arms[i].rotation.z=mix(mix(arms[i].rotation.z,side*.65,bend),side,release);
+  ears[i].rotation.x=mix(mix(ears[i].rotation.x,-.09,bend),-.13,release);
+ }
+ // Release the planted stance smoothly into the takeoff pose.
+ plantSkatingFeet(bend);
+}
 // Figure-skating Axel: forward takeoff, 4.5 revolutions, open arms on backward landing.
 function axelRotation(p){return AXEL_TURNS*Math.PI*2*smooth01(p);}
 function poseAxel(a){
  const p=clamp01(a.age/AXEL_DURATION),tuck=smooth01(p/.16)*(1-smooth01((p-.80)/.20));
- rig.rotation.y=a.spin*axelRotation(p);
- rig.rotation.x=mix(.16,-.045,tuck);rig.rotation.z=.035*a.spin*tuck;
+ rig.rotation.set(mix(.16,-.045,tuck),a.spin*axelRotation(p),.035*a.spin*tuck,'YXZ');
  rig.scale.set(1-.035*tuck,1+.045*tuck,1-.035*tuck);
  for(let i=0;i<2;i++){
   const side=i===0?-1:1;
@@ -699,27 +736,29 @@ function poseAxel(a){
 }
 function poseAxelLanding(a){
  const p=clamp01(a.age/AXEL_RECOVERY),w=1-smooth01((a.age-.14)/(AXEL_RECOVERY-.14));
- // Hold the backward landing edge, then turn forward in the original spin direction.
- rig.rotation.y=landingFacing(a);
- rig.rotation.x=mix(rig.rotation.x,.12,w);
- rig.scale.y=mix(rig.scale.y,.91,w);
+ // Absorb the landing with a soft crouch before rising into forward glide.
+ const bend=w*(.45+.55*smooth01(a.age/.10));
+ rig.rotation.set(mix(rig.rotation.x,.24,bend),landingFacing(a),mix(rig.rotation.z,(a.support===0?1:-1)*.055,bend),'YXZ');
+ rig.scale.y=mix(rig.scale.y,.91,bend);
  for(let i=0;i<2;i++){
   const side=i===0?-1:1,planted=i===a.support;
   arms[i].position.x+=side*.12*w;arms[i].rotation.z=mix(arms[i].rotation.z,side*.92,w);
-  feet[i].position.y=mix(feet[i].position.y,restFeet[i].y+(planted?0:.14),w);
-  feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+(planted?.04:-.18),w);
+  feet[i].position.y=mix(feet[i].position.y,restFeet[i].y+(planted?.10:.17),bend);
+  feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+(planted?.17:-.10),w);
+  feet[i].rotation.x=mix(feet[i].rotation.x,-.24,bend);
  }
+ plantSkatingFeet(w);
 }
 function poseCharacter(dt,actualSpeed){
  const label=updateMotion(motion,dt,groundDash||axelLanding?0:actualSpeed,jump,vy,jumpCount,dashing,t);
  // Squash/tilt occur around the rig base; physical jump remains a separate exact offset.
- rig.rotation.x=motion.tilt;rig.rotation.y=0;rig.rotation.z=motion.roll;
+ rig.rotation.set(motion.tilt,0,motion.roll,'XYZ');
  rig.position.y=jump+motion.bodyY;
  rig.scale.set(motion.sx,motion.sy,motion.sz);
  for(let i=0;i<2;i++){const l=motion.limbs[i];feet[i].position.x=restFeet[i].x;arms[i].position.x=restArms[i].x;arms[i].position.y=restArms[i].y;feet[i].position.y=restFeet[i].y+l.fy;feet[i].position.z=restFeet[i].z+l.fz;feet[i].rotation.x=l.fx;arms[i].rotation.x=l.arm;arms[i].rotation.z=l.armZ;ears[i].rotation.x=l.earX;ears[i].rotation.z=l.earZ;}
  if(axel){poseAxel(axel);return '쿼드러플 악셀 · 4½회전';}
  if(axelLanding){poseAxelLanding(axelLanding);return '쿼드러플 악셀 · 착지';}
- if(groundDash){const d=groundDash;d.style.apply(d);if(d.prep){const p=d.prep,blend=smooth01((p.age-p.turn-p.hold)/p.forward);rig.rotation.y=prepFacing(p);rig.rotation.x=mix(rig.rotation.x,.16,blend);rig.rotation.z=mix(rig.rotation.z,0,blend);rig.position.y=mix(rig.position.y,motion.bodyY,blend);for(let i=0;i<2;i++){const side=i===0?-1:1;arms[i].position.x=mix(arms[i].position.x,restArms[i].x+side*.12,blend);arms[i].position.y=mix(arms[i].position.y,restArms[i].y+.09,blend);arms[i].rotation.x=mix(arms[i].rotation.x,.12,blend);arms[i].rotation.z=mix(arms[i].rotation.z,side,blend);feet[i].position.x=mix(feet[i].position.x,restFeet[i].x,blend);feet[i].position.y=mix(feet[i].position.y,restFeet[i].y+.07,blend);feet[i].position.z=mix(feet[i].position.z,restFeet[i].z,blend);feet[i].rotation.x=mix(feet[i].rotation.x,-.10,blend);ears[i].rotation.x=mix(ears[i].rotation.x,-.13,blend);}return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
+ if(groundDash){const d=groundDash;d.style.apply(d);if(d.prep){poseSkatingPrep(d);return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
  return label;
 }
 const focus=new T.Vector3(0,1.25,0),goal=new T.Vector3();let oldStatus='',firstFrame=true;

@@ -18,20 +18,30 @@
 
 /* Skill controls are fixed to the game viewport, not the scrolling document. */
 #skillMenu{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100% - 24px);pointer-events:none}
-#skillMenu button,#skillPanel{pointer-events:auto}#skillToggle{display:flex;align-items:center;gap:9px;background:#17283be8;border-color:#8babc8;font-weight:750;min-height:42px}#skillToggle kbd{font-size:11px;padding:3px 5px;background:#43576e;border-radius:4px}
-#skillPanel{width:min(236px,calc(100vw - 40px));padding:10px;background:#122338f2;border:1px solid #617b9a;border-radius:12px;box-shadow:0 6px 24px #0004}#skillPanel[hidden],#castBar[hidden]{display:none}
+#skillMenu button,#skillPanel,#destinationPanel{pointer-events:auto}#skillToggle{display:flex;align-items:center;gap:9px;background:#17283be8;border-color:#8babc8;font-weight:750;min-height:42px}#skillToggle kbd{font-size:11px;padding:3px 5px;background:#43576e;border-radius:4px}
+#skillPanel{width:min(236px,calc(100vw - 40px));padding:10px;background:#122338f2;border:1px solid #617b9a;border-radius:12px;box-shadow:0 6px 24px #0004}#skillPanel[hidden],#castBar[hidden],#destinationPanel[hidden]{display:none}
+#destinationPanel{width:min(258px,calc(100vw - 40px));background:#122338f5;border:1px solid #617b9a;border-radius:12px;padding:10px;box-shadow:0 6px 24px #0004;max-height:calc(var(--skill-stage-height,280px) - 60px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.destination-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:13px}.destination-heading button{padding:5px 9px;font-size:11px;min-height:34px}
+#destinationList{display:grid;gap:6px}.destination-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 8px;min-height:52px;background:#263a51;touch-action:pan-y}.destination-item strong,.destination-item small{display:block}.destination-item strong{font-size:13px}.destination-item small{font-size:10px;margin-top:3px}.destination-item:disabled{opacity:.58;cursor:default}.destination-icon{font-size:22px;flex:none}.destination-copy{flex:1}.destination-current{font-size:10px;white-space:nowrap;color:#b9d4e7}#destinationHint{margin:7px 0 0;font-size:11px;color:#b9cce0;line-height:1.5}#castDestination{display:block;font-size:11px;color:#c7ddf6;margin-bottom:5px;overflow-wrap:anywhere}
 #skillPanel>small{display:block;margin-bottom:7px}#portalSkill{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:11px 8px;background:#2a3d55}#portalSkill:disabled{opacity:.56}#portalIcon{width:29px;height:33px;flex:none;border:2px solid #c0d6ff;border-radius:50%;background:radial-gradient(ellipse,#29467a,#8b83c5 65%,#c3e8ff);box-shadow:0 0 9px #aacbff66}#portalSkill strong,#portalSkill small{display:block}#portalSkill small{font-size:11px;margin-top:4px}#skillHint{margin:8px 0 0;color:#b9cce0;font-size:11px;line-height:1.5}
 #castBar{position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:2;width:min(280px,calc(100% - 24px));background:#15283ce8;border:1px solid #7294bb;border-radius:10px;padding:9px 11px;pointer-events:none}#castBar>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}#castBar progress{display:block;width:100%;height:8px;margin:7px 0;accent-color:#a8cfff}#cancelCast{pointer-events:auto;padding:6px 10px;font-size:11px;min-height:34px}#castTime{font-variant-numeric:tabular-nums;white-space:nowrap}#hud{max-width:calc(100% - 100px)}
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#castBar{top:64px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.2</small></h1></header>
-<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 크리스마스 마을</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div></div><div id="castBar" hidden><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
+<body><main><header><a href="../index.html#home">← WITH</a><h1>월드 <small>· WORLD 1.3</small></h1></header>
+<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">USAGI · 초원</b><span id="status" aria-live="polite">대기 중</span></div><div id="skillMenu"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><div id="castBar" hidden><small id="castDestination"></small><div><strong id="castPhase">마법진 생성</strong><span id="castTime">0.0 / 5.0초</span></div><progress id="castProgress" max="5" value="0" aria-label="마법 시전 진행"></progress><div><small>이동·점프·대시로 취소</small><button id="cancelCast" type="button">취소</button></div></div><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="공중 대시" aria-disabled="true"><span aria-hidden="true">»</span><small>대시</small></button></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · C + 이동 걷기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · 공중 Shift 대시 · K 스킬</p><p class="mobile-help">왼쪽 조이스틱 살짝: 걷기 / 끝까지: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 공중 대시: 바라보는 방향으로 도약 · 우측 상단 스킬 탭</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button><button id="reset">시점 초기화</button><button id="export">GLB 저장</button><a class="map-link" id="mapLink" href="?map=christmas">크리스마스 마을 체험</a></div></div></main>
 <script type="module">
 (async()=>{const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{
 const T=await import('three');
 const mapParams=new URLSearchParams(location.search),arrivalRequested=mapParams.get('arrival')==='portal';
-const activeMap=mapParams.get('map')==='christmas'?'christmas':'meadow';
+// Add an entry only after its map builder is connected. The skill destination list is generated from this registry.
+const MAPS=Object.freeze([
+ Object.freeze({id:'meadow',name:'초원',icon:'🌿',description:'푸른 초원과 산책로',available:true}),
+ Object.freeze({id:'christmas',name:'크리스마스 마을',icon:'🎄',description:'눈 덮인 겨울 광장',available:true})
+]);
+function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
+function destinationMap(id,current){const map=findMap(id);return map&&map.id!==current?map:null;}
+const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
 const winter=activeMap==='christmas';
 const mapLink=document.getElementById('mapLink');if(winter){document.getElementById('mapName').textContent='USAGI · 크리스마스 마을';mapLink.href='?map=meadow';mapLink.textContent='초원으로 돌아가기';document.title='WITH · 크리스마스 마을';}
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;stage.prepend(renderer.domElement);const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','우사기 3D 월드');
@@ -217,36 +227,53 @@ const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowR
 // UI and input bridge. Cancellation restores the model before forwarding the original action.
 const skillToggle=document.getElementById('skillToggle'),skillPanel=document.getElementById('skillPanel'),skillButton=document.getElementById('portalSkill'),skillHint=document.getElementById('skillHint'),castBar=document.getElementById('castBar'),castPhaseEl=document.getElementById('castPhase'),castTime=document.getElementById('castTime'),castProgress=document.getElementById('castProgress'),cancelButton=document.getElementById('cancelCast');
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
-document.getElementById('portalTarget').textContent='마법 · '+(winter?'초원':'크리스마스 마을');
-function menu(open){skillPanel.hidden=!open;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
+const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack'),castDestination=document.getElementById('castDestination');
+const defaultDestinationHint='목적지를 누르면 마법을 시전합니다.';
+let selectedDestination=null;
+function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
+function menu(open){skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
+function openDestinations(){
+ if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
+ destinationList.replaceChildren();
+ for(const map of MAPS){const b=document.createElement('button');b.type='button';b.className='destination-item';const icon=document.createElement('span');icon.className='destination-icon';icon.textContent=map.icon;icon.setAttribute('aria-hidden','true');
+ const copy=document.createElement('span');copy.className='destination-copy';const title=document.createElement('strong');title.textContent=map.name;const desc=document.createElement('small');desc.textContent=map.description;copy.append(title,desc);b.append(icon,copy);
+ const current=map.id===activeMap;b.disabled=current||!map.available;if(b.disabled){const note=document.createElement('span');note.className='destination-current';note.textContent=current?'현재 위치':'준비 중';b.append(note);}
+ else b.addEventListener('click',()=>startMagic(map.id));
+ destinationList.append(b);}
+ skillPanel.hidden=true;destinationPanel.hidden=false;destinationHint.textContent=defaultDestinationHint;skillToggle.setAttribute('aria-expanded','true');
+}
+function setSkillHint(msg){(destinationPanel.hidden?skillHint:destinationHint).textContent=msg;}
 function isCasting(){return castClock.mode==='casting'}
-function closeCastUi(){castBar.hidden=true;skillButton.disabled=false;}
+function closeCastUi(){castBar.hidden=true;skillButton.disabled=false;selectedDestination=null;castDestination.textContent='';}
 function cancelMagic(){
  if(castClock.cancel()){portalEffects.cancel();closeCastUi();return true;}
  if(castClock.mode==='arrival'){castClock.finish();portalEffects.hide();closeCastUi();return true;}
  return false;
 }
-function startMagic(){
+function startMagic(mapId){
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
- if(jumpCount>0||jump>.001||queuedJump||queuedDash){skillHint.textContent='착지한 다음 마법을 사용해 주세요.';return;}
- if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){skillHint.textContent='이동을 멈춘 다음 시전해 주세요.';return;}
+ const chosen=destinationMap(mapId,activeMap);if(!chosen){setSkillHint('이동 가능한 다른 맵을 선택해 주세요.');return;}
+ if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){setSkillHint('이동을 멈춘 다음 시전해 주세요.');return;}
  cancelRoute();if(!castClock.start())return;
- portalEffects.start();castProgress.value=0;castTime.textContent='0.0 / 5.0초';castPhaseEl.textContent=castPhase(0);cancelButton.hidden=false;castBar.hidden=false;skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
+ selectedDestination=chosen.id;castDestination.textContent='목적지 · '+chosen.name;portalEffects.start();castProgress.value=0;castTime.textContent='0.0 / 5.0초';castPhaseEl.textContent=castPhase(0);cancelButton.hidden=false;castBar.hidden=false;skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
-skillToggle.addEventListener('click',()=>menu(skillPanel.hidden));
-skillButton.addEventListener('click',startMagic);
+skillToggle.addEventListener('click',()=>menu(!menuIsOpen()));
+skillButton.addEventListener('click',openDestinations);
+destinationBack.addEventListener('click',()=>menu(true));
 cancelButton.addEventListener('click',()=>{cancelMagic();canvas.focus({preventScroll:true})});
 window.addEventListener('keydown',e=>{
- if(e.key.toLowerCase()==='k'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();menu(skillPanel.hidden);}
+ if(e.key.toLowerCase()==='k'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();menu(!menuIsOpen());}
  if(e.key==='Escape'){if(cancelMagic()){e.preventDefault();}menu(false);}
 });
-function beginArrival(){castClock.arrive();portalEffects.arrive();castBar.hidden=false;cancelButton.hidden=true;castPhaseEl.textContent='도착 · 빛무리 복원';castTime.textContent='';castProgress.value=0;skillButton.disabled=true;}
+function beginArrival(){castClock.arrive();castDestination.textContent='도착 · '+findMap(activeMap).name;portalEffects.arrive();castBar.hidden=false;cancelButton.hidden=true;castPhaseEl.textContent='도착 · 빛무리 복원';castTime.textContent='';castProgress.value=0;skillButton.disabled=true;}
 function updateMagic(dt){
  const was=castClock.mode;if(was==='idle'||was==='departed')return;
  const mode=castClock.tick(dt),elapsed=castClock.elapsed;
  if(mode==='casting'){portalEffects.cast(elapsed);castProgress.value=elapsed;const label=castPhase(elapsed),time=elapsed.toFixed(1)+' / 5.0초';if(castPhaseEl.textContent!==label)castPhaseEl.textContent=label;if(castTime.textContent!==time)castTime.textContent=time;}
  else if(mode==='departed'){portalEffects.cast(5);castProgress.value=5;castPhaseEl.textContent='공간 이동 중';castTime.textContent='5.0 / 5.0초';cancelButton.hidden=true;
-  const url=new URL(location.href);url.searchParams.set('map',winter?'meadow':'christmas');url.searchParams.set('arrival','portal');url.searchParams.set('v','1.2');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.3');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);castProgress.value=elapsed*5;}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -320,7 +347,7 @@ function requestResize(){resizePending=true}
 function resize(){
   if(!resizePending)return false;
   resizePending=false;
-  const w=stage.clientWidth,h=stage.clientHeight;
+  const w=stage.clientWidth,h=stage.clientHeight;stage.style.setProperty('--skill-stage-height',h+'px');
   if(w<1||h<1||w===renderWidth&&h===renderHeight)return false;
   renderer.setSize(w,h,false);
   camera.aspect=w/h;camera.updateProjectionMatrix();

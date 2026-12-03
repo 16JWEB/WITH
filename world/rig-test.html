@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WITH · 우사기 V3 관절 테스트</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#101b2a;color:#edf3f8;font:15px system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:14px}h1{font-size:22px;margin:5px 0}p{color:#aebccd;line-height:1.6;margin:5px 0 12px}#stage{position:relative;height:clamp(300px,55vh,620px);border:1px solid #405269;border-radius:13px;overflow:hidden;background:#e8eff3}canvas{display:block;width:100%;height:100%;touch-action:none}#status{position:absolute;top:12px;left:12px;background:#17253bdf;color:white;padding:7px 10px;border-radius:8px;pointer-events:none}button{border:1px solid #53657e;background:#22334a;color:#eef6ff;border-radius:8px;padding:10px 13px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#d6e9f4;color:#153049;border-color:#d6e9f4}button:focus-visible,input:focus-visible{outline:2px solid #77bcff;outline-offset:2px}.controls{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.panel{border:1px solid #34475f;border-radius:10px;padding:10px}.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 16px}label{display:grid;gap:5px;font-size:13px}input[type=range]{width:100%;accent-color:#9ed8ff}small{color:#aebccd}#notice{padding:20px}a{color:#bcdcff}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body><main id="app" hidden>
-<h1>우사기 V3 · 관절 모델 실험실 1.1</h1><p>정식 모델과 비교하세요. 드래그로 회전, 휠·핀치로 확대/축소. 정식 월드에는 반영되지 않습니다.</p>
+<h1>우사기 V3 · 관절 모델 실험실 1.2</h1><p>정식 모델과 비교하세요. 드래그로 회전, 휠·핀치로 확대/축소. 정식 월드에는 반영되지 않습니다.</p>
 <div id="stage"><div id="status" role="status">불러오는 중…</div></div>
 <div class="controls" aria-label="모델 선택"><button id="v2" aria-pressed="false">기존 V2</button><button id="v3" aria-pressed="true">관절 V3</button><button id="orbit" aria-pressed="false">자동 회전</button><button id="reset">정면 보기</button></div>
 <div id="poses" class="controls" aria-label="자세 선택"></div>
@@ -11,7 +11,7 @@
 (async()=>{let access=false;try{access=window.parent!==window&&window.parent.withRigAccess?.(window)===true;}catch{}if(!access)return;
 document.getElementById('app').hidden=false;document.getElementById('notice').hidden=true;
 const status=document.getElementById('status');try{
-const T=await import('three'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js'),{makeLimb}=await import('./rig-v3.js?v=2');
+const T=await import('three'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js'),{makeLimb}=await import('./rig-v3.js?v=3');
 const stage=document.getElementById('stage'),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;stage.prepend(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0xe6edf3);
 const camera=new T.PerspectiveCamera(40,1,.1,40);camera.position.set(4.4,2.3,6.4);const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.55,0);controls.enableDamping=true;controls.minDistance=3.3;controls.maxDistance=25;controls.maxPolarAngle=Math.PI*.49;controls.update();

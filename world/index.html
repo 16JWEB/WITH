@@ -32,7 +32,7 @@ const curve=new T.CatmullRomCurve3(profile.map(p=>new T.Vector3(p[0],p[1],p[2]))
 for(let i=0;i<=N;i++){let p=curve.getPoint(i/N);for(let j=0;j<M;j++){let a=j/M*Math.PI*2,x=Math.sin(a)*Math.max(.001,p.y),z=Math.cos(a)*Math.max(.001,p.z);pos.push(x,p.x,z); // wrap the texture using cylindrical UV, keeping back and sides blank
 let u=.5+Math.atan2(x/Math.max(.001,p.y),z/Math.max(.001,p.z))/(2*Math.PI); // front image occupies angular area in an alternate projection
 // planar front projection; back has no facial ink, transition occurs outside painted region
-u=z>=0?.5+x/2.2:(x>=0?.999:.001);let v=1-(2.20-p.x)/1.95;uv.push(u,v);
+u=z>=0?.5+x/2.2:(x>=0?.999:.001);let v=z>=0?1-(2.20-p.x)/1.95:.015;uv.push(u,v);
 if(i<N){let b=i*M+j,c=i*M+(j+1)%M;ids.push(b,c,b+M,c,c+M,b+M)}}}
 const bodyGeo=new T.BufferGeometry();bodyGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));bodyGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));bodyGeo.setIndex(ids);bodyGeo.computeVertexNormals();mesh(bodyGeo,fur,rig).name='Sculpted body';
 // Rounded, slightly tapered ear shapes using a custom surface of revolution, with the pink front inset as vertex colors.

@@ -197,8 +197,8 @@ function expression(model,i){if(model.faceIndex===i)return;if(!faces[i])faces[i]
 const oldMeditation=createMeditationController({...original,setEyes(w){expression(original,w<.18?0:w<.68?1:2)}});
 const oldDance=createDanceController({...original,setExpression(i){expression(original,i)}});
 const restNodes=[original.rig,...original.arms,...original.feet,...original.ears],rest=restNodes.map(n=>({p:n.position.clone(),r:n.rotation.clone(),s:n.scale.clone()})),newEarRest=improved.ears.map(n=>n.rotation.clone());
-function resetOld(){restNodes.forEach((n,i)=>{n.position.copy(rest[i].p);n.rotation.copy(rest[i].r);n.scale.copy(rest[i].s);});expression(original,0);}
-function resetNew(){improved.rig.position.set(0,0,0);improved.rig.rotation.set(0,0,0);improved.rig.scale.set(1,1,1);for(const limb of [...improved.arms,...improved.feet])limb.reset();improved.ears.forEach((n,i)=>n.rotation.copy(newEarRest[i]));expression(improved,0);}
+function resetOld(){restNodes.forEach((n,i)=>{n.position.copy(rest[i].p);n.rotation.copy(rest[i].r);n.scale.copy(rest[i].s);});}
+function resetNew(){improved.rig.position.set(0,0,0);improved.rig.rotation.set(0,0,0);improved.rig.scale.set(1,1,1);for(const limb of [...improved.arms,...improved.feet])limb.reset();improved.ears.forEach((n,i)=>n.rotation.copy(newEarRest[i]));}
 const clamp01=x=>Math.max(0,Math.min(1,x)),smooth01=x=>{x=clamp01(x);return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t;
 function makeMotionState(){return {phase:0,gait:0,run:0,air:0,landAge:1,landPower:0,launchAge:1,launchPower:0,previousJump:0,previousVy:0,previousDash:false,tilt:0,roll:0,bodyY:0,sx:1,sy:1,sz:1,limbs:Array.from({length:2},()=>({fx:0,fy:0,fz:0,arm:0,armZ:0,earX:0,earZ:0}))};}
 function updateMotion(m,dt,speed,height,verticalVelocity,count,dash,clock){
@@ -274,13 +274,13 @@ function newLocomotion(mode,m,j){const active=mode==='walk'||mode==='run',rig=im
  }
 }
 function pose(mode,t){
- resetOld();resetNew();left.bench.visible=right.bench.visible=mode==='sit';
+ resetOld();resetNew();if(mode!=='meditation'&&mode!=='dance'){expression(original,0);expression(improved,0);}left.bench.visible=right.bench.visible=mode==='sit';
  if(mode==='rest'){baseArms();return;}
  if(clips[mode]){const {m,j}=oldLocomotion(mode,t);newLocomotion(mode,m,j);return;}
  if(mode==='meditation'){oldMeditation.apply(t,true);const p=meditationPose(t,true),w=p.weight;improved.rig.position.y=p.lift;improved.rig.rotation.x=p.tilt;improved.rig.rotation.z=p.roll;improved.rig.scale.set(1-p.breath*.4,1+p.breath,1-p.breath*.4);expression(improved,p.eye<.18?0:p.eye<.68?1:2);
   for(let i=0;i<2;i++){const side=i?1:-1,arm=improved.arms[i],leg=improved.feet[i],start=arm.origin.clone().add(vec(side*.15,-.32,.04)),goal=start.lerp(vec(side*.225,.76,.59),w);arm.target(goal,vec(side*.7,-.55,.7),vec(-side*w,-(1-w)-.15,.18));leg.angles(-w*.32,side*w*.08,-w*.38,w*.35);improved.ears[i].rotation.x+=p.earX;improved.ears[i].rotation.z+=side*p.earZ;}return;
  }
- if(mode==='dance'){oldDance.apply(t);const p=dancePose(t);improved.rig.position.set(p.x,p.y,p.yaw>0?0:0);improved.rig.rotation.set(p.tilt,p.yaw,p.roll);improved.rig.scale.set(1-p.squash*.45,1+p.squash,1-p.squash*.45);expression(improved,p.smile);
+ if(mode==='dance'){oldDance.apply(t);const p=dancePose(t);improved.rig.position.set(p.x,p.y,0);improved.rig.rotation.set(p.tilt,p.yaw,p.roll);improved.rig.scale.set(1-p.squash*.45,1+p.squash,1-p.squash*.45);expression(improved,p.smile);
   for(let i=0;i<2;i++){const side=i?1:-1,a=p.arms[i],f=p.feet[i];improved.arms[i].angles(-.14-a*.35,side*(.53+a*1.55),-.12-a*.55,.16);improved.feet[i].angles(-f*2.6,side*f*.25,-f*4.3,f*3.6);improved.ears[i].rotation.z+=side*p.ear+p.roll*.45;improved.ears[i].rotation.x+=p.ear*.5;}return;
  }
  if(mode==='sit'){const w=smooth01(t/.9);original.rig.position.y=.76*w;original.rig.rotation.x=-.055*w;original.rig.scale.set(1+.025*w,1-.035*w,1+.025*w);improved.rig.position.y=.76*w;improved.rig.rotation.x=-.055*w;improved.rig.scale.copy(original.rig.scale);
@@ -295,7 +295,6 @@ $('mode').addEventListener('change',e=>{mode=e.target.value;elapsed=0;playing=mo
 play.onclick=()=>{if(mode==='rest'){$('mode').value=mode='walk';elapsed=0;dirty=true;}if(elapsed>=5)elapsed=0;playing=!playing;updateUi();};
 $('reset').onclick=()=>{elapsed=0;playing=false;dirty=true;updateUi();};
 scrub.oninput=()=>{elapsed=Number(scrub.value);playing=false;dirty=true;updateUi();};
-$('speed').onchange=()=>{};
 $('view').onchange=e=>{view=e.target.value;stage.dataset.view=view;};
 $('bones').onchange=e=>{showBones=e.target.checked;for(const l of [...improved.arms,...improved.feet])l.showJoints(showBones);};
 document.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>{const a=Number(b.dataset.angle)*Math.PI/180,d=camera.position.distanceTo(controls.target);camera.position.set(Math.sin(a)*d,1.70,Math.cos(a)*d);controls.update();});
@@ -304,7 +303,7 @@ function frame(now){const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
  if(dirty){pose(mode,elapsed);dirty=false;}
  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);if(w!==width||h!==height){renderer.setSize(w,h,false);width=w;height=h;}
  controls.update();renderer.setScissorTest(true);
- function draw(env,x,w){renderer.setViewport(x,0,w,h);renderer.setScissor(x,0,w,h);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(env.scene,camera);}
+ function draw(env,x,w){renderer.setViewport(x,0,w,h);renderer.setScissor(x,0,w,h);camera.aspect=w/h;camera.fov=Math.max(36,2*Math.atan(Math.tan(14*Math.PI/180)/camera.aspect)*180/Math.PI);camera.updateProjectionMatrix();renderer.render(env.scene,camera);}
  if(view==='both'){const a=Math.floor(w/2);draw(left,0,a);draw(right,a,w-a);}else draw(view==='old'?left:right,0,w);
  renderer.setScissorTest(false);requestAnimationFrame(frame);
 }

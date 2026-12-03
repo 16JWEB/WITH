@@ -1,12 +1,15 @@
 // Independent cottage room. Only the room, common character and lights are rendered.
 export const HOUSE_IDS=Object.freeze(['east-north','east-south']);
 export function validHouse(id){return HOUSE_IDS.includes(id)?id:null;}
-export const ROOM_LIMIT=5;
+// Double the physical width, depth and ceiling height; preserve character/door scale.
+export const ROOM_LIMIT=11;
+export const ROOM_HALF=12,ROOM_HEIGHT=12;
+const CAMERA_WALL=11.72,CAMERA_CEILING=11.72;
 export function cottageDoors(plots){return plots.filter(p=>validHouse(p.id)).map(p=>({id:p.id,x:p.x,z:p.z+2.78,front:{x:p.x,z:p.z+4.2},heading:Math.PI,side:1}));}
-export function roomDoor(id){return {id,x:0,z:5.99,front:{x:0,z:4.85},heading:0,side:-1};}
+export function roomDoor(id){return {id,x:0,z:11.99,front:{x:0,z:10.85},heading:0,side:-1};}
 export function roomCameraLimit(origin,dx,dy,dz,wanted){
- let max=wanted;for(const [p,d,b] of [[origin.x,dx,5.72],[origin.z,dz,5.72]]){if(d>.00001)max=Math.min(max,(b-p)/d);else if(d<-.00001)max=Math.min(max,(-b-p)/d);}
- if(dy>.00001)max=Math.min(max,(5.72-origin.y)/dy);return Math.max(.18,max);
+ let max=wanted;for(const [p,d,b] of [[origin.x,dx,CAMERA_WALL],[origin.z,dz,CAMERA_WALL]]){if(d>.00001)max=Math.min(max,(b-p)/d);else if(d<-.00001)max=Math.min(max,(-b-p)/d);}
+ if(dy>.00001)max=Math.min(max,(CAMERA_CEILING-origin.y)/dy);return Math.max(.18,max);
 }
 export function buildDoorTargets(T,scene,doors){
  const material=new T.MeshBasicMaterial({visible:false}),geo=new T.BoxGeometry(1.75,2.45,.28);
@@ -18,22 +21,34 @@ export function buildCottageRoom(T){
  const wall=mat(0xb98557),beam=mat(0x765038),floor=mat(0xc49667),floorAlt=mat(0xb8895d),ceiling=mat(0xb58b66),door=mat(0x76483a),gold=mat(0xd7ad68,{metalness:.4,roughness:.45}),window=mat(0xffd99b,{emissive:0xffbd75,emissiveIntensity:.8}),trim=mat(0x694632);
  const box=new T.BoxGeometry(1,1,1);
  function part(m,x,y,z,sx,sy,sz,shadow=false){const a=new T.Mesh(box,m);a.position.set(x,y,z);a.scale.set(sx,sy,sz);a.castShadow=shadow;a.receiveShadow=true;root.add(a);return a;}
- // Enclosed wooden room; camera stays inside its walls. No outside scene is created.
- part(floor,0,-.10,0,12.2,.20,12.2);
- for(let i=0;i<24;i++){const z=-5.75+i*.5;part(i%3?floor:floorAlt,0,-.016,z,11.98,.032,.488);}
- part(wall,-6.05,3,0,.20,6,12.2);part(wall,6.05,3,0,.20,6,12.2);part(wall,0,3,-6.05,12.2,6,.20);part(wall,0,3,6.05,12.2,6,.20);
- part(ceiling,0,6.05,0,12.2,.20,12.2);
- for(const side of [-1,1]){
-  for(let y=.35;y<6;y+=.42){part(beam,side*5.94,y,0,.028,.025,11.9);part(beam,0,y,side*5.94,11.9,.025,.028);}
-  part(beam,side*5.84,.15,0,.14,.30,12);part(beam,0,.15,side*5.84,12,.30,.14);
-  for(const z of [-5.78,0,5.78])part(beam,side*5.83,3,z,.21,6,.23);
+ // The subfloor top is strictly below the plank bottoms. Only the planks touch y=0,
+ // so the GPU never has to choose between two coplanar floor faces.
+ part(floor,0,-.14,0,24.4,.20,24.4);
+ // Two instanced batches keep the 48 boards at two draw calls.
+ const dummy=new T.Object3D();
+ for(const alternate of [false,true]){
+  const rows=Array.from({length:48},(_,i)=>i).filter(i=>(i%3===0)===alternate);
+  const boards=new T.InstancedMesh(box,alternate?floorAlt:floor,rows.length);
+  boards.name=alternate?'Dark oak planks':'Oak planks';boards.receiveShadow=true;
+  rows.forEach((i,j)=>{dummy.position.set(0,-.016,-11.75+i*.5);dummy.scale.set(23.98,.032,.488);dummy.updateMatrix();boards.setMatrixAt(j,dummy.matrix);});
+  boards.instanceMatrix.needsUpdate=true;boards.computeBoundingSphere();root.add(boards);
  }
- for(let z=-5;z<=5;z+=2.5)part(beam,0,5.78,z,11.85,.36,.22);
- // Door matches exterior wood colors; warm opaque windows do not reveal outdoors.
- part(door,0,1.32,5.89,1.56,2.64,.12);for(const x of [-.88,.88])part(trim,x,1.43,5.80,.18,2.86,.16);part(trim,0,2.86,5.80,1.94,.18,.16);part(gold,.55,1.23,5.77,.13,.13,.12);
- for(const x of [-3.45,3.45]){part(window,x,2.55,-5.91,1.62,1.65,.08);for(const dx of [-.87,0,.87])part(trim,x+dx,2.55,-5.82,.12,1.84,.14);for(const dy of [-.90,0,.90])part(trim,x,2.55+dy,-5.82,1.88,.12,.14);}
- // Warm hanging lamp. No additional shadow pass from the point light.
- part(beam,0,5.62,0,.09,.53,.09);part(gold,0,5.28,0,.63,.13,.63);part(window,0,5.06,0,.43,.33,.43);part(gold,0,4.85,0,.58,.12,.58);
- const light=new T.PointLight(0xffcd91,22,15,2);light.position.set(0,4.65,0);root.add(light);
- return {root,obstacles:[],benches:[],benchTargets:[],limit:ROOM_LIMIT,spawn:{x:0,z:3.6,heading:Math.PI},update(){}};
+ // Side walls stop at the inner edges of the front/back walls to avoid overlapping faces.
+ for(const side of [-1,1]){
+  part(wall,side*12.05,6,0,.20,12,23.90);part(wall,0,6,side*12.05,24.3,12,.20);
+ }
+ part(ceiling,0,12.05,0,24.4,.20,24.4);
+ for(const side of [-1,1]){
+  for(let y=.35;y<12;y+=.42){part(beam,side*11.94,y,0,.028,.025,23.9);part(beam,0,y,side*11.94,23.9,.025,.028);}
+  part(beam,side*11.84,.15,0,.14,.30,23.9);part(beam,0,.15,side*11.84,23.9,.30,.14);
+  for(const z of [-11.78,-6,0,6,11.78])part(beam,side*11.83,6,z,.21,12,.23);
+ }
+ for(let z=-10;z<=10;z+=2.5)part(beam,0,11.78,z,23.85,.36,.22);
+ // Keep the original door/window dimensions and relocate them to the larger walls.
+ part(door,0,1.32,11.89,1.56,2.64,.12);for(const x of [-.88,.88])part(trim,x,1.43,11.80,.18,2.86,.16);part(trim,0,2.86,11.80,1.94,.18,.16);part(gold,.55,1.23,11.77,.13,.13,.12);
+ for(const x of [-8,-3.45,3.45,8]){part(window,x,2.55,-11.91,1.62,1.65,.08);for(const dx of [-.87,0,.87])part(trim,x+dx,2.55,-11.82,.12,1.84,.14);for(const dy of [-.90,0,.90])part(trim,x,2.55+dy,-11.82,1.88,.12,.14);}
+ // Higher ceiling, suspended warm lamp and one non-shadow-casting light.
+ part(beam,0,9.96,0,.09,3.60,.09);part(gold,0,8.15,0,.63,.13,.63);part(window,0,7.93,0,.43,.33,.43);part(gold,0,7.72,0,.58,.12,.58);
+ const light=new T.PointLight(0xffcd91,75,30,2);light.position.set(0,7.5,0);root.add(light);
+ return {root,obstacles:[],benches:[],benchTargets:[],limit:ROOM_LIMIT,spawn:{x:0,z:9.6,heading:Math.PI},update(){}};
 }

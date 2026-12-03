@@ -3,7 +3,7 @@ export function meadowLayout(){
  const benches=[{id:'west-north',x:-4.7,z:-8,yaw:Math.PI/2},{id:'east-north',x:4.7,z:-8,yaw:-Math.PI/2},{id:'west-south',x:-4.7,z:8,yaw:Math.PI/2},{id:'east-south',x:4.7,z:8,yaw:-Math.PI/2}].map(b=>({...b,seatY:.87,front:{x:b.x+Math.sin(b.yaw)*1.65,z:b.z+Math.cos(b.yaw)*1.65}}));
  const trees=[];
  for(const side of [-1,1])for(let i=0;i<6;i++){trees.push({x:side*(10.4+(i%2)*1.5),z:-15+i*6,h:3.4+(i%3)*.55});trees.push({x:side*17,z:-15+i*6,h:3.8+((i+1)%3)*.46});}
- return {benches,trees,limit:19,spawn:{x:0,z:0,heading:0}};
+ return {benches,trees,limit:57,spawn:{x:0,z:0,heading:0}};
 }
 export function buildMeadow(T){
  const root=new T.Group();root.name='Meadow park';const layout=meadowLayout(),obstacles=[],benchTargets=[];
@@ -11,7 +11,7 @@ export function buildMeadow(T){
  const grass=mat(0xffffff),sand=mat(0xe5d6b5),edge=mat(0xc3b492),wood=mat(0xb88353),woodLight=mat(0xc99a68),metal=mat(0x40534b,{metalness:.25,roughness:.57}),bark=mat(0x96704e),white=mat(0xffffff),stone=mat(0xbbbcb0);
  function mesh(geo,m,x,y,z,parent=root,shadow=true){const a=new T.Mesh(geo,m);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
  function floor(geo,m,x,z,y){const a=mesh(geo,m,x,y,z,root,false);a.rotation.x=-Math.PI/2;return a;}
- const groundGeo=new T.PlaneGeometry(90,90,40,40),pos=groundGeo.getAttribute('position'),colors=[];
+ const groundGeo=new T.PlaneGeometry(200,200,88,88),pos=groundGeo.getAttribute('position'),colors=[];
  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);const k=.5+.25*Math.sin(x*.3+z*.18)+.18*Math.cos(z*.5-x*.27);const c=new T.Color(0xa3c77e).lerp(new T.Color(0xc9dda1),Math.max(0,Math.min(1,k)));colors.push(c.r,c.g,c.b);}
  groundGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3));grass.vertexColors=true;floor(groundGeo,grass,0,0,0);
  floor(new T.PlaneGeometry(5.1,39),edge,0,0,.008);floor(new T.PlaneGeometry(4.5,39),sand,0,0,.014);

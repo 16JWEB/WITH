@@ -1,4 +1,4 @@
-import {southwestTree,overlapsRink,buildIceRink} from './ice-rink.js?v=1';
+import {southwestTree,overlapsRink,buildIceRink,RINK} from './ice-rink.js?v=1';
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
@@ -34,7 +34,7 @@ function boughGeometry(T,snow=false,N=48,M=16){
 }
 export function buildChristmas(T){
  const root=new T.Group();root.name='Christmas Village · winter plaza';
- const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[];
+ const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
  let seed=12537;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra});
  const snowCap=std(0xf3f8ff),path=std(0x9da5b0),plaza=std(0xb1b4bf),border=std(0x858d9d),wood=std(0x795744),pine=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),pineSnow=std(0xe7f3ff,{vertexColors:true,side:T.DoubleSide}),iron=std(0x313b50,{metalness:.35,roughness:.53}),gold=std(0xd5a450,{metalness:.48,roughness:.35}),glass=std(0xffdb9f,{emissive:0xffb451,emissiveIntensity:2.1,roughness:.38});
@@ -174,6 +174,24 @@ export function buildChristmas(T){
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));root.add(new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false})));
  const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;
+ // Three double-sided wooden benches along the north edge of the skating rink.
+ // Each physical bench has two approach records sharing one pick/collision ID.
+ const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});
+ const pickMat=new T.MeshBasicMaterial({visible:false});
+ for(let i=0;i<3;i++){
+  const id='rink-bench-'+i,x=-32+i*7,z=RINK.minZ-2.5,seatY=.87;
+  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);root.add(group);
+  function part(w,h,d,px,py,pz,mat,shadow=true){const m=new T.Mesh(box,mat);m.scale.set(w,h,d);m.position.set(px,py,pz);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
+  for(const dz of [-.30,-.10,.10,.30])part(3.20,.14,.185,0,seatY-.07,dz,benchWood);
+  for(const dx of [-1.16,1.16]){
+   part(.16,.69,.16,dx,.345,-.29,benchMetal);part(.16,.69,.16,dx,.345,.29,benchMetal);
+   part(.21,.12,.84,dx,.68,0,benchEdge);part(.18,.11,.66,dx,.18,0,benchMetal);
+  }
+  part(2.50,.13,.14,0,.59,0,benchEdge);
+  const pick=part(3.35,1.03,1.04,0,.515,0,pickMat,false);pick.userData.benchId=id;benchTargets.push(pick);
+  for(const offset of [-1.14,0,1.14])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
+  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
+ }
  root.add(buildIceRink(T));
- return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,update: updateTreeLights};
+ return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights};
 }

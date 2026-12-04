@@ -35,7 +35,7 @@ document.querySelectorAll('[data-admin-lock]').forEach(b=>b.addEventListener('cl
 (()=>{'use strict';
 const frame=document.getElementById('withScreen'),root=document.documentElement,buttons=[...document.querySelectorAll('[data-rotate]')];
 const touch=matchMedia('(any-pointer:coarse),(pointer:coarse)');
-let virtualTarget=null,ownedFullscreen=false,locked=false,busy=false;
+let virtualTarget=null,ownedFullscreen=false,locked=false,busy=false,queued=false;
 const actual=()=>innerWidth>innerHeight?'landscape':'portrait';
 const shown=()=>virtualTarget||actual();
 function sync(){
@@ -44,33 +44,53 @@ function sync(){
   root.classList.toggle('with-virtual-rotation',rotate);
   frame.classList.toggle('virtual-rotation',rotate);
   const next=shown()==='portrait'?'가로 화면':'세로 화면';
-  buttons.forEach(b=>{b.querySelector('[data-rotate-label]').textContent=next;b.setAttribute('aria-label',next+'으로 전환');b.disabled=busy;});
+  buttons.forEach(b=>{b.querySelector('[data-rotate-label]').textContent=next;b.setAttribute('aria-label',next+'으로 전환');b.disabled=false;});
+}
+// Native browser promises can remain pending; retain a usable CSS fallback.
+function bounded(action,ms=900){
+  let timer;
+  return Promise.race([Promise.resolve().then(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('rotation timeout')),ms);})]).finally(()=>clearTimeout(timer));
 }
 async function release(){
-  if(locked){try{screen.orientation?.unlock?.();}catch(e){}locked=false;}
-  if(ownedFullscreen){ownedFullscreen=false;try{if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen();}catch(e){}}
+  try{screen.orientation?.unlock?.();}catch(e){}locked=false;
+  if(ownedFullscreen){ownedFullscreen=false;try{if(document.fullscreenElement&&document.exitFullscreen)await bounded(()=>document.exitFullscreen());}catch(e){}}
 }
 async function toggle(){
-  if(busy||!touch.matches)return;
+  if(!touch.matches)return;
+  if(busy){queued=true;return;}
   const target=shown()==='portrait'?'landscape':'portrait';
-  busy=true;sync();
+  busy=true;
+  const wasVirtual=!!virtualTarget&&!locked;
+  virtualTarget=target;sync();
   try{
-    if(virtualTarget){virtualTarget=target===actual()?null:target;return;}
-    if(locked&&target==='portrait'&&ownedFullscreen){await release();virtualTarget=target;return;}
+    if(wasVirtual){if(target===actual())virtualTarget=null;return;}
+    if(target==='portrait'){
+      if(locked&&typeof screen.orientation?.lock==='function'){
+        try{await bounded(()=>screen.orientation.lock('portrait'));}catch(e){}
+      }
+      await release();
+      if(target===actual())virtualTarget=null;
+      return;
+    }
     if(typeof screen.orientation?.lock==='function'){
       try{
-        if(!document.fullscreenElement&&root.requestFullscreen){await root.requestFullscreen();ownedFullscreen=true;}
-        await screen.orientation.lock(target);locked=true;virtualTarget=null;return;
+        if(!document.fullscreenElement&&root.requestFullscreen){
+          const request=root.requestFullscreen();
+          await bounded(()=>request);
+          ownedFullscreen=true;
+        }
+        await bounded(()=>screen.orientation.lock(target));
+        locked=true;
+        if(target===actual())virtualTarget=null;
       }catch(e){await release();}
     }
-    virtualTarget=target;
-  }finally{busy=false;sync();buttons.forEach(b=>b.blur());}
+  }finally{busy=false;sync();buttons.forEach(b=>b.blur());if(queued){queued=false;void toggle();}}
 }
 buttons.forEach(b=>b.addEventListener('click',toggle));
 window.addEventListener('resize',sync,{passive:true});
 screen.orientation?.addEventListener?.('change',sync);
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!busy&&ownedFullscreen){ownedFullscreen=false;try{screen.orientation?.unlock?.();}catch(e){}locked=false;virtualTarget=null;}sync();});
-touch.addEventListener?.('change',()=>{if(!touch.matches){virtualTarget=null;release().finally(sync);}sync();});
+touch.addEventListener?.('change',()=>{if(!touch.matches){queued=false;virtualTarget=null;release().finally(sync);}sync();});
 sync();
 })();
 </script><script>(()=>{'use strict';

@@ -36,6 +36,42 @@ function boughGeometry(T,snow=false,N=48,M=16){
  // Weld the duplicated radial seam normals without affecting the stable UV-free silhouette.
  const n=g.getAttribute('normal');for(let j=0;j<=M;j++){const a=j*(N+1),b=a+N,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}g.computeBoundingSphere();return g;
 }
+function createLampController(T,root,lamps,count,height,compact){
+ const range=40,power=165,slots=Array.from({length:count},()=>{
+  const light=new T.PointLight(0xff923c,0,range,2);light.castShadow=false;root.add(light);
+  return {light,id:-1,next:-1,level:0};
+ });
+ const ranked=lamps.map((lamp,id)=>({id,score:0})),desired=new Set();
+ let lastTime=-1,lastSelect=-Infinity;
+ function distance(id,p){const l=lamps[id];return Math.hypot(l.x-p.x,l.z-p.z);}
+ function weight(id,p){const a=Math.max(0,Math.min(1,(range-distance(id,p))/(range-12)));return a*a*(3-2*a);}
+ function relocate(slot,id){slot.id=id;const lamp=lamps[id];if(lamp)slot.light.position.set(lamp.x,height,lamp.z);}
+ function update(time,p,festival=1){
+  if(!p||!Number.isFinite(time))return;
+  const first=lastTime<0,dt=first?0:Math.min(.1,Math.max(0,time-lastTime));lastTime=time;
+  if(first||time-lastSelect>=(compact?.18:.12)){
+   lastSelect=time;
+   for(const item of ranked){const held=slots.some(s=>s.id===item.id&&s.next===item.id);item.score=distance(item.id,p)-(held?2:0);}
+   ranked.sort((a,b)=>a.score-b.score||a.id-b.id);
+   desired.clear();for(let i=0;i<Math.min(count,ranked.length);i++)desired.add(ranked[i].id);
+   for(const slot of slots){slot.next=desired.has(slot.id)?slot.id:-1;if(slot.next!==-1)desired.delete(slot.next);}
+   for(const slot of slots)if(slot.next===-1&&desired.size){slot.next=desired.values().next().value;desired.delete(slot.next);}
+  }
+  for(const slot of slots){
+   if(first||slot.id<0){if(slot.next>=0){relocate(slot,slot.next);slot.level=first?weight(slot.id,p):0;}}
+   if(slot.id!==slot.next){
+    // Never move a lit source: dim at the old lantern, then relight at the new one.
+    slot.level=Math.max(0,slot.level-dt/.35);
+    if(slot.level===0&&slot.next>=0)relocate(slot,slot.next);
+   }else if(slot.id>=0){
+    const target=weight(slot.id,p);
+    slot.level+=(target-slot.level)*(1-Math.exp(-5*dt));
+   }
+   slot.light.intensity=power*slot.level*festival;
+  }
+ }
+ return {update};
+}
 export function buildChristmas(T){
  const root=new T.Group();root.name='Christmas Village · winter plaza';
  const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
@@ -163,16 +199,15 @@ export function buildChristmas(T){
  const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
  // Every lantern has a ground pool; only a small fixed set of real lights follows the player.
  // Keep a fixed light count to prevent shader recompilation during walking.
- const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xff923c,165,20,2);l.castShadow=false;root.add(l);return l;});
- function placeLampLights(playerPos){const p=playerPos||{x:0,z:0};const nearest=lamps.slice().sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2);lampLights.forEach((l,i)=>l.position.set(nearest[i].x,lampY-.25,nearest[i].z));}
- placeLampLights();
+ const lampController=createLampController(T,root,lamps,mobile?3:4,lampY-.25,mobile);
+ lampController.update(0,spawn);
  const centralLight=new T.PointLight(0xffc27c,38,11,2);centralLight.position.set(0,2.1,0);root.add(centralLight);
  // Soft glow texture for additive point sprites: no post-processing pass.
  const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
  const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
  // Soft ground illumination for every lantern, including ones outside the real-light budget.
  const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.24,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const poolGeo=new T.PlaneGeometry(13,13);for(const {x,z} of lamps){const m=flat(poolGeo,poolMat,x,z,.048);m.renderOrder=1;m.receiveShadow=false;}
+ const poolGeo=new T.PlaneGeometry(26,26);for(const {x,z} of lamps){const m=flat(poolGeo,poolMat,x,z,.060);m.renderOrder=1;m.receiveShadow=false;}
  const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
  const glowColor=glowGeo.getAttribute('color');glowColor.setUsage(T.DynamicDrawUsage);
@@ -186,11 +221,11 @@ export function buildChristmas(T){
  const treeLights=[];
  const specs=[{x:2.45,y:2.5,z:1.8,color:0xffc789,power:14,range:6.4},{x:-1.8,y:5.3,z:-1.5,color:0xa4c9ff,power:12,range:5.7},{x:.9,y:8.9,z:-.45,color:0xffbd93,power:10,range:4.6}];
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
- const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,lastLampTick=-Infinity,festivalLevel=1;
+ const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
+  lampController.update(time,playerPos||spawn,festivalLevel);
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
-  if(time-lastLampTick>=.35){placeLampLights(playerPos);lastLampTick=time;}
   for(let i=0;i<bulbs.length;i++){
    const o=bulbs[i],phase=Math.atan2(o.z,o.x)*2.0+o.y*.62;
    const wave=.5+.5*Math.sin(time*2.1-phase),twinkle=.5+.5*Math.sin(time*(2.7+(i%5)*.18)+i*2.39996);
@@ -212,7 +247,7 @@ export function buildChristmas(T){
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
  const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
- function setFestival(a){festivalLevel=a;for(const l of lampLights)l.intensity=165*a;centralLight.intensity=38*a;poolMat.opacity=.24*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
+ function setFestival(a){festivalLevel=a;centralLight.intensity=38*a;poolMat.opacity=.24*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.
  const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});

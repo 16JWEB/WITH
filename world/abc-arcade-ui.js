@@ -1,4 +1,4 @@
-// Stage 3: a live, authenticated world owns one temporary ABC game frame.
+// Stage 4: authenticated arcade with continuous rhythm modes.
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),
@@ -32,7 +32,7 @@ export function createArcadeUI({canAccess,onOpen,onClose}){
  @media(max-height:450px){#abcArcadeDialog:not(.playing){padding:10px}#abcArcadeDialog .arc-mode{min-height:62px;padding:7px;gap:2px}#abcArcadeDialog .arc-copy,#abcArcadeDialog .arc-foot{margin:5px 0}#abcArcadeDialog.playing .arc-head{min-height:38px;padding:3px 10px}}
  `;document.head.append(style);
  const dialog=document.createElement('dialog');dialog.id='abcArcadeDialog';dialog.setAttribute('aria-labelledby','arcadeDialogTitle');
- dialog.innerHTML='<div class="arc-head"><div><h2 id="arcadeDialogTitle">♫ ABC Song 타자연습</h2><span class="arc-status" hidden role="status" aria-live="polite"></span></div><button type="button" data-return>닫기</button></div><section data-picker><p class="arc-copy">난이도를 선택하세요.</p><div class="arc-modes"></div><p class="arc-foot">관리자 테스트 3단계 · 연습 모드는 기존 방식입니다. 노말·하드·헬은 현재 연습 방식 미리보기이며 실제 연속 재생과 보상은 다음 단계에서 적용합니다.</p></section><div class="arc-frame" hidden><div class="arc-error" role="status">게임 불러오는 중…</div></div>';
+ dialog.innerHTML='<div class="arc-head"><div><h2 id="arcadeDialogTitle">♫ ABC Song 타자연습</h2><span class="arc-status" hidden role="status" aria-live="polite"></span></div><button type="button" data-return>닫기</button></div><section data-picker><p class="arc-copy">난이도를 선택하세요.</p><div class="arc-modes"></div><p class="arc-foot">관리자 테스트 4단계 · 연습은 입력 대기, 노말·하드·헬은 연속 재생입니다. 재화 보상은 다음 단계에서 적용합니다.</p></section><div class="arc-frame" hidden><div class="arc-error" role="status">게임 불러오는 중…</div></div>';
  document.body.append(dialog);
  const picker=dialog.querySelector('[data-picker]'),host=dialog.querySelector('.arc-frame'),error=dialog.querySelector('.arc-error'),status=dialog.querySelector('.arc-status'),title=dialog.querySelector('h2'),back=dialog.querySelector('[data-return]'),grid=dialog.querySelector('.arc-modes');
  let frame=null,mode=null,ready=false,closing=false;
@@ -40,17 +40,17 @@ export function createArcadeUI({canAccess,onOpen,onClose}){
  for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
  const allowed=child=>!!frame&&dialog.open&&!!mode&&canAccess()&&frame.contentWindow===child;
  window.withGameAccess=(kind,child)=>kind==='test'&&allowed(child);
- window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:mode.id!=='practice'}:null;
+ window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false}:null;
  window.withArcadeReady=child=>{if(!allowed(child))return false;ready=true;error.hidden=true;return true;};
- window.withArcadeFinished=child=>{if(!allowed(child))return false;status.textContent='연습 완료 · 집으로 돌아가거나 다시 시작할 수 있어요.';return true;};
- window.withArcadeStarted=child=>{if(!allowed(child))return false;status.textContent=mode.id==='practice'?'기존 연습 모드':'난이도 미리보기 · 기존 연습 방식';return true;};
+ window.withArcadeFinished=child=>{if(!allowed(child))return false;status.textContent='게임 완료 · 집으로 돌아가거나 다시 시작할 수 있어요.';return true;};
+ window.withArcadeStarted=child=>{if(!allowed(child))return false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';return true;};
  window.withArcadeReturn=child=>{if(!allowed(child))return false;close();return true;};
  function launch(id){
   const chosen=ARCADE_MODES.find(m=>m.id===id);if(!chosen||!dialog.open||frame||!canAccess())return false;
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');
-  title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':'난이도 미리보기 · 기존 연습 방식';back.textContent='집으로 돌아가기';
+  title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=3';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=4';host.append(f);return true;
  }
  function cleanup(){
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}

@@ -697,7 +697,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  // No UI or input listener on public maps.
  const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
  if(arcade&&hasAdminAccess()){
-  try{const {createArcadeUI}=await import('./abc-arcade-ui.js?v=1');if(hasAdminAccess())arcadeUI=createArcadeUI({canAccess:()=>hasAdminAccess()&&indoors,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+  try{const {createArcadeUI}=await import('./abc-arcade-ui.js?v=2');if(hasAdminAccess())arcadeUI=createArcadeUI({canAccess:()=>hasAdminAccess()&&indoors,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','ABC송 게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}

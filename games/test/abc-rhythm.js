@@ -1,0 +1,33 @@
+// Pure continuous rhythm clock. Practice mode never uses this engine.
+(function(root){
+ 'use strict';
+ const speeds=Object.freeze({normal:1,hard:1.5,hell:2});
+ function create({mode,letters,gaps,beatMs,lastBeats,lead=1200}){
+  const rate=speeds[mode];if(!rate||letters.length!==gaps.length||!letters.length)throw new Error('Invalid rhythm chart');
+  const times=Object.freeze(gaps.map(x=>x/rate)),windowMs=beatMs*.40/rate,finishAt=times.at(-1)+Math.max(windowMs,lastBeats*beatMs/rate);
+  let state,base,anchor,marks,hits,misses,wrong,combo,best;
+  function reset(){state='idle';base=-lead;anchor=0;marks=Array(letters.length).fill('pending');hits=misses=wrong=combo=best=0;}
+  function elapsed(now){return state==='running'?base+Math.max(0,now-anchor):base;}
+  function start(now){reset();anchor=now;state='running';}
+  function advance(now){
+   if(state!=='running')return;
+   const t=elapsed(now);
+   for(let i=0;i<marks.length;i++)if(marks[i]==='pending'&&t>times[i]+windowMs){marks[i]='miss';misses++;combo=0;}
+   if(t>=finishAt){base=finishAt;state='finished';}
+  }
+  function active(now){const t=elapsed(now);return marks.findIndex((m,i)=>m==='pending'&&Math.abs(t-times[i])<=windowMs);}
+  function press(key,now){
+   if(state!=='running')return {type:'ignored'};
+   advance(now);if(state!=='running')return {type:'ignored'};
+   const i=active(now);
+   if(i<0||letters[i]!==key){wrong++;combo=0;return {type:'wrong',index:i};}
+   marks[i]='hit';hits++;combo++;best=Math.max(best,combo);return {type:'hit',index:i};
+  }
+  function pause(now){advance(now);if(state!=='running')return false;base=elapsed(now);state='paused';return true;}
+  function resume(now){if(state!=='paused')return false;anchor=now;state='running';return true;}
+  function stats(){const resolved=hits+misses;return {hits,misses,wrong,combo,best,resolved,accuracy:resolved+wrong?Math.round(100*hits/(resolved+wrong)):null};}
+  function snapshot(now){return {state,time:elapsed(now),active:active(now),next:marks.indexOf('pending'),marks:marks.slice(),...stats()};}
+  reset();return {rate,times,windowMs,finishAt,reset,start,advance,press,pause,resume,elapsed,snapshot,stats,get state(){return state;}};
+ }
+ root.WithAbcRhythm=Object.freeze({create,speeds});
+})(typeof window!=='undefined'?window:this);

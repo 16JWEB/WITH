@@ -964,7 +964,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
-   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'몸통 곡면을 감싸는 목도리와 움직이는 크림색 끝단.'}
+   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'목 아래를 부드럽게 감싸는 골지 니트와 크림색 끝단.'}
   ];
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -1023,26 +1023,44 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   function makeScarf(){
    const group=new T.Group();group.name='Avatar · Christmas scarf';
-   const red=material('red',0xb82236),white=material('white',0xfff3dc);
-   const segs=compact?24:36;
-   // Wrap the actual character contour with a soft closed cross-section. Keep clear of face and arms.
-   const cross=[[.755,.012],[.742,.035],[.754,.065],[.778,.082],[.815,.087],[.85,.078],[.875,.060],[.883,.033],[.87,.012],[.755,.012]];
-   const band=ringMesh(cross.length,segs,(i,a)=>{const [y,offset]=cross[i],[x,h,z]=bodySurface(y,a);return [x+Math.sin(a)*offset,h,z+Math.cos(a)*offset];});
-   // Cross-section winds from bottom inner edge to outer edge then top and back inside.
-   make(band,red,group);
-   const knot=make(new T.SphereGeometry(1,compact?12:18,10),red,group,.14,.803,.77);knot.scale.set(.153,.092,.088);
-   const redColor=new T.Color(0xb82236),creamColor=new T.Color(0xfff3dc),edgeColor=new T.Color(0x9a2031);
-   const ribbonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,metalness:0});
+   const segs=compact?48:64,ribs=segs/4;
+   const redColor=new T.Color(0xb82236),creamColor=new T.Color(0xfff3dc),edgeColor=new T.Color(0x941d30);
+   const knitMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0});
+   const red=material('red',0xb82236);
+   // A soft rib-knit cowl hugs the upper torso, not the widest part of the chin.
+   // The side hem rises above the arms; inner edges tuck into the fur.
+   const cross=[
+    [.648,-.012,1],[.638,.008,1],[.646,.022,1],[.667,.031,.92],
+    [.700,.035,.73],[.739,.036,.46],[.775,.032,.20],
+    [.804,.025,0],[.817,.012,0],[.816,-.009,0],[.648,-.012,1]
+   ];
+   const band=ringMesh(cross.length,segs,(i,a)=>{
+    const [base,thickness,hem]=cross[i],side=Math.sin(a)**2;
+    const y=base+.043*hem*side-.018*Math.cos(a);
+    const [x,h,z]=bodySurface(y,a);
+    const rib=(i>=2&&i<=7)?(.0035*Math.cos(a*ribs)):0;
+    const offset=thickness+rib;
+    return [x+Math.sin(a)*offset,h,z+Math.cos(a)*offset];
+   },(i,a)=>{
+    const rib=.5+.5*Math.cos(a*ribs);
+    return redColor.clone().lerp(edgeColor,.12+.29*(1-rib)+(i===1||i===8?.12:0));
+   });
+   make(band,knitMat,group);
+   // Small flattened fabric knot, nestled into the collar.
+   const knot=make(new T.SphereGeometry(1,compact?12:18,10),red,group,.14,.728,.713);
+   knot.scale.set(.108,.062,.055);
    function tail(x,y,z,length,angle,width){
     const g=new T.Group();g.position.set(x,y,z);g.rotation.z=angle;group.add(g);
-    // Rounded, thick cloth strip; end caps collapse to near-zero radii, cream trim is vertex color.
-    const profile=[[0,.12],[.035,.88],[.12,1],[.45,.97],[.73,.94],[.78,.94],[.79,.94],[.90,.92],[.91,.92],[.96,.76],[1,.015]];
-    // Descending y reverses the ordinary ring winding, so reverse the angle here.
-    const geo=ringMesh(profile.length,compact?10:14,(i,a)=>{const [q,w]=profile[i];return [-Math.sin(a)*width*w,-q*length,Math.cos(a)*.025*w-.022*q];},(i,a)=>i===6||i===7?creamColor:(Math.abs(Math.sin(a))>.92?edgeColor:redColor));
-    make(geo,ribbonMat,g);clothParts.scarf.push({g,angle});return g;
+    // Rounded knit ends, curving gently toward the chest, with cream trim.
+    const profile=[[0,.20],[.05,.85],[.16,1],[.40,.98],[.67,.95],[.78,.94],[.79,.94],[.89,.92],[.90,.92],[.97,.70],[1,.015]];
+    const geo=ringMesh(profile.length,compact?10:14,(i,a)=>{
+     const [q,w]=profile[i];
+     return [-Math.sin(a)*width*w,-q*length,Math.cos(a)*.023*w-.075*q*q];
+    },(i,a)=>i===6||i===7?creamColor:redColor.clone().lerp(edgeColor,.1+.24*Math.abs(Math.sin(a))));
+    make(geo,knitMat,g);clothParts.scarf.push({g,angle});return g;
    }
-   tail(.205,.79,.853,.42,.25,.083);
-   tail(.045,.78,.842,.32,-.20,.073);
+   tail(.179,.72,.758,.31,.25,.067);
+   tail(.060,.714,.752,.25,-.20,.059);
    rig.add(group);return group;
   }
   // Cosmetic-only secondary motion. Bounded local rotations, no bones or collision state modified.

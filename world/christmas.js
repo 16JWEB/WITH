@@ -95,13 +95,13 @@ function moonSurfacePixels(){
   const near=smooth(facing*5);
   for(const [cx,cy,rx,ry,depth] of maria){
    const d=Math.hypot((x-cx)/rx,(y-cy)/ry)+n*.14;
-   v-=depth*(1-smooth((d-.35)/.9))*near;
+   v-=depth*.42*(1-smooth((d-.35)/.9))*near;
   }
   for(const [cx,cy,r,depth] of craters){
    const d=Math.hypot(x-cx,y-cy)/r;
    if(d>1.35)continue;
    const bowl=1-smooth(d/.85),rim=Math.max(0,1-Math.abs(d-.93)/.27);
-   v+=near*(-depth*bowl+depth*.42*rim);
+   v+=near*(-depth*.45*bowl+depth*.34*rim);
   }
   v-=7*(1-Math.max(0,facing));
   const k=(j*w+i)*4,q=Math.round(Math.max(155,Math.min(245,v)));
@@ -111,42 +111,47 @@ function moonSurfacePixels(){
 }
 function floatingOrbLayout(rink){
  const z=(rink.minZ+rink.maxZ)/2,w=rink.maxX-rink.minX;
- return Array.from({length:5},(_,i)=>({x:rink.minX+w*(i+1)/6,z,y:12,phase:i*.82}));
+ return Array.from({length:5},(_,i)=>({x:rink.minX+w*(i+1)/6,z,y:14.5,phase:i*.82}));
 }
 function buildFloatingOrbs(T,root,glowTex,rink,mobile){
- const group=new T.Group();group.name='Rink floating golden magic orbs';root.add(group);
- const layout=floatingOrbLayout(rink),n=layout.length,dummy=new T.Object3D();
- const basic=(color,extra={})=>new T.MeshBasicMaterial({color,toneMapped:false,...extra});
- const coreMat=basic(0xffebae),ringMat=basic(0xe9af50),accentMat=basic(0xffda82);
- function instanced(geo,mat,name,dynamic=false){
-  const mesh=new T.InstancedMesh(geo,mat,n);mesh.name=name;mesh.castShadow=false;mesh.receiveShadow=false;
-  if(dynamic){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;}
-  group.add(mesh);return mesh;
+ const group=new T.Group();group.name='Rink floating golden energy wisps';root.add(group);
+ const layout=floatingOrbLayout(rink),n=layout.length,dummy=new T.Object3D(),tau=Math.PI*2;
+ const poolMat=new T.MeshBasicMaterial({color:0xffb75a,map:glowTex,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const plane=new T.PlaneGeometry(26,26);plane.rotateX(-Math.PI/2);
+ const pools=new T.InstancedMesh(plane,poolMat,n);pools.name='Golden ice illumination';pools.renderOrder=2;group.add(pools);
+ layout.forEach((p,i)=>{dummy.position.set(p.x,.067,p.z);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
+ // Three shared point clouds, not solid shells: soft overlapping glow forms the energy body.
+ function cloud(name,count,size,color,opacity){
+  const geometry=new T.BufferGeometry(),position=new T.BufferAttribute(new Float32Array(n*count*3),3),colors=new T.BufferAttribute(new Float32Array(n*count*3),3);
+  position.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',position);geometry.setAttribute('color',colors);
+  const mat=new T.PointsMaterial({color:0xffffff,vertexColors:true,map:glowTex,size,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const tint=new T.Color(color);for(let i=0;i<n*count;i++){const v=.66+.34*(.5+.5*Math.sin(i*2.39996));colors.setXYZ(i,tint.r*v,tint.g*v,tint.b*v);}
+  const mesh=new T.Points(geometry,mat);mesh.name=name;mesh.frustumCulled=false;group.add(mesh);return {count,position,mat};
  }
- const cores=instanced(new T.SphereGeometry(.8,mobile?16:24,mobile?12:16),coreMat,'Golden orb cores',true);
- const rings=instanced(new T.TorusGeometry(1.22,.034,6,mobile?32:48),ringMat,'Orbiting gold rings',true);
- const accents=instanced(new T.TorusGeometry(1.03,.022,5,mobile?28:40),accentMat,'Inner magic rings',true);
- const poolMat=basic(0xffb74d,{map:glowTex,transparent:true,opacity:.47,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const plane=new T.PlaneGeometry(24,24);plane.rotateX(-Math.PI/2);
- const pools=instanced(plane,poolMat,'Baked-style golden ice glow');pools.renderOrder=2;
- const positions=new Float32Array(n*3),haloGeo=new T.BufferGeometry(),haloPosition=new T.BufferAttribute(positions,3);
- haloPosition.setUsage(T.DynamicDrawUsage);haloGeo.setAttribute('position',haloPosition);
- const haloMat=new T.PointsMaterial({color:0xffbd62,map:glowTex,size:5.0,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
- const halos=new T.Points(haloGeo,haloMat);halos.name='Soft orb halos';halos.frustumCulled=false;group.add(halos);
- function put(mesh,i,x,y,z,rx=0,ry=0,rz=0){
-  dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(1,1,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
- }
- layout.forEach((p,i)=>put(pools,i,p.x,.067,p.z));pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
+ const mist=cloud('Translucent amber energy mist',mobile?12:18,3.7,0xffb647,.34);
+ const core=cloud('Flowing warm inner light',mobile?8:12,1.8,0xffe6a1,.52);
+ const sparks=cloud('Golden drifting sparks',mobile?9:14,.53,0xffe8ab,.78);
  let last=-Infinity;
  function update(t,festival=1){
-  const f=Math.max(0,Math.min(1,festival));poolMat.opacity=.13+.34*f;haloMat.opacity=.26+.54*f;
-  if(t-last<(mobile?1/30:1/45))return;last=t;
+  const f=Math.max(0,Math.min(1,festival));
+  poolMat.opacity=.12+.26*f;mist.mat.opacity=.15+.19*f;core.mat.opacity=.21+.31*f;sparks.mat.opacity=.28+.50*f;
+  if(!Number.isFinite(t)||t-last<(mobile?1/30:1/45))return;last=t;
   for(let i=0;i<n;i++){
-   const p=layout[i],y=p.y+.3*Math.sin(t*Math.PI*2/4.8+p.phase),a=t*Math.PI*2/15+p.phase;
-   put(cores,i,p.x,y,p.z);put(rings,i,p.x,y,p.z,.55,a,.32);put(accents,i,p.x,y,p.z,1.15,-a,.9);
-   haloPosition.setXYZ(i,p.x,y,p.z);
+   const p=layout[i],bob=.38*Math.sin(t*1.15+p.phase)+.12*Math.sin(t*2.4+p.phase*1.7),cy=p.y+bob;
+   for(const [layer,c] of [[0,mist],[1,core],[2,sparks]]){
+    for(let j=0;j<c.count;j++){
+     const k=i*c.count+j,seed=j*2.39996+i*1.73;
+     const rise=(j/c.count+t*(layer===2?.25:.12)+i*.17)%1;
+     const y=(rise-.5)*(layer===2?4.2:layer===0?3.5:2.25);
+     const envelope=Math.pow(Math.max(0,1-Math.pow(Math.abs(rise-.5)*2,1.7)),.65);
+     const a=seed+t*(layer===1?-.9:.65)+y*1.4;
+     const r=(layer===0?1.02:layer===1?.50:1.18)*envelope*(.54+.42*(.5+.5*Math.sin(seed+t*.8)));
+     const drift=.16*Math.sin(t*1.7+seed+y);
+     c.position.setXYZ(k,p.x+Math.cos(a)*r+drift,cy+y,p.z+Math.sin(a)*r+.13*Math.cos(t*1.2+seed));
+    }
+   }
   }
-  cores.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=accents.instanceMatrix.needsUpdate=haloPosition.needsUpdate=true;
+  mist.position.needsUpdate=core.position.needsUpdate=sparks.position.needsUpdate=true;
  }
  update(0);return {update,count:n};
 }
@@ -344,7 +349,32 @@ export function buildChristmas(T){
  // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
  const moonPixels=moonSurfacePixels(),moonMap=new T.DataTexture(moonPixels.data,moonPixels.w,moonPixels.h,T.RGBAFormat);
  moonMap.colorSpace=T.SRGBColorSpace;moonMap.wrapS=T.RepeatWrapping;moonMap.magFilter=T.LinearFilter;moonMap.minFilter=T.LinearMipmapLinearFilter;moonMap.generateMipmaps=true;moonMap.needsUpdate=true;
- const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfffbf2,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ // NASA's Scientific Visualization Studio, CGI Moon Kit (2019), LROC WAC natural color mosaic.
+ // Source: https://svs.gsfc.nasa.gov/4720/ — bundled locally; no external network dependency.
+ // The original is centered at lunar longitude 0; orient that near side toward the village.
+ new T.TextureLoader().load(new URL('./moon-lroc.jpg',import.meta.url).href,source=>{
+  try{
+   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw new Error('moon canvas unavailable');
+   ctx.drawImage(source.image,0,0,512,256);
+   const pixels=ctx.getImageData(0,0,512,256),data=pixels.data;
+   // Lift the albedo for a luminous full moon, retaining actual maria and crater detail.
+   for(let i=0;i<data.length;i+=4){
+    const l=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+    const q=Math.round(112+.59*l);data[i]=q;data[i+1]=q;data[i+2]=Math.max(0,q-2);
+   }
+   ctx.putImageData(pixels,0,0);const tex=new T.CanvasTexture(canvas);
+   tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;
+   const front=moon.position.clone().negate().normalize(),up=new T.Vector3(0,1,0);
+   up.addScaledVector(front,-up.dot(front)).normalize();
+   const east=new T.Vector3().crossVectors(front,up).normalize();
+   moon.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,east));
+   moon.material.map=tex;moon.material.needsUpdate=true;moonMap.dispose();
+  }catch(err){console.warn('Moon image processing failed; keeping pale fallback',err);}
+  finally{source.dispose();}
+ },undefined,()=>{ /* Keep the existing soft fallback if the local asset cannot load. */ });
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
  function setFestival(a){festivalLevel=a;centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.

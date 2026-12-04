@@ -141,7 +141,7 @@ const scene=new T.Scene();scene.background=new T.Color(0xc4e6ef);scene.fog=new T
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTargets=[],updateWorldLights=null;
+const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null;
 if(indoors){
  const room=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;
@@ -173,6 +173,7 @@ const {buildExpansion}=await import('./expansion.js?v=8');expansion=buildExpansi
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=7');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics);obstacles.push(...sceneryDetail.obstacles);
+fieldSpawn={...spawn};
 if(winter){doors=cottageDoors(expansion.layout.plots);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse')));if(exit)spawn={...exit.front,heading:0};}
 }
 if(!indoors){
@@ -2506,7 +2507,7 @@ function makeScarf(){
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
-if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=1');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
+if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=1');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
 </script></body></html>

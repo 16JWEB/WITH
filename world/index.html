@@ -1111,11 +1111,66 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    #avatarInventory .avatar-info{font-size:12px;color:#c4d5e4;min-height:34px;line-height:1.5;margin:8px 0 0}
    @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);margin:auto;padding:10px}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:8px}#avatarInventory .avatar-preview{height:clamp(180px,32dvh,300px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:34px}#avatarInventory .avatar-slot{min-height:38px}#avatarInventory button.avatar-cell{min-height:44px}}
    @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:calc(100vw - 16px);padding:9px;max-height:calc(100dvh - 12px)}#avatarInventory .avatar-layout{grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:8px}#avatarInventory .avatar-preview{height:clamp(130px,42dvh,220px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:24px}#avatarInventory button.avatar-cell{min-height:40px}}
+   /* Compact movable inventory. Keep native dialog keyboard/focus isolation and readable touch targets. */
+   #avatarInventory{position:fixed;inset:auto;margin:0;width:min(516px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:min(65dvh,calc(100dvh - 16px));padding:8px;border-radius:10px}
+   #avatarInventory::backdrop{background:rgba(8,20,33,.10)}
+   #avatarInventory .avatar-head{position:sticky;top:-8px;z-index:2;background:#142235;padding:5px 0;margin-top:-5px;cursor:grab;touch-action:none;user-select:none;border-bottom:1px solid #35485f}
+   #avatarInventory .avatar-head.dragging{cursor:grabbing}
+   #avatarInventory .avatar-head h2{font-size:13px;min-width:0}
+   #avatarInventory .avatar-head h2::before{content:"⠿ ";color:#8ca7bd}
+   #avatarInventory .avatar-head button{min-height:32px;font-size:11px;padding:4px 8px}
+   #avatarInventory .avatar-layout{gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+   #avatarInventory h3{margin:7px 0 4px;font-size:12px}
+   #avatarInventory .avatar-preview{height:clamp(100px,27dvh,240px)}
+   #avatarInventory .avatar-note,#avatarInventory .preview-status,#avatarInventory .preset-status{font-size:10px;margin:4px 0}
+   #avatarInventory .avatar-slot{min-height:30px;padding:2px;font-size:10px}
+   #avatarInventory .avatar-slot small{font-size:9px}
+   #avatarInventory .avatar-bag,#avatarInventory .avatar-slots{gap:3px}
+   #avatarInventory .avatar-cell{min-height:22px;aspect-ratio:auto;height:29px;font-size:9px}
+   #avatarInventory button.avatar-cell{min-height:34px;height:auto;padding:3px 1px}
+   #avatarInventory .avatar-icon{font-size:17px}
+   #avatarInventory .avatar-actions{gap:4px;margin-top:6px;flex-wrap:wrap}
+   #avatarInventory .avatar-actions button,#avatarInventory .preview-tools button{font-size:11px;min-height:30px;padding:4px}
+   #avatarInventory .preset-row{padding:3px;gap:3px}
+   #avatarInventory .preset-row button{min-height:28px;font-size:10px;padding:3px 4px}
+   #avatarInventory .avatar-info{min-height:20px;font-size:11px;margin:5px 0}
+   #stage canvas.avatar-world-snapshot{pointer-events:none;cursor:default}
+   @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:min(calc(100vw - 16px),max(260px,60vw));max-height:65dvh}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:5px}#avatarInventory .avatar-preview{height:clamp(95px,20dvh,160px)}}
+   @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:min(516px,max(300px,60vw),calc(100vw - 16px));max-height:70dvh}#avatarInventory .avatar-preview{height:clamp(90px,31dvh,150px)}}
+   @media(any-pointer:coarse){#avatarInventory .avatar-head button,#avatarInventory .avatar-actions button,#avatarInventory .preview-tools button,#avatarInventory .preset-row button{min-height:36px}#avatarInventory button.avatar-cell{min-height:40px}}
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
   dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section><section><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · 2 / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section></div>';
   document.body.append(dialog);
+  // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
+  const dragHead=dialog.querySelector('.avatar-head');
+  dragHead.title='드래그하여 창 이동';
+  let windowPosition=null,windowDrag=null;
+  function clampWindow(x,y,w,h,vw,vh){
+   const clamp=(n,max)=>Math.max(0,Math.min(Math.max(0,max),Number.isFinite(n)?n:0));
+   return {x:clamp(x,vw-w),y:clamp(y,vh-h)};
+  }
+  function placeWindow(x,y){
+   const r=dialog.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
+   windowPosition=clampWindow(x,y,r.width,r.height,vw,vh);
+   dialog.style.left=windowPosition.x+'px';dialog.style.top=windowPosition.y+'px';
+  }
+  function fitWindow(){
+   if(!dialog.open)return;
+   const r=dialog.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
+   placeWindow(windowPosition?.x??Math.max(0,vw-r.width-12),windowPosition?.y??Math.max(0,(vh-r.height)*.34));
+  }
+  dragHead.addEventListener('pointerdown',e=>{
+   if(!dialog.open||windowDrag||e.button!==0||e.target.closest('button'))return;
+   const r=dialog.getBoundingClientRect();windowDrag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
+   e.preventDefault();dragHead.setPointerCapture(e.pointerId);dragHead.classList.add('dragging');
+  });
+  dragHead.addEventListener('pointermove',e=>{if(windowDrag?.id!==e.pointerId)return;e.preventDefault();placeWindow(e.clientX-windowDrag.dx,e.clientY-windowDrag.dy);});
+  function endWindowDrag(e){if(!windowDrag||e&&e.pointerId!==windowDrag.id)return;const id=windowDrag.id;windowDrag=null;dragHead.classList.remove('dragging');if(dragHead.hasPointerCapture(id))dragHead.releasePointerCapture(id);}
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])dragHead.addEventListener(event,endWindowDrag);
+  window.addEventListener('resize',fitWindow,{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   for(const [id,label] of slots){const cell=document.createElement('div');cell.className='avatar-slot';const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);slotGrid.append(cell);slotEls.set(id,{cell,icon});}
   for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.slot==='head'?'산타 모자':'목도리';b.append(icon,label);b.onclick=()=>{if(!avatarAccess())return;const next=equipped[item.slot]!==item.id;if(next)equipped[item.slot]=item.id;else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
@@ -1161,9 +1216,20 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    ring.rotation.x=-Math.PI/2;ring.position.y=-.025;view.add(ring);
    previewCamera=new T.PerspectiveCamera(36,1,.1,30);previewRig=model;previewEar=ear;previewScene=view;
   }
+  let worldSnapshot=null;
+  function captureWorld(){
+   // One extra world draw, only when opening. Keep a small still background while the shared renderer moves.
+   renderer.render(scene,camera);
+   const shot=document.createElement('canvas'),ratio=Math.min(1,960/Math.max(1,canvas.width,canvas.height));
+   shot.width=Math.max(1,Math.round(canvas.width*ratio));shot.height=Math.max(1,Math.round(canvas.height*ratio));
+   const ctx=shot.getContext('2d');if(!ctx)return;
+   ctx.drawImage(canvas,0,0,shot.width,shot.height);shot.className='avatar-world-snapshot';shot.setAttribute('aria-hidden','true');stage.prepend(shot);worldSnapshot=shot;
+  }
+  function releaseWorldSnapshot(){if(worldSnapshot){worldSnapshot.remove();worldSnapshot.width=worldSnapshot.height=1;worldSnapshot=null;}}
   function startPreview(){
    if(previewActive)return;
    initPreview();syncPreview();resetPreview();
+   try{captureWorld();}catch(error){releaseWorldSnapshot();console.warn('Inventory background unavailable',error);}
    savedDpr=renderer.getPixelRatio();savedShadows=renderer.shadowMap.enabled;savedCanvasLabel=canvas.getAttribute('aria-label');savedTabIndex=canvas.tabIndex;
    previewActive=true;previewW=previewH=0;
    renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(savedDpr,compact?1.15:1.5));
@@ -1171,8 +1237,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    previewStatus.textContent='드래그 · 휠 / 두 손가락 확대·축소';
   }
   function stopPreview(){
-   if(!previewActive)return;
-   previewActive=false;
+   if(!previewActive){releaseWorldSnapshot();return;}
+   previewActive=false;releaseWorldSnapshot();
    for(const id of pointers.keys())if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();stage.prepend(canvas);canvas.tabIndex=savedTabIndex;canvas.setAttribute('aria-label',savedCanvasLabel||'우사기 3D 월드');
    renderer.shadowMap.enabled=savedShadows;renderer.setPixelRatio(savedDpr);
@@ -1241,7 +1307,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;for(const item of items)equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
   dialog.querySelector('[data-clear]').onclick=()=>{if(!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{if(dialog.open)return;toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
+  dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(dialog.open){stopPreview();dialog.close();}});
   dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'||(e.key.toLowerCase()==='i'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){e.preventDefault();dialog.close();}});
   dialog.addEventListener('keyup',e=>e.stopPropagation());
@@ -1249,7 +1315,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    if(!avatarAccess()||dialog.open)return;
    if(previewActive)stopPreview();
    if(!loading.hidden||!canUseDoor()){const label=toggle.querySelector('span');label.textContent='이동 중';setTimeout(()=>{label.textContent='인벤토리';},1300);return;}
-   clear();menu(false);refresh();refreshPresets();dialog.showModal();toggle.setAttribute('aria-expanded','true');
+   clear();menu(false);refresh();refreshPresets();dialog.showModal();fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   toggle.onclick=open;

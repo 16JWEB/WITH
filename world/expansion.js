@@ -5,12 +5,12 @@ export function expansionLayout(winter){
  let seed=winter?98731:48517;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  // Four open building plots, kept clear of decorative collision objects.
  for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half: winter?11:9});
- const coreX=winter?24.5:14,coreZ=winter?24.5:19.5;
+ const coreX=winter?24.5:14,coreZ=winter?24.5:19.5,loopWidth=winter?4.2:3.6;
  for(const sign of [-1,1]){
-  roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?4.8:4.5,d:limit-coreZ,axis:'z'});
-  roads.push({x:sign*(coreX+limit)/2,z:0,w:limit-coreX,d:winter?4.8:2.9,axis:'x'});
-  roads.push({x:sign*loop,z:0,w:3.6,d:loop*2+3.6,axis:'z'});
-  roads.push({x:0,z:sign*loop,w:loop*2-3.6,d:3.6,axis:'x'});
+  roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?5.6:4.5,d:limit-coreZ,axis:'z'});
+  roads.push({x:sign*(coreX+limit)/2,z:0,w:limit-coreX,d:winter?5.6:2.9,axis:'x'});
+  roads.push({x:sign*loop,z:0,w:loopWidth,d:loop*2+loopWidth,axis:'z'});
+  roads.push({x:0,z:sign*loop,w:loop*2-loopWidth,d:loopWidth,axis:'x'});
  }
  function open(x,z,r=2){
   if(Math.max(Math.abs(x),Math.abs(z))<oldLimit+3)return false;
@@ -34,7 +34,7 @@ export function buildExpansion(T,winter){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.9,...extra});
  const road=mat(winter?0xaeb5bf:0xe5d6b5),border=mat(winter?0x858d9d:0xc3b492),wood=mat(0x795744),foliage=mat(0xffffff),snow=mat(0xf3f8ff),rockMat=mat(winter?0xa4b0bf:0xb6bba6);
  function flat(w,d,m,x,z,y){const a=new T.Mesh(new T.PlaneGeometry(w,d),m);a.rotation.x=-Math.PI/2;a.position.set(x,y,z);a.receiveShadow=true;root.add(a);}
- for(const p of layout.roads){flat(p.w+.35,p.d+.35,border,p.x,p.z,.005+(p.axis==='x'?.0008:0));flat(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));}
+ for(const p of layout.roads){flat(p.w+(winter&&p.axis==='z'?.6:.35),p.d+(winter&&p.axis==='x'?.6:.35),border,p.x,p.z,.005+(p.axis==='x'?.0008:0));flat(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));}
  // Each section owns its batches, so Three.js can frustum-cull them individually.
  const cells=new Map(),size=24;
  function cell(o){const key=Math.floor(o.x/size)+':'+Math.floor(o.z/size);if(!cells.has(key))cells.set(key,{trees:[],rocks:[],banks:[]});return cells.get(key);}

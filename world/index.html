@@ -1406,7 +1406,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
   ];
   // Experimental item is only registered and loaded in authenticated administrator world.
-  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null;
+  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null,buildScarfMotionEight=null,scarfMotionEight=null;
   if(adminWorld&&hasAdminAccess()){
    // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
    // prevents a stale CDN or module load failure from hiding the experimental item.
@@ -2164,6 +2164,82 @@ function buildWoolScarf(T,bodySurface,compact,buildDesign){
     return (T,bodySurface,compact)=>buildWoolScarf(T,bodySurface,compact,buildScarfDesignSix);
    })();
    items.push({id:'winter-scarf-stage-wool-seven',slot:'neck',name:'목도리 7단계 양모 재질',shortName:'양모 7단계',icon:'🧣',description:'관리자 전용. 눈꽃 6단계의 메시와 이미지를 그대로 유지하고 무광 양모 재질과 부드러운 접촉 음영을 추가합니다.'});
+   scarfMotionEight=(()=>{
+// Stage 8: bounded hem motion. No edits to neutral position/index/UV/material.
+function scarfMotionTargets(positions,section){
+ const rows=positions.length/3/section,targets=[new Float32Array(positions.length),new Float32Array(positions.length)];
+ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ for(let i=0;i<positions.length;i+=3){
+  const row=Math.floor(i/3/section)/(rows-1),y=positions[i+1],z=positions[i+2],side=row<.065?0:row>.935?1:-1;
+  if(side<0||z<=0)continue;
+  const hem=side===0?.245:.280,w=smooth((.48-y)/(.48-hem))*smooth((.065-Math.min(row,1-row))/.025);
+  targets[side][i+2]=.078*w;
+ }
+ return targets;
+}
+function scarfMotionNormals(p,idx,d){
+ const n=new Float32Array(p.length);
+ for(let k=0;k<idx.length;k+=3){
+  const a=idx[k]*3,b=idx[k+1]*3,c=idx[k+2]*3;
+  const ux=p[b]+d[b]-p[a]-d[a],uy=p[b+1]+d[b+1]-p[a+1]-d[a+1],uz=p[b+2]+d[b+2]-p[a+2]-d[a+2],vx=p[c]+d[c]-p[a]-d[a],vy=p[c+1]+d[c+1]-p[a+1]-d[a+1],vz=p[c+2]+d[c+2]-p[a+2]-d[a+2];
+  const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+  for(const i of [a,b,c]){n[i]+=x;n[i+1]+=y;n[i+2]+=z;}
+ }
+ for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l;}
+ return n;
+}
+function installScarfMotionTargets(T,g,compact){
+ const p=g.getAttribute('position').array,targets=scarfMotionTargets(p,compact?24:32),base=g.getAttribute('normal').array;
+ g.morphTargetsRelative=true;g.morphAttributes.position=targets.map(a=>new T.Float32BufferAttribute(a,3));
+ g.morphAttributes.normal=targets.map(a=>{const n=scarfMotionNormals(p,g.index.array,a);for(let i=0;i<n.length;i++)n[i]-=base[i];return new T.Float32BufferAttribute(n,3);});
+ g.computeBoundingSphere();
+}
+function makeScarfMotionState(){return {phase:0,drive:0,air:0,previousAir:false,previousVy:0,landing:0,left:0,right:0};}
+function stepScarfMotion(m,dt,speed,air,vy,dash,calm){
+ const clamp=x=>Math.max(0,Math.min(1,x));dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));speed=Number.isFinite(speed)?Math.max(0,speed):0;vy=Number.isFinite(vy)?vy:0;
+ if(calm){m.phase=m.drive=m.air=m.landing=m.left=m.right=m.previousVy=0;m.previousAir=false;return m;}
+ if(!air&&m.previousAir)m.landing=clamp(.25+Math.abs(m.previousVy)/7);
+ m.previousAir=!!air;m.previousVy=vy;m.landing*=Math.exp(-dt*9);
+ const k=1-Math.exp(-dt*12);m.drive+=(clamp(speed/3.5)-m.drive)*k;m.air+=((air?clamp(.40+vy*.075):0)-m.air)*k;
+ m.phase=(m.phase+dt*(5+6*m.drive))%(Math.PI*2);
+ const base=clamp(m.drive*(dash?.66:.37)+m.air*.48+m.landing*.55),sway=.19*m.drive+.08*m.air;
+ m.left+=(clamp(base+sway*Math.sin(m.phase))-m.left)*k;m.right+=(clamp(base+sway*Math.sin(m.phase+1.45))-m.right)*k;
+ if(!air&&speed<.015&&m.drive<.001&&m.air<.001&&m.landing<.001&&m.left<.002&&m.right<.002){m.drive=m.air=m.landing=m.left=m.right=0;}
+ return m;
+}
+function scarfSegmentDistanceSq(x,y,z,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/l)):0;
+ return (x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2+(z-a[2]-dz*t)**2;
+}
+function scarfArmLimit(samples,weight,arms){
+ const radius2=.165*.165;
+ for(let attempt=0;attempt<5&&weight>0;attempt++){
+  let safe=true;
+  outer:for(let i=0;i<samples.length;i+=4){
+   const x=samples[i],y=samples[i+1],z=samples[i+2],next=z+samples[i+3]*weight;
+   for(const points of arms)for(let j=0;j<3;j++){
+    const a=points[j],b=points[j+1],before=scarfSegmentDistanceSq(x,y,z,a,b),after=scarfSegmentDistanceSq(x,y,next,a,b);
+    if(after<radius2&&after<before-1e-7){safe=false;break outer;}
+   }
+  }
+  if(safe)return weight;weight*=.5;
+ }
+ return 0;
+}
+function scarfMotionSamples(g){
+ const p=g.getAttribute('position').array,result=[[],[]];
+ for(let side=0;side<2;side++){const d=g.morphAttributes.position[side].array;for(let i=0;i<p.length;i+=3)if(d[i+2]>1e-6)result[side].push(p[i],p[i+1],p[i+2],d[i+2]);}
+ return result.map(a=>new Float32Array(a));
+}
+function buildMotionScarf(T,bodySurface,compact,buildWool){
+ const group=buildWool(T,bodySurface,compact),mesh=group.children[0];installScarfMotionTargets(T,mesh.geometry,compact);mesh.updateMorphTargets();
+ mesh.userData.scarfMotionEight=true;mesh.name='Stage 8 — independent hem motion';group.name='Avatar · motion scarf test';return group;
+}
+
+    return {build:(T,bodySurface,compact)=>buildMotionScarf(T,bodySurface,compact,buildScarfWoolSeven),installScarfMotionTargets,makeScarfMotionState,stepScarfMotion,scarfArmLimit,scarfMotionSamples};
+   })();
+   buildScarfMotionEight=scarfMotionEight.build;
+   items.push({id:'winter-scarf-stage-motion-eight',slot:'neck',name:'목도리 8단계 움직임',shortName:'움직임 8단계',icon:'🧣',description:'관리자 전용. 양모 7단계의 형상과 디자인을 유지하고 끝단만 이동과 점프에 따라 부드럽게 흔들립니다.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -2292,7 +2368,31 @@ function makeScarf(){
 }
   // Cosmetic-only secondary motion. Bounded local rotations, no bones or collision state modified.
   let clothPhase=0,clothDrive=0,clothLift=0,clothTurn=0;
+  const motionEightState=scarfMotionEight?.makeScarfMotionState(),motionEightSamples=new WeakMap();
+  const motionArmPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
+  const motionArmTemp=new T.Vector3(),motionArmInverse=new T.Matrix4();
+  function updateMotionEight(dt,speed){
+   if(!motionEightState)return;
+   const group=cache.get('winter-scarf-stage-motion-eight'),mesh=group?.children[0],weights=mesh?.morphTargetInfluences;
+   if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
+   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!hasAdminAccess();
+   const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,speed,jumpCount>0,vy,!!(groundDash||dashing||axel),calm);
+   if(!m.left&&!m.right){weights[0]=weights[1]=0;return;}
+   let samples=motionEightSamples.get(mesh.geometry);if(!samples){samples=scarfMotionEight.scarfMotionSamples(mesh.geometry);motionEightSamples.set(mesh.geometry,samples);}
+   rig.updateWorldMatrix(true,false);motionArmInverse.copy(rig.matrixWorld).invert();
+   for(let i=0;i<2;i++){
+    const bones=articulatedRig.limbs[i].arm.bones;
+    for(let j=0;j<4;j++){
+     const b=bones[Math.min(j,2)];b.updateWorldMatrix(true,false);
+     motionArmTemp.set(0,j===3?-.112:0,0).applyMatrix4(b.matrixWorld).applyMatrix4(motionArmInverse);
+     const p=motionArmPoints[i][j];p[0]=motionArmTemp.x;p[1]=motionArmTemp.y;p[2]=motionArmTemp.z;
+    }
+   }
+   weights[0]=scarfMotionEight.scarfArmLimit(samples[0],m.left,motionArmPoints);
+   weights[1]=scarfMotionEight.scarfArmLimit(samples[1],m.right,motionArmPoints);
+  }
   function updateCloth(dt,speed){
+   updateMotionEight(dt,speed);
    const hat=cache.get('santa-hat'),scarf=cache.get('winter-scarf');
    if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}
    dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
@@ -2335,27 +2435,28 @@ function makeScarf(){
     if(!mesh.isMesh||!mesh.geometry)return;
     let entry=scarfFitCache.get(mesh);
     if(!entry){entry={base:mesh.geometry,fit:null};scarfFitCache.set(mesh,entry);}
-    if(!unified){mesh.geometry=entry.base;return;}
+    if(!unified){if(mesh.geometry!==entry.base&&mesh.userData.scarfMotionEight){mesh.geometry=entry.base;mesh.updateMorphTargets();}else mesh.geometry=entry.base;return;}
     if(!entry.fit){
      const g=entry.base.clone(),p=g.getAttribute('position'),source=entry.base.getAttribute('position');
      const morphs=g.morphAttributes.position||[];
      for(let i=0;i<p.count;i++){
       const x=source.getX(i),y=source.getY(i),z=source.getZ(i),v=fitScarfPoint(x,y,z);p.setXYZ(i,...v);
-      if(g.morphTargetsRelative)for(const m of morphs){
+      if(g.morphTargetsRelative&&!mesh.userData.scarfMotionEight)for(const m of morphs){
        const q=fitScarfPoint(x+m.getX(i),y+m.getY(i),z+m.getZ(i));m.setXYZ(i,q[0]-v[0],q[1]-v[1],q[2]-v[2]);
       }
      }
      p.needsUpdate=true;g.computeVertexNormals();
      // The production knitted scarf has duplicated circumferential seam vertices.
-     if(g.morphTargetsRelative&&morphs.length){const cols=compact?20:28,rows=compact?184:248,n=g.getAttribute('normal');for(let i=0;i<=rows;i++){const a=i*(cols+1),b=a+cols,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
+     if(g.morphTargetsRelative&&morphs.length&&!mesh.userData.scarfMotionEight){const cols=compact?20:28,rows=compact?184:248,n=g.getAttribute('normal');for(let i=0;i<=rows;i++){const a=i*(cols+1),b=a+cols,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
+     if(mesh.userData.scarfMotionEight)scarfMotionEight.installScarfMotionTargets(T,g,compact);
      g.computeBoundingBox();g.computeBoundingSphere();entry.fit=g;
     }
-    mesh.geometry=entry.fit;
+    if(mesh.geometry!==entry.fit&&mesh.userData.scarfMotionEight){mesh.geometry=entry.fit;mesh.updateMorphTargets();}else mesh.geometry=entry.fit;
    });
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,appearanceMode>=7);obj.visible=on;}
    }
   }
@@ -2437,7 +2538,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계 / 교차 2단계 / 끝단 3단계 / 통합 4단계 / 볼륨 통합 / 이중감기 / 시안형 / 폭신 시안형 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 비교 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계 / 교차 2단계 / 끝단 3단계 / 통합 4단계 / 볼륨 통합 / 이중감기 / 시안형 / 폭신 시안형 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 / 움직임 8단계 비교 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
@@ -2505,7 +2606,7 @@ function makeScarf(){
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
   const scarfCompareButtons=new Map();
   if(adminWorld&&hasAdminAccess()){
-   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계';
+   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 / 움직임 8단계';
    const compare=document.createElement('div');compare.className='scarf-compare';compare.setAttribute('aria-label','관리자 목도리 모델 비교');
    for(const item of items.filter(x=>x.slot==='neck')){
     const button=document.createElement('button');button.type='button';button.textContent=item.shortName||'기존 목도리';button.title=item.description;

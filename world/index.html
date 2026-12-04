@@ -72,7 +72,7 @@
  header{gap:3px}#worldOrientation button{padding:5px 5px;min-width:36px}#atmosphereToggle{padding:5px 4px}
 }
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span>1.42</small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
+<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span>1.43</small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
 <div id="atmospherePanel" hidden aria-label="시간 및 날씨 설정"><div class="atmosphereChoices" role="group" aria-label="시간"><strong>시간</strong><button type="button" data-time="morning" aria-pressed="false">아침</button><button type="button" data-time="day" aria-pressed="false">낮</button><button type="button" data-time="sunset" aria-pressed="false">노을</button><button type="button" data-time="night" aria-pressed="false">밤</button></div><div id="weatherChoices" class="atmosphereChoices" role="group" aria-label="날씨"><strong>날씨</strong><button type="button" data-weather="clear" aria-pressed="false">맑음</button><button type="button" data-weather="light" aria-pressed="false">약한 눈</button><button type="button" data-weather="snow" aria-pressed="false">눈</button><button type="button" data-weather="heavy" aria-pressed="false">강한 눈</button></div></div>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
@@ -204,10 +204,10 @@ const appearancePalettes=[
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
 // 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
-let appearanceMode=8,vividAppearance=true;
+let appearanceMode=9,vividAppearance=true; // layered mochi is the released default; plush is admin-only
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
-const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45},usagiFinal:{value:appearanceMode>=8?1:0}};
+const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45},usagiFinal:{value:appearanceMode>=8?1:0},usagiPlush:{value:0}};
 function appearanceLift(ambient,key){
  return Math.max(.15,Math.min(.39,.16+(2.1-ambient)*.17+(2.4-key)*.065));
 }
@@ -267,6 +267,14 @@ const unifiedRadius=makeRadiusCurve(unifiedProfile,1),unifiedDepth=makeRadiusCur
 function unifiedBlend(y){return sculptEase((1.075-y)/.145);}
 function unifiedR(y){const r=shapedRadius(y,true);return r+(unifiedRadius(y)-r)*unifiedBlend(y);}
 function unifiedD(y){const d=shapedDepth(y,true);return d+(unifiedDepth(y)-d)*unifiedBlend(y);}
+// Layered mochi: restore a distinct round belly and shallow chin indentation without changing facial UVs.
+const layeredProfile=profile.map(p=>p.slice());
+for(const [y,x,z] of [[.22,.43,.39],[.32,.57,.51],[.45,.655,.59],[.58,.65,.585],[.67,.61,.55],[.75,.70,.61],[.86,.91,.765],[.99,.965,.81]]){
+ const p=layeredProfile.find(p=>p[0]===y);p[1]=x;p[2]=z;
+}
+const layeredRadius=makeRadiusCurve(layeredProfile,1),layeredDepth=makeRadiusCurve(layeredProfile,2);
+function layeredR(y){const r=shapedRadius(y,true);return r+(layeredRadius(y)-r)*unifiedBlend(y);}
+function layeredD(y){const d=shapedDepth(y,true);return d+(layeredDepth(y)-d)*unifiedBlend(y);}
 const ringHeights=Array.from({length:RINGS+1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS)));
 // Convex cheek/muzzle contour; facial art remains attached to the curved UV surface.
 function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false,rounded=false){
@@ -376,9 +384,9 @@ function finishNormals(geo,rows,segs,offset=1){
  for(let i=0;i<rows;i++){const a=offset+i*(segs+1),b=a+segs;const x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l)}
  n.needsUpdate=true;geo.computeBoundingSphere();return geo;
 }
-function buildBody(mochi=false,rounded=false,unified=false){
+function buildBody(mochi=false,rounded=false,unified=false,layered=false){
  const p=[0,low,0],uv=[.5,0],idx=[],stride=SEGS+1;
- for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=unified?unifiedR(y):shapedRadius(y,mochi),rz=unified?unifiedD(y):shapedDepth(y,mochi),v=(y-low)/(high-low);
+ for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=layered?layeredR(y):unified?unifiedR(y):shapedRadius(y,mochi),rz=layered?layeredD(y):unified?unifiedD(y):shapedDepth(y,mochi),v=(y-low)/(high-low);
   for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(y,a,rx,rz,mochi,rounded));uv.push(j/SEGS,v)}
  }
  const top=p.length/3;p.push(0,high,0);uv.push(.5,1);
@@ -387,10 +395,10 @@ function buildBody(mochi=false,rounded=false,unified=false){
  const last=1+(RINGS-2)*stride;for(let j=0;j<SEGS;j++)idx.push(last+j,last+j+1,top);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);return finishNormals(geo,RINGS-1,SEGS);
 }
-const bodyMesh=mesh(buildBody(appearanceMode>=2,appearanceMode>=4&&appearanceMode<7,appearanceMode>=7),fur,rig);bodyMesh.name='Sculpted seamless head and body';
-const bodyShapeKey=mode=>mode>=7?3:mode>=4?2:mode>=2?1:0;
+const bodyMesh=mesh(buildBody(appearanceMode>=2,appearanceMode>=4&&appearanceMode<7,appearanceMode>=7,appearanceMode>=9),fur,rig);bodyMesh.name='Sculpted seamless head and body';
+const bodyShapeKey=mode=>mode>=9?4:mode>=7?3:mode>=4?2:mode>=2?1:0;
 const bodyGeometryCache=new Map([[bodyShapeKey(appearanceMode),bodyMesh.geometry]]);
-function bodyGeometry(mode){const k=bodyShapeKey(mode);if(!bodyGeometryCache.has(k))bodyGeometryCache.set(k,buildBody(k>=1,k===2,k===3));return bodyGeometryCache.get(k);}
+function bodyGeometry(mode){const k=bodyShapeKey(mode);if(!bodyGeometryCache.has(k))bodyGeometryCache.set(k,buildBody(k>=1,k===2,k===3,k===4));return bodyGeometryCache.get(k);}
 function syncBodyShape(model,geometry){const body=model?.getObjectByName('Sculpted seamless head and body');if(body)body.geometry=geometry;}
 // Long softly tapered ears, rounded cross-section and inset pink front surface as vertex color.
 const earProfile=[[0,0,0],[.06,.105,.080],[.15,.148,.105],[.32,.162,.115],[.54,.181,.126],[.74,.19,.132],[.85,.18,.124],[.94,.126,.09],[1,0,0]];
@@ -474,7 +482,7 @@ function syncArmRoots(model){
  if(!model)return;
  // Move only the arm attachment a little outwards, so rounded paws emerge from the integrated torso.
  // The three-bone lengths, weights, rest channels and leg contacts remain unchanged.
- for(const [name,side] of [['L arm',-1],['R arm',1]]){const arm=model.getObjectByName(name);if(arm)arm.position.x=side*(appearanceMode>=7?.605:.54);}
+ for(const [name,side] of [['L arm',-1],['R arm',1]]){const arm=model.getObjectByName(name);if(arm)arm.position.x=side*(appearanceMode>=9?.55:appearanceMode>=7?.605:.54);}
 }
 function syncCharacterShape(model){syncBodyShape(model,bodyMesh.geometry);syncPartShape(model,activeParts);syncArmRoots(model);}
 syncPartShape(rig,activeParts);syncArmRoots(rig);
@@ -530,10 +538,46 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
    if(shader.fragmentShader.includes(marker)){
     if(adminWorld||appearanceMode>=8){
      Object.assign(shader.uniforms,appearanceUniforms);
-     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\nuniform float usagiFinal;\n'+shader.fragmentShader;
+     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\nuniform float usagiFinal;\nuniform float usagiPlush;\n'+shader.fragmentShader;
      shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced);
      // Tint pale cream only, before the PBR material consumes diffuseColor. Pink and ink are excluded.
      if(material!==tailMat){const colorMarker='#include <color_fragment>';shader.fragmentShader=shader.fragmentShader.replace(colorMarker,colorMarker+'\nif (usagiFinal > 0.5) { float creamLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); float creamMask = smoothstep(0.25, 0.65, creamLum) * smoothstep(0.66, 0.84, diffuseColor.g / max(0.001, diffuseColor.r)); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.965, 0.86), creamMask); }\n');}
+     // Admin-only plush: rest-space microfibres, filtered at distance; no added meshes or texture fetches.
+     if(adminWorld){
+      const vm='#include <begin_vertex>';
+      shader.vertexShader='varying vec3 vUsagiFibre;\n'+shader.vertexShader;
+      shader.vertexShader=shader.vertexShader.replace(vm,vm+'\nvUsagiFibre = position;\n');
+      shader.fragmentShader='varying vec3 vUsagiFibre;\n'+shader.fragmentShader;
+      const cm='#include <color_fragment>';
+      shader.fragmentShader=shader.fragmentShader.replace(cm,cm+`
+      float fibreMask = smoothstep(0.30, 0.65, dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722))) * smoothstep(0.69,0.85,diffuseColor.g / max(0.001,diffuseColor.r));
+      float fibreGrain = 0.0;
+      if(usagiPlush > 0.5){
+       vec3 p = vUsagiFibre * 135.0;
+       float fade = 1.0 - smoothstep(0.45,3.0,length(fwidth(p)));
+       fibreGrain = (sin(p.x + 0.8*sin(p.y*1.3))*sin(p.y + 0.7*sin(p.z*1.1))*sin(p.z*1.17+p.x*0.37))*fade;
+       diffuseColor.rgb *= 1.0 + fibreGrain * 0.11 * fibreMask;
+      }
+      `);
+      const nm='#include <normal_fragment_maps>';
+      shader.fragmentShader=shader.fragmentShader.replace(nm,nm+`
+      if(usagiPlush > 0.5){
+       vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition);
+       vec3 r1 = cross(dy,normal), r2 = cross(normal,dx);
+       float det = dot(dx,r1);
+       if(abs(det)>0.00000001){
+        vec3 grad = sign(det)*(dFdx(fibreGrain)*r1+dFdy(fibreGrain)*r2);
+        normal = normalize(abs(det)*normal + 0.0025*fibreMask*grad);
+       }
+      }
+      `);
+      shader.fragmentShader=shader.fragmentShader.replace(marker,marker+`
+       if(usagiPlush > 0.5){
+        float fluffyRim = pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),2.0);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * fibreMask * (0.035+0.16*fluffyRim);
+       }
+      `);
+     }
      const roughMarker='#include <roughnessmap_fragment>';
      // Satin softness only on pale skin; preserve the painted eye roughness map and dark ink.
      shader.fragmentShader=shader.fragmentShader.replace(roughMarker,roughMarker+'\nif (usagiMochi > 0.5) { float usagiSatin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); roughnessFactor = mix(roughnessFactor, max(0.16, roughnessFactor * mix(0.88, 0.96, usagiFinal)), usagiSatin); }\n');
@@ -541,7 +585,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
     else shader.fragmentShader=shader.fragmentShader.replace(marker,fill);
    }
   };
-  material.customProgramCacheKey=()=> (adminWorld||appearanceMode>=8)?(material===tailMat?'with-usagi-final-tail-v1':'with-usagi-final-skin-v1'):'with-usagi-neutral-fill-v1';
+  material.customProgramCacheKey=()=> (adminWorld||appearanceMode>=8)?(material===tailMat?'with-usagi-final-tail-v2-'+adminWorld:'with-usagi-final-skin-v2-'+adminWorld):'with-usagi-neutral-fill-v1';
   material.needsUpdate=true;
  }
 }
@@ -661,7 +705,7 @@ function setCastExpression(i,force=false){
  fur.roughness=i===0?1:appearancePalette().rough;if(previousRoughness!==!!fur.roughnessMap)fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
- if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8].includes(mode)||mode===appearanceMode)return false;
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8,9,10].includes(mode)||mode===appearanceMode)return false;
  const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
  let assets=appearanceCache.get(assetKey);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
@@ -677,14 +721,14 @@ function setCharacterAppearance(mode){
  earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);releaseInactiveExpressions(appearanceAssets);
- appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
+ appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;appearanceUniforms.usagiPlush.value=mode===10?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계','모찌형 5단계','모찌형 일체형','모찌형 최종'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계','모찌형 5단계','모찌형 일체형','모찌형 최종(이전)','모찌형 분리 실루엣','보송이형 테스트'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%9);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%11);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -757,7 +801,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.42');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.43');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -810,7 +854,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v','1.42');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v','1.43');
  try{location.assign(url.href);return true;}catch(error){doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -2442,50 +2486,51 @@ function makeScarf(){
   }
   // Fit every existing neck item to the integrated body without changing item design, UVs or materials.
   const scarfFitCache=new WeakMap();
-  function scarfRadiusAt(y,az,unified){
-   const rx=unified?unifiedR(y):radiusAt(y),rz=unified?unifiedD(y):depthAt(y);
+  const scarfShapeKey=()=>appearanceMode>=9?2:appearanceMode>=7?1:0;
+  function scarfRadiusAt(y,az,shape){
+   const rx=shape===2?layeredR(y):shape===1?unifiedR(y):radiusAt(y),rz=shape===2?layeredD(y):shape===1?unifiedD(y):depthAt(y);
    let lo=0,hi=Math.PI;
    for(let i=0;i<14;i++){
-    const a=(lo+hi)*.5,p=bodySurface(y,a,rx,rz,unified,false);
+    const a=(lo+hi)*.5,p=bodySurface(y,a,rx,rz,!!shape,false);
     if(Math.atan2(p[0],p[2])<az)lo=a;else hi=a;
    }
-   const p=bodySurface(y,(lo+hi)*.5,rx,rz,unified,false);return Math.hypot(p[0],p[2]);
+   const p=bodySurface(y,(lo+hi)*.5,rx,rz,!!shape,false);return Math.hypot(p[0],p[2]);
   }
-  function fitScarfPoint(x,y,z){
+  function fitScarfPoint(x,y,z,shape){
    const radius=Math.hypot(x,z);if(radius<1e-6)return [x,y,z];
    const az=Math.atan2(Math.abs(x),z);
-   const delta=scarfRadiusAt(y,az,true)-scarfRadiusAt(y,az,false);
+   const delta=scarfRadiusAt(y,az,shape)-scarfRadiusAt(y,az,0);
    const scale=Math.max(.001,radius+delta+.0015)/radius;
    return [x*scale,y,z*scale];
   }
-  function fitScarfGroup(group,unified){
+  function fitScarfGroup(group,shape){
    group.traverse(mesh=>{
     if(!mesh.isMesh||!mesh.geometry)return;
     let entry=scarfFitCache.get(mesh);
-    if(!entry){entry={base:mesh.geometry,fit:null};scarfFitCache.set(mesh,entry);}
-    if(!unified){if(mesh.geometry!==entry.base&&mesh.userData.scarfMotionEight){mesh.geometry=entry.base;mesh.updateMorphTargets();}else mesh.geometry=entry.base;return;}
-    if(!entry.fit){
+    if(!entry){entry={base:mesh.geometry,fits:new Map()};scarfFitCache.set(mesh,entry);}
+    if(!shape){if(mesh.geometry!==entry.base&&mesh.userData.scarfMotionEight){mesh.geometry=entry.base;mesh.updateMorphTargets();}else mesh.geometry=entry.base;return;}
+    if(!entry.fits.has(shape)){
      const g=entry.base.clone(),p=g.getAttribute('position'),source=entry.base.getAttribute('position');
      const morphs=g.morphAttributes.position||[];
      for(let i=0;i<p.count;i++){
-      const x=source.getX(i),y=source.getY(i),z=source.getZ(i),v=fitScarfPoint(x,y,z);p.setXYZ(i,...v);
+      const x=source.getX(i),y=source.getY(i),z=source.getZ(i),v=fitScarfPoint(x,y,z,shape);p.setXYZ(i,...v);
       if(g.morphTargetsRelative&&!mesh.userData.scarfMotionEight)for(const m of morphs){
-       const q=fitScarfPoint(x+m.getX(i),y+m.getY(i),z+m.getZ(i));m.setXYZ(i,q[0]-v[0],q[1]-v[1],q[2]-v[2]);
+       const q=fitScarfPoint(x+m.getX(i),y+m.getY(i),z+m.getZ(i),shape);m.setXYZ(i,q[0]-v[0],q[1]-v[1],q[2]-v[2]);
       }
      }
      p.needsUpdate=true;g.computeVertexNormals();
      // The production knitted scarf has duplicated circumferential seam vertices.
      if(g.morphTargetsRelative&&morphs.length&&!mesh.userData.scarfMotionEight){const cols=compact?20:28,rows=compact?184:248,n=g.getAttribute('normal');for(let i=0;i<=rows;i++){const a=i*(cols+1),b=a+cols,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
      if(mesh.userData.scarfMotionEight)scarfMotionEight.installScarfMotionTargets(T,g,compact);
-     g.computeBoundingBox();g.computeBoundingSphere();entry.fit=g;
+     g.computeBoundingBox();g.computeBoundingSphere();entry.fits.set(shape,g);
     }
-    if(mesh.geometry!==entry.fit&&mesh.userData.scarfMotionEight){mesh.geometry=entry.fit;mesh.updateMorphTargets();}else mesh.geometry=entry.fit;
+    const fit=entry.fits.get(shape);if(mesh.geometry!==fit&&mesh.userData.scarfMotionEight){mesh.geometry=fit;mesh.updateMorphTargets();}else mesh.geometry=fit;
    });
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
     if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
-    if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,appearanceMode>=7);obj.visible=on;}
+    if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
    }
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(equipped));storageWarning=false;}catch{storageWarning=true;}}
@@ -2661,12 +2706,12 @@ function makeScarf(){
    if(!previewRig)return;
    for(const item of items){
     const on=equipped[item.slot]===item.id;let obj=previewItems.get(item.id);
-    if(adminWorld&&on&&item.slot==='neck'&&obj&&obj.userData.unifiedFit!==(appearanceMode>=7)){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
+    if(adminWorld&&on&&item.slot==='neck'&&obj&&obj.userData.unifiedFit!==scarfShapeKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
     if(on&&!obj){const source=cache.get(item.id);if(!source)continue;
      obj=source.clone(true);
      if(item.slot==='head'){previewEar.add(obj);const pivot=obj.children.find(c=>c.isGroup);pivot?.rotation.set(0,0,0);}
      else{previewRig.add(obj);if(!adminWorld&&appearanceMode<7){const tails=obj.children.filter(c=>c.isGroup);tails.forEach((g,i)=>g.rotation.set(0,0,i===0?.25:-.20));}}
-     obj.userData.unifiedFit=appearanceMode>=7;previewItems.set(item.id,obj);
+     obj.userData.unifiedFit=scarfShapeKey();previewItems.set(item.id,obj);
     }
     if(obj){
      obj.visible=on;

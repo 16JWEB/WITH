@@ -1124,7 +1124,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
   ];
   // Experimental item is only registered and loaded in authenticated administrator world.
-  let buildScarfStage1=null;
+  let buildScarfStage1=null,buildScarfStage2=null;
   if(adminWorld&&hasAdminAccess()){
    // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
    // prevents a stale CDN or module load failure from hiding the experimental item.
@@ -1163,6 +1163,48 @@ function buildStage1(T,bodySurface,compact){
     return buildStage1;
    })();
    items.push({id:'winter-scarf-stage1',slot:'neck',name:'목도리 1단계 실루엣 테스트',shortName:'형태 1단계',icon:'🧣',description:'관리자 전용 단색 목도리. 기본 폭·두께·밀착만 비교합니다.'});
+   buildScarfStage2=(()=>{
+function scarfStage2Data(bodySurface,compact=false){
+ const rows=compact?64:96,section=24,positions=[],indices=[],tau=Math.PI*2;
+ const signed=(x,e)=>Math.sign(x)*Math.pow(Math.abs(x),e);
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ for(let i=0;i<=rows;i++){
+  const u=i/rows,a=-.98+2.09*u;
+  // Low left, high right; shallow curve and horizontal tangency at the tucked ends.
+  const y=.603+.085*smooth(u)-.023*Math.sin(Math.PI*u);
+  const dy=.085*6*u*(1-u)-.023*Math.PI*Math.cos(Math.PI*u);
+  const angle=Math.atan2(dy,2.09*.65),tuck=smooth(Math.min(u,1-u)/.18);
+  for(let j=0;j<section;j++){
+   const t=j/section*tau,w=.068*signed(Math.sin(t),.48),q=signed(Math.cos(t),.48);
+   const yy=y+w*Math.cos(angle),aa=a-w*Math.sin(angle)/.65;
+   const v=Math.max(-1,Math.min(1,(yy-.632+.006*Math.cos(aa))/.073));
+   // Independent exterior from stage 1, plus only a small contact allowance.
+   const rx=.702+.009*v,rz=.642+.009*v;
+   const b=bodySurface(yy,aa),br=Math.hypot(b[0],b[2]);
+   const x=rx*Math.sin(aa),z=rz*Math.cos(aa),r=Math.hypot(x,z);
+   const offset=-.024+.043*tuck+.023*q;
+   const rr=Math.max(br-.005,r+offset);
+   positions.push(x*rr/r,yy,z*rr/r);
+  }
+ }
+ for(let i=0;i<rows;i++)for(let j=0;j<section;j++){
+  const a=i*section+j,b=(i+1)*section+j,c=i*section+(j+1)%section,d=(i+1)*section+(j+1)%section;indices.push(a,b,c,b,d,c);
+ }
+ for(let j=1;j<section-1;j++){indices.push(0,j,j+1);const a=rows*section;indices.push(a,a+j+1,a+j);}
+ // Consistent outward normals for closed sweep.
+ let vol=0;for(let i=0;i<indices.length;i+=3){const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3,p=positions;vol+=(p[a]*(p[b+1]*p[c+2]-p[b+2]*p[c+1])+p[a+1]*(p[b+2]*p[c]-p[b]*p[c+2])+p[a+2]*(p[b]*p[c+1]-p[b+1]*p[c]))/6;}
+ if(vol<0)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
+ return {positions,indices,rows,section};
+}
+function buildStage2(T,bodySurface,compact,buildBase){
+ const group=buildBase(T,bodySurface,compact);group.name='Avatar · scarf shape test stage 2';
+ const d=scarfStage2Data(bodySurface,compact),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setIndex(d.indices);g.computeVertexNormals();g.computeBoundingSphere();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xa9343b,roughness:.96,metalness:0}));mesh.name='Stage 2 — wide diagonal fabric crossover';mesh.castShadow=false;mesh.receiveShadow=false;group.add(mesh);return group;
+}
+    return (T,bodySurface,compact)=>buildStage2(T,bodySurface,compact,buildScarfStage1);
+   })();
+   items.push({id:'winter-scarf-stage2',slot:'neck',name:'목도리 2단계 사선 교차 테스트',shortName:'교차 2단계',icon:'🧣',description:'관리자 전용. 1단계 기본 띠와 넓은 사선 교차 천을 비교합니다.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -1313,7 +1355,7 @@ function makeScarf(){
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){if(item.id==='winter-scarf-stage1'){if(!adminWorld||!hasAdminAccess()||!buildScarfStage1)continue;obj=buildScarfStage1(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id==='winter-scarf-stage1'||item.id==='winter-scarf-stage2'){const builder=item.id==='winter-scarf-stage1'?buildScarfStage1:buildScarfStage2;if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
     if(obj)obj.visible=on;
    }
   }
@@ -1392,7 +1434,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계는 단색 비교용 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계 / 교차 2단계 비교 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   document.body.append(dialog);
   // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
   const dragHead=dialog.querySelector('.avatar-head');
@@ -1563,7 +1605,7 @@ function makeScarf(){
    info.textContent=message+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
-  dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;for(const item of items)if(item.id!=='winter-scarf-stage1')equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
+  dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;for(const item of items)if(!item.id.startsWith('winter-scarf-stage'))equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
   dialog.querySelector('[data-clear]').onclick=()=>{if(!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});

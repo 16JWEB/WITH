@@ -1598,6 +1598,7 @@ function makeScarf(){
    #avatarInventory .avatar-slot{display:grid;gap:2px;text-align:center;place-content:center;min-height:44px;padding:4px;border:1px solid #354e67;border-radius:7px;background:#1b2c40;overflow-wrap:anywhere;font-size:11px}
    #avatarInventory .avatar-slot small{font-size:10px;color:#a8bdd0}
    #avatarInventory .avatar-slot.active{border-color:#84dcb3;background:#25473e}
+   #avatarInventory .scarf-compare{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 9px}#avatarInventory .scarf-compare button{flex:1 1 65px;min-height:34px;padding:5px;font-size:11px;border:1px solid #577087;background:#263c50;color:#edf4fc;border-radius:6px}#avatarInventory .scarf-compare button[aria-pressed=true]{border-color:#8ce9c6;background:#2b5146}#avatarInventory .scarf-compare-title{font-size:12px;color:#d4e7f6;margin:6px 0 2px}
    #avatarInventory .avatar-bag{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
    #avatarInventory .avatar-cell{aspect-ratio:1;min-width:0;min-height:0;padding:2px;display:grid;place-content:center;text-align:center;border-radius:7px;border:1px solid #35485f;background:#101b2a;font-size:10px;overflow:hidden}
    #avatarInventory button.avatar-cell{background:#263c50;min-height:40px}
@@ -1679,6 +1680,17 @@ function makeScarf(){
   for(const [id,label] of slots){const cell=document.createElement('div');cell.className='avatar-slot';const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);slotGrid.append(cell);slotEls.set(id,{cell,icon});}
   for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.shortName||(item.slot==='head'?'산타 모자':'목도리');b.append(icon,label);b.onclick=()=>{if(!avatarAccess())return;const next=equipped[item.slot]!==item.id;if(next)equipped[item.slot]=item.id;else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
+  const scarfCompareButtons=new Map();
+  if(adminWorld&&hasAdminAccess()){
+   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계';
+   const compare=document.createElement('div');compare.className='scarf-compare';compare.setAttribute('aria-label','관리자 목도리 모델 비교');
+   for(const item of items.filter(x=>x.slot==='neck')){
+    const button=document.createElement('button');button.type='button';button.textContent=item.shortName||'기존 목도리';button.title=item.description;
+    button.onclick=()=>{if(!hasAdminAccess())return;equipped.neck=item.id;commit(item.name+' 장착');};
+    compare.append(button);scarfCompareButtons.set(item.id,button);
+   }
+   bag.before(heading,compare);
+  }
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
   const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status');
@@ -1813,6 +1825,7 @@ function makeScarf(){
   function refresh(message='보유한 아바타를 선택하세요.'){
    for(const [id,{cell,icon}] of slotEls){const item=items.find(x=>x.id===equipped[id]);cell.classList.toggle('active',!!item);icon.textContent=item?item.icon:'—';cell.title=item?item.name:'미장착';}
    for(const item of items){const on=equipped[item.slot]===item.id,b=itemEls.get(item.id);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',item.name+(on?' · 장착 중, 해제':' · 장착'));}
+   for(const [id,button] of scarfCompareButtons)button.setAttribute('aria-pressed',String(equipped.neck===id));
    info.textContent=message+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}

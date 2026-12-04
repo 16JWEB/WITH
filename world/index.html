@@ -1112,8 +1112,43 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Experimental item is only registered and loaded in authenticated administrator world.
   let buildScarfStage1=null;
   if(adminWorld&&hasAdminAccess()){
-   try{({buildScarfStage1}=await import('./scarf-stage1.js?v=1'));items.push({id:'winter-scarf-stage1',slot:'neck',name:'목도리 1단계 실루엣 테스트',shortName:'형태 1단계',icon:'🧣',description:'관리자 전용 단색 목도리. 기본 폭·두께·밀착만 비교합니다.'});}
-   catch(error){console.warn('Experimental scarf unavailable; keeping existing inventory',error);}
+   // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
+   // prevents a stale CDN or module load failure from hiding the experimental item.
+   buildScarfStage1=(()=>{
+// WITH scarf redevelopment — stage 1, admin-only caller; no UV, tails or animation.
+function scarfStage1Data(bodySurface,compact=false){
+ const segments=compact?64:96,section=24,positions=[],indices=[];
+ const tau=Math.PI*2,pow=(x,e)=>Math.sign(x)*Math.pow(Math.abs(x),e);
+ // Sculpted outside stays independent of the character's expanding chin.
+ // Only the hidden inner wall conforms to the actual torso for a contact fit.
+ for(let i=0;i<segments;i++){
+  const a=i/segments*tau,sa=Math.sin(a),ca=Math.cos(a);
+  for(let j=0;j<section;j++){
+   const t=j/section*tau,v=pow(Math.sin(t),.48),q=pow(Math.cos(t),.48);
+   const y=.632+.073*v-.006*ca;
+   const b=bodySurface(y,a),rad=Math.hypot(b[0],b[2]);
+   const inner=[b[0]*(1-.004/rad),b[2]*(1-.004/rad)];
+   const outer=[(.702+.009*v)*sa,(.642+.009*v)*ca];
+   const u=(1+q)*.5;
+   positions.push(inner[0]+(outer[0]-inner[0])*u,y,inner[1]+(outer[1]-inner[1])*u);
+  }
+ }
+ for(let i=0;i<segments;i++)for(let j=0;j<section;j++){
+  const a=i*section+j,b=((i+1)%segments)*section+j,c=i*section+(j+1)%section,d=((i+1)%segments)*section+(j+1)%section;
+  indices.push(a,b,c,b,d,c);
+ }
+ return {positions,indices,segments,section};
+}
+function buildStage1(T,bodySurface,compact){
+ const d=scarfStage1Data(bodySurface,compact),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setIndex(d.indices);g.computeVertexNormals();g.computeBoundingSphere();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xa9343b,roughness:.96,metalness:0}));mesh.name='Stage 1 — independent plain fabric wrap';mesh.castShadow=false;mesh.receiveShadow=false;
+ const group=new T.Group();group.name='Avatar · scarf shape test stage 1';group.add(mesh);return group;
+}
+
+    return buildStage1;
+   })();
+   items.push({id:'winter-scarf-stage1',slot:'neck',name:'목도리 1단계 실루엣 테스트',shortName:'형태 1단계',icon:'🧣',description:'관리자 전용 단색 목도리. 기본 폭·두께·밀착만 비교합니다.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -1343,7 +1378,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · 2 / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계는 단색 비교용 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   document.body.append(dialog);
   // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
   const dragHead=dialog.querySelector('.avatar-head');

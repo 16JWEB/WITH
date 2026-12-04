@@ -17,8 +17,8 @@ function hoodData(sample,compact=false){
 function earData(side,compact=false){
  const rows=compact?22:32,seg=compact?24:36,p=[],idx=[],rgb=[];
  // Tapered rounded ear cover with the black tip built into the same continuous surface.
- const yellow=[1,.646,.048],black=[.035,.028,.025];
- function point(q,a){const cap=Math.sqrt(Math.max(0,1-Math.pow(2*q-1,4))),taper=1-.44*q,rx=.205*cap*taper,rz=.157*cap*(1-.37*q);return [side*.235*q*q+rx*Math.sin(a),.02+1.14*q,rz*Math.cos(a)-.035*q*q];}
+ const yellow=[1,.651,.022],black=[.018,.013,.011];
+ function point(q,a){const cap=Math.sqrt(Math.max(0,1-Math.pow(2*q-1,4))),taper=1-.34*q,rx=.242*cap*taper,rz=.182*cap*(1-.34*q);return [side*.235*q*q+rx*Math.sin(a),.02+1.14*q,rz*Math.cos(a)-.035*q*q];}
  function color(q){const t=Math.max(0,Math.min(1,(q-.675)/.035));return yellow.map((v,i)=>v+(black[i]-v)*t);}
  p.push(...point(0,0));rgb.push(...color(0));
  for(let i=1;i<rows;i++){const q=.5-.5*Math.cos(Math.PI*i/rows);for(let j=0;j<seg;j++){p.push(...point(q,2*Math.PI*j/seg));rgb.push(...color(q));}}
@@ -77,21 +77,23 @@ export function syncPikachuHood(model,hood,on){
 }
 
  // Unified costume: continuous padded fabric shell, skinned cuffs and rounded lightning tail.
- const suitMaterials=new WeakMap(),suitRigState=new WeakMap();
+ const suitRigState=new WeakMap();
  const clamp01=v=>Math.max(0,Math.min(1,v));
  const smooth01=v=>{v=clamp01(v);return v*v*(3-2*v);};
+ // A modest fabric ambient lift prevents the night palette from turning yellow into olive.
+ function warmFabric(mat){mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight += diffuseColor.rgb * 0.30;\n#include <opaque_fragment>');};mat.customProgramCacheKey=()=> 'with-pika-fabric-v2';return mat;}
  export function createPikachuSuit(T,sample,compact=false){
   const root=new T.Group();root.name='Avatar · Pikachu full costume';
-  const yellow=new T.Color(0xffd143),cream=new T.Color(0xffebaf),brown=new T.Color(0x9a582c),gold=new T.Color(0xdba12d);
-  const cloth=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93,metalness:0,side:T.DoubleSide});
-  const trim=new T.MeshStandardMaterial({color:0xf0b82b,roughness:.91});
-  const dark=new T.MeshStandardMaterial({color:0x38251d,roughness:.94});
-  const red=new T.MeshStandardMaterial({color:0xe84a3d,roughness:.92});
-  const plain=new T.MeshStandardMaterial({color:0xffd143,roughness:.94});
-  const earMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93});
-  const seg=compact?64:96,rows=compact?72:112,lo=.108,hi=2.12,cy=1.38,ry=.48,rx=.90;
+  const yellow=new T.Color(0xffd329),cream=new T.Color(0xffedba),brown=new T.Color(0x905025);
+  const cloth=warmFabric(new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.90,metalness:0,side:T.DoubleSide}));
+  const trim=warmFabric(new T.MeshStandardMaterial({color:0xffc32b,roughness:.91}));
+  const dark=warmFabric(new T.MeshStandardMaterial({color:0x251917,roughness:.82,side:T.DoubleSide}));
+  const red=warmFabric(new T.MeshStandardMaterial({color:0xf43c35,roughness:.86,side:T.DoubleSide}));
+  const white=warmFabric(new T.MeshStandardMaterial({color:0xfff9ec,roughness:.78,side:T.DoubleSide}));
+  const earMat=warmFabric(new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.90}));
+  const seg=compact?64:96,rows=compact?72:112,lo=.108,hi=2.12,cy=1.345,ry=.48,rx=.90;
   const cut=y=>{const r=sample(y,Math.PI/2)[0];return r>0?Math.asin(Math.min(.98,rx*Math.sqrt(Math.max(0,1-((y-cy)/ry)**2))/r)):0;};
-  const outer=(y,a)=>{const v=sample(y,a),pad=.035+.035*smooth01((y-.12)/.25)+.018*smooth01((y-.85)/.35),taper=smooth01((y-lo)/.12)*(1-smooth01((y-2.06)/.06));return [v[0]+pad*taper*Math.sin(a),y+.055*smooth01((y-1.75)/.37)-.012*(1-smooth01((y-lo)/.12)),v[2]+pad*taper*Math.cos(a)];};
+  const outer=(y,a)=>{const v=sample(y,a),pad=.035+.035*smooth01((y-.12)/.25)+.018*smooth01((y-.85)/.35),taper=smooth01((y-lo)/.12)*(1-smooth01((y-2.06)/.06));const brow=.105*smooth01((y-1.73)/.18)*(1-smooth01((y-2.01)/.11))*Math.pow(Math.max(0,Math.cos(a)),2);return [v[0]+pad*taper*Math.sin(a),y+.055*smooth01((y-1.75)/.37)-.012*(1-smooth01((y-lo)/.12)),v[2]+pad*taper*Math.cos(a)+brow];};
   const p=[],idx=[],rgb=[],rings=[];
   const heights=Array.from({length:rows+1},(_,i)=>lo+(hi-lo)*(.5-.5*Math.cos(Math.PI*i/rows))).concat([cy-ry,cy+ry]).sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-6);
   for(const y of heights){const c=cut(y),start=p.length/3;rings.push({start,seam:c<1e-6});for(let j=0;j<=seg;j++){
@@ -103,7 +105,7 @@ export function syncPikachuHood(model,hood,on){
    p.push(...v);rgb.push(col.r,col.g,col.b);
   }}
   for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){const a=rings[i].start+j,b=a+1,c=rings[i+1].start+j,d=c+1;idx.push(a,b,c,b,d,c);}
-  const cap=(i,y,reverse)=>{const at=p.length/3;p.push(0,y,0);rgb.push(y<.3?yellow.r:gold.r,y<.3?yellow.g:gold.g,y<.3?yellow.b:gold.b);for(let j=0;j<seg;j++){const a=rings[i].start+j;idx.push(...(reverse?[at,a+1,a]:[a,a+1,at]));}};
+  const cap=(i,y,reverse)=>{const at=p.length/3;p.push(0,y,0);rgb.push(yellow.r,yellow.g,yellow.b);for(let j=0;j<seg;j++){const a=rings[i].start+j;idx.push(...(reverse?[at,a+1,a]:[a,a+1,at]));}};
   cap(0,lo-.012,true);cap(rings.length-1,hi+.055,false);
   costumeMesh(T,root,geometry(T,{p,idx,rgb,rings,seg}),cloth,'Pikachu continuous padded suit');
   function tube(points,r,mat,name,closed=false){const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)),closed,'centripetal');return costumeMesh(T,root,new T.TubeGeometry(curve,compact?40:72,r,compact?6:10,closed),mat,name);}
@@ -111,31 +113,57 @@ export function syncPikachuHood(model,hood,on){
   tube(rim,.042,trim,'Padded rolled hood opening',true);
   const zip=[];for(let i=0;i<=20;i++){const y=.24+.62*i/20,v=outer(y,0);v[2]+=.008;zip.push(v);}
   tube(zip,.009,trim,'Fine front zipper seam');
-  function patch(x,y,sx,sy,mat,name){
-   const a=Math.asin(Math.max(-.97,Math.min(.97,x/Math.max(.01,sample(y,Math.PI/2)[0])))),v=outer(y,a);
-   const m=costumeMesh(T,root,new T.SphereGeometry(1,compact?16:24,12),mat,name);m.position.set(...v);m.position.z+=.009;m.scale.set(sx,sy,.018);m.rotation.y=a*.70;return m;
+  // Project artwork onto the real hood surface, not intersecting flattened spheres.
+  function facePoint(x,y,lift=.022){
+   const width=Math.max(.01,outer(y,Math.PI/2)[0]),angle=Math.asin(Math.max(-.995,Math.min(.995,x/width)));
+   const v=outer(y,angle);v[2]+=lift;return v;
+  }
+  function patch(x,y,sx,sy,mat,name,offset=.022){
+   const p=[],idx=[],n=compact?32:48,rings=compact?5:8;
+   p.push(...facePoint(x,y,offset+.006));
+   for(let i=1;i<=rings;i++)for(let j=0;j<n;j++){const q=i/rings,a=2*Math.PI*j/n;p.push(...facePoint(x+sx*q*Math.cos(a),y+sy*q*Math.sin(a),offset+.006*(1-q*q)));}
+   for(let j=0;j<n;j++)idx.push(0,1+j,1+(j+1)%n);
+   for(let i=0;i<rings-1;i++)for(let j=0;j<n;j++){const a=1+i*n+j,b=1+i*n+(j+1)%n,c=a+n,d=b+n;idx.push(a,c,b,b,c,d);}
+   return costumeMesh(T,root,geometry(T,{p,idx}),mat,name);
   }
   for(const side of [-1,1]){
-   patch(side*.20,1.958,.073,.062,dark,'Hood embroidered eye');
-   patch(side*.48,1.884,.091,.075,red,'Hood embroidered cheek');
+   patch(side*.235,1.957,.094,.067,dark,'Hood round embroidered eye');
+   patch(side*.235-.022,1.978,.023,.017,white,'Hood eye glint',.036);
+   patch(side*.49,1.864,.112,.073,red,'Hood round embroidered cheek');
    const ear=new T.Group();ear.name='Pikachu ear anchor '+(side<0?0:1);root.add(ear);
    costumeMesh(T,ear,geometry(T,earData(side,compact)),earMat,'Pikachu tapered black tipped ear');
   }
-  const mouth=[];for(let i=0;i<=12;i++){const x=-.085+.17*i/12,y=1.904+.022*Math.cos(x/.085*Math.PI*2),a=Math.asin(x/Math.max(.01,sample(y,Math.PI/2)[0])),v=outer(y,a);v[2]+=.012;mouth.push(v);}
-  tube(mouth,.009,dark,'Hood embroidered smile');
+  patch(0,1.942,.026,.014,dark,'Hood tiny embroidered nose');
+  const mouth=[];for(let i=0;i<=32;i++){const x=-.113+.226*i/32,y=1.900-.023*Math.sin(Math.PI*Math.abs(x)/.113);mouth.push(facePoint(x,y,.028));}
+  tube(mouth,.009,dark,'Hood curved embroidered smile');
   function bolt(points,depth,bevel,mat,name,parent=root){const s=new T.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:compact?2:4,steps:1,curveSegments:4});g.translate(0,0,-depth/2);return costumeMesh(T,parent,g,mat,name);}
   const pull=bolt([[0,.065],[-.045,-.005],[-.008,-.005],[-.027,-.067],[.049,.015],[.010,.015]],.016,.007,trim,'Lightning zipper pull');pull.position.set(0,.81,outer(.81,0)[2]+.029);
-  const tail=new T.Group();tail.name='Pikachu padded tail';tail.position.set(.04,.44,-.66);tail.rotation.y=-.22;root.add(tail);
-  const base=bolt([[-.08,-.035],[.12,-.055],[.31,.14],[.20,.29],[.03,.14]],.12,.038,new T.MeshStandardMaterial({color:0x8d502a,roughness:.94}),'Brown tail root',tail);
-  bolt([[.21,.13],[.36,.23],[.24,.39],[.54,.66],[.45,.81],[.94,1.08],[1.10,.69],[.71,.54],[.81,.38],[.46,.28],[.58,.09],[.31,.02]],.13,.048,plain,'Rounded lightning tail',tail);
-  suitMaterials.set(root,{T,yellow});
+  // One padded zigzag with a continuous brown root; the tip leans rearward and sideways.
+  const tail=new T.Group();tail.name='Pikachu padded tail';
+  tail.position.set(.075,.43,-Math.abs(sample(.43,Math.PI)[2])-.055);
+  tail.rotation.set(-.98,.28,-.12);root.add(tail);
+  const outline=[[-.085,-.075],[.15,-.075],[.41,.10],[.27,.27],[.66,.48],[.54,.62],[1.08,.87],[1.23,.52],[.82,.32],[.94,.16],[.54,-.025],[.60,-.16],[.19,-.20]];
+  const shape=new T.Shape(),radius=.043;
+  for(let i=0;i<outline.length;i++){
+   const prev=outline[(i+outline.length-1)%outline.length],cur=outline[i],next=outline[(i+1)%outline.length];
+   const approach=(p)=>{const l=Math.hypot(p[0]-cur[0],p[1]-cur[1]),k=Math.min(.28,radius/l);return [cur[0]+(p[0]-cur[0])*k,cur[1]+(p[1]-cur[1])*k];};
+   const a=approach(prev),b=approach(next);
+   if(i===0)shape.moveTo(...a);else shape.lineTo(...a);shape.quadraticCurveTo(...cur,...b);
+  }
+  shape.closePath();
+  const tailGeo=new T.ExtrudeGeometry(shape,{depth:.14,bevelEnabled:true,bevelThickness:.055,bevelSize:.047,bevelSegments:compact?3:5,steps:1,curveSegments:compact?5:8});
+  tailGeo.translate(0,0,-.07);
+  const pos=tailGeo.getAttribute('position'),colors=[];
+  for(let i=0;i<pos.count;i++){const q=smooth01((pos.getX(i)-.20)/.045),color=brown.clone().lerp(yellow,q);colors.push(color.r,color.g,color.b);}
+  tailGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  costumeMesh(T,tail,tailGeo,warmFabric(new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.91})),'Continuous padded lightning tail');
   return root;
  }
  // Sleeve and trouser colours are evaluated in bind-pose coordinates, so the existing
  // skinning and foot-contact geometry are untouched. Preserve original materials per rig.
  function sleeveMaterial(T,original,arm){
   const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.91,metalness:0});
-  const skin=original.color.clone(),yellow=new T.Color(0xffd143),cuff=new T.Color(0xeab22b);
+  const skin=original.color.clone(),yellow=new T.Color(0xffd329),cuff=new T.Color(0xffc32b);
   mat.onBeforeCompile=shader=>{
    shader.uniforms.suitSkin={value:skin};shader.uniforms.suitYellow={value:yellow};shader.uniforms.suitCuff={value:cuff};
    shader.vertexShader='varying float vSuitY;\n'+shader.vertexShader;
@@ -143,8 +171,9 @@ export function syncPikachuHood(model,hood,on){
    shader.fragmentShader='varying float vSuitY; uniform vec3 suitSkin; uniform vec3 suitYellow; uniform vec3 suitCuff;\n'+shader.fragmentShader;
    const edge=arm?-.35:-.285;
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat fabric = smoothstep('+String(edge-.008)+','+String(edge+.008)+',vSuitY); float cuff = (1.0-smoothstep('+String(edge+.018)+','+String(edge+.035)+',vSuitY))*fabric; diffuseColor.rgb = mix(suitSkin,mix(suitYellow,suitCuff,cuff),fabric);');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight += diffuseColor.rgb * 0.30;\n#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey=()=>arm?'with-pika-arm-v1':'with-pika-leg-v1';return mat;
+  mat.customProgramCacheKey=()=>arm?'with-pika-arm-v2':'with-pika-leg-v2';return mat;
  }
  export function syncPikachuSuit(T,model,suit,on){
   let state=suitRigState.get(model);

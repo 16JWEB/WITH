@@ -6,7 +6,7 @@ function texture(T,kind,rx,ry=rx){
  const q=Math.max(0,Math.min(255,Math.round(232+b*255+(rand()-.5)*24))),i=(y*n+x)*4;data.set([q,q,q,255],i);}
  const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(rx,ry);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;return tex;
 }
-export function cottageLayout(plots){return plots.filter(p=>p.id==='east-north'||p.id==='east-south').map(p=>({x:p.x,z:p.z,id:p.id,r:5.15,h:6.1}));}
+export function cottageLayout(plots,winter=true){return plots.filter(p=>p.id==='east-north'||winter&&p.id==='east-south').map(p=>({x:p.x,z:p.z,id:p.id,r:5.15,h:6.1}));}
 function cottageFestiveLayout(){
  const snow=[],bulbs=[],leaves=[],berries=[],bows=[],pine=[],gold=[];
  const slope=1.85/3.1;
@@ -50,18 +50,18 @@ function addCottageFestive(T,group,std,glowMap,compact=false){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(gp,3));
  const halo=new T.Points(geo,new T.PointsMaterial({map:glowMap,color:0xffc477,size:.88,transparent:true,opacity:.88,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));halo.name='Soft warm fairy light halos';group.add(halo);
 }
-function winterDetails(T,scene,layout,existing,compact){
- const root=new T.Group();root.name='Snowy timber cottages and rink lights';const obstacles=[];
+function cottageDetails(T,scene,layout,existing,compact,winter=true){
+ const root=new T.Group();root.name=winter?'Snowy timber cottages and rink lights':'Meadow game cottage';const obstacles=[];
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra}),wood=texture(T,'wood',3,1);
- const mats={wall:std(0xb78457,{map:wood}),beam:std(0x70442b,{map:wood}),roof:std(0x684334,{map:wood}),snow:std(0xf4f8ff),stone:std(0x8e97a4),glass:std(0xffd79c,{emissive:0xffb15a,emissiveIntensity:1.25,roughness:.45}),door:std(0x6e3733),metal:std(0x3c4856)};
+ const mats={wall:std(0xb78457,{map:wood}),beam:std(0x70442b,{map:wood}),roof:std(winter?0x684334:0x59765b,{map:wood}),snow:std(0xf4f8ff),stone:std(winter?0x8e97a4:0xaaa394),glass:std(winter?0xffd79c:0xffe5b8,{emissive:0xffb15a,emissiveIntensity:winter?1.25:.35,roughness:.45}),door:std(winter?0x6e3733:0x76533a),metal:std(0x3c4856)};
  const box=new T.BoxGeometry(1,1,1),dummy=new T.Object3D();
  function batch(group,items){for(const [key,parts] of Object.entries(items)){if(!parts.length)continue;const mesh=new T.InstancedMesh(box,mats[key],parts.length);mesh.castShadow=key!=='glass';mesh.receiveShadow=true;parts.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);}}
  const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,207,133,.30)');g.addColorStop(.35,'rgba(255,194,111,.15)');g.addColorStop(1,'rgba(255,180,90,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
  const glowMap=new T.CanvasTexture(cv);glowMap.colorSpace=T.SRGBColorSpace;const glowMat=new T.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,toneMapped:false});const poolGeo=new T.PlaneGeometry(1,1);
  function pool(x,z,w,d){const m=new T.Mesh(poolGeo,glowMat);m.rotation.x=-Math.PI/2;m.position.set(x,.045,z);m.scale.set(w,d,1);root.add(m);}
- for(const [index,p] of cottageLayout(layout.plots).entries()){
+ for(const [index,p] of cottageLayout(layout.plots,winter).entries()){
   const group=new T.Group();group.name='Timber cottage '+p.id;group.position.set(p.x,0,p.z);root.add(group);
-  const items=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]));const put=(k,...a)=>items[k].push(a);
+  const items=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]));const put=(k,...a)=>{if(k!=='snow'||winter)items[k].push(a);};
   put('stone',0,.20,0,6.8,.4,5.8);put('wall',0,1.95,0,6.2,3.3,5.2);
   const gable=new T.Shape();gable.moveTo(-3.1,0);gable.lineTo(3.1,0);gable.lineTo(0,1.85);gable.closePath();
   const geo=new T.ExtrudeGeometry(gable,{depth:5.2,bevelEnabled:false});geo.translate(0,3.6,-2.6);const wall=new T.Mesh(geo,mats.wall);wall.castShadow=true;wall.receiveShadow=true;group.add(wall);
@@ -98,7 +98,9 @@ function winterDetails(T,scene,layout,existing,compact){
    put('glass',x,2.03,2.94,.19,.29,.18);
    put('metal',x,2.23,2.94,.25,.07,.24);put('metal',x,1.86,2.94,.23,.07,.22);
   }
-  batch(group,items);addCottageFestive(T,group,std,glowMap,compact);pool(p.x,p.z+3.8,6.2,4.4);
+  // Plain timber trim and green roof in the meadow; no snow, wreaths, ribbons or festive light pools.
+  if(!winter)put('roof',0,5.59,0,.34,.18,6.25);
+  batch(group,items);if(winter){addCottageFestive(T,group,std,glowMap,compact);pool(p.x,p.z+3.8,6.2,4.4);}
   // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
   for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
    const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];
@@ -106,7 +108,7 @@ function winterDetails(T,scene,layout,existing,compact){
   }
  }
  // Road lanterns are now built exclusively by christmas.js.
- const snow=scene.getObjectByName('Snow terrain');if(snow?.material?.map){snow.material.bumpMap=snow.material.map;snow.material.bumpScale=.032;snow.material.needsUpdate=true;}
+ const snow=winter?scene.getObjectByName('Snow terrain'):null;if(snow?.material?.map){snow.material.bumpMap=snow.material.map;snow.material.bumpScale=.032;snow.material.needsUpdate=true;}
  return {root,obstacles,update(){}};
 }
 export function meadowGrassAllowed(x,z,layout,obstacles){
@@ -185,6 +187,8 @@ export function applyLightweightIce(T,scene){
  material.needsUpdate=true;return true;
 }
 export async function upgradeScenery(T,scene,layout,obstacles,winter,compact){
- const details=winter?winterDetails(T,scene,layout,obstacles,compact):meadowDetails(T,scene,layout,obstacles,compact);
- scene.add(details.root);if(winter)applyLightweightIce(T,scene);return details;
+ const cottages=cottageDetails(T,scene,layout,obstacles,compact,winter);
+ if(winter){scene.add(cottages.root);applyLightweightIce(T,scene);return cottages;}
+ const details=meadowDetails(T,scene,layout,[...obstacles,...cottages.obstacles],compact);
+ details.root.add(cottages.root);details.obstacles.push(...cottages.obstacles);scene.add(details.root);return details;
 }

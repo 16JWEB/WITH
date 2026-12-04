@@ -1,4 +1,4 @@
-import {southwestTree,overlapsRink,buildIceRink,RINK} from './ice-rink.js?v=1';
+import {southwestTree,overlapsRink,buildIceRink,RINK} from './ice-rink.js?v=2';
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
@@ -12,6 +12,9 @@ export function winterLayout(){
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
  // Entrance road shares the festival lantern model, without long tree cables.
  for(const z of [30,42,54,66])lamps.push({x:4.8,z,festival:false});
+ // Seven matching amber lanterns along the rink's east and north approaches.
+ for(const z of [30,42,54,66])lamps.push({x:RINK.maxX+1.35,z,festival:false});
+ for(const x of [-41,-28.5,-14.5])lamps.push({x,z:RINK.minZ-3.5,festival:false});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
  return {trees:trees.filter(t=>!southwestTree(t)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
@@ -79,7 +82,7 @@ export function buildChristmas(T){
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
  const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=119+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
  for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(4.05+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
- const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz)));const bankMesh=batch(sphere,snowCap,clearBanks.length);
+ const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
  clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
  // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
  const heroTiers=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
@@ -159,7 +162,7 @@ export function buildChristmas(T){
  festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.065,.095,.065);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
  festivalMesh.instanceColor.setUsage(T.DynamicDrawUsage);
  const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
- // All twelve pools stay visible, while only a small set of real lights follows the player.
+ // Every lantern has a ground pool; only a small fixed set of real lights follows the player.
  // Keep a fixed light count to prevent shader recompilation during walking.
  const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xff923c,165,20,2);l.castShadow=false;root.add(l);return l;});
  function placeLampLights(playerPos){const p=playerPos||{x:0,z:0};const nearest=lamps.slice().sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2);lampLights.forEach((l,i)=>l.position.set(nearest[i].x,lampY-.25,nearest[i].z));}

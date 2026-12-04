@@ -157,7 +157,8 @@ const appearancePalettes=[
  {fur:FUR,hex:FUR_HEX,tail:0xfff9ef,ear:0xf4aca7,rim:0xfbd0c0,ink:'#493126',iris:['#39251e','#51362a','#6d4b37'],cheek:['#f5aca7','#f8b8b1','#f8b8b100'],stripe:'#634136',tongue:['#f4aaa7','#f7b9b5'],rough:.81,eyeGloss:.48},
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
-let vividAppearance=adminWorld;
+// 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
+let appearanceMode=adminWorld?2:0,vividAppearance=appearanceMode!==0;
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
 const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24}};
@@ -189,13 +190,21 @@ function makeRadiusCurve(points,col){
 }
 const low=profile[0][0],high=profile[profile.length-1][0];
 const radiusAt=makeRadiusCurve(profile,1),depthAt=makeRadiusCurve(profile,2);
-const rings=Array.from({length:RINGS+1},(_,i)=>{const y=low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS));return {x:y,y:radiusAt(y),z:depthAt(y)}});
+// Compact-support C2 envelopes: unchanged below the scarf and at the ear roots.
+function sculptEase(t){t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);}
+function sculptBand(y,lo,peakLo,peakHi,hi){return sculptEase((y-lo)/(peakLo-lo))*(1-sculptEase((y-peakHi)/(hi-peakHi)));}
+function mochiWidth(y){return 1+.065*sculptBand(y,.82,1.08,1.37,1.93);}
+function mochiDepth(y){return 1+.105*sculptBand(y,.82,1.12,1.43,1.93);}
+function shapedRadius(y,mochi=false){return radiusAt(y)*(mochi?mochiWidth(y):1);}
+function shapedDepth(y,mochi=false){return depthAt(y)*(mochi?mochiDepth(y):1);}
+const ringHeights=Array.from({length:RINGS+1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS)));
 // Convex cheek/muzzle contour; facial art remains attached to the curved UV surface.
-function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y)){
+function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false){
  const x=Math.sin(a)*rx,front=Math.max(0,Math.cos(a));
  const cheek=Math.exp(-(((Math.abs(x)-.57)/.25)**2+((y-1.23)/.31)**2));
  const muzzle=Math.exp(-((x/.28)**2+((y-1.20)/.19)**2));
- const z=Math.cos(a)*rz+front*front*(.047*cheek+.018*muzzle);
+ const softness=mochi?sculptBand(y,.82,1.10,1.36,1.93):0;
+ const z=Math.cos(a)*rz+front*front*(.047*cheek+.018*muzzle+softness*(.040*cheek+.012*muzzle));
  return [x,y,z];
 }
 const FACE={eyeX:.288,eyeY:1.425,eyeRX:.104,eyeRY:.111,cheekX:.596,cheekY:1.244,cheekRX:.181,cheekRY:.124};
@@ -210,15 +219,15 @@ function surfaceRoughness(x,y,front,vivid=vividAppearance){
  const cheek=ellipseMask(Math.abs(x),y,FACE.cheekX,FACE.cheekY,FACE.cheekRX,FACE.cheekRY,.36);
  return palette.rough+.055*cheek-palette.eyeGloss*eye-.18*mouth;
 }
-function makeRoughnessTexture(vivid=vividAppearance){
+function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode===2){
  const W=512,H=512,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d'),im=ctx.createImageData(W,H);
  const cols=Array.from({length:W},(_,i)=>{const a=((i+.5)/W-.5)*Math.PI*2;return {sin:Math.sin(a),front:Math.cos(a)>0};});
- for(let j=0;j<H;j++){const y=high-(j+.5)/H*(high-low),rx=radiusAt(y);
+ for(let j=0;j<H;j++){const y=high-(j+.5)/H*(high-low),rx=shapedRadius(y,mochi);
   for(let i=0;i<W;i++){const v=Math.round(255*surfaceRoughness(rx*cols[i].sin,y,cols[i].front,vivid)),k=(j*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255;}
  }
  ctx.putImageData(im,0,0);const map=new T.CanvasTexture(cv);map.name='Usagi satin and eye roughness';map.colorSpace=T.NoColorSpace;return map;
 }
-function makeFaceTexture(closed=0,vivid=vividAppearance){
+function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode===2){
  const palette=appearancePalette(vivid),rgb=vivid?[(palette.hex>>16)&255,(palette.hex>>8)&255,palette.hex&255]:FUR_RGB;
  const W=1024,H=1024,src=document.createElement('canvas');src.width=W;src.height=H;
  const c=src.getContext('2d',{willReadFrequently:true});c.fillStyle=palette.fur;c.fillRect(0,0,W,H);
@@ -261,7 +270,7 @@ function makeFaceTexture(closed=0,vivid=vividAppearance){
  const out=tex.getContext('2d'),image=out.createImageData(W,H),dest=image.data;
  // Unwrap without folding or stretching ink over the back, including mipmapped seams.
  const columns=Array.from({length:W},(_,i)=>{const a=((i+.5)/W-.5)*Math.PI*2;return {sin:Math.sin(a),front:Math.cos(a)>0}});
- for(let row=0;row<H;row++){const y=high-(row+.5)/H*(high-low),rx=radiusAt(y);
+ for(let row=0;row<H;row++){const y=high-(row+.5)/H*(high-low),rx=shapedRadius(y,mochi);
   for(let col=0;col<W;col++){const a=columns[col],di=(row*W+col)*4;
    if(a.front){const x=Math.max(0,Math.min(W-1,W/2+rx*a.sin*sx-.5)),x0=Math.floor(x),x1=Math.min(W-1,x0+1),k=x-x0,a0=(row*W+x0)*4,a1=(row*W+x1)*4;for(let ch=0;ch<3;ch++)dest[di+ch]=from[a0+ch]*(1-k)+from[a1+ch]*k;}
    else{dest[di]=rgb[0];dest[di+1]=rgb[1];dest[di+2]=rgb[2];}
@@ -279,10 +288,10 @@ function finishNormals(geo,rows,segs,offset=1){
  for(let i=0;i<rows;i++){const a=offset+i*(segs+1),b=a+segs;const x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l)}
  n.needsUpdate=true;geo.computeBoundingSphere();return geo;
 }
-function buildBody(){
+function buildBody(mochi=false){
  const p=[0,low,0],uv=[.5,0],idx=[],stride=SEGS+1;
- for(let i=1;i<RINGS;i++){const r=rings[i],v=(r.x-low)/(high-low);
-  for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(r.x,a,r.y,r.z));uv.push(j/SEGS,v)}
+ for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=shapedRadius(y,mochi),rz=shapedDepth(y,mochi),v=(y-low)/(high-low);
+  for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(y,a,rx,rz,mochi));uv.push(j/SEGS,v)}
  }
  const top=p.length/3;p.push(0,high,0);uv.push(.5,1);
  for(let j=0;j<SEGS;j++)idx.push(0,1+j+1,1+j);
@@ -290,7 +299,10 @@ function buildBody(){
  const last=1+(RINGS-2)*stride;for(let j=0;j<SEGS;j++)idx.push(last+j,last+j+1,top);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);return finishNormals(geo,RINGS-1,SEGS);
 }
-const bodyGeo=buildBody();mesh(bodyGeo,fur,rig).name='Sculpted seamless head and body';
+const bodyMesh=mesh(buildBody(appearanceMode===2),fur,rig);bodyMesh.name='Sculpted seamless head and body';
+const bodyGeometryCache=new Map([[appearanceMode===2,bodyMesh.geometry]]);
+function bodyGeometry(mochi){if(!bodyGeometryCache.has(mochi))bodyGeometryCache.set(mochi,buildBody(mochi));return bodyGeometryCache.get(mochi);}
+function syncBodyShape(model,geometry){const body=model?.getObjectByName('Sculpted seamless head and body');if(body)body.geometry=geometry;}
 // Long softly tapered ears, rounded cross-section and inset pink front surface as vertex color.
 const earProfile=[[0,0,0],[.06,.105,.080],[.15,.148,.105],[.32,.162,.115],[.54,.181,.126],[.74,.19,.132],[.85,.18,.124],[.94,.126,.09],[1,0,0]];
 const earWidth=makeRadiusCurve(earProfile,1),earDepth=makeRadiusCurve(earProfile,2);
@@ -453,22 +465,25 @@ const {createMeditationController,MEDITATION}=await import('./meditation-motion.
 const {createChargeController,createChargeEffects,CHARGE}=await import('./charge-motion.js?v=2');
 // Cache one face/roughness/ear palette per comparison mode. Other expressions remain lazy.
 const appearanceCache=new Map();
-const initialAppearance={faces:[fur.map,makeFaceTexture(1),makeFaceTexture(2),null],roughness:fur.roughnessMap,ear:earMesh.getAttribute('color')};
-appearanceCache.set(vividAppearance,initialAppearance);
+const initialAppearance={faces:[fur.map,null,null,null],roughness:fur.roughnessMap,ear:earMesh.getAttribute('color')};
+appearanceCache.set(appearanceMode,initialAppearance);
 let appearanceAssets=initialAppearance,castEyeIndex=0;
-function faceFor(assets,i,vivid){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,vivid));}
+function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode===2));}
 function setCastExpression(i,force=false){
  if(i===castEyeIndex&&!force)return;
- fur.map=faceFor(appearanceAssets,i,vividAppearance);fur.roughnessMap=i===0?appearanceAssets.roughness:null;
+ fur.map=faceFor(appearanceAssets,i,appearanceMode);fur.roughnessMap=i===0?appearanceAssets.roughness:null;
  fur.roughness=i===0?1:appearancePalette().rough;fur.needsUpdate=true;castEyeIndex=i;
 }
-function setCharacterAppearance(vivid){
- if(!adminWorld||!hasAdminAccess()||vivid===vividAppearance)return false;
- let assets=appearanceCache.get(vivid);
+function setCharacterAppearance(mode){
+ if(!adminWorld||!hasAdminAccess()||![0,1,2].includes(mode)||mode===appearanceMode)return false;
+ const vivid=mode!==0,mochi=mode===2;
+ let assets=appearanceCache.get(mode);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
- if(!assets){assets={faces:[makeFaceTexture(0,vivid),null,null,null],roughness:makeRoughnessTexture(vivid),ear:earGeo(vivid,true)};appearanceCache.set(vivid,assets);}
- faceFor(assets,castEyeIndex,vivid);
- vividAppearance=vivid;appearanceAssets=assets;const palette=appearancePalette();
+ if(!assets){assets={faces:[makeFaceTexture(0,vivid,mochi),null,null,null],roughness:makeRoughnessTexture(vivid,mochi),ear:appearanceCache.get(mode===2?1:2)?.ear&&vivid?appearanceCache.get(mode===2?1:2).ear:earGeo(vivid,true)};appearanceCache.set(mode,assets);}
+ faceFor(assets,castEyeIndex,mode);
+ const geometry=bodyGeometry(mochi);
+ appearanceMode=mode;vividAppearance=vivid;appearanceAssets=assets;const palette=appearancePalette();
+ bodyMesh.geometry=geometry;syncBodyShape(restRig,geometry);
  plush.color.setHex(palette.hex);plush.roughness=palette.rough;earMat.roughness=vivid?.72:.82;tailMat.roughness=vivid?.77:.88;
  earMesh.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
@@ -477,10 +492,10 @@ function setCharacterAppearance(vivid){
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+(vividAppearance?'개선형 1':'기존형');compare.setAttribute('aria-pressed',String(vividAppearance));}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance(!vividAppearance);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%3);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -1479,7 +1494,7 @@ function makeScarf(){
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
-   if(previewAppearanceRevision!==appearanceRevision){previewDirty=true;previewAppearanceRevision=appearanceRevision;}
+   if(previewAppearanceRevision!==appearanceRevision){syncBodyShape(previewRig,bodyMesh.geometry);previewDirty=true;previewAppearanceRevision=appearanceRevision;}
    if(!previewDirty)return;
    try{
     const dpr=renderer.getPixelRatio(),limit=Math.min(dpr,compact?1.15:1.5);

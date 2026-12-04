@@ -1103,12 +1103,18 @@ marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));co
 updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
 
  // Released cosmetic inventory; administrator mode retains a separate save namespace. Attach to the existing rig, never to collision or export data.
- function createAvatarInventory(){
+ async function createAvatarInventory(){
   const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
   ];
+  // Experimental item is only registered and loaded in authenticated administrator world.
+  let buildScarfStage1=null;
+  if(adminWorld&&hasAdminAccess()){
+   try{({buildScarfStage1}=await import('./scarf-stage1.js?v=1'));items.push({id:'winter-scarf-stage1',slot:'neck',name:'목도리 1단계 실루엣 테스트',shortName:'형태 1단계',icon:'🧣',description:'관리자 전용 단색 목도리. 기본 폭·두께·밀착만 비교합니다.'});}
+   catch(error){console.warn('Experimental scarf unavailable; keeping existing inventory',error);}
+  }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
@@ -1258,7 +1264,7 @@ function makeScarf(){
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id==='winter-scarf-stage1'){if(!adminWorld||!hasAdminAccess()||!buildScarfStage1)continue;obj=buildScarfStage1(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
     if(obj)obj.visible=on;
    }
   }
@@ -1369,7 +1375,7 @@ function makeScarf(){
   if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   for(const [id,label] of slots){const cell=document.createElement('div');cell.className='avatar-slot';const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);slotGrid.append(cell);slotEls.set(id,{cell,icon});}
-  for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.slot==='head'?'산타 모자':'목도리';b.append(icon,label);b.onclick=()=>{if(!avatarAccess())return;const next=equipped[item.slot]!==item.id;if(next)equipped[item.slot]=item.id;else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
+  for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.shortName||(item.slot==='head'?'산타 모자':'목도리');b.append(icon,label);b.onclick=()=>{if(!avatarAccess())return;const next=equipped[item.slot]!==item.id;if(next)equipped[item.slot]=item.id;else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
@@ -1508,7 +1514,7 @@ function makeScarf(){
    info.textContent=message+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
-  dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;for(const item of items)equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
+  dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;for(const item of items)if(item.id!=='winter-scarf-stage1')equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
   dialog.querySelector('[data-clear]').onclick=()=>{if(!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
@@ -1528,7 +1534,7 @@ function makeScarf(){
   return updateCloth;
  }
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
- if(avatarAccess()){try{updateAdminAvatar=createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
+ if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

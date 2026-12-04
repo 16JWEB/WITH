@@ -168,24 +168,27 @@ const appearancePalettes=[
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
 // 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
-let appearanceMode=adminWorld?7:0,vividAppearance=appearanceMode!==0;
+let appearanceMode=adminWorld?8:0,vividAppearance=appearanceMode!==0;
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
-const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45}};
+const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45},usagiFinal:{value:appearanceMode>=8?1:0}};
 function appearanceLift(ambient,key){
  return Math.max(.15,Math.min(.39,.16+(2.1-ambient)*.17+(2.4-key)*.065));
 }
 // Continuous compensation follows the actual interpolated lighting, not a discrete time switch.
 function mochiLift(ambient,key){return Math.max(.12,Math.min(.28,.145+.105*(2.1-ambient)+.035*(2.4-key)));}
 function mochiWarmth(key,red,blue){return Math.max(.25,Math.min(.72,.38+.36*(red-blue)+.18*(2.4-key)/2.4));}
+// Final skin balances the cool night with a little more warm bounce, not extra scene lights.
+function finalMochiLift(ambient,key){return Math.max(.12,Math.min(.30,.13+.12*(2.1-ambient)+.05*(2.4-key)));}
+function finalMochiWarmth(key,red,blue){return Math.max(.34,Math.min(.68,.46+.23*(red-blue)+.20*(2.4-key)/2.4));}
 function updateAppearanceLight(){
  if(!adminWorld||!vividAppearance)return;
  appearanceUniforms.usagiAmbientLift.value=appearanceLift(hemisphere.intensity,sun.intensity);
  if(appearanceMode>=5){
   const ambient=hemisphere.intensity,key=sun.intensity;
   // Scalar uniforms only; no temporary objects or shader rebuild per frame.
-  appearanceUniforms.usagiMochiLift.value=mochiLift(ambient,key);
-  appearanceUniforms.usagiMochiWarmth.value=mochiWarmth(key,sun.color.r,sun.color.b);
+  appearanceUniforms.usagiMochiLift.value=appearanceMode>=8?finalMochiLift(ambient,key):mochiLift(ambient,key);
+  appearanceUniforms.usagiMochiWarmth.value=appearanceMode>=8?finalMochiWarmth(key,sun.color.r,sun.color.b):mochiWarmth(key,sun.color.r,sun.color.b);
  }
 }
 const player=new T.Group();player.name='Usagi';player.position.set(spawn.x,0,spawn.z);player.rotation.y=spawn.heading;scene.add(player);
@@ -473,13 +476,15 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
   float usagiWrap = clamp((usagiNdotL + 0.55) / 1.55, 0.0, 1.0);
   float usagiSoftShadow = usagiWrap * (1.0 - max(usagiNdotL, 0.0));
   vec3 usagiWarm = mix(vec3(1.0, 0.98, 0.94), vec3(1.0, 0.79, 0.59), usagiMochiWarmth);
+  // Avoid a flat overfilled highlight while keeping a gentle warm bounce on the shadow side.
+  float usagiFinalSkin = usagiFinal * smoothstep(0.66, 0.84, diffuseColor.g / max(0.001, diffuseColor.r));
   // Replace part of the broad flat fill; add soft terminator and view-dependent rim instead.
   vec3 usagiOldFill = diffuseColor.rgb * (vec3(0.10 + 0.14 * usagiSoftKey) + vec3(1.0, 0.96, 0.88) * usagiFill * usagiVivid);
-  reflectedLight.indirectDiffuse -= usagiOldFill * (0.52 * usagiSkin);
+  reflectedLight.indirectDiffuse -= usagiOldFill * ((0.52 + 0.13 * usagiFinalSkin) * usagiSkin);
   reflectedLight.indirectDiffuse += diffuseColor.rgb * usagiWarm * usagiSkin *
-   (usagiMochiLift + 0.22 * usagiSoftShadow + 0.14 * usagiRim * (0.36 + 0.64 * usagiWrap));
+   (usagiMochiLift + (0.22 + 0.055 * usagiFinalSkin) * usagiSoftShadow + (0.14 - 0.035 * usagiFinalSkin) * usagiRim * (0.36 + 0.64 * usagiWrap));
   // Keep directional contrast while softening its peak, without flattening texture colors.
-  reflectedLight.directDiffuse *= 1.0 - 0.075 * usagiSkin * max(usagiNdotL, 0.0);
+  reflectedLight.directDiffuse *= 1.0 - (0.075 + 0.025 * usagiFinalSkin) * usagiSkin * max(usagiNdotL, 0.0);
  }
  `;
  for(const material of new Set(materials)){
@@ -489,16 +494,18 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
    if(shader.fragmentShader.includes(marker)){
     if(adminWorld){
      Object.assign(shader.uniforms,appearanceUniforms);
-     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\n'+shader.fragmentShader;
+     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\nuniform float usagiFinal;\n'+shader.fragmentShader;
      shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced);
+     // Tint pale cream only, before the PBR material consumes diffuseColor. Pink and ink are excluded.
+     if(material!==tailMat){const colorMarker='#include <color_fragment>';shader.fragmentShader=shader.fragmentShader.replace(colorMarker,colorMarker+'\nif (usagiFinal > 0.5) { float creamLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); float creamMask = smoothstep(0.25, 0.65, creamLum) * smoothstep(0.66, 0.84, diffuseColor.g / max(0.001, diffuseColor.r)); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.965, 0.86), creamMask); }\n');}
      const roughMarker='#include <roughnessmap_fragment>';
      // Satin softness only on pale skin; preserve the painted eye roughness map and dark ink.
-     shader.fragmentShader=shader.fragmentShader.replace(roughMarker,roughMarker+'\nif (usagiMochi > 0.5) { float usagiSatin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); roughnessFactor = mix(roughnessFactor, max(0.16, roughnessFactor * 0.88), usagiSatin); }\n');
+     shader.fragmentShader=shader.fragmentShader.replace(roughMarker,roughMarker+'\nif (usagiMochi > 0.5) { float usagiSatin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); roughnessFactor = mix(roughnessFactor, max(0.16, roughnessFactor * mix(0.88, 0.96, usagiFinal)), usagiSatin); }\n');
     }
     else shader.fragmentShader=shader.fragmentShader.replace(marker,fill);
    }
   };
-  material.customProgramCacheKey=()=>adminWorld?'with-usagi-mochi-stage4-v1':'with-usagi-neutral-fill-v1';
+  material.customProgramCacheKey=()=>adminWorld?(material===tailMat?'with-usagi-final-tail-v1':'with-usagi-final-skin-v1'):'with-usagi-neutral-fill-v1';
   material.needsUpdate=true;
  }
 }
@@ -618,7 +625,7 @@ function setCastExpression(i,force=false){
  fur.roughness=i===0?1:appearancePalette().rough;if(!adminWorld||previousRoughness!==!!fur.roughnessMap)fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
- if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7].includes(mode)||mode===appearanceMode)return false;
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8].includes(mode)||mode===appearanceMode)return false;
  const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
  let assets=appearanceCache.get(assetKey);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
@@ -634,14 +641,14 @@ function setCharacterAppearance(mode){
  earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);releaseInactiveExpressions(appearanceAssets);
- appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
+ appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계','모찌형 5단계','모찌형 일체형'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계','모찌형 5단계','모찌형 일체형','모찌형 최종'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%8);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%9);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -1170,7 +1177,7 @@ function elasticPulse(age,start,duration){
  const q=(age-start)/duration;if(q<=0||q>=1)return 0;
  const v=Math.sin(Math.PI*q);return v*v;
 }
-function stepMochiElastic(m,dt,speed,count,verticalVelocity,gait,phase){
+function stepMochiElastic(m,dt,speed,count,verticalVelocity,gait,phase,polished=false){
  dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
  const airborne=count>0;
  // First frame after a special pose or comparison switch cannot synthesize a landing/takeoff.
@@ -1182,15 +1189,15 @@ function stepMochiElastic(m,dt,speed,count,verticalVelocity,gait,phase){
  m.landAge=Math.min(1,m.landAge+dt);m.launchAge=Math.min(1,m.launchAge+dt);
  const stationary=airborne?0:1-smooth01(speed/.55);
  m.idle=mix(m.idle,stationary,1-Math.exp(-dt*7));
- m.breath=(m.breath+dt*2.4)%(Math.PI*2);
- const breath=.0075*m.idle*Math.sin(m.breath);
- const stride=airborne?0:-.013*clamp01(gait)*Math.cos(2*phase-.32);
- const launch=airborne?.020*m.launchPower*elasticPulse(m.launchAge,0,.22):0;
+ m.breath=(m.breath+dt*(polished?2.05:2.4))%(Math.PI*2);
+ const breath=(polished?.0058:.0075)*m.idle*Math.sin(m.breath)*(polished&&airborne?0:1);
+ const stride=airborne?0:-(polished?.0095:.013)*clamp01(gait)*Math.cos(2*phase-(polished?.48:.32));
+ const launch=airborne?(polished?.014:.020)*m.launchPower*elasticPulse(m.launchAge,0,polished?.25:.22):0;
  // One soft impact followed by one smaller recovery overshoot, then rest.
- const impact=airborne?0:-.040*m.landPower*elasticPulse(m.landAge,0,.17);
- const rebound=airborne?0:.017*m.landPower*elasticPulse(m.landAge,.15,.20);
- const target=Math.max(-.046,Math.min(.030,breath+stride+launch+impact+rebound));
- m.offset=mix(m.offset,target,1-Math.exp(-dt*24));
+ const impact=airborne?0:-(polished?.030:.040)*m.landPower*elasticPulse(m.landAge,0,polished?.19:.17);
+ const rebound=airborne?0:(polished?.012:.017)*m.landPower*elasticPulse(m.landAge,polished?.17:.15,polished?.23:.20);
+ const target=Math.max(polished?-.035:-.046,Math.min(polished?.022:.030,breath+stride+launch+impact+rebound));
+ m.offset=mix(m.offset,target,1-Math.exp(-dt*(polished?20:24)));
  return m.offset;
 }
 function mochiElasticScale(baseY,offset){
@@ -1200,11 +1207,14 @@ function mochiElasticScale(baseY,offset){
 function applyMochiElastic(dt,speed){
  if(!mochiElastic||appearanceMode<6)return;
  if(seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||groundDash||axel||axelLanding||dashing){resetMochiElastic(mochiElastic);return;}
- const offset=stepMochiElastic(mochiElastic,dt,speed,jumpCount,vy,motion.gait*(1-motion.air),motion.phase);
+ const polished=appearanceMode>=8;
+ const offset=stepMochiElastic(mochiElastic,dt,speed,jumpCount,vy,motion.gait*(1-motion.air),motion.phase,polished);
  const sy=mochiElasticScale(rig.scale.y,offset);
  // Approximate volume conservation. All accessories are children of this same visual rig.
  const wide=1/Math.sqrt(sy);
  rig.scale.set(rig.scale.x*wide,rig.scale.y*sy,rig.scale.z*wide);
+ // Tiny elastic follow-through on the existing ear pivots; equipped hat follows the same pivot.
+ if(polished){const follow=Math.max(-.022,Math.min(.022,-offset*.65));for(let i=0;i<2;i++)ears[i].rotation.x+=follow;}
 }
 const restFeet=feet.map(f=>({x:f.position.x,y:f.position.y,z:f.position.z}));
  const restArms=arms.map(a=>({x:a.position.x,y:a.position.y}));
@@ -2079,7 +2089,7 @@ function makeScarf(){
     try{
      renderer.shadowMap.enabled=false;
      renderer.setViewport(0,0,pw/dpr,ph/dpr);renderer.setScissor(0,0,pw/dpr,ph/dpr);renderer.setScissorTest(true);
-     if(adminWorld){appearanceUniforms.usagiAmbientLift.value=.15;appearanceUniforms.usagiMochiLift.value=mochiLift(2.1,2.4);appearanceUniforms.usagiMochiWarmth.value=.45;}
+     if(adminWorld){appearanceUniforms.usagiAmbientLift.value=.15;appearanceUniforms.usagiMochiLift.value=appearanceMode>=8?finalMochiLift(2.1,2.4):mochiLift(2.1,2.4);appearanceUniforms.usagiMochiWarmth.value=appearanceMode>=8?finalMochiWarmth(2.4,1,.85):.45;}
      renderer.render(previewScene,previewCamera);
      // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
      previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);

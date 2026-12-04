@@ -158,7 +158,7 @@ const appearancePalettes=[
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
 // 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
-let appearanceMode=adminWorld?2:0,vividAppearance=appearanceMode!==0;
+let appearanceMode=adminWorld?3:0,vividAppearance=appearanceMode!==0;
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
 const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24}};
@@ -207,26 +207,31 @@ function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false){
  return [x,y,z];
 }
 const FACE={eyeX:.288,eyeY:1.425,eyeRX:.104,eyeRY:.111,cheekX:.596,cheekY:1.244,cheekRX:.181,cheekRY:.124};
+ // Stage 2 only: facial proportions in the original head coordinate system.
+ const MOCHI_FACE={eyeX:.267,eyeY:1.405,eyeRX:.0936,eyeRY:.0999,cheekX:.551,cheekY:1.265,cheekRX:.1593,cheekRY:.1104};
+ const mochiMouth={sx:.92,sy:.84,oldY:1.25,y:1.275};
+ function faceLayout(refined){return refined?MOCHI_FACE:FACE;}
 function easeEdge(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
 function ellipseMask(x,y,cx,cy,rx,ry,feather=.15){
  const d=Math.hypot((x-cx)/rx,(y-cy)/ry);return 1-easeEdge((d-(1-feather))/feather);
 }
-function surfaceRoughness(x,y,front,vivid=vividAppearance){
+function surfaceRoughness(x,y,front,vivid=vividAppearance,refined=false){
  const palette=appearancePalette(vivid);if(!front)return palette.rough;
- const eye=ellipseMask(Math.abs(x),y,FACE.eyeX,FACE.eyeY,FACE.eyeRX,FACE.eyeRY,.23);
- const mouth=ellipseMask(x,y,0,1.16,.075,.105,.28);
- const cheek=ellipseMask(Math.abs(x),y,FACE.cheekX,FACE.cheekY,FACE.cheekRX,FACE.cheekRY,.36);
+ const f=faceLayout(refined),m=mochiMouth;
+ const eye=ellipseMask(Math.abs(x),y,f.eyeX,f.eyeY,f.eyeRX,f.eyeRY,.23);
+ const mouth=ellipseMask(x,y,0,refined?m.y+(1.16-m.oldY)*m.sy:1.16,refined?.075*m.sx:.075,refined?.105*m.sy:.105,.28);
+ const cheek=ellipseMask(Math.abs(x),y,f.cheekX,f.cheekY,f.cheekRX,f.cheekRY,.36);
  return palette.rough+.055*cheek-palette.eyeGloss*eye-.18*mouth;
 }
-function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode===2){
+function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode===3){
  const W=512,H=512,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d'),im=ctx.createImageData(W,H);
  const cols=Array.from({length:W},(_,i)=>{const a=((i+.5)/W-.5)*Math.PI*2;return {sin:Math.sin(a),front:Math.cos(a)>0};});
  for(let j=0;j<H;j++){const y=high-(j+.5)/H*(high-low),rx=shapedRadius(y,mochi);
-  for(let i=0;i<W;i++){const v=Math.round(255*surfaceRoughness(rx*cols[i].sin,y,cols[i].front,vivid)),k=(j*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255;}
+  for(let i=0;i<W;i++){const v=Math.round(255*surfaceRoughness(rx*cols[i].sin,y,cols[i].front,vivid,refined)),k=(j*W+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255;}
  }
  ctx.putImageData(im,0,0);const map=new T.CanvasTexture(cv);map.name='Usagi satin and eye roughness';map.colorSpace=T.NoColorSpace;return map;
 }
-function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode===2){
+function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode===3){
  const palette=appearancePalette(vivid),rgb=vivid?[(palette.hex>>16)&255,(palette.hex>>8)&255,palette.hex&255]:FUR_RGB;
  const W=1024,H=1024,src=document.createElement('canvas');src.width=W;src.height=H;
  const c=src.getContext('2d',{willReadFrequently:true});c.fillStyle=palette.fur;c.fillRect(0,0,W,H);
@@ -238,8 +243,12 @@ function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode===2
  for(const side of [-1,1]){
    c.save();c.scale(side,1);
    // Reference: upward arched brow, tiny glossy chocolate eyes and pink striped cheeks.
-   line(.029,p=>{p.moveTo(.249,1.834);p.bezierCurveTo(.420,1.85,.566,1.714,.646,1.547)});
+   if(refined)line(.024,p=>{p.moveTo(.236,1.783);p.bezierCurveTo(.356,1.805,.485,1.699,.564,1.548)});
+   else line(.029,p=>{p.moveTo(.249,1.834);p.bezierCurveTo(.420,1.85,.566,1.714,.646,1.547)});
    const {eyeX,eyeY,eyeRX,eyeRY}=FACE;
+   // Scale the full eye artwork as a unit, including both reflections and all blink shapes.
+   c.save();
+   if(refined){c.translate(MOCHI_FACE.eyeX,MOCHI_FACE.eyeY);c.scale(MOCHI_FACE.eyeRX/eyeRX,MOCHI_FACE.eyeRY/eyeRY);c.translate(-eyeX,-eyeY);}
    if(closed===2){line(.031,p=>{p.moveTo(eyeX-.094,eyeY-.006);p.quadraticCurveTo(eyeX,eyeY-.065,eyeX+.094,eyeY-.006)});}
    else if(closed===3){line(.031,p=>{p.moveTo(eyeX-.094,eyeY-.026);p.quadraticCurveTo(eyeX,eyeY+.095,eyeX+.094,eyeY-.026)});}
    else if(closed===1){oval(eyeX,eyeY-.012,eyeRX,.045,ink);oval(eyeX-.012*side,eyeY+.003,.027,.012,'#fffdf7');}
@@ -251,18 +260,25 @@ function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode===2
    oval(eyeX-.012*side,eyeY+.041,.041,.034,'#fffdf7');
    oval(eyeX+.004*side,eyeY-.052,.031,.012,'#fff9eb');
    }
-   const cheek=c.createRadialGradient(.596,1.244,.02,.596,1.244,.176);
-   cheek.addColorStop(0,palette.cheek[0]);cheek.addColorStop(.84,palette.cheek[1]);cheek.addColorStop(1,palette.cheek[2]);
-   oval(FACE.cheekX,FACE.cheekY,FACE.cheekRX,FACE.cheekRY,cheek);
-   for(let i=0;i<4;i++){const x=.504+i*.057;line(.024,p=>{p.moveTo(x-.014,1.201);p.lineTo(x+.022,1.281)},palette.stripe)}
+   c.restore();
+   const f=faceLayout(refined);
+   const cheek=c.createRadialGradient(f.cheekX,f.cheekY,.02,f.cheekX,f.cheekY,refined?.156:.176);
+   cheek.addColorStop(0,palette.cheek[0]);cheek.addColorStop(refined?.72:.84,palette.cheek[1]);cheek.addColorStop(1,palette.cheek[2]);
+   oval(f.cheekX,f.cheekY,f.cheekRX,f.cheekRY,cheek);
+   if(refined){
+    for(let i=-1;i<=1;i++){const x=f.cheekX+i*.055;line(.021,p=>{p.moveTo(x-.016,f.cheekY-.039);p.lineTo(x+.016,f.cheekY+.039)},palette.stripe)}
+   }else for(let i=0;i<4;i++){const x=.504+i*.057;line(.024,p=>{p.moveTo(x-.014,1.201);p.lineTo(x+.022,1.281)},palette.stripe)}
    c.restore();
  }
  // W-shaped upper lip and small open, tapered smiling mouth, drawn as a single expression.
+ c.save();
+ if(refined){c.translate(0,mochiMouth.y);c.scale(mochiMouth.sx,mochiMouth.sy);c.translate(0,-mochiMouth.oldY);}
  if(!closed||closed===3){
  c.beginPath();c.moveTo(-.093,1.248);c.bezierCurveTo(-.080,1.157,-.040,1.039,0,1.039);c.bezierCurveTo(.040,1.039,.080,1.157,.093,1.248);c.closePath();c.fillStyle=ink;c.fill();
  c.beginPath();c.moveTo(-.056,1.217);c.bezierCurveTo(-.047,1.150,-.024,1.077,0,1.075);c.bezierCurveTo(.024,1.077,.047,1.150,.056,1.217);c.closePath();const tongue=c.createLinearGradient(0,1.08,0,1.217);tongue.addColorStop(0,palette.tongue[0]);tongue.addColorStop(1,palette.tongue[1]);c.fillStyle=tongue;c.fill();
  line(.034,p=>{p.moveTo(-.139,1.267);p.bezierCurveTo(-.127,1.218,-.044,1.206,-.008,1.257);p.bezierCurveTo(-.004,1.268,0,1.286,0,1.295);p.moveTo(0,1.295);p.bezierCurveTo(0,1.286,.004,1.268,.008,1.257);p.bezierCurveTo(.044,1.206,.127,1.218,.139,1.267)});
  }else{line(.031,p=>{p.moveTo(-.125,1.252);p.quadraticCurveTo(-.06,1.20,0,1.26);p.quadraticCurveTo(.06,1.20,.125,1.252);});}
+ c.restore();
  // A slightly rounder lip silhouette and consistent unlit artwork, lit by the 3D material only.
  c.setTransform(1,0,0,1,0,0);
  const from=c.getImageData(0,0,W,H).data,tex=document.createElement('canvas');tex.width=W;tex.height=H;
@@ -277,7 +293,7 @@ function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode===2
   }
  }
  out.putImageData(image,0,0);
- const texMap=new T.CanvasTexture(tex);texMap.name='Usagi v2.5 face';texMap.colorSpace=T.SRGBColorSpace;texMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return texMap;
+ const texMap=new T.CanvasTexture(tex);texMap.name=refined?'Usagi mochi stage 2 face':'Usagi v2.5 face';texMap.colorSpace=T.SRGBColorSpace;texMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return texMap;
 }
 const fur=new T.MeshStandardMaterial({name:'Usagi face and satin fur',map:makeFaceTexture(),roughnessMap:makeRoughnessTexture(),roughness:1,metalness:0});
 // Seam vertices are duplicated for UV continuity, then their normals are averaged.
@@ -298,8 +314,8 @@ function buildBody(mochi=false){
  const last=1+(RINGS-2)*stride;for(let j=0;j<SEGS;j++)idx.push(last+j,last+j+1,top);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);return finishNormals(geo,RINGS-1,SEGS);
 }
-const bodyMesh=mesh(buildBody(appearanceMode===2),fur,rig);bodyMesh.name='Sculpted seamless head and body';
-const bodyGeometryCache=new Map([[appearanceMode===2,bodyMesh.geometry]]);
+const bodyMesh=mesh(buildBody(appearanceMode>=2),fur,rig);bodyMesh.name='Sculpted seamless head and body';
+const bodyGeometryCache=new Map([[appearanceMode>=2,bodyMesh.geometry]]);
 function bodyGeometry(mochi){if(!bodyGeometryCache.has(mochi))bodyGeometryCache.set(mochi,buildBody(mochi));return bodyGeometryCache.get(mochi);}
 function syncBodyShape(model,geometry){const body=model?.getObjectByName('Sculpted seamless head and body');if(body)body.geometry=geometry;}
 // Long softly tapered ears, rounded cross-section and inset pink front surface as vertex color.
@@ -467,18 +483,21 @@ const appearanceCache=new Map();
 const initialAppearance={faces:[fur.map,null,null,null],roughness:fur.roughnessMap,ear:earMesh.getAttribute('color')};
 appearanceCache.set(appearanceMode,initialAppearance);
 let appearanceAssets=initialAppearance,castEyeIndex=0;
-function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode===2));}
+function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode>=2,mode===3));}
 function setCastExpression(i,force=false){
  if(i===castEyeIndex&&!force)return;
  fur.map=faceFor(appearanceAssets,i,appearanceMode);fur.roughnessMap=i===0?appearanceAssets.roughness:null;
  fur.roughness=i===0?1:appearancePalette().rough;fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
- if(!adminWorld||!hasAdminAccess()||![0,1,2].includes(mode)||mode===appearanceMode)return false;
- const vivid=mode!==0,mochi=mode===2;
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3].includes(mode)||mode===appearanceMode)return false;
+ const vivid=mode!==0,mochi=mode>=2,refined=mode===3;
  let assets=appearanceCache.get(mode);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
- if(!assets){assets={faces:[makeFaceTexture(0,vivid,mochi),null,null,null],roughness:makeRoughnessTexture(vivid,mochi),ear:appearanceCache.get(mode===2?1:2)?.ear&&vivid?appearanceCache.get(mode===2?1:2).ear:earGeo(vivid,true)};appearanceCache.set(mode,assets);}
+ if(!assets){
+  const sharedEar=vivid?[1,2,3].map(m=>appearanceCache.get(m)?.ear).find(Boolean):null;
+  assets={faces:[makeFaceTexture(0,vivid,mochi,refined),null,null,null],roughness:makeRoughnessTexture(vivid,mochi,refined),ear:sharedEar||earGeo(vivid,true)};appearanceCache.set(mode,assets);
+ }
  faceFor(assets,castEyeIndex,mode);
  const geometry=bodyGeometry(mochi);
  appearanceMode=mode;vividAppearance=vivid;appearanceAssets=assets;const palette=appearancePalette();
@@ -491,10 +510,10 @@ function setCharacterAppearance(mode){
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%3);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%4);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});

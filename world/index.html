@@ -110,7 +110,8 @@ if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 �
  const adminWorld=hasAdminAccess();
  // Released gameplay never reads administrator storage; invalid admin URLs cannot access either wallet.
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
- let withCoinWallet=null;
+ let withCoinWallet=null,adminCoinCounter=null;
+ if(adminWorld&&hasAdminAccess())try{({createBalanceCounter:adminCoinCounter}=await import('./with-coin-effects.js?v=2'));}catch(e){console.warn('Coin counter unavailable',e);}
  // Read-only HUD uses the same administrator wallet as the inventory; no new grants or storage.
  function mountWorldCoinBalance(wallet){
   if(!worldAccess())return;
@@ -118,10 +119,11 @@ if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 �
   const icon=document.createElement('img');icon.src=adminWorld?'./with-coin-admin.svg?v=1':'./with-coin.svg';icon.alt='위드코인';icon.width=22;icon.height=22;
   const amount=document.createElement('span');amount.textContent='—';row.append(icon,amount);
   const hud=document.getElementById('hud'),group=document.createElement('div');group.id='worldLocationHud';hud.before(group);group.append(hud,row);
+  const counter=adminCoinCounter?.(amount);
   function sync(snapshot){
-   row.hidden=!worldAccess();if(row.hidden){amount.textContent='—';return;}
+   row.hidden=!worldAccess();if(row.hidden){if(counter)counter.set(null,{animate:false});else amount.textContent='—';return;}
    const valid=snapshot?.available&&Number.isSafeInteger(snapshot.balance)&&snapshot.balance>=0;
-   amount.textContent=valid?snapshot.balance.toLocaleString('ko-KR'):'—';
+   if(counter)counter.set(valid?snapshot.balance:null);else amount.textContent=valid?snapshot.balance.toLocaleString('ko-KR'):'—';
    row.title=valid?'보유 위드코인':snapshot?.code==='loading'?'위드코인 불러오는 중':'위드코인 잔액 확인 불가';
   }
   if(wallet)wallet.subscribe(sync);else sync(null);
@@ -769,7 +771,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  // Arcade controls exist only in interiors containing the cabinet.
  const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
  if(arcade&&worldAccess()){
-  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=1':'./abc-arcade-ui.js?v=4');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=2':'./abc-arcade-ui.js?v=4');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','ABC송 게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}
@@ -2507,7 +2509,7 @@ function makeScarf(){
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
-if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=1');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
+if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=2');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
 </script></body></html>

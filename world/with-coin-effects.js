@@ -2,14 +2,15 @@
 export const COIN_ICON=new URL('./with-coin-admin.svg?v=1',import.meta.url).href;
 export const coinTier=n=>Number.isSafeInteger(n)&&n>=100?'rare':'gold';
 export function createBalanceCounter(el,{win=window,format=n=>n.toLocaleString('ko-KR')}={}){
- let value=null,raf=0,epoch=0;
+ let value=null,target=null,raf=0,epoch=0;
  function cancel(){epoch++;if(raf)win.cancelAnimationFrame(raf);raf=0;}
  function set(next,{animate=true,duration=650}={}){
-  cancel();if(!Number.isSafeInteger(next)||next<0){value=null;el.textContent='—';return;}
+  if(animate&&raf&&target===next&&!win.document.hidden&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  cancel();target=next;if(!Number.isSafeInteger(next)||next<0){value=null;el.textContent='—';return;}
   const start=value;
   if(!animate||start===null||next<=start||win.document.hidden||win.matchMedia('(prefers-reduced-motion: reduce)').matches){value=next;el.textContent=format(next);return;}
   const t=win.performance.now(),token=epoch;
-  function frame(now){if(token!==epoch)return;const p=Math.max(0,Math.min(1,(now-t)/duration));value=p===1?next:Math.min(next,start+Math.floor((next-start)*(1-(1-p)**3)));el.textContent=format(value);if(p<1)raf=win.requestAnimationFrame(frame);else raf=0;}
+  function frame(now){if(token!==epoch)return;const p=duration>0?Math.max(0,Math.min(1,(now-t)/duration)):1;value=p===1?next:Math.min(next,start+Math.floor((next-start)*(1-(1-p)**3)));el.textContent=format(value);if(p<1)raf=win.requestAnimationFrame(frame);else raf=0;}
   raf=win.requestAnimationFrame(frame);
  }
  return {set,cancel,get value(){return value;}};
@@ -32,7 +33,7 @@ export function createCoinEffects({root,win=window,doc=root.ownerDocument}){
   const compact=win.matchMedia('(any-pointer: coarse)').matches||(win.navigator.deviceMemory||8)<=4;
   const box=root.getBoundingClientRect(),sx=from.x-box.left,sy=from.y-box.top,dx=to.x-from.x,dy=to.y-from.y,n=compact?3:5,sp=compact?4:8,glow=rare?'#d69bff':'#ffdd80';
   function add(el,frames,options){root.append(el);let animation;try{animation=el.animate(frames,options);}catch{el.remove();return;}const record={el,animation};items.push(record);animation.finished.then(()=>{if(token===generation){el.remove();items=items.filter(v=>v!==record);}},()=>{});}
-  const position=(x,y,s,r=0)=>'translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px)) scale('+s+') rotate('+r+'deg)';
+  const position=(x,y,s,r=0)=>'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+s+') rotate('+r+'deg)';
   for(let i=0;i<n;i++){
    const el=doc.createElement('img');el.src=COIN_ICON;el.alt='';el.setAttribute('aria-hidden','true');Object.assign(el.style,{position:'absolute',left:sx+'px',top:sy+'px',width:'42px',height:'42px',pointerEvents:'none',filter:'drop-shadow(0 0 5px '+glow+')'});
    const bend=(i-(n-1)/2)*22;add(el,[{transform:position(0,0,.55),opacity:0},{transform:position(bend,-32,1.1,-12),opacity:1,offset:.25},{transform:position(dx*.55+bend,dy*.55-45,.85,22),opacity:1,offset:.65},{transform:position(dx,dy,.18,50),opacity:0}],{duration:600,delay:i*58,easing:'ease-in-out',fill:'both'});

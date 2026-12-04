@@ -1,5 +1,5 @@
 // Admin field demo v1: fixed, one-time pickups per map. No automatic respawn or public changes.
-import {COIN_ICON,coinTier,createCoinEffects} from './with-coin-effects.js?v=1';
+import {COIN_ICON,coinTier,createCoinEffects} from './with-coin-effects.js?v=2';
 export const FIELD_VALUES=Object.freeze([1,5,25,100]);
 export function fieldLayout({map,spawn,limit,clear}){
  const out=[];
@@ -25,11 +25,11 @@ export function touchesCoin(a,b,c,r=.83){
  return (a.x+dx*t-c.x)**2+(a.z+dz*t-c.z)**2<=r*r;
 }
 export function createPickupState({items,wallet,canAccess,onCollect=()=>{},onChange=()=>{},clock=()=>performance.now()}){
- let dead=false,hydrated=false,reading=false,refreshAgain=false;
+ let dead=false,hydrated=false,reading=false,refreshAgain=false,nextRefresh=0;
  const entries=items.map(v=>({...v,state:'loading',retryAt:0}));
- function change(e,state){e.state=state;try{onChange(e);}catch{}}
+ function change(e,state){if(e.state===state)return;e.state=state;try{onChange(e);}catch{}}
  async function refresh(){
-  if(dead||!canAccess())return false;if(reading){refreshAgain=true;return false;}reading=true;
+  if(dead||!canAccess())return false;if(reading){refreshAgain=true;return false;}reading=true;nextRefresh=clock()+3000;
   try{
    const result=await wallet.readFieldReceipts(entries.map(e=>e.id));
    if(dead||!canAccess()||!result?.ok)return false;
@@ -47,9 +47,10 @@ export function createPickupState({items,wallet,canAccess,onCollect=()=>{},onCha
  }
  function touch(a,b){if(dead||!hydrated||!canAccess())return;for(const e of entries)if(e.state==='ready'&&touchesCoin(a,b,e,e.amount>=10?1.0:.83))void collect(e);}
  const unsub=wallet.subscribe?.(s=>{if(s.available)void refresh();});
- return {entries,refresh,touch,dispose(){dead=true;unsub?.();},get hydrated(){return hydrated;}};
+ function recover(){if(!dead&&!hydrated&&!reading&&clock()>=nextRefresh)void refresh();}
+ return {entries,refresh,recover,touch,dispose(){dead=true;unsub?.();},get hydrated(){return hydrated;}};
 }
-export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAccess,map,spawn,limit,clear,compact=false}){
+export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAccess,map,spawn,limit,clear,compact=false,getPlayer=null}){
  const layout=fieldLayout({map,spawn,limit,clear}),root=new T.Group();root.name='Admin field WITH COIN v1';
  const mats=[],geos=[],textures=[],visuals=new Map();
  const geo=g=>(geos.push(g),g),mat=m=>(mats.push(m),m);
@@ -91,31 +92,38 @@ export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAc
  }
  const layer=document.createElement('div');Object.assign(layer.style,{position:'absolute',inset:'0',overflow:'hidden',pointerEvents:'none',zIndex:'9'});layer.setAttribute('aria-hidden','true');stage.append(layer);
  const fx=createCoinEffects({root:layer}),project=new T.Vector3();let ctx=null,disposed=false;
- function unlock(){if(disposed||!canAccess())return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}catch{}}
+ function unlock(){if(disposed||!canAccess()||document.hidden)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}catch{}}
  window.addEventListener('pointerdown',unlock,{passive:true});window.addEventListener('keydown',unlock);
  function screen(x,y,z){project.set(x,y,z).project(camera);const r=canvas.getBoundingClientRect();return {x:r.left+(project.x*.5+.5)*r.width,y:r.top+(.5-project.y*.5)*r.height,visible:project.z>=-1&&project.z<=1&&Math.abs(project.x)<=1&&Math.abs(project.y)<=1};}
- let popup=null,popupAnimation=null;
- function feedback(e){
+ let popup=null,popupAnimation=null,queued=[],feedbackTimer=null;
+ function feedback(e){queued.push(e);if(feedbackTimer===null)feedbackTimer=setTimeout(flushFeedback,90);}
+ function flushFeedback(){
+  feedbackTimer=null;if(disposed||!canAccess()||!queued.length){queued=[];return;}
+  const batch=queued;queued=[];const e={...batch.at(-1),amount:batch.reduce((sum,v)=>sum+v.amount,0)};
   const p=screen(e.x,1.0,e.z),dest=document.querySelector('#worldCoinBalance img')?.getBoundingClientRect(),r=layer.getBoundingClientRect();
   const from=p.visible?p:{x:r.left+r.width*.5,y:r.top+r.height*.55};
   const to=dest?{x:dest.left+dest.width/2,y:dest.top+dest.height/2}:from;
   fx.play({amount:e.amount,from,to,audioContext:ctx});
+  const player=getPlayer?.(),head=player?screen(player.x,(player.y||0)+2.4,player.z):null;
+  const popupAt=head?.visible?head:from;
   popupAnimation?.cancel();popup?.remove();popup=null;popupAnimation=null;
   if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const el=document.createElement('strong');el.textContent='+'+e.amount.toLocaleString('ko-KR');Object.assign(el.style,{position:'absolute',left:(from.x-r.left)+'px',top:(from.y-r.top)+'px',fontSize:'24px',color:coinTier(e.amount)==='rare'?'#f0c2ff':'#ffe8a4',textShadow:'0 2px 4px #41271a,0 0 6px #41271a',pointerEvents:'none'});layer.append(el);popup=el;
+  const el=document.createElement('strong');el.textContent='+'+e.amount.toLocaleString('ko-KR');Object.assign(el.style,{position:'absolute',left:(popupAt.x-r.left)+'px',top:(popupAt.y-r.top)+'px',fontSize:'24px',color:coinTier(e.amount)==='rare'?'#f0c2ff':'#ffe8a4',textShadow:'0 2px 4px #41271a,0 0 6px #41271a',pointerEvents:'none'});layer.append(el);popup=el;
   try{const a=el.animate([{transform:'translate(-50%,-50%) scale(.8)',opacity:1},{transform:'translate(-50%,-100px) scale(1.08)',opacity:0}],{duration:800,fill:'both'});popupAnimation=a;a.finished.then(()=>{el.remove();if(popup===el){popup=null;popupAnimation=null;}},()=>{});}catch{el.remove();}
  }
  const state=createPickupState({items:layout,wallet,canAccess,onChange:e=>{const v=visuals.get(e.id);v.g.visible=e.state==='ready'||e.state==='pending';},onCollect:feedback});
- scene.add(root);await state.refresh();
- let off=0;
+ scene.add(root);void state.refresh();
+ function refreshVisible(){if(!document.hidden&&canAccess())void state.refresh();}
+ function suspendEffects(){if(!document.hidden)return;fx.cancel();popupAnimation?.cancel();popup?.remove();popup=null;popupAnimation=null;if(feedbackTimer!==null)clearTimeout(feedbackTimer);feedbackTimer=null;queued=[];}
+ window.addEventListener('focus',refreshVisible);window.addEventListener('pageshow',refreshVisible);document.addEventListener('visibilitychange',refreshVisible);document.addEventListener('visibilitychange',suspendEffects);
  function update(t){
-  if(disposed)return;root.visible=canAccess();if(!root.visible)return;
+  if(disposed)return;root.visible=canAccess();if(!root.visible)return;state.recover();
   for(const [id,v] of visuals){if(!v.g.visible)continue;v.body.position.y=.93+.09*Math.sin(t*2.4+v.g.position.x);v.body.rotation.y=t*1.35+v.g.position.z*.2;
    if(v.aura){v.aura.quaternion.copy(camera.quaternion);v.aura.position.y=v.body.position.y;v.aura.scale.setScalar(2.1+.12*Math.sin(t*2.8));}
    for(const [i,s] of v.stars.entries()){const a=t*.95+i*Math.PI*2/v.stars.length;s.position.set(Math.cos(a)*.68,v.body.position.y+.36*Math.sin(a*1.7),Math.sin(a)*.68);s.scale.setScalar(.12+.085*(.5+.5*Math.sin(t*4+i)));}
   }
  }
- function dispose(){if(disposed)return;disposed=true;state.dispose();fx.cancel();popupAnimation?.cancel();popup?.remove();layer.remove();scene.remove(root);window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);try{ctx?.close().catch(()=>{});}catch{}for(const v of [...geos,...mats,...textures])v.dispose();}
+ function dispose(){if(disposed)return;disposed=true;state.dispose();if(feedbackTimer!==null)clearTimeout(feedbackTimer);queued=[];window.removeEventListener('focus',refreshVisible);window.removeEventListener('pageshow',refreshVisible);document.removeEventListener('visibilitychange',refreshVisible);document.removeEventListener('visibilitychange',suspendEffects);fx.cancel();popupAnimation?.cancel();popup?.remove();layer.remove();scene.remove(root);window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);try{ctx?.close().catch(()=>{});}catch{}for(const v of [...geos,...mats,...textures])v.dispose();}
  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose();});
  return {update,touch:state.touch,dispose,layout};
 }

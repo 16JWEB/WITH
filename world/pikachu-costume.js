@@ -140,8 +140,8 @@ export function syncPikachuHood(model,hood,on){
   const pull=bolt([[0,.065],[-.045,-.005],[-.008,-.005],[-.027,-.067],[.049,.015],[.010,.015]],.016,.007,trim,'Lightning zipper pull');pull.position.set(0,.81,outer(.81,0)[2]+.029);
   // One padded zigzag with a continuous brown root; the tip leans rearward and sideways.
   const tail=new T.Group();tail.name='Pikachu padded tail';
-  tail.position.set(.075,.43,-Math.abs(sample(.43,Math.PI)[2])-.055);
-  tail.rotation.set(-.98,.28,-.12);root.add(tail);
+  tail.position.set(.075,.48,-Math.abs(sample(.48,Math.PI)[2])-.055);
+  tail.rotation.set(-.88,.28,-.12);root.add(tail);
   const outline=[[-.085,-.075],[.15,-.075],[.41,.10],[.27,.27],[.66,.48],[.54,.62],[1.08,.87],[1.23,.52],[.82,.32],[.94,.16],[.54,-.025],[.60,-.16],[.19,-.20]];
   const shape=new T.Shape(),radius=.043;
   for(let i=0;i<outline.length;i++){

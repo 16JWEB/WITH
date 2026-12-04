@@ -15,10 +15,10 @@ function cottageFestiveLayout(){
    snow.push([x,y+.045+.035*Math.sin(i*2.2),face*3.15,.25+.035*Math.cos(i*1.7),.14+.04*Math.sin(i*2.1)**2,.21]);
    if(i%2===0)bulbs.push([x,y-.22,face*3.19,.076,.10,.076]);
   }
-  for(const side of [-1,1])for(let i=0;i<10;i++){
-   const z=-2.95+i*5.9/9;bulbs.push([side*3.43,3.50,z,.076,.10,.076]);
-   snow.push([side*3.43,3.76,z,.20,.15+.04*Math.sin(i*1.8)**2,.38]);
-  }
+ }
+ for(const side of [-1,1])for(let i=0;i<13;i++){
+  const z=-2.95+i*5.9/12;bulbs.push([side*3.43,3.50,z,.085,.11,.085]);
+  snow.push([side*3.43,3.76,z,.23,.18+.05*Math.sin(i*1.8)**2,.34]);
  }
  // Festive wreaths and evergreen window boxes, all attached to the facade.
  for(const [x,y,z,r] of [[0,1.25,2.91,.30],[0,4.91,2.74,.35]]){
@@ -42,13 +42,13 @@ function addCottageFestive(T,group,std,glowMap,compact=false){
  }
  const orb=new T.SphereGeometry(1,compact?8:12,compact?6:8);
  instances('Rounded snowy eaves',orb,std(0xf5f8ff),d.snow);
- instances('Warm eave lights',orb,new T.MeshBasicMaterial({color:0xffd18a,toneMapped:false}),d.bulbs);
+ instances('Warm eave lights',orb,new T.MeshBasicMaterial({color:0xffdca2,toneMapped:false}),d.bulbs);
  const greens=std(0x284f36,{roughness:.93}),red=std(0xb62e37,{roughness:.62});
  instances('Evergreen wreaths and window sprigs',orb,greens,[...d.leaves,...d.pine]);
  instances('Holly berries and ribbons',orb,red,[...d.berries,...d.bows]);
  const gp=[];for(const [x,y,z] of d.bulbs)gp.push(x,y,z);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(gp,3));
- const halo=new T.Points(geo,new T.PointsMaterial({map:glowMap,color:0xffc477,size:.68,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));halo.name='Soft warm fairy light halos';group.add(halo);
+ const halo=new T.Points(geo,new T.PointsMaterial({map:glowMap,color:0xffc477,size:.88,transparent:true,opacity:.88,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));halo.name='Soft warm fairy light halos';group.add(halo);
 }
 function winterDetails(T,scene,layout,existing,compact){
  const root=new T.Group();root.name='Snowy timber cottages and rink lights';const obstacles=[];

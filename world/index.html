@@ -215,9 +215,9 @@ const radiusAt=makeRadiusCurve(profile,1),depthAt=makeRadiusCurve(profile,2);
 // Compact-support C2 envelopes: unchanged below the scarf and at the ear roots.
 function sculptEase(t){t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);}
 function sculptBand(y,lo,peakLo,peakHi,hi){return sculptEase((y-lo)/(peakLo-lo))*(1-sculptEase((y-peakHi)/(hi-peakHi)));}
-// Round the lower cheeks within the original maximum width/depth, rather than scaling the head.
-function shapedRadius(y,mochi=false){const r=radiusAt(y);return mochi?r+(1.005-r)*.43*sculptBand(y,.82,1.01,1.10,1.29):r;}
-function shapedDepth(y,mochi=false){const d=depthAt(y);return mochi?d+(.866-d)*.32*sculptBand(y,.82,1.02,1.11,1.25):d;}
+// Preserve the original chin-to-torso transition; use a wider, gentler cheek envelope above it.
+function shapedRadius(y,mochi=false){const r=radiusAt(y);return mochi?r+(1.005-r)*.18*sculptBand(y,.94,1.15,1.25,1.49):r;}
+function shapedDepth(y,mochi=false){const d=depthAt(y);return mochi?d+(.866-d)*.18*sculptBand(y,.94,1.15,1.25,1.49):d;}
 const ringHeights=Array.from({length:RINGS+1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS)));
 // Convex cheek/muzzle contour; facial art remains attached to the curved UV surface.
 function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false,rounded=false){
@@ -226,8 +226,8 @@ function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false,rounded=false)
  const x=side*rx*(1+belly),front=Math.max(0,Math.cos(a));
  const cheek=Math.exp(-(((Math.abs(x)-.57)/.25)**2+((y-1.23)/.31)**2));
  const muzzle=Math.exp(-((x/.28)**2+((y-1.20)/.19)**2));
- const softness=mochi?sculptBand(y,.82,1.10,1.36,1.93)*sculptEase((Math.abs(x)-.22)/.24):0;
- const z=Math.cos(a)*rz+front*front*(.047*cheek+.018*muzzle+softness*.030*cheek);
+ const softness=mochi?sculptBand(y,.94,1.18,1.39,1.93)*sculptEase((Math.abs(x)-.22)/.24):0;
+ const z=Math.cos(a)*rz+front*front*(.047*cheek+.018*muzzle+softness*.022*cheek);
  return [x,y,z];
 }
 const FACE={eyeX:.288,eyeY:1.425,eyeRX:.104,eyeRY:.111,cheekX:.596,cheekY:1.244,cheekRX:.181,cheekRY:.124};

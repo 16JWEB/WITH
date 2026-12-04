@@ -8,8 +8,10 @@ export function winterLayout(){
   trees.push({x,z:21,h:4.6+((Math.abs(x)*7)%5)*.26});
  }
  for(const z of [-15,-8,-1,6,13])for(const x of [-21,21])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
- for(const z of [-14,14])for(const x of [-3.15,3.15])lamps.push({x,z});
- for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z});
+ for(const z of [-14,14])for(const x of [-3.55,3.55])lamps.push({x,z,festival:true});
+ for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
+ // Entrance road shares the festival lantern model, without long tree cables.
+ for(const z of [30,42,54,66])lamps.push({x:4.8,z,festival:false});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
  return {trees:trees.filter(t=>!southwestTree(t)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
@@ -47,10 +49,10 @@ export function buildChristmas(T){
  const groundGeo=new T.PlaneGeometry(420,420,186,186),gp=groundGeo.getAttribute('position'),gc=[];
  for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getY(i),v=.91+.045*Math.sin(x*.29+z*.21)+.035*Math.cos(z*.61-x*.16);gc.push(v,v+.015,Math.min(1,v+.045));}
  groundGeo.setAttribute('color',new T.Float32BufferAttribute(gc,3));flat(groundGeo,std(0xf1f6ff,{map:snowMap,vertexColors:true}),0,0,0).name='Snow terrain';
- flat(new T.PlaneGeometry(5.4,49),border,0,0,.006);
- flat(new T.PlaneGeometry(4.8,49),path,0,0,.012);
- flat(new T.PlaneGeometry(49,5.4),border,0,0,.0065);
- flat(new T.PlaneGeometry(49,4.8),path,0,0,.013);
+ flat(new T.PlaneGeometry(6.2,49),border,0,0,.006);
+ flat(new T.PlaneGeometry(5.6,49),path,0,0,.012);
+ flat(new T.PlaneGeometry(49,6.2),border,0,0,.0065);
+ flat(new T.PlaneGeometry(49,5.6),path,0,0,.013);
  flat(new T.CircleGeometry(9.05,112),border,0,0,.019);
  flat(new T.CircleGeometry(8.72,112),plaza,0,0,.024);
  flat(new T.RingGeometry(8.40,8.56,112),std(0xc8c1b7),0,0,.030);
@@ -59,11 +61,15 @@ export function buildChristmas(T){
  function put(batch,i,x,y,z,sx,sy,sz,ry=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);}
  function batch(geo,mat,count,shadow=false){const b=new T.InstancedMesh(geo,mat,count);b.castShadow=shadow;b.receiveShadow=true;root.add(b);return b;}
  const stoneColors=[0xb5b6bd,0xc3c0bf,0xa9afb9,0xd0cbc5,0xb6b2b5].map(c=>new T.Color(c));
- const tiles=[];
- for(let z=-24;z<=24;z+=.78)for(let i=0;i<6;i++){const x=(i-2.5)*.77;if(Math.hypot(x,z)>9.2)tiles.push([x,z,.732,.732,0]);}
- for(let x=-24;x<=24;x+=.78)for(let i=0;i<6;i++){const z=(i-2.5)*.77;if(Math.hypot(x,z)>9.2)tiles.push([x,z,.732,.732,0]);}
+ const tiles=[];let originalTileCount=0;
+ for(let p=-24;p<=24;p+=.78){
+  for(let i=0;i<6;i++)if(Math.hypot((i-2.5)*.77,p)>9.2)originalTileCount+=2;
+  for(let i=0;i<7;i++){const q=(i-3)*.77;if(Math.hypot(q,p)>9.2)tiles.push([q,p,.732,.732,0],[p,q,.732,.732,0]);}
+ }
  const pavement=batch(box,std(0xffffff),tiles.length);
+ const beforeTileSeed=seed;
  tiles.forEach(([x,z,w,d],i)=>{put(pavement,i,x,.025,z,w,.027,d);pavement.setColorAt(i,stoneColors[Math.floor(rand()*stoneColors.length)]);});
+ seed=beforeTileSeed;for(let i=0;i<originalTileCount;i++)rand();
  // Concentric cut-stone plaza pavers in a single indexed mesh, with genuine grout gaps.
  const pp=[],pc=[],pi=[];
  for(let r0=.68;r0<8.30;r0+=.70){const r1=Math.min(r0+.65,8.34),n=Math.max(8,Math.round(TAU*(r0+r1)*.5/.82));
@@ -72,7 +78,7 @@ export function buildChristmas(T){
  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pp,3));pg.setAttribute('color',new T.Float32BufferAttribute(pc,3));pg.setIndex(pi);pg.computeVertexNormals();add(pg,std(0xffffff,{vertexColors:true}),0,0,0,false);
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
  const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=119+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
- for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(3.65+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
+ for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(4.05+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
  const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz)));const bankMesh=batch(sphere,snowCap,clearBanks.length);
  clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
  // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
@@ -129,19 +135,23 @@ export function buildChristmas(T){
  const postGeo=new T.CylinderGeometry(.086,.14,8.55,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
  const collarGeo=new T.CylinderGeometry(.155,.155,.09,12);
  const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
+ const lampParts=new Map();
+ function lampPart(geo,mat,x,y,z,sx=1,sy=1,sz=1,ry=0,shadow=true){const key=geo.uuid+':'+mat.uuid+':'+shadow;if(!lampParts.has(key))lampParts.set(key,{geo,mat,shadow,parts:[]});lampParts.get(key).parts.push([x,y,z,sx,sy,sz,ry]);}
  function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
- lamps.forEach(({x,z},i)=>{
-  add(baseGeo,iron,x,.11,z);add(postGeo,iron,x,4.275,z);add(lanternGeo,glass,x,lampY,z,false);
-  for(const y of [.28,1.05,4.25,7.95,8.30])add(collarGeo,gold,x,y,z,false);
-  for(const dx of [-.17,.17])for(const dz of [-.17,.17]){const b=add(box,iron,x+dx,lampY,z+dz);b.scale.set(.035,.48,.035);}
-  const base=add(box,iron,x,2.21+headLift,z);base.scale.set(.38,.075,.38);const roof=add(roofGeo,iron,x,2.79+headLift,z);roof.rotation.y=Math.PI/4;add(capGeo,gold,x,2.96+headLift,z);
+ lamps.forEach(({x,z,festival},i)=>{
+  lampPart(baseGeo,iron,x,.11,z);lampPart(postGeo,iron,x,4.275,z);lampPart(lanternGeo,glass,x,lampY,z,1,1,1,0,false);
+  for(const y of [.28,1.05,4.25,7.95,8.30])lampPart(collarGeo,gold,x,y,z,1,1,1,0,false);
+  for(const dx of [-.17,.17])for(const dz of [-.17,.17])lampPart(box,iron,x+dx,lampY,z+dz,.035,.48,.035);
+  lampPart(box,iron,x,2.21+headLift,z,.38,.075,.38);lampPart(roofGeo,iron,x,2.79+headLift,z,1,1,1,Math.PI/4);lampPart(capGeo,gold,x,2.96+headLift,z);
   const cameraSpheres=[];for(let y=.45;y<8.35;y+=.55)cameraSpheres.push({x,y,z,r:.31});cameraSpheres.push({x,y:lampY,z,r:.38},{x,y:9,z,r:.35});
   obstacles.push({x,z,r:.34,h:lampTop,cameraSpheres});
   lightPoints.push({x,y:lampY,z,color:new T.Color(0xff8d32).multiplyScalar(.62)});
+  if(!festival)return;
   const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
   const n=Math.ceil(Math.hypot(x,z)/.55);
   for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
  });
+ for(const {geo,mat,shadow,parts} of lampParts.values()){const mesh=batch(geo,mat,parts.length,shadow);parts.forEach((p,i)=>put(mesh,i,...p));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
  const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
  const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
  const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
@@ -149,7 +159,7 @@ export function buildChristmas(T){
  festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.065,.095,.065);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
  festivalMesh.instanceColor.setUsage(T.DynamicDrawUsage);
  const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
- // All eight pools stay visible, while only a small set of real lights follows the player.
+ // All twelve pools stay visible, while only a small set of real lights follows the player.
  // Keep a fixed light count to prevent shader recompilation during walking.
  const lampLights=Array.from({length:mobile?3:4},()=>{const l=new T.PointLight(0xff923c,165,20,2);l.castShadow=false;root.add(l);return l;});
  function placeLampLights(playerPos){const p=playerPos||{x:0,z:0};const nearest=lamps.slice().sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-(b.x-p.x)**2-(b.z-p.z)**2);lampLights.forEach((l,i)=>l.position.set(nearest[i].x,lampY-.25,nearest[i].z));}

@@ -2267,8 +2267,9 @@ function scarfMotionNormals(p,idx,d){
  for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l;}
  return n;
 }
-function installScarfMotionTargets(T,g,compact){
+function installScarfMotionTargets(T,g,compact,amplitude=1){
  const p=g.getAttribute('position').array,targets=scarfMotionTargets(p,compact?24:32),base=g.getAttribute('normal').array;
+ if(amplitude!==1)for(const d of targets)for(let i=2;i<d.length;i+=3)d[i]*=amplitude;
  g.morphTargetsRelative=true;g.morphAttributes.position=targets.map(a=>new T.Float32BufferAttribute(a,3));
  g.morphAttributes.normal=targets.map(a=>{const n=scarfMotionNormals(p,g.index.array,a);for(let i=0;i<n.length;i++)n[i]-=base[i];return new T.Float32BufferAttribute(n,3);});
  g.computeBoundingSphere();
@@ -2344,9 +2345,32 @@ function buildMotionScarf(T,bodySurface,compact,buildWool){
     return {build:(T,bodySurface,compact,overlap=false)=>buildMotionScarf(T,bodySurface,compact,(t,s,k)=>buildScarfWoolSeven(t,s,k,overlap)),installScarfMotionTargets,makeScarfMotionState,stepScarfMotion,scarfArmLimit,scarfMotionSamples};
    })();
    buildScarfMotionEight=scarfMotionEight.build;
-   buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and rounded hems';return g;};
+// Overlap 9 only: translate complete lower-hem cross sections forward.
+// A C1 taper keeps the upper cloth, width, thickness and printed artwork unchanged.
+function scarfOverlapHemOffsets(positions,section){
+ const rows=positions.length/(3*section),offsets=new Float32Array(rows);
+ for(let i=0;i<rows;i++){
+  const t=i/(rows-1),first=t<.065,last=t>.935;
+  if(!first&&!last)continue;
+  let y=0,maxY=-Infinity;
+  for(let j=0;j<section;j++){const v=positions[(i*section+j)*3+1];y+=v/section;maxY=Math.max(maxY,v);}
+  if(maxY>=.48)continue;
+  const u=Math.max(0,Math.min(1,(.48-y)/(.48-(first?.245:.280))));
+  offsets[i]=.110*u*u;
+ }
+ return offsets;
+}
+function straightenOverlapHems(T,mesh,compact,motion){
+ const g=mesh.geometry,p=g.getAttribute('position'),section=compact?24:32,offsets=scarfOverlapHemOffsets(p.array,section);
+ for(let i=0;i<p.count;i++)p.setZ(i,p.getZ(i)+offsets[Math.floor(i/section)]);
+ p.needsUpdate=true;g.computeVertexNormals();
+ motion.installScarfMotionTargets(T,g,compact,.85);mesh.updateMorphTargets();
+ g.computeBoundingBox();g.computeBoundingSphere();mesh.userData.scarfOverlapStraightened=true;
+}
+
+   buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
    items.push({id:'winter-scarf-stage-motion-eight',slot:'neck',name:'목도리 8단계 움직임',shortName:'움직임 8단계',icon:'🧣',description:'관리자 전용. 양모 7단계의 형상과 디자인을 유지하고 끝단만 이동과 점프에 따라 부드럽게 흔들립니다.'});
-   items.push({id:'winter-scarf-stage-overlap-nine',slot:'neck',name:'목도리 9단계 밀착 겹침형',shortName:'겹침 9단계',icon:'🧣',description:'관리자 전용. 안쪽 감김부 상단 약 10% 노출 목표, 바깥 감김부 상향, 두 끝단의 두께와 배 앞 여유 공간 보강. 기존 눈꽃 양모 및 움직임 유지.'});
+   items.push({id:'winter-scarf-stage-overlap-nine',slot:'neck',name:'목도리 9단계 밀착 겹침형',shortName:'겹침 9단계',icon:'🧣',description:'관리자 전용. 안쪽 감김부 상단 약 10% 노출 목표, 바깥 감김부 상향, 두 끝단의 두께와 배 앞 여유 공간 보강, 하단을 자연스럽게 펴고 흔들림 강도 완화. 기존 눈꽃 양모 유지.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -2548,9 +2572,11 @@ function makeScarf(){
     if(!shape){if(mesh.geometry!==entry.base&&mesh.userData.scarfMotionEight){mesh.geometry=entry.base;mesh.updateMorphTargets();}else mesh.geometry=entry.base;return;}
     if(!entry.fits.has(shape)){
      const g=entry.base.clone(),p=g.getAttribute('position'),source=entry.base.getAttribute('position');
-     const morphs=g.morphAttributes.position||[];
+     const morphs=g.morphAttributes.position||[],hemSection=compact?24:32;
+     const hemOffsets=mesh.userData.scarfOverlapStraightened?scarfOverlapHemOffsets(source.array,hemSection):null;
      for(let i=0;i<p.count;i++){
-      const x=source.getX(i),y=source.getY(i),z=source.getZ(i),v=fitScarfPoint(x,y,z,shape);p.setXYZ(i,...v);
+      const x=source.getX(i),y=source.getY(i),z=source.getZ(i),hemOffset=hemOffsets?hemOffsets[Math.floor(i/hemSection)]:0;
+      const v=fitScarfPoint(x,y,z-hemOffset,shape);v[2]+=hemOffset;p.setXYZ(i,...v);
       if(g.morphTargetsRelative&&!mesh.userData.scarfMotionEight)for(const m of morphs){
        const q=fitScarfPoint(x+m.getX(i),y+m.getY(i),z+m.getZ(i),shape);m.setXYZ(i,q[0]-v[0],q[1]-v[1],q[2]-v[2]);
       }
@@ -2558,7 +2584,7 @@ function makeScarf(){
      p.needsUpdate=true;g.computeVertexNormals();
      // The production knitted scarf has duplicated circumferential seam vertices.
      if(g.morphTargetsRelative&&morphs.length&&!mesh.userData.scarfMotionEight){const cols=compact?20:28,rows=compact?184:248,n=g.getAttribute('normal');for(let i=0;i<=rows;i++){const a=i*(cols+1),b=a+cols,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
-     if(mesh.userData.scarfMotionEight)scarfMotionEight.installScarfMotionTargets(T,g,compact);
+     if(mesh.userData.scarfMotionEight)scarfMotionEight.installScarfMotionTargets(T,g,compact,mesh.userData.scarfOverlapStraightened?.85:1);
      g.computeBoundingBox();g.computeBoundingSphere();entry.fits.set(shape,g);
     }
     const fit=entry.fits.get(shape);if(mesh.geometry!==fit&&mesh.userData.scarfMotionEight){mesh.geometry=fit;mesh.updateMorphTargets();}else mesh.geometry=fit;

@@ -21,8 +21,9 @@ export function scarfMotionNormals(p,idx,d){
  for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l;}
  return n;
 }
-export function installScarfMotionTargets(T,g,compact){
+export function installScarfMotionTargets(T,g,compact,amplitude=1){
  const p=g.getAttribute('position').array,targets=scarfMotionTargets(p,compact?24:32),base=g.getAttribute('normal').array;
+ if(amplitude!==1)for(const d of targets)for(let i=2;i<d.length;i+=3)d[i]*=amplitude;
  g.morphTargetsRelative=true;g.morphAttributes.position=targets.map(a=>new T.Float32BufferAttribute(a,3));
  g.morphAttributes.normal=targets.map(a=>{const n=scarfMotionNormals(p,g.index.array,a);for(let i=0;i<n.length;i++)n[i]-=base[i];return new T.Float32BufferAttribute(n,3);});
  g.computeBoundingSphere();

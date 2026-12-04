@@ -109,6 +109,47 @@ function moonSurfacePixels(){
  }
  return {w,h,data};
 }
+function floatingOrbLayout(rink){
+ const z=(rink.minZ+rink.maxZ)/2,w=rink.maxX-rink.minX;
+ return Array.from({length:5},(_,i)=>({x:rink.minX+w*(i+1)/6,z,y:12,phase:i*.82}));
+}
+function buildFloatingOrbs(T,root,glowTex,rink,mobile){
+ const group=new T.Group();group.name='Rink floating golden magic orbs';root.add(group);
+ const layout=floatingOrbLayout(rink),n=layout.length,dummy=new T.Object3D();
+ const basic=(color,extra={})=>new T.MeshBasicMaterial({color,toneMapped:false,...extra});
+ const coreMat=basic(0xffebae),ringMat=basic(0xe9af50),accentMat=basic(0xffda82);
+ function instanced(geo,mat,name,dynamic=false){
+  const mesh=new T.InstancedMesh(geo,mat,n);mesh.name=name;mesh.castShadow=false;mesh.receiveShadow=false;
+  if(dynamic){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;}
+  group.add(mesh);return mesh;
+ }
+ const cores=instanced(new T.SphereGeometry(.8,mobile?16:24,mobile?12:16),coreMat,'Golden orb cores',true);
+ const rings=instanced(new T.TorusGeometry(1.22,.034,6,mobile?32:48),ringMat,'Orbiting gold rings',true);
+ const accents=instanced(new T.TorusGeometry(1.03,.022,5,mobile?28:40),accentMat,'Inner magic rings',true);
+ const poolMat=basic(0xffb74d,{map:glowTex,transparent:true,opacity:.47,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const plane=new T.PlaneGeometry(24,24);plane.rotateX(-Math.PI/2);
+ const pools=instanced(plane,poolMat,'Baked-style golden ice glow');pools.renderOrder=2;
+ const positions=new Float32Array(n*3),haloGeo=new T.BufferGeometry(),haloPosition=new T.BufferAttribute(positions,3);
+ haloPosition.setUsage(T.DynamicDrawUsage);haloGeo.setAttribute('position',haloPosition);
+ const haloMat=new T.PointsMaterial({color:0xffbd62,map:glowTex,size:5.0,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+ const halos=new T.Points(haloGeo,haloMat);halos.name='Soft orb halos';halos.frustumCulled=false;group.add(halos);
+ function put(mesh,i,x,y,z,rx=0,ry=0,rz=0){
+  dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(1,1,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+ }
+ layout.forEach((p,i)=>put(pools,i,p.x,.067,p.z));pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
+ let last=-Infinity;
+ function update(t,festival=1){
+  const f=Math.max(0,Math.min(1,festival));poolMat.opacity=.13+.34*f;haloMat.opacity=.26+.54*f;
+  if(t-last<(mobile?1/30:1/45))return;last=t;
+  for(let i=0;i<n;i++){
+   const p=layout[i],y=p.y+.3*Math.sin(t*Math.PI*2/4.8+p.phase),a=t*Math.PI*2/15+p.phase;
+   put(cores,i,p.x,y,p.z);put(rings,i,p.x,y,p.z,.55,a,.32);put(accents,i,p.x,y,p.z,1.15,-a,.9);
+   haloPosition.setXYZ(i,p.x,y,p.z);
+  }
+  cores.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=accents.instanceMatrix.needsUpdate=haloPosition.needsUpdate=true;
+ }
+ update(0);return {update,count:n};
+}
 export function buildChristmas(T){
  const root=new T.Group();root.name='Christmas Village · winter plaza';
  const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
@@ -245,6 +286,7 @@ export function buildChristmas(T){
  // Soft ground illumination for every lantern, including ones outside the real-light budget.
  const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  // One stationary, instanced pool per lantern; no lamp selection or timed fade.
+ const floatingOrbs=buildFloatingOrbs(T,root,glowTex,RINK,mobile);
  const poolGeo=new T.PlaneGeometry(26,26);poolGeo.rotateX(-Math.PI/2);
  const pools=batch(poolGeo,poolMat,lamps.length,false);pools.name='Distance graded lantern pools';pools.renderOrder=1;pools.receiveShadow=false;
  const lampLevels=new Float32Array(lamps.length),lampTint=new T.Color(),lampHaloColor=new T.Color(0xff8d32).multiplyScalar(.62);
@@ -276,7 +318,7 @@ export function buildChristmas(T){
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
-  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);
+  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel);
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
   for(let i=0;i<lamps.length;i++){const level=lampLevels[i],j=bulbs.length+i;glowColor.setXYZ(j,lampHaloColor.r*level,lampHaloColor.g*level,lampHaloColor.b*level);}

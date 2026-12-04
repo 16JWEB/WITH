@@ -66,6 +66,12 @@ export function createPikachuCheeks(T,sample,layout,compact=false){
  costumeMesh(T,root,geometry(T,cheekData(sample,layout,compact)),mat,'Pikachu circular red cheeks');return root;
 }
 
+// Cache neutral rig and costume anchors; animation does not traverse the scene graph.
+const baseEarCache=new WeakMap(),coverEarCache=new WeakMap();
 export function syncPikachuHood(model,hood,on){
- for(const [i,name] of ['Ear L','Ear R'].entries()){const base=model.getObjectByName(name),anchor=base?.parent,cover=hood?.getObjectByName('Pikachu ear anchor '+i);if(!base||!anchor)continue;base.visible=!on;if(on&&cover){cover.position.copy(anchor.position);cover.quaternion.copy(anchor.quaternion);cover.scale.copy(anchor.scale);}}
+ let bases=baseEarCache.get(model);
+ if(!bases){bases=['Ear L','Ear R'].map(name=>model.getObjectByName(name));baseEarCache.set(model,bases);}
+ let covers=null;
+ if(on&&hood){covers=coverEarCache.get(hood);if(!covers){covers=[hood.getObjectByName('Pikachu ear anchor 0'),hood.getObjectByName('Pikachu ear anchor 1')];coverEarCache.set(hood,covers);}}
+ for(let i=0;i<2;i++){const base=bases[i],anchor=base?.parent,cover=covers?.[i];if(!base||!anchor)continue;base.visible=!(on&&cover);if(on&&cover){cover.position.copy(anchor.position);cover.quaternion.copy(anchor.quaternion);cover.scale.copy(anchor.scale);}}
 }

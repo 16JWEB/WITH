@@ -1112,77 +1112,72 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    clothParts.hat=pivot;ears[1].add(group);return group;
   }
 function scarfCenterline(){
- const p=[],tau=Math.PI*2,rx=.743,rz=.685;
- const ring=a=>[rx*Math.sin(a),.657+.008*Math.cos(a),rz*Math.cos(a)];
+ const p=[],r=.635;
  function bez(a,b,c,d,n){for(let i=p.length?1:0;i<=n;i++){const t=i/n,v=1-t;p.push(a.map((x,k)=>v*v*v*x+3*v*v*t*b[k]+3*v*t*t*c[k]+t*t*t*d[k]));}}
- const a=[.223,.293,.565],b=[.175,.602,.738],c=ring(-.72),d=ring(-6.0),e=[.038,.582,.698],f=[.022,.338,.593];
- bez(a,[.227,.39,.592],[.205,.536,.691],b,20);
- bez(b,[.133,.701,.805],[-.294,.679,.705],c,28);
- for(let i=1;i<=92;i++)p.push(ring(-.72+(-6+.72)*i/92));
- bez(d,[.105,.665,.701],[.042,.654,.710],e,15);
- bez(e,[.032,.512,.673],[.026,.409,.622],f,20);
- const arc=[0];for(let i=1;i<p.length;i++)arc.push(arc[i-1]+Math.hypot(...p[i].map((x,k)=>x-p[i-1][k])));
- return {p,arc,length:arc[arc.length-1]};
+ // Unwrapped fabric centerline in (circumference distance, height). A single strip.
+ const a=[.11*r,.285],b=[.11*r,.55],c=[-.88*r,.653],d=[-5.36*r,.672],e=[-6.02*r,.557],f=[-5.77*r,.303];
+ bez(a,[.10*r,.37],[.13*r,.48],b,32);
+ bez(b,[.09*r,.65],[-.54*r,.655],c,48);
+ bez(c,[-2.38*r,.651],[-3.92*r,.646],d,144);
+ const crossStart=p.length-1;
+ bez(d,[-5.67*r,.68],[-6.00*r,.625],e,48);
+ bez(e,[-6.04*r,.49],[-5.83*r,.40],f,32);
+ const arc=[0];for(let i=1;i<p.length;i++)arc.push(arc[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+ return {p,arc,length:arc.at(-1),crossAt:arc[crossStart],r};
 }
 function scarfMeshData(compact){
- const {p,arc,length}=scarfCenterline(),rows=compact?176:240,cols=compact?20:28;
+ const {p,arc,length,crossAt,r}=scarfCenterline(),rows=compact?184:248,cols=compact?20:28;
  const pos=[],uv=[],indices=[],lift=[],sway=[];
- const norm=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m)};
- const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
  let cursor=1;
  for(let i=0;i<=rows;i++){
   const s=i/rows*length;
   while(cursor<arc.length-1&&arc[cursor]<s)cursor++;
   const f=(s-arc[cursor-1])/(arc[cursor]-arc[cursor-1]),a=p[cursor-1],b=p[cursor];
-  const center=a.map((x,k)=>x+(b[k]-x)*f);
-  const tangent=norm(p[Math.min(p.length-1,cursor+1)].map((x,k)=>x-p[Math.max(0,cursor-2)][k]));
-  const outward=norm([center[0],0,center[2]]);
-  const w=norm(cross(tangent,outward)),n=norm(cross(w,tangent));
-  const end=Math.min(s,length-s),tailWeight=1-smooth((end-.28)/.15);
-  const tip=Math.max(.025,smooth(end/.018)),width=(.073+.012*tailWeight)*tip,thickness=(.017+.003*tailWeight)*tip;
-  // Subtle upward/outward tilt for the broad wrap; neither a body-surface shell nor rounded stacked tubes.
-  const tilt=.19*(1-tailWeight),ct=Math.cos(tilt),st=Math.sin(tilt);
-  const W=w.map((x,k)=>x*ct+n[k]*st),N=n.map((x,k)=>x*ct-w[k]*st);
-  const flex=1-smooth(end/.33),side=s<length/2?1:-1;
+  const cx=a[0]+(b[0]-a[0])*f,cy=a[1]+(b[1]-a[1])*f;
+  const prev=p[Math.max(0,cursor-2)],next=p[Math.min(p.length-1,cursor+1)],tx=next[0]-prev[0],ty=next[1]-prev[1],len=Math.hypot(tx,ty)||1;
+  const end=Math.min(s,length-s),tail=1-smooth((end-.29)/.17);
+  // An independent, finite-thickness ribbon; its inner layer sits flush to the fur.
+  const layer=smooth((s-crossAt)/.19),overlap=layer*(.046*(1-tail)+.015*tail);
+  const cap=.83+.17*smooth(end/.022),width=(.079+.026*tail)*cap,thickness=.023*(.22+.78*smooth(end/.012));
+  const flex=1-smooth(end/.29),side=s<length/2?-1:1;
   for(let j=0;j<=cols;j++){
-   const theta=(j/cols-.5)*Math.PI*2,sn=Math.sin(theta),cs=Math.cos(theta);
-   const dx=Math.sign(sn)*Math.pow(Math.abs(sn),.49)*width,dz=Math.sign(cs)*Math.pow(Math.abs(cs),.50)*thickness;
-   const q=center.map((x,k)=>x+W[k]*dx+N[k]*dz);
-   pos.push(...q);uv.push(j/cols,1-s/length);
-   lift.push(side*.006*flex,.024*flex,.080*flex);
-   sway.push(side*.042*flex,0,.008*flex);
+   const th=(j/cols-.5)*Math.PI*2,sn=Math.sin(th),cs=Math.cos(th),u=Math.sign(sn)*Math.pow(Math.abs(sn),.48)*width;
+   const angle=(cx-ty/len*u)/r,y=cy+tx/len*u;
+   const b=bodySurface(y,angle),rad=Math.hypot(b[0],b[2])||1;
+   const edge=.003+.003*tail,offset=edge+thickness*(1+Math.sign(cs)*Math.pow(Math.abs(cs),.55))+overlap;
+   pos.push(b[0]*(1+offset/rad),y,b[2]*(1+offset/rad));uv.push(j/cols,1-s/length);
+   lift.push(side*.004*flex,.013*flex,.055*flex);sway.push(side*.017*flex,0,.014*flex);
   }
  }
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+1,c=a+cols+1,d=c+1;indices.push(a,b,c,b,d,c);}
- // End caps share the tiny closed tip rings. No disconnected cloth pieces.
  for(let j=1;j<cols-1;j++){indices.push(0,j+1,j);const a=rows*(cols+1);indices.push(a,a+j,a+j+1);}
  return {pos,uv,indices,lift,sway,length,rows,cols};
 }
 function makeScarf(){
  const group=new T.Group();group.name='Avatar · continuous crossover Christmas scarf';
- const d=scarfMeshData(compact),canvas=document.createElement('canvas');canvas.width=128;canvas.height=2048;
+ const d=scarfMeshData(compact),canvas=document.createElement('canvas');canvas.width=128;canvas.height=1024;
  const ctx=canvas.getContext('2d'),H=canvas.height,W=canvas.width;
- ctx.fillStyle='#b01c2c';ctx.fillRect(0,0,W,H);ctx.lineCap='round';
+ ctx.fillStyle='#c32b36';ctx.fillRect(0,0,W,H);ctx.lineCap='round';
  for(let y=-8;y<H+8;y+=8)for(let x=-8;x<W+8;x+=8){
-  ctx.strokeStyle='#8d1426';ctx.lineWidth=2.7;ctx.beginPath();ctx.moveTo(x+1,y+1);ctx.quadraticCurveTo(x+2,y+5,x+4,y+7);ctx.quadraticCurveTo(x+7,y+4,x+7,y+1);ctx.stroke();
-  ctx.strokeStyle='#d63e49';ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(x+1.5,y+.5);ctx.quadraticCurveTo(x+2,y+4,x+4,y+5.7);ctx.quadraticCurveTo(x+6,y+3,x+6.4,y+.5);ctx.stroke();
+  ctx.strokeStyle='#9e182a';ctx.lineWidth=2.1;ctx.beginPath();ctx.moveTo(x+1,y+1);ctx.quadraticCurveTo(x+2,y+5,x+4,y+7);ctx.quadraticCurveTo(x+7,y+4,x+7,y+1);ctx.stroke();
+  ctx.strokeStyle='#e14a50';ctx.lineWidth=1.65;ctx.beginPath();ctx.moveTo(x+1.5,y+.5);ctx.quadraticCurveTo(x+2,y+4,x+4,y+5.7);ctx.quadraticCurveTo(x+6,y+3,x+6.4,y+.5);ctx.stroke();
  }
  // Two snowflakes and double stripes are printed on the actual two ends of the same strip.
  function embroider(tip,sign){
-  const scale=H/d.length,cy=tip+sign*.155*scale,cx=W*.5,r=20;
-  ctx.strokeStyle='#fff1de';ctx.lineWidth=2.8;
+  const scale=H/d.length,cy=tip+sign*.151*scale,cx=W*.5,r=13;
+  ctx.strokeStyle='#fff1de';ctx.lineWidth=2.5;
   for(let i=0;i<6;i++){const a=i*Math.PI/3,dx=Math.cos(a),dy=Math.sin(a);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+dx*r,cy+dy*r);
-   for(const f of [.49,.73])for(const side of [-1,1]){const x=cx+dx*r*f,y=cy+dy*r*f,b=a+side*.86;ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(b)*6.4,y+Math.sin(b)*6.4);}ctx.stroke();}
-  ctx.fillStyle='#fff1de';for(const q of [.042,.070])ctx.fillRect(0,tip+sign*q*scale-2.5,W,5);
+   for(const f of [.49,.73])for(const side of [-1,1]){const x=cx+dx*r*f,y=cy+dy*r*f,b=a+side*.86;ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(b)*4.3,y+Math.sin(b)*4.3);}ctx.stroke();}
+  ctx.fillStyle='#fff1de';for(const q of [.042,.070])ctx.fillRect(0,tip+sign*q*scale-1.6,W,3.2);
  }
  embroider(0,1);embroider(H,-1);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=compact?1:4;
- const mat=new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:compact?.0014:.0021,roughness:.97,metalness:0,side:T.DoubleSide});
+ const mat=new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:compact?.0007:.0013,roughness:.97,metalness:0,side:T.DoubleSide});
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(d.pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(d.uv,2));geo.setIndex(d.indices);
  geo.morphTargetsRelative=true;geo.morphAttributes.position=[new T.Float32BufferAttribute(d.lift,3),new T.Float32BufferAttribute(d.sway,3)];
- geo.computeVertexNormals();geo.computeBoundingSphere();
+ geo.computeVertexNormals();
+ const ns=geo.getAttribute('normal');for(let i=0;i<=d.rows;i++){const a=i*(d.cols+1),b=a+d.cols,x=ns.getX(a)+ns.getX(b),y=ns.getY(a)+ns.getY(b),z=ns.getZ(a)+ns.getZ(b),len=Math.hypot(x,y,z)||1;ns.setXYZ(a,x/len,y/len,z/len);ns.setXYZ(b,x/len,y/len,z/len);}geo.computeBoundingSphere();
  const mesh=make(geo,mat,group);mesh.name='Single connected knit scarf';clothParts.scarfMesh=mesh;
  rig.add(group);return group;
 }

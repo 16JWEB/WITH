@@ -77,45 +77,41 @@
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
 <script>(()=>{'use strict';
-// Keep the top document alive across touch-device world and house navigation.
+// Top-level touch shell owns the requested direction across portal/house navigation.
 const touch=matchMedia('(any-pointer:coarse),(pointer:coarse)');
+const modeKey='WITH.screen.direction.v2';
+const valid=t=>t==='portrait'||t==='landscape';
+function readMode(){try{const t=sessionStorage.getItem(modeKey);return valid(t)?t:null;}catch{return null;}}
+function saveMode(t){try{sessionStorage.setItem(modeKey,t);}catch{}}
+const dimensions=()=>{const w=Math.max(1,Math.round(innerWidth)),h=Math.max(1,Math.round(innerHeight));return {w,h,actual:w>h?'landscape':'portrait'};};
+function plan(target){const {w,h,actual}=dimensions(),rotate=valid(target)&&target!==actual;return {rotate,width:rotate?h:w,height:rotate?w:h,angle:rotate?(actual==='portrait'?90:-90):0,shown:target||actual};}
+
 if(window===window.top&&touch.matches&&new URLSearchParams(location.search).get('admin')!=='1'){
  const host=document.documentElement,main=document.querySelector('main'),frame=document.createElement('iframe');
  window.withWorldShell=true;
  main.style.display='none';host.style.overflow='hidden';document.body.style.overflow='hidden';
  frame.title='WITH 월드';frame.allowFullscreen=true;frame.setAttribute('allow','fullscreen');
  frame.style.cssText='position:fixed;left:50%;top:50%;border:0;display:block;transform-origin:center;background:#101b2b';
- let desired=null,busy=false,queued=null,owned=false;
- const actual=()=>innerWidth>innerHeight?'landscape':'portrait';
- function fit(){const rotate=!!desired&&desired!==actual();frame.style.width=(rotate?innerHeight:innerWidth)+'px';frame.style.height=(rotate?innerWidth:innerHeight)+'px';frame.style.transform='translate(-50%,-50%)'+(rotate?(actual()==='portrait'?' rotate(90deg)':' rotate(-90deg)'):'');}
- function bounded(action,ms=1500){let timer;return Promise.race([Promise.resolve().then(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('orientation timeout')),ms)})]).finally(()=>clearTimeout(timer));}
- async function select(target){if(busy){queued=target;return;}busy=true;desired=target;fit();
-  try{if(typeof screen.orientation?.lock!=='function')return;
-   if(!document.fullscreenElement&&host.requestFullscreen){await bounded(()=>host.requestFullscreen());owned=true;}
-   await bounded(()=>screen.orientation.lock(target));
-  }catch(e){if(owned){owned=false;try{if(document.fullscreenElement)await bounded(()=>document.exitFullscreen());}catch{}}}
-  finally{busy=false;fit();if(queued){const next=queued;queued=null;void select(next);}}
- }
- window.withWorldOrientation=(child,target)=>{if(child!==frame.contentWindow||!['landscape','portrait'].includes(target))return false;void select(target);return true;};
- window.addEventListener('resize',fit,{passive:true});screen.orientation?.addEventListener?.('change',fit);
- document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)owned=false;fit();});
+ let desired=readMode(),pending=false,lastLayout='';
+ function fit(){const p=plan(desired),key=[p.width,p.height,p.angle].join('/');if(key===lastLayout)return;lastLayout=key;frame.style.width=p.width+'px';frame.style.height=p.height+'px';frame.style.transform='translate(-50%,-50%)'+(p.rotate?' rotate('+p.angle+'deg)':'');}
+ function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});}
+ window.withWorldOrientation=(child,target)=>{if(child!==frame.contentWindow||!valid(target))return false;desired=target;saveMode(target);fit();return true;};
+ window.addEventListener('resize',schedule,{passive:true});screen.orientation?.addEventListener?.('change',schedule);document.addEventListener('fullscreenchange',schedule);
  frame.addEventListener('load',()=>{try{const u=new URL(frame.contentWindow.location.href);if(u.origin!==location.origin||u.pathname!==location.pathname)return;u.searchParams.delete('arrival');u.searchParams.delete('fromHouse');history.replaceState(history.state,'',u.href);document.title=frame.contentDocument.title||'WITH · WORLD';}catch{}fit();});
- window.addEventListener('pagehide',e=>{if(!e.persisted)try{screen.orientation?.unlock?.();}catch{}});
  frame.src=location.href;fit();document.body.append(frame);return;
 }
-const buttons=[...document.querySelectorAll('[data-world-orientation]')],hint=document.getElementById('worldOrientationHint'),orientation=screen.orientation,root=document.documentElement;
-const actual=()=>innerWidth>innerHeight?'landscape':'portrait';
+const buttons=[...document.querySelectorAll('[data-world-orientation]')],hint=document.getElementById('worldOrientationHint');
 let delegated=false;try{delegated=window.parent!==window&&typeof window.parent.withWorldOrientation==='function';if(window.parent!==window&&window.parent.withWorldShell)document.getElementById('worldBack').target='_top';}catch{}
-let busy=false,ownedFullscreen=false,requested=null,queued=null;
-function sync(){const direction=actual();buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.worldOrientation===direction)));if(requested===direction){hint.hidden=true;requested=null;}}
-function bounded(action,ms=1200){let timer;return Promise.race([Promise.resolve().then(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('orientation timeout')),ms)})]).finally(()=>clearTimeout(timer));}
-async function release(){try{orientation?.unlock?.()}catch(e){}if(ownedFullscreen){ownedFullscreen=false;try{if(document.fullscreenElement&&document.exitFullscreen)await bounded(()=>document.exitFullscreen())}catch(e){}}}
-async function select(target){if(delegated){try{if(window.parent.withWorldOrientation(window,target)){hint.hidden=true;return;}}catch{}}if(busy){queued=target;return;}if(actual()===target){requested=null;hint.hidden=true;sync();return;}busy=true;requested=target;hint.hidden=true;
-try{if(typeof orientation?.lock!=='function')throw new Error('unsupported');if(!document.fullscreenElement&&root.requestFullscreen){await bounded(()=>root.requestFullscreen());ownedFullscreen=true;}await bounded(()=>orientation.lock(target));}
-catch(e){await release();}
-finally{busy=false;sync();if(actual()!==target){hint.textContent='자동 회전이 지원되지 않거나 지연되면 휴대폰을 '+(target==='landscape'?'가로':'세로')+'로 돌려 주세요.';hint.hidden=false;}if(queued){const next=queued;queued=null;void select(next);}}}
-buttons.forEach(b=>b.addEventListener('click',()=>{void select(b.dataset.worldOrientation);}));
-window.addEventListener('resize',sync,{passive:true});orientation?.addEventListener?.('change',sync);document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&ownedFullscreen&&!busy){ownedFullscreen=false;try{orientation?.unlock?.()}catch(e){}}sync();});window.addEventListener('pagehide',()=>{if(!delegated)try{orientation?.unlock?.()}catch(e){}});sync();
+function sync(){const direction=dimensions().actual;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.worldOrientation===direction)));}
+function select(target){
+ if(!valid(target))return;
+ if(delegated){try{if(window.parent.withWorldOrientation(window,target)){hint.hidden=true;return;}}catch{}}
+ // No independent orientation lock inside a child frame.
+ if(dimensions().actual===target){hint.hidden=true;sync();return;}
+ hint.textContent='휴대폰을 '+(target==='landscape'?'가로':'세로')+'로 돌려 주세요.';hint.hidden=false;
+}
+buttons.forEach(b=>b.addEventListener('click',()=>select(b.dataset.worldOrientation)));
+window.addEventListener('resize',()=>{sync();hint.hidden=true;},{passive:true});screen.orientation?.addEventListener?.('change',sync);sync();
 })();</script>
 <script type="module">
 (async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{

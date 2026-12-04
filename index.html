@@ -22,7 +22,7 @@ window.withGameAccess=kind=>kind==='stable'||(kind==='test'&&unlocked&&adminRout
  window.withRigAccess=child=>unlocked&&requested()==='admin-rig'&&!!adminRigFrame&&adminRigFrame.contentWindow===child;
  function syncAdminRig(visible){if(visible&&!adminRigFrame){const f=document.createElement('iframe');f.title='우사기 V3 관절 테스트';f.style.cssText='display:block;width:100%;height:100vh;height:100dvh;border:0';f.src='world/rig-test.html?v=3';adminRigFrame=f;$('adminRigSlot').append(f);}else if(!visible&&adminRigFrame){adminRigFrame.remove();adminRigFrame=null;}}
  window.withWorldAccess=child=>unlocked&&requested()==='admin-world'&&!!adminWorldFrame&&adminWorldFrame.contentWindow===child;
- function syncAdminWorld(visible){if(visible&&!adminWorldFrame){const frame=document.createElement('iframe');frame.title='월드 관리자 테스트';frame.allowFullscreen=true;frame.style.cssText='display:block;width:100%;height:100vh;height:100dvh;border:0';frame.src='world/?admin=1&ui=2&scarfTest=overlap9straight';;adminWorldFrame=frame;$('adminWorldSlot').append(frame);fitVisible();}else if(!visible&&adminWorldFrame){adminWorldFrame.remove();adminWorldFrame=null;}}
+ function syncAdminWorld(visible){if(visible&&!adminWorldFrame){const frame=document.createElement('iframe');frame.title='월드 관리자 테스트';frame.allowFullscreen=true;frame.style.cssText='display:block;width:100%;height:100vh;height:100dvh;border:0';frame.src='world/?admin=1&ui=2&scarfTest=overlap9straight&rotateFix=2';;adminWorldFrame=frame;$('adminWorldSlot').append(frame);fitVisible();}else if(!visible&&adminWorldFrame){adminWorldFrame.remove();adminWorldFrame=null;}}
 function resetFrame(kind){const item=frames[kind];if(!item||!item.loaded)return;try{item.frame.contentDocument.getElementById('reset')?.click();}catch(e){}}
 function fitFrame(kind){const item=frames[kind];if(!item||!item.loaded||views[kind==='stable'?'abc':'admin-abc'].hidden)return;try{const d=item.frame.contentDocument,m=d.getElementById('abcGameMain');if(!m)return;const wrap=$('withScreen');const virtual=wrap.classList.contains('virtual-rotation');const height=virtual?wrap.clientHeight:window.innerHeight;const width=virtual?wrap.clientWidth:window.innerWidth;const px=height+'px';if(d.documentElement.style.getPropertyValue('--with-game-viewport-height')!==px)d.documentElement.style.setProperty('--with-game-viewport-height',px);d.documentElement.dataset.withLandscape=String(width>height);const h=Math.max(1,Math.ceil(m.getBoundingClientRect().height));if(item.frame.style.height!==h+'px')item.frame.style.height=h+'px';}catch(e){}}
 function dropFrame(kind){const item=frames[kind];if(!item)return;frames[kind]=null;item.observer?.disconnect();item.frame.remove();}
@@ -35,63 +35,29 @@ document.querySelectorAll('[data-admin-lock]').forEach(b=>b.addEventListener('cl
 (()=>{'use strict';
 const frame=document.getElementById('withScreen'),root=document.documentElement,buttons=[...document.querySelectorAll('[data-rotate]')];
 const touch=matchMedia('(any-pointer:coarse),(pointer:coarse)');
-let virtualTarget=null,ownedFullscreen=false,locked=false,busy=false,queued=null;
-const actual=()=>innerWidth>innerHeight?'landscape':'portrait';
-const shown=()=>virtualTarget||actual();
+const modeKey='WITH.screen.direction.v2';
+const valid=t=>t==='portrait'||t==='landscape';
+function readMode(){try{const t=sessionStorage.getItem(modeKey);return valid(t)?t:null;}catch{return null;}}
+function saveMode(t){try{sessionStorage.setItem(modeKey,t);}catch{}}
+const dimensions=()=>{const w=Math.max(1,Math.round(innerWidth)),h=Math.max(1,Math.round(innerHeight));return {w,h,actual:w>h?'landscape':'portrait'};};
+function plan(target){const {w,h,actual}=dimensions(),rotate=valid(target)&&target!==actual;return {rotate,width:rotate?h:w,height:rotate?w:h,angle:rotate?(actual==='portrait'?90:-90):0,shown:target||actual};}
+
+let desired=touch.matches?readMode():null,pending=false,lastLayout='';
 function sync(){
-  const rotate=!!virtualTarget&&virtualTarget!==actual();
-  if(rotate){frame.style.setProperty('--rot-width',innerHeight+'px');frame.style.setProperty('--rot-height',innerWidth+'px');frame.style.setProperty('--rot-angle',actual()==='portrait'?'90deg':'-90deg');}
-  root.classList.toggle('with-virtual-rotation',rotate);
-  frame.classList.toggle('virtual-rotation',rotate);
-  buttons.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rotate===shown()));});
+ const p=plan(touch.matches?desired:null),key=[p.rotate,p.width,p.height,p.angle,p.shown].join('/');
+ if(key===lastLayout)return;lastLayout=key;
+ if(p.rotate){frame.style.setProperty('--rot-width',p.width+'px');frame.style.setProperty('--rot-height',p.height+'px');frame.style.setProperty('--rot-angle',p.angle+'deg');}
+ root.classList.toggle('with-virtual-rotation',p.rotate);frame.classList.toggle('virtual-rotation',p.rotate);
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rotate===p.shown)));
 }
-// Native browser promises can remain pending; retain a usable CSS fallback.
-function bounded(action,ms=900){
-  let timer;
-  return Promise.race([Promise.resolve().then(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('rotation timeout')),ms);})]).finally(()=>clearTimeout(timer));
-}
-async function release(){
-  try{screen.orientation?.unlock?.();}catch(e){}locked=false;
-  if(ownedFullscreen){ownedFullscreen=false;try{if(document.fullscreenElement&&document.exitFullscreen)await bounded(()=>document.exitFullscreen());}catch(e){}}
-}
-async function selectOrientation(target){
-  if(!touch.matches||!['portrait','landscape'].includes(target))return;
-  if(busy){queued=target;return;}
-  if(target===shown())return;
-  busy=true;
-  const wasVirtual=!!virtualTarget&&!locked;
-  virtualTarget=target;sync();
-  try{
-    if(wasVirtual){if(target===actual())virtualTarget=null;return;}
-    if(target==='portrait'){
-      if(locked&&typeof screen.orientation?.lock==='function'){
-        try{await bounded(()=>screen.orientation.lock('portrait'));}catch(e){}
-      }
-      await release();
-      if(target===actual())virtualTarget=null;
-      return;
-    }
-    if(typeof screen.orientation?.lock==='function'){
-      try{
-        if(!document.fullscreenElement&&root.requestFullscreen){
-          const request=root.requestFullscreen();
-          await bounded(()=>request);
-          ownedFullscreen=true;
-        }
-        await bounded(()=>screen.orientation.lock(target));
-        locked=true;
-        if(target===actual())virtualTarget=null;
-      }catch(e){await release();}
-    }
-  }finally{busy=false;sync();buttons.forEach(b=>b.blur());if(queued){const next=queued;queued=null;void selectOrientation(next);}}
-}
-window.withWorldOrientation=(child,target)=>{if(!window.withWorldAccess?.(child)||!['landscape','portrait'].includes(target))return false;void selectOrientation(target);return true;};
-buttons.forEach(b=>b.addEventListener('click',()=>{void selectOrientation(b.dataset.rotate);}));
-window.addEventListener('resize',sync,{passive:true});
-screen.orientation?.addEventListener?.('change',sync);
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!busy&&ownedFullscreen){ownedFullscreen=false;try{screen.orientation?.unlock?.();}catch(e){}locked=false;virtualTarget=null;}sync();});
-touch.addEventListener?.('change',()=>{if(!touch.matches){queued=null;virtualTarget=null;release().finally(sync);}sync();});
-sync();
+function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;sync();});}
+function selectOrientation(target){if(!touch.matches||!valid(target))return false;desired=target;saveMode(target);sync();return true;}
+// CSS-only: no competing native fullscreen or screen orientation locks.
+window.withWorldOrientation=(child,target)=>!!window.withWorldAccess?.(child)&&selectOrientation(target);
+buttons.forEach(b=>b.addEventListener('click',()=>{selectOrientation(b.dataset.rotate);b.blur();}));
+window.addEventListener('resize',schedule,{passive:true});screen.orientation?.addEventListener?.('change',schedule);
+document.addEventListener('fullscreenchange',schedule);
+touch.addEventListener?.('change',()=>{desired=touch.matches?readMode():null;schedule();});sync();
 })();
 </script><script>(()=>{'use strict';
 const $=id=>document.getElementById(id);

@@ -168,14 +168,26 @@ const appearancePalettes=[
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
 // 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
-let appearanceMode=adminWorld?4:0,vividAppearance=appearanceMode!==0;
+let appearanceMode=adminWorld?5:0,vividAppearance=appearanceMode!==0;
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
-const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24}};
+const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45}};
 function appearanceLift(ambient,key){
  return Math.max(.15,Math.min(.39,.16+(2.1-ambient)*.17+(2.4-key)*.065));
 }
-function updateAppearanceLight(){if(adminWorld&&vividAppearance)appearanceUniforms.usagiAmbientLift.value=appearanceLift(hemisphere.intensity,sun.intensity);}
+// Continuous compensation follows the actual interpolated lighting, not a discrete time switch.
+function mochiLift(ambient,key){return Math.max(.12,Math.min(.28,.145+.105*(2.1-ambient)+.035*(2.4-key)));}
+function mochiWarmth(key,red,blue){return Math.max(.25,Math.min(.72,.38+.36*(red-blue)+.18*(2.4-key)/2.4));}
+function updateAppearanceLight(){
+ if(!adminWorld||!vividAppearance)return;
+ appearanceUniforms.usagiAmbientLift.value=appearanceLift(hemisphere.intensity,sun.intensity);
+ if(appearanceMode>=5){
+  const ambient=hemisphere.intensity,key=sun.intensity;
+  // Scalar uniforms only; no temporary objects or shader rebuild per frame.
+  appearanceUniforms.usagiMochiLift.value=mochiLift(ambient,key);
+  appearanceUniforms.usagiMochiWarmth.value=mochiWarmth(key,sun.color.r,sun.color.b);
+ }
+}
 const player=new T.Group();player.name='Usagi';player.position.set(spawn.x,0,spawn.z);player.rotation.y=spawn.heading;scene.add(player);
 const rig=new T.Group();rig.name='Character';player.add(rig);
 const plush=new T.MeshStandardMaterial({name:'Usagi satin fur',color:appearancePalette().hex,roughness:appearancePalette().rough,metalness:0});
@@ -419,17 +431,47 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  float usagiEdge = 1.0 - abs(normal.z);
  float usagiFill = usagiAmbientLift + 0.16 * usagiSoftKey + 0.065 * usagiEdge * usagiEdge;
  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.96, 0.88) * usagiFill * usagiVivid;
+ // Stage 4: bounded single-pass approximation of soft subsurface transport.
+ // Protect painted chocolate eyes, brows, mouth and cheek stripes with a luminance mask.
+ if (usagiMochi > 0.5) {
+  float usagiSkin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  float usagiFacing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  float usagiRim = 1.0 - usagiFacing;
+  usagiRim *= usagiRim;
+  vec3 usagiLightDir = normalize(vec3(0.32, 0.60, 1.0));
+  #if NUM_DIR_LIGHTS > 0
+   usagiLightDir = directionalLights[0].direction;
+  #endif
+  float usagiNdotL = clamp(dot(normal, usagiLightDir), -1.0, 1.0);
+  float usagiWrap = clamp((usagiNdotL + 0.55) / 1.55, 0.0, 1.0);
+  float usagiSoftShadow = usagiWrap * (1.0 - max(usagiNdotL, 0.0));
+  vec3 usagiWarm = mix(vec3(1.0, 0.98, 0.94), vec3(1.0, 0.79, 0.59), usagiMochiWarmth);
+  // Replace part of the broad flat fill; add soft terminator and view-dependent rim instead.
+  vec3 usagiOldFill = diffuseColor.rgb * (vec3(0.10 + 0.14 * usagiSoftKey) + vec3(1.0, 0.96, 0.88) * usagiFill * usagiVivid);
+  reflectedLight.indirectDiffuse -= usagiOldFill * (0.52 * usagiSkin);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * usagiWarm * usagiSkin *
+   (usagiMochiLift + 0.22 * usagiSoftShadow + 0.14 * usagiRim * (0.36 + 0.64 * usagiWrap));
+  // Keep directional contrast while softening its peak, without flattening texture colors.
+  reflectedLight.directDiffuse *= 1.0 - 0.075 * usagiSkin * max(usagiNdotL, 0.0);
+ }
  `;
  for(const material of new Set(materials)){
   const previous=material.onBeforeCompile;
   material.onBeforeCompile=function(shader,renderer){
    if(typeof previous==='function')previous.call(this,shader,renderer);
    if(shader.fragmentShader.includes(marker)){
-    if(adminWorld){Object.assign(shader.uniforms,appearanceUniforms);shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced);}
+    if(adminWorld){
+     Object.assign(shader.uniforms,appearanceUniforms);
+     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\n'+shader.fragmentShader;
+     shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced);
+     const roughMarker='#include <roughnessmap_fragment>';
+     // Satin softness only on pale skin; preserve the painted eye roughness map and dark ink.
+     shader.fragmentShader=shader.fragmentShader.replace(roughMarker,roughMarker+'\nif (usagiMochi > 0.5) { float usagiSatin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); roughnessFactor = mix(roughnessFactor, max(0.16, roughnessFactor * 0.88), usagiSatin); }\n');
+    }
     else shader.fragmentShader=shader.fragmentShader.replace(marker,fill);
    }
   };
-  material.customProgramCacheKey=()=>adminWorld?'with-usagi-vivid-compare-v1':'with-usagi-neutral-fill-v1';
+  material.customProgramCacheKey=()=>adminWorld?'with-usagi-mochi-stage4-v1':'with-usagi-neutral-fill-v1';
   material.needsUpdate=true;
  }
 }
@@ -540,7 +582,7 @@ function setCastExpression(i,force=false){
  fur.roughness=i===0?1:appearancePalette().rough;fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
- if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4].includes(mode)||mode===appearanceMode)return false;
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5].includes(mode)||mode===appearanceMode)return false;
  const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
  let assets=appearanceCache.get(assetKey);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
@@ -556,14 +598,14 @@ function setCharacterAppearance(mode){
  earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);
- appearanceUniforms.usagiVivid.value=vivid?1:0;updateAppearanceLight();appearanceRevision++;return true;
+ appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;updateAppearanceLight();appearanceRevision++;return true;
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%5);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%6);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -1715,17 +1757,17 @@ function makeScarf(){
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     const d=(1.85/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=1.56;
     previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
-    const shadows=renderer.shadowMap.enabled,scissorTest=renderer.getScissorTest(),worldLift=appearanceUniforms.usagiAmbientLift.value;
+    const shadows=renderer.shadowMap.enabled,scissorTest=renderer.getScissorTest(),worldLift=appearanceUniforms.usagiAmbientLift.value,worldMochiLift=appearanceUniforms.usagiMochiLift.value,worldWarmth=appearanceUniforms.usagiMochiWarmth.value;
     renderer.getViewport(savedViewport);renderer.getScissor(savedScissor);
     try{
      renderer.shadowMap.enabled=false;
      renderer.setViewport(0,0,pw/dpr,ph/dpr);renderer.setScissor(0,0,pw/dpr,ph/dpr);renderer.setScissorTest(true);
-     if(adminWorld)appearanceUniforms.usagiAmbientLift.value=.15;
+     if(adminWorld){appearanceUniforms.usagiAmbientLift.value=.15;appearanceUniforms.usagiMochiLift.value=mochiLift(2.1,2.4);appearanceUniforms.usagiMochiWarmth.value=.45;}
      renderer.render(previewScene,previewCamera);
      // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
      previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);
     }finally{
-     renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;appearanceUniforms.usagiAmbientLift.value=worldLift;
+     renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;appearanceUniforms.usagiAmbientLift.value=worldLift;appearanceUniforms.usagiMochiLift.value=worldMochiLift;appearanceUniforms.usagiMochiWarmth.value=worldWarmth;
     }
     previewDirty=false;
    }catch(error){stopPreview();previewStatus.textContent='미리보기 표시 실패 · 월드와 장착 기능은 사용 가능';console.warn('Avatar preview failed',error);}

@@ -387,9 +387,20 @@ for(const side of [-1,1]){
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet);
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
+// A single analytic capsule-like curve replaces the local bulge on the lower ear.
+function smoothEarRadii(q){
+ const t=2*q-1,cap=Math.sqrt(Math.max(0,1-t*t*t*t)),taper=sculptEase(q/.68);
+ return [.19*cap*(.76+.24*taper),.132*cap*(.80+.20*taper)];
+}
 function roundedEarPoint(x,y,z){
- const q=y/1.10,w=sculptBand(q,.12,.29,.43,.55);
- return [x*(1+.07*w),y,z*(1+.06*w)];
+ const q=Math.max(0,Math.min(1,y/1.10));
+ if(q<=0||q>=1)return [0,y,0];
+ const width=earWidth(q),sn=Math.max(-1,Math.min(1,x/width));
+ const cs=(z<0?-1:1)*Math.sqrt(Math.max(0,1-sn*sn));
+ const [rx,rz]=smoothEarRadii(q);
+ // Shallow, smooth recessed pink surface, preserving the original vertex colors and UV topology.
+ const mask=sculptEase((cs-.40)/.30)*sculptEase((q-.09)/.11)*(1-sculptEase((q-.88)/.09));
+ return [sn*rx,y,cs*rz-.009*mask];
 }
 function roundedPawPoint(x,y,z,arm){
  const t=-y/(arm?.50:.43),w=sculptBand(t,.62,.79,.88,.98);

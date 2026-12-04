@@ -15,7 +15,7 @@ export function winterLayout(){
  // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
  lamps.push(...rinkLanterns());
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees:trees.filter(t=>!southwestTree(t)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
+ return {trees:trees.filter(t=>!southwestTree(t)&&!(t.x>=8&&t.z<=-5)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
@@ -256,6 +256,9 @@ export function buildChristmas(T){
  flat(new T.PlaneGeometry(5.6,49),path,0,0,.012);
  flat(new T.PlaneGeometry(49,6.2),border,0,0,.0065);
  flat(new T.PlaneGeometry(49,5.6),path,0,0,.013);
+ // Pedestrian spur from the east plaza road to the relocated northeast cottage's south-facing door.
+ flat(new T.PlaneGeometry(3.1,8.2),border,14,-7.1,.007);
+ flat(new T.PlaneGeometry(2.7,8.2),path,14,-7.1,.014);
  flat(new T.CircleGeometry(9.05,112),border,0,0,.019);
  flat(new T.CircleGeometry(8.72,112),plaza,0,0,.024);
  flat(new T.RingGeometry(8.40,8.56,112),std(0xc8c1b7),0,0,.030);

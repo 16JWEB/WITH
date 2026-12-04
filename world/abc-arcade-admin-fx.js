@@ -46,7 +46,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  dialog.innerHTML='<div class="arc-head"><div><h2 id="arcadeDialogTitle">♫ ABC Song 타자연습</h2><span class="arc-status" hidden role="status" aria-live="polite"></span></div><div class="arc-wallet" hidden><img alt=""><span class="arc-wallet-label">인벤토리</span><strong aria-label="보유 위드코인">—</strong></div><button type="button" data-return>닫기</button></div><section data-picker><p class="arc-copy">난이도를 선택하세요.</p><div class="arc-modes"></div><p class="arc-foot">13글자 이상 정답 및 정확도 50% 이상 완료 시 지급. 정확도 80% +5 / 90% +10 / 100% +20 위드코인 (최고 구간만 적용).</p></section><div class="arc-frame" hidden><div class="arc-error" role="status">게임 불러오는 중…</div></div>';
  document.body.append(dialog);
  const picker=dialog.querySelector('[data-picker]'),host=dialog.querySelector('.arc-frame'),error=dialog.querySelector('.arc-error'),status=dialog.querySelector('.arc-status'),title=dialog.querySelector('h2'),back=dialog.querySelector('[data-return]'),grid=dialog.querySelector('.arc-modes');
- let frame=null,mode=null,ready=false,closing=false,settling=false,shownRun=null;
+ let frame=null,mode=null,ready=false,closing=false,gameActive=false,settling=false,shownRun=null;
  const badge=dialog.querySelector('.arc-wallet'),badgeCoin=badge.querySelector('img'),badgeAmount=badge.querySelector('strong');badgeCoin.src=COIN_ICON;
  const fxLayer=document.createElement('div');fxLayer.className='arc-fx';fxLayer.setAttribute('aria-hidden','true');dialog.append(fxLayer);
  const effects=createCoinEffects({root:fxLayer}),counter=createBalanceCounter(badgeAmount);
@@ -70,30 +70,35 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  window.withArcadeFinished=async(child,id,score)=>{
   if(!allowed(child))return {ok:false,code:'denied'};
   const f=frame;settling=true;status.textContent='게임 완료 · 보상 확인 중…';
-  const promise=rewards.finish(id,score);back.disabled=rewards.pending;
+  const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
-  if(frame===f&&allowed(child)){settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);back.disabled=rewards.pending;}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';}
+  if(frame===f&&allowed(child)){settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';}
   return result;
  };
  window.withArcadeBegin=child=>allowed(child)&&ready?rewards.begin(mode.id):null;
  window.withArcadeStarted=child=>{if(!allowed(child)||!rewards.reset())return false;stopEffects();shownRun=null;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';return true;};
- window.withArcadeReturn=child=>{if(!allowed(child)||rewards.pending)return false;close();return true;};
+ function locked(){return !!frame&&(gameActive||rewards.pending);}
+ function syncBack(){back.disabled=locked();}
+ window.withArcadeState=(child,active)=>{if(!allowed(child))return false;gameActive=active===true;syncBack();return true;};
+ window.withArcadeReturn=child=>{if(!allowed(child)||locked())return false;close();return true;};
+ window.withArcadeHardwareBack=child=>allowed(child)&&hardwareBack();
+ function hardwareBack(){if(!dialog.open)return false;if(locked())return true;if(frame){cleanup();grid.querySelector('button')?.focus({preventScroll:true});}else close();return true;}
  function launch(id){
   const chosen=ARCADE_MODES.find(m=>m.id===id);if(!chosen||!dialog.open||frame||!canAccess())return false;
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');badge.hidden=false;syncBalance(wallet?.snapshot??latest,false);
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=7';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=8';host.append(f);return true;
  }
  function cleanup(){
   stopEffects();shownRun=null;badge.hidden=true;
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}
-  rewards.reset();back.disabled=false;mode=null;ready=false;dialog.classList.remove('playing');picker.hidden=false;host.hidden=true;status.hidden=true;title.textContent='♫ ABC Song 타자연습';back.textContent='닫기';
+  rewards.reset();gameActive=false;back.disabled=false;mode=null;ready=false;dialog.classList.remove('playing');picker.hidden=false;host.hidden=true;status.hidden=true;title.textContent='♫ ABC Song 타자연습';back.textContent='닫기';
  }
- function close(){if(closing||(rewards.pending&&canAccess()))return;closing=true;const was=dialog.open;cleanup();if(was)dialog.close();closing=false;if(was)onClose();}
+ function close(){if(closing||(locked()&&canAccess()))return;closing=true;const was=dialog.open;cleanup();if(was)dialog.close();closing=false;if(was)onClose();}
  function open(){if(dialog.open||!canAccess())return false;cleanup();onOpen();dialog.showModal();grid.querySelector('button')?.focus({preventScroll:true});return true;}
- back.addEventListener('click',close);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ back.addEventListener('click',close);dialog.addEventListener('cancel',e=>{e.preventDefault();hardwareBack();});
  dialog.addEventListener('close',()=>{if(!dialog.open&&frame){cleanup();onClose();}});
- dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
- return {open,close,get isOpen(){return dialog.open;},get isPlaying(){return !!frame&&dialog.open;}};
+ dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();hardwareBack();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
+ return {open,close,hardwareBack,get isOpen(){return dialog.open;},get isPlaying(){return !!frame&&dialog.open;}};
 }

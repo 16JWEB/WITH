@@ -116,14 +116,14 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import('./christmas.js?v=13');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import('./christmas.js?v=14');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,38,103);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
 const {buildMeadow}=await import('./meadow.js?v=3');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
-const {buildExpansion}=await import('./expansion.js?v=5');expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
+const {buildExpansion}=await import('./expansion.js?v=6');expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=5');

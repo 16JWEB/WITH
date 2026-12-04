@@ -949,7 +949,7 @@ function followCamera(dt,instant=false){
 }
 
 let updateAdminAvatar=null,renderAdminPreview=null;
-function frame(now){if(renderAdminPreview?.()){last=now;requestAnimationFrame(frame);return;}if(doorTransition){requestAnimationFrame(frame);return;}resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);dashTrail.update(dt);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
+function frame(now){if(doorTransition){requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);dashTrail.update(dt);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
 let u=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),v=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),dx=0,dz=0,speed=RUN_SPEED;
 if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingBench||pendingDoor)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z;
@@ -1083,7 +1083,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    #avatarInventory{width:min(860px,calc(100vw - 24px));margin:auto;max-height:calc(100dvh - 20px)}
    #avatarInventory .avatar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px;align-items:start}
    #avatarInventory .avatar-preview{position:relative;height:clamp(200px,46dvh,400px);overflow:hidden;border:1px solid #48617a;border-radius:12px;background:radial-gradient(ellipse,#38516b,#17263b);touch-action:none;outline-offset:2px}
-   #avatarInventory .avatar-preview canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+   #avatarInventory .avatar-preview canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#avatarInventory .avatar-preview canvas[hidden]{display:none}
    #avatarInventory .avatar-preview canvas:active{cursor:grabbing}
    #avatarInventory .preview-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}
    #avatarInventory .preview-tools button{font-size:12px;white-space:nowrap;padding:5px 2px}
@@ -1134,7 +1134,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    #avatarInventory .preset-row{padding:3px;gap:3px}
    #avatarInventory .preset-row button{min-height:28px;font-size:10px;padding:3px 4px}
    #avatarInventory .avatar-info{min-height:20px;font-size:11px;margin:5px 0}
-   #stage canvas.avatar-world-snapshot{pointer-events:none;cursor:default}
+   #avatarInventory{z-index:1000}#avatarInventory .avatar-preview canvas{pointer-events:none}
    @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:min(calc(100vw - 16px),max(260px,60vw));max-height:65dvh}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:5px}#avatarInventory .avatar-preview{height:clamp(95px,20dvh,160px)}}
    @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:min(516px,max(300px,60vw),calc(100vw - 16px));max-height:70dvh}#avatarInventory .avatar-preview{height:clamp(90px,31dvh,150px)}}
    @media(any-pointer:coarse){#avatarInventory .avatar-head button,#avatarInventory .avatar-actions button,#avatarInventory .preview-tools button,#avatarInventory .preset-row button{min-height:36px}#avatarInventory button.avatar-cell{min-height:40px}}
@@ -1176,10 +1176,12 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.slot==='head'?'산타 모자':'목도리';b.append(icon,label);b.onclick=()=>{if(!avatarAccess())return;const next=equipped[item.slot]!==item.id;if(next)equipped[item.slot]=item.id;else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
 
-  // Use the existing WebGL context for one scene at a time. World simulation is suspended while previewing.
+  // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
   const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status');
   let previewScene=null,previewRig=null,previewCamera=null,previewEar=null,previewActive=false,previewDirty=true;
-  let previewYaw=0,previewPitch=.06,previewZoom=1,previewW=0,previewH=0,savedDpr=1,savedShadows=true,savedCanvasLabel='',savedTabIndex=0;
+  let previewYaw=0,previewPitch=.06,previewZoom=1,previewW=0,previewH=0;
+  let previewCanvas=null,previewCtx=null;
+  const savedViewport=new T.Vector4(),savedScissor=new T.Vector4();
   const previewItems=new Map(),pointers=new Map();
   const wrapYaw=v=>Math.atan2(Math.sin(v),Math.cos(v));
   const clampZoom=v=>Math.max(.72,Math.min(2.3,v));
@@ -1216,52 +1218,56 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    ring.rotation.x=-Math.PI/2;ring.position.y=-.025;view.add(ring);
    previewCamera=new T.PerspectiveCamera(36,1,.1,30);previewRig=model;previewEar=ear;previewScene=view;
   }
-  let worldSnapshot=null;
-  function captureWorld(){
-   // One extra world draw, only when opening. Keep a small still background while the shared renderer moves.
-   renderer.render(scene,camera);
-   const shot=document.createElement('canvas'),ratio=Math.min(1,960/Math.max(1,canvas.width,canvas.height));
-   shot.width=Math.max(1,Math.round(canvas.width*ratio));shot.height=Math.max(1,Math.round(canvas.height*ratio));
-   const ctx=shot.getContext('2d');if(!ctx)return;
-   ctx.drawImage(canvas,0,0,shot.width,shot.height);shot.className='avatar-world-snapshot';shot.setAttribute('aria-hidden','true');stage.prepend(shot);worldSnapshot=shot;
-  }
-  function releaseWorldSnapshot(){if(worldSnapshot){worldSnapshot.remove();worldSnapshot.width=worldSnapshot.height=1;worldSnapshot=null;}}
   function startPreview(){
    if(previewActive)return;
    initPreview();syncPreview();resetPreview();
-   try{captureWorld();}catch(error){releaseWorldSnapshot();console.warn('Inventory background unavailable',error);}
-   savedDpr=renderer.getPixelRatio();savedShadows=renderer.shadowMap.enabled;savedCanvasLabel=canvas.getAttribute('aria-label');savedTabIndex=canvas.tabIndex;
-   previewActive=true;previewW=previewH=0;
-   renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(savedDpr,compact?1.15:1.5));
-   canvas.tabIndex=-1;canvas.setAttribute('aria-label','우사기 3D 미리보기');previewHost.append(canvas);
-   previewStatus.textContent='드래그 · 휠 / 두 손가락 확대·축소';
+   if(!previewCanvas){
+    const output=document.createElement('canvas');output.setAttribute('aria-label','우사기 3D 미리보기');
+    const ctx=output.getContext('2d',{alpha:false});if(!ctx)throw Error('2D preview surface unavailable');
+    previewCanvas=output;previewCtx=ctx;previewHost.append(output);
+   }
+   previewCanvas.hidden=false;previewActive=true;previewW=previewH=0;
+   previewStatus.textContent='창 안: 캐릭터 회전 · 창 밖: 월드 카메라 조작';
   }
   function stopPreview(){
-   if(!previewActive){releaseWorldSnapshot();return;}
-   previewActive=false;releaseWorldSnapshot();
-   for(const id of pointers.keys())if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
-   pointers.clear();stage.prepend(canvas);canvas.tabIndex=savedTabIndex;canvas.setAttribute('aria-label',savedCanvasLabel||'우사기 3D 월드');
-   renderer.shadowMap.enabled=savedShadows;renderer.setPixelRatio(savedDpr);
-   renderWidth=renderHeight=0;requestResize();last=performance.now();
+   previewActive=false;
+   for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
+   pointers.clear();
+   if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
+   previewW=previewH=0;previewDirty=true;
   }
   function previewFrame(){
-   if(!previewActive)return false;
-   if(!dialog.open||!avatarAccess()){stopPreview();return false;}
+   if(!previewActive)return;
+   if(!dialog.open||!avatarAccess()){stopPreview();if(dialog.open)dialog.close();return;}
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
-   if(w<1||h<1)return true;
+   if(w<1||h<1||canvas.width<1||canvas.height<1)return;
+   if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
+   if(!previewDirty)return;
    try{
-    if(w!==previewW||h!==previewH){previewW=w;previewH=h;renderer.setSize(w,h,false);previewCamera.aspect=w/h;previewCamera.updateProjectionMatrix();previewDirty=true;}
-    if(previewDirty){
-     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
-     const d=(1.85/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=1.56;
-     previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
-     renderer.render(previewScene,previewCamera);previewDirty=false;
+    const dpr=renderer.getPixelRatio(),limit=Math.min(dpr,compact?1.15:1.5);
+    const scale=Math.min(limit,canvas.width/w,canvas.height/h);
+    const pw=Math.max(1,Math.floor(w*scale)),ph=Math.max(1,Math.floor(h*scale));
+    if(previewCanvas.width!==pw||previewCanvas.height!==ph){previewCanvas.width=pw;previewCanvas.height=ph;}
+    previewCamera.aspect=pw/ph;previewCamera.updateProjectionMatrix();
+    const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
+    const d=(1.85/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=1.56;
+    previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
+    const shadows=renderer.shadowMap.enabled,scissorTest=renderer.getScissorTest();
+    renderer.getViewport(savedViewport);renderer.getScissor(savedScissor);
+    try{
+     renderer.shadowMap.enabled=false;
+     renderer.setViewport(0,0,pw/dpr,ph/dpr);renderer.setScissor(0,0,pw/dpr,ph/dpr);renderer.setScissorTest(true);
+     renderer.render(previewScene,previewCamera);
+     // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
+     previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);
+    }finally{
+     renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;
     }
-   }catch(error){stopPreview();previewStatus.textContent='미리보기 표시 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview failed',error);return false;}
-   return true;
+    previewDirty=false;
+   }catch(error){stopPreview();previewStatus.textContent='미리보기 표시 실패 · 월드와 장착 기능은 사용 가능';console.warn('Avatar preview failed',error);}
   }
   function span(){const a=[...pointers.values()];return a.length===2?Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)):0;}
-  // Capture on the wrapper before the world canvas handlers receive these gestures.
+  // The preview canvas is separate from the world input surface; only its wrapper handles preview gestures.
   previewHost.addEventListener('pointerdown',e=>{
    if(!previewActive)return;e.stopPropagation();e.preventDefault();if(e.button!==0||pointers.size>=2)return;
    previewHost.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previewHost.setPointerCapture(e.pointerId);
@@ -1315,11 +1321,11 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    if(!avatarAccess()||dialog.open)return;
    if(previewActive)stopPreview();
    if(!loading.hidden||!canUseDoor()){const label=toggle.querySelector('span');label.textContent='이동 중';setTimeout(()=>{label.textContent='인벤토리';},1300);return;}
-   clear();menu(false);refresh();refreshPresets();dialog.showModal();fitWindow();toggle.setAttribute('aria-expanded','true');
+   clear();menu(false);refresh();refreshPresets();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
-  toggle.onclick=open;
-  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='i'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();open();}});
+  toggle.onclick=()=>{if(dialog.open)dialog.close();else open();};
+  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='i'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open)dialog.close();});
   refresh();
   return updateCloth;
  }

@@ -63,6 +63,54 @@ html[data-with-landscape="true"] #gameView .kbrow:nth-child(4) .space{width:100%
 #gameView .stat{flex-direction:column;gap:1px}
 #gameView .controls button,#gameView .controls select{padding:4px 5px}
 }
+</style><style id="abc-desktop-layout">
+/* Desktop only: keep touch and narrow-window layouts unchanged. */
+@media (min-width:601px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+#gameView main{max-width:1200px;padding:0 18px 16px}
+#gameView header{gap:12px;flex-wrap:nowrap}
+#gameView header>div{display:flex;align-items:baseline;gap:12px;min-width:0}
+#gameView h1{font-size:24px}
+#gameView .sub{font-size:12px;margin:0;line-height:1.3}
+#sound{font-size:12px;padding:6px 10px;white-space:nowrap}
+#gameView .panel{padding:10px;margin-top:8px;border-radius:12px}
+#gameView .play-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center}
+#gameView .stats{grid-area:1/1;max-width:410px;gap:5px}
+#gameView .stat{display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 6px;min-width:0;white-space:nowrap}
+#gameView .stat small{font-size:12px}
+#gameView .stat b{font-size:17px;line-height:1.3}
+#gameView .controls{grid-area:1/2;gap:5px;justify-content:flex-end}
+#gameView .controls button,#gameView .controls select{font-size:13px;min-height:34px;padding:5px 10px;white-space:nowrap}
+#gameView .controls label{display:flex;align-items:center;gap:5px}
+#gameView .progress{grid-area:2/1/3/3;height:4px;margin:0}
+#gameView .sequence{grid-area:3/1/4/3;margin:0;gap:3px 12px;font-size:13px}
+#gameView .sequence span{padding:1px 4px}
+#gameView .stage{grid-area:4/1/5/3;height:clamp(145px,calc(var(--with-game-viewport-height,100vh) - 405px),480px)}
+#gameView .labels{grid-area:5/1/6/3;margin:0;font-size:12px}
+#gameView .hands{grid-area:6/1/7/3;margin:0}
+#gameView .prompt{grid-area:7/1/8/3;min-height:27px;padding:0 2px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;line-height:1.3}
+#gameView .prompt b{font-size:18px}
+#gameView .prompt span{font-size:12px}
+#gameView .keyboard-panel{display:flex;flex-direction:column;gap:8px}
+#gameView .keyboard-panel .kb{order:-1;width:100%;max-width:820px;margin:0 auto;gap:4px}
+#gameView .kbrow{gap:5px}
+#gameView .kb button{width:calc((100% - 45px)/10);min-height:34px;padding:4px 0;font-size:15px}
+#gameView .kb button.space{width:45%;min-height:28px}
+#gameView .settings{justify-content:center;gap:8px;padding-top:7px;border-top:1px solid var(--line)}
+#gameView .settings button,#gameView .settings select{font-size:12px;padding:5px 9px}
+#gameView .key-help,#gameView .fine{font-size:11px;margin:0;text-align:center}
+}
+@media (min-width:601px) and (max-width:860px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)){
+#gameView main{padding:0 10px 12px}
+#gameView .play-panel{grid-template-columns:minmax(0,1fr)}
+#gameView .stats{grid-area:1/1;max-width:none}
+#gameView .controls{grid-area:2/1;justify-content:center}
+#gameView .progress{grid-area:3/1}
+#gameView .sequence{grid-area:4/1}
+#gameView .stage{grid-area:5/1;height:clamp(130px,calc(var(--with-game-viewport-height,100vh) - 445px),440px)}
+#gameView .labels{grid-area:6/1}
+#gameView .hands{grid-area:7/1}
+#gameView .prompt{grid-area:8/1}
+}
 </style></head><body><div id="gameView"><main id="abcGameMain"><header><div><h1><span>WITH</span></h1><p class="sub">ABC SONG · 손가락 리듬 연습 · PROTOTYPE 02</p></div><button id="sound" aria-pressed="true">♪ 소리 켜짐</button></header><section class="panel play-panel"><div class="stats"><div class="stat"><small>진행도</small><b id="count">0 / 26</b></div><div class="stat"><small>정확도</small><b id="accuracy">—</b></div><div class="stat"><small>콤보</small><b id="combo">0</b></div></div><div class="progress"><i id="bar"></i></div><div class="sequence" id="sequence"></div><div class="stage" id="stage" aria-label="손가락별 9개 레인"><div class="line"></div></div><div class="labels" id="labels"></div><div class="hands"><span>← 왼손 →</span><span>양손 공용</span><span>← 오른손 →</span></div><div class="prompt" id="prompt" aria-live="polite"><b>ABC SONG</b><span>시작을 누르면 글자가 내려옵니다.</span></div><div class="controls"><button class="primary" id="start">▶ 시작</button><button id="pause" disabled>일시정지</button><button id="reset">처음부터</button><label>속도 <select id="speed"><option value="0.65">느리게</option><option value="1" selected>보통</option><option value="1.5">빠르게</option></select></label></div></section><section class="panel keyboard-panel"><div class="settings"><strong>운지법 설정</strong><div class="profiles" role="group" aria-label="운지법 모드"><button type="button" id="standardMode" aria-pressed="true">표준</button><button type="button" id="customMode" aria-pressed="false">맞춤</button></div><label>키 <select id="letter" aria-label="설정할 키"></select></label><label>손가락 <select id="finger" aria-label="담당 손가락"></select></label><button id="restore">표준으로 초기화</button></div><p class="key-help" id="keyHelp">키 선택: 드롭다운 또는 화면 자판을 클릭하세요.</p><div class="kb" id="keyboard" aria-label="화면 키보드"></div><p class="fine">PC: 물리 키보드로 입력하세요. 모바일: 화면 키보드로 체험할 수 있지만 실제 운지 연습은 외부 키보드를 권장합니다. SPACE는 양쪽 엄지 공용이며 이번 ABC송에는 나오지 않습니다. 실제 사용한 손가락은 감지하지 않습니다.</p></section></main></div><script>if(window.__withGameAllowed){
 (()=>{'use strict';const $=id=>document.getElementById(id);const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ';const names=['왼손 새끼','왼손 약지','왼손 중지','왼손 검지','양쪽 엄지','오른손 검지','오른손 중지','오른손 약지','오른손 새끼'];const short=['새끼','약지','중지','검지','엄지','검지','중지','약지','새끼'];const colors=['#f0a0b8','#f3bd83','#f2df8e','#83dcb0','#8eb9f3','#83dcb0','#f2df8e','#f3bd83','#f0a0b8'];const groups=['QAZ','WSX','EDC','RFVTGB',' ','YUHJNM','IK,','OL.','P;/'];const standard=Object.fromEntries(groups.flatMap((g,i)=>Array.from(g,k=>[k,i])));let custom={P:7,C:3};let profile='standard';try{const saved=JSON.parse(localStorage.getItem('running-on-abc-v1')||'null');if(saved){profile=saved.profile==='custom'?'custom':'standard';custom=Object.fromEntries(Object.entries(saved.custom||{}).filter(([k,v])=>alphabet.includes(k)&&k.length===1&&Number.isInteger(v)&&v>=0&&v<=8&&v!==4));}}catch(e){}const mapping=k=>profile==='custom'&&custom[k]!==undefined?custom[k]:standard[k];const save=()=>{try{localStorage.setItem('running-on-abc-v1',JSON.stringify({profile,custom}));}catch(e){}};const lanes=short.map((s,i)=>{const d=document.createElement('div');d.className='lane';d.style.setProperty('--c',colors[i]);d.innerHTML='<div class="target"></div>'; $('stage').append(d);const l=document.createElement('div');l.style.setProperty('--c',colors[i]);l.textContent=s;$('labels').append(l);return d;});
 const phrases=[{letters:'ABCD',notes:[['C4',1],['C4',1],['G4',1],['G4',1]]},{letters:'EFG',notes:[['A4',1],['A4',1],['G4',2]]},{letters:'HIJK',notes:[['F4',1],['F4',1],['E4',1],['E4',1]]},{letters:'LMN',notes:[['D4',1],['D4',1],['C4',2]]},{letters:'OPQR',notes:[['G4',1],['G4',1],['F4',1],['F4',1]]},{letters:'STU',notes:[['E4',1],['E4',1],['D4',2]]},{letters:'VWXYZ',notes:[['G4',1],['F4',1],['E4',1],['D4',1],['C4',2]]}];const tunes=phrases.flatMap(p=>p.notes);const phraseEnds=new Set();let phraseTotal=0;for(const p of phrases){phraseTotal+=p.letters.length;phraseEnds.add(phraseTotal-1);}const beatPx=65,fallSpeed=.14,phraseRest=.35;const freq={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440};let ctx=null,sound=true;function initAudio(){if(!sound)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().catch(()=>{});}catch(e){}}function tone(i){if(!sound||!ctx)return;const [n,b]=tunes[i];const t=ctx.currentTime,d=beatPx/fallSpeed/1000*b*.82/Number($('speed').value);try{const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=freq[n];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.19,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}

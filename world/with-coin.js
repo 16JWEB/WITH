@@ -62,8 +62,18 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
    else if(r.code==='corrupt')unavailable('corrupt');return r;
   }catch(e){unavailable('storage');return fail('storage');}
  }
+ // Read-only, administrator-only field receipt lookup. No schema migration.
+ async function readFieldReceipts(ids){
+  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
+  if(!Array.isArray(ids)||ids.length>64||ids.some(id=>!validOperation('earn',{source:'field',id,amount:1})))return fail('invalid');
+  try{const d=await getDB();const found=await transaction(d,'readonly',(tx,run,done)=>{
+    const list=[],store=tx.objectStore('receipts');let left=ids.length;if(!left){done(list);return;}
+    for(const id of ids){const q=store.get('field:'+id);q.onsuccess=run(()=>{if(q.result!==undefined){if(q.result?.id!=='field:'+id||q.result.source!=='field'||q.result.kind!=='earn')throw Error('corrupt');list.push(id);}if(!--left)done(list);});}
+   });if(disposed||!access())return fail('denied');return {ok:true,ids:found};
+  }catch{return fail('storage');}
+ }
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,dispose});
 }

@@ -695,9 +695,12 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&doorTransition){doorTrans
 let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=false,doorTransition=false;
 const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction');
  // No UI or input listener on public maps.
- const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeNoticeUntil=0;
+ const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
+ if(arcade&&hasAdminAccess()){
+  try{const {createArcadeUI}=await import('./abc-arcade-ui.js?v=1');if(hasAdminAccess())arcadeUI=createArcadeUI({canAccess:()=>hasAdminAccess()&&indoors,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+ }
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','ABC송 게임하기');stage.append(arcadeAction);
- arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();canvas.focus({preventScroll:true});});}
+ arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}
  function canUseArcade(){return !!arcade&&adminWorld&&hasAdminAccess()&&canUseDoor()&&!seat&&!document.querySelector('dialog[open]');}
  function nearArcade(){return canUseArcade()&&player.position.x>arcade.bounds.max[0]&&dist2(player.position,arcade.front)<=2.45**2;}
  function finishArcade(){if(!canUseArcade()||dist2(player.position,arcade.front)>.09**2)return false;cancelRoute();heading=arcade.front.heading;player.rotation.y=heading;yaw=heading+Math.PI;pitch=.22;distance=6.5;return true;}
@@ -705,10 +708,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!canUseArcade())return false;
   const already=dist2(player.position,arcade.front)<=.09**2;
   cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();
-  if(already){if(!finishArcade())return false;arcadeNoticeUntil=performance.now()+2300;return true;}
+  if(already){if(!finishArcade())return false;return arcadeUI?.open()??false;}
   const found=planRoute(player.position,arcade.front,obstacles);
   if(!found||!found.points.length||dist2(found.end,arcade.front)>.001**2)return false;
-  pendingArcade=true;target=new T.Vector3(arcade.front.x,0,arcade.front.z);route=found.points;marker.position.set(target.x,.043,target.z);arcadeNoticeUntil=0;return true;
+  pendingArcade=true;target=new T.Vector3(arcade.front.x,0,arcade.front.z);route=found.points;marker.position.set(target.x,.043,target.z);return true;
  }
  function tryArcadeTap(e){
   if(!canUseArcade())return false;
@@ -720,12 +723,12 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  function refreshArcadeAction(){
   if(!arcadeAction)return;
-  if(!canUseArcade()||(!pendingArcade&&!nearArcade())){arcadeAction.hidden=true;arcadeNoticeUntil=0;return;}
+  if(!canUseArcade()||(!pendingArcade&&!nearArcade())){arcadeAction.hidden=true;return;}
   arcadeLabelPoint.set(arcade.label.x,arcade.label.y,arcade.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
   // Keep the action reachable if the cabinet marquee leaves the viewport during an orbit.
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
-  const label=pendingArcade?'이동 취소':performance.now()<arcadeNoticeUntil?'게임 연결 준비 중 (3단계)':'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
+  const label=pendingArcade?'이동 취소':arcadeUI?'게임하기':'게임 연결 불가';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
 function canUseDoor(){return !doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
@@ -796,7 +799,7 @@ function requestBench(b){
  return false;
 }
 function finishRoute(){
- if(pendingArcade){if(finishArcade())return true;cancelRoute();return false;}
+ if(pendingArcade){if(finishArcade()){arcadeUI?.open();return true;}cancelRoute();return false;}
  if(pendingDoor&&dist2(player.position,pendingDoor.front)<=.045**2&&canUseDoor()){const d=pendingDoor;return changeHouse(d);}
  const b=pendingBench;
  if(b&&dist2(player.position,b.front)<=.045**2&&canSit(b)){return sitOn(b);}
@@ -1308,7 +1311,7 @@ function followCamera(dt,instant=false){
 }
 
 let updateAdminAvatar=null,renderAdminPreview=null;
-function frame(now){if(doorTransition){requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(adminWorld&&appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);if(adminWorld)updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
+function frame(now){if(arcadeUI?.isOpen){if(!hasAdminAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(adminWorld&&appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);if(adminWorld)updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
 let u=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),v=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),dx=0,dz=0,speed=RUN_SPEED;
 if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z;
@@ -2006,7 +2009,7 @@ function makeScarf(){
   dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'||(e.key.toLowerCase()==='i'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){e.preventDefault();dialog.close();}});
   dialog.addEventListener('keyup',e=>{if(adminWorld){const k=key(e);if(allowed.has(k))release(k);}e.stopPropagation();});
   function open(){
-   if(!avatarAccess()||dialog.open)return;
+   if(!avatarAccess()||dialog.open||arcadeUI?.isOpen)return;
    if(previewActive)stopPreview();
    if(!loading.hidden||!canUseDoor()){const label=toggle.querySelector('span');label.textContent='이동 중';setTimeout(()=>{label.textContent='인벤토리';},1300);return;}
    clear();menu(false);refresh();refreshPresets();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');

@@ -1406,7 +1406,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
   ];
   // Experimental item is only registered and loaded in authenticated administrator world.
-  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null;
+  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null;
   if(adminWorld&&hasAdminAccess()){
    // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
    // prevents a stale CDN or module load failure from hiding the experimental item.
@@ -2108,6 +2108,62 @@ function buildDesignScarf(T,bodySurface,compact,buildBalanced){
     return (T,bodySurface,compact)=>buildDesignScarf(T,bodySurface,compact,buildScarfBalancedKnit);
    })();
    items.push({id:'winter-scarf-stage-design-six',slot:'neck',name:'목도리 6단계 눈꽃 디자인',shortName:'눈꽃 6단계',icon:'🧣',description:'관리자 전용. 니트 50% 재질과 기존 메시를 유지하고 양쪽 끝단의 눈꽃과 흰색 두 줄을 이미지로 합성합니다.'});
+   buildScarfWoolSeven=(()=>{
+// Stage 7: static contact shade and matte wool, on the unchanged stage-6 geometry.
+function scarfWoolContact(positions,indices,section){
+ const n=positions.length/3,rows=n/section,radius=.068,cell=radius,grid=new Map(),normals=new Float32Array(positions.length),raw=new Float32Array(n),out=new Float32Array(n);
+ const key=(x,y,z)=>x+','+y+','+z;
+ for(let k=0;k<indices.length;k+=3){
+  const a=indices[k]*3,b=indices[k+1]*3,c=indices[k+2]*3;
+  const ux=positions[b]-positions[a],uy=positions[b+1]-positions[a+1],uz=positions[b+2]-positions[a+2],vx=positions[c]-positions[a],vy=positions[c+1]-positions[a+1],vz=positions[c+2]-positions[a+2];
+  const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+  for(const p of [a,b,c]){normals[p]+=x;normals[p+1]+=y;normals[p+2]+=z;}
+ }
+ for(let i=0;i<n;i++){const p=i*3,k=key(Math.floor(positions[p]/cell),Math.floor(positions[p+1]/cell),Math.floor(positions[p+2]/cell));let bucket=grid.get(k);if(!bucket){bucket=[];grid.set(k,bucket);}bucket.push(i);}
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const skip=Math.ceil((rows-1)*.032);
+ for(let i=0;i<n;i++){
+  const p=i*3,x=positions[p],y=positions[p+1],z=positions[p+2],cx=Math.floor(x/cell),cy=Math.floor(y/cell),cz=Math.floor(z/cell),r=Math.floor(i/section);
+  const nl=Math.hypot(normals[p],normals[p+1],normals[p+2])||1;
+  let oc=0;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){
+   const bucket=grid.get(key(cx+a,cy+b,cz+c));if(!bucket)continue;
+   for(const j of bucket){if(Math.abs(Math.floor(j/section)-r)<=skip)continue;
+    const q=j*3,dx=positions[q]-x,dy=positions[q+1]-y,dz=positions[q+2]-z,d2=dx*dx+dy*dy+dz*dz;
+    if(d2>=radius*radius||d2<1e-10)continue;
+    const d=Math.sqrt(d2),facing=(dx*normals[p]+dy*normals[p+1]+dz*normals[p+2])/(d*nl);
+    oc=Math.max(oc,(1-smooth(d/radius))*smooth((facing+.10)/.85));
+   }
+  }
+  raw[i]=oc;
+ }
+ // Smooth around and along the cloth, preserving the original vertex/index buffers.
+ for(let i=0;i<n;i++){
+  const row=Math.floor(i/section),j=i%section;let sum=0,w=0;
+  for(let a=-2;a<=2;a++)for(let b=-1;b<=1;b++){
+   const r=Math.max(0,Math.min(rows-1,row+a)),k=(j+b+section)%section,weight=(3-Math.abs(a))*(2-Math.abs(b));sum+=raw[r*section+k]*weight;w+=weight;
+  }
+  out[i]=1-.18*sum/w;
+ }
+ return out;
+}
+function buildWoolScarf(T,bodySurface,compact,buildDesign){
+ const group=buildDesign(T,bodySurface,compact),mesh=group.children[0],g=mesh.geometry,material=mesh.material;
+ g.setAttribute('scarfContact',new T.Float32BufferAttribute(scarfWoolContact(g.getAttribute('position').array,g.index.array,compact?24:32),1));
+ const designHook=material.onBeforeCompile;
+ material.roughness=1;material.metalness=0;
+ material.onBeforeCompile=function(shader,renderer){
+  designHook.call(this,shader,renderer);
+  shader.vertexShader='attribute float scarfContact;\nvarying float vScarfContact;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvScarfContact = scarfContact;');
+  shader.fragmentShader='varying float vScarfContact;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nfloat scarfAO = clamp(vScarfContact, 0.82, 1.0);\nreflectedLight.indirectDiffuse *= 1.08 * scarfAO;\nreflectedLight.directDiffuse *= mix(1.0, scarfAO, 0.42);\nreflectedLight.directSpecular *= 0.48;\nreflectedLight.indirectSpecular *= 0.60;');
+ };
+ material.customProgramCacheKey=()=> 'with-scarf-wool-seven-v1';material.needsUpdate=true;
+ mesh.name='Stage 7 — matte wool and contact shade';group.name='Avatar · wool lighting test';return group;
+}
+
+    return (T,bodySurface,compact)=>buildWoolScarf(T,bodySurface,compact,buildScarfDesignSix);
+   })();
+   items.push({id:'winter-scarf-stage-wool-seven',slot:'neck',name:'목도리 7단계 양모 재질',shortName:'양모 7단계',icon:'🧣',description:'관리자 전용. 눈꽃 6단계의 메시와 이미지를 그대로 유지하고 무광 양모 재질과 부드러운 접촉 음영을 추가합니다.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -2299,7 +2355,7 @@ function makeScarf(){
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,appearanceMode>=7);obj.visible=on;}
    }
   }
@@ -2381,7 +2437,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계 / 교차 2단계 / 끝단 3단계 / 통합 4단계 / 볼륨 통합 / 이중감기 / 시안형 / 폭신 시안형 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 비교 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 형태 1단계 / 교차 2단계 / 끝단 3단계 / 통합 4단계 / 볼륨 통합 / 이중감기 / 시안형 / 폭신 시안형 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 비교 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
@@ -2449,7 +2505,7 @@ function makeScarf(){
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
   const scarfCompareButtons=new Map();
   if(adminWorld&&hasAdminAccess()){
-   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계';
+   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계';
    const compare=document.createElement('div');compare.className='scarf-compare';compare.setAttribute('aria-label','관리자 목도리 모델 비교');
    for(const item of items.filter(x=>x.slot==='neck')){
     const button=document.createElement('button');button.type='button';button.textContent=item.shortName||'기존 목도리';button.title=item.description;

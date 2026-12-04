@@ -1450,7 +1450,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
   ];
   // Experimental item is only registered and loaded in authenticated administrator world.
-  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null,buildScarfMotionEight=null,scarfMotionEight=null;
+  let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null,buildScarfMotionEight=null,buildScarfOverlapNine=null,scarfMotionEight=null;
   if(adminWorld&&hasAdminAccess()){
    // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
    // prevents a stale CDN or module load failure from hiding the experimental item.
@@ -1840,7 +1840,7 @@ function buildReferenceScarf(T,bodySurface,compact){
    items.push({id:'winter-scarf-stage-reference',slot:'neck',name:'참고 시안형 이중감기 목도리',shortName:'시안형',icon:'🧣',description:'관리자 전용. 두 바퀴 감긴 넓은 천, 좌하에서 우상으로 올라가는 교차와 나란한 끝단을 비교합니다.'});
    buildScarfPuffy=(()=>{
 // Admin-only single cloth double-wrap test.
-function scarfPuffyData(bodySurface,compact=false){
+function scarfPuffyData(bodySurface,compact=false,overlap=false){
  const tau=Math.PI*2,metric=.65,rows=compact?320:448,section=compact?24:32,path=[],arc=[0],positions=[],indices=[],clothPath=[],clothAcross=[];
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);},mix=(a,b,t)=>a+(b-a)*t,sp=(x,p)=>Math.sign(x)*Math.pow(Math.abs(x),p);
  const angleAt=(y,x)=>Math.asin(Math.max(-.98,Math.min(.98,x/bodySurface(y,Math.PI/2)[0])));
@@ -1851,12 +1851,19 @@ function scarfPuffyData(bodySurface,compact=false){
  bez(path.at(-1),[.25,.612],[.42,.695],[.72,.696],48);
  bez([.72,.696],[2.25,.694],[4.72,.694],[tau-.24,.694],160);
  const layerStart=path.length-1;
- bez([tau-.24,.694],[tau+.06,.675],[tau+.40,.605],[tau+.78,.604],48);
- bez([tau+.78,.604],[tau+2.20,.603],[tau+4.52,.597],[2*tau-.90,.574],144);
+ if(overlap){
+  bez([tau-.24,.694],[tau+.06,.691],[tau+.40,.676],[tau+.78,.675],48);
+  bez([tau+.78,.675],[tau+2.20,.675],[tau+4.52,.675],[2*tau-.90,.670],144);
+ }else{
+  bez([tau-.24,.694],[tau+.06,.675],[tau+.40,.605],[tau+.78,.604],48);
+  bez([tau+.78,.604],[tau+2.20,.603],[tau+4.52,.597],[2*tau-.90,.574],144);
+ }
  const crossStart=path.length-1;
- bez([2*tau-.90,.574],[2*tau-.46,.568],[2*tau+.04,.659],[2*tau+.48,.690],72);
+ if(overlap)bez([2*tau-.90,.670],[2*tau-.46,.666],[2*tau+.04,.682],[2*tau+.48,.683],72);
+ else bez([2*tau-.90,.574],[2*tau-.46,.568],[2*tau+.04,.659],[2*tau+.48,.690],72);
  const entry=angleAt(.535,.369)+2*tau;
- bez([2*tau+.48,.690],[2*tau+.60,.698],[entry-.018,.588],[entry,.535],48);
+ if(overlap)bez([2*tau+.48,.683],[2*tau+.60,.686],[entry-.018,.588],[entry,.535],48);
+ else bez([2*tau+.48,.690],[2*tau+.60,.698],[entry-.018,.588],[entry,.535],48);
  const lastStart=path.length-1;
  for(let i=1;i<=48;i++){const u=i/48,y=.535-.255*u;path.push([angleAt(y,.369+.008*smooth(u))+2*tau,y]);}
  for(let i=1;i<path.length;i++)arc.push(arc[i-1]+Math.hypot((path[i][0]-path[i-1][0])*metric,path[i][1]-path[i-1][1]));
@@ -1870,11 +1877,11 @@ function scarfPuffyData(bodySurface,compact=false){
   const end=Math.min(s,length-s),first=s<length/2,tail=1-smooth((end-(first?firstTail:lastTail)+.032)/.18);
   const layer=smooth((s-layerAt)/.26),cross=smooth((s-crossAt)/.26);
   // Two wraps are layered radially, not stacked vertically. Keep the inner one close.
-  const half=mix(mix(.073,.083,layer)+.020*cross*(1-tail),first?.115:.108,tail)*(.84+.16*smooth(end/.026));
-  const thick=mix(mix(.021,.026,layer),.022,tail)*(.82+.18*smooth(end/.023));
+  const half=mix(mix(.073,overlap?.077:.083,layer)+(overlap?.004:.020)*cross*(1-tail),first?.115:.108,tail)*(.84+.16*smooth(end/.026));
+  const thick=mix(mix(.021,.026,layer),overlap?.035:.022,tail)*(.82+.18*smooth(end/.023));
   // Same path, width and length; fuller cross section without moving the inner contact face.
-  const puff=mix(mix(.009,.013,layer)+.005*cross,.011,tail)*(.70+.30*smooth(end/.025));
-  const offset=(.043*layer+.018*cross)*(1-tail);
+  const puff=mix(mix(.009,.013,layer)+.005*cross,overlap?.015:.011,tail)*(.70+.30*smooth(end/.025));
+  const offset=((overlap?.065:.043)*layer+(overlap?.008:.018)*cross)*(1-tail);
   for(let j=0;j<section;j++){
    const t=j/section*tau,w=half*sp(Math.sin(t),.66),q=sp(Math.cos(t),.66);
    const yy=y+w*tx/len*(1-tail),aa=angle-w*ty/len/Math.max(.30,lm);
@@ -1886,7 +1893,8 @@ function scarfPuffyData(bodySurface,compact=false){
    const wrap=[p[0]*rad/br,yy,p[2]*rad/br];
    const center=bodySurface(y,angle),xx=center[0]-(first?1:-1)*w;
    const zBody=bodySurface(y,angleAt(y,xx))[2],contour=zBody-center[2];
-   const zMid=Math.max(zBody+.003+thick,center[2]+.007+thick+contour*.78);
+   const standOff=overlap?.022+.014*smooth((.53-y)/.285):0;
+   const zMid=Math.max(zBody+.003+thick,center[2]+.007+thick+contour*.78)+standOff;
    const hem=[xx,y,zMid+thick*q+puff*(1+q)];
    const out=wrap.map((v,k)=>mix(v,hem[k],tail));
    const rr=Math.hypot(out[0],out[2]),theta=Math.atan2(out[0]/bodySurface(out[1],Math.PI/2)[0],out[2]/bodySurface(out[1],0)[2]),surface=bodySurface(out[1],theta),clear=Math.hypot(surface[0],surface[2])+.0025;
@@ -1900,8 +1908,8 @@ function scarfPuffyData(bodySurface,compact=false){
  if(vol<0)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
  return {positions,indices,clothPath,clothAcross,rows,section,turns:Math.abs(path.at(-1)[0]-path[0][0])/tau};
 }
-function buildPuffyScarf(T,bodySurface,compact){
- const d=scarfPuffyData(bodySurface,compact),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setAttribute('clothPath',new T.Float32BufferAttribute(d.clothPath,1));g.setAttribute('clothAcross',new T.Float32BufferAttribute(d.clothAcross,1));g.setIndex(d.indices);g.computeVertexNormals();g.computeBoundingSphere();
+function buildPuffyScarf(T,bodySurface,compact,overlap=false){
+ const d=scarfPuffyData(bodySurface,compact,overlap),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setAttribute('clothPath',new T.Float32BufferAttribute(d.clothPath,1));g.setAttribute('clothAcross',new T.Float32BufferAttribute(d.clothAcross,1));g.setIndex(d.indices);g.computeVertexNormals();g.computeBoundingSphere();
  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0xa9343b,roughness:.96,metalness:0}));mesh.name='Puffy reference — one connected cloth';mesh.castShadow=false;mesh.receiveShadow=false;
  const group=new T.Group();group.name='Avatar · puffy reference scarf test';group.add(mesh);return group;
 }
@@ -2092,7 +2100,7 @@ function buildBalancedKnitScarf(T,bodySurface,compact,buildPuffy){
  mesh.name='Stage 5C — balanced knit image';group.name='Avatar · balanced knit texture test';return group;
 }
 
-    return (T,bodySurface,compact)=>buildBalancedKnitScarf(T,bodySurface,compact,buildScarfPuffy);
+    return (T,bodySurface,compact,overlap=false)=>buildBalancedKnitScarf(T,bodySurface,compact,(t,s,k)=>buildScarfPuffy(t,s,k,overlap));
    })();
    items.push({id:'winter-scarf-stage-balanced-knit',slot:'neck',name:'목도리 5단계 균형 니트',shortName:'니트 50%',icon:'🧣',description:'관리자 전용. 기존 니트의 조직 대비를 약 절반으로 낮춘 이미지 텍스처. 추가 잔털 메시 없이 폭신 시안형의 형상을 유지합니다.'});
    buildScarfDesignSix=(()=>{
@@ -2149,7 +2157,7 @@ function buildDesignScarf(T,bodySurface,compact,buildBalanced){
  mesh.name='Stage 6 — snowflake knit image';group.name='Avatar · snowflake design test';return group;
 }
 
-    return (T,bodySurface,compact)=>buildDesignScarf(T,bodySurface,compact,buildScarfBalancedKnit);
+    return (T,bodySurface,compact,overlap=false)=>buildDesignScarf(T,bodySurface,compact,(t,s,k)=>buildScarfBalancedKnit(t,s,k,overlap));
    })();
    items.push({id:'winter-scarf-stage-design-six',slot:'neck',name:'목도리 6단계 눈꽃 디자인',shortName:'눈꽃 6단계',icon:'🧣',description:'관리자 전용. 니트 50% 재질과 기존 메시를 유지하고 양쪽 끝단의 눈꽃과 흰색 두 줄을 이미지로 합성합니다.'});
    buildScarfWoolSeven=(()=>{
@@ -2205,7 +2213,7 @@ function buildWoolScarf(T,bodySurface,compact,buildDesign){
  mesh.name='Stage 7 — matte wool and contact shade';group.name='Avatar · wool lighting test';return group;
 }
 
-    return (T,bodySurface,compact)=>buildWoolScarf(T,bodySurface,compact,buildScarfDesignSix);
+    return (T,bodySurface,compact,overlap=false)=>buildWoolScarf(T,bodySurface,compact,(t,s,k)=>buildScarfDesignSix(t,s,k,overlap));
    })();
    items.push({id:'winter-scarf-stage-wool-seven',slot:'neck',name:'목도리 7단계 양모 재질',shortName:'양모 7단계',icon:'🧣',description:'관리자 전용. 눈꽃 6단계의 메시와 이미지를 그대로 유지하고 무광 양모 재질과 부드러운 접촉 음영을 추가합니다.'});
    scarfMotionEight=(()=>{
@@ -2306,10 +2314,12 @@ function buildMotionScarf(T,bodySurface,compact,buildWool){
  mesh.userData.scarfMotionEight=true;mesh.name='Stage 8 — independent hem motion';group.name='Avatar · motion scarf test';return group;
 }
 
-    return {build:(T,bodySurface,compact)=>buildMotionScarf(T,bodySurface,compact,buildScarfWoolSeven),installScarfMotionTargets,makeScarfMotionState,stepScarfMotion,scarfArmLimit,scarfMotionSamples};
+    return {build:(T,bodySurface,compact,overlap=false)=>buildMotionScarf(T,bodySurface,compact,(t,s,k)=>buildScarfWoolSeven(t,s,k,overlap)),installScarfMotionTargets,makeScarfMotionState,stepScarfMotion,scarfArmLimit,scarfMotionSamples};
    })();
    buildScarfMotionEight=scarfMotionEight.build;
+   buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and rounded hems';return g;};
    items.push({id:'winter-scarf-stage-motion-eight',slot:'neck',name:'목도리 8단계 움직임',shortName:'움직임 8단계',icon:'🧣',description:'관리자 전용. 양모 7단계의 형상과 디자인을 유지하고 끝단만 이동과 점프에 따라 부드럽게 흔들립니다.'});
+   items.push({id:'winter-scarf-stage-overlap-nine',slot:'neck',name:'목도리 9단계 밀착 겹침형',shortName:'겹침 9단계',icon:'🧣',description:'관리자 전용. 안쪽 감김부 상단 약 10% 노출 목표, 바깥 감김부 상향, 두 끝단의 두께와 배 앞 여유 공간 보강. 기존 눈꽃 양모 및 움직임 유지.'});
   }
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
@@ -2443,7 +2453,7 @@ function makeScarf(){
   const motionArmTemp=new T.Vector3(),motionArmInverse=new T.Matrix4();
   function updateMotionEight(dt,speed){
    if(!motionEightState)return;
-   const group=cache.get('winter-scarf-stage-motion-eight'),mesh=group?.children[0],weights=mesh?.morphTargetInfluences;
+   const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
    if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
    const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!hasAdminAccess();
    const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,speed,jumpCount>0,vy,!!(groundDash||dashing||axel),calm);
@@ -2529,7 +2539,7 @@ function makeScarf(){
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight,'winter-scarf-stage-overlap-nine':buildScarfOverlapNine})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
    }
   }
@@ -2679,7 +2689,7 @@ function makeScarf(){
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
   const scarfCompareButtons=new Map();
   if(adminWorld&&hasAdminAccess()){
-   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 / 움직임 8단계';
+   const heading=document.createElement('h3');heading.className='scarf-compare-title';heading.textContent='목도리 모델 비교 · 1~4단계 / 볼륨 / 이중감기 / 시안형 / 폭신 / 니트 5단계 / 포실 니트 / 니트 50% / 눈꽃 6단계 / 양모 7단계 / 움직임 8단계 / 겹침 9단계';
    const compare=document.createElement('div');compare.className='scarf-compare';compare.setAttribute('aria-label','관리자 목도리 모델 비교');
    for(const item of items.filter(x=>x.slot==='neck')){
     const button=document.createElement('button');button.type='button';button.textContent=item.shortName||'기존 목도리';button.title=item.description;

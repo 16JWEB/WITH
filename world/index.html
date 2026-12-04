@@ -906,7 +906,8 @@ function followCamera(dt,instant=false){
  camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);refreshHouseAction();
 }
 
-function frame(now){if(doorTransition){requestAnimationFrame(frame);return;}resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);dashTrail.update(dt);if(castClock.mode==='departed'){followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
+let updateAdminAvatar=null;
+function frame(now){if(doorTransition){requestAnimationFrame(frame);return;}resize();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);dashTrail.update(dt);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
 let u=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),v=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),dx=0,dz=0,speed=RUN_SPEED;
 if(!u&&!v){u=stickX;v=stickY}if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingBench||pendingDoor)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z;
@@ -914,14 +915,14 @@ let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.p
 if(groundDash&&!groundDash.prep){const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);advanceGroundDashContact(groundDash,dt,projected,speed,groundDashHeld());}
  advanceAir(dt);const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash,axel,landing:axelLanding,air:jumpCount>0,airDash:dashing});if(!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
-followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
+updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
 
  // Administrator-only cosmetic inventory. Attach to the existing rig, never to collision or export data.
  function createAdminAvatarInventory(){
   const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
-   {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 한쪽 귀에 맞춘 빨간 산타 모자.'},
-   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'몸통을 감싸는 빨간 목도리와 크림색 끝단.'}
+   {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
+   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'몸통 곡면을 감싸는 목도리와 움직이는 크림색 끝단.'}
   ];
   const storageKey='WITH.admin.world.avatar.v1';
   function normalize(value){
@@ -934,42 +935,91 @@ followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFr
   const cache=new Map(),materials={};
   function material(name,color){return materials[name]||(materials[name]=new T.MeshStandardMaterial({color,roughness:.88,metalness:0}));}
   const make=(geo,mat,parent,x=0,y=0,z=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
+
+  const compact=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
+  const clothParts={hat:null,scarf:[]};
+  // Closed, smooth rings without duplicate seam vertices. All geometry is built only on first equip.
+  function ringMesh(rows,segs,sample,colors){
+   const p=[],idx=[],rgb=[];
+   for(let i=0;i<rows;i++)for(let j=0;j<segs;j++){
+    const a=j/segs*Math.PI*2; p.push(...sample(i,a));
+    if(colors){const c=colors(i,a);rgb.push(c.r,c.g,c.b);}
+   }
+   for(let i=0;i<rows-1;i++)for(let j=0;j<segs;j++){
+    const a=i*segs+j,b=i*segs+(j+1)%segs,c=a+segs,d=b+segs;idx.push(a,b,c,b,d,c);
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);
+   if(colors)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   g.computeVertexNormals();g.computeBoundingSphere();return g;
+  }
   function makeHat(){
    const group=new T.Group();group.name='Avatar · Santa hat';
-   // One-ear hat: its cuff encircles the upper ear, leaving both eyes and the other ear free.
    const red=material('red',0xb82236),white=material('white',0xfff3dc);
-   const geo=new T.LatheGeometry([[0,0],[.235,0],[.23,.08],[.195,.20],[.145,.31],[.105,.40],[.067,.48],[.025,.55],[0,.57]].map(([x,y])=>new T.Vector2(x,y)),24);
-   const pos=geo.getAttribute('position');
-   for(let i=0;i<pos.count;i++){const y=pos.getY(i);pos.setX(i,pos.getX(i)+Math.max(0,y-.27)**2*1.8);}
-   pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
-   make(geo,red,group,0,.72,0);
-   const cuff=make(new T.TorusGeometry(.211,.043,10,28),white,group,0,.735,0);cuff.rotation.x=Math.PI/2;
-   make(new T.SphereGeometry(.092,16,12),white,group,.162,1.28,0);
-   ears[1].add(group);return group;
+   // Ear-local dimensions. Keep the entire original upper ear inside the fabric silhouette.
+   // Bend the cone only above the ear tip, not through the pink ear surface.
+   const shape=[
+    [.65,.215,.162,0],[.70,.235,.175,0],[.78,.239,.176,0],
+    [.88,.228,.165,0],[.98,.205,.146,0],[1.06,.168,.126,0],
+    [1.12,.133,.104,.026],[1.18,.104,.087,.085],[1.22,.076,.069,.16],
+    [1.24,.047,.047,.228],[1.225,.018,.018,.275]
+   ];
+   const segs=compact?20:28;
+   const geo=ringMesh(shape.length,segs,(i,a)=>{const [y,rx,rz,x]=shape[i];return [x+rx*Math.sin(a),y,rz*Math.cos(a)];});
+   make(geo,red,group);
+   // Rounded elliptical cuff; no circular band poking out from the flattened ear.
+   const brim=ringMesh(13,segs,(i,a)=>{const u=i/12*Math.PI*2;return [(.213+.035*Math.cos(u))*Math.sin(a),.70+.065*Math.sin(u),(.159+.035*Math.cos(u))*Math.cos(a)];});
+   // The tube uses a closed meridian with the first and last rings coincident.
+   make(brim,white,group);
+   const pivot=new T.Group();pivot.position.set(.267,1.225,0);group.add(pivot);
+   const pom=make(new T.SphereGeometry(.088,compact?12:18,compact?8:12),white,pivot,.047,-.047,.006);pom.scale.set(1,1.03,.98);
+   clothParts.hat=pivot;ears[1].add(group);return group;
   }
   function makeScarf(){
    const group=new T.Group();group.name='Avatar · Christmas scarf';
    const red=material('red',0xb82236),white=material('white',0xfff3dc);
-   // Follow the actual sculpted body surface instead of approximating its neck as a cylinder.
-   const p=[],indices=[],segs=32,rows=8;
-   for(let i=0;i<=rows;i++){const q=i/rows,y=.74+.16*q,offset=.038+.028*Math.sin(Math.PI*q);
-    for(let j=0;j<=segs;j++){const a=j/segs*Math.PI*2,[x,h,z]=bodySurface(y,a);p.push(x+Math.sin(a)*offset,h,z+Math.cos(a)*offset);}
-   }
-   for(let i=0;i<rows;i++)for(let j=0;j<segs;j++){const a=i*(segs+1)+j,b=a+1,c=a+segs+1;indices.push(a,b,c,b,c+1,c);}
-   const band=new T.BufferGeometry();band.setAttribute('position',new T.Float32BufferAttribute(p,3));band.setIndex(indices);band.computeVertexNormals();band.computeBoundingSphere();
+   const segs=compact?24:36;
+   // Wrap the actual character contour with a soft closed cross-section. Keep clear of face and arms.
+   const cross=[[.755,.012],[.742,.035],[.754,.065],[.778,.082],[.815,.087],[.85,.078],[.875,.060],[.883,.033],[.87,.012],[.755,.012]];
+   const band=ringMesh(cross.length,segs,(i,a)=>{const [y,offset]=cross[i],[x,h,z]=bodySurface(y,a);return [x+Math.sin(a)*offset,h,z+Math.cos(a)*offset];});
+   // Cross-section winds from bottom inner edge to outer edge then top and back inside.
    make(band,red,group);
-   // Soft rounded hems close the visible top and bottom silhouette.
-   for(const y of [.745,.895]){const pts=[];for(let i=0;i<32;i++){const a=i/32*Math.PI*2,[x,h,z]=bodySurface(y,a);pts.push(new T.Vector3(x+.035*Math.sin(a),h,z+.035*Math.cos(a)));}
-    const curve=new T.CatmullRomCurve3(pts,true);make(new T.TubeGeometry(curve,32,.022,6,true),red,group);}
-   function tail(x,y,z,length,angle){
+   const knot=make(new T.SphereGeometry(1,compact?12:18,10),red,group,.14,.803,.77);knot.scale.set(.153,.092,.088);
+   const redColor=new T.Color(0xb82236),creamColor=new T.Color(0xfff3dc),edgeColor=new T.Color(0x9a2031);
+   const ribbonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,metalness:0});
+   function tail(x,y,z,length,angle,width){
     const g=new T.Group();g.position.set(x,y,z);g.rotation.z=angle;group.add(g);
-    const part=make(new T.CapsuleGeometry(.092,length-.184,5,10),red,g);part.scale.z=.30;
-    make(new T.BoxGeometry(.174,.046,.044),white,g,0,-length/2+.077,.018);
-    return g;
+    // Rounded, thick cloth strip; end caps collapse to near-zero radii, cream trim is vertex color.
+    const profile=[[0,.12],[.035,.88],[.12,1],[.45,.97],[.73,.94],[.78,.94],[.79,.94],[.90,.92],[.91,.92],[.96,.76],[1,.015]];
+    // Descending y reverses the ordinary ring winding, so reverse the angle here.
+    const geo=ringMesh(profile.length,compact?10:14,(i,a)=>{const [q,w]=profile[i];return [-Math.sin(a)*width*w,-q*length,Math.cos(a)*.025*w-.022*q];},(i,a)=>i===6||i===7?creamColor:(Math.abs(Math.sin(a))>.92?edgeColor:redColor));
+    make(geo,ribbonMat,g);clothParts.scarf.push({g,angle});return g;
    }
-   tail(.22,.615,.746,.42,-.14);tail(.035,.664,.765,.32,.18);
-   const knot=make(new T.SphereGeometry(1,16,10),red,group,.145,.765,.745);knot.scale.set(.16,.095,.085);
+   tail(.205,.79,.853,.42,.25,.083);
+   tail(.045,.78,.842,.32,-.20,.073);
    rig.add(group);return group;
+  }
+  // Cosmetic-only secondary motion. Bounded local rotations, no bones or collision state modified.
+  let clothPhase=0,clothDrive=0,clothLift=0,clothTurn=0;
+  function updateCloth(dt,speed){
+   const hat=cache.get('santa-hat'),scarf=cache.get('winter-scarf');
+   if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}
+   dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
+   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
+   const spin=!calm&&!!axel;
+   const run=calm?0:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED)));
+   const lift=calm?0:spin?.34:jumpCount>0?Math.max(-.035,Math.min(.32,.13+vy*.022)):groundDash||dashing?.26*run:.15*run;
+   const turn=spin?Math.sign(axel.spin||1):0;
+   const k=1-Math.exp(-dt*11);
+   clothDrive+=(run-clothDrive)*k;clothLift+=(lift-clothLift)*k;clothTurn+=(turn-clothTurn)*k;
+   clothPhase=(clothPhase+dt*(3+clothDrive*7))%(Math.PI*2);
+   const sway=Math.sin(clothPhase)*(.009+.045*clothDrive),bounce=Math.cos(clothPhase*2)*.032*clothDrive;
+   if(hat?.visible&&clothParts.hat){clothParts.hat.rotation.x=-clothLift*.38+bounce;clothParts.hat.rotation.z=sway+clothTurn*.15;}
+   if(scarf?.visible)for(let i=0;i<clothParts.scarf.length;i++){
+    const {g,angle}=clothParts.scarf[i],side=i===0?1:-1;
+    // Forward lift and narrow outward flare prevent swinging into the torso or across each other.
+    g.rotation.x=Math.min(.015, -clothLift-.035*clothDrive+bounce*.35);
+    g.rotation.z=angle+side*(Math.abs(sway)*.55+Math.abs(clothTurn)*.13)+clothTurn*.025;
+   }
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
@@ -1029,9 +1079,10 @@ followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFr
   toggle.onclick=open;
   window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='i'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();open();}});
   refresh();
+  return updateCloth;
  }
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
- if(adminWorld){try{createAdminAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
+ if(adminWorld){try{updateAdminAvatar=createAdminAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

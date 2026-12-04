@@ -81,11 +81,11 @@ function createEnhancedDashTrail(T,scene,{winter,compact}){
  const star=new T.BufferGeometry();
  star.setAttribute('position',new T.Float32BufferAttribute([0,0,0,0,1,0,.13,.13,0,.72,0,0,.13,-.13,0,0,-1,0,-.13,-.13,0,-.72,0,0,-.13,.13,0],3));
  star.setIndex([0,1,2,0,2,3,0,3,4,0,4,5,0,5,6,0,6,7,0,7,8,0,8,1]);star.computeVertexNormals();
- const caps=compact?[96,64,32,32]:[168,112,56,56];
- const colors=winter?[[0x9fe3ff,0x54c5ff,0xe0faff,0xffffff],[0xffffff,0xc7e6ff,0xeff8ff],[0x79d6ff,0xd8faff],[0xffffff,0x98eaff]]:[[0x9cdb42,0xd4ff78,0x5ebd32,0xb3ee59],[0xe4d2a2,0xcab389,0xf2e4c0],[0xb6ed5d,0xe9ff9b],[0xf6ffbf,0xcaff73]];
+ const caps=winter?(compact?[64,24,32,48]:[112,40,56,80]):(compact?[96,64,32,32]:[168,112,56,56]);
+ const colors=winter?[[0x9fe3ff,0x54c5ff,0xe0faff,0xffffff],[0xffffff,0xc7e6ff,0xeff8ff],[0x49bfff,0xa5eaff],[0xffffff,0x7fdcff,0xc8f5ff]]:[[0x9cdb42,0xd4ff78,0x5ebd32,0xb3ee59],[0xe4d2a2,0xcab389,0xf2e4c0],[0xb6ed5d,0xe9ff9b],[0xf6ffbf,0xcaff73]];
  const batches=[shard,grain,streak,star].map((geometry,kind)=>{
   const luminous=kind>=2;
-  const material=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,transparent:kind!==0,opacity:[1,winter?.62:.42,.70,.86][kind],depthWrite:kind===0,toneMapped:!luminous,...(luminous?{blending:T.AdditiveBlending}:{})});
+  const material=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,transparent:kind!==0,opacity:[1,winter?.28:.42,winter?.94:.70,winter?.98:.86][kind],depthWrite:kind===0,toneMapped:!luminous,...(luminous?{blending:T.AdditiveBlending}:{})});
   const mesh=new T.InstancedMesh(geometry,material,caps[kind]);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.name=(winter?'Winter':'Meadow')+' dash '+['shards','powder','ground slash','spark afterimage'][kind];scene.add(mesh);
   return {mesh,items:Array.from({length:caps[kind]},()=>({life:0})),cursor:0};
@@ -96,10 +96,10 @@ function createEnhancedDashTrail(T,scene,{winter,compact}){
   const side=range(-1,1),back=range(1.2,3.5)*strength;
   p.x=x-hx*.05+hz*range(-.10,.10);p.z=z-hz*.05-hx*range(-.10,.10);p.y=kind===2?.026:kind===3?range(.12,.38):.08;
   p.vx=kind===2?0:-hx*back*(kind===3?.35:1)+hz*side;p.vz=kind===2?0:-hz*back*(kind===3?.35:1)-hx*side;
-  p.vy=kind===0?range(1.05,2.2):kind===1?range(.5,1.25):kind===3?range(.15,.7):0;
+  p.vy=kind===0?range(1.05,2.2):kind===1?(winter?range(.3,.75):range(.5,1.25)):kind===3?range(.15,.7):0;
   p.gravity=kind<2?(winter?4.3:5.3):0;
-  p.maxLife=kind===0?range(.38,.68):kind===1?range(.32,.52):kind===2?range(.20,.36):range(.26,.48);p.life=p.maxLife;
-  p.size=kind===0?(winter?range(.055,.115):range(.16,.27)):kind===1?range(.06,.125):kind===2?range(.25,.43):range(.035,.075);
+  p.maxLife=kind===0?range(.38,.68):kind===1?(winter?range(.18,.30):range(.32,.52)):kind===2?(winter?range(.24,.42):range(.20,.36)):(winter?range(.32,.54):range(.26,.48));p.life=p.maxLife;
+  p.size=kind===0?(winter?range(.045,.085):range(.16,.27)):kind===1?(winter?range(.035,.075):range(.06,.125)):kind===2?(winter?range(.29,.48):range(.25,.43)):(winter?range(.05,.095):range(.035,.075));
   p.rx=range(0,6.28);p.ry=range(0,6.28);p.rz=range(0,6.28);p.spin=range(-8,8);p.heading=Math.atan2(hx,hz);
   p.color=colors[kind][Math.floor(rand()*colors[kind].length)];
  }
@@ -109,14 +109,14 @@ function createEnhancedDashTrail(T,scene,{winter,compact}){
   if(lastSupport!==support){carry=trailCarry=0;lastSupport=support;}
   feet[support].children[0].getWorldPosition(foot);
   const hx=dx/distance,hz=dz/distance,strength=Math.min(1.2,.65+speed*.065);
-  carry+=distance*(compact?13:19);trailCarry+=distance*(compact?3.4:5);
+  carry+=distance*(compact?13:19);trailCarry+=distance*(winter?(compact?4.4:6.2):(compact?3.4:5));
   const n=Math.min(compact?6:9,Math.floor(carry));carry=Math.min(1,carry-n);
   const trails=Math.min(3,Math.floor(trailCarry));trailCarry=Math.min(1,trailCarry-trails);
   for(let i=0;i<n;i++){
    const along=distance*(i+.5)/n,x=foot.x-hx*along,z=foot.z-hz*along;
-   spawn(0,x,z,hx,hz,strength);
-   if(rand()<(winter?.85:.62))spawn(1,x,z,hx,hz,strength);
-   if(rand()<.29)spawn(3,x,z,hx,hz,strength);
+   if(!winter||rand()<.65)spawn(0,x,z,hx,hz,strength);
+   if(rand()<(winter?.30:.62))spawn(1,x,z,hx,hz,strength);
+   if(rand()<(winter?.58:.29))spawn(3,x,z,hx,hz,strength);
   }
   for(let i=0;i<trails;i++){const along=distance*(i+.5)/trails;spawn(2,foot.x-hx*along,foot.z-hz*along,hx,hz,strength);}
  }

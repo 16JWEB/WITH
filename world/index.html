@@ -2211,20 +2211,46 @@ function scarfSegmentDistanceSq(x,y,z,a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=dx*dx+dy*dy+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/l)):0;
  return (x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2+(z-a[2]-dz*t)**2;
 }
-function scarfArmLimit(samples,weight,arms){
- const radius2=.165*.165;
- for(let attempt=0;attempt<5&&weight>0;attempt++){
-  let safe=true;
-  outer:for(let i=0;i<samples.length;i+=4){
-   const x=samples[i],y=samples[i+1],z=samples[i+2],next=z+samples[i+3]*weight;
-   for(const points of arms)for(let j=0;j<3;j++){
-    const a=points[j],b=points[j+1],before=scarfSegmentDistanceSq(x,y,z,a,b),after=scarfSegmentDistanceSq(x,y,next,a,b);
-    if(after<radius2&&after<before-1e-7){safe=false;break outer;}
-   }
-  }
-  if(safe)return weight;weight*=.5;
+// Exact closest distance between the forward hem sweep and a posed arm segment.
+function scarfSweptDistanceSq(x,y,z,end,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+ let best=Math.min(scarfSegmentDistanceSq(x,y,z,a,b),scarfSegmentDistanceSq(x,y,end,a,b));
+ const xy=dx*dx+dy*dy;
+ if(xy>1e-12){
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/xy));
+  const qz=a[2]+dz*t;
+  if(qz>=z&&qz<=end)best=Math.min(best,(x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2);
+ }else if(Math.max(a[2],b[2])>=z&&Math.min(a[2],b[2])<=end){
+  best=Math.min(best,(x-a[0])**2+(y-a[1])**2);
  }
- return 0;
+ return best;
+}
+function scarfArmLimit(samples,weight,arms){
+ const radius=.165,radius2=radius*radius;
+ weight=Math.max(0,Math.min(1,Number.isFinite(weight)?weight:0));
+ if(!weight||!samples.length)return 0;
+ // Build six segment bounds once per call; skip remote vertices before distance math.
+ const segs=[];
+ for(const points of arms)for(let j=0;j<3;j++){
+  const a=points[j],b=points[j+1];
+  segs.push({a,b,x0:Math.min(a[0],b[0])-radius,x1:Math.max(a[0],b[0])+radius,y0:Math.min(a[1],b[1])-radius,y1:Math.max(a[1],b[1])+radius,z0:Math.min(a[2],b[2])-radius,z1:Math.max(a[2],b[2])+radius});
+ }
+ for(let i=0;i<samples.length;i+=4){
+  const x=samples[i],y=samples[i+1],z=samples[i+2],d=samples[i+3];
+  for(const {a,b,x0,x1,y0,y1,z0,z1} of segs){
+   if(x<x0||x>x1||y<y0||y>y1||z>z1||z+d*weight<z0)continue;
+   const threshold=Math.min(radius2,scarfSegmentDistanceSq(x,y,z,a,b))-1e-7;
+   if(scarfSweptDistanceSq(x,y,z,z+d*weight,a,b)>=threshold)continue;
+   let lo=0,hi=weight;
+   for(let k=0;k<8;k++){
+    const mid=(lo+hi)*.5;
+    if(scarfSweptDistanceSq(x,y,z,z+d*mid,a,b)>=threshold)lo=mid;else hi=mid;
+   }
+   weight=lo;
+   if(weight<.004)return 0;
+  }
+ }
+ return weight;
 }
 function scarfMotionSamples(g){
  const p=g.getAttribute('position').array,result=[[],[]];
@@ -2388,8 +2414,10 @@ function makeScarf(){
      const p=motionArmPoints[i][j];p[0]=motionArmTemp.x;p[1]=motionArmTemp.y;p[2]=motionArmTemp.z;
     }
    }
-   weights[0]=scarfMotionEight.scarfArmLimit(samples[0],m.left,motionArmPoints);
-   weights[1]=scarfMotionEight.scarfArmLimit(samples[1],m.right,motionArmPoints);
+   // Reduce immediately for clearance; restore gradually to avoid a pop when the arm moves away.
+   const recover=4*Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
+   weights[0]=Math.min(scarfMotionEight.scarfArmLimit(samples[0],m.left,motionArmPoints),weights[0]+recover);
+   weights[1]=Math.min(scarfMotionEight.scarfArmLimit(samples[1],m.right,motionArmPoints),weights[1]+recover);
   }
   function updateCloth(dt,speed){
    updateMotionEight(dt,speed);

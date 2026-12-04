@@ -700,7 +700,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();canvas.focus({preventScroll:true});});}
  function canUseArcade(){return !!arcade&&adminWorld&&hasAdminAccess()&&canUseDoor()&&!seat&&!document.querySelector('dialog[open]');}
  function nearArcade(){return canUseArcade()&&player.position.x>arcade.bounds.max[0]&&dist2(player.position,arcade.front)<=2.45**2;}
- function finishArcade(){if(!canUseArcade()||dist2(player.position,arcade.front)>.09**2)return false;cancelRoute();heading=arcade.front.heading;player.rotation.y=heading;return true;}
+ function finishArcade(){if(!canUseArcade()||dist2(player.position,arcade.front)>.09**2)return false;cancelRoute();heading=arcade.front.heading;player.rotation.y=heading;yaw=heading+Math.PI;pitch=.22;distance=6.5;return true;}
  function requestArcade(){
   if(!canUseArcade())return false;
   const already=dist2(player.position,arcade.front)<=.09**2;
@@ -722,8 +722,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!arcadeAction)return;
   if(!canUseArcade()||(!pendingArcade&&!nearArcade())){arcadeAction.hidden=true;arcadeNoticeUntil=0;return;}
   arcadeLabelPoint.set(arcade.label.x,arcade.label.y,arcade.label.z).project(camera);
-  if(Math.abs(arcadeLabelPoint.x)>.96||Math.abs(arcadeLabelPoint.y)>.96||arcadeLabelPoint.z< -1||arcadeLabelPoint.z>1){arcadeAction.hidden=true;return;}
-  arcadeAction.style.left=((arcadeLabelPoint.x*.5+.5)*100)+'%';arcadeAction.style.top=((.5-arcadeLabelPoint.y*.5)*100)+'%';
+  const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
+  // Keep the action reachable if the cabinet marquee leaves the viewport during an orbit.
+  arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
   const label=pendingArcade?'이동 취소':performance.now()<arcadeNoticeUntil?'게임 연결 준비 중 (3단계)':'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
 function canUseDoor(){return !doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}

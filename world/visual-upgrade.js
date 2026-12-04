@@ -39,9 +39,7 @@ function winterDetails(T,scene,layout,existing){
    obstacles.push({x:p.x+dx,z:p.z+dz,r:1.12,h:p.h,cameraSpheres});
   }
  }
- const lamps={metal:[],glass:[],snow:[]};
- for(const z of [30,42,54,66]){const x=4.8;if(existing.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1))continue;lamps.metal.push([x,1.18,z,.14,2.36,.14],[x,.10,z,.48,.20,.48],[x,2.64,z,.43,.13,.43]);lamps.glass.push([x,2.41,z,.28,.38,.28]);lamps.snow.push([x,2.74,z,.45,.08,.45]);pool(x,z,5.5,5.5);obstacles.push({x,z,r:.30,h:2.8,cameraSpheres:[{x,y:1.4,z,r:.24},{x,y:2.45,z,r:.36}]});}
- batch(root,lamps);
+ // Road lanterns are now built exclusively by christmas.js.
  const snow=scene.getObjectByName('Snow terrain');if(snow?.material?.map){snow.material.bumpMap=snow.material.map;snow.material.bumpScale=.032;snow.material.needsUpdate=true;}
  return {root,obstacles,update(){}};
 }

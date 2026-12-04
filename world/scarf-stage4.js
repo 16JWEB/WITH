@@ -24,14 +24,14 @@ export function scarfStage4Data(bodySurface,compact=false){
   const rx=bodySurface(y,Math.PI/2)[0],rz=bodySurface(y,0)[2],localMetric=Math.hypot(rx*Math.cos(angle),rz*Math.sin(angle));
   const tx=(next[0]-prev[0])*localMetric,ty=next[1]-prev[1],len=Math.hypot(tx,ty)||1;
   const end=Math.min(s,length-s),tail=1-smooth((end-.27)/.21);
-  const cap=.84+.16*smooth(end/.023),half=(.070+.034*tail)*cap,thick=.017*(.48+.52*smooth(end/.018));
-  const overlap=.039*smooth((s-crossAt)/.27)*(1-.92*tail);
+  const cap=.86+.14*smooth(end/.023),half=(.081+.030*tail)*cap,thick=(.027-.004*tail)*(.70+.30*smooth(end/.018));
+  const overlap=.061*smooth((s-crossAt)/.24)*(1-.92*tail);
   for(let j=0;j<section;j++){
    const t=j/section*tau,w=half*sp(Math.sin(t),.52),q=sp(Math.cos(t),.58);
    const yy=y+w*tx/len,aa=angle-w*ty/len/Math.max(.30,localMetric);
    const p=bodySurface(yy,aa),br=Math.hypot(p[0],p[2]);
    // Constrain only hidden inner face; the visible wrap has its own smooth elliptical contour.
-   const wrapRadius=Math.hypot(.694*Math.sin(aa),.637*Math.cos(aa));
+   const wrapRadius=Math.hypot(.702*Math.sin(aa),.644*Math.cos(aa));
    const inner=br+.004+overlap;
    const outer=Math.max(inner+2*thick,wrapRadius+.012+overlap);
    const fittedOuter=outer*(1-tail)+(inner+2*thick)*tail;

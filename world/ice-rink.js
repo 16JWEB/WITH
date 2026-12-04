@@ -1,5 +1,13 @@
 // Christmas-only southwest rink: Three.js +Z is south.
-export const RINK=Object.freeze({minX:-72,maxX:-5.8,minZ:26,maxZ:72});
+export const RINK=Object.freeze({minX:-66,maxX:-5.8,minZ:26,maxZ:66});
+// Keep the outer snow corridor open; lanterns sit toward the map boundary.
+export function rinkLanterns(){
+ const lamps=[],add=(x,z)=>lamps.push({x,z,festival:false});
+ for(const z of [30,42,54,66]){add(RINK.minX-4,z);add(RINK.maxX+1.35,z);}
+ for(const x of [-60,-48,-41,-28.5,-14.5])add(x,RINK.minZ-3.5);
+ for(const x of [-60,-48,-36,-24,-12])add(x,RINK.maxZ+4);
+ return lamps;
+}
 export function southwestTree(o){return o.x<0&&o.z>0;}
 export function overlapsRink(o,r=0){return o.x+r>RINK.minX&&o.x-r<RINK.maxX&&o.z+r>RINK.minZ&&o.z-r<RINK.maxZ;}
 export function buildIceRink(T){

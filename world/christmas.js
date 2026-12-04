@@ -1,4 +1,4 @@
-import {southwestTree,overlapsRink,buildIceRink,RINK} from './ice-rink.js?v=2';
+import {southwestTree,overlapsRink,buildIceRink,RINK,rinkLanterns} from './ice-rink.js?v=3';
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
@@ -12,9 +12,8 @@ export function winterLayout(){
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
  // Entrance road shares the festival lantern model, without long tree cables.
  for(const z of [30,42,54,66])lamps.push({x:4.8,z,festival:false});
- // Seven matching amber lanterns along the rink's east and north approaches.
- for(const z of [30,42,54,66])lamps.push({x:RINK.maxX+1.35,z,festival:false});
- for(const x of [-41,-28.5,-14.5])lamps.push({x,z:RINK.minZ-3.5,festival:false});
+ // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
+ lamps.push(...rinkLanterns());
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
  return {trees:trees.filter(t=>!southwestTree(t)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }

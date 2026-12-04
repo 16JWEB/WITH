@@ -1,4 +1,4 @@
-import {overlapsRink,RINK} from './ice-rink.js?v=2';
+import {overlapsRink,RINK} from './ice-rink.js?v=3';
 // Expanded districts around the unchanged original park / winter plaza.
 export function expansionLayout(winter){
  const oldLimit=winter?24:19,limit=oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
@@ -38,7 +38,7 @@ export function expansionLayout(winter){
   if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
  }
  // Filter after deterministic generation so all retained scenery stays in place.
- const clearWinter=o=>!overlapsRink(o,o.r)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ const clearWinter=o=>!overlapsRink(o,o.r+6)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
  return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
 }
 export function buildExpansion(T,winter){

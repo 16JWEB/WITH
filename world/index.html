@@ -1130,14 +1130,14 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);margin:auto;padding:10px}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:8px}#avatarInventory .avatar-preview{height:clamp(180px,32dvh,300px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:34px}#avatarInventory .avatar-slot{min-height:38px}#avatarInventory button.avatar-cell{min-height:44px}}
    @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:calc(100vw - 16px);padding:9px;max-height:calc(100dvh - 12px)}#avatarInventory .avatar-layout{grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:8px}#avatarInventory .avatar-preview{height:clamp(130px,42dvh,220px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:24px}#avatarInventory button.avatar-cell{min-height:40px}}
    /* Compact movable inventory. Keep native dialog keyboard/focus isolation and readable touch targets. */
-   #avatarInventory{position:fixed;inset:auto;margin:0;width:min(516px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:min(65dvh,calc(100dvh - 16px));padding:8px;border-radius:10px}
+   #avatarInventory{position:fixed;inset:auto;margin:0;width:min(412.8px,calc(80vw - 12.8px));max-width:calc(100vw - 16px);max-height:min(65dvh,calc(100dvh - 16px));padding:8px;border-radius:10px}
    #avatarInventory::backdrop{background:rgba(8,20,33,.10)}
    #avatarInventory .avatar-head{position:sticky;top:-8px;z-index:2;background:#142235;padding:5px 0;margin-top:-5px;cursor:grab;touch-action:none;user-select:none;border-bottom:1px solid #35485f}
    #avatarInventory .avatar-head.dragging{cursor:grabbing}
    #avatarInventory .avatar-head h2{font-size:13px;min-width:0}
    #avatarInventory .avatar-head h2::before{content:"⠿ ";color:#8ca7bd}
    #avatarInventory .avatar-head button{min-height:32px;font-size:11px;padding:4px 8px}
-   #avatarInventory .avatar-layout{gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+   #avatarInventory .avatar-layout{gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}#avatarInventory .avatar-layout>section{min-width:0}#avatarInventory .preset-row button{white-space:nowrap}#avatarInventory .avatar-slot,#avatarInventory .avatar-cell{overflow-wrap:anywhere}
    #avatarInventory h3{margin:7px 0 4px;font-size:12px}
    #avatarInventory .avatar-preview{height:clamp(100px,27dvh,240px)}
    #avatarInventory .avatar-note,#avatarInventory .preview-status,#avatarInventory .preset-status{font-size:10px;margin:4px 0}
@@ -1153,8 +1153,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    #avatarInventory .preset-row button{min-height:28px;font-size:10px;padding:3px 4px}
    #avatarInventory .avatar-info{min-height:20px;font-size:11px;margin:5px 0}
    #avatarInventory{z-index:1000}#avatarInventory .avatar-preview canvas{pointer-events:none}
-   @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:min(calc(100vw - 16px),max(260px,60vw));max-height:65dvh}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:5px}#avatarInventory .avatar-preview{height:clamp(95px,20dvh,160px)}}
-   @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:min(516px,max(300px,60vw),calc(100vw - 16px));max-height:70dvh}#avatarInventory .avatar-preview{height:clamp(90px,31dvh,150px)}}
+   @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:min(calc(80vw - 12.8px),max(208px,48vw));max-height:65dvh}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:5px}#avatarInventory .avatar-preview{height:clamp(95px,20dvh,160px)}}
+   @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:min(412.8px,max(240px,48vw),calc(80vw - 12.8px));max-height:70dvh}#avatarInventory .avatar-preview{height:clamp(90px,31dvh,150px)}}
    @media(any-pointer:coarse){#avatarInventory .avatar-head button,#avatarInventory .avatar-actions button,#avatarInventory .preview-tools button,#avatarInventory .preset-row button{min-height:36px}#avatarInventory button.avatar-cell{min-height:40px}}
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');

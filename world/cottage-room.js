@@ -1,11 +1,11 @@
 // Independent cottage room. Only the room, common character and lights are rendered.
 export const HOUSE_IDS=Object.freeze(['east-north','east-south']);
-export function validHouse(id){return HOUSE_IDS.includes(id)?id:null;}
+export function validHouse(id,winter=true){return HOUSE_IDS.includes(id)&&(winter||id==='east-north')?id:null;}
 // Double the physical width, depth and ceiling height; preserve character/door scale.
 export const ROOM_LIMIT=11;
 export const ROOM_HALF=12,ROOM_HEIGHT=12;
 const CAMERA_WALL=11.72,CAMERA_CEILING=11.72;
-export function cottageDoors(plots){return plots.filter(p=>validHouse(p.id)).map(p=>({id:p.id,x:p.x,z:p.z+2.78,front:{x:p.x,z:p.z+4.2},heading:Math.PI,side:1}));}
+export function cottageDoors(plots,winter=true){return plots.filter(p=>validHouse(p.id,winter)).map(p=>({id:p.id,x:p.x,z:p.z+2.78,front:{x:p.x,z:p.z+4.2},heading:Math.PI,side:1}));}
 export function roomDoor(id){return {id,x:0,z:11.99,front:{x:0,z:10.85},heading:0,side:-1};}
 export function roomCameraLimit(origin,dx,dy,dz,wanted){
  let max=wanted;for(const [p,d,b] of [[origin.x,dx,CAMERA_WALL],[origin.z,dz,CAMERA_WALL]]){if(d>.00001)max=Math.min(max,(b-p)/d);else if(d<-.00001)max=Math.min(max,(-b-p)/d);}

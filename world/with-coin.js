@@ -1,5 +1,5 @@
-// WITH COIN: device-local administrator wallet. No automatic grants or public-world changes.
-export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1';
+// WITH COIN: separate device-local public and administrator wallets.
+export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test']);
 const validInt=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=code=>({ok:false,code});
@@ -15,7 +15,9 @@ export function applyOperation(w,existing,kind,op,now=Date.now()){
  if(!validInt(balance)||!validInt(revision))return fail('overflow');
  return {ok:true,duplicate:false,balance,revision,receipt:{id,source:op.source,kind,amount:op.amount,balanceAfter:balance,revision,createdAt:now},next:{id:'wallet',balance,revision}};
 }
-export function createAdminWallet({canAccess,idb,channelFactory}={}){
+export function createAdminWallet(options={}){return createWallet(ADMIN_WALLET_DB,options);}
+export function createWorldWallet(options={}){return createWallet(PUBLIC_WALLET_DB,options);}
+function createWallet(database,{canAccess,idb,channelFactory}={}){
  if(typeof canAccess!=='function')throw Error('Access guard required');
  const access=()=>{try{return canAccess()===true;}catch{return false;}};
  let db=null,opening=null,channel=null,disposed=false,snapshot=Object.freeze({available:false,balance:null,revision:null,code:'loading'});
@@ -25,7 +27,7 @@ export function createAdminWallet({canAccess,idb,channelFactory}={}){
  function getDB(){
   if(disposed||!access())return Promise.reject(Error('denied'));if(db)return Promise.resolve(db);if(opening)return opening;
   opening=new Promise((resolve,reject)=>{
-   let req;try{req=(idb??globalThis.indexedDB).open(ADMIN_WALLET_DB,1);}catch(e){reject(e);return;}
+   let req;try{req=(idb??globalThis.indexedDB).open(database,1);}catch(e){reject(e);return;}
    let blocked=false;
    req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('wallet'))d.createObjectStore('wallet',{keyPath:'id'}).add(blank());if(!d.objectStoreNames.contains('receipts'))d.createObjectStore('receipts',{keyPath:'id'});};
    req.onblocked=()=>{blocked=true;reject(Error('blocked'));};req.onerror=()=>reject(req.error||Error('storage'));
@@ -47,7 +49,7 @@ export function createAdminWallet({canAccess,idb,channelFactory}={}){
   }catch(e){unavailable(e.message==='corrupt'?'corrupt':'storage');}return snapshot;
  }
  async function mutate(kind,input){
-  if(disposed||!access())return fail('denied');if(!validOperation(kind,input))return fail('invalid');
+  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test')return fail('invalid');
   const op={source:input.source,id:input.id,amount:input.amount};
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{
@@ -61,7 +63,7 @@ export function createAdminWallet({canAccess,idb,channelFactory}={}){
   }catch(e){unavailable('storage');return fail('storage');}
  }
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
- if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(ADMIN_WALLET_DB);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
+ if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
  return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),dispose});
 }

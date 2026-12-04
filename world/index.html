@@ -221,8 +221,8 @@ function shapedDepth(y,mochi=false){const d=depthAt(y);return mochi?d+(.866-d)*.
 const ringHeights=Array.from({length:RINGS+1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS)));
 // Convex cheek/muzzle contour; facial art remains attached to the curved UV surface.
 function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false,rounded=false){
- // Local belly shaping only on the lower sides: leave front scarf ends, upper wrap and tail anchor intact.
- const side=Math.sin(a),belly=rounded?.062*sculptBand(y,.17,.30,.39,.50)*sculptEase((Math.abs(side)-.78)/.18):0;
+ // Local belly shaping on the lower rear-side quadrants: reserve the entire front for every scarf variant.
+ const side=Math.sin(a),belly=rounded?.062*sculptBand(y,.17,.30,.39,.50)*sculptEase((Math.abs(side)-.78)/.18)*sculptEase((-Math.cos(a)-.02)/.30):0;
  const x=side*rx*(1+belly),front=Math.max(0,Math.cos(a));
  const cheek=Math.exp(-(((Math.abs(x)-.57)/.25)**2+((y-1.23)/.31)**2));
  const muzzle=Math.exp(-((x/.28)**2+((y-1.20)/.19)**2));
@@ -409,7 +409,7 @@ function partGeometries(rounded){
  roundedParts=next;return next;
 }
 let activeParts=partGeometries(appearanceMode>=4);
-function syncPartShape(model,parts){if(!model)return;for(const [name,geometry] of parts){const part=model.getObjectByName(name);if(part)part.geometry=geometry;}}
+function syncPartShape(model,parts){if(!model)return;for(const [name,geometry] of parts){const part=model.getObjectByName(name);if(part&&part.geometry!==geometry){part.geometry=geometry;if(part.isSkinnedMesh){part.boundingBox=null;part.boundingSphere=null;}}}}
 function syncCharacterShape(model){syncBodyShape(model,bodyMesh.geometry);syncPartShape(model,activeParts);}
 if(adminWorld)syncPartShape(rig,activeParts);
 articulatedRig.sync();
@@ -576,10 +576,19 @@ const initialAppearance={faces:[fur.map,null,null,null],roughness:fur.roughnessM
 appearanceCache.set(Math.min(appearanceMode,3),initialAppearance);
 let appearanceAssets=initialAppearance,castEyeIndex=0;
 function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode>=2,mode>=3));}
+ // Keep the neutral map for quick comparisons; only the active palette retains animated expression maps.
+ function releaseInactiveExpressions(active){
+  if(!adminWorld)return;
+  for(const assets of appearanceCache.values()){
+   if(assets===active)continue;
+   for(let i=1;i<assets.faces.length;i++){const tex=assets.faces[i];if(tex){tex.dispose();assets.faces[i]=null;}}
+  }
+ }
 function setCastExpression(i,force=false){
  if(i===castEyeIndex&&!force)return;
+ const previousRoughness=!!fur.roughnessMap;
  fur.map=faceFor(appearanceAssets,i,appearanceMode);fur.roughnessMap=i===0?appearanceAssets.roughness:null;
- fur.roughness=i===0?1:appearancePalette().rough;fur.needsUpdate=true;castEyeIndex=i;
+ fur.roughness=i===0?1:appearancePalette().rough;if(!adminWorld||previousRoughness!==!!fur.roughnessMap)fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
  if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6].includes(mode)||mode===appearanceMode)return false;
@@ -597,7 +606,7 @@ function setCharacterAppearance(mode){
  plush.color.setHex(palette.hex);plush.roughness=palette.rough;earMat.roughness=vivid?.72:.82;tailMat.roughness=vivid?.77:.88;
  earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
- setCastExpression(castEyeIndex,true);
+ setCastExpression(castEyeIndex,true);releaseInactiveExpressions(appearanceAssets);
  appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;updateAppearanceLight();appearanceRevision++;return true;
 }
 if(adminWorld){
@@ -1760,10 +1769,14 @@ function makeScarf(){
     if(on&&!obj){const source=cache.get(item.id);if(!source)continue;
      obj=source.clone(true);
      if(item.slot==='head'){previewEar.add(obj);const pivot=obj.children.find(c=>c.isGroup);pivot?.rotation.set(0,0,0);}
-     else{previewRig.add(obj);const tails=obj.children.filter(c=>c.isGroup);tails.forEach((g,i)=>g.rotation.set(0,0,i===0?.25:-.20));}
+     else{previewRig.add(obj);if(!adminWorld){const tails=obj.children.filter(c=>c.isGroup);tails.forEach((g,i)=>g.rotation.set(0,0,i===0?.25:-.20));}}
      previewItems.set(item.id,obj);
     }
-    if(obj)obj.visible=on;
+    if(obj){
+     obj.visible=on;
+     // A clone copies the live scarf morph state. In the fitting room use a true neutral pose.
+     if(adminWorld&&on)obj.traverse(part=>{if(part.morphTargetInfluences)part.morphTargetInfluences.fill(0);});
+    }
    }
    previewDirty=true;
   }
@@ -1883,7 +1896,7 @@ function makeScarf(){
   dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(dialog.open){stopPreview();dialog.close();}});
   dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'||(e.key.toLowerCase()==='i'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){e.preventDefault();dialog.close();}});
-  dialog.addEventListener('keyup',e=>e.stopPropagation());
+  dialog.addEventListener('keyup',e=>{if(adminWorld){const k=key(e);if(allowed.has(k))release(k);}e.stopPropagation();});
   function open(){
    if(!avatarAccess()||dialog.open)return;
    if(previewActive)stopPreview();

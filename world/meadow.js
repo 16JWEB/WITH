@@ -3,7 +3,7 @@ export function meadowLayout(){
  const benches=[{id:'west-north',x:-4.7,z:-8,yaw:Math.PI/2},{id:'east-north',x:4.7,z:-8,yaw:-Math.PI/2},{id:'west-south',x:-4.7,z:8,yaw:Math.PI/2},{id:'east-south',x:4.7,z:8,yaw:-Math.PI/2}].map(b=>({...b,seatY:.87,front:{x:b.x+Math.sin(b.yaw)*1.65,z:b.z+Math.cos(b.yaw)*1.65}}));
  const trees=[];
  for(const side of [-1,1])for(let i=0;i<6;i++){trees.push({x:side*(10.4+(i%2)*1.5),z:-15+i*6,h:3.4+(i%3)*.55});trees.push({x:side*17,z:-15+i*6,h:3.8+((i+1)%3)*.46});}
- return {benches,trees,limit:57,spawn:{x:0,z:0,heading:0}};
+ return {benches,trees,limit:57,spawn:{x:0,z:55,heading:Math.PI}};
 }
 export function buildMeadow(T){
  const root=new T.Group();root.name='Meadow park';const layout=meadowLayout(),obstacles=[],benchTargets=[];

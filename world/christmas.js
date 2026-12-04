@@ -76,6 +76,39 @@ function createLampController(T,root,lamps,count,height,compact){
  }
  return {update};
 }
+function moonSurfacePixels(){
+ const w=256,h=128,data=new Uint8Array(w*h*4),tau=Math.PI*2;
+ // Project the near-side maria and impact craters onto the sphere facing the village.
+ const len=Math.hypot(65,-94,180),nx=65/len,ny=-94/len,nz=180/len;
+ const el=Math.hypot(nx,nz),ex=nz/el,ez=-nx/el,ux=ny*ez,uy=nz*ex-nx*ez,uz=-ny*ex;
+ const maria=[[-.32,.30,.30,.23,37],[.08,.42,.22,.19,30],[.30,.18,.24,.30,39],[-.42,-.10,.24,.32,31],[.06,-.16,.20,.15,23],[.52,-.35,.13,.17,20],[-.16,-.45,.17,.11,17]];
+ let seed=7139;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ const craters=Array.from({length:42},()=>{const a=rand()*tau,r=Math.sqrt(rand())*.94;return [Math.cos(a)*r,Math.sin(a)*r,.018+rand()*.055,5+rand()*9];});
+ craters.push([-.22,-.58,.088,13],[.35,-.12,.053,12],[.12,.61,.06,9]);
+ const clamp=(x)=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const phi=(i+.5)/w*tau,theta=(1-(j+.5)/h)*Math.PI;
+  const sx=-Math.cos(phi)*Math.sin(theta),sy=Math.cos(theta),sz=Math.sin(phi)*Math.sin(theta);
+  const facing=sx*nx+sy*ny+sz*nz,x=sx*ex+sz*ez,y=sx*ux+sy*uy+sz*uz;
+  const n=Math.sin(sx*29+sy*16+sz*11)*Math.sin(sz*31-sy*19)+.45*Math.sin(sy*65+sx*39)*Math.cos(sz*49);
+  let v=240+n*4;
+  const near=smooth(facing*5);
+  for(const [cx,cy,rx,ry,depth] of maria){
+   const d=Math.hypot((x-cx)/rx,(y-cy)/ry)+n*.14;
+   v-=depth*(1-smooth((d-.35)/.9))*near;
+  }
+  for(const [cx,cy,r,depth] of craters){
+   const d=Math.hypot(x-cx,y-cy)/r;
+   if(d>1.35)continue;
+   const bowl=1-smooth(d/.85),rim=Math.max(0,1-Math.abs(d-.93)/.27);
+   v+=near*(-depth*bowl+depth*.42*rim);
+  }
+  v-=7*(1-Math.max(0,facing));
+  const k=(j*w+i)*4,q=Math.round(Math.max(155,Math.min(245,v)));
+  data[k]=q;data[k+1]=q;data[k+2]=Math.max(0,q-3);data[k+3]=255;
+ }
+ return {w,h,data};
+}
 export function buildChristmas(T){
  const root=new T.Group();root.name='Christmas Village · winter plaza';
  const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
@@ -266,7 +299,10 @@ export function buildChristmas(T){
  const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
- const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
+ const moonPixels=moonSurfacePixels(),moonMap=new T.DataTexture(moonPixels.data,moonPixels.w,moonPixels.h,T.RGBAFormat);
+ moonMap.colorSpace=T.SRGBColorSpace;moonMap.wrapS=T.RepeatWrapping;moonMap.magFilter=T.LinearFilter;moonMap.minFilter=T.LinearMipmapLinearFilter;moonMap.generateMipmaps=true;moonMap.needsUpdate=true;
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
  function setFestival(a){festivalLevel=a;centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.

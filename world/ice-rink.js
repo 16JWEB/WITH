@@ -1,9 +1,9 @@
 // Christmas-only southwest rink: Three.js +Z is south.
-export const RINK=Object.freeze({minX:-72,maxX:0,minZ:24,maxZ:72});
+export const RINK=Object.freeze({minX:-72,maxX:-5.8,minZ:26,maxZ:72});
 export function southwestTree(o){return o.x<0&&o.z>0;}
 export function overlapsRink(o,r=0){return o.x+r>RINK.minX&&o.x-r<RINK.maxX&&o.z+r>RINK.minZ&&o.z-r<RINK.maxZ;}
 export function buildIceRink(T){
- const root=new T.Group();root.name='Christmas ice rink · 72 × 48';
+ const root=new T.Group();root.name='Christmas ice rink · clear of pedestrian paths';
  const w=RINK.maxX-RINK.minX,d=RINK.maxZ-RINK.minZ,cx=(RINK.minX+RINK.maxX)/2,cz=(RINK.minZ+RINK.maxZ)/2;
  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=1024;
  const ctx=canvas.getContext('2d');let seed=3741;

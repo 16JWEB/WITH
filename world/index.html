@@ -112,6 +112,16 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},benches=[],benchTar
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null;
 if(indoors){
  const room=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;
+ // Stage 1: authenticated administrator cottage only.
+ if(adminWorld&&hasAdminAccess()){
+  try{
+   const {buildAbcArcade}=await import('./abc-arcade-stage1.js?v=1');
+   if(hasAdminAccess()){
+    const arcade=buildAbcArcade(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+    scene.add(arcade.root);obstacles.push(...arcade.obstacles);
+   }
+  }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
+ }
  scene.background.setHex(0x9a785b);scene.fog=null;camera.far=55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
@@ -1158,7 +1168,7 @@ function followCamera(dt,instant=false){
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-CAMERA_GROUND_Y)/-dy)):viewDistance;
-  const clear=indoors?roomCameraLimit(focus,dx,dy,dz,groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+  const clear=indoors?(obstacles.length?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),cameraClearance(focus,dx,dy,dz,groundLimited,obstacles)):roomCameraLimit(focus,dx,dy,dz,groundLimited)):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
  camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);refreshHouseAction();

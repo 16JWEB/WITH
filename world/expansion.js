@@ -6,7 +6,7 @@ export function expansionLayout(winter){
  // Four open building plots, kept clear of decorative collision objects.
  for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half: winter?11:9});
  // Relocate the existing northeast cottage to the plaza-side shop plot. Keep the ID for room entry/exit.
- if(winter){const shop=plots.find(p=>p.id==='east-north');Object.assign(shop,{x:14,z:-14,half:7});}
+ {const shop=plots.find(p=>p.id==='east-north');Object.assign(shop,{x:14,z:-14,half:7});}
  const coreX=winter?24.5:14,coreZ=winter?24.5:19.5,loopWidth=winter?4.2:3.6;
  for(const sign of [-1,1]){
   roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?5.6:4.5,d:limit-coreZ,axis:'z'});
@@ -16,6 +16,8 @@ export function expansionLayout(winter){
  }
  // Keep the southwest circuit connected around the rink instead of beneath the ice.
  // The central south approach remains continuous and joins the east half of the loop.
+ // Meadow game cottage: link its south-facing entrance to the existing east promenade.
+ if(!winter)roads.push({x:14,z:-5.3,w:2.8,d:10.6,axis:'z'});
  const originalRoads=roads.map(p=>({...p}));
  if(winter){
   const detourZ=RINK.minZ-7;

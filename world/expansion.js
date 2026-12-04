@@ -5,6 +5,8 @@ export function expansionLayout(winter){
  let seed=winter?98731:48517;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  // Four open building plots, kept clear of decorative collision objects.
  for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half: winter?11:9});
+ // Relocate the existing northeast cottage to the plaza-side shop plot. Keep the ID for room entry/exit.
+ if(winter){const shop=plots.find(p=>p.id==='east-north');Object.assign(shop,{x:14,z:-14,half:7});}
  const coreX=winter?24.5:14,coreZ=winter?24.5:19.5,loopWidth=winter?4.2:3.6;
  for(const sign of [-1,1]){
   roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?5.6:4.5,d:limit-coreZ,axis:'z'});

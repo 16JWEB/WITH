@@ -704,6 +704,9 @@ const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint='목적지를 누르면 마법을 시전합니다. 벤치에서는 자동으로 일어납니다.';
 let selectedDestination=null;
+// Physical shortcuts work during Shift-dash and with Korean keyboard input enabled.
+function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
+function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);}
 function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
 function menu(open){if(indoors)open=false;skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
 function openDestinations(){
@@ -741,7 +744,7 @@ skillToggle.addEventListener('click',()=>menu(!menuIsOpen()));
 skillButton.addEventListener('click',openDestinations);
 destinationBack.addEventListener('click',()=>menu(true));
 window.addEventListener('keydown',e=>{
- if(e.key.toLowerCase()==='k'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();menu(!menuIsOpen());}
+ if(worldShortcut(e)==='k'&&!e.repeat&&shortcutAllowed(e)&&!indoors&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen){e.preventDefault();menu(!menuIsOpen());}
  if(e.key==='Escape'){if(cancelMagic()){e.preventDefault();}menu(false);}
 });
 function beginArrival(){castClock.arrive();articulatedRig.sync();portalEffects.arrive();skillButton.disabled=true;}
@@ -907,7 +910,7 @@ function tryBenchTap(e){
  requestBench(b);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){if(arcade&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
+window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){if(arcade&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
 function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){standUp();cancelMagic();if(pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
@@ -2354,7 +2357,7 @@ function makeScarf(){
   // This is a non-modal fitting window: movement keys remain gameplay keys even when a button has focus.
   // Enter/Tab remain available for keyboard selection of inventory controls.
   dialog.addEventListener('keydown',e=>{
-   if(e.key==='Escape'||(e.key.toLowerCase()==='i'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){
+   if(e.key==='Escape'||(worldShortcut(e)==='i'&&shortcutAllowed(e))){
     e.stopPropagation();e.preventDefault();if(!e.repeat)dialog.close();return;
    }
    const k=key(e);
@@ -2362,18 +2365,19 @@ function makeScarf(){
     e.stopPropagation();e.preventDefault();if(!e.repeat)press(k);return;
    }
    // Keep world shortcuts available; do not swallow K (skills) and F (bench).
-   if(!['k','f'].includes(e.key.toLowerCase()))e.stopPropagation();
+   if(!['k','f'].includes(worldShortcut(e)))e.stopPropagation();
   });
   dialog.addEventListener('keyup',e=>{const k=key(e);if(allowed.has(k))release(k);e.stopPropagation();});
   function open(){
    if(!avatarAccess()||dialog.open||arcadeUI?.isOpen)return;
    if(previewActive)stopPreview();
-   if(!loading.hidden||!canUseDoor()){const label=toggle.querySelector('span');label.textContent='이동 중';setTimeout(()=>{label.textContent='인벤토리';},1300);return;}
+   // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
+   if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
    menu(false);refresh();refreshPresets();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   toggle.onclick=()=>{if(dialog.open)dialog.close();else open();};
-  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='i'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open)dialog.close();});
+  window.addEventListener('keydown',e=>{if(worldShortcut(e)==='i'&&!e.repeat&&shortcutAllowed(e)){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open)dialog.close();});
   refresh();
   return updateCloth;
  }

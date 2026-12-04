@@ -1,4 +1,4 @@
-import {overlapsRink} from './ice-rink.js?v=1';
+import {overlapsRink,RINK} from './ice-rink.js?v=2';
 // Expanded districts around the unchanged original park / winter plaza.
 export function expansionLayout(winter){
  const oldLimit=winter?24:19,limit=oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
@@ -12,10 +12,22 @@ export function expansionLayout(winter){
   roads.push({x:sign*loop,z:0,w:loopWidth,d:loop*2+loopWidth,axis:'z'});
   roads.push({x:0,z:sign*loop,w:loop*2-loopWidth,d:loopWidth,axis:'x'});
  }
+ // Keep the southwest circuit connected around the rink instead of beneath the ice.
+ // The central south approach remains continuous and joins the east half of the loop.
+ const originalRoads=roads.map(p=>({...p}));
+ if(winter){
+  const detourZ=RINK.minZ-7;
+  const west=roads.find(p=>p.axis==='z'&&p.x===-loop);
+  const south=roads.find(p=>p.axis==='x'&&p.z===loop);
+  const northEnd=west.z-west.d/2,southEnd=detourZ+loopWidth/2;
+  west.z=(northEnd+southEnd)/2;west.d=southEnd-northEnd;
+  const eastEnd=south.x+south.w/2;south.x=eastEnd/2;south.w=eastEnd;
+  roads.push({x:-loop/2,z:detourZ,w:loop,d:loopWidth,axis:'x'});
+ }
  function open(x,z,r=2){
   if(Math.max(Math.abs(x),Math.abs(z))<oldLimit+3)return false;
   if(plots.some(p=>Math.abs(x-p.x)<p.half+r&&Math.abs(z-p.z)<p.half+r))return false;
-  if(roads.some(p=>Math.abs(x-p.x)<p.w/2+r+.7&&Math.abs(z-p.z)<p.d/2+r+.7))return false;
+  if(originalRoads.some(p=>Math.abs(x-p.x)<p.w/2+r+.7&&Math.abs(z-p.z)<p.d/2+r+.7))return false;
   return Math.max(Math.abs(x),Math.abs(z))<limit-r;
  }
  // A deterministic loose grove distribution with open paths between districts.
@@ -26,7 +38,8 @@ export function expansionLayout(winter){
   if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
  }
  // Filter after deterministic generation so all retained scenery stays in place.
- return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(o=>!overlapsRink(o,o.r)):rocks,banks:winter?banks.filter(o=>!overlapsRink(o,o.r)):banks,roads};
+ const clearWinter=o=>!overlapsRink(o,o.r)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
 }
 export function buildExpansion(T,winter){
  const layout=expansionLayout(winter),root=new T.Group(),obstacles=[],chunks=[];

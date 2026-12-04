@@ -155,6 +155,88 @@ function buildFloatingOrbs(T,root,glowTex,rink,mobile){
  }
  update(0);return {update,count:n};
 }
+function festiveOrnamentLayout(tiers,branchRadius){
+ const out=[],tau=Math.PI*2;
+ tiers.forEach((l,j)=>{
+  const n=12-j,k=j<4?4:j<6?3:2;
+  for(let i=0;i<k;i++){
+   // Halfway between existing bauble angles. Match the actual tier's Y rotation.
+   const slot=Math.floor((i+.5)*n/k),a=(slot+.93)*tau/n+j*.39,local=a+j*.39;
+   const u=.135,r=branchRadius(local,u)*l.r+.09;
+   const anchorY=l.y+(u+.027*Math.sin(local*9)*(1-u))*l.h;
+   const scale=1.12-j*.045,kind=out.length%4;
+   out.push({kind,x:Math.cos(a)*r,z:Math.sin(a)*r,y:anchorY-.36*scale,yaw:Math.PI/2-a,scale,anchorY,tier:j});
+  }
+ });
+ return out;
+}
+function addFestiveOrnaments(T,root,tiers,std,branchRadius){
+ const layout=festiveOrnamentLayout(tiers,branchRadius),dummy=new T.Object3D();
+ // Bake colors and pieces into one geometry per ornament type. No extra per-piece draws.
+ function combine(parts){
+  const p=[],n=[],c=[];
+  for(const {geo,color} of parts){
+   const g=geo.index?geo.toNonIndexed():geo;
+   const pos=g.getAttribute('position'),nor=g.getAttribute('normal'),vc=g.getAttribute('color'),tint=new T.Color(color);
+   for(let i=0;i<pos.count;i++){
+    p.push(pos.getX(i),pos.getY(i),pos.getZ(i));n.push(nor.getX(i),nor.getY(i),nor.getZ(i));
+    c.push(vc?vc.getX(i):tint.r,vc?vc.getY(i):tint.g,vc?vc.getZ(i):tint.b);
+   }
+   if(g!==geo)g.dispose();geo.dispose();
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeBoundingSphere();return g;
+ }
+ const piece=(geo,color)=>({geo,color});
+ const red=0xd82b37,white=0xfff4e7,gold=0xe9b94f;
+ const hanger=()=>piece(new T.CylinderGeometry(.012,.012,.16,5).translate(0,.37,0),0xd8ac57);
+ // Candy cane: a straight stem and a curved hook with helical red/cream candy stripes.
+ const curve=new T.CurvePath(),v=(x,y)=>new T.Vector3(x,y,0);
+ curve.add(new T.LineCurve3(v(-.13,-.35),v(-.13,.15)));
+ const hook=[];for(let i=0;i<=12;i++){const a=Math.PI-i*Math.PI/12;hook.push(v(.13*Math.cos(a),.15+.13*Math.sin(a)));}
+ curve.add(new T.CatmullRomCurve3(hook));
+ const candy=new T.TubeGeometry(curve,56,.055,8,false);
+ const uv=candy.getAttribute('uv'),colors=new Float32Array(uv.count*3),rcol=new T.Color(red),wcol=new T.Color(white);
+ for(let i=0;i<uv.count;i++){const f=(uv.getX(i)*6.5+uv.getY(i))%1,col=f<.48?rcol:wcol;colors.set([col.r,col.g,col.b],i*3);}
+ candy.setAttribute('color',new T.BufferAttribute(colors,3));
+ const candyGeo=combine([piece(candy,white),hanger()]);
+ // Bow: two softly rounded folded loops, center knot, and angled ribbon tails.
+ const bowParts=[hanger()];
+ for(const side of [-1,1]){
+  const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(side*.12,.20,side*.38,.24,side*.38,.10);shape.bezierCurveTo(side*.39,-.14,side*.16,-.14,0,0);shape.closePath();
+  const g=new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:true,bevelThickness:.025,bevelSize:.023,bevelSegments:1,steps:1,curveSegments:6});g.translate(0,.11,-.032);bowParts.push(piece(g,side===1?0xc61e34:0xe44750));
+  const tail=new T.Shape();tail.moveTo(-.07,0);tail.lineTo(.07,0);tail.lineTo(.09,-.35);tail.lineTo(0,-.28);tail.lineTo(-.09,-.35);tail.closePath();
+  const t=new T.ExtrudeGeometry(tail,{depth:.03,bevelEnabled:false,steps:1});t.rotateZ(side*.35);t.translate(side*.045,.10,-.03);bowParts.push(piece(t,0xc82b3d));
+ }
+ bowParts.push(piece(new T.SphereGeometry(1,10,7).scale(.085,.10,.075).translate(0,.11,.06),0xf05a55));
+ const bowGeo=combine(bowParts);
+ // Snowflake: six branches and two tips on each, thin dimensional silver-white crystal.
+ const snowParts=[hanger()];
+ function stick(x1,y1,x2,y2,width,color){
+  const len=Math.hypot(x2-x1,y2-y1),g=new T.BoxGeometry(width,len,.045);
+  g.rotateZ(Math.atan2(-(x2-x1),y2-y1));g.translate((x1+x2)/2,(y1+y2)/2,0);return piece(g,color);
+ }
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3,dx=Math.sin(a),dy=Math.cos(a);
+  snowParts.push(stick(0,0,dx*.30,dy*.30,.045,0xe6f4ff));
+  for(const side of [-1,1]){
+   const b=a+side*Math.PI/3;
+   snowParts.push(stick(dx*.17,dy*.17,dx*.17+Math.sin(b)*.12,dy*.17+Math.cos(b)*.12,.035,0xbad9ee));
+  }
+ }
+ snowParts.push(piece(new T.SphereGeometry(.064,8,6),0xf7fbff));
+ const snowGeo=combine(snowParts);
+ // Golden bell with a flared lip, clapper, and a small red ribbon at its cap.
+ const profile=[[.035,.25],[.09,.24],[.14,.17],[.16,.02],[.20,-.16],[.25,-.22],[.25,-.25],[.19,-.25],[.18,-.20]].map(([x,y])=>new T.Vector2(x,y));
+ const bellGeo=combine([piece(new T.LatheGeometry(profile,16),gold),piece(new T.TorusGeometry(.22,.023,6,16).rotateX(Math.PI/2).translate(0,-.22,0),0xffdb75),piece(new T.SphereGeometry(.065,10,7).translate(0,-.28,0),0xc18b31),piece(new T.SphereGeometry(1,8,6).scale(.11,.045,.05).translate(0,.25,.06),red),hanger()]);
+ const geos=[candyGeo,bowGeo,snowGeo,bellGeo],names=['Striped candy canes','Velvet Christmas bows','Silver snowflakes','Golden Christmas bells'];
+ const mats=[std(0xffffff,{vertexColors:true,roughness:.38}),std(0xffffff,{vertexColors:true,roughness:.64}),std(0xffffff,{vertexColors:true,roughness:.36,emissive:0x203a4b,emissiveIntensity:.12}),std(0xffffff,{vertexColors:true,metalness:.48,roughness:.3})];
+ for(let k=0;k<4;k++){
+  const ls=layout.filter(o=>o.kind===k),mesh=new T.InstancedMesh(geos[k],mats[k],ls.length);mesh.name=names[k];mesh.castShadow=false;mesh.receiveShadow=true;
+  ls.forEach((o,i)=>{dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.yaw,0);dummy.scale.setScalar(o.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);
+ }
+ return layout.length;
+}
 export function buildChristmas(T){
  const root=new T.Group();root.name='Christmas Village · winter plaza';
  const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
@@ -232,6 +314,7 @@ export function buildChristmas(T){
  const baubles=batch(new T.SphereGeometry(1,16,12),std(0xffffff,{metalness:.45,roughness:.27}),ornaments.length,true);
  const baubleCaps=batch(new T.CylinderGeometry(.055,.055,.09,10),gold,ornaments.length);
  ornaments.forEach((o,i)=>{put(baubles,i,o.x,o.y,o.z,o.size,o.size,o.size);baubles.setColorAt(i,ornamentColors[o.c]);put(baubleCaps,i,o.x,o.y+o.size+.025,o.z,1,1,1);});
+ const festiveOrnamentCount=addFestiveOrnaments(T,root,heroTiers,std,branchRadius);
  const linePos=[];for(let i=1;i<garland.length;i++)if(!garland[i].break){const a=garland[i-1],b=garland[i];linePos.push(a.x,a.y,a.z,b.x,b.y,b.z);}
  const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(linePos,3));root.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xb79851})));
  // Volumetric-looking five-point gold star, visible from both approaches.
@@ -396,5 +479,5 @@ export function buildChristmas(T){
   for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
- return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
+ return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:bulbs.length,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
 }

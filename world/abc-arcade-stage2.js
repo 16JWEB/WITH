@@ -1,4 +1,4 @@
-// Admin-only cottage arcade stage 2. Static furniture and approach metadata; no game or reward side effects.
+// Shared cottage arcade. Seasonal decoration is visual only; gameplay and collision remain identical.
 export const ARCADE_LAYOUT=Object.freeze({x:-10.88,z:9.15,heading:Math.PI/2,width:2.84,height:3.88,back:-.76,front:1.17});
 const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
 export function arcadeObstacles(){
@@ -14,11 +14,11 @@ export function arcadeCameraLimit(origin,dx,dy,dz,wanted,bounds=arcadeBounds()){
   let u=(a-pos[i])/dir[i],v=(b-pos[i])/dir[i];if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>hi)return wanted;}
  return Math.max(.18,lo-.15);
 }
-export function buildAbcArcade(T,{compact=false}={}){
- const p=ARCADE_LAYOUT,root=new T.Group();root.name='Admin · ABC Song wooden arcade stage 2';root.position.set(p.x,0,p.z);root.rotation.y=p.heading;
+export function buildAbcArcade(T,{compact=false,winter=true}={}){
+ const p=ARCADE_LAYOUT,root=new T.Group();root.name=winter?'Winter · ABC Song wooden arcade':'Meadow · ABC Song wooden arcade';root.position.set(p.x,0,p.z);root.rotation.y=p.heading;
  const seg=compact?3:6,curve=compact?6:12;
  const mat=(color,roughness=.72)=>new T.MeshStandardMaterial({color,roughness});
- const oak=mat(0xb8793d),honey=mat(0xd9a361),cream=mat(0xffdf9e),dark=mat(0x70432b),red=mat(0x9f3734),key=mat(0xffe7b8,.52),green=mat(0x477a35),berry=mat(0xad292b,.58),ribbon=mat(0xc4312e,.62);
+ const oak=mat(0xb8793d),honey=mat(0xd9a361),cream=mat(0xffdf9e),dark=mat(0x70432b),red=mat(winter?0x9f3734:0x557f86),key=mat(0xffe7b8,.52),green=mat(0x477a35),berry=mat(0xad292b,.58),ribbon=mat(winter?0xc4312e:0xd6a347,.62);
  function mesh(g,m,parent,x=0,y=0,z=0){const a=new T.Mesh(g,m);a.position.set(x,y,z);parent.add(a);return a;}
  function group(parent,x=0,y=0,z=0){const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a;}
  function roundShape(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;r=Math.min(r,w/2,h/2);
@@ -53,7 +53,7 @@ export function buildAbcArcade(T,{compact=false}={}){
  for(const wood of [oak,honey,dark]){wood.map=grain;wood.needsUpdate=true;}
  function label(g,s,x,y,size,color='#734022'){g.fillStyle=color;g.font='bold '+size+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y);}
  function artwork(parent,w,h,texture,x,y,z){return mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,transparent:true,toneMapped:false}),parent,x,y,z);}
- const snow=picture(128,128,(g)=>{g.strokeStyle='#ffdfac';g.lineWidth=5;g.lineCap='round';
+ const snow=picture(128,128,(g)=>{if(!winter){label(g,'♪',64,64,90,'#fff1c9');return;}g.strokeStyle='#ffdfac';g.lineWidth=5;g.lineCap='round';
   for(let j=0;j<6;j++){const a=j*Math.PI/3,x=Math.cos(a),y=Math.sin(a);g.beginPath();g.moveTo(64,64);g.lineTo(64+43*x,64+43*y);
   for(const s of [-1,1]){g.moveTo(64+28*x,64+28*y);g.lineTo(64+18*x+s*13*y,64+18*y-s*13*x);}g.stroke();}});
  for(const side of [-1,1]){const a=artwork(root,.54,.54,snow,side*1.418,.90,.02);a.rotation.y=side*Math.PI/2;}
@@ -71,7 +71,7 @@ export function buildAbcArcade(T,{compact=false}={}){
  // Snowy evergreens and a small bear mascot from the reference's cheerful winter screen.
  for(const [x,y,s] of [[49,184,.8],[104,179,.62],[449,185,.9],[485,167,.67]]){
   g.fillStyle='#477f57';for(let j=0;j<3;j++){g.beginPath();g.moveTo(x,y-(70-j*19)*s);g.lineTo(x-(20+j*6)*s,y-(38-j*16)*s);g.lineTo(x+(20+j*6)*s,y-(38-j*16)*s);g.closePath();g.fill();}
-  g.fillStyle='#fff5e3';g.beginPath();g.moveTo(x,y-70*s);g.lineTo(x-11*s,y-51*s);g.lineTo(x+11*s,y-51*s);g.closePath();g.fill();}
+  if(winter){g.fillStyle='#fff5e3';g.beginPath();g.moveTo(x,y-70*s);g.lineTo(x-11*s,y-51*s);g.lineTo(x+11*s,y-51*s);g.closePath();g.fill();}}
  g.fillStyle='#b87843';for(const [x,y,r] of [[61,179,11],[89,179,11],[75,196,24]]){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
  g.fillStyle='#eac18c';g.beginPath();g.ellipse(75,204,13,10,0,0,Math.PI*2);g.fill();g.fillStyle='#69432b';for(const x of [67,83]){g.beginPath();g.arc(x,194,2.6,0,Math.PI*2);g.fill();}g.beginPath();g.arc(75,202,3,0,Math.PI*2);g.fill();
  g.fillStyle='#fff0ce';g.fillRect(126,165,260,70);label(g,'Type the letters!',256,181,22);label(g,'A _ _',256,214,34,'#a94b35');label(g,'♫',58,145,39,'#fff2b4');label(g,'♪',455,96,35,'#fff2b4');});
@@ -94,7 +94,8 @@ export function buildAbcArcade(T,{compact=false}={}){
  mesh(extrude(arch(2.40,.54),.09,.025),cream,crown,0,0,.15);
  const marquee=picture(512,144,(g)=>{label(g,'ABC Song',256,47,55);label(g,'Typing Practice',256,105,31);label(g,'♫',41,75,43,'#a93c30');label(g,'♫',471,75,43,'#a93c30');});
  artwork(crown,2.32,.51,marquee,0,0,.207);
- // Sculpted holly berries and ribbon; shared sphere geometry.
+ // Seasonal sculpted holly berries and ribbon; no festive geometry in meadow.
+ if(winter){
  const sphere=new T.SphereGeometry(1,compact?10:16,compact?7:12);
  const leafShape=new T.Shape();leafShape.moveTo(-.20,0);leafShape.quadraticCurveTo(-.15,.10,-.075,.07);leafShape.lineTo(-.03,.13);leafShape.lineTo(.035,.075);leafShape.lineTo(.11,.10);leafShape.lineTo(.20,0);leafShape.lineTo(.10,-.08);leafShape.lineTo(.03,-.06);leafShape.lineTo(-.04,-.12);leafShape.quadraticCurveTo(-.17,-.10,-.20,0);
  const leafGeo=extrude(leafShape,.052,.012),bowShape=new T.Shape();bowShape.moveTo(0,0);bowShape.quadraticCurveTo(.13,.19,.36,.19);bowShape.quadraticCurveTo(.51,.15,.43,-.02);bowShape.quadraticCurveTo(.41,-.18,.25,-.12);bowShape.quadraticCurveTo(.11,-.08,0,0);
@@ -106,6 +107,7 @@ export function buildAbcArcade(T,{compact=false}={}){
  const tail=mesh(extrude(shape([[-.07,.13],[.07,.13],[.12,-.19],[.01,-.13],[-.09,-.20]]),.055,.014),ribbon,root,side*.17,3.47,.53);tail.rotation.z=side*.32;
  }
  oval(ribbon,0,3.63,.55,.135,.145,.115);
+ }
  const bounds=arcadeBounds(),target=mesh(new T.BoxGeometry(p.width,p.height,p.front-p.back),new T.MeshBasicMaterial({visible:false}),root,0,p.height/2,(p.front+p.back)/2);
  root.updateMatrixWorld(true);
  return {root,target,bounds,label:{x:p.x+.52,y:p.height+.20,z:p.z},obstacles:arcadeObstacles(),front:{x:p.x+2.65,z:p.z,heading:-Math.PI/2},keyCount:n,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bounds)};

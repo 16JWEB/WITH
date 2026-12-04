@@ -36,8 +36,12 @@ function boughGeometry(T,snow=false,N=48,M=16){
  // Weld the duplicated radial seam normals without affecting the stable UV-free silhouette.
  const n=g.getAttribute('normal');for(let j=0;j<=M;j++){const a=j*(N+1),b=a+N,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}g.computeBoundingSphere();return g;
 }
+function lampDistanceBrightness(distance){
+ const u=Math.max(0,Math.min(1,(60-distance)/54));
+ return .22+.78*u*u*(3-2*u);
+}
 function createLampController(T,root,lamps,count,height,compact){
- const range=40,power=165,slots=Array.from({length:count},()=>{
+ const range=40,power=90,slots=Array.from({length:count},()=>{
   const light=new T.PointLight(0xff923c,0,range,2);light.castShadow=false;root.add(light);
   return {light,id:-1,next:-1,level:0};
  });
@@ -173,7 +177,7 @@ export function buildChristmas(T){
  const postGeo=new T.CylinderGeometry(.086,.14,8.55,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
  const collarGeo=new T.CylinderGeometry(.155,.155,.09,12);
  const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
- const lampParts=new Map();
+ const lampParts=new Map();let lampGlassMesh=null;
  function lampPart(geo,mat,x,y,z,sx=1,sy=1,sz=1,ry=0,shadow=true){const key=geo.uuid+':'+mat.uuid+':'+shadow;if(!lampParts.has(key))lampParts.set(key,{geo,mat,shadow,parts:[]});lampParts.get(key).parts.push([x,y,z,sx,sy,sz,ry]);}
  function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
  lamps.forEach(({x,z,festival},i)=>{
@@ -189,7 +193,7 @@ export function buildChristmas(T){
   const n=Math.ceil(Math.hypot(x,z)/.55);
   for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
  });
- for(const {geo,mat,shadow,parts} of lampParts.values()){const mesh=batch(geo,mat,parts.length,shadow);parts.forEach((p,i)=>put(mesh,i,...p));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
+ for(const {geo,mat,shadow,parts} of lampParts.values()){const mesh=batch(geo,mat,parts.length,shadow);parts.forEach((p,i)=>put(mesh,i,...p));if(mat===glass){lampGlassMesh=mesh;const white=new T.Color(0xffffff);for(let i=0;i<parts.length;i++)mesh.setColorAt(i,white);mesh.instanceColor.setUsage(T.DynamicDrawUsage);}mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
  const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
  const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
  const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
@@ -206,8 +210,24 @@ export function buildChristmas(T){
  const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
  const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
  // Soft ground illumination for every lantern, including ones outside the real-light budget.
- const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.24,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const poolGeo=new T.PlaneGeometry(26,26);for(const {x,z} of lamps){const m=flat(poolGeo,poolMat,x,z,.060);m.renderOrder=1;m.receiveShadow=false;}
+ const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ // One stationary, instanced pool per lantern; no lamp selection or timed fade.
+ const poolGeo=new T.PlaneGeometry(26,26);poolGeo.rotateX(-Math.PI/2);
+ const pools=batch(poolGeo,poolMat,lamps.length,false);pools.name='Distance graded lantern pools';pools.renderOrder=1;pools.receiveShadow=false;
+ const lampLevels=new Float32Array(lamps.length),lampTint=new T.Color(),lampHaloColor=new T.Color(0xff8d32).multiplyScalar(.62);
+ lamps.forEach(({x,z},i)=>{put(pools,i,x,.060,z,1,1,1);pools.setColorAt(i,lampTint.setRGB(1,1,1));});
+ pools.instanceMatrix.needsUpdate=true;pools.instanceColor.setUsage(T.DynamicDrawUsage);pools.computeBoundingSphere();
+ let lastLampX=Infinity,lastLampZ=Infinity;
+ function updateStationaryLampGlow(p){
+  if(Math.abs(p.x-lastLampX)<.035&&Math.abs(p.z-lastLampZ)<.035)return;
+  lastLampX=p.x;lastLampZ=p.z;
+  for(let i=0;i<lamps.length;i++){
+   const {x,z}=lamps[i],level=lampDistanceBrightness(Math.hypot(x-p.x,z-p.z));
+   lampLevels[i]=level;pools.setColorAt(i,lampTint.setRGB(level,level,level));
+   const glassLevel=.28+.72*level;if(lampGlassMesh)lampGlassMesh.setColorAt(i,lampTint.setRGB(glassLevel,glassLevel,glassLevel));
+  }
+  pools.instanceColor.needsUpdate=true;if(lampGlassMesh)lampGlassMesh.instanceColor.needsUpdate=true;
+ }
  const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
  const glowColor=glowGeo.getAttribute('color');glowColor.setUsage(T.DynamicDrawUsage);
@@ -223,9 +243,10 @@ export function buildChristmas(T){
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
-  lampController.update(time,playerPos||spawn,festivalLevel);
+  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
+  for(let i=0;i<lamps.length;i++){const level=lampLevels[i],j=bulbs.length+i;glowColor.setXYZ(j,lampHaloColor.r*level,lampHaloColor.g*level,lampHaloColor.b*level);}
   for(let i=0;i<bulbs.length;i++){
    const o=bulbs[i],phase=Math.atan2(o.z,o.x)*2.0+o.y*.62;
    const wave=.5+.5*Math.sin(time*2.1-phase),twinkle=.5+.5*Math.sin(time*(2.7+(i%5)*.18)+i*2.39996);
@@ -247,7 +268,7 @@ export function buildChristmas(T){
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
  const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfff4d9,fog:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
- function setFestival(a){festivalLevel=a;centralLight.intensity=38*a;poolMat.opacity=.24*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
+ function setFestival(a){festivalLevel=a;centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.
  const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});

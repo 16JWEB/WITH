@@ -72,7 +72,7 @@
  header{gap:3px}#worldOrientation button{padding:5px 5px;min-width:36px}#atmosphereToggle{padding:5px 4px}
 }
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
-<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span>1.45</small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
+<body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span>1.46</small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
 <div id="atmospherePanel" hidden aria-label="시간 및 날씨 설정"><div class="atmosphereChoices" role="group" aria-label="시간"><strong>시간</strong><button type="button" data-time="morning" aria-pressed="false">아침</button><button type="button" data-time="day" aria-pressed="false">낮</button><button type="button" data-time="sunset" aria-pressed="false">노을</button><button type="button" data-time="night" aria-pressed="false">밤</button></div><div id="weatherChoices" class="atmosphereChoices" role="group" aria-label="날씨"><strong>날씨</strong><button type="button" data-weather="clear" aria-pressed="false">맑음</button><button type="button" data-weather="light" aria-pressed="false">약한 눈</button><button type="button" data-weather="snow" aria-pressed="false">눈</button><button type="button" data-weather="heavy" aria-pressed="false">강한 눈</button></div></div>
 <div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
 <div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
@@ -840,7 +840,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.45');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.set('arrival','portal');url.searchParams.set('v','1.46');try{location.assign(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -893,7 +893,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v','1.45');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v','1.46');
  try{location.assign(url.href);return true;}catch(error){doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1502,11 +1502,12 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
-   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.'}
+   {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:adminWorld?'슬림한 사선 교차 니트, 흰색 눈꽃 자수와 두 줄 끝단.':'밀착 이중감기 양모 니트, 눈꽃 자수와 도톰하고 자연스럽게 움직이는 두 끝단.'}
   ];
-  // Experimental item is only registered and loaded in authenticated administrator world.
+  // The final overlap scarf is shared; comparison items remain administrator-only.
   let buildScarfStage1=null,buildScarfStage2=null,buildScarfStage3=null,buildScarfStage4=null,buildScarfStage4Volume=null,buildScarfDoubleWrap=null,buildScarfReference=null,buildScarfPuffy=null,buildScarfKnit=null,buildScarfSoftKnit=null,buildScarfBalancedKnit=null,buildScarfDesignSix=null,buildScarfWoolSeven=null,buildScarfMotionEight=null,buildScarfOverlapNine=null,scarfMotionEight=null;
-  if(adminWorld&&hasAdminAccess()){
+  const showScarfTests=adminWorld&&hasAdminAccess();
+  if(showScarfTests){
    // Keep the verified stage 1 geometry identical to scarf-stage1.js. Inline fallback
    // prevents a stale CDN or module load failure from hiding the experimental item.
    buildScarfStage1=(()=>{
@@ -1893,6 +1894,7 @@ function buildReferenceScarf(T,bodySurface,compact){
     return buildReferenceScarf;
    })();
    items.push({id:'winter-scarf-stage-reference',slot:'neck',name:'참고 시안형 이중감기 목도리',shortName:'시안형',icon:'🧣',description:'관리자 전용. 두 바퀴 감긴 넓은 천, 좌하에서 우상으로 올라가는 교차와 나란한 끝단을 비교합니다.'});
+  }
    buildScarfPuffy=(()=>{
 // Admin-only single cloth double-wrap test.
 function scarfPuffyData(bodySurface,compact=false,overlap=false){
@@ -1971,7 +1973,8 @@ function buildPuffyScarf(T,bodySurface,compact,overlap=false){
 
     return buildPuffyScarf;
    })();
-   items.push({id:'winter-scarf-stage-puffy',slot:'neck',name:'폭신 시안형 목도리',shortName:'폭신 시안형',icon:'🧣',description:'관리자 전용. 기존 시안형의 길이와 폭, 경로는 유지하고 둥근 단면과 바깥 볼륨만 보강한 목도리.'});
+   if(showScarfTests)items.push({id:'winter-scarf-stage-puffy',slot:'neck',name:'폭신 시안형 목도리',shortName:'폭신 시안형',icon:'🧣',description:'관리자 전용. 기존 시안형의 길이와 폭, 경로는 유지하고 둥근 단면과 바깥 볼륨만 보강한 목도리.'});
+  if(showScarfTests){
    buildScarfKnit=(()=>{
 // Stage 5 — material only. No displacement, no position or index edits.
 function scarfKnitUV(positions,section){
@@ -2094,6 +2097,7 @@ function buildSoftKnitScarf(T,bodySurface,compact,buildPuffy){
     return (T,bodySurface,compact)=>buildSoftKnitScarf(T,bodySurface,compact,buildScarfPuffy);
    })();
    items.push({id:'winter-scarf-stage-soft-knit',slot:'neck',name:'목도리 5단계 포실포실 니트',shortName:'포실 니트',icon:'🧣',description:'관리자 전용. 폭신 시안형의 형상은 유지하고 촘촘한 털실, 낮은 조직 대비와 부드러운 잔털 질감으로 개선합니다.'});
+  }
    buildScarfBalancedKnit=(()=>{
 // Stage 5C — balanced yarn image texture only; no fiber geometry or displacement.
 function scarfBalancedKnitUV(positions,section){
@@ -2157,7 +2161,7 @@ function buildBalancedKnitScarf(T,bodySurface,compact,buildPuffy){
 
     return (T,bodySurface,compact,overlap=false)=>buildBalancedKnitScarf(T,bodySurface,compact,(t,s,k)=>buildScarfPuffy(t,s,k,overlap));
    })();
-   items.push({id:'winter-scarf-stage-balanced-knit',slot:'neck',name:'목도리 5단계 균형 니트',shortName:'니트 50%',icon:'🧣',description:'관리자 전용. 기존 니트의 조직 대비를 약 절반으로 낮춘 이미지 텍스처. 추가 잔털 메시 없이 폭신 시안형의 형상을 유지합니다.'});
+   if(showScarfTests)items.push({id:'winter-scarf-stage-balanced-knit',slot:'neck',name:'목도리 5단계 균형 니트',shortName:'니트 50%',icon:'🧣',description:'관리자 전용. 기존 니트의 조직 대비를 약 절반으로 낮춘 이미지 텍스처. 추가 잔털 메시 없이 폭신 시안형의 형상을 유지합니다.'});
    buildScarfDesignSix=(()=>{
 // Stage 6: image-only snowflakes and two hem stripes. No geometry changes.
 function scarfDesignUV(positions,section){
@@ -2214,7 +2218,7 @@ function buildDesignScarf(T,bodySurface,compact,buildBalanced){
 
     return (T,bodySurface,compact,overlap=false)=>buildDesignScarf(T,bodySurface,compact,(t,s,k)=>buildScarfBalancedKnit(t,s,k,overlap));
    })();
-   items.push({id:'winter-scarf-stage-design-six',slot:'neck',name:'목도리 6단계 눈꽃 디자인',shortName:'눈꽃 6단계',icon:'🧣',description:'관리자 전용. 니트 50% 재질과 기존 메시를 유지하고 양쪽 끝단의 눈꽃과 흰색 두 줄을 이미지로 합성합니다.'});
+   if(showScarfTests)items.push({id:'winter-scarf-stage-design-six',slot:'neck',name:'목도리 6단계 눈꽃 디자인',shortName:'눈꽃 6단계',icon:'🧣',description:'관리자 전용. 니트 50% 재질과 기존 메시를 유지하고 양쪽 끝단의 눈꽃과 흰색 두 줄을 이미지로 합성합니다.'});
    buildScarfWoolSeven=(()=>{
 // Stage 7: static contact shade and matte wool, on the unchanged stage-6 geometry.
 function scarfWoolContact(positions,indices,section){
@@ -2270,7 +2274,7 @@ function buildWoolScarf(T,bodySurface,compact,buildDesign){
 
     return (T,bodySurface,compact,overlap=false)=>buildWoolScarf(T,bodySurface,compact,(t,s,k)=>buildScarfDesignSix(t,s,k,overlap));
    })();
-   items.push({id:'winter-scarf-stage-wool-seven',slot:'neck',name:'목도리 7단계 양모 재질',shortName:'양모 7단계',icon:'🧣',description:'관리자 전용. 눈꽃 6단계의 메시와 이미지를 그대로 유지하고 무광 양모 재질과 부드러운 접촉 음영을 추가합니다.'});
+   if(showScarfTests)items.push({id:'winter-scarf-stage-wool-seven',slot:'neck',name:'목도리 7단계 양모 재질',shortName:'양모 7단계',icon:'🧣',description:'관리자 전용. 눈꽃 6단계의 메시와 이미지를 그대로 유지하고 무광 양모 재질과 부드러운 접촉 음영을 추가합니다.'});
    scarfMotionEight=(()=>{
 // Stage 8: bounded hem motion. No edits to neutral position/index/UV/material.
 function scarfMotionTargets(positions,section){
@@ -2397,9 +2401,8 @@ function straightenOverlapHems(T,mesh,compact,motion){
 }
 
    buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
-   items.push({id:'winter-scarf-stage-motion-eight',slot:'neck',name:'목도리 8단계 움직임',shortName:'움직임 8단계',icon:'🧣',description:'관리자 전용. 양모 7단계의 형상과 디자인을 유지하고 끝단만 이동과 점프에 따라 부드럽게 흔들립니다.'});
-   items.push({id:'winter-scarf-stage-overlap-nine',slot:'neck',name:'목도리 9단계 밀착 겹침형',shortName:'겹침 9단계',icon:'🧣',description:'관리자 전용. 안쪽 감김부 상단 약 10% 노출 목표, 바깥 감김부 상향, 두 끝단의 두께와 배 앞 여유 공간 보강, 하단을 자연스럽게 펴고 흔들림 강도 완화. 기존 눈꽃 양모 유지.'});
-  }
+   if(showScarfTests)items.push({id:'winter-scarf-stage-motion-eight',slot:'neck',name:'목도리 8단계 움직임',shortName:'움직임 8단계',icon:'🧣',description:'관리자 전용. 양모 7단계의 형상과 디자인을 유지하고 끝단만 이동과 점프에 따라 부드럽게 흔들립니다.'});
+   if(showScarfTests)items.push({id:'winter-scarf-stage-overlap-nine',slot:'neck',name:'목도리 9단계 밀착 겹침형',shortName:'겹침 9단계',icon:'🧣',description:'관리자 전용. 안쪽 감김부 상단 약 10% 노출 목표, 바깥 감김부 상향, 두 끝단의 두께와 배 앞 여유 공간 보강, 하단을 자연스럽게 펴고 흔들림 강도 완화. 기존 눈꽃 양모 유지.'});
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
@@ -2534,7 +2537,7 @@ function makeScarf(){
    if(!motionEightState)return;
    const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
    if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
-   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!hasAdminAccess();
+   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||(adminWorld&&!hasAdminAccess());
    const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,speed,jumpCount>0,vy,!!(groundDash||dashing||axel),calm);
    if(!m.left&&!m.right){weights[0]=weights[1]=0;return;}
    let samples=motionEightSamples.get(mesh.geometry);if(!samples){samples=scarfMotionEight.scarfMotionSamples(mesh.geometry);motionEightSamples.set(mesh.geometry,samples);}
@@ -2620,7 +2623,7 @@ function makeScarf(){
   }
   function apply(){
    for(const item of items){const on=equipped[item.slot]===item.id;let obj=cache.get(item.id);
-    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight,'winter-scarf-stage-overlap-nine':buildScarfOverlapNine})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else obj=item.id==='santa-hat'?makeHat():makeScarf();cache.set(item.id,obj);}
+    if(on&&!obj){if(item.id.startsWith('winter-scarf-stage')){const builder=({'winter-scarf-stage1':buildScarfStage1,'winter-scarf-stage2':buildScarfStage2,'winter-scarf-stage3':buildScarfStage3,'winter-scarf-stage4':buildScarfStage4,'winter-scarf-stage4-volume':buildScarfStage4Volume,'winter-scarf-stage-double':buildScarfDoubleWrap,'winter-scarf-stage-reference':buildScarfReference,'winter-scarf-stage-puffy':buildScarfPuffy,'winter-scarf-stage-knit':buildScarfKnit,'winter-scarf-stage-soft-knit':buildScarfSoftKnit,'winter-scarf-stage-balanced-knit':buildScarfBalancedKnit,'winter-scarf-stage-design-six':buildScarfDesignSix,'winter-scarf-stage-wool-seven':buildScarfWoolSeven,'winter-scarf-stage-motion-eight':buildScarfMotionEight,'winter-scarf-stage-overlap-nine':buildScarfOverlapNine})[item.id];if(!adminWorld||!hasAdminAccess()||!builder)continue;obj=builder(T,bodySurface,compact);rig.add(obj);}else if(item.id==='santa-hat')obj=makeHat();else if(adminWorld)obj=makeScarf();else{obj=buildScarfOverlapNine(T,bodySurface,compact);rig.add(obj);}cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
    }
   }

@@ -158,7 +158,7 @@ const appearancePalettes=[
  {fur:'#fff0c9',hex:0xfff0c9,tail:0xfff9ef,ear:0xffaebc,rim:0xffd6c9,ink:'#492b23',iris:['#38201b','#583226','#86533b'],cheek:['#ff96aa','#ffb4be','#ffb4be00'],stripe:'#a3474e',tongue:['#f993a7','#ffc3c5'],rough:.69,eyeGloss:.47}
 ];
 // 0 original, 1 vivid palette, 2 vivid palette + mochi sculpt. No production change.
-let appearanceMode=adminWorld?3:0,vividAppearance=appearanceMode!==0;
+let appearanceMode=adminWorld?4:0,vividAppearance=appearanceMode!==0;
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
 const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24}};
@@ -198,8 +198,10 @@ function shapedRadius(y,mochi=false){const r=radiusAt(y);return mochi?r+(1.005-r
 function shapedDepth(y,mochi=false){const d=depthAt(y);return mochi?d+(.866-d)*.32*sculptBand(y,.82,1.02,1.11,1.25):d;}
 const ringHeights=Array.from({length:RINGS+1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*i/RINGS)));
 // Convex cheek/muzzle contour; facial art remains attached to the curved UV surface.
-function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false){
- const x=Math.sin(a)*rx,front=Math.max(0,Math.cos(a));
+function bodySurface(y,a,rx=radiusAt(y),rz=depthAt(y),mochi=false,rounded=false){
+ // Local belly shaping only on the lower sides: leave front scarf ends, upper wrap and tail anchor intact.
+ const side=Math.sin(a),belly=rounded?.062*sculptBand(y,.17,.30,.39,.50)*sculptEase((Math.abs(side)-.78)/.18):0;
+ const x=side*rx*(1+belly),front=Math.max(0,Math.cos(a));
  const cheek=Math.exp(-(((Math.abs(x)-.57)/.25)**2+((y-1.23)/.31)**2));
  const muzzle=Math.exp(-((x/.28)**2+((y-1.20)/.19)**2));
  const softness=mochi?sculptBand(y,.82,1.10,1.36,1.93)*sculptEase((Math.abs(x)-.22)/.24):0;
@@ -223,7 +225,7 @@ function surfaceRoughness(x,y,front,vivid=vividAppearance,refined=false){
  const cheek=ellipseMask(Math.abs(x),y,f.cheekX,f.cheekY,f.cheekRX,f.cheekRY,.36);
  return palette.rough+.055*cheek-palette.eyeGloss*eye-.18*mouth;
 }
-function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode===3){
+function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode>=3){
  const W=512,H=512,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d'),im=ctx.createImageData(W,H);
  const cols=Array.from({length:W},(_,i)=>{const a=((i+.5)/W-.5)*Math.PI*2;return {sin:Math.sin(a),front:Math.cos(a)>0};});
  for(let j=0;j<H;j++){const y=high-(j+.5)/H*(high-low),rx=shapedRadius(y,mochi);
@@ -231,7 +233,7 @@ function makeRoughnessTexture(vivid=vividAppearance,mochi=appearanceMode>=2,refi
  }
  ctx.putImageData(im,0,0);const map=new T.CanvasTexture(cv);map.name='Usagi satin and eye roughness';map.colorSpace=T.NoColorSpace;return map;
 }
-function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode===3){
+function makeFaceTexture(closed=0,vivid=vividAppearance,mochi=appearanceMode>=2,refined=appearanceMode>=3){
  const palette=appearancePalette(vivid),rgb=vivid?[(palette.hex>>16)&255,(palette.hex>>8)&255,palette.hex&255]:FUR_RGB;
  const W=1024,H=1024,src=document.createElement('canvas');src.width=W;src.height=H;
  const c=src.getContext('2d',{willReadFrequently:true});c.fillStyle=palette.fur;c.fillRect(0,0,W,H);
@@ -303,10 +305,10 @@ function finishNormals(geo,rows,segs,offset=1){
  for(let i=0;i<rows;i++){const a=offset+i*(segs+1),b=a+segs;const x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l)}
  n.needsUpdate=true;geo.computeBoundingSphere();return geo;
 }
-function buildBody(mochi=false){
+function buildBody(mochi=false,rounded=false){
  const p=[0,low,0],uv=[.5,0],idx=[],stride=SEGS+1;
  for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=shapedRadius(y,mochi),rz=shapedDepth(y,mochi),v=(y-low)/(high-low);
-  for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(y,a,rx,rz,mochi));uv.push(j/SEGS,v)}
+  for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(y,a,rx,rz,mochi,rounded));uv.push(j/SEGS,v)}
  }
  const top=p.length/3;p.push(0,high,0);uv.push(.5,1);
  for(let j=0;j<SEGS;j++)idx.push(0,1+j+1,1+j);
@@ -314,9 +316,10 @@ function buildBody(mochi=false){
  const last=1+(RINGS-2)*stride;for(let j=0;j<SEGS;j++)idx.push(last+j,last+j+1,top);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);return finishNormals(geo,RINGS-1,SEGS);
 }
-const bodyMesh=mesh(buildBody(appearanceMode>=2),fur,rig);bodyMesh.name='Sculpted seamless head and body';
-const bodyGeometryCache=new Map([[appearanceMode>=2,bodyMesh.geometry]]);
-function bodyGeometry(mochi){if(!bodyGeometryCache.has(mochi))bodyGeometryCache.set(mochi,buildBody(mochi));return bodyGeometryCache.get(mochi);}
+const bodyMesh=mesh(buildBody(appearanceMode>=2,appearanceMode>=4),fur,rig);bodyMesh.name='Sculpted seamless head and body';
+const bodyShapeKey=mode=>mode>=4?2:mode>=2?1:0;
+const bodyGeometryCache=new Map([[bodyShapeKey(appearanceMode),bodyMesh.geometry]]);
+function bodyGeometry(mode){const k=bodyShapeKey(mode);if(!bodyGeometryCache.has(k))bodyGeometryCache.set(k,buildBody(k>=1,k===2));return bodyGeometryCache.get(k);}
 function syncBodyShape(model,geometry){const body=model?.getObjectByName('Sculpted seamless head and body');if(body)body.geometry=geometry;}
 // Long softly tapered ears, rounded cross-section and inset pink front surface as vertex color.
 const earProfile=[[0,0,0],[.06,.105,.080],[.15,.148,.105],[.32,.162,.115],[.54,.181,.126],[.74,.19,.132],[.85,.18,.124],[.94,.126,.09],[1,0,0]];
@@ -350,7 +353,44 @@ for(const side of [-1,1]){
  const foot=new T.Group();foot.name='Legacy foot channel';foot.position.set(side*.265,.155,.035);rig.add(foot);feet.push(foot);
 }
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
-const articulatedRig=createWorldRig(T,rig,plush,arms,feet);articulatedRig.sync();
+const articulatedRig=createWorldRig(T,rig,plush,arms,feet);
+// Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
+function roundedEarPoint(x,y,z){
+ const q=y/1.10,w=sculptBand(q,.12,.29,.43,.55);
+ return [x*(1+.07*w),y,z*(1+.06*w)];
+}
+function roundedPawPoint(x,y,z,arm){
+ const t=-y/(arm?.50:.43),w=sculptBand(t,.62,.79,.88,.98);
+ const q=Math.max(0,Math.min(1,(t-.58)/.42)),toe=arm?0:.036*q*q*(3-2*q);
+ return [x*(1+.13*w),y,toe+(z-toe)*(1+.09*w)];
+}
+function roundedPartGeometry(source,fn,rows,segs){
+ const geo=source.clone(),p=geo.getAttribute('position');
+ for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(p.getX(i),p.getY(i),p.getZ(i)));
+ p.needsUpdate=true;finishNormals(geo,rows,segs);geo.computeBoundingBox();return geo;
+}
+const originalParts=new Map();
+if(adminWorld){
+ for(const name of ['Ear L','Ear R']){const part=rig.getObjectByName(name);if(part)originalParts.set(name,part.geometry);}
+ for(const limb of articulatedRig.limbs)for(const part of [limb.arm.skin,limb.leg.skin])originalParts.set(part.name,part.geometry);
+}
+let roundedParts=null;
+function partGeometries(rounded){
+ if(!rounded)return originalParts;
+ if(roundedParts)return roundedParts;
+ const next=new Map(),cache=new Map();
+ for(const [name,source] of originalParts){
+  const ear=name.startsWith('Ear '),arm=name.includes('arm'),kind=ear?'ear':arm?'arm':'leg';
+  let geo=cache.get(kind);if(!geo){geo=roundedPartGeometry(source,ear?roundedEarPoint:(x,y,z)=>roundedPawPoint(x,y,z,arm),ear?47:31,ear?48:24);cache.set(kind,geo);}
+  next.set(name,geo);
+ }
+ roundedParts=next;return next;
+}
+let activeParts=partGeometries(appearanceMode>=4);
+function syncPartShape(model,parts){if(!model)return;for(const [name,geometry] of parts){const part=model.getObjectByName(name);if(part)part.geometry=geometry;}}
+function syncCharacterShape(model){syncBodyShape(model,bodyMesh.geometry);syncPartShape(model,activeParts);}
+if(adminWorld)syncPartShape(rig,activeParts);
+articulatedRig.sync();
 // Clone the skeleton as well as the mesh, so neutral GLB exports never use live bones.
 let cloneSkeleton=null,restRig=null;
 // Snapshot the neutral rig once, before world animation starts. A preview import failure must not block gameplay.
@@ -481,39 +521,39 @@ const {createChargeController,createChargeEffects,CHARGE}=await import('./charge
 // Cache one face/roughness/ear palette per comparison mode. Other expressions remain lazy.
 const appearanceCache=new Map();
 const initialAppearance={faces:[fur.map,null,null,null],roughness:fur.roughnessMap,ear:earMesh.getAttribute('color')};
-appearanceCache.set(appearanceMode,initialAppearance);
+appearanceCache.set(Math.min(appearanceMode,3),initialAppearance);
 let appearanceAssets=initialAppearance,castEyeIndex=0;
-function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode>=2,mode===3));}
+function faceFor(assets,i,mode){return assets.faces[i]||(assets.faces[i]=makeFaceTexture(i,mode!==0,mode>=2,mode>=3));}
 function setCastExpression(i,force=false){
  if(i===castEyeIndex&&!force)return;
  fur.map=faceFor(appearanceAssets,i,appearanceMode);fur.roughnessMap=i===0?appearanceAssets.roughness:null;
  fur.roughness=i===0?1:appearancePalette().rough;fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
- if(!adminWorld||!hasAdminAccess()||![0,1,2,3].includes(mode)||mode===appearanceMode)return false;
- const vivid=mode!==0,mochi=mode>=2,refined=mode===3;
- let assets=appearanceCache.get(mode);
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4].includes(mode)||mode===appearanceMode)return false;
+ const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
+ let assets=appearanceCache.get(assetKey);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
  if(!assets){
   const sharedEar=vivid?[1,2,3].map(m=>appearanceCache.get(m)?.ear).find(Boolean):null;
-  assets={faces:[makeFaceTexture(0,vivid,mochi,refined),null,null,null],roughness:makeRoughnessTexture(vivid,mochi,refined),ear:sharedEar||earGeo(vivid,true)};appearanceCache.set(mode,assets);
+  assets={faces:[makeFaceTexture(0,vivid,mochi,refined),null,null,null],roughness:makeRoughnessTexture(vivid,mochi,refined),ear:sharedEar||earGeo(vivid,true)};appearanceCache.set(assetKey,assets);
  }
  faceFor(assets,castEyeIndex,mode);
- const geometry=bodyGeometry(mochi);
+ const geometry=bodyGeometry(mode),parts=partGeometries(mode>=4);
  appearanceMode=mode;vividAppearance=vivid;appearanceAssets=assets;const palette=appearancePalette();
- bodyMesh.geometry=geometry;syncBodyShape(restRig,geometry);
+ bodyMesh.geometry=geometry;activeParts=parts;syncPartShape(rig,activeParts);syncCharacterShape(restRig);
  plush.color.setHex(palette.hex);plush.roughness=palette.rough;earMat.roughness=vivid?.72:.82;tailMat.roughness=vivid?.77:.88;
- earMesh.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
+ earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);
  appearanceUniforms.usagiVivid.value=vivid?1:0;updateAppearanceLight();appearanceRevision++;return true;
 }
 if(adminWorld){
  const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
+ function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
  label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
  document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%4);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
+ compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%5);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -1654,7 +1694,7 @@ function makeScarf(){
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
-   if(previewAppearanceRevision!==appearanceRevision){syncBodyShape(previewRig,bodyMesh.geometry);previewDirty=true;previewAppearanceRevision=appearanceRevision;}
+   if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);previewDirty=true;previewAppearanceRevision=appearanceRevision;}
    if(!previewDirty)return;
    try{
     const dpr=renderer.getPixelRatio(),limit=Math.min(dpr,compact?1.15:1.5);

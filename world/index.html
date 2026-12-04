@@ -115,7 +115,7 @@ if(winter){document.getElementById('mapName').textContent=indoors?'목조 주택
  function mountWorldCoinBalance(wallet){
   if(!worldAccess())return;
   const row=document.createElement('div');row.id='worldCoinBalance';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
-  const icon=document.createElement('img');icon.src='./with-coin.svg';icon.alt='위드코인';icon.width=22;icon.height=22;
+  const icon=document.createElement('img');icon.src=adminWorld?'./with-coin-admin.svg?v=1':'./with-coin.svg';icon.alt='위드코인';icon.width=22;icon.height=22;
   const amount=document.createElement('span');amount.textContent='—';row.append(icon,amount);
   const hud=document.getElementById('hud'),group=document.createElement('div');group.id='worldLocationHud';hud.before(group);group.append(hud,row);
   function sync(snapshot){
@@ -765,7 +765,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  // Arcade controls exist only in interiors containing the cabinet.
  const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
  if(arcade&&worldAccess()){
-  try{const {createArcadeUI}=await import('./abc-arcade-ui.js?v=4');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=1':'./abc-arcade-ui.js?v=4');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','ABC송 게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}
@@ -2136,7 +2136,7 @@ function makeScarf(){
   if(adminWorld&&hasAdminAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
-   const coin=document.createElement('img');coin.src='./with-coin.svg';coin.alt='';coin.width=25;coin.height=25;
+   const coin=document.createElement('img');coin.src=adminWorld?'./with-coin-admin.svg?v=1':'./with-coin.svg';coin.alt='';coin.width=25;coin.height=25;
    const name=document.createElement('span');name.textContent='위드코인';
    const balance=document.createElement('strong');balance.textContent='—';
    const note=document.createElement('small');note.textContent='불러오는 중';

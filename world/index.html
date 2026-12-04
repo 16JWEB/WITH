@@ -35,6 +35,11 @@
 #destinationList{display:grid;gap:6px}.destination-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 8px;min-height:52px;background:#263a51;touch-action:pan-y}.destination-item strong,.destination-item small{display:block}.destination-item strong{font-size:13px}.destination-item small{font-size:10px;margin-top:3px}.destination-item:disabled{opacity:.58;cursor:default}.destination-icon{font-size:22px;flex:none}.destination-copy{flex:1}.destination-current{font-size:10px;white-space:nowrap;color:#b9d4e7}#destinationHint{margin:7px 0 0;font-size:11px;color:#b9cce0;line-height:1.5}
 #skillPanel>small{display:block;margin-bottom:7px}#portalSkill{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:11px 8px;background:#2a3d55}#portalSkill:disabled{opacity:.56}#portalIcon{width:29px;height:33px;flex:none;border:2px solid #c0d6ff;border-radius:50%;background:radial-gradient(ellipse,#29467a,#8b83c5 65%,#c3e8ff);box-shadow:0 0 9px #aacbff66}#portalSkill strong,#portalSkill small{display:block}#portalSkill small{font-size:11px;margin-top:4px}#skillHint{margin:8px 0 0;color:#b9cce0;font-size:11px;line-height:1.5}
 #hud{max-width:calc(100% - 100px)}
+#worldCoinBalance{display:flex;align-items:center;gap:5px;margin-top:5px;color:#ffe4a1;font-size:13px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;min-width:0}
+#worldCoinBalance img{width:22px;height:22px;flex:none;display:block}
+#worldCoinBalance span{min-width:0;overflow-wrap:anywhere}
+#worldCoinBalance[hidden]{display:none}
+@media(max-width:650px){#worldCoinBalance{gap:4px;font-size:11px;margin-top:4px}#worldCoinBalance img{width:18px;height:18px}}
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}#houseAction{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#263c34ed;color:white;border:1px solid #c5e6d4;border-radius:9px;padding:7px 12px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#houseAction[hidden]{display:none}#arcadeAction{position:absolute;z-index:3;transform:translate(-50%,-100%);min-height:42px;padding:7px 14px;background:#6f4227f5;color:#fff5df;border:1px solid #ffdc96;border-radius:10px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#arcadeAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 #atmosphereToggle{font-size:12px;min-height:34px;padding:6px 10px}#atmospherePanel{margin:0 0 10px;padding:10px;border:1px solid #40586d;border-radius:10px;background:#1a2a3b;display:flex;flex-wrap:wrap;align-items:center;gap:10px}#atmosphereToggle[hidden],#atmospherePanel[hidden],#weatherChoices[hidden]{display:none}.atmosphereChoices{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.atmosphereChoices strong{font-size:12px;margin-right:3px}.atmosphereChoices button{font-size:12px;padding:6px 10px;min-height:34px}.atmosphereChoices button[aria-pressed="true"]{background:#426655;border-color:#9ddbc2;color:#fff}
@@ -101,6 +106,20 @@ if(winter){document.getElementById('mapName').textContent=indoors?'목조 주택
  function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  let withCoinWallet=null;
+ // Read-only HUD uses the same administrator wallet as the inventory; no new grants or storage.
+ function mountWorldCoinBalance(wallet){
+  if(!adminWorld||!hasAdminAccess())return;
+  const row=document.createElement('div');row.id='worldCoinBalance';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
+  const icon=document.createElement('img');icon.src='./with-coin.svg';icon.alt='위드코인';icon.width=22;icon.height=22;
+  const amount=document.createElement('span');amount.textContent='—';row.append(icon,amount);document.getElementById('hud').append(row);
+  function sync(snapshot){
+   row.hidden=!hasAdminAccess();if(row.hidden){amount.textContent='—';return;}
+   const valid=snapshot?.available&&Number.isSafeInteger(snapshot.balance)&&snapshot.balance>=0;
+   amount.textContent=valid?snapshot.balance.toLocaleString('ko-KR'):'—';
+   row.title=valid?'보유 위드코인':snapshot?.code==='loading'?'위드코인 불러오는 중':'위드코인 잔액 확인 불가';
+  }
+  if(wallet)wallet.subscribe(sync);else sync(null);
+ }
  if(adminWorld&&hasAdminAccess())try{
   const {createAdminWallet}=await import('./with-coin.js?v=1');
   if(hasAdminAccess()){withCoinWallet=createAdminWallet({canAccess:hasAdminAccess});void withCoinWallet.refresh();
@@ -108,6 +127,7 @@ if(winter){document.getElementById('mapName').textContent=indoors?'목조 주택
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hasAdminAccess())void withCoinWallet.refresh();});
   }
  }catch(error){console.warn('WITH COIN wallet unavailable',error);}
+ if(adminWorld&&hasAdminAccess())mountWorldCoinBalance(withCoinWallet);
  // Public cosmetics are independent of the administrator session and test storage.
  const avatarAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  if(adminWorld){const back=document.getElementById('worldBack');back.href='../index.html#admin-tests';back.target='_parent';back.textContent='← 게임 테스트';back.addEventListener('click',e=>{if(hasAdminAccess()){e.preventDefault();window.parent.location.hash='admin-tests';}});}

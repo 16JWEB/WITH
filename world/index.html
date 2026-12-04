@@ -128,7 +128,7 @@ const {buildMeadow}=await import('./meadow.js?v=3');const map=buildMeadow(T);sce
 const {buildExpansion}=await import('./expansion.js?v=8');expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
-const {upgradeScenery}=await import('./visual-upgrade.js?v=5');
+const {upgradeScenery}=await import('./visual-upgrade.js?v=6');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics);obstacles.push(...sceneryDetail.obstacles);
 if(winter){doors=cottageDoors(expansion.layout.plots);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse')));if(exit)spawn={...exit.front,heading:0};}
 }

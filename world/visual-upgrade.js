@@ -7,10 +7,53 @@ function texture(T,kind,rx,ry=rx){
  const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(rx,ry);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;return tex;
 }
 export function cottageLayout(plots){return plots.filter(p=>p.id==='east-north'||p.id==='east-south').map(p=>({x:p.x,z:p.z,id:p.id,r:5.15,h:6.1}));}
-function winterDetails(T,scene,layout,existing){
+function cottageFestiveLayout(){
+ const snow=[],bulbs=[],leaves=[],berries=[],bows=[],pine=[],gold=[];
+ const slope=1.85/3.1;
+ for(const face of [-1,1]){
+  for(let i=0;i<=24;i++){const x=-3.38+i*6.76/24,y=5.65-Math.abs(x)*slope;
+   snow.push([x,y+.045+.035*Math.sin(i*2.2),face*3.15,.25+.035*Math.cos(i*1.7),.14+.04*Math.sin(i*2.1)**2,.21]);
+   if(i%2===0)bulbs.push([x,y-.22,face*3.19,.076,.10,.076]);
+  }
+  for(const side of [-1,1])for(let i=0;i<10;i++){
+   const z=-2.95+i*5.9/9;bulbs.push([side*3.43,3.50,z,.076,.10,.076]);
+   snow.push([side*3.43,3.76,z,.20,.15+.04*Math.sin(i*1.8)**2,.38]);
+  }
+ }
+ // Festive wreaths and evergreen window boxes, all attached to the facade.
+ for(const [x,y,z,r] of [[0,1.25,2.91,.30],[0,4.91,2.74,.35]]){
+  for(let i=0;i<16;i++){const a=i*Math.PI*2/16;leaves.push([x+Math.cos(a)*r,y+Math.sin(a)*r,z,.12,.10,.075,a]);
+   if(i%3===0)berries.push([x+Math.cos(a)*r,y+Math.sin(a)*r,z+.065,.047,.047,.047]);}
+  for(const side of [-1,1])bows.push([x+side*.075,y+r*.92,z+.085,.10,.057,.055,-side*.45]);
+  berries.push([x,y+r*.92,z+.10,.052,.052,.045]);
+ }
+ for(const x of [-1.95,1.95])for(let i=0;i<9;i++){
+  const dx=(i-4)*.135;pine.push([x+dx,1.43+.045*Math.sin(i*2.2),2.91,.12,.10,.13]);
+  if(i%3===0)berries.push([x+dx,1.49,3.01,.047,.047,.047]);
+ }
+ return {snow,bulbs,leaves,berries,bows,pine,gold};
+}
+function addCottageFestive(T,group,std,glowMap,compact=false){
+ const d=cottageFestiveLayout(),dummy=new T.Object3D();
+ function instances(name,geo,mat,parts){
+  const mesh=new T.InstancedMesh(geo,mat,parts.length);mesh.name=name;mesh.castShadow=false;mesh.receiveShadow=true;
+  parts.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);return mesh;
+ }
+ const orb=new T.SphereGeometry(1,compact?8:12,compact?6:8);
+ instances('Rounded snowy eaves',orb,std(0xf5f8ff),d.snow);
+ instances('Warm eave lights',orb,new T.MeshBasicMaterial({color:0xffd18a,toneMapped:false}),d.bulbs);
+ const greens=std(0x284f36,{roughness:.93}),red=std(0xb62e37,{roughness:.62});
+ instances('Evergreen wreaths and window sprigs',orb,greens,[...d.leaves,...d.pine]);
+ instances('Holly berries and ribbons',orb,red,[...d.berries,...d.bows]);
+ const gp=[];for(const [x,y,z] of d.bulbs)gp.push(x,y,z);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(gp,3));
+ const halo=new T.Points(geo,new T.PointsMaterial({map:glowMap,color:0xffc477,size:.68,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));halo.name='Soft warm fairy light halos';group.add(halo);
+}
+function winterDetails(T,scene,layout,existing,compact){
  const root=new T.Group();root.name='Snowy timber cottages and rink lights';const obstacles=[];
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra}),wood=texture(T,'wood',3,1);
- const mats={wall:std(0xb77b50,{map:wood}),beam:std(0x694632,{map:wood}),roof:std(0x3b535f),snow:std(0xf4f8ff),stone:std(0x8e97a4),glass:std(0xffd79c,{emissive:0xffb15a,emissiveIntensity:1.6,roughness:.45}),door:std(0x6e3733),metal:std(0x3c4856)};
+ const mats={wall:std(0xb78457,{map:wood}),beam:std(0x70442b,{map:wood}),roof:std(0x684334,{map:wood}),snow:std(0xf4f8ff),stone:std(0x8e97a4),glass:std(0xffd79c,{emissive:0xffb15a,emissiveIntensity:1.25,roughness:.45}),door:std(0x6e3733),metal:std(0x3c4856)};
  const box=new T.BoxGeometry(1,1,1),dummy=new T.Object3D();
  function batch(group,items){for(const [key,parts] of Object.entries(items)){if(!parts.length)continue;const mesh=new T.InstancedMesh(box,mats[key],parts.length);mesh.castShadow=key!=='glass';mesh.receiveShadow=true;parts.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);}}
  const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,207,133,.30)');g.addColorStop(.35,'rgba(255,194,111,.15)');g.addColorStop(1,'rgba(255,180,90,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
@@ -23,16 +66,39 @@ function winterDetails(T,scene,layout,existing){
   const gable=new T.Shape();gable.moveTo(-3.1,0);gable.lineTo(3.1,0);gable.lineTo(0,1.85);gable.closePath();
   const geo=new T.ExtrudeGeometry(gable,{depth:5.2,bevelEnabled:false});geo.translate(0,3.6,-2.6);const wall=new T.Mesh(geo,mats.wall);wall.castShadow=true;wall.receiveShadow=true;group.add(wall);
   const ang=Math.atan2(1.85,3.1),span=4.1;
-  for(const side of [-1,1]){put('roof',side*1.64,4.62,0,span,.20,6.25,-side*ang);put('snow',side*1.64,4.79,0,span+.09,.20,6.35,-side*ang);put('beam',side*3.06,1.95,0,.20,3.4,5.25);put('beam',side*3.08,1.92,2.66,.22,3.4,.18);}
-  put('snow',0,5.65,0,.40,.22,6.38);put('beam',0,3.56,2.65,6.35,.20,.19);
+  for(const side of [-1,1]){put('roof',side*1.64,4.62,0,span,.20,6.25,-side*ang);put('snow',side*1.64,4.79,0,span+.14,.32,6.35,-side*ang);put('beam',side*3.06,1.95,0,.20,3.4,5.25);put('beam',side*3.08,1.92,2.66,.22,3.4,.18);}
+  put('snow',0,5.71,0,.48,.30,6.38);put('beam',0,3.56,2.65,6.35,.20,.19);
   for(let i=0;i<10;i++)for(const side of [-1,1])put('beam',0,.48+i*.30,side*2.61,6.2,.038,.035);
   function windowFront(x,y,z){put('glass',x,y,z,1.10,1.18,.07);for(const dx of [-.62,.62,0])put('beam',x+dx,y,z+.055,.11,1.34,.11);for(const dy of [-.64,.64,0])put('beam',x,y+dy,z+.055,1.35,.105,.11);put('snow',x,y-.72,z+.07,1.42,.10,.27);}
   for(const x of [-1.95,1.95])windowFront(x,2.10,2.68);windowFront(0,4.12,2.68);
   for(const side of [-1,1]){put('glass',side*3.15,2.08,0,.07,1.22,1.40);for(const z of [-.75,0,.75])put('beam',side*3.20,2.08,z,.12,1.35,.10);for(const y of [1.42,2.08,2.74])put('beam',side*3.20,y,0,.12,.10,1.56);}
-  put('door',0,1.22,2.69,1.34,2.12,.12);for(const x of [-.75,.75])put('beam',x,1.28,2.78,.15,2.22,.18);put('beam',0,2.42,2.78,1.65,.18,.18);put('glass',0,1.78,2.77,.67,.48,.04);put('metal',.45,1.10,2.80,.11,.11,.08);
+  put('door',0,1.22,2.69,1.34,2.12,.12);for(const x of [-.75,.75])put('beam',x,1.28,2.78,.15,2.22,.18);put('beam',0,2.42,2.78,1.65,.18,.18);put('metal',.45,1.10,2.80,.11,.11,.08);
   put('stone',0,.15,3.10,2.20,.30,.88);put('snow',0,.32,3.12,2.22,.08,.88);
   put('stone',index?1.8:-1.8,5.0,-1.1,.70,1.8,.70);put('snow',index?1.8:-1.8,5.96,-1.1,.86,.18,.86);
-  batch(group,items);pool(p.x,p.z+3.8,6.2,4.4);
+  // Arched front-door glass and matching warm timber mullions.
+  const arch=new T.Shape();arch.moveTo(-.32,0);arch.lineTo(.32,0);arch.lineTo(.32,.20);arch.absarc(0,.20,.32,0,Math.PI,false);arch.lineTo(-.32,0);
+  const ag=new T.ExtrudeGeometry(arch,{depth:.035,bevelEnabled:false,curveSegments:12});const aw=new T.Mesh(ag,mats.glass);aw.position.set(0,1.63,2.77);group.add(aw);
+  put('beam',0,1.88,2.82,.046,.52,.045);put('beam',0,1.83,2.82,.67,.046,.045);
+  // Decorative gable beams, warm shutters and window boxes.
+  for(const side of [-1,1]){
+   put('beam',side*1.55,4.53,2.72,3.65,.15,.18,-side*ang);
+   put('beam',side*3.28,1.95,0,.12,3.12,5.22);
+   for(const x of [-1.95,1.95]){
+    put('beam',x+side*.87,2.08,2.69,.27,1.16,.14);
+    put('beam',x+side*.87,2.08,2.78,.28,.09,.045);
+   }
+  }
+  for(const x of [-1.95,1.95]){
+   put('beam',x,1.38,2.85,1.34,.22,.34);
+   put('snow',x,1.49,2.87,1.30,.10,.33);
+  }
+  // Two amber wall sconces flank the existing entry without touching its trigger.
+  for(const x of [-1.04,1.04]){
+   put('metal',x,2.08,2.76,.13,.12,.23);
+   put('glass',x,2.03,2.94,.19,.29,.18);
+   put('metal',x,2.23,2.94,.25,.07,.24);put('metal',x,1.86,2.94,.23,.07,.22);
+  }
+  batch(group,items);addCottageFestive(T,group,std,glowMap,compact);pool(p.x,p.z+3.8,6.2,4.4);
   // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
   for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
    const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];
@@ -119,6 +185,6 @@ export function applyLightweightIce(T,scene){
  material.needsUpdate=true;return true;
 }
 export async function upgradeScenery(T,scene,layout,obstacles,winter,compact){
- const details=winter?winterDetails(T,scene,layout,obstacles):meadowDetails(T,scene,layout,obstacles,compact);
+ const details=winter?winterDetails(T,scene,layout,obstacles,compact):meadowDetails(T,scene,layout,obstacles,compact);
  scene.add(details.root);if(winter)applyLightweightIce(T,scene);return details;
 }

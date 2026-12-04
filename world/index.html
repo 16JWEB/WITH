@@ -103,9 +103,9 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current){const map=findMap(id);return map&&map.id!==current?map:null;}
 const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
 const winter=activeMap==='christmas';
-const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=2');
-const houseId=winter?validHouse(mapParams.get('house')):null,indoors=!!houseId;
-if(winter){document.getElementById('mapName').textContent=indoors?'목조 주택 내부':'크리스마스 마을';document.title=indoors?'WITH · 목조 주택':'WITH · 크리스마스 마을';}
+const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
+const houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
+if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 게임집'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}
  function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  // Released gameplay never reads administrator storage; invalid admin URLs cannot access either wallet.
@@ -148,9 +148,9 @@ if(indoors){
  // Released ABC arcade in cottage interiors.
  if(worldAccess()){
   try{
-   const {buildAbcArcade}=await import('./abc-arcade-stage2.js?v=1');
+   const {buildAbcArcade}=await import('./abc-arcade-stage2.js?v=2');
    if(worldAccess()){
-    arcade=buildAbcArcade(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+    arcade=buildAbcArcade(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     scene.add(arcade.root);obstacles.push(...arcade.obstacles);
    }
   }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
@@ -166,14 +166,14 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const {buildMeadow}=await import('./meadow.js?v=4');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
+const {buildMeadow}=await import('./meadow.js?v=5');const map=buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;
 }
-const {buildExpansion}=await import('./expansion.js?v=8');expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
+const {buildExpansion}=await import('./expansion.js?v=9');expansion=buildExpansion(T,winter);scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
-const {upgradeScenery}=await import('./visual-upgrade.js?v=7');
+const {upgradeScenery}=await import('./visual-upgrade.js?v=8');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics);obstacles.push(...sceneryDetail.obstacles);
-if(winter){doors=cottageDoors(expansion.layout.plots);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse')));if(exit)spawn={...exit.front,heading:0};}
+doors=cottageDoors(expansion.layout.plots,winter);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
  const {createAtmosphere}=await import('./weather-time.js?v=1');
@@ -805,8 +805,8 @@ function canUseDoor(){return !doorTransition&&!groundDash&&!axel&&!axelLanding&&
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
 function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
- doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?'크리스마스 마을로 나가는 중…':'목조 주택으로 들어가는 중…';loading.hidden=false;
- const url=new URL(location.href);url.searchParams.set('map','christmas');url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
+ doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
+ const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
  if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v','1.42');
  try{location.assign(url.href);return true;}catch(error){doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }

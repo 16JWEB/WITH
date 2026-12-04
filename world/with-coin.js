@@ -1,0 +1,67 @@
+// WITH COIN: device-local administrator wallet. No automatic grants or public-world changes.
+export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1';
+const sources=new Set(['abc','field','quest','event','shop','test']);
+const validInt=n=>Number.isSafeInteger(n)&&n>=0;
+const fail=code=>({ok:false,code});
+const blank=()=>({id:'wallet',balance:0,revision:0});
+const validWallet=w=>w?.id==='wallet'&&validInt(w.balance)&&validInt(w.revision);
+export function validOperation(kind,op){return ['earn','spend'].includes(kind)&&!!op&&sources.has(op.source)&&typeof op.id==='string'&&/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(op.id)&&Number.isSafeInteger(op.amount)&&op.amount>0;}
+export function applyOperation(w,existing,kind,op,now=Date.now()){
+ if(!validWallet(w))return fail('corrupt');if(!validOperation(kind,op))return fail('invalid');
+ const id=op.source+':'+op.id;
+ if(existing!==undefined){if(existing?.id!==id||existing.kind!==kind||existing.amount!==op.amount||existing.source!==op.source)return fail('conflict');return {ok:true,duplicate:true,balance:w.balance,revision:w.revision,receipt:{...existing}};}
+ if(kind==='spend'&&op.amount>w.balance)return fail('insufficient');
+ const balance=w.balance+(kind==='earn'?op.amount:-op.amount),revision=w.revision+1;
+ if(!validInt(balance)||!validInt(revision))return fail('overflow');
+ return {ok:true,duplicate:false,balance,revision,receipt:{id,source:op.source,kind,amount:op.amount,balanceAfter:balance,revision,createdAt:now},next:{id:'wallet',balance,revision}};
+}
+export function createAdminWallet({canAccess,idb,channelFactory}={}){
+ if(typeof canAccess!=='function')throw Error('Access guard required');
+ const access=()=>{try{return canAccess()===true;}catch{return false;}};
+ let db=null,opening=null,channel=null,disposed=false,snapshot=Object.freeze({available:false,balance:null,revision:null,code:'loading'});
+ const listeners=new Set();
+ function publish(s){if(disposed||s.available&&snapshot.available&&s.revision<snapshot.revision||Object.keys(s).every(k=>s[k]===snapshot[k]))return;snapshot=Object.freeze(s);for(const fn of listeners)try{fn(snapshot);}catch{}}
+ const unavailable=code=>publish({available:false,balance:null,revision:null,code});
+ function getDB(){
+  if(disposed||!access())return Promise.reject(Error('denied'));if(db)return Promise.resolve(db);if(opening)return opening;
+  opening=new Promise((resolve,reject)=>{
+   let req;try{req=(idb??globalThis.indexedDB).open(ADMIN_WALLET_DB,1);}catch(e){reject(e);return;}
+   let blocked=false;
+   req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('wallet'))d.createObjectStore('wallet',{keyPath:'id'}).add(blank());if(!d.objectStoreNames.contains('receipts'))d.createObjectStore('receipts',{keyPath:'id'});};
+   req.onblocked=()=>{blocked=true;reject(Error('blocked'));};req.onerror=()=>reject(req.error||Error('storage'));
+   req.onsuccess=()=>{const d=req.result;if(blocked||disposed||!access()){d.close();reject(Error('denied'));return;}db=d;d.onversionchange=()=>{d.close();if(db===d)db=null;unavailable('storage');};d.onclose=()=>{if(db===d){db=null;unavailable('storage');}};resolve(d);};
+  }).finally(()=>{opening=null;});return opening;
+ }
+ // Both stores participate in one transaction: failed receipt insertion rolls back balance changes.
+ function transaction(d,mode,work){return new Promise((resolve,reject)=>{
+  let tx,result,cause;try{tx=d.transaction(['wallet','receipts'],mode);}catch(e){reject(e);return;}
+  const abort=e=>{cause=e;try{tx.abort();}catch{}};
+  const run=fn=>()=>{try{fn();}catch(e){abort(e);}};
+  tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(cause||tx.error||Error('storage'));tx.onerror=()=>{};
+  try{work(tx,run,v=>{result=v;});}catch(e){abort(e);}
+ });}
+ async function refresh(){
+  if(disposed||!access()){unavailable('denied');return snapshot;}
+  try{const d=await getDB(),s=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('wallet');q.onsuccess=run(()=>{if(!validWallet(q.result))throw Error('corrupt');done(q.result);});});
+   if(!access()||disposed){unavailable('denied');return snapshot;}publish({available:true,balance:s.balance,revision:s.revision,code:null});
+  }catch(e){unavailable(e.message==='corrupt'?'corrupt':'storage');}return snapshot;
+ }
+ async function mutate(kind,input){
+  if(disposed||!access())return fail('denied');if(!validOperation(kind,input))return fail('invalid');
+  const op={source:input.source,id:input.id,amount:input.amount};
+  try{const d=await getDB();if(disposed||!access())return fail('denied');
+   const r=await transaction(d,'readwrite',(tx,run,done)=>{
+    const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get(op.source+':'+op.id);let count=0;
+    const proceed=run(()=>{if(++count!==2)return;if(disposed||!access()){done(fail('denied'));return;}
+     const r=applyOperation(a.result,b.result,kind,op);if(r.ok&&!r.duplicate){wallets.put(r.next);receipts.add(r.receipt);delete r.next;}done(r);
+    });a.onsuccess=proceed;b.onsuccess=proceed;
+   });
+   if(r.ok){if(access())publish({available:true,balance:r.balance,revision:r.revision,code:null});else unavailable('denied');if(!r.duplicate)try{channel?.postMessage({type:'changed'});}catch{}}
+   else if(r.code==='corrupt')unavailable('corrupt');return r;
+  }catch(e){unavailable('storage');return fail('storage');}
+ }
+ function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
+ if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(ADMIN_WALLET_DB);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
+ function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),dispose});
+}

@@ -26,6 +26,14 @@
 @media(any-pointer:coarse){#touchControls{display:block}.desktop-help,.dpad,.desktop-jump{display:none}.mobile-help{display:block}#stage{height:clamp(280px,72vh,850px);height:clamp(280px,72svh,850px)}}
 @media(any-pointer:coarse) and (orientation:landscape){main{padding:6px 10px}header{margin-bottom:5px}#stage{height:calc(100vh - 44px);height:calc(100svh - 44px);min-height:180px}#joystick{width:102px;height:102px;bottom:12px}.bar{margin-top:6px}}
 
+
+/* One proximity action beside the joystick, above the dash/jump row. */
+#touchInteract{display:none;position:absolute;left:calc(max(16px,env(safe-area-inset-left)) + clamp(100px,26vw,136px) + 8px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(80px,20vw,110px));min-width:80px;min-height:44px;max-width:110px;padding:8px 10px;border-radius:12px;background:#6f4227f5;color:#fff5df;border:1px solid #ffdc96;box-shadow:0 3px 12px #0005;font-size:13px;font-weight:800;line-height:1.2;text-align:center;z-index:3;touch-action:none}
+#touchInteract[hidden]{display:none!important}
+@media(any-pointer:coarse){#benchAction,#houseAction,#arcadeAction{display:none!important}#touchInteract:not([hidden]){display:block}}
+@media(any-pointer:coarse) and (max-width:360px){#touchInteract{left:calc(max(12px,env(safe-area-inset-left)) + 100px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 74px);max-width:96px;font-size:12px}}
+@media(any-pointer:coarse) and (orientation:landscape){#touchInteract{left:calc(max(16px,env(safe-area-inset-left)) + 110px);bottom:90px}}
+
 /* Skill controls are fixed to the game viewport, not the scrolling document. */
 #skillMenu{position:absolute;right:12px;top:12px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:calc(100% - 24px);pointer-events:none}
 #skillMenu button,#skillPanel,#destinationPanel{pointer-events:auto}#skillToggle{display:flex;align-items:center;gap:9px;background:#17283be8;border-color:#8babc8;font-weight:750;min-height:42px}#skillToggle kbd,#avatarToggle kbd{font-size:11px;padding:3px 5px;background:#43576e;border-radius:4px}#worldMenuButtons{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}#worldMenuButtons button[hidden]{display:none!important}#stage.has-avatar-menu #hud{max-width:max(55px,calc(100% - 220px))}#stage.has-avatar-menu #hud b{overflow-wrap:anywhere}@media(max-width:650px){#worldMenuButtons{gap:4px}#worldMenuButtons #skillToggle,#worldMenuButtons #avatarToggle{font-size:12px;gap:4px;padding:6px 7px;min-height:42px}#stage.has-avatar-menu #hud{max-width:max(50px,calc(100% - 190px))}}
@@ -74,8 +82,8 @@
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
 <body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span><span id="worldVersionNumber">1.53</span></small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
 <div id="atmospherePanel" hidden aria-label="시간 및 날씨 설정"><div class="atmosphereChoices" role="group" aria-label="시간"><strong>시간</strong><button type="button" data-time="morning" aria-pressed="false">아침</button><button type="button" data-time="day" aria-pressed="false">낮</button><button type="button" data-time="sunset" aria-pressed="false">노을</button><button type="button" data-time="night" aria-pressed="false">밤</button></div><div id="weatherChoices" class="atmosphereChoices" role="group" aria-label="날씨"><strong>날씨</strong><button type="button" data-weather="clear" aria-pressed="false">맑음</button><button type="button" data-weather="light" aria-pressed="false">약한 눈</button><button type="button" data-weather="snow" aria-pressed="false">눈</button><button type="button" data-weather="heavy" aria-pressed="false">강한 눈</button></div></div>
-<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
-<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 벤치 터치: 달려가서 앉기</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
+<div id="stage"><div id="loading" role="status">월드와 우사기 모델을 불러오는 중…</div><div id="hud"><b id="mapName">초원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchInteract" type="button" hidden>상호작용</button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
+<div class="bar"><p class="desktop-help">방향키 / WASD 달리기 · 왼쪽 드래그 시점 회전 · 오른쪽 클릭 자동 우회 이동 · Esc 이동 취소<br>휠 확대·축소 · 스페이스바 점프 / 2단 점프 · Shift 지상 / 공중 대시 (길게: 연속 지상 대시, 방향키/WASD로 조향) · 지상 대시 중 점프: 쿼드러플 악셀 · K 스킬 · 벤치 클릭: 달려가서 앉기 / F 가까운 벤치</p><p class="mobile-help">왼쪽 조이스틱: 달리기 · 화면 드래그 시점 회전 · 오른쪽 점프 / 대시<br>두 손가락 벌리기: 확대 · 오므리기: 축소<br>공중에서 점프 한 번 더: 2단 점프 · 대시: 지상 활주 / 공중 도약 (길게: 연속 지상 대시, 조이스틱으로 조향) · 대시를 누른 채 상단 반원으로 드래그: 점프 반복 · 지상 대시 중 점프: 쿼드러플 악셀 · 우측 상단 스킬 탭 · 대상 근처: 조이스틱 오른쪽 상호작용 버튼</p><div class="dpad" aria-label="이동"><span></span><button data-key="ArrowUp" aria-label="앞">↑</button><span></span><button data-key="ArrowLeft" aria-label="왼쪽">←</button><button data-key="ArrowDown" aria-label="뒤">↓</button><button data-key="ArrowRight" aria-label="오른쪽">→</button></div><div class="actions"><button class="desktop-jump" data-key="Space">점프</button></div></div></main>
 <script>(()=>{'use strict';
 // Top-level touch shell owns the requested direction across portal/house navigation.
 const touch=matchMedia('(any-pointer:coarse),(pointer:coarse)');
@@ -215,7 +223,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'1.59':'1.56';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'1.60':'1.57';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -920,7 +928,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.59':'1.56');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.60':'1.57');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -930,7 +938,8 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&doorTransition){doorTrans
 
 // Bench interaction uses validated approach points; a backless bench exposes both faces.
 let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=false,doorTransition=false;
-const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction');
+const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction'),touchInteract=document.getElementById('touchInteract');
+ const touchInteractionMedia=matchMedia('(any-pointer:coarse)');
  // Arcade controls exist only in interiors containing the cabinet.
  const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
  window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
@@ -960,7 +969,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   return pendingArcade?(cancelRoute(),true):requestArcade();
  }
  function refreshArcadeAction(){
-  if(!arcadeAction)return;
+  if(!arcadeAction||touchInteractionMedia.matches)return;
   if(!canUseArcade()||(!pendingArcade&&!nearArcade())){arcadeAction.hidden=true;return;}
   arcadeLabelPoint.set(arcade.label.x,arcade.label.y,arcade.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
@@ -974,7 +983,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.59':'1.56');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.60':'1.57');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -994,6 +1003,7 @@ function tryDoorTap(e){
 }
 const doorLabelPoint=new T.Vector3();
 function refreshHouseAction(){
+ if(touchInteractionMedia.matches)return;
  const d=pendingDoor||nearDoor();if(!d||doorTransition){houseAction.hidden=true;return;}
  doorLabelPoint.set(d.x,2.95,d.z).project(camera);
  if(Math.abs(doorLabelPoint.x)>1||Math.abs(doorLabelPoint.y)>1||doorLabelPoint.z< -1||doorLabelPoint.z>1){houseAction.hidden=true;return;}
@@ -1064,9 +1074,36 @@ function updateSeat(dt){
  return t<1?'벤치에 앉는 중':'벤치에서 휴식 중';
 }
 function refreshBenchAction(){
+ if(touchInteractionMedia.matches)return;
  const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?'벤치 이동 취소':'벤치에 앉기';
  if(benchAction.textContent!==label)benchAction.textContent=label;benchAction.hidden=!b;
 }
+
+ // Keep a single visible mobile action; in a route, cancellation takes priority.
+ function getTouchInteraction(){
+  if(!touchInteractionMedia.matches||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;
+  if(seat)return {label:'일어나기',run:standUp};
+  if(pendingBench||pendingDoor||pendingArcade)return {label:'이동 취소',run:cancelRoute};
+  if(!canUseDoor())return null;
+  let best=null,bestDistance=Infinity;
+  function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
+  if(nearArcade())consider('게임하기',arcade.front,requestArcade);
+  const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
+  const bench=closestBench();if(bench)consider('앉기',bench.front,()=>requestBench(bench));
+  return best;
+ }
+ function refreshTouchInteraction(){
+  const action=getTouchInteraction();
+  if(action&&touchInteract.textContent!==action.label)touchInteract.textContent=action.label;
+  if(touchInteract.hidden===!!action)touchInteract.hidden=!action;
+ }
+ touchInteract.addEventListener('click',()=>{
+  const action=getTouchInteraction();if(!action){touchInteract.hidden=true;return;}
+  action.run();refreshTouchInteraction();
+  if(!arcadeUI?.isOpen&&!doorTransition)canvas.focus({preventScroll:true});
+ });
+ touchInteract.addEventListener('contextmenu',e=>e.preventDefault());
+
 function tryBenchTap(e){
  if(tryArcadeTap(e)||tryDoorTap(e))return;
  if(!benchTargets.length||isCasting()||castClock.mode==='departed')return;
@@ -1592,11 +1629,11 @@ function followCamera(dt,instant=false){
   const clear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
- camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);refreshHouseAction();refreshArcadeAction();
+ camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}
 }
 
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null;
-function frame(now){if(arcadeUI?.isOpen){if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed,nextJump=axelLanding.nextJump;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(nextJump&&groundDashHeld())queuedJump=true;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
+function frame(now){if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed,nextJump=axelLanding.nextJump;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(nextJump&&groundDashHeld())queuedJump=true;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);applyAirInput();
 const {u,v}=readMoveInput();let dx=0,dz=0,speed=RUN_SPEED;
 if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){steerGroundDash(axelLanding,u,v,dt);dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;

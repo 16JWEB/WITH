@@ -1,0 +1,121 @@
+name: Mirror JINI vocabulary
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/jini-vocabulary-mirror.yml'
+      - 'tools/sync-jini-vocabulary.mjs'
+
+concurrency:
+  group: jini-vocabulary-mirror
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Fetch JINI public source
+        run: git clone --depth 1 --branch main https://github.com/16JWEB/JINI.git "$RUNNER_TEMP/jini-source"
+      - name: Extract and validate vocabulary
+        run: node tools/sync-jini-vocabulary.mjs "$RUNNER_TEMP/jini-source" data/jini-vocabulary "$RUNNER_TEMP/jini-mirror"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-jini-vocabulary
+          path: ${{ runner.temp }}/jini-mirror/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: extract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-jini-vocabulary
+          path: ${{ runner.temp }}/jini-mirror
+      - name: Validate artifact and publish changes only
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=data/jini-vocabulary
+          candidate="$RUNNER_TEMP/jini-mirror"
+          node --input-type=module - "$candidate" "$dir" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          const [candidate,current]=process.argv.slice(2);
+          const read=(d,f)=>fs.readFileSync(path.join(d,f));
+          const next=JSON.parse(read(candidate,'manifest.json'));
+          const old=JSON.parse(read(current,'manifest.json'));
+          assert.equal(next.schemaVersion,1);
+          assert.equal(next.sourceRepository,'16JWEB/JINI');
+          assert(/^[0-9a-f]{40}$/.test(next.sourceCommit));
+          const names=['elementary.json','middle.json','high.json'];
+          assert.deepEqual(next.files.map(f=>f.name),names);
+          assert.deepEqual(fs.readdirSync(candidate).sort(),[...names,'manifest.json'].sort());
+          const hash=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+          const seen=new Set();
+          let examples=0;
+          for(const [i,f] of next.files.entries()){
+            const b=read(candidate,f.name);
+            assert.equal(hash(b),f.gitBlobSha);
+            assert.equal(b.length,f.bytes);
+            const rows=JSON.parse(b);
+            assert.equal(rows.length,f.count);
+            assert.equal(f.level,['초등','중등','고등'][i]);
+            let count=0;
+            for(const w of rows){
+              for(const k of ['word','level','partOfSpeech','ipa','meaning','example','exampleKo']) assert(typeof w[k]==='string' && w[k].trim());
+              assert.equal(w.level,f.level);
+              const id=w.word.trim().toLowerCase();
+              assert(!seen.has(id)); seen.add(id);
+              assert.equal(w.exampleReviewed,true);
+              assert(Array.isArray(w.otherSenses));
+              count++;
+              for(const s of w.otherSenses){
+                for(const k of ['meaning','example','exampleKo']) assert(typeof s[k]==='string' && s[k].trim());
+                assert.equal(s.exampleReviewed,true); count++;
+              }
+            }
+            assert.equal(count,f.examples); examples+=count;
+          }
+          assert.equal(next.total,seen.size);
+          assert.equal(next.examples,examples);
+          assert.equal(next.version,next.files.map(f=>f.gitBlobSha).join('.'));
+          for(const f of old.files){
+            const b=read(current,f.name);
+            assert.equal(hash(b),f.gitBlobSha);
+            for(const w of JSON.parse(b)) assert(seen.has(w.word.trim().toLowerCase()),'existing word lost');
+          }
+          NODE
+          for file in elementary.json middle.json high.json manifest.json; do
+            cp "$candidate/$file" "$dir/$file"
+          done
+          git add -- "$dir/elementary.json" "$dir/middle.json" "$dir/high.json" "$dir/manifest.json"
+          if git diff --cached --quiet; then
+            echo "No vocabulary changes."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: sync JINI vocabulary snapshot'
+          git push origin HEAD:main

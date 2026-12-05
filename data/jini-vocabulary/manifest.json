@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "16JWEB/JINI",
+  "sourceCommit": "b112423b44589730cc4211aa1e2ff03fd35e5394",
+  "version": "ffa3a3a8ed69f47fee826b9823c5396be85dc6d3.3b8b1b2e53a5386da506fc13fb1e8b81883a0e34.fc7f498e62d20d1c4f188d01981fb5c7e12938be",
+  "total": 3160,
+  "examples": 5831,
+  "files": [
+    {
+      "name": "elementary.json",
+      "level": "초등",
+      "count": 1236,
+      "examples": 1837,
+      "gitBlobSha": "ffa3a3a8ed69f47fee826b9823c5396be85dc6d3",
+      "bytes": 455514
+    },
+    {
+      "name": "middle.json",
+      "level": "중등",
+      "count": 1119,
+      "examples": 2175,
+      "gitBlobSha": "3b8b1b2e53a5386da506fc13fb1e8b81883a0e34",
+      "bytes": 563370
+    },
+    {
+      "name": "high.json",
+      "level": "고등",
+      "count": 805,
+      "examples": 1819,
+      "gitBlobSha": "fc7f498e62d20d1c4f188d01981fb5c7e12938be",
+      "bytes": 566649
+    }
+  ]
+}

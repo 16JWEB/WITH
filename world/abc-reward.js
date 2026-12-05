@@ -27,9 +27,10 @@ export function createAbcRewardSession({wallet,canAccess,newId=()=>globalThis.cr
   r.score=key;
   if(r.result)return Promise.resolve(r.result);
   if(r.pending)return r.pending;
-  if(!score.eligible){r.result={...score,balance:wallet?.snapshot?.available?wallet.snapshot.balance:null};return Promise.resolve(r.result);}
+  if(!wallet?.settleAbc&&!score.eligible){r.result={...score,balance:wallet?.snapshot?.available?wallet.snapshot.balance:null};return Promise.resolve(r.result);}
   if(!wallet)return Promise.resolve({ok:false,code:'storage'});
-  r.pending=Promise.resolve().then(()=>wallet.earn({source:'abc',id:r.id,amount:score.amount})).then(receipt=>{
+  const completion={id:r.id,mode:r.mode,amount:score.amount,score:{hits:s.hits,misses:s.misses,wrong:s.wrong,best:s.best,accuracy:score.accuracy}};
+  r.pending=Promise.resolve().then(()=>wallet.settleAbc?wallet.settleAbc(completion):wallet.earn({source:'abc',id:r.id,amount:score.amount})).then(receipt=>{
    if(!receipt?.ok)return {ok:false,code:receipt?.code||'storage'};
    r.result={...score,balance:receipt.balance,duplicate:!!receipt.duplicate};return r.result;
   }).catch(()=>({ok:false,code:'storage'})).finally(()=>{r.pending=null;});

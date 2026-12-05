@@ -104,9 +104,9 @@ function plan(target){const {w,h,actual}=dimensions();return layout(w,h,actual,v
 // Chromium skip the resulting entries when there is no new user gesture.
 function installWorldBackGuard(active,currentUrl,handle,key){
  const marker='withWorldBackGuardV2',entry=key+':entry',anchor=key+':anchor';
- let restoring=false;
+ let restoring=false,exiting=false;
  function arm(){
-  if(!active()||restoring)return;
+  if(exiting||!active()||restoring)return;
   try{
    const state=history.state||{};
    if(state[marker]===entry)return;
@@ -117,7 +117,7 @@ function installWorldBackGuard(active,currentUrl,handle,key){
   }catch{restoring=false;}
  }
  window.addEventListener('popstate',event=>{
-  if(!active()){restoring=false;return;}
+  if(exiting||!active()){restoring=false;return;}
   const state=event.state||{};
   if(state[marker]===entry){
    restoring=false;
@@ -135,6 +135,18 @@ function installWorldBackGuard(active,currentUrl,handle,key){
   restoring=false;handle();
  });
  window.addEventListener('pageshow',()=>{restoring=false;arm();});
+ arm.exitToHome=()=>{
+  if(exiting)return;
+  exiting=true;restoring=false;
+  const home=new URL('../index.html?layout=1.49#home',location.href);
+  let fromHome=false;
+  try{const ref=new URL(document.referrer);const root=new URL('../',location.href);fromHome=ref.origin===root.origin&&(ref.pathname===root.pathname||ref.pathname===root.pathname+'index.html');}catch{}
+  const state=history.state?.[marker];
+  const offset=state===entry?1:0;
+  if(fromHome&&history.length>offset+1){history.go(-(offset+1));return;}
+  if(offset){window.addEventListener('popstate',()=>location.replace(home.href),{once:true});history.back();return;}
+  location.replace(home.href);
+ };
  return arm;
 }
 
@@ -155,6 +167,7 @@ if(window===window.top&&touch.matches&&new URLSearchParams(location.search).get(
  const worldUrl=()=>{try{const u=new URL(frame.contentWindow.location.href);if(u.origin===location.origin&&u.pathname===location.pathname){u.searchParams.delete('arrival');u.searchParams.delete('fromHouse');return u.href;}}catch{}return location.href;};
  const armBack=installWorldBackGuard(()=>true,worldUrl,()=>{try{frame.contentWindow.withWorldHardwareBack?.();}catch{}},'world');
  window.withWorldBackArm=child=>{if(child===frame.contentWindow)armBack();};
+ window.withWorldExitToHome=child=>{if(child===frame.contentWindow)armBack.exitToHome();};
  frame.src=location.href;shell.append(frame);document.body.append(shell);fit();armBack();return;
 }
 // The confirmation is inside the game frame, so it follows virtual screen rotation.
@@ -164,7 +177,9 @@ const exitStyle=document.createElement('style');exitStyle.textContent='#worldExi
 document.head.append(exitStyle);document.body.append(exitDialog);
 const dismissExit=()=>{if(exitDialog.open)exitDialog.close();armParentBack();};
 exitDialog.querySelector('[data-stay]').onclick=dismissExit;
-exitDialog.querySelector('[data-exit]').onclick=()=>{window.withSaveCheckpoint?.();dismissExit();const home=new URL('../index.html?layout=1.49#home',location.href);window.top.location.replace(home.href);};
+function exitWorldToHome(){window.withSaveCheckpoint?.();if(exitDialog.open)exitDialog.close();if(window.parent!==window&&typeof window.parent.withWorldExitToHome==='function'){window.parent.withWorldExitToHome(window);return;}if(window===window.top&&typeof window.withWorldBackArm?.exitToHome==='function'){window.withWorldBackArm.exitToHome();return;}const home=new URL('../index.html?layout=1.49#home',location.href);window.top.location.replace(home.href);}
+exitDialog.querySelector('[data-exit]').onclick=exitWorldToHome;
+if(touch.matches&&new URLSearchParams(location.search).get('admin')!=='1')document.getElementById('worldBack')?.addEventListener('click',e=>{e.preventDefault();exitWorldToHome();});
 exitDialog.addEventListener('cancel',e=>{e.preventDefault();dismissExit();});
 window.withWorldHardwareBack=()=>{
  if(exitDialog.open){dismissExit();return;}

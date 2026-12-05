@@ -935,7 +935,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const arcadeAction=arcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null;
  window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
-  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=4':'./abc-arcade-ui.js?v=6');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=4':'./abc-arcade-ui.js?v=7');if(worldAccess())arcadeUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&indoors,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','ABC송 게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}

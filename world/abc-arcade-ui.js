@@ -25,6 +25,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  #abcArcadeDialog [hidden]{display:none!important}
  #abcArcadeDialog.playing{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;overflow:hidden;background:#101b2b;display:flex;flex-direction:column}
  #abcArcadeDialog.playing .arc-head{background:#71492f;color:#fff0d6;flex:none;margin:0;padding:7px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));min-height:49px}
+ #abcArcadeDialog.playing.game-ready .arc-head{display:none}
  #abcArcadeDialog.playing h2{font-size:15px;color:#fff0d6}
  #abcArcadeDialog.playing .arc-head button{min-height:34px;font-size:12px;background:#f5dfb6;color:#563720}
  #abcArcadeDialog .arc-status{font-size:11px;color:#ffe1aa;display:block;line-height:1.3}
@@ -43,7 +44,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  const allowed=child=>!!frame&&dialog.open&&!!mode&&canAccess()&&frame.contentWindow===child;
  window.withGameAccess=(kind,child)=>(kind==='arcade'||!publicRelease&&kind==='test')&&allowed(child);
  window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false,publicRelease}:null;
- window.withArcadeReady=child=>{if(!allowed(child))return false;ready=true;error.hidden=true;return true;};
+ window.withArcadeReady=child=>{if(!allowed(child))return false;ready=true;error.hidden=true;dialog.classList.add('game-ready');return true;};
  window.withArcadeFinished=async(child,id,score)=>{
   if(!allowed(child))return {ok:false,code:'denied'};
   const f=frame;status.textContent='게임 완료 · 보상 확인 중…';
@@ -65,11 +66,11 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=8';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=9';host.append(f);return true;
  }
  function cleanup(){
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}
-  rewards.reset();gameActive=false;back.disabled=false;mode=null;ready=false;dialog.classList.remove('playing');picker.hidden=false;host.hidden=true;status.hidden=true;title.textContent='♫ ABC Song 타자연습';back.textContent='닫기';
+  rewards.reset();gameActive=false;back.disabled=false;mode=null;ready=false;dialog.classList.remove('playing','game-ready');picker.hidden=false;host.hidden=true;status.hidden=true;title.textContent='♫ ABC Song 타자연습';back.textContent='닫기';
  }
  function close(){if(closing||(locked()&&canAccess()))return;closing=true;const was=dialog.open;cleanup();if(was)dialog.close();closing=false;if(was)onClose();}
  function open(){if(dialog.open||!canAccess())return false;cleanup();onOpen();dialog.showModal();grid.querySelector('button')?.focus({preventScroll:true});return true;}

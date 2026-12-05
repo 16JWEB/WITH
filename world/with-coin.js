@@ -88,12 +88,12 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
      if(disposed||!access()){done(fail('denied'));return;}
      const w=a.result,old=b.result;if(!validWallet(w))throw Error('corrupt');
      if(old!==undefined){
-      if(old.id!==key||old.source!=='abc'||old.amount!==amount||old.kind!==(amount?'earn':'completion')||(old.abc&&Object.keys(details).some(k=>old.abc[k]!==details[k]))){done(fail('conflict'));return;}
+      if(old.id!==key||old.source!=='abc'||old.amount!==amount||old.kind!==(amount?'earn':'completion')||(old.abcMode&&old.abcMode!==mode)||(old.abc&&Object.keys(details).some(k=>old.abc[k]!==details[k]))){done(fail('conflict'));return;}
       done({ok:true,duplicate:true,balance:w.balance,revision:w.revision});return;
      }
      const stats=updateStats(c.result??statsBlank(),mode,score);
-     if(amount){const r=applyOperation(w,undefined,'earn',op);if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add({...r.receipt,abc:details});done({ok:true,duplicate:false,balance:r.balance,revision:r.revision});}
-     else{receipts.add({id:key,source:'abc',kind:'completion',amount:0,revision:w.revision,createdAt:Date.now(),abc:details});done({ok:true,duplicate:false,balance:w.balance,revision:w.revision});}
+     if(amount){const r=applyOperation(w,undefined,'earn',op);if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add({...r.receipt,abcMode:mode});done({ok:true,duplicate:false,balance:r.balance,revision:r.revision});}
+     else{receipts.add({id:key,source:'abc',kind:'completion',amount:0,revision:w.revision,createdAt:Date.now(),abcMode:mode});done({ok:true,duplicate:false,balance:w.balance,revision:w.revision});}
      wallets.put(stats);
     });a.onsuccess=proceed;b.onsuccess=proceed;c.onsuccess=proceed;
    });

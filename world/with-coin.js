@@ -62,6 +62,49 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
    else if(r.code==='corrupt')unavailable('corrupt');return r;
   }catch(e){unavailable('storage');return fail('storage');}
  }
+ // ABC completion and reward commit in the same IndexedDB transaction.
+ // Keep one aggregate row; existing receipts remain necessary for exact-once rewards.
+ const abcModes=['practice','normal','hard','hell'];
+ const statsBlank=()=>({id:'abc-stats',completed:0,modes:{}});
+ const validStats=s=>s?.id==='abc-stats'&&validInt(s.completed)&&s.modes&&typeof s.modes==='object'&&!Array.isArray(s.modes);
+ function updateStats(stats,mode,score){
+  if(!validStats(stats))throw Error('corrupt');
+  const prev=stats.modes[mode]??{completed:0,bestHits:0,bestAccuracy:0,bestCombo:0};
+  if(!['completed','bestHits','bestAccuracy','bestCombo'].every(k=>validInt(prev[k])))throw Error('corrupt');
+  if(!validInt(stats.completed+1)||!validInt(prev.completed+1))throw Error('overflow');
+  return {id:'abc-stats',completed:stats.completed+1,modes:{...stats.modes,[mode]:{completed:prev.completed+1,bestHits:Math.max(prev.bestHits,score.hits),bestAccuracy:Math.max(prev.bestAccuracy,score.accuracy),bestCombo:Math.max(prev.bestCombo,score.best)}}};
+ }
+ async function settleAbc(input){
+  if(disposed||!access())return fail('denied');
+  const {id,mode,score,amount}=input||{};
+  if(typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(id)||!abcModes.includes(mode)||!validInt(amount)||!score||!['hits','misses','wrong','best','accuracy'].every(k=>validInt(score[k]))||score.hits+score.misses!==26||score.best>score.hits||score.accuracy>100)return fail('invalid');
+  const key='abc:'+id,op={source:'abc',id,amount},details={mode,hits:score.hits,misses:score.misses,wrong:score.wrong,best:score.best,accuracy:score.accuracy};
+  try{
+   const d=await getDB();
+   if(disposed||!access())return fail('denied');
+   const result=await transaction(d,'readwrite',(tx,run,done)=>{
+    const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get(key),c=wallets.get('abc-stats');let count=0;
+    const proceed=run(()=>{if(++count!==3)return;
+     if(disposed||!access()){done(fail('denied'));return;}
+     const w=a.result,old=b.result;if(!validWallet(w))throw Error('corrupt');
+     if(old!==undefined){
+      if(old.id!==key||old.source!=='abc'||old.amount!==amount||old.kind!==(amount?'earn':'completion')||(old.abc&&Object.keys(details).some(k=>old.abc[k]!==details[k]))){done(fail('conflict'));return;}
+      done({ok:true,duplicate:true,balance:w.balance,revision:w.revision});return;
+     }
+     const stats=updateStats(c.result??statsBlank(),mode,score);
+     if(amount){const r=applyOperation(w,undefined,'earn',op);if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add({...r.receipt,abc:details});done({ok:true,duplicate:false,balance:r.balance,revision:r.revision});}
+     else{receipts.add({id:key,source:'abc',kind:'completion',amount:0,revision:w.revision,createdAt:Date.now(),abc:details});done({ok:true,duplicate:false,balance:w.balance,revision:w.revision});}
+     wallets.put(stats);
+    });a.onsuccess=proceed;b.onsuccess=proceed;c.onsuccess=proceed;
+   });
+   if(result.ok&&access()){publish({available:true,balance:result.balance,revision:result.revision,code:null});if(!result.duplicate&&amount)try{channel?.postMessage({type:'changed'});}catch{}}
+   return result;
+  }catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
+ }
+ async function readAbcStats(){
+  if(disposed||!access())return fail('denied');
+  try{const d=await getDB(),stats=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('abc-stats');q.onsuccess=run(()=>{const v=q.result??statsBlank();if(!validStats(v))throw Error('corrupt');done(v);});});return access()&&!disposed?{ok:true,stats}:fail('denied');}catch{return fail('storage');}
+ }
  // Read-only, administrator-only field receipt lookup. No schema migration.
  async function readFieldReceipts(ids){
   if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
@@ -75,5 +118,5 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,dispose});
 }

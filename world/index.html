@@ -164,7 +164,7 @@ const exitStyle=document.createElement('style');exitStyle.textContent='#worldExi
 document.head.append(exitStyle);document.body.append(exitDialog);
 const dismissExit=()=>{if(exitDialog.open)exitDialog.close();armParentBack();};
 exitDialog.querySelector('[data-stay]').onclick=dismissExit;
-exitDialog.querySelector('[data-exit]').onclick=()=>{dismissExit();const home=new URL('../index.html?layout=1.49#home',location.href);window.top.location.replace(home.href);};
+exitDialog.querySelector('[data-exit]').onclick=()=>{window.withSaveCheckpoint?.();dismissExit();const home=new URL('../index.html?layout=1.49#home',location.href);window.top.location.replace(home.href);};
 exitDialog.addEventListener('cancel',e=>{e.preventDefault();dismissExit();});
 window.withWorldHardwareBack=()=>{
  if(exitDialog.open){dismissExit();return;}
@@ -198,16 +198,22 @@ const MAPS=Object.freeze([
 ]);
 function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
-const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
-const winter=activeMap==='christmas';
-const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
-const houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
-if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 게임집'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}
- function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
+function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'1.58':'1.55';
- // Released gameplay never reads administrator storage; invalid admin URLs cannot access either wallet.
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'1.59':'1.56';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
+ const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
+ const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
+ const savedCheckpoint=checkpoint.read(),resumeRequested=mapParams.get('resume')==='1';
+ const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
+ if(resumeRequested&&!arrivalRequested&&!mapParams.has('fromHouse')&&!mapParams.has('map')&&savedCheckpoint){
+  mapParams.set('map',savedCheckpoint.map);if(savedCheckpoint.house&&validHouse(savedCheckpoint.house,savedCheckpoint.map==='christmas'))mapParams.set('house',savedCheckpoint.house);
+ }
+ if(resumeRequested){mapParams.delete('resume');try{const u=new URL(location.href);u.search=mapParams.toString();history.replaceState(history.state,'',u.href);}catch{}}
+ const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
+ const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
+ const restoreCheckpoint=!arrivalRequested&&!mapParams.has('fromHouse')&&savedCheckpoint?.map===activeMap&&savedCheckpoint?.house===(houseId||null)?savedCheckpoint:null;
+ if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 게임집'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}
  let withCoinWallet=null,adminCoinCounter=null;
  if(adminWorld&&hasAdminAccess())try{({createBalanceCounter:adminCoinCounter}=await import('./with-coin-effects.js?v=2'));}catch(e){console.warn('Coin counter unavailable',e);}
  // Read-only HUD uses the same administrator wallet as the inventory; no new grants or storage.
@@ -235,7 +241,7 @@ if(indoors||winter){const title=indoors?(winter?'목조 주택 내부':'초원 �
  }catch(error){console.warn('WITH COIN wallet unavailable',error);}
  if(worldAccess())mountWorldCoinBalance(withCoinWallet);
  const avatarAccess=worldAccess;
- if(adminWorld){const back=document.getElementById('worldBack');back.href='../index.html#admin-tests';back.target='_parent';back.textContent='← 게임 테스트';back.addEventListener('click',e=>{if(hasAdminAccess()){e.preventDefault();window.parent.location.hash='admin-tests';}});}
+ if(adminWorld){const back=document.getElementById('worldBack');back.href='../index.html#admin-tests';back.target='_parent';back.textContent='← 게임 테스트';back.addEventListener('click',e=>{if(hasAdminAccess()){e.preventDefault();window.withSaveCheckpoint?.();window.parent.location.hash='admin-tests';}});}
 const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;stage.prepend(renderer.domElement);const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','우사기 3D 월드');
 const scene=new T.Scene();scene.background=new T.Color(0xc4e6ef);scene.fog=new T.Fog(0xc4e6ef,32,75);const camera=new T.PerspectiveCamera(43,1,.1,100);const hemisphere=new T.HemisphereLight(0xfffaf3,0xd9d3c9,2.0);scene.add(hemisphere);const sun=new T.DirectionalLight(0xfff5e6,2.4);sun.position.set(8,14,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:45});sun.shadow.normalBias=.03;scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
@@ -278,7 +284,7 @@ doors=cottageDoors(expansion.layout.plots,winter);const exit=doors.find(d=>d.id=
 }
 if(!indoors){
  const {createAtmosphere}=await import('./weather-time.js?v=1');
- atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:'with-world-atmosphere-'+activeMap});
+ atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:(adminWorld?'with-admin-world-atmosphere-':'with-world-atmosphere-')+activeMap});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
  toggle.hidden=false;weatherRow.hidden=!winter;
  const timeNames={morning:'아침',day:'낮',sunset:'노을',night:'밤'},weatherNames={clear:'맑음',light:'약한 눈',snow:'눈',heavy:'강한 눈'};
@@ -899,7 +905,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.58':'1.55');try{location.replace(url.href);}catch(e){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.59':'1.56');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -953,8 +959,8 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.58':'1.55');
- try{location.replace(url.href);return true;}catch(error){doorTransition=false;loading.hidden=true;console.warn(error);return false;}
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.59':'1.56');
+ prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
  if(!d||!canUseDoor())return false;if(seat)standUp();cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();
@@ -1171,7 +1177,35 @@ function segmentClear(a,b,obs,margin=0){
  return true;
 }
 function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
-function gridPoint(id){return {x:(id%GRID_N)*GRID_STEP-WORLD_LIMIT,z:Math.floor(id/GRID_N)*GRID_STEP-WORLD_LIMIT}}
+// Position writes are independent of frame rendering and currency transactions.
+ const checkpointClear=p=>segmentClear(p,p,obstacles,.015);
+ let checkpointTransition=false,checkpointReady=false,lastSafePosition=null;
+ function snapshotSafe(){
+  if(!checkpointReady||checkpointTransition||!worldAccess())return;
+  if(seat){const b=seat.bench,p={x:b.front.x,z:b.front.z,heading:b.yaw};if(safePosition(p,WORLD_LIMIT,checkpointClear))lastSafePosition=p;return;}
+  if(jumpCount||groundDash||axel||axelLanding||dashing||doorTransition||isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
+  const p={x:player.position.x,z:player.position.z,heading};if(safePosition(p,WORLD_LIMIT,checkpointClear))lastSafePosition=p;
+ }
+ function saveCheckpoint(){
+  if(!checkpointReady||checkpointTransition||!worldAccess())return false;
+  snapshotSafe();return checkpoint.write({version:1,map:activeMap,house:houseId||null,position:lastSafePosition,camera:{yaw,pitch,distance}});
+ }
+ function prepareCheckpointTransition(map,house){saveCheckpoint();checkpointTransition=true;checkpoint.write({version:1,map,house,position:null,camera:null});}
+ function cancelCheckpointTransition(){checkpointTransition=false;saveCheckpoint();}
+ function initCheckpoint(){
+  if(!worldAccess())return;
+  if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,0,p.z);heading=p.heading;player.rotation.y=heading;}
+  if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,4.5,16);actualCameraDistance=distance;}
+  lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
+  window.withSaveCheckpoint=saveCheckpoint;
+  document.getElementById('worldBack').addEventListener('click',saveCheckpoint,{capture:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCheckpoint();},{capture:true});
+  window.addEventListener('pagehide',saveCheckpoint);
+  const sampleTimer=setInterval(()=>{if(!document.hidden)snapshotSafe();},500);
+  const saveTimer=setInterval(()=>{if(!document.hidden)saveCheckpoint();},10000);
+  window.addEventListener('pagehide',e=>{if(!e.persisted){clearInterval(sampleTimer);clearInterval(saveTimer);}});
+ }
+ function gridPoint(id){return {x:(id%GRID_N)*GRID_STEP-WORLD_LIMIT,z:Math.floor(id/GRID_N)*GRID_STEP-WORLD_LIMIT}}
 function nearestGrid(p,obs,visible=false){
  let best=-1,bestD=Infinity;
  const gx=Math.round((p.x+WORLD_LIMIT)/GRID_STEP),gz=Math.round((p.z+WORLD_LIMIT)/GRID_STEP);
@@ -3017,6 +3051,7 @@ function makeScarf(){
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
+initCheckpoint();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=2');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

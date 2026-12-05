@@ -11,16 +11,22 @@
   "theme_color": "#0a1120",
   "icons": [
     {
-      "src": "icons/with-192.png",
+      "src": "icons/with-winter-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/with-512.png",
+      "src": "icons/with-winter-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/with-winter-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

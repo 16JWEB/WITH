@@ -1,6 +1,6 @@
 import {COIN_ICON,coinTier,createBalanceCounter,createCoinEffects} from './with-coin-effects.js?v=2';
 // Released world arcade and authenticated test arcade reward settlement.
-import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=1';
+import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=2';
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),

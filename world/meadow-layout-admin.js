@@ -1,6 +1,6 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
 export function meadowPreviewLayout(){
- const limit=72,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-reserve',x:15,z:-56,half:6},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
+ const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-reserve',x:15,z:-56,half:6},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
  const lake={x:-36.6,z:48,rx:27.8,rz:19},detourZ=24;
  const road=(x,z,w,d,axis)=>roads.push({x,z,w,d,axis});
  road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
@@ -9,7 +9,10 @@ export function meadowPreviewLayout(){
  road(14,-5.3,2.8,10.6,'z');road(15,-49.5,3,10,'z');road(34,49,3,9,'z');
  const west=lake.x-lake.rx-1.2,east=lake.x+lake.rx+1.2;
  road(east/2,lake.z,-east,3.4,'x');road((west-limit)/2,lake.z,west+limit,3.4,'x');
- return {limit,loop,oldLimit,roads,plots,lake,spawn:{x:0,z:70,heading:Math.PI}};
+ // Preserve all existing districts and add a connected outer circuit for future content.
+ const outerLoop=90;
+ for(const sign of [-1,1]){road(sign*outerLoop,0,4.2,outerLoop*2+4.2,'z');road(0,sign*outerLoop,outerLoop*2,4.2,'x');}
+ return {limit,loop,outerLoop,oldLimit,roads,plots,lake,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
 export function buildMeadowPreview(T){
  const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[],rotors=[];

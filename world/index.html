@@ -448,7 +448,7 @@ if(worldAccess()){
 }
 if(!winter&&adminWorld&&hasAdminAccess()){
  try{
-  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=4');
+  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=5');
   const options={spawn,obstacles:obstacles.slice(),roads:expansion.layout.roads,limit:mapLimit,walkable:p=>!lakeBoundary||lakeBoundary.clear(p,p,1.1)};
   let stored=null;try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
   const candidate=savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;

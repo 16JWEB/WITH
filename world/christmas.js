@@ -305,21 +305,44 @@ export function buildChristmas(T){
  const snowPuffs=batch(sphere,snowCap,clumps.length,true);clumps.forEach((q,i)=>put(snowPuffs,i,...q));
  // Ornaments hang on visible lower bough edges. Separate bulbs and soft additive halos.
  const bulbs=[],ornaments=[],garland=[];
- heroTiers.forEach((l,j)=>{const n=42-j*4;
-  for(let i=0;i<=n;i++){const local=i*TAU/n,a=local+j*.39,y=.23+.045*Math.sin(local*2+j),r=branchRadius(local,y)*l.r+.075;
-   const x=Math.cos(a)*r,z=Math.sin(a)*r,yy=l.y+y*l.h+.045;garland.push({x,y:yy,z,break:i===0});if(i<n&&i%2===0)bulbs.push({x,y:yy,z,c:(i/2+j)%5});}
+ // One continuous, gently tapered silver LED rope; clear the ruffled snow-covered boughs.
+ function garlandRadius(y){
+  let r=0;
+  for(const l of heroTiers){
+   const v=(y-l.y)/l.h;
+   if(v<-.16||v>1.04)continue;
+   const u=Math.max(0,Math.min(1,v-.035));
+   const fade=v<0?Math.min(1,Math.max(0,(v+.16)/.125)):1;
+   r=Math.max(r,l.r*(profile(u)*1.11+.02)*fade);
+  }
+  return r+.17;
+ }
+ const ropeSamples=300,ropeTurns=5.7;
+ for(let i=0;i<=ropeSamples;i++){
+  const t=i/ropeSamples,y=1.68+9.34*t,a=TAU*ropeTurns*t+.4;
+  const r=Math.max(garlandRadius(y),garlandRadius(y+.13)-.10,garlandRadius(y-.13)-.10);
+  garland.push(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+ }
+ const ropePath=new T.CatmullRomCurve3(garland,false,'centripetal');
+ ropePath.arcLengthDivisions=600;
+ for(let i=0;i<126;i++){
+  const p=ropePath.getPointAt(i/125);
+  bulbs.push({x:p.x,y:p.y,z:p.z,c:i%5});
+ }
+ heroTiers.forEach((l,j)=>{
   const count=12-j;for(let i=0;i<count;i++){const local=(i+.43)*TAU/count,a=local+j*.39,y=.105+.10*rand(),r=branchRadius(local,y)*l.r+.13,size=.14+.075*rand();ornaments.push({x:Math.cos(a)*r,y:l.y+y*l.h-.04,z:Math.sin(a)*r,size,c:(i+j)%4});}
  });
  const bulbColors=[0xf2f8ff,0xd9eaff,0xc7dfff,0xe9f3ff,0xffffff].map(c=>new T.Color(c));
  const bulbMesh=batch(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),bulbs.length);
- bulbs.forEach((o,i)=>{put(bulbMesh,i,o.x,o.y,o.z,.079,.095,.079);bulbMesh.setColorAt(i,bulbColors[o.c]);});
+ bulbs.forEach((o,i)=>{put(bulbMesh,i,o.x,o.y,o.z,.115,.125,.115);bulbMesh.setColorAt(i,bulbColors[o.c]);});
  const ornamentColors=[0xb93042,0xe7b54f,0x669bd0,0x9c517f].map(c=>new T.Color(c));
  const baubles=batch(new T.SphereGeometry(1,16,12),std(0xffffff,{metalness:.45,roughness:.27}),ornaments.length,true);
  const baubleCaps=batch(new T.CylinderGeometry(.055,.055,.09,10),gold,ornaments.length);
  ornaments.forEach((o,i)=>{put(baubles,i,o.x,o.y,o.z,o.size,o.size,o.size);baubles.setColorAt(i,ornamentColors[o.c]);put(baubleCaps,i,o.x,o.y+o.size+.025,o.z,1,1,1);});
  const festiveOrnamentCount=addFestiveOrnaments(T,root,heroTiers,std,branchRadius);
- const linePos=[];for(let i=1;i<garland.length;i++)if(!garland[i].break){const a=garland[i-1],b=garland[i];linePos.push(a.x,a.y,a.z,b.x,b.y,b.z);}
- const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(linePos,3));root.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xdceaff,toneMapped:false})));
+ const ropeMaterial=new T.MeshBasicMaterial({color:0xe5f3ff,toneMapped:false});
+ const silverRope=new T.Mesh(new T.TubeGeometry(ropePath,360,.105,6,false),ropeMaterial);
+ silverRope.name='Continuous silver-white LED garland';root.add(silverRope);
  // Volumetric-looking five-point gold star, visible from both approaches.
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:.91,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();
  const starGeo=new T.ExtrudeGeometry(shape,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.065,bevelThickness:.06});starGeo.translate(0,0,-.085);
@@ -416,7 +439,7 @@ export function buildChristmas(T){
   for(let i=0;i<bulbs.length;i++){
    const o=bulbs[i],phase=Math.atan2(o.z,o.x)*2.0+o.y*.62;
    const wave=.5+.5*Math.sin(time*2.1-phase),twinkle=.5+.5*Math.sin(time*(2.7+(i%5)*.18)+i*2.39996);
-   const brightness=.66+.30*wave+.16*twinkle;
+   const brightness=.84+.12*wave+.12*twinkle;
    const c=bulbColors[o.c];flickerColor.copy(c).multiplyScalar(brightness);bulbMesh.setColorAt(i,flickerColor);
    glowColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);auraColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);
   }

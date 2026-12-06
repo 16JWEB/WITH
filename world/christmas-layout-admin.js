@@ -1164,9 +1164,10 @@ export function buildWinterLandPreview(T){
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
- for(let i=0;i<12;i++){const h=(i+1)*.21,x=w.x-8.65+i*.48;block(root,wood,x,h*.5,w.z,.49,h,2.8);block(root,gold,x,h+.012,w.z,.49,.024,2.8);}
+ const platformY=w.hub-w.r-5.15;
+ for(let i=0;i<12;i++){const h=(i+1)*platformY/12,x=w.x-8.95+i*.29;block(root,wood,x,h*.5,w.z,.30,h,2.8);block(root,gold,x,h+.012,w.z,.30,.024,2.8);}
  // Landing deck meets the enlarged cabin's west doorway at its lowest point.
- block(root,wood,w.x-5.75,1.26,w.z,1.0,2.52,2.8);block(root,gold,w.x-5.75,2.53,w.z,1.0,.035,2.8);
+ block(root,wood,w.x-5.32,platformY*.5,w.z,.91,platformY,2.8);block(root,gold,w.x-5.32,platformY+.012,w.z,.91,.024,2.8);
  function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);
@@ -1838,7 +1839,7 @@ export function createWinterRideController(){
 export function buildWinterLandNight(T,{compact=false}={}){
  const root=new T.Group();root.name='Winter Land golden night ambience';
  const w=WINTER_LAND.wheel,cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
- const spots=[[cl.x,cl.z,5.5,.72],[ca.x,ca.z,7.3,.65],[w.x,w.z,7,.65],
+ const spots=[[cl.x,cl.z,5.5,.72],[ca.x,ca.z,7.3*ca.scale,.65],[w.x,w.z,7,.65],
   [w.x-3,w.z-10,5,.55],[w.x-3,w.z+10,5,.55],[WINTER_LAND_DECOR.gate.x,WINTER_LAND_DECOR.gate.z,4.2,.66],[88,-44,4.4,.65],[72,-65,4.2,.5],
   [72,-36,3.8,.4],[72,-49,3.8,.42],[63,-18,3.4,.42],[81,-18,3.4,.42],[54,0,4.2,.36],[86,0,4.5,.5]];
  const p=[],uv=[],power=[];

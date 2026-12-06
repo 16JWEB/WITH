@@ -319,7 +319,7 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=41':'./christmas-layout-release.js?v=3');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=42':'./christmas-layout-release.js?v=4');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
@@ -341,13 +341,13 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=25')).buildMeadow
  }
 
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=41':'./christmas-layout-release.js?v=3');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=42':'./christmas-layout-release.js?v=4');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=41':'./christmas-layout-release.js?v=3');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=42':'./christmas-layout-release.js?v=4');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
@@ -772,7 +772,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 }
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 const {createDashTrail}=await import('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=41':'./christmas-layout-release.js?v=3')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=42':'./christmas-layout-release.js?v=4')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -1868,12 +1868,20 @@ function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r,protectInside=false){
  const x=ox-cx,y=oy-cy,z=oz-cz,b=x*dx+y*dy+z*dz,c=x*x+y*y+z*z-r*r,disc=b*b-c;
  if(c<=0)return protectInside&&b<0?.18:Infinity;if(disc<0)return Infinity;const t=-b-Math.sqrt(disc);return t>0?t:Infinity;
 }
+// Ray against a vertically flattened canopy volume, in world-distance units.
+function rayCanopy(origin,dx,dy,dz,b){
+ const rx=b.rx+.12,ry=b.ry+.12;
+ const vx=dx/rx,vy=dy/ry,vz=dz/rx,len=Math.hypot(vx,vy,vz);
+ if(len<1e-9)return Infinity;
+ return raySphere((origin.x-b.x)/rx,(origin.y-b.y)/ry,(origin.z-b.z)/rx,vx/len,vy/len,vz/len,0,0,0,1)/len;
+}
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
  const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||(Math.hypot(origin.x+96,origin.z-51)<30||(origin.x>-90&&origin.x<-9&&Math.abs(origin.z-78)<12)));
  let nearest=wanted;
  for(const o of obs){
   if(rideState&&rideState.phase!=='waiting'&&o.parkRideId===rideState.id)continue;
-  if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+o.r+4)continue;
+  if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+(o.cameraRadius??o.r)+4)continue;
+  if(o.cameraEllipsoids){for(const b of o.cameraEllipsoids){const t=rayCanopy(origin,dx,dy,dz,b);if(t<nearest)nearest=t-.18;}}
   if(o.cameraSpheres){for(const b of o.cameraSpheres){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12,hill);if(t<nearest)nearest=t-.18;}continue;}
   // Match the three existing tree crowns; trunk is approximated by short overlapping spheres.
   for(const [x,y,z,r] of [[o.x,o.h,o.z,1.43],[o.x-.65,o.h-.3,o.z+.12,.94],[o.x+.6,o.h+.05,o.z-.12,1.0]]){

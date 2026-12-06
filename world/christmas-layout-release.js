@@ -349,9 +349,13 @@ export function buildChristmas(T){
   for(let j=0;j<4;j++){const y=h*(.15+j*.19),r=h*(.257-j*.047),height=h*.43,a=i*.71+j*.42;layers.push({x,y,z,r,h:height,a,hero:false});spheres.push({x,y:y+height*.43,z,r:Math.hypot(r*1.10,height*.42)});}
   obstacles.push({x,z,r:h*.29,h,cameraSpheres:[{x,y:.65,z,r:.47},...spheres]});
  });
- put(trunk,trees.length,0,1.0*HERO_TREE_SCALE,0,2.3*HERO_TREE_SCALE,2*HERO_TREE_SCALE,2.3*HERO_TREE_SCALE);const heroSpheres=[];
- heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:(l.y+l.h*.43)*HERO_TREE_SCALE,z:0,r:Math.hypot(l.r*1.11,l.h*.42)*HERO_TREE_SCALE});});
- obstacles.push({x:0,z:0,r:tree.r,h:tree.height,cameraSpheres:heroSpheres});
+ put(trunk,trees.length,0,1.0*HERO_TREE_SCALE,0,2.3*HERO_TREE_SCALE,2*HERO_TREE_SCALE,2.3*HERO_TREE_SCALE);
+ // Ground movement follows the actual trunk, not the elevated canopy.
+ // Separate flattened camera volumes preserve the open space under the boughs.
+ const trunkRadius=.28*2.3*HERO_TREE_SCALE,trunkHeight=2*HERO_TREE_SCALE,heroSpheres=[],heroEllipsoids=[];
+ for(let j=0;j<=6;j++){const y=trunkHeight*j/6,r=(.28-.12*j/6)*2.3*HERO_TREE_SCALE;heroSpheres.push({x:0,y,z:0,r});}
+ heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroEllipsoids.push({x:0,y:(l.y+l.h*.50)*HERO_TREE_SCALE,z:0,rx:l.r*1.12*HERO_TREE_SCALE,ry:l.h*.53*HERO_TREE_SCALE});});
+ obstacles.push({x:0,z:0,r:trunkRadius,h:trunkHeight,cameraRadius:tree.r,cameraSpheres:heroSpheres,cameraEllipsoids:heroEllipsoids});
  const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
  for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;if(!ls.length)continue;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});if(hero){foliage.scale.setScalar(HERO_TREE_SCALE);caps.scale.setScalar(HERO_TREE_SCALE);}}
  // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.

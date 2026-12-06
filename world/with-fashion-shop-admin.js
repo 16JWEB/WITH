@@ -51,9 +51,30 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  #fashionShop .fashion-status{font-size:11px;color:#57476c;min-height:16px}#fashionShopToggle{display:block;margin-top:5px;padding:5px 8px;min-height:32px;font-size:11px;font-weight:750;pointer-events:auto;touch-action:manipulation;white-space:nowrap;background:#71516c;color:#fff4e9;border:1px solid #d2b17a;border-radius:8px}
  @media(max-width:650px) and (orientation:portrait){#fashionShop{padding:10px}#fashionShop .fashion-layout{grid-template-columns:1fr;gap:5px}#fashionShop .avatar-preview{height:clamp(155px,29dvh,250px)}#fashionShop .fashion-product{min-height:65px}}
  @media(max-height:480px) and (orientation:landscape){#fashionShop{padding:8px}#fashionShop .avatar-preview{height:clamp(125px,40dvh,210px)}#fashionShop .fashion-layout{gap:7px}#fashionShop .fashion-product{padding:4px}}
+
+ /* The dialog and fitting area stay still; only the product pane scrolls. */
+ #fashionShop[open]{display:flex;flex-direction:column;overflow:hidden;height:auto;max-height:calc(100dvh - 18px)}
+ #fashionShop>header{flex:0 0 auto}
+ #fashionShop .fashion-layout{flex:1 1 auto;min-height:0;align-items:stretch;overflow:hidden}
+ #fashionShop [data-fitting]{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ #fashionShop .fashion-catalog-pane{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 3px 4px 0}
+ #fashionShop .fashion-footer{font-size:11px;margin-bottom:0}
+ @media(max-width:650px) and (orientation:portrait){
+  #fashionShop[open]{height:calc(100dvh - 18px)}
+  #fashionShop .fashion-layout{display:flex;flex-direction:column;gap:7px}
+  #fashionShop [data-fitting]{flex:0 0 auto;max-height:48dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:5px;border-bottom:1px solid #e1ceba}
+  #fashionShop .avatar-preview{height:clamp(115px,23dvh,210px)}
+  #fashionShop .fashion-catalog-pane{flex:1 1 0;min-height:0}
+  #fashionShop .fashion-actions{margin:4px 0}
+  #fashionShop .fashion-status{margin:3px 0;min-height:0}
+ }
+ @media(max-height:480px) and (orientation:landscape){
+  #fashionShop[open]{height:calc(100dvh - 18px)}
+  #fashionShop .avatar-preview{height:clamp(96px,38dvh,190px)}
+ }
  `;document.head.append(style);
  const dialog=document.createElement('dialog');dialog.id='fashionShop';dialog.setAttribute('aria-labelledby','fashionTitle');
- dialog.innerHTML='<header><div><h2 id="fashionTitle">WITH FASHION</h2><p>위드패션 · 착용 및 구매</p></div><button type="button" data-close>닫기</button></header><div class="fashion-layout"><section data-fitting></section><section><div class="fashion-balance"><span>보유 위드코인</span><strong data-balance>—</strong></div><h3>세트 및 부위별 상품</h3><div class="fashion-tabs" role="group" aria-label="상품 분류"></div><div class="fashion-subnav" hidden><button type="button" data-set-back>‹ 이전 메뉴</button><strong data-set-title></strong></div><div class="fashion-products"></div><div class="fashion-detail" aria-live="polite">상품을 선택해 착용해 보세요.</div><button class="fashion-buy" disabled type="button">상품을 선택하세요</button><p class="fashion-purchase-status" role="status"></p></section></div><p>세트 할인 없음 · 이미 보유한 부위는 재구매하지 않습니다. 기존 무료 아이템과 코디는 유지됩니다.</p>';
+ dialog.innerHTML='<header><div><h2 id="fashionTitle">WITH FASHION</h2><p>위드패션 · 착용 및 구매</p></div><button type="button" data-close>닫기</button></header><div class="fashion-layout"><section data-fitting></section><section class="fashion-catalog-pane" aria-label="상품 목록"><div class="fashion-balance"><span>보유 위드코인</span><strong data-balance>—</strong></div><h3>세트 및 부위별 상품</h3><div class="fashion-tabs" role="group" aria-label="상품 분류"></div><div class="fashion-subnav" hidden><button type="button" data-set-back>‹ 이전 메뉴</button><strong data-set-title></strong></div><div class="fashion-products"></div><div class="fashion-detail" aria-live="polite">상품을 선택해 착용해 보세요.</div><button class="fashion-buy" disabled type="button">상품을 선택하세요</button><p class="fashion-purchase-status" role="status"></p><p class="fashion-footer">세트 할인 없음 · 이미 보유한 부위는 재구매하지 않습니다. 기존 무료 아이템과 코디는 유지됩니다.</p></section></div>';
  document.body.append(dialog);
  const panel=dialog.querySelector('[data-fitting]'),tabs=dialog.querySelector('.fashion-tabs'),grid=dialog.querySelector('.fashion-products'),detail=dialog.querySelector('.fashion-detail');
  const actions=document.createElement('div');actions.className='fashion-actions';
@@ -100,7 +121,7 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
   detail.replaceChildren();if(selected){const title=document.createElement('strong');title.textContent=selected.name;const desc=document.createElement('p');desc.textContent=selected.description;detail.append(title,price(selected),desc);const breakdown=setDetails(selected);if(breakdown)detail.append(breakdown);}else detail.textContent='상품을 선택해 착용해 보세요.';refreshPurchase();
  }
  for(const [id,name] of categories){const b=button(name,()=>{category=id;openedSet=null;selected=null;purchaseStatus.textContent='';render();});b.dataset.category=id;tabs.append(b);}
- function open(){if(!canAccess()||!canOpen()||dialog.open)return;state={...getEquipped()};category='set';openedSet=null;selected=null;purchaseStatus.textContent='';panel.prepend(previewSection);void ownership.refresh();void wallet?.refresh();try{dialog.showModal();toggle.setAttribute('aria-expanded','true');onOpen({...state});apply();}catch(error){console.warn('Fashion shop unavailable',error);if(dialog.open)dialog.close();else initialParent.prepend(previewSection);}}
+ function open(){if(!canAccess()||!canOpen()||dialog.open)return;state={...getEquipped()};category='set';openedSet=null;selected=null;purchaseStatus.textContent='';panel.prepend(previewSection);panel.scrollTop=0;dialog.querySelector('.fashion-catalog-pane').scrollTop=0;void ownership.refresh();void wallet?.refresh();try{dialog.showModal();toggle.setAttribute('aria-expanded','true');onOpen({...state});apply();}catch(error){console.warn('Fashion shop unavailable',error);if(dialog.open)dialog.close();else initialParent.prepend(previewSection);}}
  function close(){if(busy)return;if(confirmation.open){confirmation.close();return;}if(dialog.open)dialog.close();}
  dialog.querySelector('[data-close]').onclick=close;toggle.onclick=open;
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});

@@ -291,7 +291,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.87':'1.92';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.87':'1.93';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1131,7 +1131,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.87':'1.92');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.87':'1.93');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1230,7 +1230,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.87':'1.92');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.87':'1.93');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -4003,7 +4003,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=15');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=16');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}

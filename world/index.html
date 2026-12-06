@@ -58,6 +58,9 @@
 #stage.has-avatar-menu #adminLocationStack{max-width:max(55px,calc(100% - 220px))}
 #stage #adminLocationStack>#worldLocationHud,#stage #adminLocationStack>#hud{position:static;max-width:100%;min-width:0}
 #adminUiToggle{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;min-height:30px;margin:0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#f0f6ff;background:#17283be8;border:1px solid #8babc8;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+#towerScenicToggle{display:flex;align-items:center;justify-content:center;min-height:30px;width:max-content;max-width:100%;margin:0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#fff4db;background:#37294fe8;border:1px solid #d9bdfb;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+#towerScenicToggle[hidden],#stage.admin-ui-hidden #towerScenicToggle{display:none!important}
+@media(any-pointer:coarse){#towerScenicToggle{min-height:36px;padding:6px 8px}}
 #adminUiToggle svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #adminUiToggle .ui-eye-slash{display:block}
 #adminUiToggle[aria-pressed="true"] .ui-eye-slash{display:none}
@@ -284,7 +287,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.78':'1.86';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.79':'1.87';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1105,7 +1108,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.78':'1.86');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.79':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1201,7 +1204,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.78':'1.86');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.79':'1.87');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -2146,7 +2149,7 @@ function followCamera(dt,instant=false){
   towerButton=document.createElement('button');towerButton.type='button';towerButton.hidden=true;
   towerButton.style.cssText='position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:4;padding:10px 18px;border:1px solid #ffe0a2;border-radius:11px;background:#4b376f;color:#fff4db;font-weight:800;white-space:nowrap';
   stage.append(towerButton);towerButton.addEventListener('click',()=>{towerAction()?.run();canvas.focus({preventScroll:true});});
-  if(tower.terrace){towerScenicButton=document.createElement('button');towerScenicButton.type='button';towerScenicButton.hidden=true;towerScenicButton.textContent='오로라 감상';towerScenicButton.setAttribute('aria-pressed','false');towerScenicButton.style.cssText='position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:4;min-height:40px;padding:8px 14px;border:1px solid #d9bdfb;border-radius:10px;background:#37294fe8;color:#fff4db;font-weight:750;white-space:nowrap;touch-action:manipulation';stage.append(towerScenicButton);towerScenicButton.addEventListener('click',()=>{if(!worldAccess()||towerMode!=='top')return;setTowerScenic(!towerScenic);canvas.focus({preventScroll:true});});}
+  if(tower.terrace){towerScenicButton=document.createElement('button');towerScenicButton.type='button';towerScenicButton.id='towerScenicToggle';towerScenicButton.hidden=true;towerScenicButton.textContent='오로라 감상';towerScenicButton.setAttribute('aria-pressed','false');stage.append(towerScenicButton);towerScenicButton.addEventListener('click',()=>{if(!worldAccess()||towerMode!=='top')return;setTowerScenic(!towerScenic);canvas.focus({preventScroll:true});});}
  }
  function towerAction(){
   if(!tower||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;
@@ -4069,7 +4072,7 @@ function mountWorldUiToggle(){
  const locationHud=document.getElementById('worldLocationHud')||document.getElementById('hud');
  if(!locationHud)return;
  const stack=document.createElement('div');stack.id='adminLocationStack';
- locationHud.before(stack);stack.append(locationHud,toggle);
+ locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);
  let hidden=false;
  function setHidden(next){
   if(next&&(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;

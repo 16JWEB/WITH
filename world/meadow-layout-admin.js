@@ -157,11 +157,11 @@ export function centralTreePlan(id,compact=false){
    clusters.push({x:p[0],y:p[1],z:p[2],r:1.47+rand()*.22});
   }
   for(let i=0;i<7;i++){
-   const a=i*Math.PI*2/7+.42,r=1.5+rand()*.65,y=8.72+rand()*.35,p=ring(a,r,y);
+   const a=i*Math.PI*2/7+.42,r=1.5+rand()*.65,y=9.52+rand()*.35,p=ring(a,r,y);
    branch([[0,6.02,0],ring(a,r*.5,y-.70),p],[.15,.08,.024]);
    clusters.push({x:p[0],y:p[1],z:p[2],r:1.24+rand()*.15});
   }
-  clusters.push({x:0,y:9.12,z:0,r:1.30});
+  clusters.push({x:0,y:10.15,z:0,r:1.30});
  }else{
  const count=id==='ginkgo'?10:8;
  for(let i=0;i<count;i++){

@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.11':'1.61';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.12':'1.61';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -280,7 +280,7 @@ const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
-let groundHeightAt=()=>0,terrainMesh=null,terrainCameraLimit=null,terrainAirOffset=null;
+let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0;
 let interiorCameraLimit=roomCameraLimit;
 if(indoors){
@@ -323,7 +323,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=14')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=15')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
 }
 if(winter){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=17':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
@@ -967,7 +967,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.11':'1.61');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.12':'1.61');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1022,7 +1022,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.11':'1.61');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.12':'1.61');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1198,7 +1198,7 @@ function updateDashGesture(dt){
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])dashEl.addEventListener(ev,e=>{if(e.pointerId===dashId)resetDashTouch()});
 dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();if(pendingBench||pendingDoor||pendingArcade)cancelRoute();queuedDash=true}});
 for(const el of [stickEl,jumpEl,dashEl])el.addEventListener('contextmenu',e=>e.preventDefault());
-const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(dashing||groundDash||axel||axelLanding)return;const flatHit=ray.ray.intersectPlane(plane,hit);const hillHit=terrainMesh?ray.intersectObject(terrainMesh,false)[0]:null;if(hillHit&&(!flatHit||hillHit.distance<ray.ray.origin.distanceTo(hit)))setDestination(hillHit.point.x,hillHit.point.z);else if(flatHit)setDestination(hit.x,hit.z)}
+const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(dashing||groundDash||axel||axelLanding)return;const flatHit=ray.ray.intersectPlane(plane,hit);const hillHit=terrainMesh?ray.intersectObjects(terrainSurfaces??[terrainMesh],false)[0]:null;if(hillHit&&(!flatHit||hillHit.distance<ray.ray.origin.distanceTo(hit)))setDestination(hillHit.point.x,hillHit.point.z);else if(flatHit)setDestination(hit.x,hit.z)}
 // Track only touches that begin on the scene; joystick/jump pointers remain independent.
 const sceneTouches=new Map();
 let pinch=null;
@@ -1696,7 +1696,7 @@ function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r,protectInside=false){
  if(c<=0)return protectInside&&b<0?.18:Infinity;if(disc<0)return Infinity;const t=-b-Math.sqrt(disc);return t>0?t:Infinity;
 }
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
- const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||(adminWorld&&Math.hypot(origin.x+96,origin.z-51)<30));
+ const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||(adminWorld&&(Math.hypot(origin.x+96,origin.z-51)<30||(origin.x>-90&&origin.x<-9&&Math.abs(origin.z-78)<12))));
  let nearest=wanted;
  for(const o of obs){
   if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+o.r+4)continue;

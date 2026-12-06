@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'1.71':'1.59';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'1.72':'1.59';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -304,9 +304,9 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=2')).buildMeadowPreview(T):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;}
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=3')).buildMeadowPreview(T):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;}
 }
-if(!(adminWorld&&!winter)){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=8':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=220;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,155,220);}
+if(!(adminWorld&&!winter)){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=8':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=adminWorld?480:220;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,adminWorld?245:155,adminWorld?340:220);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=8');
@@ -316,8 +316,8 @@ fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
- const {createAtmosphere}=await import('./weather-time.js?v=3');
- atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:'with-world-atmosphere-'+activeMap});
+ const {createAtmosphere}=await import('./weather-time.js?v=4');
+ atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:'with-world-atmosphere-'+activeMap,skyRadius:adminWorld&&!winter?260:145});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
  // Both outdoor worlds have fixed atmospheres; no time or weather controls.
  toggle.hidden=true;panel.hidden=true;weatherRow.hidden=true;

@@ -1,0 +1,1 @@
+import * as T from 'three';import {createDeformationV2} from '../world/deformation-v2-admin.js';const a=createDeformationV2(T);console.log(JSON.stringify(a.verify(),null,2));let denied=false;try{a.preview(()=>false)}catch(e){denied=e.message==='Admin required'}if(!denied)throw Error('Admin gate');

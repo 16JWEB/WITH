@@ -85,6 +85,7 @@ try{
     assert.ok(report.cameraSamples>0,'camera samples');
     assert.equal(report.minVisible,count,'all dancers framed at sampled times');
     assert.ok(report.nowGeometries<=report.baselineGeometries+2&&report.nowTextures<=report.baselineTextures+2,'render resource cleanup');
+    assert.ok(report.renderScale?.restored,'performance render ratio restored after performance');assert.equal(report.renderScale.currentPixelRatio,report.renderScale.basePixelRatio,'original render ratio restored');assert.ok(report.renderScale.minPixelRatio<=report.renderScale.basePixelRatio&&report.renderScale.minPixelRatio>=Math.min(.65,report.renderScale.basePixelRatio),'bounded adaptive render scale');
     assert.ok(report.frames>=30&&report.audioSamples>=30&&report.fps>=10,'software-rendered performance gate (not physical-device target)');
     assert.ok(report.nowGeometries!==null&&report.nowTextures!==null,'real renderer resource counters');}catch(e){failures.push({count,failure:String(e)});}
     await frame.locator('#firestarterBackdancerCount').selectOption('0');

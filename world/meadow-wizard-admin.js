@@ -1,6 +1,16 @@
 // Traveling Santa wizard. Model, interaction and collision share the resolved spawn-side anchor.
 export const WIZARD=Object.freeze({x:5.2,z:100,radius:3.3,label:Object.freeze({x:5.2,y:3.6,z:100})});
 export function nearWizard(p,at=WIZARD){return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.hypot(p.x-at.x,p.z-at.z)<=at.radius;}
+export const WIZARD_POSITION_KEY='WITH.admin.meadow.santa-position.v1';
+export function validWizardPosition(p,{spawn={x:0,z:106},obstacles=[],roads=[],limit=108,walkable=()=>true}={}){
+ if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return false;
+ const {x,z}=p;
+ return Math.abs(x)<limit-1.6&&Math.abs(z)<limit-1.6&&Math.hypot(x-spawn.x,z-spawn.z)>3.2&&walkable(p)&&!roads.some(r=>Math.abs(x-r.x)<r.w/2+1.1&&Math.abs(z-r.z)<r.d/2+1.1)&&!obstacles.some(o=>Number.isFinite(o.x)&&Number.isFinite(o.z)&&Math.hypot(x-o.x,z-o.z)<(o.r||0)+1.10);
+}
+export function resolveWizardPosition(saved,checkpoint,options){
+ for(const p of [saved,checkpoint])if(validWizardPosition(p,options))return {x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000,radius:3.3};
+ return null;
+}
 export function wizardAnchor(spawn,obstacles=[],roads=[],limit=108){
  const start=spawn||{x:0,z:106},clear=(x,z)=>Math.abs(x)<limit-1.6&&Math.abs(z)<limit-1.6&&Math.hypot(x-start.x,z-start.z)>3.2&&!roads.some(r=>Math.abs(x-r.x)<r.w/2+1.1&&Math.abs(z-r.z)<r.d/2+1.1)&&!obstacles.some(o=>Number.isFinite(o.x)&&Number.isFinite(o.z)&&Math.hypot(x-o.x,z-o.z)<(o.r||0)+1.05);
  // The procedural meadow's ordinary trees have a .66-radius collision footprint.
@@ -9,11 +19,11 @@ export function wizardAnchor(spawn,obstacles=[],roads=[],limit=108){
  for(let dz=5;dz<=25;dz+=2)for(const x of [5,-5,7,-7,9,-9])if(clear(start.x+x,start.z-dz))return {x:start.x+x,z:start.z-dz,radius:3.3};
  return {x:WIZARD.x,z:WIZARD.z,radius:WIZARD.radius};
 }
-export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0}={}){
- const at=wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
- const root=new T.Group();root.name='시작 길목 여행하는 마법사 산타';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
+export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null}={}){
+ const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
+ const root=new T.Group();root.name='여행하는 마법사 산타';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
- const m={skin:mat(0xffdfb9),pink:mat(0xf2a8a0),eye:mat(0x34242a,{roughness:.31}),white:mat(0xfff9ec),fur:mat(0xfff3db),red:mat(0xba233d),wine:mat(0x76182d),cloth:mat(0xd0394e),boot:mat(0x402b35),gold:mat(0xf2c36d,{metalness:.56,roughness:.31}),wood:mat(0x835337),gem:mat(0xffd99d,{emissive:0xff9d38,emissiveIntensity:.32,roughness:.25}),sack:mat(0xc28b55),page:mat(0xffedbd)};
+ const m={skin:mat(0xffdfba),pink:mat(0xefada1),eye:mat(0x392b36,{roughness:.22}),white:mat(0xfff9f0),fur:mat(0xfff3e5),red:mat(0xb8283d),wine:mat(0x821d35),cloth:mat(0xc93948),boot:mat(0x402b35),gold:mat(0xf2c36d,{metalness:.56,roughness:.31}),wood:mat(0x835337),gem:mat(0xffd99d,{emissive:0xff9d38,emissiveIntensity:.32,roughness:.25}),sack:mat(0xc28b55),page:mat(0xffedbd)};
  const sphere=new T.SphereGeometry(1,compact?20:32,compact?14:24),cyl=new T.CylinderGeometry(1,1,1,compact?16:24);
  function mesh(p,g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);p.add(o);return o;}
  function oval(p,k,x,y,z,sx,sy,sz,rz=0){const o=mesh(p,sphere,k,x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;return o;}
@@ -27,20 +37,28 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  oval(body,'fur',0,1.31,0,.40,.11,.32);oval(body,'boot',0,.83,0,.51,.065,.405);
  const buckle=mesh(body,new T.BoxGeometry(.20,.16,.065),'gold',0,.83,.412);mesh(body,new T.BoxGeometry(.116,.079,.072),'boot',0,.83,.449);
  for(const y of [1.03,1.18])oval(body,'gold',0,y,.34,.048,.048,.023);
+ // Two slim ivory front seams keep the velvet coat readable at a distance.
+ for(const d of [-1,1])tube(body,'fur',[[d*.065,.45,.438],[d*.065,.60,.414],[d*.065,.75,.405]],.022);
  // Arms are sculpted as sleeves and mittens, one holding the standing staff.
  oval(body,'cloth',-.44,1.08,.045,.17,.31,.18,-.32);oval(body,'fur',-.53,.88,.14,.17,.10,.16);oval(body,'skin',-.56,.80,.16,.135,.135,.135);
  oval(body,'cloth',.46,1.13,.04,.18,.28,.18,.48);oval(body,'cloth',.63,1.03,.16,.17,.16,.16,-.25);oval(body,'fur',.71,1.05,.20,.10,.16,.16);oval(body,'skin',.78,1.07,.20,.14,.13,.13);
  const head=new T.Group();head.position.set(0,1.72,0);body.add(head);
- oval(head,'skin',0,0,0,.54,.48,.47);
+ oval(head,'skin',0,.015,0,.54,.49,.47);
  for(const d of [-1,1]){oval(head,'skin',d*.51,-.02,.015,.105,.14,.115);oval(head,'pink',d*.56,-.025,.078,.052,.079,.047);}
- // One continuous tapered beard silhouette with subtle side locks instead of stacked balls.
- oval(head,'white',0,-.27,.15,.46,.36,.31);
- oval(head,'white',0,-.43,.20,.35,.35,.26);
- for(const d of [-1,1]){oval(head,'white',d*.35,-.19,.16,.13,.25,.22,d*.24);oval(head,'pink',d*.34,-.055,.401,.080,.047,.025);oval(head,'eye',d*.195,.095,.431,.055,.076,.033);oval(head,'white',d*.195-.013,.12,.46,.016,.019,.008);tube(head,'white',[[d*.10,.23,.409],[d*.19,.26,.414],[d*.28,.23,.387]],.025);}
- oval(head,'pink',0,-.015,.465,.080,.064,.060);
- // Raised smile stays above the moustache edge.
- tube(head,'eye',[[-.074,-.127,.483],[0,-.159,.497],[.074,-.127,.483]],.014);
- for(const d of [-1,1])oval(head,'white',d*.125,-.105,.467,.14,.056,.055,-d*.20);
+ // Sculpted flowing beard as one continuous mesh with a tapered rounded tip.
+ const beardGeo=new T.SphereGeometry(1,compact?28:48,compact?20:32),bp=beardGeo.attributes.position;
+ for(let i=0;i<bp.count;i++){const y=bp.getY(i),x=bp.getX(i),z=bp.getZ(i),lower=Math.max(0,-y),front=Math.max(0,z),ripple=.018*Math.cos(8*Math.atan2(x,z)+y*2.1)*front*(1-y*y);bp.setXYZ(i,x*(.46-.16*lower)+.024*lower*lower,y*.46-.34,z*(.27+.025*lower)+.255+ripple);}beardGeo.computeVertexNormals();mesh(head,beardGeo,'white',0,0,0);
+ for(const d of [-1,1]){
+  oval(head,'white',d*.39,-.12,.13,.105,.25,.18,d*.15);
+  oval(head,'pink',d*.33,-.025,.414,.085,.048,.019);
+  oval(head,'eye',d*.187,.108,.429,.064,.083,.034);
+  oval(head,'white',d*.187-.018,.137,.459,.019,.023,.010);
+  oval(head,'white',d*.187+.016,.085,.458,.009,.011,.006);
+  tube(head,'white',[[d*.09,.235,.425],[d*.18,.268,.421],[d*.28,.238,.396]],.027);
+  const moustache=oval(head,'white',d*.117,-.092,.482,.15,.055,.065,-d*.22);
+ }
+ oval(head,'pink',0,-.007,.477,.078,.064,.056);
+ tube(head,'eye',[[-.075,-.177,.510],[0,-.207,.524],[.075,-.177,.510]],.013);
  // Sweeping tall wizard cap, smooth curved cloth with an ivory brim and golden stars.
  const hat=new T.Group();hat.position.set(0,.38,-.03);hat.rotation.z=-.09;head.add(hat);
  lathe(hat,'fur',[[.34,-.04],[.49,-.045],[.57,-.005],[.59,.047],[.56,.105],[.43,.13]],0,0,0,.88);

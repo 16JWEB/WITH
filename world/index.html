@@ -291,7 +291,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.82':'1.88';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.83':'1.88';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -447,7 +447,18 @@ if(worldAccess()){
  const square=buildWithSquare(T,{compact:compactGraphics,winter});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
 }
 if(!winter&&adminWorld&&hasAdminAccess()){
- try{const {buildMeadowWizard}=await import('./meadow-wizard-admin.js?v=3');meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:expansion.layout.roads,limit:mapLimit,heightAt:groundHeightAt});scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};}catch(error){console.warn('Meadow wizard unavailable',error);}
+ try{
+  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=4');
+  const options={spawn,obstacles:obstacles.slice(),roads:expansion.layout.roads,limit:mapLimit,walkable:p=>!lakeBoundary||lakeBoundary.clear(p,p,1.1)};
+  let stored=null;try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
+  const candidate=savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;
+  const position=resolveWizardPosition(stored,candidate,options);
+  meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:options.roads,limit:mapLimit,heightAt:groundHeightAt,position});
+  // Keep one permanent anchor rather than following subsequent player checkpoints.
+  try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:meadowWizard.x,z:meadowWizard.z}));}catch{}
+  meadowWizard.pinPosition=p=>{if(!validWizardPosition(p,options))return false;try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000}));return true;}catch{return false;}};
+  scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};
+ }catch(error){console.warn('Santa wizard unavailable',error);}
 }
 if(winter&&worldAccess()){
  try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}
@@ -1113,7 +1124,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.82':'1.88');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.83':'1.88');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1210,7 +1221,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.82':'1.88');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.83':'1.88');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -4079,6 +4090,11 @@ function makeScarf(){
    if(!p.level)saveCheckpoint();canvas.focus({preventScroll:true});
   }
   for(const p of entries){const b=document.createElement('button');b.type='button';b.textContent=p.name;b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #6f6497;background:#302b48;color:#f8f1ff;border-radius:9px;touch-action:manipulation';b.addEventListener('click',()=>travel(p));grid.append(b);}
+  if(meadowWizard&&!indoors&&!winter){
+   const pin=document.createElement('button');pin.type='button';pin.textContent='📍 산타 위치 · 현재 캐릭터 자리';pin.style.cssText='width:100%;min-height:44px;margin:7px 0;border-color:#dfbd82;background:#654131;color:#fff1dc;touch-action:manipulation';feedback.before(pin);
+   const positionLabel=document.createElement('p');positionLabel.style.cssText='font-size:11px;color:#e0cbb0;margin:4px 0';positionLabel.textContent='현재 산타 좌표: X '+meadowWizard.x.toFixed(2)+' / Z '+meadowWizard.z.toFixed(2);pin.after(positionLabel);
+   pin.onclick=()=>{if(!ready()||towerMode!=='ground')return;const p={x:player.position.x,z:player.position.z};if(!meadowWizard.pinPosition(p)){feedback.textContent='길이나 나무와 겹치지 않는 잔디 위에서 다시 시도해 주세요.';return;}saveCheckpoint();const url=new URL(location.href);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.set('v',document.getElementById('worldVersionNumber').textContent);dialog.close();location.replace(url.href);};
+  }
   function open(){if(!hasAdminAccess()||!worldAccess()||!loading.hidden||document.querySelector('dialog[open]')||doorTransition||arcadeUI?.isOpen)return;feedback.textContent='';menu(false);if(ready())clear();dialog.showModal();toggle.setAttribute('aria-expanded','true');mapButton.setAttribute('aria-expanded','true');}
   toggle.setAttribute('aria-controls','adminFastTravel');toggle.addEventListener('click',open);mapButton.addEventListener('click',open);close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');mapButton.setAttribute('aria-expanded','false');if(!doorTransition)canvas.focus({preventScroll:true});});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});

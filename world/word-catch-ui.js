@@ -41,16 +41,16 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  function save(e){history[e.word.id]=updateRecord(history[e.word.id],e);queue=queue.then(()=>storage.record(e)).catch(()=>{storageError=true;});}
  function reset(){avatar?.dispose();sceneryCache=null;textCache.clear();layoutOverflow=false;cramped=false;input.disabled=false;cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();lanePicker.reset();input.value='';previous='';receipt=null;}
  function close(force=false){if(!dialog.open)return true;if(!force&&(phase==='playing'||busy))return false;if(round&&!round.state.done)round.abort();epoch++;stopSpeech();reviewSession=null;reset();busy=false;dialog.close();onClose();return true;}
- function open(){if(dialog.open||!canAccess())return false;epoch++;reset();$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=false;manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
+ function open(){if(dialog.open||!canAccess())return false;epoch++;reset();$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $$('[data-level] button,[data-mode] button'))b.disabled=false;manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
  function hardwareBack(){if(!dialog.open)return false;if(phase==='playing'||busy)return true;if(phase==='review'){backToBook();return true;}if(phase!=='menu'){show('menu');return true;}close();return true;}
  $('[data-close]').onclick=()=>close();dialog.addEventListener('cancel',e=>{e.preventDefault();hardwareBack();});dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();hardwareBack();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
  const viewport=()=>{if(phase!=='playing')return;const v=window.visualViewport;if(v){dialog.style.height=v.height+'px';dialog.style.top=v.offsetTop+'px';}};
  window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);
  async function start(){
-  if(busy||!canAccess()||!dialog.open)return;busy=true;const generation=++epoch;note.textContent='단어 불러오는 중…';$('[data-start]').disabled=true;$('[data-book]').disabled=true;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=true;
+  if(busy||!canAccess()||!dialog.open)return;busy=true;const generation=++epoch;note.textContent='단어 불러오는 중…';$('[data-start]').disabled=true;$('[data-book]').disabled=true;for(const b of $$('[data-level] button,[data-mode] button'))b.disabled=true;
   try{await queue;const [words,records]=await Promise.all([load(level),storage.read()]);if(generation!==epoch||!canAccess()||!dialog.open)return;pool=words;history=records;storageError=false;reset();runId=crypto.randomUUID();round=createRound({mode,pool,history,onEvent:save});clock=0;countdown=3;last=performance.now();awaitingReady=matchMedia('(any-pointer:coarse)').matches;show('playing');viewport();$('[data-ready]').hidden=!awaitingReady;if(!awaitingReady)input.focus({preventScroll:true});raf=requestAnimationFrame(frame);}
   catch(e){note.textContent='단어 또는 저장소를 불러오지 못했어요. 연결 및 저장 권한을 확인하고 다시 시도해 주세요.';console.warn('WORD CATCH load',e);}
-  finally{if(generation===epoch){busy=false;$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=false;}}
+  finally{if(generation===epoch){busy=false;$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $$('[data-level] button,[data-mode] button'))b.disabled=false;}}
  }
  $('[data-start]').onclick=start;
  $('[data-ready]').onclick=()=>{awaitingReady=false;$('[data-ready]').hidden=true;last=performance.now();input.focus({preventScroll:true});};

@@ -87,7 +87,9 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const handAxis=new T.Vector3(1,0,0),handBase=new T.Quaternion(),handQ=new T.Quaternion(),recoveryQ=new T.Quaternion();
  const handOffsets=[-24,-12,12,24];
  const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardInverse=new T.Quaternion();
- const palmSamples=new WeakMap();
+ const palmSamples=new WeakMap(),palmHistory=new Map();
+ const palmV=new T.Vector3(),palmDown=new T.Vector3(),palmInverse=new T.Quaternion(),palmFrom=new T.Vector3(),palmTo=new T.Vector3(),palmRot=new T.Quaternion(),palmTarget=new T.Quaternion(),palmCorrection=new T.Quaternion();
+ const palmReach=[0,.12,.24,.36,.42],palmSides=[-.12,0,.05],palmFlares=[.18,.45];
  const reachBase=new T.Vector3(),reachBest=new T.Vector3(),reachCandidate=new T.Quaternion(),reachRotation=new T.Quaternion(),reachSide=new T.Vector3(0,0,1);
  const reachAxes=[handAxis,reachSide];
  const guardAxes=[[new T.Vector3(0,0,1),1],[new T.Vector3(0,0,1),-1],[new T.Vector3(0,1,0),1],[new T.Vector3(0,1,0),-1]];
@@ -181,7 +183,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    node.quaternion.copy(bestJoint);previous.copy(guardTarget);
   }
  }let planted=-1,lockWeight=0,correctionX=0,correctionZ=0;
- function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;guardHistory.clear();}
+ function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;guardHistory.clear();palmHistory.clear();}
  const snapshot=()=>nodes.map(n=>({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()}));
  const restore=()=>{if(rest)nodes.forEach((n,i)=>{n.position.copy(rest[i].p);n.quaternion.copy(rest[i].q);n.scale.copy(rest[i].s);});};
  function joint(node,x,y,z,w,order='XYZ'){
@@ -261,46 +263,48 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const p=geometry.attributes.position;list=indicesFor(geometry).filter(i=>p.getY(i)<=-.405);
   palmSamples.set(geometry,list);return list;
  }
- function assistHands(low,amount){
-  if(!Number.isFinite(low)||amount<=.001)return;
-  const strength=smooth(amount);
+ function assistHands(low,amount,dt){
+  if(!Number.isFinite(low)||amount<=.001){palmHistory.clear();return;}
+  // Follow the real support plane in rig coordinates rather than always moving
+  // the shoulder backwards. Preserve bone translations/lengths and scale.
+  const strength=smooth(amount/.72);
+  rig.getWorldQuaternion(palmInverse).invert();palmDown.set(0,-1,0).applyQuaternion(palmInverse);
   for(const l of limbs){
    const limb=l.arm,node=limb.bones[0],group=limb.group;
-   const score=()=>{
-    limb.skin.updateMatrixWorld(true);
-    const surface=meshLow(limb.skin,palmIndices(limb.skin.geometry),Infinity);
-    const gap=surface-low;
-    const penetration=clearanceScore(limb,true);
-    return gap*gap*(gap<0?2.5:1)+penetration*2.5;
-   };
+   const sample=()=>{group.updateMatrixWorld(true);return meshLow(limb.skin,palmIndices(limb.skin.geometry),Infinity);};
+   const baseline=sample(),basePen=clearanceScore(limb,true);
    handBase.copy(node.quaternion);reachBase.copy(group.position);reachBest.copy(reachBase);reachRotation.copy(handBase);
-   const baseline=score();let sum=0,dx=0,ax=0,az=0;
-   // Search actual distal skin for a bounded rearward shoulder reach.
-   // Average improving candidates rather than snapping between discrete angles.
-   for(const depth of [0,.09,.19]){
-    group.position.copy(reachBase);group.position.z-=depth*strength;
-    for(let a=0;a<reachAxes.length;a++)for(const degrees of [0,...handOffsets]){
-     // Both axes have the same zero-degree candidate. Preserve its original weight.
-     if(a===1&&degrees===0)continue;
-     reachCandidate.setFromAxisAngle(reachAxes[a],degrees*rad*strength).multiply(handBase);node.quaternion.copy(reachCandidate);
-     group.updateMatrixWorld(true);
-     const cost=score()+.005*(depth/.19)**2+.003*(degrees/24)**2;
-     const gain=Math.max(0,baseline-cost)*(degrees===0?2:1);sum+=gain;dx+=depth*gain;if(a===0)ax+=degrees*gain;else az+=degrees*gain;
-    }
-   }
-   group.position.copy(reachBase);node.quaternion.copy(handBase);
-   if(sum>1e-9){
-    group.position.z-=dx/sum*strength;
-    reachCandidate.setFromAxisAngle(handAxis,ax/sum*rad*strength);
-    reachRotation.setFromAxisAngle(reachSide,az/sum*rad*strength);
-    node.quaternion.copy(reachRotation.multiply(reachCandidate).multiply(handBase));
-    group.updateMatrixWorld(true);
-    if(score()>baseline){group.position.copy(reachBase);node.quaternion.copy(handBase);}
+   const attached=()=>{palmV.copy(group.position);if(headRig?.active)headRig.unpose(palmV);return !bodyClearance||bodyClearance(palmV.x,palmV.y,palmV.z,0)>=-.015;};
+   const score=()=>{const gap=sample()-low,pen=clearanceScore(limb,true);return gap*gap*(gap<0?8:1)+Math.max(0,pen-basePen)*8+pen*.3;};
+   const baselineCost=(baseline-low)**2*(baseline<low?8:1)+basePen*.3;
+   let best=baselineCost;
+   limb.bones[2].getWorldPosition(palmFrom);node.getWorldPosition(palmTo);palmFrom.sub(palmTo).applyQuaternion(palmInverse).normalize();
+   const test=(reach,sideShift,flare,blend)=>{
+    group.position.copy(reachBase).addScaledVector(palmDown,reach*strength);group.position.x+=l.side*sideShift*strength;
+    if(!attached())return;
+    palmTo.copy(palmDown);palmTo.x+=l.side*flare;palmTo.normalize();
+    palmRot.setFromUnitVectors(palmFrom,palmTo);node.quaternion.copy(handBase).slerp(palmRot.multiply(handBase),blend*strength);
+    const cost=score()+.025*reach*reach+.004*blend*blend+.01*sideShift*sideShift;
+    if(cost<best){best=cost;reachBest.copy(group.position);reachRotation.copy(node.quaternion);}
+   };
+   for(const reach of palmReach)for(const sideShift of palmSides)for(const flare of palmFlares)test(reach,sideShift,flare,1);
+   for(let i=0;i<4;i++)test(palmReach[i],0,.45,.5);
+   let history=palmHistory.get(node);if(!history){history={position:new T.Vector3(),rotation:new T.Quaternion()};palmHistory.set(node,history);}
+   palmTarget.copy(handBase).invert();palmCorrection.copy(reachRotation).multiply(palmTarget).normalize();
+   palmV.copy(reachBest).sub(reachBase);
+   // Smooth the correction, not the authored gesture. Fall back to a tested
+   // attached solution if blending would make the palm or body overlap worse.
+   const blend=1-Math.exp(-Math.max(0,dt)*24);
+   history.position.lerp(palmV,blend);history.rotation.slerp(palmCorrection,blend);
+   group.position.copy(reachBase).add(history.position);node.quaternion.copy(history.rotation).multiply(handBase).normalize();
+   if(!attached()||score()>baselineCost+1e-7){
+    group.position.copy(reachBest);node.quaternion.copy(reachRotation);
+    history.position.copy(reachBest).sub(reachBase);history.rotation.copy(palmCorrection);
    }
    group.updateMatrixWorld(true);
   }
  }
- function contact(air=0,floor=0,handPlant=0,preciseFloor=false){
+ function contact(air=0,floor=0,handPlant=0,preciseFloor=false,dt=0){
   deferredFloorMeshes.length=0;floorSeen.clear();
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
   let low=Infinity;
@@ -331,7 +335,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
     if(garmentFloor&&!mesh.isSkinnedMesh&&isFloorCostume?.(mesh)){deferredFloorMeshes.push(mesh);continue;}
     if(floorContact&&preciseFloor)low=meshLow(mesh,floorIndices(mesh.geometry),low);
    }
-   if(floorContact&&preciseFloor){assistHands(low,handPlant);
+   if(floorContact&&preciseFloor){assistHands(low,handPlant,dt);
    for(const l of limbs)low=meshLow(l.arm.skin,indicesFor(l.arm.skin.geometry),low);}
   }
   if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
@@ -443,7 +447,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(headRig?.active)headRig.apply(p.neck,w);
   if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w,clock);guardLimb(limbs[i],false,p,i,w,clock);}}
   if(advancedContact&&p.contactV3) supportContact(p,w,clock);
-  contact((p.air||0)*w,lastFloor,(p.handPlant||0)*w,floorApproved);driveMotion(p,clock);finishFloorCostumes(dt,lastFloor);if(oneShot&&time>=duration&&!stopping)stop(false);return true;
+  contact((p.air||0)*w,lastFloor,(p.handPlant||0)*w,floorApproved,clock);driveMotion(p,clock);finishFloorCostumes(dt,lastFloor);if(oneShot&&time>=duration&&!stopping)stop(false);return true;
  }
  return {get active(){return !!rest;},get stopping(){return stopping;},get costumesUpdated(){return costumesUpdated;},get motion(){return advancedContact&&rest?motion:null;},start,stop,tick};
 }

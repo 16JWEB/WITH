@@ -1,6 +1,6 @@
 // Stage 2 · admin meadow only. Procedural materials, smooth lathe surfaces, instanced timber detail.
 export function windmillSpec(){
- return {height:18,baseRadius:3.65,bodyRadius:3.25,hubHeight:12,hubZ:3.10,bladeRadius:6,bladeCount:4,rotationSpeed:.24,profile:[[3.25,.64],[3.23,3.25],[3.08,3.65],[2.84,5.2],[2.65,7.5],[2.47,10],[2.35,12.5],[2.36,13.65]],roof:[[2.65,13.55],[2.78,13.7],[2.74,13.95],[2.45,14.25],[2.15,14.9],[1.65,15.85],[1.12,16.65],[.62,17.25],[.16,17.72],[.06,17.82]]};
+ return {height:18,baseRadius:3.65,bodyRadius:3.25,hubHeight:12,hubZ:3.45,bladeRadius:6,bladeCount:4,rotationSpeed:.24,profile:[[3.25,.64],[3.23,3.25],[3.08,3.65],[2.84,5.2],[2.65,7.5],[2.47,10],[2.35,12.5],[2.36,13.65]],roof:[[2.65,13.55],[2.78,13.7],[2.74,13.95],[2.45,14.25],[2.15,14.9],[1.65,15.85],[1.12,16.65],[.62,17.25],[.16,17.72],[.06,17.82]]};
 }
 export function buildDutchWindmill(T,{x,z,y,compact=false}){
  const spec=windmillSpec(),root=new T.Group(),rotor=new T.Group(),tau=Math.PI*2;
@@ -77,7 +77,7 @@ export function buildDutchWindmill(T,{x,z,y,compact=false}){
   p(mats.trim,.30,5.70,.02,.86,.10,.17);
   flush(rows,arm);
  }
- const shaft=mesh(cyl,mats.iron,0,spec.hubHeight,2.82,root,.24,.90,.24);shaft.rotation.x=Math.PI/2;
+ const shaft=mesh(cyl,mats.iron,0,spec.hubHeight,2.99,root,.24,1.18,.24);shaft.rotation.x=Math.PI/2;
  mesh(ball,mats.cream,0,0,.20,rotor,.46,.46,.25);mesh(ball,mats.iron,0,0,.39,rotor,.21,.21,.12);
  flush(staticParts,root);
  // Engine navigation is 2D: only solid building footprint blocks ground routes.
@@ -85,6 +85,7 @@ export function buildDutchWindmill(T,{x,z,y,compact=false}){
  const cameraSpheres=[];
  for(const [h,r] of [[.7,3.65],[2.4,3.25],[4.1,3.0],[6.6,2.8],[9,2.55],[11.5,2.45],[13.8,2.75],[15.5,1.9],[17,1.05]])cameraSpheres.push({x,y:y+h,z,r});
  for(const dx of [-4,-2,0,2,4])for(const dy of [-4,-2,0,2,4])if(Math.hypot(dx,dy)<=5.8)cameraSpheres.push({x:x+dx,y:y+spec.hubHeight+dy,z:z+spec.hubZ,r:1.7});
+ for(const [dx,dy] of [[5,0],[-5,0],[0,5],[0,-5]])cameraSpheres.push({x:x+dx,y:y+spec.hubHeight+dy,z:z+spec.hubZ,r:1.25});
  // Door threshold protrudes slightly; use a separate circle to avoid overly blocking the plateau.
  const obstacles=[{x,z,r:3.66,h:18,cameraSpheres},{x,z:z+3.42,r:.76,h:.4,cameraSpheres:[]}];
  return {root,obstacles,rotor,spec,update(t){rotor.rotation.z=(t*spec.rotationSpeed)%(tau);}};

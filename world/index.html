@@ -3521,6 +3521,10 @@ function makeScarf(){
    #avatarInventory .preview-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}
    #avatarInventory .preview-tools button{font-size:12px;white-space:nowrap;padding:5px 2px}
    #avatarInventory .preview-status{color:#b4c5d5;font-size:11px;margin:6px 0;line-height:1.5}
+   #avatarInventory .preview-clear{display:block;width:100%;margin-top:6px;min-height:34px;padding:5px;font-size:12px;font-weight:700}
+   #avatarInventory .preview-status:empty,#fashionShop .preview-status:empty{display:none}
+   #fashionShop .preview-clear{display:none!important}
+   @media(any-pointer:coarse){#avatarInventory .preview-clear{min-height:40px}}
    #avatarInventory .preset-list{display:grid;gap:5px}
    #avatarInventory .preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;align-items:center;background:#1b2c40;border:1px solid #35485f;border-radius:8px;padding:5px 6px}
    #avatarInventory .preset-row strong,#avatarInventory .preset-row small{display:block;font-size:11px;overflow-wrap:anywhere}
@@ -3584,7 +3588,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
@@ -3727,7 +3731,7 @@ function makeScarf(){
     previewCanvas=output;previewCtx=ctx;previewHost.append(output);
    }
    previewCanvas.hidden=false;previewActive=true;previewW=previewH=0;
-   previewStatus.textContent='드래그: 미리보기 회전 · WASD/방향키: 월드 이동';
+   previewStatus.textContent='';
   }
   function stopPreview(){
    previewActive=false;
@@ -3818,7 +3822,7 @@ function makeScarf(){
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
   dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;delete equipped.costume;for(const item of items)if(item.id==='santa-hat'||item.id==='winter-scarf')equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
-  dialog.querySelector('[data-clear]').onclick=()=>{if(!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
+  dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(fashionShop?.dialog.open)fashionShop.close();if(dialog.open){stopPreview();dialog.close();}});
@@ -3851,7 +3855,7 @@ function makeScarf(){
   if(adminWorld&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&adminWorld&&hasAdminAccess())try{
    const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=10');fashionFittingVisible=fittingVisible;
-   fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='드래그: 360° 회전 · 휠/핀치: 확대·축소';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
+   fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;

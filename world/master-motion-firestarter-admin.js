@@ -47,11 +47,65 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   }finally{rig.dispose();}
  }
  function createPlayer(rig,clip){const ctl=M.createRetargeter(T,{...rig,footIK:true}),v=new T.Vector3(),g=rig.mesh.geometry.attributes.position;let last=-1;
+  // Inferred floor support window, not an observation of every hidden joint.
+  // Use the actual skinned palm surface, keep elbow flexion on its local
+  // hinge, and rotate the shoulder in world space to lower the palm.
+  const partOrder=Object.entries(rig.parts).sort((a,b)=>a[1]-b[1]);
+  const partEnd=Object.fromEntries(partOrder.map(([n,i],j)=>[n,partOrder[j+1]?.[1]??g.count]));
+  const vertex=new T.Vector3(),palm=new T.Vector3(),shoulder=new T.Vector3(),arm=new T.Vector3(),target=new T.Vector3(),outward=new T.Vector3(),horizontal=new T.Vector3(),parentQ=new T.Quaternion(),deltaQ=new T.Quaternion(),turnQ=new T.Quaternion(),rootQ=new T.Quaternion();
+  const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
+  function palmLow(s,out){
+   let low=Infinity;const n='hand'+s;
+   for(let i=rig.parts[n];i<partEnd[n];i++){
+    vertex.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,vertex);vertex.applyMatrix4(rig.mesh.matrixWorld);
+    if(vertex.y<low){low=vertex.y;out.copy(vertex);}
+   }
+   return low;
+  }
+  function floorPalms(frame){
+   const weight=smooth((frame-408)/8);if(weight<=0)return;
+   rig.bones.root.getWorldQuaternion(rootQ);
+   for(const s of S){
+    const upper=rig.bones['upperArm'+s],elbow=rig.bones['forearm'+s],d=s==='R'?1:-1;
+    // Rotate with a continuously ramped correction; avoid moving the
+    // shoulder joint or changing segment lengths to fake a contact.
+    outward.set(d,0,0).applyQuaternion(rootQ);outward.y=0;
+    if(outward.lengthSq()<1e-8)continue;outward.normalize();
+    for(let j=0;j<4;j++){
+     const y=palmLow(s,palm);if(y<=.008)break;
+     upper.getWorldPosition(shoulder);arm.copy(palm).sub(shoulder);
+     if(arm.lengthSq()<1e-8)break;
+     if(shoulder.y-.008>arm.length()*.94){
+      elbow.quaternion.slerp(new T.Quaternion(),weight*.35);
+      rig.group.updateMatrixWorld(true);palmLow(s,palm);arm.copy(palm).sub(shoulder);
+     }
+     const length=arm.length(),down=clamp(.008-shoulder.y,-length*.999,length*.999);
+     horizontal.set(arm.x,0,arm.z);
+     if(horizontal.lengthSq()<1e-8)horizontal.copy(outward);
+     horizontal.normalize();
+     if(horizontal.dot(outward)<.45)horizontal.addScaledVector(outward,1.1).normalize();
+     target.copy(horizontal).multiplyScalar(Math.sqrt(Math.max(0,length*length-down*down)));target.y=down;
+     deltaQ.setFromUnitVectors(arm.normalize(),target.normalize());
+     upper.parent.getWorldQuaternion(parentQ);
+     turnQ.copy(parentQ).invert().multiply(deltaQ).multiply(parentQ);
+     deltaQ.identity().slerp(turnQ,weight*.65);
+     upper.quaternion.premultiply(deltaQ).normalize();
+     rig.group.updateMatrixWorld(true);rig.skeleton.update();
+    }
+   }
+  }
   // Grounding uses sampled actual skinned vertices, including head, hands and knees; no mesh collider claimed.
   function apply(seconds){const time=clamp(seconds,0,16),frame=Math.round(time*30),pose=clip.sample(time);if(time<last||time-last>.3)ctl.clearContacts();last=time;ctl.apply(pose);rig.group.updateMatrixWorld(true);rig.skeleton.update();let low=Infinity;for(let i=0;i<g.count;i+=12){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);low=Math.min(low,v.y);}
    const airborne=(frame>=310&&frame<=314)?.055*Math.sin((frame-310)/4*Math.PI):frame>=340&&frame<=344?.04*Math.sin((frame-340)/4*Math.PI):0;
    rig.group.position.y+=airborne-low;rig.group.updateMatrixWorld(true);rig.skeleton.update();
-   return {frame,correction:airborne-low,lowestSample:airborne};}
+   floorPalms(time*30);
+   let extra=0;
+   if(frame>=408){
+    let floorLow=Infinity;
+    for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);floorLow=Math.min(floorLow,v.y);}
+    extra=Math.max(0,-floorLow);rig.group.position.y+=extra;rig.group.updateMatrixWorld(true);rig.skeleton.update();
+   }
+   return {frame,correction:airborne-low+extra,lowestSample:airborne};}
   function seek(seconds){
    const time=clamp(seconds,0,16),frame=Math.floor(time*30+1e-8);
    ctl.reset();last=-1;

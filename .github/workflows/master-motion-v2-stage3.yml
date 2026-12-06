@@ -1,0 +1,37 @@
+name: MASTER MOTION V2 stage 3 lower body validation
+on:
+  push:
+    branches: ['admin/master-motion-v2-stage3-lower-body']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-lower-body-v2.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 > /tmp/lower-body-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/tools/lower-body-ci.html >/dev/null && break; sleep 1; done
+          node tools/test-lower-body-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lower-body-webgl
+          path: artifacts/lower-body

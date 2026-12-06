@@ -1,5 +1,5 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
-import {partitionStaticInstances,createFlowerDetailController} from './meadow-static-batches-admin.js?v=2';
+import {partitionStaticInstances,createFlowerDetailController} from './meadow-static-batches-admin.js?v=3';
 import {MEADOW_SQUARE_SPEC} from './with-square-admin.js?v=2';
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
@@ -119,7 +119,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
  batch(cyl,bark,trunks,true,outer,'Meadow tree trunks',24);batch(ball,white,crowns,true,outer,'Meadow tree crowns',24);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems,false,outer,'Meadow flower stems',4);batch(ball,white,petals,false,outer,'Meadow flower petals',4);batch(ball,mat(0xe9b743),centers,false,outer,'Meadow flower centers',4);
- return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun,viewportHeight){flowerDetail.update(camera,viewportHeight);if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun,viewportHeight){flowerDetail.update(camera,viewportHeight);centralTree.updateDetail(camera,viewportHeight);if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
 }
 
 /** WITH central garden concept variants, admin only. The original stays default.
@@ -257,16 +257,21 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(barkPos,3));bg.setAttribute('color',new T.Float32BufferAttribute(barkColors,3));bg.setIndex(barkIndex);bg.computeVertexNormals();
  const trunk=new T.Mesh(bg,new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));trunk.castShadow=true;trunk.receiveShadow=true;root.add(trunk);
  const shape=new T.Shape();
- if(id==='cherry'){const n=compact?20:30;for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}}
+ function drawCherry(target,n){for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?target.lineTo(x,y):target.moveTo(x,y);}target.closePath();}
+ if(id==='cherry'){drawCherry(shape,compact?20:30);}
  else if(id==='maple'){[[0,-.85],[-.18,-.4],[-.78,-.48],[-.58,-.06],[-1,.26],[-.42,.32],[-.5,.76],[-.14,.53],[0,1],[.14,.53],[.5,.76],[.42,.32],[1,.26],[.58,-.06],[.78,-.48],[.18,-.4]].forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));}
  else{shape.moveTo(0,-.82);shape.quadraticCurveTo(-1.06,-.04,-.91,.48);shape.quadraticCurveTo(-.65,1.05,-.08,.83);shape.lineTo(0,.68);shape.lineTo(.08,.83);shape.quadraticCurveTo(.65,1.05,.91,.48);shape.quadraticCurveTo(1.06,-.04,0,-.82);}
  shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),dummy=new T.Object3D();
+ // Preserve the complete near crown. Far cells retain all individual flowers,
+ // colors, rotations and five-lobed silhouettes; only polygon edges simplify.
+ const detail=id==='cherry'?createFlowerDetailController(T,geo,{minDepth:45,alternates:[15,10].map(n=>{const s=new T.Shape();drawCherry(s,n);return new T.ShapeGeometry(s);})}):null;
  for(const cell of partitionStaticInstances(p.foliage,4,l=>[l.x,l.y,l.z])){
   const leaves=new T.InstancedMesh(geo,mat,cell.length);leaves.name='Central '+id+' foliage cell';
   for(const [i,l] of cell.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
-  leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+  leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);if(detail)detail.register(leaves,Math.max(...cell.map(l=>l.size)));
  }
  // No opaque sphere cores: individual blossoms and leaf silhouettes form the entire crown.
+ if(detail)root.userData.updateFlowerDetail=(camera,height)=>detail.update(camera,height);
  return root;
 }
 export function createCentralTreeSelector(T,parent,original,{compact=false,obstacle=null}={}){
@@ -277,5 +282,5 @@ export function createCentralTreeSelector(T,parent,original,{compact=false,obsta
   if(obstacle){const p=centralTreePlan(id,compact);const trunk=Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}));obstacle.h=p?Math.max(...p.foliage.map(f=>f.y+f.size)):originalH;obstacle.cameraSpheres=p?trunk:originalSpheres;obstacle.cameraEllipsoids=p?p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,rx:q.r*(q.horizontal||1)+.35,ry:q.r*(q.vertical||.71)+.35})):originalEllipsoids;obstacle.cameraRadius=p?Math.max(...p.clusters.map(q=>Math.hypot(q.x,q.z)+q.r*(q.horizontal||1)+.35)):originalRadius;}
   return true;
  }
- return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,get current(){return current;}};
+ return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,updateDetail(camera,height){models.get(current)?.userData.updateFlowerDetail?.(camera,height);},get current(){return current;}};
 }

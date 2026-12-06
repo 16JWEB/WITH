@@ -19,11 +19,12 @@ export function flowerDetailLevel(radiusPixels,previous=0){
  if(previous>0&&radiusPixels<=6.5)return 1;
  return radiusPixels<=5?1:0;
 }
-export function createFlowerDetailController(T,high){
- const levels=[high,new T.SphereGeometry(1,10,8),new T.SphereGeometry(1,6,4)],cells=[];
+export function createFlowerDetailController(T,high,{alternates=null,minDepth=0}={}){
+ const levels=[high,...(alternates??[new T.SphereGeometry(1,10,8),new T.SphereGeometry(1,6,4)])],cells=[];
  const center=new T.Vector3(),view=new T.Vector3();
  function register(mesh,maxRadius){if(!mesh?.isInstancedMesh||mesh.geometry!==high||!Number.isFinite(maxRadius)||maxRadius<=0)return false;
   if(!mesh.boundingSphere)mesh.computeBoundingSphere();
+  if(alternates){const bound=mesh.boundingSphere.clone();for(const geometry of alternates){mesh.geometry=geometry;mesh.computeBoundingSphere();bound.union(mesh.boundingSphere);}mesh.geometry=high;mesh.boundingSphere=bound;}
   cells.push({mesh,maxRadius,level:0});return true;
  }
  function update(camera,height){
@@ -33,7 +34,7 @@ export function createFlowerDetailController(T,high){
   for(const c of cells){const m=c.mesh,s=m.boundingSphere;m.updateWorldMatrix(true,false);
    center.copy(s.center).applyMatrix4(m.matrixWorld);view.copy(center).applyMatrix4(camera.matrixWorldInverse);
    const scale=m.matrixWorld.getMaxScaleOnAxis(),depth=-view.z-s.radius*scale;
-   const px=depth>camera.near?focal*c.maxRadius*scale/depth:Infinity;
+   const px=depth>Math.max(camera.near,minDepth)?focal*c.maxRadius*scale/depth:Infinity;
    const next=flowerDetailLevel(px,c.level);if(next!==c.level){m.geometry=levels[next];c.level=next;}
   }
  }

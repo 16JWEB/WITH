@@ -134,34 +134,43 @@ export function centralTreePlan(id,compact=false){
  const branch=(points,radii)=>branches.push({points,radii});
  branch([[0,.04,0],[-.18,2.1,.05],[.13,4.2,-.06],[.05,6.2,.10],[.08,s.height*.83,0]],[.96,.78,.58,.32,.09]);
  for(let i=0;i<7;i++){const a=i*2*Math.PI/7+.18;branch([[1.15*Math.cos(a),.08,1.15*Math.sin(a)],[.72*Math.cos(a),.32,.72*Math.sin(a)],[.26*Math.cos(a),1.06,.26*Math.sin(a)]],[.11,.30,.40]);}
- // Cherry trees need a wide umbrella crown rather than isolated flowers at branch tips.
+ // Five scaffold limbs; secondary and tertiary shoots form the canopy,
+ // not a fan of thick branches attached directly to the trunk.
  if(id==='cherry'){
   const ring=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
-  // Ten irregular, outward-reaching scaffold limbs, each with two flowering forks.
-  for(let i=0;i<10;i++){
-   const a=i*Math.PI*2/10+.17+(rand()-.5)*.18;
-   const r=5.85+rand()*.65,y=6.45+rand()*.75;
-   const mid=ring(a-.07,r*.50,4.95+(rand()-.5)*.35),tip=ring(a,r,y);
-   branch([[0,3.25+(i%3)*.32,0],ring(a,.95,4.15),mid,ring(a+.04,r*.76,y-.45),tip],[.39,.32,.22,.13,.045]);
-   clusters.push({x:tip[0],y:tip[1]+.18,z:tip[2],r:1.42+rand()*.25});
-   for(const side of [-1,1]){
-    const b=a+side*(.17+rand()*.10),fork=ring(b,r*(.80+rand()*.16),y+.38+rand()*.42);
-    branch([mid,ring(b,r*.66,y-.25),fork],[.15,.085,.021]);
-    clusters.push({x:fork[0],y:fork[1]+.15,z:fork[2],r:1.35+rand()*.25});
+  const cluster=(p,r,vertical=.78)=>clusters.push({x:p[0],y:p[1],z:p[2],r,vertical});
+  const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+  for(let i=0;i<5;i++){
+   const a=i*Math.PI*2/5+.17+(rand()-.5)*.20,reach=5.4+rand()*.38;
+   const start=[0,3.15+i*.17,0],shoulder=ring(a-.08,1.65,4.15+i*.09),fork=ring(a+.04,3.45,5.25+rand()*.38),tip=ring(a,reach,6.30+rand()*.48);
+   branch([start,shoulder,fork,tip],[.34,.27,.17,.028]);
+   cluster([tip[0],tip[1]+.40,tip[2]],1.25);
+   for(let j=0;j<4;j++){
+    const offset=[-.52,-.23,.24,.54][j],ang=a+offset;
+    const parent=j%2?mix(shoulder,fork,.83):mix(fork,tip,.24);
+    const joint=ring(ang,4.5+rand()*.47,5.86+rand()*.72);
+    const end=ring(ang,5.9+rand()*.48,6.55+rand()*.38);
+    branch([parent,joint,end],[.095,.047,.012]);
+    cluster(end,1.24+rand()*.13);
+    // Short hanging sprays fill the underside and soften the branch silhouette.
+    for(let k=0;k<2;k++){
+     const q=k?mix(joint,end,.74):mix(parent,joint,.83),theta=ang+(k?.13:-.12);
+     const rr=Math.hypot(q[0],q[2])+.28+rand()*.34;
+     const low=ring(theta,rr,Math.max(4.75,q[1]-.78-rand()*.25));
+     branch([q,mix(q,low,.56),low],[.032,.019,.007]);
+     cluster(low,.88+rand()*.14,.85);
+    }
+    const upper=ring(ang-.08,4.0+rand()*.65,7.65+rand()*.65);
+    branch([joint,mix(joint,upper,.55),upper],[.046,.024,.009]);cluster(upper,1.27);
    }
+   // Inner canopy grows off the same scaffold limb, rather than the main trunk.
+   const top=ring(a,2.25+rand()*.32,9.40+rand()*.43),mid=ring(a,2.4,7.18);
+   branch([mix(shoulder,fork,.58),mid,top],[.10,.045,.012]);
+   cluster(mid,1.20);cluster(top,1.25);
+   const fill=ring(a+.25,2.8,6.25+rand()*.30);
+   branch([mix(shoulder,fork,.68),fill],[.048,.010]);cluster(fill,1.12);
   }
-  // Fill the middle and upper crown with overlapping, staggered blossom clusters.
-  for(let i=0;i<12;i++){
-   const a=i*Math.PI*2/12+.31+(rand()-.5)*.15,r=3.45+rand()*.70,y=7.68+rand()*.66,p=ring(a,r,y);
-   branch([[0,4.85+(i%3)*.25,0],ring(a,r*.48,y-1.15),p],[.22,.12,.028]);
-   clusters.push({x:p[0],y:p[1],z:p[2],r:1.47+rand()*.22});
-  }
-  for(let i=0;i<7;i++){
-   const a=i*Math.PI*2/7+.42,r=1.5+rand()*.65,y=9.52+rand()*.35,p=ring(a,r,y);
-   branch([[0,6.02,0],ring(a,r*.5,y-.70),p],[.15,.08,.024]);
-   clusters.push({x:p[0],y:p[1],z:p[2],r:1.24+rand()*.15});
-  }
-  clusters.push({x:0,y:10.15,z:0,r:1.30});
+  cluster([0,8.2,0],1.52);cluster([0,10.10,0],1.3);
  }else{
  const count=id==='ginkgo'?10:8;
  for(let i=0;i<count;i++){
@@ -171,9 +180,9 @@ export function centralTreePlan(id,compact=false){
  }
  clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
  }
- for(const p of clusters)for(let j=0;j<(id==='cherry'?(compact?84:144):(compact?54:105));j++){
+ for(const p of clusters)for(let j=0;j<(id==='cherry'?(compact?55:98):(compact?100:185));j++){
   const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
-  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*.71,z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.36:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.29:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
  }
  return {spec:s,branches,clusters,foliage};
 }
@@ -201,9 +210,8 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),leaves=new T.InstancedMesh(geo,mat,p.foliage.length),dummy=new T.Object3D();
  for(const [i,l] of p.foliage.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
  leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
- const crowns=new T.InstancedMesh(new T.SphereGeometry(1,compact?8:12,compact?6:8),new T.MeshStandardMaterial({color:0xffffff,roughness:1}),p.clusters.length);
- for(const [i,b] of p.clusters.entries()){dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,0,0);dummy.scale.set(b.r*(id==='cherry'?.78:.63),b.r*(id==='cherry'?.56:.48),b.r*(id==='cherry'?.78:.63));dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);crowns.setColorAt(i,new T.Color(p.spec.leaf[i%p.spec.leaf.length]));}
- crowns.instanceMatrix.needsUpdate=true;crowns.instanceColor.needsUpdate=true;crowns.computeBoundingSphere();crowns.castShadow=true;root.add(crowns);return root;
+ // No opaque sphere cores: individual blossoms and leaf silhouettes form the entire crown.
+ return root;
 }
 export function createCentralTreeSelector(T,parent,original,{compact=false,obstacle=null}={}){
  const models=new Map([['original',original]]),originalSpheres=obstacle?.cameraSpheres,originalH=obstacle?.h;let current='original';

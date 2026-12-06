@@ -40,10 +40,11 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null}={}){
    write(l,v);
   }
   // Use the visible foot skin rather than the legacy spherical contact shape.
-  if(heightAt)rig.updateWorldMatrix(true,true);else rig.updateMatrixWorld(true);
+  // Refresh ancestors first, then use updateMatrixWorld so attached SkinnedMesh bind matrices are refreshed too.
+  if(heightAt){if(rig.parent)rig.parent.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);}else rig.updateMatrixWorld(true);
   if(ground&&!air&&!cast&&seat===0){
    const sole=Math.min(...limbs.map(sampleSole));
-   if(Number.isFinite(sole)){rig.position.y+=clamp((heightAt?.clearance??.012)-sole,-.36,heightAt?1.1:.32);rig.updateMatrixWorld(true);}
+   if(Number.isFinite(sole)){rig.position.y+=clamp(.012-sole,-.36,.32);rig.updateMatrixWorld(true);}
   }
  }
  return {sync,contacts,limbs};

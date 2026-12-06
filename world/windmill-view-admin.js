@@ -60,7 +60,7 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
   const a=layout.fence[i-1],b=layout.fence[i],dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,d=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
   for(const h of [.43,.95])rails.push([(a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,.14,.15,Math.hypot(d,dy)+.10,-Math.atan2(dy,d),yaw]);
   const n=Math.ceil(d/.42);
-  for(let j=0;j<=n;j++){if(i>1&&j===0)continue;const t=j/n,x=a.x+dx*t,z=a.z+dz*t,y=heightAt(x,z);obstacles.push({x,z,r:.23,h:1.30,cameraSpheres:[{x,y:y+.46,z,r:.28},{x,y:y+.98,z,r:.28}]});}
+  for(let j=0;j<=n;j++){if(i>1&&j===0)continue;const t=j/n,x=a.x+dx*t,z=a.z+dz*t,y=heightAt(x,z);obstacles.push({x,z,r:.23,h:1.30,vaultable:true,cameraSpheres:[{x,y:y+.46,z,r:.28},{x,y:y+.98,z,r:.28}]});}
  }
  batch(rounded,dark,posts);batch(rounded,endWood,caps);batch(rounded,wood,rails);
  // Butterfly flight centers sampled deterministically from the existing flower rows.

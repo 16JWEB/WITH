@@ -1,6 +1,6 @@
 // Stage 3 · analytic emerald water, depth absorption, Fresnel sky and synchronized impact waves. No reflection render passes.
 export function waterOptics(depth,cosView){
- const d=Math.max(0,depth),mu=Math.max(0,Math.min(1,cosView)),f=.025+.975*Math.pow(1-mu,5),absorb=1-Math.exp(-d*.66/Math.max(.46,mu));
+ const d=Math.max(0,depth),mu=Math.max(0,Math.min(1,cosView)),f=.025+.975*Math.pow(1-mu,5),absorb=1-Math.exp(-d*.53/Math.max(.46,mu));
  return {fresnel:f,absorption:absorb,opacity:Math.min(.97,Math.max(.025,.035+.83*absorb+.46*f))};
 }
 export function buildLakeWater(T,{spec:L,point,impact,basin,compact=false}){
@@ -89,8 +89,8 @@ export function buildLakeWater(T,{spec:L,point,impact,basin,compact=false}){
   vec3 N=normalize(vec3(-slope.x,1.0,-slope.y));
   float mu=clamp(dot(N,V),0.0,1.0);
   float fresnel=.025+.975*pow(1.0-mu,5.0);
-  float absorb=1.0-exp(-depth*.66/max(.46,mu));
-  vec3 shallow=vec3(.055,.46,.35),deep=vec3(.018,.22,.19);
+  float absorb=1.0-exp(-depth*.53/max(.46,mu));
+  vec3 shallow=vec3(.065,.48,.38),deep=vec3(.022,.25,.21);
   vec3 body=mix(shallow,deep,smoothstep(.2,3.4,depth));
   vec3 R=reflect(-V,N);
   vec3 sky=mix(vec3(.49,.70,.79),vec3(.12,.39,.70),clamp(R.y,0.0,1.0));

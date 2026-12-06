@@ -324,7 +324,22 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=24')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=25')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+ // Administrator-only garden selector. Persist independently of world checkpoints.
+ if(adminWorld&&map.centralTree){
+  const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
+  const controls=document.createElement('div');controls.style.cssText='position:relative;flex:none;z-index:8';
+  const toggle=document.createElement('button');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.style.cssText='font-size:12px;min-height:34px;padding:5px 8px;white-space:nowrap';
+  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='position:absolute;top:calc(100% + 5px);right:0;min-width:144px;background:#1a2a3b;border:1px solid #547265;border-radius:9px;padding:6px;box-shadow:0 5px 15px #0004';
+  const buttons=[];
+  function refresh(){const current=selector.options.find(o=>o.id===selector.current);toggle.textContent='나무 · '+current.name+' ▾';for(const b of buttons){const active=b.dataset.tree===selector.current;b.setAttribute('aria-pressed',String(active));b.style.background=active?'#426655':'';}}
+  for(const o of selector.options){const b=document.createElement('button');b.type='button';b.dataset.tree=o.id;b.textContent=o.name;b.style.cssText='display:block;width:100%;margin:3px 0;text-align:left;font-size:13px;min-height:36px';b.addEventListener('click',()=>{if(!worldAccess())return;try{if(selector.select(o.id)){try{localStorage.setItem(storageKey,o.id);}catch{}refresh();}}catch(err){console.warn('Central tree preview failed',err);}panel.hidden=true;toggle.setAttribute('aria-expanded','false');});panel.append(b);buttons.push(b);}
+  toggle.addEventListener('click',()=>{if(!worldAccess())return;panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
+  document.addEventListener('pointerdown',e=>{if(!controls.contains(e.target)){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  try{const saved=localStorage.getItem(storageKey);if(saved)selector.select(saved);}catch(err){console.warn('Central tree restore failed',err);}
+  controls.append(toggle,panel);document.querySelector('header').append(controls);refresh();
+ }
+
 }
 if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=41':'./christmas-layout-release.js?v=3');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.

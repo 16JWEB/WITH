@@ -2,8 +2,8 @@
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
 import {buildTulipGarden} from './tulip-garden-release.js?v=1';
 import {buildSummitView} from './windmill-view-release.js?v=2';
-import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,buildLakeStage1} from './lake-landscape-release.js?v=1';
-import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=1';
+import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,createLakeBoundary,buildLakeStage1} from './lake-landscape-release.js?v=2';
+import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=2';
 import {buildWaterfall} from './waterfall-release.js?v=1';
 import {buildLakeWater} from './lake-water-release.js?v=1';
 import {buildLakeNature} from './lake-nature-release.js?v=1';
@@ -114,5 +114,5 @@ export function buildMeadowReleased(T,{compact=false}={}){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles,benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value);}},update(t){mill.update(t);gardenTime=t;}};
 }

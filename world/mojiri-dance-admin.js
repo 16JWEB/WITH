@@ -42,11 +42,11 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    for(const u of [.40,1]){delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);const d=bodyClearance(delta.x,delta.y,delta.z,isArm?.055:.045);score+=Math.max(0,d)**2;}
   }return score;
  }
- function guardLimb(l,isArm,p,i){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
+ function guardLimb(l,isArm,p,i,w){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
   baseJoint.copy(node.quaternion);bestJoint.copy(baseJoint);
   const [spread,shoulder]=p.arms[i],hip=p.legs[i][0],side=l.side;
   const candidates=isArm?[[shoulder,0,side*clamp(spread,55,115),'ZXY'],[-28,0,side*72,'ZXY']]:[[clamp(hip,-78,45),0,side*12,'XYZ'],[clamp(hip,-58,35),0,side*18,'XYZ']];
-  for(const [x,y,z,order] of candidates){e.set(x*rad,y*rad,z*rad,order);candidateJoint.setFromEuler(e);node.quaternion.copy(baseJoint).slerp(candidateJoint,.50);const q=clearanceScore(limb,isArm);if(q+1e-7<score){score=q;bestJoint.copy(node.quaternion);}}
+  for(const [x,y,z,order] of candidates){e.set(x*rad,y*rad,z*rad,order);candidateJoint.setFromEuler(e);node.quaternion.copy(baseJoint).slerp(candidateJoint,.50*w*smooth((score-.0016)/.008));const q=clearanceScore(limb,isArm);if(q+1e-7<score){score=q;bestJoint.copy(node.quaternion);}}
   node.quaternion.copy(bestJoint);
  }let planted=-1,lockWeight=0,correctionX=0,correctionZ=0;
  function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;}
@@ -129,7 +129,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    joint(l.leg.bones[0],hip,0,side*(p.retarget?clamp(p.hipSpread?.[i]??3.15,-8,9):3.15),w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
   }
-  if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i);guardLimb(limbs[i],false,p,i);}}
+  if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}
   if(advancedContact&&p.contactV3)supportContact(p,w,clock);
   contact((p.air||0)*w);driveMotion(p,clock);return true;
  }

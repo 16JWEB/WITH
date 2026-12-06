@@ -1748,7 +1748,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{pikachuCostume=await import('./pikachu-costume.js?v=13');
+   try{pikachuCostume=await import('./pikachu-costume.js?v=14');
     slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 원본 우사기 체형 보존: 기존 머리·몸통·팔다리 메시 그대로, 밀착 후드와 노란 옷, 귀 끝·등 무늬와 번개 꼬리.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }

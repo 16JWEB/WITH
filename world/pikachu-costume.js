@@ -148,15 +148,21 @@ function getState(model){
  const body=model.getObjectByName('Sculpted seamless head and body');
  const parts=['L arm skin','R arm skin','L leg skin','R leg skin'].map(n=>model.getObjectByName(n)).filter(Boolean);
  const ears=['Ear L','Ear R'].map(n=>model.getObjectByName(n)).filter(Boolean);
- state={body,parts,ears,tail:model.getObjectByName('Tail'),active:false,originals:null,bodyWear:null,source:null,limbWear:null,earWear:null};
+ state={body,parts,ears,tail:model.getObjectByName('Tail'),active:false,tailActive:false,tailVisible:true,originals:null,bodyWear:null,source:null,limbWear:null,earWear:null};
  states.set(model,state);return state;
 }
-export function syncPikachuSuit(T,model,suit,on){
- const state=getState(model);on=!!(on&&suit);
+export function syncPikachuSuit(T,model,suit,on,tailOn=on){
+ const state=getState(model);on=!!on;tailOn=!!(tailOn&&suit);
+ // Tail visibility is independent of the clothing material state.
+ if(state.tailActive!==tailOn){
+  if(tailOn){state.tailVisible=state.tail?.visible;if(state.tail)state.tail.visible=false;}
+  else{if(state.tail)state.tail.visible=state.tailVisible;resetPikachuMotion(suit);}
+  state.tailActive=tailOn;
+ }
  if(state.active!==on){
   if(on){
    // Capture current original materials, not geometry or transform data.
-   state.originals={body:state.body?.material,parts:state.parts.map(p=>p.material),ears:state.ears.map(p=>p.material),tailVisible:state.tail?.visible};
+   state.originals={body:state.body?.material,parts:state.parts.map(p=>p.material),ears:state.ears.map(p=>p.material)};
    const source=state.originals.body;
    if(source&&state.source!==source){
     state.bodyWear?.dispose();state.source=source;
@@ -167,16 +173,13 @@ export function syncPikachuSuit(T,model,suit,on){
    if(state.body&&state.bodyWear)state.body.material=state.bodyWear;
    for(const p of state.parts)p.material=state.limbWear;
    for(const p of state.ears)p.material=state.earWear;
-   if(state.tail)state.tail.visible=false;
   }else{
    const o=state.originals;
    if(o){
     if(state.body)state.body.material=o.body;
     state.parts.forEach((p,i)=>p.material=o.parts[i]);
     state.ears.forEach((p,i)=>p.material=o.ears[i]);
-    if(state.tail)state.tail.visible=o.tailVisible;
    }
-   resetPikachuMotion(suit);
    state.originals=null;
   }
   state.active=on;

@@ -1,0 +1,21 @@
+// Run: node tools/test-fashion-shop.mjs
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../world/with-fashion-shop-admin.js',import.meta.url),'utf8');
+const {fashionCatalog,fittingVisible,fittingToggle,FASHION_PRICES}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const products=[['santa-hat','head'],['winter-scarf','neck'],['pikachu-outfit','costume'],['pikachu-tail','back'],['elsa-hair','head'],['elsa-dress','costume'],['elsa-cape','back'],['elsa-shoes','feet']].map(([id,slot])=>({id,slot}));
+const byId=id=>products.find(p=>p.id===id);
+const item=byId('santa-hat'),original=Object.freeze({head:item.id,neck:'winter-scarf'});
+let state=fittingToggle(original,byId('pikachu-outfit'));
+assert.equal(original.costume,undefined);assert.equal(fittingVisible(item,state),false);
+state=fittingToggle(state,byId('pikachu-tail'));assert.equal(fittingVisible(byId('pikachu-tail'),state),true);
+state=fittingToggle(state,byId('elsa-hair'));assert.equal(state.costume,undefined);assert.equal(state.head,'elsa-hair');
+state=fittingToggle(state,byId('elsa-dress'));assert.equal(fittingVisible(byId('winter-scarf'),state),false);
+state=fittingToggle(state,byId('elsa-cape'));assert.equal(fittingVisible(byId('elsa-cape'),state),true);
+state=fittingToggle(state,byId('elsa-shoes'));assert.equal(fittingVisible(byId('elsa-shoes'),state),true);
+state=fittingToggle(state,byId('winter-scarf'));assert.equal(state.costume,undefined);assert.equal(fittingVisible(byId('winter-scarf'),state),true);
+state=fittingToggle(state,byId('winter-scarf'));assert.equal(state.neck,undefined);
+assert.equal(fashionCatalog([...products,{id:'unknown',slot:'face'}]).length,8);
+assert(Object.values(FASHION_PRICES).every(n=>Number.isSafeInteger(n)&&n>0));
+assert(!/localStorage|sessionStorage|\.debit\(|\.grant\(/.test(source));
+console.log('WITH FASHION: catalog, equipment compatibility, immutable original, no purchase writes passed');

@@ -3591,7 +3591,7 @@ function makeScarf(){
   function syncFashionPreview(){
    for(const obj of previewItems.values())obj.visible=false;
    for(const item of items){const on=fashionFittingVisible(item,fashionEquipped);let obj=fashionPreviewItems.get(item.id);
-    const fit=item.slot==='neck'?scarfShapeKey():pikachuFitKey();
+    const fit=item.id==='santa-hat'?0:item.slot==='neck'?scarfShapeKey():pikachuFitKey();
     if(obj&&obj.userData.shopFit!==fit){obj.removeFromParent();if(isElsa(item))disposeElsa(obj);else if(isPikachu(item))disposePikachu(obj);fashionPreviewItems.delete(item.id);obj=null;}
     if(on&&!obj){if(item.id==='santa-hat')obj=makeHat(previewEar,false);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);fitScarfGroup(obj,scarfShapeKey());previewRig.add(obj);}else if(isElsa(item)&&elsaCostume){obj=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,previewRig):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact);previewRig.add(obj);}else if(isPikachu(item)&&pikachuCostume){obj=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();previewRig.add(obj);}else continue;obj.userData.shopFit=fit;fashionPreviewItems.set(item.id,obj);}
     if(obj){obj.visible=on;if(on)obj.traverse(p=>{if(p.morphTargetInfluences)p.morphTargetInfluences.fill(0);});}
@@ -3649,7 +3649,7 @@ function makeScarf(){
   }
   function startPreview(){
    if(previewActive)return;
-   initPreview();syncPreview();resetPreview();
+   initPreview();if(fashionMode){syncCharacterShape(previewRig);previewAppearanceRevision=appearanceRevision;}syncPreview();resetPreview();
    if(!previewCanvas){
     const output=document.createElement('canvas');output.setAttribute('aria-label','우사기 3D 미리보기');
     const ctx=output.getContext('2d',{alpha:false});if(!ctx)throw Error('2D preview surface unavailable');
@@ -3671,7 +3671,7 @@ function makeScarf(){
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
-   if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode)syncFashionPreview();previewDirty=true;previewAppearanceRevision=appearanceRevision;}
+   if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode){const shoe=fashionPreviewItems.get('elsa-shoes');if(shoe){disposeElsa(shoe);fashionPreviewItems.delete('elsa-shoes');}syncFashionPreview();}previewDirty=true;previewAppearanceRevision=appearanceRevision;}
    if(!previewDirty)return;
    try{
     const dpr=renderer.getPixelRatio(),limit=Math.min(dpr,compact?1.15:1.5);
@@ -3775,9 +3775,9 @@ function makeScarf(){
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='i'&&!e.repeat&&shortcutAllowed(e)){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open)dialog.close();});
   refresh();
   if(isFashion&&adminWorld&&hasAdminAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=1');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=2');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&!doorTransition&&loading.hidden&&canUseDoor(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='드래그: 360° 회전 · 휠/핀치: 확대·축소';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
-   document.getElementById('worldMenuButtons').append(fashionShop.toggle);
+   document.getElementById('hud').append(fashionShop.toggle);
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;
  }

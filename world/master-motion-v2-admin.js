@@ -45,7 +45,7 @@ export function createMasterMotionV2(T){
  function apply(r,joints={}){
   for(const b of r.skeleton.bones)b.quaternion.identity();
   const result={};for(const [n,q] of Object.entries(joints)){if(!r.bones[n]||n.startsWith('scapula')||n.includes('Twist'))continue;const a=anatomy.constrain(n,q);r.bones[n].quaternion.fromArray(a.q);result[n]=a;}
-  for(const s of S){const d=s==='L'?-1:1,arm=r.bones['upperArm'+s],sc=r.bones['scapula'+s'],clav=r.bones['clavicle'+s];
+  for(const s of S){const d=s==='L'?-1:1,arm=r.bones['upperArm'+s],sc=r.bones['scapula'+s];
    // Raise the shoulder girdle with the arm; compensate the humerus so its authored orientation is preserved.
    const up=new T.Vector3(d,0,0).applyQuaternion(arm.quaternion).y;
    const lift=Math.max(0,Math.min(1,(up-.25)/.75));

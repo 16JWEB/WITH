@@ -3698,6 +3698,11 @@ function makeScarf(){
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='구역 이동';toggle.title='관리자 전용 빠른 이동';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-expanded','false');
   toggle.style.cssText='display:block;margin-top:5px;padding:5px 8px;min-height:30px;font-size:11px;background:#32234fee;color:#f6e6ff;border:1px solid #bba3e8;border-radius:8px;pointer-events:auto;touch-action:manipulation;white-space:nowrap';
   document.getElementById('hud').append(toggle);
+  const mapLabel=document.getElementById('mapName'),mapButton=document.createElement('button');
+  mapButton.type='button';mapButton.textContent=mapLabel.textContent+' ▾';mapButton.title='테스트 맵 선택';
+  mapButton.setAttribute('aria-haspopup','dialog');mapButton.setAttribute('aria-controls','adminFastTravel');mapButton.setAttribute('aria-expanded','false');
+  mapButton.style.cssText='display:block;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:inherit;pointer-events:auto;touch-action:manipulation;text-align:left';
+  mapLabel.replaceChildren(mapButton);
   const dialog=document.createElement('dialog');dialog.id='adminFastTravel';dialog.setAttribute('aria-label','관리자 구역 이동');
   dialog.style.cssText='width:min(440px,92vw);max-height:82vh;max-height:82dvh;overflow:auto;background:#18263a;color:#f4edff;border:1px solid #9e88c5;border-radius:16px;padding:16px;box-shadow:0 12px 48px #0008;touch-action:pan-y';
   const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px';
@@ -3706,8 +3711,28 @@ function makeScarf(){
   const note=document.createElement('p');note.textContent=(winter?'크리스마스':'초원')+' 테스트 월드 · 즉시 이동';note.style.cssText='font-size:12px;color:#c8c6df;margin:5px 0 12px';
   const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px';
   const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='font-size:12px;color:#f2d69c;min-height:18px;margin:10px 0 0';
-  dialog.append(header,note,grid,feedback);document.body.append(dialog);
+  const mapTitle=document.createElement('strong');mapTitle.textContent='테스트 맵 선택';mapTitle.style.cssText='display:block;font-size:12px;margin:8px 0 6px;color:#e7dcff';
+  const mapGrid=document.createElement('div');mapGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:14px';
+  const zoneTitle=document.createElement('strong');zoneTitle.textContent='현재 맵의 구역';zoneTitle.style.cssText='display:block;font-size:12px;margin:0 0 6px;color:#e7dcff';
+  for(const map of MAPS.filter(m=>m.available)){
+   const b=document.createElement('button');b.type='button';b.textContent=map.icon+' '+map.name+(map.id===activeMap?' · 현재':'');
+   b.disabled=map.id===activeMap;b.setAttribute('aria-current',map.id===activeMap?'true':'false');
+   b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #9e88c5;background:'+(b.disabled?'#24394a':'#493461')+';color:#f8f1ff;border-radius:9px;touch-action:manipulation';
+   b.addEventListener('click',()=>travelMap(map.id));mapGrid.append(b);
+  }
+  dialog.append(header,mapTitle,mapGrid,note,zoneTitle,grid,feedback);document.body.append(dialog);
   function ready(){return hasAdminAccess()&&worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!rideState&&(towerMode==='ground'||towerMode==='top')&&!seat&&!benchSupport&&!benchExit&&!jumpCount&&!groundDash&&!axel&&!axelLanding&&!dashing&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';}
+  function travelMap(mapId){
+   if(!ready()){feedback.textContent='탑승·점프·착지·마법을 마친 뒤 다시 시도해 주세요.';return;}
+   const chosen=destinationMap(mapId,activeMap,false);if(!chosen)return;
+   const url=new URL(location.href);url.searchParams.set('admin','1');url.searchParams.set('map',chosen.id);
+   for(const key of ['house','fromHouse','arrival','resume'])url.searchParams.delete(key);
+   url.searchParams.set('v',document.getElementById('worldVersionNumber').textContent);
+   if(towerScenic)setTowerScenic(false);
+   clear();menu(false);prepareCheckpointTransition(chosen.id,null);doorTransition=true;
+   dialog.close();loading.textContent=chosen.name+' 테스트 월드를 불러오는 중…';loading.hidden=false;
+   try{location.replace(url.href);}catch(error){doorTransition=false;loading.hidden=true;cancelCheckpointTransition();feedback.textContent='맵 이동에 실패했습니다. 다시 시도해 주세요.';dialog.showModal();toggle.setAttribute('aria-expanded','true');mapButton.setAttribute('aria-expanded','true');console.warn(error);}
+  }
   function safeDestination(entry){
    if(entry.level)return tower&&(!entry.level||entry.level!=='upper'||tower.terrace)?entry:null;
    const valid=p=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<WORLD_LIMIT-.65&&Math.abs(p.z)<WORLD_LIMIT-.65&&segmentClear(p,p,obstacles,.24)&&Number.isFinite(groundHeightAt(p.x,p.z));
@@ -3739,8 +3764,8 @@ function makeScarf(){
    if(!p.level)saveCheckpoint();canvas.focus({preventScroll:true});
   }
   for(const p of entries){const b=document.createElement('button');b.type='button';b.textContent=p.name;b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #6f6497;background:#302b48;color:#f8f1ff;border-radius:9px;touch-action:manipulation';b.addEventListener('click',()=>travel(p));grid.append(b);}
-  function open(){if(!hasAdminAccess()||!worldAccess()||!loading.hidden||document.querySelector('dialog[open]')||doorTransition||arcadeUI?.isOpen)return;feedback.textContent='';menu(false);if(ready())clear();dialog.showModal();toggle.setAttribute('aria-expanded','true');}
-  toggle.addEventListener('click',open);close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});
+  function open(){if(!hasAdminAccess()||!worldAccess()||!loading.hidden||document.querySelector('dialog[open]')||doorTransition||arcadeUI?.isOpen)return;feedback.textContent='';menu(false);if(ready())clear();dialog.showModal();toggle.setAttribute('aria-expanded','true');mapButton.setAttribute('aria-expanded','true');}
+  toggle.setAttribute('aria-controls','adminFastTravel');toggle.addEventListener('click',open);mapButton.addEventListener('click',open);close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');mapButton.setAttribute('aria-expanded','false');if(!doorTransition)canvas.focus({preventScroll:true});});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
   dialog.addEventListener('keydown',e=>{if(allowed.has(key(e))||['KeyK','KeyI','KeyF'].includes(e.code)){e.stopPropagation();if(e.code!=='Space'||e.target?.tagName!=='BUTTON')e.preventDefault();}});
  }

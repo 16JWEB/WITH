@@ -1,3 +1,3 @@
 # FIRESTARTER soundtrack
 
-Upload the authorized `FIRESTARTER_16s.m4a` here. Expected SHA-256: `4b00e81ac91c412b3570c1895333727a3b8f3d309a3c3e9ffcc8222b12123343`. Do not deploy until the file and playback have been verified.
+`FIRESTARTER_16s.m4a`: verified 16-second reference audio, 388185 bytes. Git blob SHA `0e593d410c1bc7164489f32ea2c9c315100e2587`. Used by administrator soundtrack loader only; static asset URL is publicly accessible on public Pages hosting.

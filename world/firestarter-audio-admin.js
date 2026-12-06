@@ -23,7 +23,7 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
  }
  async function restore(){
   if(!allowed()||restoring)return false;
-  const id=serial;restoring=true;report('기본 음원 확인 중');
+  const id=serial;let expected=id;restoring=true;report('기본 음원 확인 중');
   try{
    try{
     const res=await fetch(BUNDLED_URL,{cache:'default'});
@@ -31,10 +31,10 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
     if(res.ok){
      const blob=await res.blob();
      if(!allowed()||id!==serial)return false;
-     if(blob.size===388185&&await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}
+     if(blob.size===388185){expected=id+1;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}}
     }
    }catch{}
-   if(!allowed()||serial>id+1||ready)return ready;
+   if(!allowed()||serial!==expected||ready)return ready;
    const fallbackId=serial;
    try{const blob=await readWrite('readonly');if(allowed()&&fallbackId===serial&&blob instanceof Blob&&await load(blob))return true;}catch{}
    if(allowed()&&!ready)report('기본 음원 미설치 · 로컬 음원 등록 가능');

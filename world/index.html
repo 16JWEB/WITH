@@ -2135,18 +2135,18 @@ function followCamera(dt,instant=false){
  viewYaw+=Math.atan2(Math.sin(yaw-viewYaw),Math.cos(yaw-viewYaw))*k;
  viewPitch+=(pitch-viewPitch)*k;viewDistance+=(distance-viewDistance)*k;
  // Keep the character framed in the air without snapping on every landing.
- const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20*player.scale.y+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
+ const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20*player.scale.y+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);const groupFraming=adminWorld&&worldBackdancers?.active?worldBackdancers.frameCamera(goal,camera):null;if(groupFraming)focus.copy(goal);else focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
  const towerCameraActive=!!tower?.cameraLimit&&towerMode!=='ground';
  if(towerCameraActive)focus.y=Math.max(focus.y,player.position.y+.65);
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const orbitFloor=towerCameraActive||towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y;
-  const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):viewDistance;
+  const framedDistance=groupFraming?Math.max(viewDistance,groupFraming.distance):viewDistance;const groundLimited=dy<0?Math.min(framedDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):framedDistance;
   const obstacleClear=indoors?Math.min(interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const terrainClear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  const clear=towerCameraActive&&towerDeckLevel!=='upper'&&towerDeckLevel!=='stair'?tower.cameraLimit(focus,dx,dy,dz,terrainClear,player.position.y):terrainClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
- actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
+ actualCameraDistance=instant||groupFraming||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
  if(towerScenic&&towerMode==='top'){
   const v=towerScenicPose(player.position.x,player.position.y,player.position.z,player.scale.y,viewYaw,viewPitch,viewDistance,towerDeckLevel==='upper'?1e6:tower.spec.x,tower.spec.z);
   const fov=camera.aspect<1?76:65;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
@@ -4245,7 +4245,7 @@ async function mountMojiriDance(){
   if(!hasAdminAccess())return;
   const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
   if(firestarter&&adminWorld&&hasAdminAccess()&&worldAccess())try{
-   const {createWorldBackdancers}=await import('./master-motion-world-admin.js?v=3');
+   const {createWorldBackdancers}=await import('./master-motion-world-admin.js?v=4');
    if(adminWorld&&hasAdminAccess()&&worldAccess()){
     worldBackdancers=createWorldBackdancers(T,{scene,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),limit:WORLD_LIMIT,
      heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),

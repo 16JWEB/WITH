@@ -6,7 +6,7 @@ export const GAME_HALL_SLOTS=Object.freeze([
  Object.freeze({id:'abc',x:-10.88,z:-9.15,active:true}),
  Object.freeze({id:'word-matching',x:10.78,z:-5.5,active:false}),
  Object.freeze({id:'word-defense',x:10.78,z:0,active:false}),
- Object.freeze({id:'word-rain',x:10.78,z:5.5,active:false}),
+ Object.freeze({id:'word-catch',x:10.78,z:5.5,active:true}),
  Object.freeze({id:'future-west-1',x:-10.88,z:-2.6,reserved:true}),
  Object.freeze({id:'future-west-2',x:-10.88,z:3.9,reserved:true}),
  Object.freeze({id:'future-west-3',x:-10.88,z:10.3,reserved:true}),

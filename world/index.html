@@ -294,7 +294,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=5');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=6');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -316,7 +316,7 @@ let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=4':'./game-house-room-release.js?v=3');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=5':'./game-house-room-release.js?v=4');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
@@ -331,12 +331,12 @@ if(indoors){
    }
   }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
  }
- // Three static cabinet previews are isolated from the public world and game logic.
- if(isGameHouse&&adminWorld&&hasAdminAccess()){
+ // Public rooms get only the completed WORD CATCH cabinet; unfinished games remain admin previews.
+ if(isGameHouse&&worldAccess()){
   try{
-   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=2'),import('./abc-arcade-stage2.js?v=3')]);
-   if(hasAdminAccess()){
-    const preview=buildWordCabinets(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=3'),import('./abc-arcade-stage2.js?v=3')]);
+   if(worldAccess()){
+    const preview=buildWordCabinets(T,{publicRelease:!adminWorld,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(preview.root);obstacles.push(...preview.obstacles);
    }
@@ -1046,8 +1046,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  if(arcade&&worldAccess()){
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=6':'./abc-arcade-ui.js?v=9');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
- if(catchArcade&&adminWorld&&hasAdminAccess()){
-  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=14'),import('./word-catch-avatar.js?v=3')]);if(hasAdminAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:hasAdminAccess}),canAccess:()=>adminWorld&&hasAdminAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
+ if(catchArcade&&worldAccess()){
+  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=15'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
  function uiFor(c){return c===catchArcade?catchUI:c===arcade?abcUI:null;}
  function activeArcadeUI(){return catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}

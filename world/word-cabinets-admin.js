@@ -6,8 +6,8 @@ export const WORD_CABINETS=Object.freeze([
 ]);
 const X=10.78,WIDTH=2.76,HEIGHT=3.70,FRONT=1.10,BACK=.77;
 export function wordCabinetBounds(c){return {min:[X-FRONT,0,c.z-WIDTH/2],max:[X+BACK,HEIGHT,c.z+WIDTH/2]};}
-export function buildWordCabinets(T,{compact=false}={}){
- const root=new T.Group();root.name='Admin word game cabinet previews';
+export function buildWordCabinets(T,{compact=false,publicRelease=false}={}){
+ const root=new T.Group();root.name=publicRelease?'WORD CATCH arcade':'Admin word game cabinet previews';
  const obstacles=[],bounds=[];let catchArcade=null;
  const material=(color,roughness=.73)=>new T.MeshStandardMaterial({color,roughness});
  const oak=material(0xb8793d),honey=material(0xd9a361),dark=material(0x69412b),cream=material(0xffdf9e),key=material(0xffecd0,.55);
@@ -28,7 +28,7 @@ export function buildWordCabinets(T,{compact=false}={}){
  function pill(g,x,y,w,h,fill){g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,12);g.fill();}
  const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],letters=[];rows.forEach((r,j)=>[...r].forEach((ch,i)=>letters.push({ch,x:(i-(r.length-1)/2)*.183,z:-.18+j*.177})));
  const legends=texture(512,150,(g,w,h)=>{for(const a of letters)label(g,a.ch,w*(a.x/2.08+.5),h*(a.z/.61+.5),28,'#664126');});
- for(const c of WORD_CABINETS){
+ for(const c of WORD_CABINETS.filter(c=>!publicRelease||c.id==='word-catch')){
   const cabinet=new T.Group();cabinet.name=c.title;cabinet.position.set(X,0,c.z);cabinet.rotation.y=-Math.PI/2;root.add(cabinet);
   const accent=material(c.color,.60);
   part(cabinet,shellGeo,oak,0,0,0);part(cabinet,baseGeo,dark,0,.11,0);

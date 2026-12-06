@@ -1,4 +1,4 @@
-// Administrator WORD CATCH: deterministic round rules, data normalization and per-word history.
+// WORD CATCH: deterministic round rules, data normalization and per-word history.
 export const MODES=Object.freeze({normal:{label:'노말',count:20,life:5,fall:12,coin:1},hard:{label:'하드',count:30,life:5,fall:8,coin:1.5},hell:{label:'헬',count:40,life:3,fall:6,coin:2}});
 export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고등'});
 export const normalize=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
@@ -66,9 +66,9 @@ export function wordMastery(record){
  if(n||r.reviewKnown||r.reviewMissed)return {label:'학습 중',rank:2,weak:false};
  return {label:'미학습',rank:0,weak:false};
 }
-export function createWordHistory({idb=globalThis.indexedDB,canAccess=()=>false}={}){
+export function createWordHistory({idb=globalThis.indexedDB,canAccess=()=>false,publicRelease=false}={}){
  let dbPromise=null;
- function db(){if(!canAccess())return Promise.reject(Error('denied'));if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const q=idb.open('WITH.admin.word-catch.v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('words',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('blocked'));}).catch(e=>{dbPromise=null;throw e;});return dbPromise;}
+ function db(){if(!canAccess())return Promise.reject(Error('denied'));if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const q=idb.open(publicRelease?'WITH.world.word-catch.v1':'WITH.admin.word-catch.v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('words',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('blocked'));}).catch(e=>{dbPromise=null;throw e;});return dbPromise;}
  async function read(){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('words'),q=t.objectStore('words').getAll();q.onsuccess=()=>resolve(Object.fromEntries(q.result.map(r=>[r.id,r])));q.onerror=()=>reject(q.error);});}
  async function record(event){const d=await db();if(!canAccess())throw Error('denied');return new Promise((resolve,reject)=>{const t=d.transaction('words','readwrite'),s=t.objectStore('words'),q=s.get(event.word.id);q.onsuccess=()=>s.put(updateRecord(q.result,event));t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('storage'));t.onerror=()=>{};});}
  async function review(word,rating){

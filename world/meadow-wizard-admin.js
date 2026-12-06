@@ -22,9 +22,9 @@ export function wizardAnchor(spawn,obstacles=[],roads=[],limit=108){
 // Concept 02: a rounded, smiling elderly star wizard with an embroidered velvet cloak.
 export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null}={}){
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
- const root=new T.Group();root.name='별빛 마법사 산타 · 시안 2';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
+ const root=new T.Group();root.name='별빛 마법사 산타 · 입체 머리카락과 레이어드 로브';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
- const m={skin:mat(0xffdfc4),blush:mat(0xf4a299),eye:mat(0x51302b),mouth:mat(0x883a3a),tongue:mat(0xf8908b),beard:mat(0xfff6e9),fur:mat(0xfff5e2),red:mat(0x9d1738),wine:mat(0x57152e),velvet:mat(0xbe2947),ivory:mat(0xf5d79f),boot:mat(0x493025),gold:mat(0xf3c568,{metalness:.48,roughness:.34}),gem:mat(0x72cfff,{metalness:.18,roughness:.22,emissive:0x2279b3,emissiveIntensity:.26}),wood:mat(0xa66b35),starLight:new T.MeshBasicMaterial({color:0xffe49a,toneMapped:false})};
+ const m={skin:mat(0xffdfc4),blush:mat(0xf4a299),eye:mat(0x51302b),mouth:mat(0x883a3a),tongue:mat(0xf8908b),beard:mat(0xfff6e9),hair:mat(0xfff2e6),hairShade:mat(0xece0d4),fur:mat(0xfff5e2),red:mat(0xa51c3b),wine:mat(0x61152f),velvet:mat(0xb82645),ivory:mat(0xffe7ba),boot:mat(0x493025),gold:mat(0xf3c568,{metalness:.48,roughness:.34}),gem:mat(0x72cfff,{metalness:.18,roughness:.22,emissive:0x2279b3,emissiveIntensity:.26}),wood:mat(0xa66b35),starLight:new T.MeshBasicMaterial({color:0xffe49a,toneMapped:false})};
  const sphere=new T.SphereGeometry(1,compact?16:28,compact?12:20),cyl=new T.CylinderGeometry(1,1,1,compact?16:28);
  function mesh(p,g,k,x=0,y=0,z=0){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);p.add(o);return o;}
  function oval(p,k,x,y,z,sx,sy,sz,rz=0){const o=mesh(p,sphere,k,x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;return o;}
@@ -34,34 +34,71 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const starShape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:1;const x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
  const starGeo=new T.ExtrudeGeometry(starShape,{depth:.15,bevelEnabled:true,bevelSize:.055,bevelThickness:.045,bevelSegments:1,steps:1});
  function star(p,k,x,y,z,r,rot=0){const o=mesh(p,starGeo,k,x,y,z);o.scale.setScalar(r);o.rotation.z=rot;return o;}
- // Chibi proportions: low, full robe and short rounded boots, large head.
+ // Layered robe. A closed red foundation prevents exposed skin or ivory on the back and sides.
  const body=new T.Group();root.add(body);
- for(const d of [-1,1]){oval(body,'boot',d*.23,.15,.12,.23,.15,.32);oval(body,'gold',d*.23,.052,.13,.232,.052,.322);}
- lathe(body,'ivory',[[0,.25],[.43,.25],[.49,.35],[.43,.68],[.35,1.15],[.29,1.35],[0,1.35]],.83);
- // Split velvet cloak, open ivory front, broad shoulder mantle. Surface coordinates also drive embroidery.
- const segments=compact?28:48,rows=compact?13:22;
- function cloakPoint(u,v,offset=0){const ang=.25+u*(Math.PI*2-.50),r=.35+.42*v**1.18+(.025*Math.cos(ang*7)*v),y=1.30-1.02*v;return [Math.sin(ang)*(r+offset),y,Math.cos(ang)*(r*.76+offset)];}
- function clothSurface(k,point,n=segments,nr=rows){const pos=[],ind=[];for(let j=0;j<=nr;j++)for(let i=0;i<=n;i++)pos.push(...point(i/n,j/n));for(let j=0;j<nr;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ind.push(a,a+1,b,b,a+1,b+1);}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ind);geo.computeVertexNormals();const o=mesh(body,geo,k);o.material.side=T.DoubleSide;return o;}
- clothSurface('red',cloakPoint);clothSurface('wine',(u,v)=>cloakPoint(u,v,-.025));
- const edgePts=(v,off)=>Array.from({length:33},(_,i)=>cloakPoint(i/32,v,off));
- tube(body,'gold',edgePts(.93,.02),.022);
- tube(body,'fur',edgePts(1,.025),.087);
- for(const u of [0,1]){tube(body,'gold',Array.from({length:15},(_,i)=>cloakPoint(u,i/14,.025)),.035);tube(body,'ivory',Array.from({length:15},(_,i)=>cloakPoint(u+(u===0?.018:-.018),i/14,.024)),.043);}
- // Embroidered stars and curling gold vines follow the cloak, not floating in front.
- for(const u of [.055,.105,.19,.30,.43,.57,.70,.81,.895,.945]){
-  const p=cloakPoint(u,.77,.039),o=star(body,'gold',...p,.047,(u-.5)*.8);o.rotation.y=.25+u*(Math.PI*2-.5);
+ for(const d of [-1,1]){oval(body,'boot',d*.235,.155,.14,.232,.155,.31);oval(body,'gold',d*.235,.055,.14,.234,.049,.312);}
+ lathe(body,'red',[[0,.21],[.65,.21],[.72,.26],[.69,.43],[.55,.76],[.46,1.08],[.38,1.30],[0,1.32]],.78).name='Closed red robe foundation';
+ const segments=compact?32:56,rows=compact?14:24;
+ function cloakPoint(u,v,offset=0){const gap=.145+.34*v,ang=gap+u*(Math.PI*2-2*gap),r=.405+.36*v**1.08+.019*Math.cos(ang*8)*v;return [Math.sin(ang)*(r+offset),1.325-1.075*v,Math.cos(ang)*(r*.79+offset)];}
+ function clothSurface(k,point,n=segments,nr=rows,reverse=false,name='Cloth'){const pos=[],ind=[];for(let j=0;j<=nr;j++)for(let i=0;i<=n;i++)pos.push(...point(i/n,j/n));for(let j=0;j<nr;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;if(reverse)ind.push(a,a+1,b,b,a+1,b+1);else ind.push(a,b,a+1,b,b+1,a+1);}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ind);geo.computeVertexNormals();const o=mesh(body,geo,k);o.name=name;return o;}
+ function shell(k,lining,point,n=segments,nr=rows,name='Robe'){
+  clothSurface(k,(u,v)=>point(u,v,0),n,nr,false,name+' exterior');
+  clothSurface(lining,(u,v)=>point(u,v,-.026),n,nr,true,name+' lining');
+  for(const u of [0,1])clothSurface(k,(t,v)=>point(u,v,-.026*t),2,nr,u===0,name+' seam');
+  for(const v of [0,1])clothSurface(k,(u,t)=>point(u,v,-.026*t),n,2,v===1,name+' binding');
  }
- for(const side of [0,1]){const p=[];for(let i=0;i<=32;i++){const t=i/32,v=.35+t*.51,u=side===0?.062+.015*Math.sin(t*12):.938-.015*Math.sin(t*12);p.push(cloakPoint(u,v,.035));}tube(body,'gold',p,.009);}
- function mantlePoint(u,v){const a=u*2*Math.PI,r=.30+.29*v;return [Math.sin(a)*r,1.34-.20*v+.018*Math.cos(a*2),Math.cos(a)*r*.82];}
- clothSurface('velvet',mantlePoint,segments,8);tube(body,'gold',Array.from({length:41},(_,i)=>mantlePoint(i/40,1)),.026);
- for(const d of [-1,1]){oval(body,'velvet',d*.48,1.03,.025,.18,.25,.19,-d*.43);oval(body,'fur',d*.58,.94,.15,.16,.12,.17);oval(body,'boot',d*.61,.96,.26,.137,.137,.12);}
- const clasp=box(body,'gold',0,1.16,.43,.18,.18,.075);clasp.rotation.z=Math.PI/4;
- const jewel=mesh(body,new T.OctahedronGeometry(.105,0),'gem',0,1.16,.495);jewel.scale.set(.8,1.25,.64);
- for(const d of [-1,1]){tube(body,'gold',[[0,1.09,.46],[d*.17,.96,.45],[d*.31,.98,.40]],.012);star(body,'gold',d*.15,.77,.38,.055);}
+ shell('red','wine',cloakPoint,segments,rows,'Velvet outer robe');
+ const across=(point,v,off=0,n=40)=>Array.from({length:n+1},(_,i)=>point(i/n,v,off));
+ const along=(point,u,off=0,n=20)=>Array.from({length:n+1},(_,i)=>point(u,i/n,off));
+ function trim(point,v,r){tube(body,'fur',across(point,v,.012),r);for(let i=0;i<(compact?20:36);i++){const p=point(i/(compact?19:35),v,.018),o=oval(body,'fur',...p,r*.91,r*.82,r*.88,.18*Math.sin(i*1.8));o.name='Soft bound fur hem';}}
+ trim(cloakPoint,.985,.068);tube(body,'gold',across(cloakPoint,.88,.022),.016);
+ for(const u of [0,1]){tube(body,'ivory',along(cloakPoint,u,.017),.045);tube(body,'gold',along(cloakPoint,u===0?.012:.988,.042),.018);}
+ // Stars and scrolling stitch motifs are attached to the cloth surface on every side.
+ function embroidery(point,u,v,r){const p=point(u,v,.032),o=star(body,'gold',...p,r);const q=point(Math.min(1,u+.001),v,.032);o.rotation.y=Math.atan2(-(q[2]-p[2]),q[0]-p[0]);return o;}
+ for(let j=0;j<12;j++){const u=.045+j*.91/11;embroidery(cloakPoint,u,.68+(j%2)*.09,.052+(j%3)*.012);const pts=[];for(let i=0;i<=16;i++){const t=i/16;pts.push(cloakPoint(u+.015*Math.sin(t*2*Math.PI),.81+.048*Math.sin(t*Math.PI*2),.028));}tube(body,'gold',pts,.009);}
+ for(const side of [0,1]){const pts=[];for(let i=0;i<=36;i++){const t=i/36,u=side===0?.044+.018*Math.sin(t*18):.956-.018*Math.sin(t*18);pts.push(cloakPoint(u,.31+.53*t,.03));}tube(body,'gold',pts,.011);}
+ // Cream front panel only: its radius follows the red foundation, remaining inside the opening.
+ function panelPoint(u,v,offset=0){const a=(u-.5)*(.23+.63*v),r=.414+.36*v**1.08;return [Math.sin(a)*(r+offset),1.325-1.075*v,Math.cos(a)*(r*.79+offset)+.016];}
+ clothSurface('ivory',panelPoint,24,rows,false,'Ivory front panel');
+ for(const u of [0,1])tube(body,'gold',along(panelPoint,u,.014),.013);
+ tube(body,'gold',across(panelPoint,.96,.015),.014);
+ const frontStar=panelPoint(.5,.75,.024);star(body,'gold',...frontStar,.09);
+ // Shoulder cape drapes down the back and sides, with its own thick cream edging.
+ function mantlePoint(u,v,offset=0){const gap=.16+.16*v,a=gap+u*(Math.PI*2-2*gap),r=.322+.305*v;return [Math.sin(a)*(r+offset),1.405-(.32+.09*(1-Math.cos(a)))*v,Math.cos(a)*(r*.83+offset)];}
+ shell('velvet','wine',mantlePoint,segments,12,'Draped shoulder mantle');
+ trim(mantlePoint,.98,.060);tube(body,'gold',across(mantlePoint,.78,.026),.014);
+ for(let j=0;j<10;j++)embroidery(mantlePoint,.06+j*.88/9,.57,.041);
+ for(const u of [0,1])tube(body,'gold',along(mantlePoint,u,.025),.019);
+ oval(body,'fur',0,1.34,0,.342,.092,.285);
+ for(const d of [-1,1]){oval(body,'velvet',d*.46,1.05,.08,.18,.25,.19,-d*.48);oval(body,'velvet',d*.55,.94,.18,.17,.17,.18,-d*.32);oval(body,'fur',d*.60,.94,.26,.14,.125,.126);oval(body,'boot',d*.635,.96,.32,.132,.127,.115);}
+ const clasp=box(body,'gold',0,1.18,.435,.18,.18,.075);clasp.rotation.z=Math.PI/4;
+ const jewel=mesh(body,new T.OctahedronGeometry(.105,0),'gem',0,1.18,.49);jewel.scale.set(.8,1.25,.64);
+ for(const d of [-1,1])tube(body,'gold',[[0,1.13,.45],[d*.17,1.02,.447],[d*.30,1.04,.40]],.014);
  // Soft elderly face. No brown fringe, goatee or open pupil eyes.
  const head=new T.Group();head.position.set(0,1.71,0);body.add(head);
  oval(head,'skin',0,.025,0,.59,.50,.50);
- for(const d of [-1,1]){oval(head,'skin',d*.55,-.03,.03,.12,.14,.12);oval(head,'beard',d*.46,.17,.08,.15,.24,.21,d*.26);}
+ // Continuous scalp, from the top through the nape. A high front hairline preserves the face.
+ const hairRows=compact?16:25,hairCols=compact?36:64,hp=[],hi=[];
+ for(let j=0;j<=hairRows;j++)for(let i=0;i<=hairCols;i++){
+  const phi=i/hairCols*Math.PI*2,front=Math.max(0,Math.cos(phi)),edge=2.19-1.25*front**3,theta=.002+(edge-.002)*j/hairRows;
+  const wave=1+.017*Math.sin(phi*12+theta*3)*Math.sin(theta)**2;
+  hp.push(.625*wave*Math.sin(theta)*Math.sin(phi),.025+.535*wave*Math.cos(theta),.545*wave*Math.sin(theta)*Math.cos(phi));
+ }
+ for(let j=0;j<hairRows;j++)for(let i=0;i<hairCols;i++){const a=j*(hairCols+1)+i,b=a+hairCols+1;hi.push(a,b,a+1,b,b+1,a+1);}
+ const hairGeo=new T.BufferGeometry();hairGeo.setAttribute('position',new T.Float32BufferAttribute(hp,3));hairGeo.setIndex(hi);hairGeo.computeVertexNormals();mesh(head,hairGeo,'hair').name='Continuous white scalp and nape';
+ // Swept, sculpted locks wrap around the sides and rear instead of isolated balls.
+ const lockGeo=new T.SphereGeometry(1,compact?16:28,compact?12:20),lp=lockGeo.attributes.position;
+ for(let i=0;i<lp.count;i++){const x=lp.getX(i),y=lp.getY(i),z=lp.getZ(i),a=Math.atan2(x,z),rib=.035*Math.cos(a*7+y*2)*(1-y*y);lp.setXYZ(i,x*(1+rib)+.17*y*y,y,z*(1+rib));}lp.needsUpdate=true;lockGeo.computeVertexNormals();
+ for(let layer=0;layer<3;layer++){
+  const n=compact?10:15;
+  for(let i=0;i<n;i++){const a=.82+(Math.PI*2-1.64)*(i/(n-1)),r=[.48,.56,.49][layer],y=[.24,.015,-.18][layer];const o=mesh(head,lockGeo,layer===2?'hairShade':'hair',Math.sin(a)*r,y+.024*Math.cos(a*3),Math.cos(a)*r*.90);o.scale.set(.158,.16+layer*.015,.112);o.rotation.y=a;o.rotation.z=.62*Math.sin(a)+.28;o.name='Swept white hair lock';}
+ }
+ for(const d of [-1,1]){
+  // Front fringe and sideburns. Ears sit above the hair edge and remain visible.
+  const fringe=mesh(head,lockGeo,'hair',d*.30,.32,.379);fringe.scale.set(.19,.11,.095);fringe.rotation.z=-d*.48;
+  const side=mesh(head,lockGeo,'hair',d*.49,.12,.225);side.scale.set(.125,.19,.13);side.rotation.z=d*.27;
+  oval(head,'skin',d*.575,-.028,.155,.105,.12,.11);oval(head,'blush',d*.60,-.025,.242,.050,.072,.023);
+ }
  const beardGeo=new T.SphereGeometry(1,compact?28:48,compact?18:30),bp=beardGeo.attributes.position;
  for(let i=0;i<bp.count;i++){const x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i),lower=Math.max(0,-y),a=Math.atan2(x,z),ridge=(.022*Math.cos(9*a+lower*.8)+.006*Math.cos(23*a))*Math.max(0,z)*(1-y*y);bp.setXYZ(i,x*(.54-.15*lower),y*.38-.30,z*.285+.27+ridge);}bp.needsUpdate=true;beardGeo.computeVertexNormals();mesh(head,beardGeo,'beard');
  for(const d of [-1,1]){

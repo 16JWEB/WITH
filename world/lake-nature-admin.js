@@ -5,7 +5,7 @@ export function lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obst
  const roadClear=(x,z,r)=>roads.every(o=>Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))>r);
  const terrace={x:-20,z:89,yaw:Math.atan2(-68,-38),w:8.1,d:5.2};
  const local=(u,v)=>({x:terrace.x+Math.cos(terrace.yaw)*u+Math.sin(terrace.yaw)*v,z:terrace.z-Math.sin(terrace.yaw)*u+Math.cos(terrace.yaw)*v});
- const benches=[-2,2].map((u,i)=>({...local(u,-.50),id:'lake-view-'+(i+1),yaw:terrace.yaw,y:0,seatY:.87,front:local(u,1.15)}));
+ const benches=[-2,2].map((u,i)=>({...local(u ,-.50),id:'lake-view-'+(i+1),yaw:terrace.yaw,y:0,seatY:.87,front:local(u,1.15)}));
  const trees=[[-80,30],[-10,32],[-86,86],[-68,94]].map(([x,z])=>({x,z,h:7.3+rand()*1.8,phase:rand()*6.28})).filter(p=>clear(p.x,p.z,1.5)&&roadClear(p.x,p.z,1.8)&&pathDistance(p.x,p.z,paths)>3.7);
  const pads=[],fish=[],rocks=[],flowers=[];
  const nearTerrace=(x,z,r)=>{const dx=x-terrace.x,dz=z-terrace.z,c=Math.cos(terrace.yaw),s=Math.sin(terrace.yaw);return Math.abs(dx*c-dz*s)<terrace.w/2+r&&Math.abs(dx*s+dz*c)<terrace.d/2+r;};
@@ -15,7 +15,7 @@ export function lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obst
  }
  for(let i=0;i<2000&&fish.length<36;i++){const a=rand()*Math.PI*2,p=point(a,L),r=.79+rand()*.10,x=L.x+(p.x-L.x)*r,z=L.z+(p.z-L.z)*r,rx=1.4+rand()*1.8,rz=.85+rand()*1.4;
   if(Math.abs(z-L.bridgeZ)<6||Math.hypot(x+83,z-51)<12||fish.some(q=>dist(x,z,q)<1.65))continue;
-  let safe=true;for(let j=0;j<72;j++){const t=j*Math.PI/36,xx=x+rx*Math.cos(t),zz=z+rz*Math.sin(t);if(norm(xx,zz,L)>.95||bed(xx,zz,L)>-.48||Math.abs(zz-L.bridgeZ)<3.5||Math.hypot(xx+83,zz-51)<9){safe=false;break;}}
+  let safe=true;for(let j=0;j<72;j++){const t=j*Math.PI/36,xx=x+rx*Math.cos(t),zz=z+rz*Math.sin(t);if(norm(xx,zz,L)>.95||bed(xx,zz,L)>-.72||Math.abs(zz-L.bridgeZ)<3.5||Math.hypot(xx+83,zz-51)<9){safe=false;break;}}
   if(safe)fish.push({x,z,rx,rz,phase:rand()*6.28,speed:.32+rand()*.34,scale:.75+rand()*.55,color:[0xffab47,0xffe6ab,0xe88752,0xf8c67e][fish.length%4]});
  }
  for(let i=0;i<1300&&(rocks.length<48||flowers.length<150);i++){const a=rand()*6.283,p=point(a,L),r=1.075+rand()*.14,x=L.x+(p.x-L.x)*r,z=L.z+(p.z-L.z)*r;
@@ -26,7 +26,7 @@ export function lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obst
  return {terrace,benches,trees,pads,fish,rocks,flowers};
 }
 export function lakeFishPose(f,t,bed,L){
- const a=t*f.speed+f.phase,x=f.x+f.rx*Math.cos(a),z=f.z+f.rz*Math.sin(a),depth=Math.min(.40+.10*Math.sin(a*2),Math.max(.20,-bed(x,z,L)-.24));
+ const a=t*f.speed+f.phase,x=f.x+f.rx*Math.cos(a),z=f.z+f.rz*Math.sin(a),depth=Math.max(.23*f.scale+.045,Math.min(.44+.075*Math.sin(a*2),-bed(x,z,L)-.15*f.scale-.075));
  return {x,z,y:.043-depth,yaw:Math.atan2(-f.rx*Math.sin(a),f.rz*Math.cos(a))};
 }
 export function lakeSurfaceY(x,z,t,bed,L){const q=Math.max(0,Math.min(1,(-bed(x,z,L)-.04)/.36)),s=q*q*(3-2*q);return .043+s*(.009*Math.sin(x*.65+z*.27+t*1.1)+.006*Math.sin(z*.91-x*.32-t*.83));}
@@ -42,7 +42,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  const leaf=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),petal=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),gold=std(0xf5ca57),stem=std(0x557f42);
  // Radially curved notched pads with raised rims and a subtle radial vein color.
  const pv=[0,0,0],pc=[.31,.56,.24],pi=[],pn=compact?20:32;
- for(let k=1;k<=3;k++)for(let i=0;i<=pn;i++){const a=.18+(Math.PI*2-.36)*i/pn,r=.52*k/3,y=.014*k*k+.010*Math.sin(a*7)*k/3;pv.push(Math.cos(a)*r,y,Math.sin(a)*r);const g=.80+.13*Math.sin(a*8);pc.push(.29*g,.65*g,.23*g);}
+ for(let k=1;k<=3;k++)for(let i=0;i<=pn;i++){const a=.18+(Math.PI*2-.36)*i/pn,r=.52*k/3,y=.006*k*k+.006*Math.sin(a*7)*k/3;pv.push(Math.cos(a)*r,y,Math.sin(a)*r);const g=.80+.13*Math.sin(a*8);pc.push(.29*g,.65*g,.23*g);}
  for(let i=0;i<pn;i++)pi.push(0,2+i,1+i);
  for(let k=0;k<2;k++)for(let i=0;i<pn;i++){const a=1+k*(pn+1)+i,b=a+pn+1;pi.push(a,a+1,b,b,a+1,b+1);}
  const padGeo=geom(pv,pi,pc);
@@ -90,7 +90,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  const V=layout.terrace,deck=new T.Group();deck.position.set(V.x,0,V.z);deck.rotation.y=V.yaw;root.add(deck);
  const cv=document.createElement('canvas');cv.width=compact?128:256;cv.height=compact?256:512;const ctx=cv.getContext('2d');ctx.fillStyle='#ba905f';ctx.fillRect(0,0,cv.width,cv.height);for(let i=0;i<160;i++){const x=rand()*cv.width,y=rand()*cv.height;ctx.strokeStyle=i%3?'rgba(77,48,26,.16)':'rgba(255,224,177,.18)';ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+2,y+50,x-3,y+100,x+1,y+150);ctx.stroke();}
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?2:4;const wood=std(0xe2c19a,{map:tex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),dark=std(0x936b46,{map:tex}),planks=[];
- for(let i=0;i<Math.ceil(V.w/.33);i++)planks.push([-V.w/2+(i+.5)*V.w/Math.ceil(V.w/.33),.014,0,V.w/Math.ceil(V.w/.33)-.014,.036,V.d]);batch(box,wood,planks,deck);
+ for(let i=0;i<Math.ceil(V.w/.33);i++)planks.push([-V.w/2+(i+.5)*V.w/Math.ceil(V.w/.33),-.004,0,V.w/Math.ceil(V.w/.33)-.014,.036,V.d]);batch(box,wood,planks,deck);
  for(const b of layout.benches){const g=new T.Group();g.position.set(b.x,0,b.z);g.rotation.y=b.yaw;root.add(g);const slats=[],frame=[];
   for(let i=0;i<5;i++)slats.push([0,.80,-.40+i*.20,3.25,.14,.185]);for(let i=0;i<3;i++)slats.push([0,1.14+i*.22,-.53-i*.025,3.25,.19,.13,-.10]);for(const x of [-1.30,1.30]){for(const z of [-.31,.31])frame.push([x,.36,z,.17,.72,.18]);frame.push([x,1.05,-.55,.15,1.25,.17,-.10],[x,1.04,.04,.15,.12,.83],[x,.65,0,.16,.15,1.0]);}
   batch(box,wood,slats,g,true);batch(box,dark,frame,g,true);

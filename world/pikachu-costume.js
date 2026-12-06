@@ -4,7 +4,7 @@
 const states=new WeakMap();
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
-const GOLD=0xffdb00,BROWN=0x874319;
+const GOLD=0xffdb00;
 const pikachuLight={value:0};
 export function setPikachuLighting(ambient,key){
  const a=Number.isFinite(ambient)?ambient:2.1,k=Number.isFinite(key)?key:2.4;
@@ -14,7 +14,7 @@ export function setPikachuLighting(ambient,key){
 // open region, then paint fabric on the surrounding original surface. No duplicate body mesh.
 function installCostumeShader(material,kind,source=null){
  const marker='#include <tonemapping_fragment>',vertexMarker='#include <begin_vertex>';
- const positioned=kind==='body'||kind==='ear';
+ const positioned=kind==='body'||kind==='ear'||kind==='tail';
  const previous=source?.onBeforeCompile;
  const sourceKey=source?.customProgramCacheKey;
  material.onBeforeCompile=function(shader,renderer){
@@ -46,10 +46,12 @@ function installCostumeShader(material,kind,source=null){
    vec2 p = vPikaRest.xy;
    float front = smoothstep(0.015,0.10,vPikaRest.z);
    float back = 1.0-smoothstep(-0.10,-0.015,vPikaRest.z);
-   // Broad soft opening keeps original brows, eyes, cheeks and mouth completely uncovered.
-   float aperture = length(vec2(p.x/1.00,(p.y-1.40)/0.49));
-   float originalFace = front*(1.0-smoothstep(0.985,1.015,aperture));
-   float seam = front*(1.0-smoothstep(0.012,0.038,abs(aperture-1.026)));
+   // Narrower front-facing opening; retain the original painted brows, eyes and cheeks.
+   // Keep the side of the hood yellow rather than wrapping the cream opening around the head.
+   float aperture = length(vec2(p.x/0.87,(p.y-1.40)/0.49));
+   float faceFront = smoothstep(0.20,0.28,vPikaRest.z);
+   float originalFace = faceFront*(1.0-smoothstep(0.985,1.015,aperture));
+   float seam = faceFront*(1.0-smoothstep(0.008,0.022,abs(aperture-1.026)));
    vec3 outfit = pikaGold*(1.0-0.10*seam);
    // Reference hood artwork, projected onto the original curved forehead.
    vec2 f = vec2(abs(p.x),p.y);
@@ -76,17 +78,22 @@ function installCostumeShader(material,kind,source=null){
    gl_FragColor.rgb = mix(pikaGold,pikaInk*(0.8+0.2*pikaKey),tip);
   `;
   const plain=kind==='tail'?`
-   vec3 base = max(diffuseColor.rgb,vec3(0.0));
-   float goldMask=smoothstep(0.48,0.78,base.r)*smoothstep(0.30,0.52,base.g)*(1.0-smoothstep(0.06,0.18,base.b));
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,pikaGold,goldMask);
+   // Evaluate the brown/gold border per fragment, not as interpolated vertex colors.
+   // A short angular notch matches the reference, with antialiasing only at the pixel edge.
+   float notch = 1.0-abs(clamp((vPikaRest.y+0.20)/0.28,0.0,1.0)*2.0-1.0);
+   float edge = vPikaRest.x-(0.31+0.075*notch);
+   float aa = clamp(fwidth(edge)*0.5,0.0003,0.003);
+   float goldMask = smoothstep(-aa,aa,edge);
+   vec3 pikaBrown = vec3(0.25,0.070,0.018)*pikaShade;
+   gl_FragColor.rgb = mix(pikaBrown,pikaGold,goldMask);
   `:'gl_FragColor.rgb = pikaGold;';
   shader.fragmentShader=shader.fragmentShader.replace(marker,marker+'\n{\n'+common+(kind==='body'?body:kind==='ear'?ear:plain)+'\n}\n');
  };
- material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v1:'+kind+':'+(sourceKey?sourceKey.call(source):'');
+ material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v2:'+kind+':'+(sourceKey?sourceKey.call(source):'');
  material.needsUpdate=true;return material;
 }
 function fabric(T,kind){
- return installCostumeShader(new T.MeshStandardMaterial({color:kind==='tail'?0xffffff:GOLD,roughness:.86,metalness:0,vertexColors:kind==='tail'}),kind);
+ return installCostumeShader(new T.MeshStandardMaterial({color:GOLD,roughness:.86,metalness:0,vertexColors:false}),kind);
 }
 function tailGeometry(T,compact){
  const pts=[[-.075,-.075],[.20,-.075],[.22,.16],[.46,.16],[.46,.38],[.76,.38],[.76,.68],[1.65,.50],[1.38,.12],[1.03,.20],[1.03,-.015],[.69,-.015],[.69,-.20],[.17,-.20]];
@@ -98,9 +105,7 @@ function tailGeometry(T,compact){
  }
  shape.closePath();
  const g=new T.ExtrudeGeometry(shape,{depth:.10,steps:1,bevelEnabled:true,bevelSize:.022,bevelThickness:.022,bevelSegments:compact?2:3,curveSegments:compact?3:5});g.translate(0,0,-.05);
- const p=g.getAttribute('position'),rgb=[],brown=new T.Color(BROWN),yellow=new T.Color(GOLD);
- for(let i=0;i<p.count;i++){const boundary=.235+.045*Math.sin((p.getY(i)+.12)*14),c=brown.clone().lerp(yellow,smooth((p.getX(i)-boundary)/.025));rgb.push(c.r,c.g,c.b);}
- g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));return g;
+ return g;
 }
 // Lightweight damped motion, no mesh rebuilds or per-frame allocations.
 const motionStates=new WeakMap();

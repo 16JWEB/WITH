@@ -839,21 +839,77 @@ export function constrainTowerWalk(x,z){
  if(r>s.walkRadius)return {x:s.x+dx*s.walkRadius/r,z:s.z+dz*s.walkRadius/r};return {x,z};
 }
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 1';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
  function block(x,y,z,w,h,d,mat,parent=root,shadow=false){const a=mesh(box,mat,x,y,z,parent,shadow);a.scale.set(w,h,d);return a;}
  function ring(r,t,y,mat,parent=root){const a=mesh(new T.TorusGeometry(r,t,8,64),mat,0,y,0,parent);a.rotation.x=Math.PI/2;return a;}
- mesh(new T.CylinderGeometry(4.3,5,.35,48),snow,0,.12,0);
+ // Stage 1: premium shaft and flush landing. Preserve cab, deck and collision envelope.
+ const compact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
+ const radial=compact?48:80,tubeSeg=compact?8:14;
+ const champagne=new T.MeshStandardMaterial({color:0xe4c99a,metalness:.58,roughness:.29});
+ const silver=new T.MeshStandardMaterial({color:0xcddce6,metalness:.52,roughness:.30});
+ const dark=new T.MeshStandardMaterial({color:0x62788c,metalness:.42,roughness:.39});
+ const pearl=new T.MeshStandardMaterial({color:0xe4ecf3,roughness:.53,metalness:.13});
+ const crystal=new T.MeshStandardMaterial({color:0xb8e5f8,transparent:true,opacity:.095,depthWrite:false,roughness:.20,metalness:.08,side:T.DoubleSide});
+ const warm=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),cool=new T.MeshBasicMaterial({color:0xd0f1ff,toneMapped:false});
+ function turned(profile,mat,y){return mesh(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),radial),mat,0,y,0);}
+ function band(r,t,y,mat){const a=mesh(new T.TorusGeometry(r,t,tubeSeg,radial),mat,0,y,0);a.rotation.x=Math.PI/2;return a;}
+ // Low rounded annular base: the cabin floor remains at y=0.
+ turned([[2.57,-.15],[4.60,-.15],[4.84,-.10],[4.95,-.035],[4.95,.006],[4.82,.018],[2.57,.018],[2.57,-.15]],pearl,0);
+ band(4.80,.026,.021,champagne);band(3.92,.020,.024,warm);band(2.61,.027,.020,silver);
+ const apron=block(0,.021,4.60,3.25,.018,.62,pearl);apron.name='Flush crystal lift approach';
+ for(const x of [-1.58,1.58])block(x,.035,4.60,.035,.012,.62,warm);
+ const dummy=new T.Object3D(),batches=new Map(),cylinder=new T.CylinderGeometry(1,1,1,compact?12:20),sphere=new T.SphereGeometry(1,compact?10:16,compact?6:10);
+ function part(id,geo,mat,x,y,z,sx,sy,sz){if(!batches.has(id))batches.set(id,{geo,mat,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz]);}
+ const railR=Math.hypot(2.45,2.45);
  for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
-  block(x,H/2,z,.26,H,.26,metal,root,true);block(x,H/2,z,.085,H-.6,.085,glow);
+  part('Rounded satin silver columns',cylinder,silver,x,H/2,z,.205,H,.205);
+  const nx=x/railR,nz=z/railR;
+  part('Champagne vertical inlays',box,champagne,x+nx*.194,H/2,z+nz*.194,.083,H-.55,.083);
+  part('Warm vertical accents',box,warm,x+nx*.242,H/2,z+nz*.242,.040,H-.85,.040);
+  for(const y of [.22,1.5,H*.25,H*.5,H*.75,H-1,H-.28]){
+   part('Rounded gold collars',cylinder,champagne,x,y,z,.276,.19,.276);
+   part('Lower collar beads',cylinder,dark,x,y-.115,z,.243,.055,.243);
+   part('Upper collar beads',cylinder,silver,x,y+.115,z,.243,.055,.243);
+  }
   obstacles.push({x:spec.x+x,z:spec.z+z,r:.32,h:H,cameraSpheres:[]});
  }
  obstacles.push({x:spec.x,z:spec.z,r:2.25,h:H,cameraSpheres:[]});
- for(const y of [1.5,H*.25,H*.5,H*.75,H-1])ring(3.1,.10,y,gold);
- for(const x of [-2.45,2.45])block(x,(H+2)/2,0,.055,H-4,4.65,glass);
- block(0,(H+2)/2,-2.45,4.65,H-4,.055,glass);
+ // First full ring is above the landing; no ring intersects the fully open ground doors.
+ for(const y of [H*.25,H*.5,H*.75,H-1]){
+  band(railR,.095,y,silver);band(railR,.040,y+.135,champagne);band(railR,.025,y-.125,warm);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;part('Ring fasteners',sphere,champagne,Math.cos(a)*railR,y,Math.sin(a)*railR,.095,.095,.095);}
+ }
+ // Curved crystal bays start above the open-door envelope (height 3.45).
+ // Front quarter remains open; glass stays outside the closed cabin sweep.
+ const glazingR=3.30,angleGap=.046,levels=[4.48,H*.25,H*.5,H*.75,H-1.23];
+ for(let bay=0;bay<3;bay++)for(let i=0;i<levels.length-1;i++){
+  const from=Math.PI/4+bay*Math.PI/2+angleGap,length=Math.PI/2-2*angleGap,lo=levels[i]+.13,hi=levels[i+1]-.13;
+  const a=mesh(new T.CylinderGeometry(glazingR,glazingR,hi-lo,compact?16:28,1,true,from,length),crystal,0,(lo+hi)/2,0);a.name='Curved crystal shaft panel';a.receiveShadow=false;
+ }
+ // The annular landing canopy has a genuine 3.85m inner radius and sits above the door.
+ const canopyY=4.25;
+ turned([[3.85,-.07],[4.33,-.07],[4.48,.015],[4.46,.10],[4.32,.18],[3.85,.18],[3.85,-.07]],silver,canopyY);
+ band(4.35,.046,canopyY+.13,champagne);band(4.25,.037,canopyY-.075,warm);band(3.89,.036,canopyY+.13,champagne);band(3.89,.018,canopyY-.08,cool);
+ for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
+  const a=Math.atan2(x,z),curve=new T.CatmullRomCurve3([new T.Vector3(x,3.58,z),new T.Vector3(Math.sin(a)*3.62,3.95,Math.cos(a)*3.62),new T.Vector3(Math.sin(a)*4.22,canopyY-.065,Math.cos(a)*4.22)]);
+  mesh(new T.TubeGeometry(curve,compact?10:20,.075,tubeSeg,false),champagne,0,0,0);
+ }
+ const header=block(0,4.02,3.86,2.75,.24,.16,dark);header.name='Crystal landing header';
+ block(0,4.15,3.87,2.70,.045,.16,champagne);block(0,3.91,3.96,2.52,.035,.035,warm);
+ // Eight curved load-bearing ribs merge into the underside of the original glass deck.
+ for(let i=0;i<8;i++){
+  const a=(i+.5)*Math.PI/4,curve=new T.CatmullRomCurve3([new T.Vector3(Math.sin(a)*3.45,H-5.1,Math.cos(a)*3.45),new T.Vector3(Math.sin(a)*4.35,H-2.6,Math.cos(a)*4.35),new T.Vector3(Math.sin(a)*7.1,H-.28,Math.cos(a)*7.1)]);
+  mesh(new T.TubeGeometry(curve,compact?16:28,.105,tubeSeg,false),silver,0,0,0);
+ }
+ band(3.48,.095,H-5.1,champagne);band(7.10,.070,H-.26,champagne);
+ for(const [name,{geo,mat,items}] of batches){
+  const o=new T.InstancedMesh(geo,mat,items.length);o.name=name;
+  items.forEach(([x,y,z,sx,sy,sz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,0);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
+  o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();root.add(o);
+ }
  // Clear glass floor, no opaque underside or real-time transmission pass.
  const deckGlass=new T.MeshBasicMaterial({color:0xc9edff,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide});
  const deck=mesh(new T.RingGeometry(2.55,12,72),deckGlass,0,H,0);deck.name='Transparent panoramic glass floor';deck.rotation.x=-Math.PI/2;deck.receiveShadow=false;

@@ -53,11 +53,19 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   const partOrder=Object.entries(rig.parts).sort((a,b)=>a[1]-b[1]);
   const partEnd=Object.fromEntries(partOrder.map(([n,i],j)=>[n,partOrder[j+1]?.[1]??g.count]));
   const vertex=new T.Vector3(),palm=new T.Vector3(),shoulder=new T.Vector3(),arm=new T.Vector3(),target=new T.Vector3(),outward=new T.Vector3(),horizontal=new T.Vector3(),parentQ=new T.Quaternion(),deltaQ=new T.Quaternion(),turnQ=new T.Quaternion(),rootQ=new T.Quaternion();
+  // Cache bind-space vertices and bone transforms once per scan, preserving all
+  // four skin weights and exactly the same sampled/full vertex sets.
+  const sm=rig.mesh,skinI=sm.geometry.attributes.skinIndex,skinW=sm.geometry.attributes.skinWeight;
+  const indices=new Uint16Array(g.count*4),weights=new Float64Array(g.count*4),bindPos=new Float64Array(g.count*3),tmp=new T.Vector3();
+  for(let i=0;i<g.count;i++){tmp.fromBufferAttribute(g,i).applyMatrix4(sm.bindMatrix);tmp.toArray(bindPos,i*3);for(let j=0;j<4;j++){indices[i*4+j]=skinI.getComponent(i,j);weights[i*4+j]=skinW.getComponent(i,j);}}
+  const skinMatrices=rig.skeleton.bones.map(()=>new T.Matrix4()),outer=new T.Matrix4();
+  function refreshSkin(){outer.multiplyMatrices(sm.matrixWorld,sm.bindMatrixInverse);for(let j=0;j<skinMatrices.length;j++)skinMatrices[j].multiplyMatrices(rig.skeleton.bones[j].matrixWorld,rig.skeleton.boneInverses[j]);}
+  function skinWorld(i,out){const k=i*3,x=bindPos[k],y=bindPos[k+1],z=bindPos[k+2];let a=0,b=0,c=0;for(let j=i*4;j<i*4+4;j++){const w=weights[j];if(w===0)continue;const e=skinMatrices[indices[j]].elements;a+=w*(e[0]*x+e[4]*y+e[8]*z+e[12]);b+=w*(e[1]*x+e[5]*y+e[9]*z+e[13]);c+=w*(e[2]*x+e[6]*y+e[10]*z+e[14]);}return out.set(a,b,c).applyMatrix4(outer);}
   const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
   function palmLow(s,out){
-   let low=Infinity;const n='hand'+s;
+   let low=Infinity;const n='hand'+s;refreshSkin();
    for(let i=rig.parts[n];i<partEnd[n];i++){
-    vertex.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,vertex);vertex.applyMatrix4(rig.mesh.matrixWorld);
+    skinWorld(i,vertex);
     if(vertex.y<low){low=vertex.y;out.copy(vertex);}
    }
    return low;
@@ -108,14 +116,14 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
    }
   }
   // Grounding uses sampled actual skinned vertices, including head, hands and knees; no mesh collider claimed.
-  function apply(seconds){const time=clamp(seconds,0,16),frame=Math.round(time*30),pose=clip.sample(time);if(time<last||time-last>.3)ctl.clearContacts();last=time;ctl.apply(pose);rig.group.updateMatrixWorld(true);rig.skeleton.update();let low=Infinity;for(let i=0;i<g.count;i+=12){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);low=Math.min(low,v.y);}
+  function apply(seconds){const time=clamp(seconds,0,16),frame=Math.round(time*30),pose=clip.sample(time);if(time<last||time-last>.3)ctl.clearContacts();last=time;ctl.apply(pose);rig.group.updateMatrixWorld(true);rig.skeleton.update();let low=Infinity;refreshSkin();for(let i=0;i<g.count;i+=12){skinWorld(i,v);low=Math.min(low,v.y);}
    const airborne=(frame>=310&&frame<=314)?.055*Math.sin((frame-310)/4*Math.PI):frame>=340&&frame<=344?.04*Math.sin((frame-340)/4*Math.PI):0;
    rig.group.position.y+=groundY+airborne-low;rig.group.updateMatrixWorld(true);rig.skeleton.update();
    floorPalms(time*30);
    let extra=0;
    if(frame>=408){
-    let floorLow=Infinity;
-    for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);floorLow=Math.min(floorLow,v.y);}
+    let floorLow=Infinity;refreshSkin();
+    for(let i=0;i<g.count;i++){skinWorld(i,v);floorLow=Math.min(floorLow,v.y);}
     extra=Math.max(0,groundY-floorLow);rig.group.position.y+=extra;rig.group.updateMatrixWorld(true);rig.skeleton.update();
    }
    return {frame,correction:groundY+airborne-low+extra,lowestSample:groundY+airborne};}

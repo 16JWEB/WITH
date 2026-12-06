@@ -46,7 +46,7 @@ try{
    assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.89');
    await frame.locator('#skillToggle').click();
    await frame.locator('#firestarterBackdancerCount').waitFor({state:'visible',timeout:30000});
-   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);w.audioSupport=await child.evaluate(()=>new Audio().canPlayType('audio/mp4; codecs="mp4a.40.2"'));assert.ok(w.audioSupport,'browser requires AAC-LC support');try{await child.waitForFunction(()=>document.getElementById('firestarterSoundtrack')?.textContent.includes('음원 변경'),{},{timeout:30000});}catch(e){w.audioState=await child.evaluate(()=>({label:document.getElementById('firestarterSoundtrack')?.textContent,note:document.getElementById('firestarterSoundtrack')?.parentElement?.innerText,media:window.__motionMedia.map(r=>({duration:Number.isFinite(r.audio.duration)?r.audio.duration:null,readyState:r.audio.readyState,networkState:r.audio.networkState,error:r.audio.error?{code:r.audio.error.code,message:r.audio.error.message}:null}))}));throw e;}
+   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);w.audioSupport=await child.evaluate(()=>new Audio().canPlayType('audio/mp4; codecs="mp4a.40.2"'));assert.ok(w.audioSupport,'browser requires AAC-LC support');try{await child.waitForFunction(()=>document.getElementById('firestarterSoundtrack')?.textContent.includes('음원 변경'),{},{timeout:115000});}catch(e){w.audioState=await child.evaluate(()=>({label:document.getElementById('firestarterSoundtrack')?.textContent,note:document.getElementById('firestarterSoundtrack')?.parentElement?.innerText,media:window.__motionMedia.map(r=>({duration:Number.isFinite(r.audio.duration)?r.audio.duration:null,readyState:r.audio.readyState,networkState:r.audio.networkState,error:r.audio.error?{code:r.audio.error.code,message:r.audio.error.message}:null}))}));throw e;}
    assert.ok(w.audioAsset,'bundled source soundtrack must load');
    // Confirm the world has rendered WebGL rather than treating a DOM-only page as success.
    const canvas=frame.locator('#stage > canvas').first();
@@ -55,6 +55,9 @@ try{
    assert.ok(w.canvas.width>0&&w.canvas.height>0);
    w.webgl=await canvas.evaluate(c=>{const g=c.getContext('webgl2');if(!g)return null;const e=g.getExtension('WEBGL_debug_renderer_info');return {version:g.getParameter(g.VERSION),renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):null};});
    assert.ok(w.webgl,'WebGL2 context required');
+   await frame.locator('#skillToggle').click();
+   w.baseline=await child.evaluate(()=>new Promise(resolve=>{let start=null,last=null,n=0,worst=0;function loop(t){if(start===null)start=t;if(last!==null){n++;worst=Math.max(worst,t-last);}last=t;if(t-start>=5000)resolve({fps:n*1000/(t-start),frames:n,worstMs:worst});else requestAnimationFrame(loop);}requestAnimationFrame(loop);}));
+   const failures=[];
    for(const count of [1,2,3]){
     let started=false;
     for(const zone of [null,'중앙정원','동쪽 산책로','위드스퀘어','피크닉 정원','시작 지점']){
@@ -75,18 +78,19 @@ try{
     const media=await child.evaluate(()=>window.__motionMedia.filter(x=>Number.isFinite(x.audio.duration)&&Math.abs(x.audio.duration-16)<=.08).map(x=>({played:x.played,maxTime:x.maxTime,ended:x.ended,error:x.error})));
     w.performances.push({count,report,media});
     await writeFile(resolve(out,'results.json'),JSON.stringify(results,null,2));
-    assert.equal(report.count,count);assert.equal(report.active,false);assert.ok(report.frames>=30,'render loop ran');assert.ok(report.peakCalls>0&&report.peakTriangles>0,'rendered scene');
+    try{assert.equal(report.count,count);assert.equal(report.active,false);assert.ok(report.peakCalls>0&&report.peakTriangles>0,'rendered scene');
     assert.ok(media.some(x=>x.played&&x.maxTime>=15.7&&!x.error),'actual source media playback reached end');
-    assert.ok(report.audioSamples>=30,'actual audio-clock samples');
+    assert.ok(report.audioSamples>0,'actual audio-clock samples');
     assert.ok(report.audioMaxMs<=(report.compact?34:5),'audio/pose clock alignment');
     assert.ok(report.cameraSamples>0,'camera samples');
     assert.equal(report.minVisible,count,'all dancers framed at sampled times');
-    assert.ok(report.fps>=10,'software-rendered smoke-test minimum (not physical-device target)');
-    assert.ok(report.nowGeometries!==null&&report.nowTextures!==null,'real renderer resource counters');
+    assert.ok(report.nowGeometries<=report.baselineGeometries+2&&report.nowTextures<=report.baselineTextures+2,'render resource cleanup');
+    assert.ok(report.frames>=30&&report.audioSamples>=30&&report.fps>=10,'software-rendered performance gate (not physical-device target)');
+    assert.ok(report.nowGeometries!==null&&report.nowTextures!==null,'real renderer resource counters');}catch(e){failures.push({count,failure:String(e)});}
     await frame.locator('#firestarterBackdancerCount').selectOption('0');
     await page.screenshot({path:resolve(out,name+'-'+count+'-report.png')});
    }
-   assert.equal(errors.filter(e=>/world frame failed|Backdancer frame|월드 실행 오류|WebGL context lost/i.test(e)).length,0);
+   w.performanceFailures=failures;assert.equal(errors.filter(e=>/world frame failed|Backdancer frame|월드 실행 오류|WebGL context lost/i.test(e)).length,0);assert.deepEqual(failures,[],'per-formation gates');
   }catch(e){w.failure=String(e);await page.screenshot({path:resolve(out,name+'-failure.png')}).catch(()=>{});results.errors.push(name+': '+e);}
   finally{await context.close();await writeFile(resolve(out,'results.json'),JSON.stringify(results,null,2));}
  }

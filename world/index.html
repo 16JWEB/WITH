@@ -4159,7 +4159,7 @@ function canMojiriDance(){
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=8');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=9');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;
@@ -4171,7 +4171,7 @@ async function mountMojiriDance(){
    if(!canMojiriDance()){menu(true);setSkillHint('지상에서 이동을 멈춘 뒤 춤을 시작해 주세요.');return;}
    const selected=id==='firestarter'?firestarter:originalDance;if(!selected)return;
    if(mojiriDance.active)stopMojiriDance();mojiriDance=selected;danceMode=id;
-   mojiriDance.start();if(id==='firestarter')firestarterAudio?.start();syncMojiriDanceButton();menu(false);canvas.focus({preventScroll:true});
+   if(!mojiriDance.start()){syncMojiriDanceButton();setSkillHint('춤 관절을 초기화할 수 없습니다. 월드에 다시 입장해 주세요.');return;}if(id==='firestarter')firestarterAudio?.start();syncMojiriDanceButton();menu(false);canvas.focus({preventScroll:true});
   }
   b.addEventListener('click',()=>toggleDance());
   if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;skillHint.before(c);firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}

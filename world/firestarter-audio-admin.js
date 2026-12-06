@@ -1,4 +1,5 @@
-// Admin-only, device-local soundtrack. No original recording is shipped with WITH.
+// Admin-only soundtrack: prefer the verified bundled clip; retain local import as fallback.
+const BUNDLED_URL=new URL('./assets/firestarter/FIRESTARTER_16s.m4a',import.meta.url);
 // Select the 16-second audio cut from the latest user-provided reference video.
 const DB='WITH.admin.firestarter.audio.v2',KEY='reference',DURATION=16,MAX_BYTES=24*1024*1024;
 export function validFirestarterDuration(s){return Number.isFinite(s)&&Math.abs(s-DURATION)<=.08;}
@@ -6,7 +7,7 @@ function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(D
 async function readWrite(mode,value){const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('audio',mode),store=tx.objectStore('audio'),r=mode==='readonly'?store.get(KEY):store.put(value,KEY);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
  const audio=new Audio();audio.preload='auto';audio.loop=false;
- let url=null,ready=false,session=false,serial=0,playSerial=0,disposed=false,lastClock=0;
+ let url=null,ready=false,session=false,serial=0,playSerial=0,disposed=false,lastClock=0,restoring=false;
  const allowed=()=>!disposed&&canAccess();
  const report=t=>{if(allowed())onStatus(t);};
  function stop(){playSerial++;session=false;lastClock=0;audio.pause();try{audio.currentTime=0;}catch{}}
@@ -20,7 +21,26 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
    return true;
   }catch{if(id===serial){detach();report('16초 음원 파일을 선택해 주세요.');}return false;}
  }
- async function restore(){const id=serial;try{const blob=await readWrite('readonly');if(allowed()&&id===serial&&blob instanceof Blob)await load(blob);}catch{}}
+ async function restore(){
+  if(!allowed()||restoring)return false;
+  const id=serial;restoring=true;report('기본 음원 확인 중');
+  try{
+   try{
+    const res=await fetch(BUNDLED_URL,{cache:'default'});
+    if(!allowed()||id!==serial)return false;
+    if(res.ok){
+     const blob=await res.blob();
+     if(!allowed()||id!==serial)return false;
+     if(blob.size===388185&&await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}
+    }
+   }catch{}
+   if(!allowed()||serial>id+1||ready)return ready;
+   const fallbackId=serial;
+   try{const blob=await readWrite('readonly');if(allowed()&&fallbackId===serial&&blob instanceof Blob&&await load(blob))return true;}catch{}
+   if(allowed()&&!ready)report('기본 음원 미설치 · 로컬 음원 등록 가능');
+   return false;
+  }finally{restoring=false;}
+ }
  function start(){if(!allowed()||!ready)return false;stop();const id=++playSerial;session=true;try{const p=audio.play();p?.catch(()=>{if(id===playSerial){stop();report('음원 재생이 차단됨 · 춤은 무음으로 재생');}});}catch{stop();return false;}return true;}
  function time(){if(!allowed()){if(session)stop();return null;}if(!session||!ready)return null;if(audio.error){stop();report('음원 재생 오류 · 춤은 무음으로 재생');return null;}// A valid clip may end up to 80 ms early. Map its actual end to the final pose.
   // During buffering, keep the media clock fixed rather than running the dance ahead.
@@ -28,5 +48,5 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
   if(Number.isFinite(audio.currentTime))lastClock=Math.max(lastClock,Math.min(Math.max(0,audio.currentTime),DURATION));
   return lastClock;}
  function dispose(){disposed=true;serial++;detach();}
- return {load,restore,start,stop,time,dispose,get ready(){return ready;}};
+ return {load,restore,start,stop,time,dispose,get ready(){return ready;},get restoring(){return restoring;}};
 }

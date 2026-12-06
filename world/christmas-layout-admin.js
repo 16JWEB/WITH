@@ -1,0 +1,766 @@
+// Administrator-only Christmas layout snapshot. Released builders are not modified.
+// Christmas-only southwest rink: Three.js +Z is south.
+export const RINK=Object.freeze({minX:-19,maxX:19,minZ:29,maxZ:64});
+// Keep the outer snow corridor open; lanterns sit toward the map boundary.
+export function rinkLanterns(){
+ const lamps=[],add=(x,z)=>lamps.push({x,z,festival:false});
+ for(const z of [34,44,54,62]){add(-21.6,z);add(21.6,z);}
+ for(const x of [-17,-10,10,17])add(x,RINK.minZ-2);
+ for(const x of [-17,-10,10,17])add(x,RINK.maxZ+2);
+ return lamps;
+}
+export function southwestTree(o){return overlapsRink(o,4);}
+export function overlapsRink(o,r=0){return o.x+r>RINK.minX&&o.x-r<RINK.maxX&&o.z+r>RINK.minZ&&o.z-r<RINK.maxZ;}
+export function buildIceRink(T){
+ const root=new T.Group();root.name='Christmas ice rink · clear of pedestrian paths';
+ const w=RINK.maxX-RINK.minX,d=RINK.maxZ-RINK.minZ,cx=(RINK.minX+RINK.maxX)/2,cz=(RINK.minZ+RINK.maxZ)/2;
+ const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=1024;
+ const ctx=canvas.getContext('2d');let seed=3741;
+ function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ const grad=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+ grad.addColorStop(0,'#93b9d1');grad.addColorStop(.35,'#c1dce9');grad.addColorStop(.7,'#a6cadf');grad.addColorStop(1,'#c9e2ec');
+ ctx.fillStyle=grad;ctx.fillRect(0,0,canvas.width,canvas.height);
+ for(let i=0;i<85;i++){const x=rnd()*canvas.width,y=rnd()*canvas.height,r=35+rnd()*190,g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,i%2?'rgba(245,252,255,0.10)':'rgba(65,135,175,0.08)');g.addColorStop(1,'rgba(180,220,240,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
+ ctx.lineCap='round';
+ for(let i=0;i<2300;i++){const x=rnd()*canvas.width,y=rnd()*canvas.height,a=rnd()*Math.PI*2,len=5+rnd()*38,bend=(rnd()-.5)*len*.32;ctx.strokeStyle=i%4?'rgba(241,250,255,0.16)':'rgba(93,151,182,0.10)';ctx.lineWidth=.45+rnd()*.65;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.cos(a)*len*.5-Math.sin(a)*bend,y+Math.sin(a)*len*.5+Math.cos(a)*bend,x+Math.cos(a)*len,y+Math.sin(a)*len);ctx.stroke();}
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const material=new T.MeshStandardMaterial({name:'Smooth pale blue skating ice',color:0xffffff,map,roughness:.26,metalness:.04});
+ const plane=new T.Mesh(new T.PlaneGeometry(w,d),material);plane.name='Ice surface';plane.rotation.x=-Math.PI/2;plane.position.set(cx,.052,cz);plane.receiveShadow=true;root.add(plane);
+ const edgeMat=new T.MeshStandardMaterial({color:0xe1f2fa,roughness:.58});
+ for(const [x,z,ww,dd] of [[cx,RINK.minZ+.09,w,.18],[cx,RINK.maxZ-.09,w,.18],[RINK.minX+.09,cz,.18,d],[RINK.maxX-.09,cz,.18,d]]){const edge=new T.Mesh(new T.PlaneGeometry(ww,dd),edgeMat);edge.rotation.x=-Math.PI/2;edge.position.set(x,.056,z);edge.receiveShadow=true;root.add(edge);}
+ return root;
+}
+
+// Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
+// Navigation remains flat at y=0. Decorative micro-relief is visual only.
+export function winterLayout(){
+ const trees=[],lamps=[];
+ for(const x of [-20,-15,-10,10,15,20]){
+  trees.push({x,z:-21,h:4.8+((Math.abs(x)*3)%5)*.24});
+  trees.push({x,z:21,h:4.6+((Math.abs(x)*7)%5)*.26});
+ }
+ for(const z of [-15,-8,-1,6,13])for(const x of [-21,21])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
+ for(const z of [-14,14])for(const x of [-3.55,3.55])lamps.push({x,z,festival:true});
+ for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
+ // Entrance road shares the festival lantern model, without long tree cables.
+ for(const z of [30,42,54,66])for(const x of [-28.3,28.3])lamps.push({x,z,festival:false});
+ // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
+ lamps.push(...rinkLanterns());
+ const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
+ return {trees:trees.filter(t=>!southwestTree(t)&&!(t.z>=18&&Math.abs(t.x)<23)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
+}
+const TAU=Math.PI*2;
+const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
+function profile(y){for(let i=1;i<PROFILE.length;i++)if(y<=PROFILE[i][0]){const [a,r]=PROFILE[i-1],[b,s]=PROFILE[i];return r+(s-r)*((y-a)/(b-a));}return .022;}
+function ruffle(a,y){return 1+(.075*Math.cos(a*9)+.035*Math.sin(a*17+.6))*(1-y);}
+export function branchRadius(a,y){return profile(y)*ruffle(a,y);}
+function boughGeometry(T,snow=false,N=48,M=16){
+ const positions=[],colors=[],indices=[];
+ for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
+  const a=i/N*TAU,edge=.34+.075*Math.sin(a*9+.4)+.028*Math.sin(a*17),y=snow?edge+(1-edge)*j/M:j/M;
+  const r=branchRadius(a,y)+(snow?.018:0),yy=y+(snow?.022:0)+.027*Math.sin(a*9)*(1-y);
+  positions.push(Math.cos(a)*r,yy,Math.sin(a)*r);
+  const shade=snow?.94+.05*y+.025*Math.sin(a*9):.78+.20*y+.045*Math.cos(a*9);
+  colors.push(shade,shade,shade);
+ }
+ for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;indices.push(a,c,b,b,c,d);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+ // Weld the duplicated radial seam normals without affecting the stable UV-free silhouette.
+ const n=g.getAttribute('normal');for(let j=0;j<=M;j++){const a=j*(N+1),b=a+N,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}g.computeBoundingSphere();return g;
+}
+function lampDistanceBrightness(distance){
+ const u=Math.max(0,Math.min(1,(60-distance)/54));
+ return .22+.78*u*u*(3-2*u);
+}
+function createLampController(T,root,lamps,count,height,compact){
+ const range=40,power=90,slots=Array.from({length:count},()=>{
+  const light=new T.PointLight(0xff923c,0,range,2);light.castShadow=false;root.add(light);
+  return {light,id:-1,next:-1,level:0};
+ });
+ const ranked=lamps.map((lamp,id)=>({id,score:0})),desired=new Set();
+ let lastTime=-1,lastSelect=-Infinity;
+ function distance(id,p){const l=lamps[id];return Math.hypot(l.x-p.x,l.z-p.z);}
+ function weight(id,p){const a=Math.max(0,Math.min(1,(range-distance(id,p))/(range-12)));return a*a*(3-2*a);}
+ function relocate(slot,id){slot.id=id;const lamp=lamps[id];if(lamp)slot.light.position.set(lamp.x,height,lamp.z);}
+ function update(time,p,festival=1){
+  if(!p||!Number.isFinite(time))return;
+  const first=lastTime<0,dt=first?0:Math.min(.1,Math.max(0,time-lastTime));lastTime=time;
+  if(first||time-lastSelect>=(compact?.18:.12)){
+   lastSelect=time;
+   for(const item of ranked){const held=slots.some(s=>s.id===item.id&&s.next===item.id);item.score=distance(item.id,p)-(held?2:0);}
+   ranked.sort((a,b)=>a.score-b.score||a.id-b.id);
+   desired.clear();for(let i=0;i<Math.min(count,ranked.length);i++)desired.add(ranked[i].id);
+   for(const slot of slots){slot.next=desired.has(slot.id)?slot.id:-1;if(slot.next!==-1)desired.delete(slot.next);}
+   for(const slot of slots)if(slot.next===-1&&desired.size){slot.next=desired.values().next().value;desired.delete(slot.next);}
+  }
+  for(const slot of slots){
+   if(first||slot.id<0){if(slot.next>=0){relocate(slot,slot.next);slot.level=first?weight(slot.id,p):0;}}
+   if(slot.id!==slot.next){
+    // Never move a lit source: dim at the old lantern, then relight at the new one.
+    slot.level=Math.max(0,slot.level-dt/.35);
+    if(slot.level===0&&slot.next>=0)relocate(slot,slot.next);
+   }else if(slot.id>=0){
+    const target=weight(slot.id,p);
+    slot.level+=(target-slot.level)*(1-Math.exp(-5*dt));
+   }
+   slot.light.intensity=power*slot.level*festival;
+  }
+ }
+ return {update};
+}
+function moonSurfacePixels(){
+ const w=256,h=128,data=new Uint8Array(w*h*4),tau=Math.PI*2;
+ // Project the near-side maria and impact craters onto the sphere facing the village.
+ const len=Math.hypot(65,-94,180),nx=65/len,ny=-94/len,nz=180/len;
+ const el=Math.hypot(nx,nz),ex=nz/el,ez=-nx/el,ux=ny*ez,uy=nz*ex-nx*ez,uz=-ny*ex;
+ const maria=[[-.32,.30,.30,.23,37],[.08,.42,.22,.19,30],[.30,.18,.24,.30,39],[-.42,-.10,.24,.32,31],[.06,-.16,.20,.15,23],[.52,-.35,.13,.17,20],[-.16,-.45,.17,.11,17]];
+ let seed=7139;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ const craters=Array.from({length:42},()=>{const a=rand()*tau,r=Math.sqrt(rand())*.94;return [Math.cos(a)*r,Math.sin(a)*r,.018+rand()*.055,5+rand()*9];});
+ craters.push([-.22,-.58,.088,13],[.35,-.12,.053,12],[.12,.61,.06,9]);
+ const clamp=(x)=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const phi=(i+.5)/w*tau,theta=(1-(j+.5)/h)*Math.PI;
+  const sx=-Math.cos(phi)*Math.sin(theta),sy=Math.cos(theta),sz=Math.sin(phi)*Math.sin(theta);
+  const facing=sx*nx+sy*ny+sz*nz,x=sx*ex+sz*ez,y=sx*ux+sy*uy+sz*uz;
+  const n=Math.sin(sx*29+sy*16+sz*11)*Math.sin(sz*31-sy*19)+.45*Math.sin(sy*65+sx*39)*Math.cos(sz*49);
+  let v=240+n*4;
+  const near=smooth(facing*5);
+  for(const [cx,cy,rx,ry,depth] of maria){
+   const d=Math.hypot((x-cx)/rx,(y-cy)/ry)+n*.14;
+   v-=depth*.42*(1-smooth((d-.35)/.9))*near;
+  }
+  for(const [cx,cy,r,depth] of craters){
+   const d=Math.hypot(x-cx,y-cy)/r;
+   if(d>1.35)continue;
+   const bowl=1-smooth(d/.85),rim=Math.max(0,1-Math.abs(d-.93)/.27);
+   v+=near*(-depth*.45*bowl+depth*.34*rim);
+  }
+  v-=7*(1-Math.max(0,facing));
+  const k=(j*w+i)*4,q=Math.round(Math.max(155,Math.min(245,v)));
+  data[k]=q;data[k+1]=q;data[k+2]=Math.max(0,q-3);data[k+3]=255;
+ }
+ return {w,h,data};
+}
+function floatingOrbLayout(rink){
+ const z=(rink.minZ+rink.maxZ)/2,w=rink.maxX-rink.minX;
+ return Array.from({length:5},(_,i)=>({x:rink.minX+w*(i+1)/6,z,y:14.5,phase:i*.82}));
+}
+function buildFloatingOrbs(T,root,glowTex,rink,mobile){
+ const group=new T.Group();group.name='Rink floating golden energy wisps';root.add(group);
+ const layout=floatingOrbLayout(rink),n=layout.length,dummy=new T.Object3D(),tau=Math.PI*2;
+ const poolMat=new T.MeshBasicMaterial({color:0xffb75a,map:glowTex,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const plane=new T.PlaneGeometry(26,26);plane.rotateX(-Math.PI/2);
+ const pools=new T.InstancedMesh(plane,poolMat,n);pools.name='Golden ice illumination';pools.renderOrder=2;group.add(pools);
+ layout.forEach((p,i)=>{dummy.position.set(p.x,.067,p.z);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
+ // Three shared point clouds, not solid shells: soft overlapping glow forms the energy body.
+ function cloud(name,count,size,color,opacity){
+  const geometry=new T.BufferGeometry(),position=new T.BufferAttribute(new Float32Array(n*count*3),3),colors=new T.BufferAttribute(new Float32Array(n*count*3),3);
+  position.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',position);geometry.setAttribute('color',colors);
+  const mat=new T.PointsMaterial({color:0xffffff,vertexColors:true,map:glowTex,size,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const tint=new T.Color(color);for(let i=0;i<n*count;i++){const v=.66+.34*(.5+.5*Math.sin(i*2.39996));colors.setXYZ(i,tint.r*v,tint.g*v,tint.b*v);}
+  const mesh=new T.Points(geometry,mat);mesh.name=name;mesh.frustumCulled=false;group.add(mesh);return {count,position,mat};
+ }
+ const mist=cloud('Translucent amber energy mist',mobile?12:18,3.7,0xffb647,.34);
+ const core=cloud('Flowing warm inner light',mobile?8:12,1.8,0xffe6a1,.52);
+ const sparks=cloud('Golden drifting sparks',mobile?9:14,.53,0xffe8ab,.78);
+ let last=-Infinity;
+ function update(t,festival=1){
+  const f=Math.max(0,Math.min(1,festival));
+  poolMat.opacity=.12+.26*f;mist.mat.opacity=.15+.19*f;core.mat.opacity=.21+.31*f;sparks.mat.opacity=.28+.50*f;
+  if(!Number.isFinite(t)||t-last<(mobile?1/30:1/45))return;last=t;
+  for(let i=0;i<n;i++){
+   const p=layout[i],bob=.38*Math.sin(t*1.15+p.phase)+.12*Math.sin(t*2.4+p.phase*1.7),cy=p.y+bob;
+   for(const [layer,c] of [[0,mist],[1,core],[2,sparks]]){
+    for(let j=0;j<c.count;j++){
+     const k=i*c.count+j,seed=j*2.39996+i*1.73;
+     const rise=(j/c.count+t*(layer===2?.25:.12)+i*.17)%1;
+     const y=(rise-.5)*(layer===2?4.2:layer===0?3.5:2.25);
+     const envelope=Math.pow(Math.max(0,1-Math.pow(Math.abs(rise-.5)*2,1.7)),.65);
+     const a=seed+t*(layer===1?-.9:.65)+y*1.4;
+     const r=(layer===0?1.02:layer===1?.50:1.18)*envelope*(.54+.42*(.5+.5*Math.sin(seed+t*.8)));
+     const drift=.16*Math.sin(t*1.7+seed+y);
+     c.position.setXYZ(k,p.x+Math.cos(a)*r+drift,cy+y,p.z+Math.sin(a)*r+.13*Math.cos(t*1.2+seed));
+    }
+   }
+  }
+  mist.position.needsUpdate=core.position.needsUpdate=sparks.position.needsUpdate=true;
+ }
+ update(0);return {update,count:n};
+}
+function festiveOrnamentLayout(tiers,branchRadius){
+ const out=[],tau=Math.PI*2;
+ tiers.forEach((l,j)=>{
+  const n=12-j,k=j<4?4:j<6?3:2;
+  for(let i=0;i<k;i++){
+   // Halfway between existing bauble angles. Match the actual tier's Y rotation.
+   const slot=Math.floor((i+.5)*n/k),a=(slot+.93)*tau/n+j*.39,local=a+j*.39;
+   const u=.135,r=branchRadius(local,u)*l.r+.09;
+   const anchorY=l.y+(u+.027*Math.sin(local*9)*(1-u))*l.h;
+   const scale=1.12-j*.045,kind=out.length%4;
+   out.push({kind,x:Math.cos(a)*r,z:Math.sin(a)*r,y:anchorY-.36*scale,yaw:Math.PI/2-a,scale,anchorY,tier:j});
+  }
+ });
+ return out;
+}
+function addFestiveOrnaments(T,root,tiers,std,branchRadius){
+ const layout=festiveOrnamentLayout(tiers,branchRadius),dummy=new T.Object3D();
+ // Bake colors and pieces into one geometry per ornament type. No extra per-piece draws.
+ function combine(parts){
+  const p=[],n=[],c=[];
+  for(const {geo,color} of parts){
+   const g=geo.index?geo.toNonIndexed():geo;
+   const pos=g.getAttribute('position'),nor=g.getAttribute('normal'),vc=g.getAttribute('color'),tint=new T.Color(color);
+   for(let i=0;i<pos.count;i++){
+    p.push(pos.getX(i),pos.getY(i),pos.getZ(i));n.push(nor.getX(i),nor.getY(i),nor.getZ(i));
+    c.push(vc?vc.getX(i):tint.r,vc?vc.getY(i):tint.g,vc?vc.getZ(i):tint.b);
+   }
+   if(g!==geo)g.dispose();geo.dispose();
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeBoundingSphere();return g;
+ }
+ const piece=(geo,color)=>({geo,color});
+ const red=0xd82b37,white=0xfff4e7,gold=0xe9b94f;
+ const hanger=()=>piece(new T.CylinderGeometry(.012,.012,.16,5).translate(0,.37,0),0xd8ac57);
+ // Candy cane: a straight stem and a curved hook with helical red/cream candy stripes.
+ const curve=new T.CurvePath(),v=(x,y)=>new T.Vector3(x,y,0);
+ curve.add(new T.LineCurve3(v(-.13,-.35),v(-.13,.15)));
+ const hook=[];for(let i=0;i<=12;i++){const a=Math.PI-i*Math.PI/12;hook.push(v(.13*Math.cos(a),.15+.13*Math.sin(a)));}
+ curve.add(new T.CatmullRomCurve3(hook));
+ const candy=new T.TubeGeometry(curve,56,.055,8,false);
+ const uv=candy.getAttribute('uv'),colors=new Float32Array(uv.count*3),rcol=new T.Color(red),wcol=new T.Color(white);
+ for(let i=0;i<uv.count;i++){const f=(uv.getX(i)*6.5+uv.getY(i))%1,col=f<.48?rcol:wcol;colors.set([col.r,col.g,col.b],i*3);}
+ candy.setAttribute('color',new T.BufferAttribute(colors,3));
+ const candyGeo=combine([piece(candy,white),hanger()]);
+ // Bow: two softly rounded folded loops, center knot, and angled ribbon tails.
+ const bowParts=[hanger()];
+ for(const side of [-1,1]){
+  const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(side*.12,.20,side*.38,.24,side*.38,.10);shape.bezierCurveTo(side*.39,-.14,side*.16,-.14,0,0);shape.closePath();
+  const g=new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:true,bevelThickness:.025,bevelSize:.023,bevelSegments:1,steps:1,curveSegments:6});g.translate(0,.11,-.032);bowParts.push(piece(g,side===1?0xc61e34:0xe44750));
+  const tail=new T.Shape();tail.moveTo(-.07,0);tail.lineTo(.07,0);tail.lineTo(.09,-.35);tail.lineTo(0,-.28);tail.lineTo(-.09,-.35);tail.closePath();
+  const t=new T.ExtrudeGeometry(tail,{depth:.03,bevelEnabled:false,steps:1});t.rotateZ(side*.35);t.translate(side*.045,.10,-.03);bowParts.push(piece(t,0xc82b3d));
+ }
+ bowParts.push(piece(new T.SphereGeometry(1,10,7).scale(.085,.10,.075).translate(0,.11,.06),0xf05a55));
+ const bowGeo=combine(bowParts);
+ // Snowflake: six branches and two tips on each, thin dimensional silver-white crystal.
+ const snowParts=[hanger()];
+ function stick(x1,y1,x2,y2,width,color){
+  const len=Math.hypot(x2-x1,y2-y1),g=new T.BoxGeometry(width,len,.045);
+  g.rotateZ(Math.atan2(-(x2-x1),y2-y1));g.translate((x1+x2)/2,(y1+y2)/2,0);return piece(g,color);
+ }
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3,dx=Math.sin(a),dy=Math.cos(a);
+  snowParts.push(stick(0,0,dx*.30,dy*.30,.045,0xe6f4ff));
+  for(const side of [-1,1]){
+   const b=a+side*Math.PI/3;
+   snowParts.push(stick(dx*.17,dy*.17,dx*.17+Math.sin(b)*.12,dy*.17+Math.cos(b)*.12,.035,0xbad9ee));
+  }
+ }
+ snowParts.push(piece(new T.SphereGeometry(.064,8,6),0xf7fbff));
+ const snowGeo=combine(snowParts);
+ // Golden bell with a flared lip, clapper, and a small red ribbon at its cap.
+ const profile=[[.035,.25],[.09,.24],[.14,.17],[.16,.02],[.20,-.16],[.25,-.22],[.25,-.25],[.19,-.25],[.18,-.20]].map(([x,y])=>new T.Vector2(x,y));
+ const bellGeo=combine([piece(new T.LatheGeometry(profile,16),gold),piece(new T.TorusGeometry(.22,.023,6,16).rotateX(Math.PI/2).translate(0,-.22,0),0xffdb75),piece(new T.SphereGeometry(.065,10,7).translate(0,-.28,0),0xc18b31),piece(new T.SphereGeometry(1,8,6).scale(.11,.045,.05).translate(0,.25,.06),red),hanger()]);
+ const geos=[candyGeo,bowGeo,snowGeo,bellGeo],names=['Striped candy canes','Velvet Christmas bows','Silver snowflakes','Golden Christmas bells'];
+ const mats=[std(0xffffff,{vertexColors:true,roughness:.38}),std(0xffffff,{vertexColors:true,roughness:.64}),std(0xffffff,{vertexColors:true,roughness:.36,emissive:0x203a4b,emissiveIntensity:.12}),std(0xffffff,{vertexColors:true,metalness:.48,roughness:.3})];
+ for(let k=0;k<4;k++){
+  const ls=layout.filter(o=>o.kind===k),mesh=new T.InstancedMesh(geos[k],mats[k],ls.length);mesh.name=names[k];mesh.castShadow=false;mesh.receiveShadow=true;
+  ls.forEach((o,i)=>{dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.yaw,0);dummy.scale.setScalar(o.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);
+ }
+ return layout.length;
+}
+export function buildChristmas(T){
+ const root=new T.Group();root.name='Christmas Village · winter plaza';
+ const {trees,lamps,gifts,tree,spawn,limit}=winterLayout(),obstacles=[],benches=[],benchTargets=[];
+ let seed=12537;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.88,...extra});
+ const snowCap=std(0xf3f8ff),path=std(0x9da5b0),plaza=std(0xb1b4bf),border=std(0x858d9d),wood=std(0x795744),pine=std(0xffffff,{vertexColors:true,side:T.DoubleSide}),pineSnow=std(0xe7f3ff,{vertexColors:true,side:T.DoubleSide}),iron=std(0x313b50,{metalness:.35,roughness:.53}),gold=std(0xd5a450,{metalness:.48,roughness:.35}),glass=new T.MeshBasicMaterial({color:0xe99a45,toneMapped:false});
+ function add(geo,mat,x,y,z,shadow=true){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;root.add(m);return m;}
+ function flat(geo,mat,x,z,y=.012){const m=add(geo,mat,x,y,z,false);m.rotation.x=-Math.PI/2;return m;}
+ // Fine snow grain and large-scale color variation are independent of collision height.
+ const grain=new Uint8Array(128*128*4);
+ for(let i=0;i<128*128;i++){const v=225+Math.floor(rand()*24);grain.set([v,v,Math.min(255,v+4),255],i*4);}
+ const snowMap=new T.DataTexture(grain,128,128,T.RGBAFormat);snowMap.colorSpace=T.SRGBColorSpace;snowMap.wrapS=snowMap.wrapT=T.RepeatWrapping;snowMap.repeat.set(163,163);snowMap.magFilter=T.LinearFilter;snowMap.minFilter=T.LinearMipmapLinearFilter;snowMap.generateMipmaps=true;snowMap.needsUpdate=true;
+ const groundGeo=new T.PlaneGeometry(420,420,186,186),gp=groundGeo.getAttribute('position'),gc=[];
+ for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getY(i),v=.91+.045*Math.sin(x*.29+z*.21)+.035*Math.cos(z*.61-x*.16);gc.push(v,v+.015,Math.min(1,v+.045));}
+ groundGeo.setAttribute('color',new T.Float32BufferAttribute(gc,3));flat(groundGeo,std(0xf1f6ff,{map:snowMap,vertexColors:true}),0,0,0).name='Snow terrain';
+ flat(new T.PlaneGeometry(6.2,49),border,0,0,.006);
+ flat(new T.PlaneGeometry(5.6,49),path,0,0,.012);
+ flat(new T.PlaneGeometry(49,6.2),border,0,0,.0065);
+ flat(new T.PlaneGeometry(49,5.6),path,0,0,.013);
+ // Pedestrian spur from the east plaza road to the relocated northeast cottage's south-facing door.
+ // Test cottage access is supplied by the district roads.
+ flat(new T.CircleGeometry(9.05,112),border,0,0,.019);
+ flat(new T.CircleGeometry(8.72,112),plaza,0,0,.024);
+ flat(new T.RingGeometry(8.40,8.56,112),std(0xc8c1b7),0,0,.030);
+ flat(new T.RingGeometry(5.38,5.54,112),std(0xa3998e),0,0,.030);
+ const dummy=new T.Object3D(),box=new T.BoxGeometry(1,1,1),sphere=new T.SphereGeometry(1,16,10);
+ function put(batch,i,x,y,z,sx,sy,sz,ry=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);}
+ function batch(geo,mat,count,shadow=false){const b=new T.InstancedMesh(geo,mat,count);b.castShadow=shadow;b.receiveShadow=true;root.add(b);return b;}
+ const stoneColors=[0xb5b6bd,0xc3c0bf,0xa9afb9,0xd0cbc5,0xb6b2b5].map(c=>new T.Color(c));
+ const tiles=[];let originalTileCount=0;
+ for(let p=-24;p<=24;p+=.78){
+  for(let i=0;i<6;i++)if(Math.hypot((i-2.5)*.77,p)>9.2)originalTileCount+=2;
+  for(let i=0;i<7;i++){const q=(i-3)*.77;if(Math.hypot(q,p)>9.2)tiles.push([q,p,.732,.732,0],[p,q,.732,.732,0]);}
+ }
+ const pavement=batch(box,std(0xffffff),tiles.length);
+ const beforeTileSeed=seed;
+ tiles.forEach(([x,z,w,d],i)=>{put(pavement,i,x,.025,z,w,.027,d);pavement.setColorAt(i,stoneColors[Math.floor(rand()*stoneColors.length)]);});
+ seed=beforeTileSeed;for(let i=0;i<originalTileCount;i++)rand();
+ // Concentric cut-stone plaza pavers in a single indexed mesh, with genuine grout gaps.
+ const pp=[],pc=[],pi=[];
+ for(let r0=.68;r0<8.30;r0+=.70){const r1=Math.min(r0+.65,8.34),n=Math.max(8,Math.round(TAU*(r0+r1)*.5/.82));
+  for(let i=0;i<n;i++){const a=TAU*(i+(Math.round(r0/.7)%2)*.5)/n+.013,b=a+TAU/n-.026,k=pp.length/3,c=stoneColors[Math.floor(rand()*stoneColors.length)];for(const [r,t] of [[r0,a],[r1,a],[r1,b],[r0,b]]){pp.push(Math.cos(t)*r,.033+rand()*.002,Math.sin(t)*r);pc.push(c.r,c.g,c.b);}pi.push(k,k+2,k+1,k,k+3,k+2);}
+ }
+ const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pp,3));pg.setAttribute('color',new T.Float32BufferAttribute(pc,3));pg.setIndex(pi);pg.computeVertexNormals();add(pg,std(0xffffff,{vertexColors:true}),0,0,0,false);
+ // Wind-shaped banks along paths, outside the walkable path and clear building plots.
+ const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=119+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
+ for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(4.05+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
+ const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
+ clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
+ // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
+ const heroTiers=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
+ const layers=[],trunk=batch(new T.CylinderGeometry(.16,.28,1,12),wood,trees.length+1,true);
+ trees.forEach(({x,z,h},i)=>{put(trunk,i,x,.72,z,1,1.44,1);const spheres=[];
+  for(let j=0;j<4;j++){const y=h*(.15+j*.19),r=h*(.257-j*.047),height=h*.43,a=i*.71+j*.42;layers.push({x,y,z,r,h:height,a,hero:false});spheres.push({x,y:y+height*.43,z,r:Math.hypot(r*1.10,height*.42)});}
+  obstacles.push({x,z,r:h*.29,h,cameraSpheres:[{x,y:.65,z,r:.47},...spheres]});
+ });
+ put(trunk,trees.length,0,1.0,0,2.3,2,2.3);const heroSpheres=[];
+ heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:l.y+l.h*.43,z:0,r:Math.hypot(l.r*1.11,l.h*.42)});});
+ obstacles.push({x:0,z:0,r:tree.r,h:tree.height,cameraSpheres:heroSpheres});
+ const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
+ for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});}
+ // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.
+ const clumps=[];
+ heroTiers.forEach((l,j)=>{const n=12-j;for(let i=0;i<n;i++){const a=i*TAU/n+j*.39+.18,y=.34+.12*rand(),r=branchRadius(a-j*.39,y)*l.r;clumps.push([Math.cos(a)*r,l.y+y*l.h+.08,Math.sin(a)*r,.33*l.r/3.58+.08,.095+.055*rand(),.24*l.r/3.58+.07,a]);}});
+ const snowPuffs=batch(sphere,snowCap,clumps.length,true);clumps.forEach((q,i)=>put(snowPuffs,i,...q));
+ // Silver tinsel follows actual ruffled branches with uneven draped turns.
+ const ornaments=[],garland=[];
+ function garlandRadius(y,a){
+  let radius=0;
+  heroTiers.forEach((l,j)=>{
+   // Invert Three.js Y rotation: world azimuth + tier rotation = local azimuth.
+   const local=a+j*.39,w=(y-l.y)/l.h,fold=.027*Math.sin(local*9);
+   for(const snow of [false,true]){
+    const v=(w-fold-(snow?.022:0))/(1-fold);
+    const edge=snow?.34+.075*Math.sin(local*9+.4)+.028*Math.sin(local*17):0;
+    if(v>=edge&&v<=1)radius=Math.max(radius,l.r*(branchRadius(local,v)+(snow?.018:0)));
+   }
+  });
+  // Include the visible snow puff ellipsoids, not just the underlying bough.
+  const ca=Math.cos(a),sa=Math.sin(a);
+  for(const [x,cy,z,sx,sy,sz,angle] of clumps){
+   const dy=(y-cy)/sy;if(Math.abs(dy)>=1)continue;
+   const c=Math.cos(angle),d=Math.sin(angle);
+   const u=(c*ca-d*sa)/sx,v=(d*ca+c*sa)/sz;
+   const ox=(c*x-d*z)/sx,oz=(d*x+c*z)/sz;
+   const A=u*u+v*v,B=u*ox+v*oz,C=ox*ox+oz*oz+dy*dy-1;
+   const disc=B*B-A*C;if(disc>=0)radius=Math.max(radius,(B+Math.sqrt(disc))/A);
+  }
+  return radius;
+ }
+ // The visible fibre radius is about .20-.27 world units. Keep the core
+ // outside the full nearby foliage/snow envelope, with only inner tips touching.
+ function tinselClearance(y,a){
+  let surface=0;
+  for(const da of [-.035,0,.035])for(const dy of [-.10,0,.10]){
+   surface=Math.max(surface,garlandRadius(y+dy,a+da));
+  }
+  const height=Math.max(0,Math.min(1,(y-1.85)/9.05));
+  return surface+.235-.050*height;
+ }
+ const ropeSamples=880,ropeTurns=5.15,ropeSurface=[];
+ for(let i=0;i<=ropeSamples;i++){
+  const t=i/ropeSamples,a=TAU*ropeTurns*t+.4+.16*Math.sin(t*TAU*2);
+  const y=1.85+9.05*t+.27*Math.sin(a+.7)+.13*Math.sin(a*2.13+1.7)+.13*Math.sin(t*TAU*2.2);
+  ropeSurface.push({a,y,r:tinselClearance(y,a)});
+ }
+ for(let i=0;i<ropeSurface.length;i++){
+  const p=ropeSurface[i];let r=p.r;
+  // Ease across tier lips; this only lifts the rope, never cuts through the surface.
+  for(let j=-8;j<=8;j++){
+   const q=ropeSurface[i+j];if(q)r=Math.max(r,q.r-.045*Math.abs(j));
+  }
+  garland.push(new T.Vector3(Math.cos(p.a)*r,p.y,Math.sin(p.a)*r));
+ }
+ const drapedPath=new T.CatmullRomCurve3(garland,false,'centripetal');
+ // Spline interpolation can dip back into a ruffle between control points.
+ // Project all queried points back outside the envelope before generating the
+ // body, fibres, continuous glow and lights. No per-frame collision work.
+ class SurfaceTinselCurve extends T.Curve{
+  getPoint(t,target=new T.Vector3()){
+   drapedPath.getPoint(t,target);
+   const a=Math.atan2(target.z,target.x),r=Math.hypot(target.x,target.z);
+   const safe=Math.max(r,tinselClearance(target.y,a));
+   target.x=Math.cos(a)*safe;target.z=Math.sin(a)*safe;
+   return target;
+  }
+ }
+ const ropePath=new SurfaceTinselCurve();
+ ropePath.arcLengthDivisions=1200;
+ heroTiers.forEach((l,j)=>{
+  const count=12-j;for(let i=0;i<count;i++){const local=(i+.43)*TAU/count,a=local+j*.39,y=.105+.10*rand(),r=branchRadius(local,y)*l.r+.13,size=.14+.075*rand();ornaments.push({x:Math.cos(a)*r,y:l.y+y*l.h-.04,z:Math.sin(a)*r,size,c:(i+j)%4});}
+ });
+ const ornamentColors=[0xb93042,0xe7b54f,0x669bd0,0x9c517f].map(c=>new T.Color(c));
+ const baubles=batch(new T.SphereGeometry(1,16,12),std(0xffffff,{metalness:.45,roughness:.27}),ornaments.length,true);
+ const baubleCaps=batch(new T.CylinderGeometry(.055,.055,.09,10),gold,ornaments.length);
+ ornaments.forEach((o,i)=>{put(baubles,i,o.x,o.y,o.z,o.size,o.size,o.size);baubles.setColorAt(i,ornamentColors[o.c]);put(baubleCaps,i,o.x,o.y+o.size+.025,o.z,1,1,1);});
+ const festiveOrnamentCount=addFestiveOrnaments(T,root,heroTiers,std,branchRadius);
+ // A single textured volume and one batch of silver tinsel fibres.
+ const ropeMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.22,roughness:.68,emissive:0x8495aa,emissiveIntensity:.035});
+ const segments=440,sides=10,frames=ropePath.computeFrenetFrames(segments,false);
+ const rp=[],rc=[],ri=[],fp=[],fc=[];
+ const silverDark=new T.Color(0x566473),silverBright=new T.Color(0xc8d1db),silverTint=new T.Color();
+ const fibreHash=k=>{const v=Math.sin(k*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+ const fibreCount=64;
+ for(let i=0;i<=segments;i++){
+  const t=i/segments,p=ropePath.getPointAt(t),n=frames.normals[i],b=frames.binormals[i];
+  const width=(.070-.016*t)*(1+.10*Math.sin(i*.83)+.05*Math.sin(i*2.71));
+  for(let j=0;j<sides;j++){
+   const a=j*TAU/sides,ca=Math.cos(a),sa=Math.sin(a),r=width*(1+.12*Math.sin(i*1.71+j*2.39));
+   const x=p.x+r*(n.x*ca+b.x*sa),y=p.y+r*(n.y*ca+b.y*sa),z=p.z+r*(n.z*ca+b.z*sa);
+   rp.push(x,y,z);silverTint.copy(silverDark).lerp(silverBright,.52+.44*Math.sin(i*2.19+j*2.71));rc.push(silverTint.r,silverTint.g,silverTint.b);
+   if(i<segments){const k=i*sides+j,l=i*sides+(j+1)%sides;ri.push(k,l,k+sides,l,l+sides,k+sides);}
+  }
+  // 64 independently angled thin metallic strands per ring instead of 10 short spikes.
+  const tangent=frames.tangents[i],outer=.255-.055*t;
+  for(let j=0;j<fibreCount;j++){
+   const k=i*fibreCount+j+1,a=TAU*fibreHash(k*3),len=outer*(.52+.54*fibreHash(k*3+1));
+   const ca=Math.cos(a),sa=Math.sin(a),drift=(fibreHash(k*3+2)-.5)*.19;
+   const shift=(fibreHash(k*3+3)-.5)*.13,base=width*.72;
+   const x=p.x+tangent.x*shift,y=p.y+tangent.y*shift,z=p.z+tangent.z*shift;
+   const sx=x+base*(n.x*ca+b.x*sa),sy=y+base*(n.y*ca+b.y*sa),sz=z+base*(n.z*ca+b.z*sa);
+   const ex=x+len*(n.x*ca+b.x*sa)+tangent.x*drift,ey=y+len*(n.y*ca+b.y*sa)+tangent.y*drift,ez=z+len*(n.z*ca+b.z*sa)+tangent.z*drift;
+   fp.push(sx,sy,sz,ex,ey,ez);
+   silverTint.copy(silverDark).lerp(silverBright,.10+.50*fibreHash(k*5+4));fc.push(silverTint.r,silverTint.g,silverTint.b);
+   silverTint.copy(silverDark).lerp(silverBright,.30+.70*fibreHash(k*5+5));fc.push(silverTint.r,silverTint.g,silverTint.b);
+  }
+ }
+ const ropeGeo=new T.BufferGeometry();ropeGeo.setAttribute('position',new T.Float32BufferAttribute(rp,3));ropeGeo.setAttribute('color',new T.Float32BufferAttribute(rc,3));ropeGeo.setIndex(ri);ropeGeo.computeVertexNormals();ropeGeo.computeBoundingSphere();
+ const silverRope=new T.Mesh(ropeGeo,ropeMaterial);silverRope.name='Branch-hugging silver tinsel';root.add(silverRope);
+ const fibreGeo=new T.BufferGeometry();fibreGeo.setAttribute('position',new T.Float32BufferAttribute(fp,3));fibreGeo.setAttribute('color',new T.Float32BufferAttribute(fc,3));fibreGeo.computeBoundingSphere();
+ const fibreMaterial=new T.LineBasicMaterial({vertexColors:true,toneMapped:false,color:0xffffff});
+ const fibres=new T.LineSegments(fibreGeo,fibreMaterial);fibres.name='Fine silver tinsel fibres';root.add(fibres);
+ // Volumetric-looking five-point gold star, visible from both approaches.
+ const shape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:.91,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();
+ const starGeo=new T.ExtrudeGeometry(shape,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.065,bevelThickness:.06});starGeo.translate(0,0,-.085);
+ const starMat=std(0xffd375,{metalness:.36,roughness:.32,emissive:0xffaa32,emissiveIntensity:.8});
+ add(starGeo,starMat,0,12.48,0);const starSide=add(starGeo,starMat,0,12.48,0);starSide.rotation.y=Math.PI/2;
+ add(new T.CylinderGeometry(.065,.085,.88,12),gold,0,11.88,0);
+ // Wrapped gifts with two crossing ribbons, lids, and little folded bows.
+ const giftColors=[0xb9344b,0x447e68,0x536fae,0xd7b160,0x97658d],ribbonColors=[0xffd786,0xf8e9cc,0xf7d0d4,0xa54348,0xe1e8fa];
+ const parcels=batch(box,std(0xffffff),gifts.length,true),lids=batch(box,std(0xffffff),gifts.length,true),ribbons=batch(box,std(0xffffff,{metalness:.12,roughness:.45}),gifts.length*4),bows=batch(sphere,std(0xffffff,{roughness:.42}),gifts.length*2);
+ gifts.forEach((o,i)=>{const c=new T.Color(giftColors[o.color]),r=new T.Color(ribbonColors[o.color]);put(parcels,i,o.x,o.h*.5,o.z,o.w,o.h,o.d,o.yaw);parcels.setColorAt(i,c);put(lids,i,o.x,o.h-.055,o.z,o.w+.055,.11,o.d+.055,o.yaw);lids.setColorAt(i,c);
+  const specs=[[o.w+.064,.022,.13,o.h+.012],[.13,.024,o.d+.064,o.h+.014],[.13,o.h+.028,o.d+.064,o.h*.5],[o.w+.064,o.h+.028,.13,o.h*.5]];
+  specs.forEach(([w,h,d,y],j)=>{put(ribbons,i*4+j,o.x,y,o.z,w,h,d,o.yaw);ribbons.setColorAt(i*4+j,r);});
+  for(let j=0;j<2;j++){const side=j?1:-1;put(bows,i*2+j,o.x+Math.cos(o.yaw)*side*.14,o.h+.09,o.z-Math.sin(o.yaw)*side*.14,.18,.085,.075,o.yaw);bows.setColorAt(i*2+j,r);}
+  const radius=Math.hypot(o.w,o.d)*.5+.04;obstacles.push({x:o.x,z:o.z,r:radius,h:o.h,cameraSpheres:[{x:o.x,y:o.h*.5,z:o.z,r:Math.hypot(radius,o.h*.5)}]});
+ });
+ const lightPoints=[];
+ // Tall festival lanterns: triple the original total height (3.05 -> 9.15).
+ const mobile=typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches;
+ const lampTop=9.15,lampY=8.56,headLift=6.10;
+ const postGeo=new T.CylinderGeometry(.086,.14,8.55,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
+ const collarGeo=new T.CylinderGeometry(.155,.155,.09,12);
+ const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
+ const lampParts=new Map();let lampGlassMesh=null;
+ function lampPart(geo,mat,x,y,z,sx=1,sy=1,sz=1,ry=0,shadow=true){const key=geo.uuid+':'+mat.uuid+':'+shadow;if(!lampParts.has(key))lampParts.set(key,{geo,mat,shadow,parts:[]});lampParts.get(key).parts.push([x,y,z,sx,sy,sz,ry]);}
+ function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
+ lamps.forEach(({x,z,festival},i)=>{
+  lampPart(baseGeo,iron,x,.11,z);lampPart(postGeo,iron,x,4.275,z);lampPart(lanternGeo,glass,x,lampY,z,1,1,1,0,false);
+  for(const y of [.28,1.05,4.25,7.95,8.30])lampPart(collarGeo,gold,x,y,z,1,1,1,0,false);
+  for(const dx of [-.17,.17])for(const dz of [-.17,.17])lampPart(box,iron,x+dx,lampY,z+dz,.035,.48,.035);
+  lampPart(box,iron,x,2.21+headLift,z,.38,.075,.38);lampPart(roofGeo,iron,x,2.79+headLift,z,1,1,1,Math.PI/4);lampPart(capGeo,gold,x,2.96+headLift,z);
+  const cameraSpheres=[];for(let y=.45;y<8.35;y+=.55)cameraSpheres.push({x,y,z,r:.31});cameraSpheres.push({x,y:lampY,z,r:.38},{x,y:9,z,r:.35});
+  obstacles.push({x,z,r:.34,h:lampTop,cameraSpheres});
+  lightPoints.push({x,y:lampY,z,color:new T.Color(0xff8d32).multiplyScalar(.62)});
+  if(!festival)return;
+  const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
+  const n=Math.ceil(Math.hypot(x,z)/.55);
+  for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
+ });
+ for(const {geo,mat,shadow,parts} of lampParts.values()){const mesh=batch(geo,mat,parts.length,shadow);parts.forEach((p,i)=>put(mesh,i,...p));if(mat===glass){lampGlassMesh=mesh;const white=new T.Color(0xffffff);for(let i=0;i<parts.length;i++)mesh.setColorAt(i,white);mesh.instanceColor.setUsage(T.DynamicDrawUsage);}mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
+ const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
+ const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
+ const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
+ festivalMesh.instanceMatrix.setUsage(T.StaticDrawUsage);
+ festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.065,.095,.065);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
+ festivalMesh.instanceColor.setUsage(T.DynamicDrawUsage);
+ const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
+ // Every lantern has a ground pool; only a small fixed set of real lights follows the player.
+ // Keep a fixed light count to prevent shader recompilation during walking.
+ const lampController=createLampController(T,root,lamps,mobile?3:4,lampY-.25,mobile);
+ lampController.update(0,spawn);
+ const centralLight=new T.PointLight(0xffc27c,38,11,2);centralLight.position.set(0,2.1,0);root.add(centralLight);
+ // Soft glow texture for additive point sprites: no post-processing pass.
+ const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
+ const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
+ // Soft ground illumination for every lantern, including ones outside the real-light budget.
+ const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ // One stationary, instanced pool per lantern; no lamp selection or timed fade.
+ const floatingOrbs=buildFloatingOrbs(T,root,glowTex,RINK,mobile);
+ const poolGeo=new T.PlaneGeometry(26,26);poolGeo.rotateX(-Math.PI/2);
+ const pools=batch(poolGeo,poolMat,lamps.length,false);pools.name='Distance graded lantern pools';pools.renderOrder=1;pools.receiveShadow=false;
+ const lampLevels=new Float32Array(lamps.length),lampTint=new T.Color(),lampHaloColor=new T.Color(0xff8d32).multiplyScalar(.62);
+ lamps.forEach(({x,z},i)=>{put(pools,i,x,.060,z,1,1,1);pools.setColorAt(i,lampTint.setRGB(1,1,1));});
+ pools.instanceMatrix.needsUpdate=true;pools.instanceColor.setUsage(T.DynamicDrawUsage);pools.computeBoundingSphere();
+ let lastLampX=Infinity,lastLampZ=Infinity;
+ function updateStationaryLampGlow(p){
+  if(Math.abs(p.x-lastLampX)<.035&&Math.abs(p.z-lastLampZ)<.035)return;
+  lastLampX=p.x;lastLampZ=p.z;
+  for(let i=0;i<lamps.length;i++){
+   const {x,z}=lamps[i],level=lampDistanceBrightness(Math.hypot(x-p.x,z-p.z));
+   lampLevels[i]=level;pools.setColorAt(i,lampTint.setRGB(level,level,level));
+   const glassLevel=.28+.72*level;if(lampGlassMesh)lampGlassMesh.setColorAt(i,lampTint.setRGB(glassLevel,glassLevel,glassLevel));
+  }
+  pools.instanceColor.needsUpdate=true;if(lampGlassMesh)lampGlassMesh.instanceColor.needsUpdate=true;
+ }
+ const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
+ const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
+ const glowColor=glowGeo.getAttribute('color');glowColor.setUsage(T.DynamicDrawUsage);
+ // Two soft additive layers: a bright tight halo and a much broader faint aura.
+ const tightGlow=new T.Points(glowGeo,new T.PointsMaterial({map:glowTex,size:.68,vertexColors:true,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+ root.add(tightGlow);
+ // A continuous camera-facing light ribbon with a smooth transverse falloff.
+ // No point sprites along the garland: the whole curve emits evenly.
+ const ribbonSteps=440,ribbonPos=[],ribbonDir=[],ribbonUV=[],ribbonIndices=[];
+ const ribbonCenters=[];
+ for(let i=0;i<=ribbonSteps;i++){
+  const t=i/ribbonSteps,p=ropePath.getPointAt(t),r=Math.hypot(p.x,p.z)||1;
+  const offset=.16-.035*t;
+  ribbonCenters.push(new T.Vector3(p.x+p.x/r*offset,p.y+.025,p.z+p.z/r*offset));
+ }
+ for(let i=0;i<=ribbonSteps;i++){
+  const p=ribbonCenters[i],d=ribbonCenters[Math.min(i+1,ribbonSteps)].clone().sub(ribbonCenters[Math.max(i-1,0)]).normalize();
+  for(const side of [-1,1]){ribbonPos.push(p.x,p.y,p.z);ribbonDir.push(d.x,d.y,d.z);ribbonUV.push(side,i/ribbonSteps);}
+  if(i<ribbonSteps){const k=i*2;ribbonIndices.push(k,k+1,k+2,k+1,k+3,k+2);}
+ }
+ const ribbonGeo=new T.BufferGeometry();
+ ribbonGeo.setAttribute('position',new T.Float32BufferAttribute(ribbonPos,3));
+ ribbonGeo.setAttribute('curveTangent',new T.Float32BufferAttribute(ribbonDir,3));
+ ribbonGeo.setAttribute('ribbonUV',new T.Float32BufferAttribute(ribbonUV,2));
+ ribbonGeo.setIndex(ribbonIndices);ribbonGeo.computeBoundingSphere();ribbonGeo.boundingSphere.radius+=.65;
+ const ribbonMaterial=new T.ShaderMaterial({
+  uniforms:{strength:{value:.55},tint:{value:new T.Color(0xc2e4ff)}},
+  vertexShader:`
+   attribute vec3 curveTangent;
+   attribute vec2 ribbonUV;
+   varying vec2 vRibbon;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.);
+    vec3 t=normalize(mat3(modelViewMatrix)*curveTangent);
+    vec3 viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);
+    if(dot(across,across)<.00001)across=vec3(1.,0.,0.);
+    across=normalize(across);
+    p.xyz+=across*ribbonUV.x*mix(.55,.43,ribbonUV.y);
+    p.xyz+=viewDir*.025;
+    vRibbon=ribbonUV;
+    gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;
+   uniform vec3 tint;
+   varying vec2 vRibbon;
+   void main(){
+    float x=abs(vRibbon.x);
+    float halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.,x));
+    float core=exp(-55.0*x*x);
+    float ends=smoothstep(0.,.009,vRibbon.y)*smoothstep(0.,.009,1.-vRibbon.y);
+    float alpha=(.58*halo+.27*core)*strength*ends;
+    gl_FragColor=vec4(mix(tint,vec3(1.),core*.38),alpha);
+    #include <colorspace_fragment>
+   }`,
+  transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+ });
+ const silverLineGlow=new T.Mesh(ribbonGeo,ribbonMaterial);silverLineGlow.name='Continuous silver tinsel line glow';root.add(silverLineGlow);
+ // A few representative local lights illuminate physical surfaces; never one light per bulb.
+ const treeLights=[];
+ const specs=[{t:.12,color:0xd6eaff,power:37,range:7.2},{t:.47,color:0xbadfff,power:31,range:6.4},{t:.82,color:0xe4f4ff,power:22,range:5.3}];
+ for(const spec of specs){const p=ropePath.getPointAt(spec.t),r=Math.hypot(p.x,p.z)||1;spec.x=p.x+p.x/r*.40;spec.y=p.y;spec.z=p.z+p.z/r*.40;}
+ for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
+ const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
+ function updateTreeLights(time,playerPos){
+  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel);
+  if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
+  lastTreeLightTick=time;
+  for(let i=0;i<lamps.length;i++){const level=lampLevels[i],j=i;glowColor.setXYZ(j,lampHaloColor.r*level,lampHaloColor.g*level,lampHaloColor.b*level);}
+  for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
+  festivalMesh.instanceColor.needsUpdate=glowColor.needsUpdate=true;
+  for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=festivalLevel*power;}
+  starMat.emissiveIntensity=festivalLevel*(.85+.18*Math.sin(time*1.6));starGlow.material.opacity=festivalLevel*(.68+.10*Math.sin(time*1.6));
+ }
+ const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48,0);starGlow.scale.set(3.7,3.7,1);root.add(starGlow);updateTreeLights(0);
+ // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
+ const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
+ for(let i=0;i<18;i++){const a=i*TAU/18,r=129+rand()*10,h=8+rand()*11,w=7+rand()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
+ const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
+ const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
+ const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
+ // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
+ const moonPixels=moonSurfacePixels(),moonMap=new T.DataTexture(moonPixels.data,moonPixels.w,moonPixels.h,T.RGBAFormat);
+ moonMap.colorSpace=T.SRGBColorSpace;moonMap.wrapS=T.RepeatWrapping;moonMap.magFilter=T.LinearFilter;moonMap.minFilter=T.LinearMipmapLinearFilter;moonMap.generateMipmaps=true;moonMap.needsUpdate=true;
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfffbf2,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ // NASA's Scientific Visualization Studio, CGI Moon Kit (2019), LROC WAC natural color mosaic.
+ // Source: https://svs.gsfc.nasa.gov/4720/ — bundled locally; no external network dependency.
+ // The original is centered at lunar longitude 0; orient that near side toward the village.
+ new T.TextureLoader().load(new URL('./moon-lroc.jpg',import.meta.url).href,source=>{
+  try{
+   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw new Error('moon canvas unavailable');
+   ctx.drawImage(source.image,0,0,512,256);
+   const pixels=ctx.getImageData(0,0,512,256),data=pixels.data;
+   // Lift the albedo for a luminous full moon, retaining actual maria and crater detail.
+   for(let i=0;i<data.length;i+=4){
+    const l=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+    const q=Math.round(112+.59*l);data[i]=q;data[i+1]=q;data[i+2]=Math.max(0,q-2);
+   }
+   ctx.putImageData(pixels,0,0);const tex=new T.CanvasTexture(canvas);
+   tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;
+   const front=moon.position.clone().negate().normalize(),up=new T.Vector3(0,1,0);
+   up.addScaledVector(front,-up.dot(front)).normalize();
+   const east=new T.Vector3().crossVectors(front,up).normalize();
+   moon.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(front,up,east));
+   moon.material.map=tex;moon.material.needsUpdate=true;moonMap.dispose();
+  }catch(err){console.warn('Moon image processing failed; keeping pale fallback',err);}
+  finally{source.dispose();}
+ },undefined,()=>{ /* Keep the existing soft fallback if the local asset cannot load. */ });
+ function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
+ function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.015+.055*a;fibreMaterial.color.setScalar(.70+.30*a);centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;ribbonMaterial.uniforms.strength.value=.68*a;}
+ // Three double-sided wooden benches along the north edge of the skating rink.
+ // Each physical bench has two approach records sharing one pick/collision ID.
+ const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});
+ const pickMat=new T.MeshBasicMaterial({visible:false});
+ for(let i=0;i<3;i++){
+  const id='rink-bench-'+i,x=-7+i*7,z=RINK.minZ-3,seatY=.87;
+  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);root.add(group);
+  function part(w,h,d,px,py,pz,mat,shadow=true){const m=new T.Mesh(box,mat);m.scale.set(w,h,d);m.position.set(px,py,pz);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
+  for(const dz of [-.30,-.10,.10,.30])part(3.20,.14,.185,0,seatY-.07,dz,benchWood);
+  for(const dx of [-1.16,1.16]){
+   part(.16,.69,.16,dx,.345,-.29,benchMetal);part(.16,.69,.16,dx,.345,.29,benchMetal);
+   part(.21,.12,.84,dx,.68,0,benchEdge);part(.18,.11,.66,dx,.18,0,benchMetal);
+  }
+  part(2.50,.13,.14,0,.59,0,benchEdge);
+  const pick=part(3.35,1.03,1.04,0,.515,0,pickMat,false);pick.userData.benchId=id;benchTargets.push(pick);
+  for(const offset of [-1.14,0,1.14])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
+  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
+ }
+ root.add(buildIceRink(T));
+ return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
+}
+
+// Expanded districts around the unchanged original park / winter plaza.
+export function expansionLayout(winter){
+ const oldLimit=winter?24:19,limit=oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
+ let seed=winter?98731:48517;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ // Four open building plots, kept clear of decorative collision objects.
+ for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half: winter?11:9});
+ // Relocate the existing northeast cottage to the plaza-side shop plot. Keep the ID for room entry/exit.
+ {const shop=plots.find(p=>p.id==='east-north');Object.assign(shop,{x:48,z:-48,half:8});}
+ const coreX=winter?24.5:14,coreZ=winter?24.5:19.5,loopWidth=winter?4.2:3.6;
+ for(const sign of [-1,1]){
+  roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?5.6:4.5,d:limit-coreZ,axis:'z'});
+  roads.push({x:sign*(coreX+limit)/2,z:0,w:limit-coreX,d:winter?5.6:2.9,axis:'x'});
+  roads.push({x:sign*loop,z:0,w:loopWidth,d:loop*2+loopWidth,axis:'z'});
+  roads.push({x:0,z:sign*loop,w:loop*2-loopWidth,d:loopWidth,axis:'x'});
+ }
+ // Keep the southwest circuit connected around the rink instead of beneath the ice.
+ // The central south approach remains continuous and joins the east half of the loop.
+ // Meadow game cottage: link its south-facing entrance to the existing east promenade.
+ if(!winter)roads.push({x:14,z:-5.3,w:2.8,d:10.6,axis:'z'});
+ if(winter){
+  roads.length=0;
+  const H=(x,z,w)=>roads.push({x,z,w,d:4.2,axis:'x'}),V=(x,z,d)=>roads.push({x,z,w:4.2,d,axis:'z'});
+  H(-48.25,0,47.5);H(48.25,0,47.5);V(0,-33,17); // north deck approach
+  H(0,-24.5,108);H(0,23,54);H(0,69,54);
+  for(const x of [-25,25])V(x,22.25,93.5);
+  V(48,-33.5,18);V(-48,-29.5,10); // house and sled entry paths
+  V(48,18.5,37); // southeast existing cottage access
+  H(48,23,46);H(-48,23,46);
+ }
+ const originalRoads=roads.map(p=>({...p}));
+ function open(x,z,r=2){
+  if(Math.max(Math.abs(x),Math.abs(z))<oldLimit+3)return false;
+  if(plots.some(p=>Math.abs(x-p.x)<p.half+r&&Math.abs(z-p.z)<p.half+r))return false;
+  if(originalRoads.some(p=>Math.abs(x-p.x)<p.w/2+r+.7&&Math.abs(z-p.z)<p.d/2+r+.7))return false;
+  return Math.max(Math.abs(x),Math.abs(z))<limit-r;
+ }
+ // A deterministic loose grove distribution with open paths between districts.
+ for(let x=-limit+4;x<=limit-4;x+=7.2)for(let z=-limit+4;z<=limit-4;z+=7.2){
+  const xx=x+(rand()-.5)*2.1,zz=z+(rand()-.5)*2.1;
+  if(rand()<.56&&open(xx,zz,2.5))trees.push({x:xx,z:zz,h:winter?4.5+rand()*1.35:3.4+rand()*1.1});
+  else if(rand()<.55&&open(xx,zz,1.4)){const size=.22+rand()*.22;rocks.push({x:xx,z:zz,r:size,h:.16+rand()*.12});}
+  if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
+ }
+ // Filter after deterministic generation so all retained scenery stays in place.
+ const clearWinter=o=>!(o.z< -27&&((o.x< -27)||(Math.abs(o.x)<22)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
+}
+export function buildExpansion(T,winter){
+ const layout=expansionLayout(winter),root=new T.Group(),obstacles=[],chunks=[];
+ root.name=winter?'Winter outer districts':'Meadow outer districts';
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.9,...extra});
+ const road=mat(winter?0xaeb5bf:0xe5d6b5),border=mat(winter?0x858d9d:0xc3b492),wood=mat(0x795744),foliage=mat(0xffffff),snow=mat(0xf3f8ff),rockMat=mat(winter?0xa4b0bf:0xb6bba6);
+ function flat(w,d,m,x,z,y){const a=new T.Mesh(new T.PlaneGeometry(w,d),m);a.rotation.x=-Math.PI/2;a.position.set(x,y,z);a.receiveShadow=true;root.add(a);}
+ for(const p of layout.roads){flat(p.w+(winter&&p.axis==='z'?.6:.35),p.d+(winter&&p.axis==='x'?.6:.35),border,p.x,p.z,.005+(p.axis==='x'?.0008:0));flat(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));}
+ // Each section owns its batches, so Three.js can frustum-cull them individually.
+ const cells=new Map(),size=24;
+ function cell(o){const key=Math.floor(o.x/size)+':'+Math.floor(o.z/size);if(!cells.has(key))cells.set(key,{trees:[],rocks:[],banks:[]});return cells.get(key);}
+ for(const t of layout.trees)cell(t).trees.push(t);
+ for(const r of layout.rocks)cell(r).rocks.push(r);
+ for(const b of layout.banks)cell(b).banks.push(b);
+ const trunkGeo=new T.CylinderGeometry(.15,.28,1,9),crownGeo=new T.SphereGeometry(1,13,9),coneGeo=new T.ConeGeometry(1,1,12),stoneGeo=new T.SphereGeometry(1,9,6),dummy=new T.Object3D();
+ const greens=(winter?[0x325b53,0x417064,0x2b524d]:[0x709d5f,0x83b36b,0x94bc74,0x6a985c]).map(c=>new T.Color(c));
+ function batch(g,m,n,group,shadow=false){if(!n)return null;const b=new T.InstancedMesh(g,m,n);b.castShadow=shadow;b.receiveShadow=true;group.add(b);return b;}
+ function put(b,i,x,y,z,sx,sy,sz,ry=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);}
+ for(const [key,c] of cells){
+  const group=new T.Group();group.name='district '+key;root.add(group);
+  const n=c.trees.length,trunks=batch(trunkGeo,wood,n,group,true),crowns=batch(winter?coneGeo:crownGeo,foliage,n*3,group,true),caps=winter?batch(coneGeo,snow,n*3,group,true):null;
+  c.trees.forEach(({x,z,h},i)=>{put(trunks,i,x,h*.38,z,1,h*.76,1);const spheres=[];
+   if(winter){for(let j=0;j<3;j++){const y=h*(.37+j*.19),r=h*(.25-j*.047),hh=h*.49;put(crowns,i*3+j,x,y,z,r,hh,r,j*.3);crowns.setColorAt(i*3+j,greens[(i+j)%greens.length]);put(caps,i*3+j,x,y+hh*.14,z,r*.74,hh*.74,r*.74,j*.3);spheres.push({x,y,z,r:Math.hypot(r,hh*.5)});}}
+   else{for(let j=0;j<3;j++){const dx=j===0?0:j===1?-.78:.78,y=h*(j===0?.89:.72),r=j===0?1.37:1.03;put(crowns,i*3+j,x+dx,y,z,r,r*1.02,r*.92);crowns.setColorAt(i*3+j,greens[(i+j)%greens.length]);spheres.push({x:x+dx,y,z,r:r*1.05});}}
+   for(let y=.4;y<h*.76;y+=.65)spheres.push({x,y,z,r:.38});
+   obstacles.push({x,z,r:winter?h*.27:.66,h,cameraSpheres:spheres});
+  });
+  const stones=batch(stoneGeo,rockMat,c.rocks.length,group);c.rocks.forEach((o,i)=>put(stones,i,o.x,.055,o.z,o.r,o.h,o.r*.82,i*.6));
+  const drifts=batch(stoneGeo,snow,c.banks.length,group);c.banks.forEach((o,i)=>put(drifts,i,o.x,-.015,o.z,o.r,o.h,o.r*.8,i*.5));
+  for(const b of group.children){b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();}
+  const [ix,iz]=key.split(':').map(Number);chunks.push({group,x:(ix+.5)*size,z:(iz+.5)*size});
+ }
+ return {root,obstacles,layout,update(camera){const max=winter?132:100;for(const c of chunks)c.group.visible=Math.hypot(camera.position.x-c.x,camera.position.z-c.z)<max;}};
+}
+
+
+ // Layout preview only: flat-world movement retained. Slope is a solid visual structure, not a playable ride.
+ export function buildNorthPreview(T){
+  const root=new T.Group(),obstacles=[];root.name='Admin winter northern districts';
+  const snow=new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.82}),wood=new T.MeshStandardMaterial({color:0x946448,roughness:.85}),rail=new T.MeshStandardMaterial({color:0x75503a}),gold=new T.MeshStandardMaterial({color:0xffc06e,emissive:0xa85e16,emissiveIntensity:.4});
+  const box=new T.BoxGeometry(1,1,1);
+  function block(x,y,z,w,h,d,mat){const m=new T.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;}
+  function solid(x,z,r,h){obstacles.push({x,z,r,h,cameraSpheres:[{x,y:h*.5,z,r:Math.max(r,h*.4)}]});}
+  function label(x,z,title,sub){const c=document.createElement('canvas');c.width=512;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#684730';ctx.fillRect(0,0,512,160);ctx.strokeStyle='#e5bb78';ctx.lineWidth=10;ctx.strokeRect(8,8,496,144);ctx.textAlign='center';ctx.fillStyle='#fff3d5';ctx.font='bold 43px sans-serif';ctx.fillText(title,256,68);ctx.font='26px sans-serif';ctx.fillText(sub,256,120);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(5.8,1.8),new T.MeshBasicMaterial({map,side:T.DoubleSide}));m.position.set(x,2.4,z);root.add(m);for(const dx of [-2.3,2.3]){block(x+dx,.9,z,.18,1.8,.18,wood);solid(x+dx,z,.23,1.8);}}
+  // Northwest: sculpted slope, descent faces south. Solid hill prevents walking into raised snow.
+  const verts=[],idx=[],nx=18,nz=24;
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-48+(u-.5)*31,z=-66+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;root.add(hill);
+  for(let x=-61;x<=-35;x+=3.3)for(let z=-63;z<=-39;z+=3.3)solid(x,z,2.45,8.5);
+  for(const x of [-64,-32])for(let z=-65;z<=-35;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -35)block(x,.85,z+1.5,.13,.18,3,rail);}
+  label(-48,-32,'눈썰매장','코스 배치 테스트');
+  // North centre: walkable ground-level viewing deck; no unsupported vertical navigation.
+  block(0,.025,-54,26,.05,18,wood);
+  for(let i=0;i<13;i++)block(-12+i*2,.056,-54,.035,.012,17.8,rail);
+  for(const z of [-63,-45])for(let x=-13;x<=13;x+=2.6){if(z===-45&&Math.abs(x)<3)continue;block(x,.62,z,.24,1.24,.24,wood);solid(x,z,.35,1.24);}
+  for(const x of [-13,13]){block(x,.98,-54,.18,.18,18,rail);for(let z=-61;z<=-47;z+=2.8){block(x,.62,z,.24,1.24,.24,wood);solid(x,z,.35,1.24);}}
+  block(0,.98,-63,26,.18,.18,rail);
+  for(const x of [-8,8]){block(x,.52,-60,4,.18,1,wood);for(const dx of [-1.4,1.4])block(x+dx,.25,-60,.2,.5,.7,rail);for(const dx of [-1.3,0,1.3])solid(x+dx,-60,.55,.8);block(x,.55,-46,.35,1.1,.35,wood);block(x,1.28,-46,.5,.4,.5,gold);}
+  label(-8,-42,'오로라 전망대','밤하늘 감상 구역');
+  label(55,-43,'학습게임집','기존 ABC 게임');
+  // Two animated sky ribbons, one draw call each, visible only at night.
+  const uniforms={clock:{value:0},strength:{value:0}};
+  const aurora=new T.Group();aurora.name='Admin aurora ribbons';
+  for(let k=0;k<2;k++){const g=new T.PlaneGeometry(104,25,64,8);const m=new T.ShaderMaterial({uniforms:{...uniforms,phase:{value:k*1.7}},side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'uniform float clock;uniform float phase;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.y+=5.0*sin(p.x*.06+clock*.22+phase)+2.0*sin(p.x*.17+phase);p.z+=8.0*sin(p.x*.05+clock*.12+phase);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',fragmentShader:'uniform float clock;uniform float strength;uniform float phase;varying vec2 vUv;void main(){float edge=sin(3.14159*vUv.x);float v=vUv.y;float a=pow(max(0.0,sin(3.14159*v)),1.6)*pow(max(0.0,edge),.7);float bands=.65+.35*sin(vUv.x*85.0+clock*.5+phase);vec3 col=mix(vec3(.12,.95,.55),vec3(.52,.24,.85),smoothstep(.35,.9,v));gl_FragColor=vec4(col,a*bands*strength*.45);}'});const mesh=new T.Mesh(g,m);mesh.position.set(0,33+k*8,-112-k*12);aurora.add(mesh);}
+  root.add(aurora);aurora.visible=false;
+  return {root,obstacles,update(t,night){aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+ }

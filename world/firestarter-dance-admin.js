@@ -1,7 +1,9 @@
-// FIRESTARTER v5 · manually retargeted from the 16.033 s reference supplied 2026-12-06.
+// FIRESTARTER v6 · multi-axis refinement of the stored 16.033 s reference retarget.
+// Intermediate gestures are authored from the existing reference keys and user feedback;
+// they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'manual visual keyframes'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'existing manual visual keyframes + authored multi-axis refinement'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -60,7 +62,115 @@ const rows=[
  [15,[0,-90,-540,0],'floor','floor','floorUp','floorBent',0,0,0,1],
  [16,[0,-90,-540,0],'floor','floor','floorUp','floorBent',0,0,0,1]
 ];
+// Additional local-axis channels: upper arm twist, forearm roll, wrist lateral bend, wrist twist.
+// Values are mirrored for the two sides at output; shoulder yaw remains independently authored.
+const AX={
+ hip:[-12,18,-10,5],low:[0,0,0,0],back:[18,-12,6,0],out:[8,12,-5,5],
+ reach:[-15,24,12,-8],cross:[-38,50,28,-15],face:[-26,38,18,12],
+ up:[12,-18,-12,5],diag:[18,-24,-16,10],high:[10,-12,-8,0],
+ swing:[22,-28,-14,12],chest:[-24,34,16,-10],floor:[0,0,0,0]
+};
+const LX={
+ stand:[0,0,0,0],soft:[4,0,3,0],bend:[8,4,5,-3],deep:[12,5,7,-5],
+ step:[-7,-5,-3,4],cross:[-18,-8,-9,7],back:[8,5,4,-5],
+ knee:[-5,-6,4,-3],kick:[-6,-5,5,-4],land:[5,3,5,-4],
+ floorUp:[0,0,0,0],floorBent:[0,0,0,0],floorDown:[0,0,0,0]
+};
 function expand(r){return [...r[1],...A[r[2]],...A[r[3]],...L[r[4]],...L[r[5]],...r.slice(6)];}
+// Independent arm tracks retain reference anchors but add intermediate hinge accents and
+// long sweep waypoints. Each row: time, spread, pitch, elbow, wrist, yaw, upper twist,
+// forearm twist, wrist lateral bend, wrist twist. Times are on the original audio clock.
+const accents=[
+ [
+  [1.12,48,-24,24,-10,12,-14,12,-8,0],
+  [1.27,16,-48,117,32,32,-32,54,30,-20],
+  [1.39,11,-49,66,-24,27,-25,-24,-30,16],
+  [1.62,9,-61,118,35,35,-30,60,28,-18],
+  [1.78,26,-45,45,-25,18,-12,-32,-25,16],
+  [1.9,3,-60,105,22,29,-28,48,24,-10],
+  [2.15,34,-37,45,-18,17,-15,-20,-15,8],
+  [2.31,39,-18,58,10,5,-5,12,6,0],
+  [3.14,55,-68,14,-8,28,-8,18,6,-6],
+  [3.30,87,-48,13,-5,28,3,7,-6,4],
+  [3.67,149,-12,13,9,0,15,-15,-10,7],
+  [3.84,121,13,15,6,-14,18,-18,-8,5],
+  [4.15,70,24,24,9,-15,18,-15,-5,0],
+  [4.33,40,18,34,-7,-7,10,-6,0,0],
+  [4.75,27,-39,110,26,18,-22,42,24,-12],
+  [5.18,35,-55,72,-20,20,-18,-24,-20,12],
+  [5.36,40,-68,22,-8,22,-12,12,5,-4],
+  [5.64,22,-54,103,20,20,-20,32,18,-10],
+  [6.12,158,-12,15,0,4,10,-12,-6,0],
+  [6.40,82,4,24,-12,-5,10,10,0,0],
+  [6.88,40,24,38,8,-10,14,-12,-8,4],
+  [7.75,26,-44,114,30,21,-28,48,26,-15],
+  [8.17,32,-56,58,-28,17,-15,-36,-25,15],
+  [8.33,39,-36,92,24,16,-24,43,22,-12],
+  [8.76,37,19,20,-8,-8,12,-10,-8,0],
+  [9.15,67,29,18,-4,-18,15,-14,-6,3],
+  [9.32,112,10,15,3,-8,12,-8,-6,0],
+  [9.70,119,-43,14,-8,16,-6,10,4,-5],
+  [9.86,65,-58,29,9,20,-15,22,8,-5],
+  [10.37,85,-45,16,-4,17,-6,12,5,-5],
+  [10.88,95,-48,14,-3,12,-8,9,4,-3],
+  [11.38,85,-45,17,0,8,0,5,0,0],
+  [11.63,158,-15,12,0,0,12,-8,0,0],
+  [12.12,55,-54,24,-6,16,-8,14,6,-4],
+  [12.38,30,-35,106,25,20,-24,42,21,-10],
+  [12.88,30,-53,96,16,18,-20,31,15,-8],
+  [13.12,62,-32,27,-7,10,-7,12,0,0]
+ ],
+ [
+  [1.18,28,-20,61,10,7,-8,12,9,0],
+  [1.37,24,-28,89,-18,11,-12,-16,-18,10],
+  [1.68,43,-16,40,10,9,-6,14,5,0],
+  [1.85,32,-18,74,16,10,-10,20,10,-7],
+  [2.15,30,-15,30,-8,3,-5,5,-5,0],
+  [2.36,25,-12,16,0,0,0,0,0,0],
+  [3.18,16,-61,105,28,30,-26,42,22,-12],
+  [3.36,31,-59,82,-14,22,-24,-18,-15,8],
+  [3.73,31,-37,55,8,12,-10,10,5,0],
+  [4.22,28,14,15,-4,-5,8,-6,0,0],
+  [4.76,41,29,26,6,-8,13,-12,-5,0],
+  [5.16,36,-30,61,15,14,-12,25,12,-6],
+  [5.33,27,-54,109,27,23,-25,45,24,-12],
+  [5.63,32,-51,91,-14,20,-20,-15,-12,9],
+  [6.12,158,-12,15,0,4,10,-12,-6,0],
+  [6.40,82,4,24,-12,-5,10,10,0,0],
+  [6.88,56,-6,20,-5,3,3,6,0,0],
+  [7.73,42,33,24,8,-12,14,-14,-7,3],
+  [8.16,46,34,25,-8,-10,18,-18,-8,4],
+  [8.33,56,28,35,8,-7,18,-17,-6,3],
+  [8.67,75,14,22,0,-8,12,-8,-4,0],
+  [8.84,85,-2,18,-5,0,9,8,0,0],
+  [9.15,105,-5,16,0,4,8,-8,0,0],
+  [9.32,130,-12,13,4,2,10,-10,-5,0],
+  [9.70,119,-43,14,-8,16,-6,10,4,-5],
+  [9.86,65,-58,29,9,20,-15,22,8,-5],
+  [10.37,85,-45,16,-4,17,-6,12,5,-5],
+  [10.88,95,-48,14,-3,12,-8,9,4,-3],
+  [11.38,43,-59,76,14,19,-20,30,12,-8],
+  [11.63,158,-15,12,0,0,12,-8,0,0],
+  [12.12,55,-54,24,-6,16,-8,14,6,-4],
+  [12.38,70,-34,47,10,12,-6,12,6,-4],
+  [12.88,100,-33,31,-4,8,12,-10,-8,3],
+  [13.12,62,-32,27,-7,10,-7,12,0,0]
+ ]
+];
+const armTracks=[0,1].map(i=>rows.map(r=>[r[0],...A[r[2+i]],...AX[r[2+i]]]).concat(accents[i]).sort((a,b)=>a[0]-b[0]));
+const legTracks=[0,1].map(i=>rows.map(r=>[r[0],...L[r[4+i]],...LX[r[4+i]]]));
+// Shape-preserving cubic with zero slope on reversals; time-based, not frame-based.
+// Local extrema are retained so the fast elbow hits do not get averaged away.
+function trackAt(track,t){
+ let i=0;while(i<track.length-2&&t>track[i+1][0])i++;
+ const a=track[i],b=track[i+1],dt=b[0]-a[0],f=clamp((t-a[0])/dt,0,1),u=f*f,v=u*f;
+ return a.slice(1).map((x,k)=>{
+  const j=k+1,y=b[j],d=(y-x)/dt;
+  const m0=i?slope((x-track[i-1][j])/(a[0]-track[i-1][0]),d):0;
+  const m1=i+2<track.length?slope(d,(track[i+2][j]-y)/(track[i+2][0]-b[0])):0;
+  return (2*v-3*u+1)*x+(v-2*u+f)*dt*m0+(-2*v+3*u)*y+(v-u)*dt*m1;
+ });
+}
 const keys=rows.map(expand);
 function slope(a,b){return a*b<=0?0:2*a*b/(a+b);}
 function sample(i,f,j){const a=keys[i][j],b=keys[i+1][j],dt=rows[i+1][0]-rows[i][0],d=(b-a)/dt;
@@ -72,9 +182,9 @@ export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  let i=0;while(i<rows.length-2&&t>rows[i+1][0])i++;
  const f=clamp((t-rows[i][0])/(rows[i+1][0]-rows[i][0]),0,1);
- const k=keys[i].map((_,j)=>sample(i,f,j)),a=k.slice(4,9),b=k.slice(9,14),l=k.slice(14,18),r=k.slice(18,22);
+ const k=keys[i].map((_,j)=>sample(i,f,j)),a=trackAt(armTracks[0],t),b=trackAt(armTracks[1],t),l=trackAt(legTracks[0],t),r=trackAt(legTracks[1],t);
  const floor=clamp(k[25],0,1),air=clamp(k[24],0,.08),turn=t>=11.05&&t<=11.95||t>=12.65&&t<=13.25;
  const flex=v=>Math.max(0,-v[0])*.8+Math.max(0,v[1]-12);
  const left=clamp((flex(r)-flex(l)+20)/40,0,1),freedom=(turn||floor>.02||air>.008)?0:1;
- return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],hipSpread:[l[3],r[3]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
+ return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
 }

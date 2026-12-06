@@ -7,11 +7,39 @@ export function lakeBanks(z,L=lakeSpec()){function find(sign){let a=0,b=L.rx*1.0
 export function lakeBedHeight(x,z,L=lakeSpec()){const t=Math.max(0,Math.min(1,(1-lakeNorm(x,z,L))/.20));return -3.4*t*t*(3-2*t);}
 export function cliffNorm(x,z,L=lakeSpec()){const c=L.cliff;return Math.hypot((x-c.x)/c.rx,(z-c.z)/c.rz);}
 export function lakeClear(x,z,margin=0,L=lakeSpec()){return lakeNorm(x,z,L)<1+margin/Math.min(L.rx,L.rz)||cliffNorm(x,z,L)<1.12+margin/L.cliff.rx;}
+export function createLakeBoundary(L=lakeSpec()){
+ const B=L.bridgeZ,west=-88,east=-11,rail=1.98,railRadius=.22,railStart=west+1.8,railEnd=railStart+Math.floor((east-1.8-railStart)/.5)*.5;
+ // Continuous analytic shoreline; the only opening is the actual bridge deck.
+ function distance(x,z,r=.43){
+  const shore=(lakeNorm(x,z,L)-1)*Math.min(L.rx,L.rz)-r;
+  const lane=Math.min(1.87-r-Math.abs(z-B),x-west+.8,east+.8-x);
+  // Exact rounded-end rail segments replace the scalloped chain of collision circles.
+  const railX=x-Math.max(railStart,Math.min(railEnd,x));
+  const railGap=Math.hypot(railX,Math.abs(z-B)-rail)-railRadius-r;
+  return Math.min(Math.max(shore,lane),railGap);
+ }
+ function hit(a,b,r=.43){
+  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+  if(Math.min(a.x,b.x)>L.x+L.rx+3||Math.max(a.x,b.x)<L.x-L.rx-3||Math.min(a.z,b.z)>L.z+L.rz+3||Math.max(a.z,b.z)<L.z-L.rz-3)return null;
+  let t=0,d=distance(a.x,a.z,r);
+  if(d< -1e-7)return {t:0,x:a.x,z:a.z};
+  if(len<1e-9)return null;
+  // Conservative adaptive sweep; short steps close to the curved boundary, long steps on dry land.
+  for(let i=0;i<Math.ceil(len/.04)+2&&t<1;i++){
+   const next=Math.min(1,t+Math.max(.04,d*.35)/len),x=a.x+dx*next,z=a.z+dz*next,nd=distance(x,z,r);
+   if(nd< -1e-7){let lo=t,hi=next;for(let j=0;j<17;j++){const m=(lo+hi)/2;if(distance(a.x+dx*m,a.z+dz*m,r)>=0)lo=m;else hi=m;}return {t:lo,x:a.x+dx*lo,z:a.z+dz*lo};}
+   t=next;d=nd;
+  }
+  return null;
+ }
+ function normal(x,z,r=.43){const e=.002,dx=distance(x+e,z,r)-distance(x-e,z,r),dz=distance(x,z+e,r)-distance(x,z-e,r),n=Math.hypot(dx,dz);return n>1e-10?{x:dx/n,z:dz/n}:null;}
+ return {distance,hit,normal,clear:(a,b,r)=>!hit(a,b,r)};
+}
 export function lakeObstacles(L=lakeSpec(),{customBridge=false}={}){
- const out=[],add=(x,z,r,h,cameraSpheres=[])=>out.push({x,z,r,h,cameraSpheres}),B=L.bridgeZ,bank=lakeBanks(B,L),c=L.cliff;
+ const out=[],add=(x,z,r,h,cameraSpheres=[],waterBoundary=false)=>out.push({x,z,r,h,cameraSpheres,waterBoundary}),B=L.bridgeZ,bank=lakeBanks(B,L),c=L.cliff;
  // Aligned rows ensure a clear central lane and continuous water coverage.
- for(const side of [-1,1])for(let d=3.25;d<66;d+=2.4){const z=B+side*d;if(z<L.z-L.rz||z>L.z+L.rz)continue;for(let x=L.x-L.rx;x<=L.x+L.rx;x+=2.4)if(lakeNorm(x,z,L)<1)add(x,z,1.85,.05);}
- for(let i=0;i<240;i++){const p=lakePoint(i*Math.PI*2/240,L);if(Math.abs(p.z-B)>=2.7)add(p.x,p.z,.8,.05);}
+ for(const side of [-1,1])for(let d=3.25;d<66;d+=2.4){const z=B+side*d;if(z<L.z-L.rz||z>L.z+L.rz)continue;for(let x=L.x-L.rx;x<=L.x+L.rx;x+=2.4)if(lakeNorm(x,z,L)<1)add(x,z,1.85,.05,[],true);}
+ for(let i=0;i<240;i++){const p=lakePoint(i*Math.PI*2/240,L);if(Math.abs(p.z-B)>=2.7)add(p.x,p.z,.8,.05,[],true);}
  for(let z=c.z-c.rz;z<=c.z+c.rz;z+=3)for(let x=c.x-c.rx;x<=c.x+c.rx;x+=3){const r=cliffNorm(x,z,L);if(r>1.04)continue;const h=r<.72?25:Math.max(2,25*(1.06-r)/.34),s=[];for(let y=1.2;y<h+1.4;y+=3)s.push({x,y,z,r:2.35});add(x,z,2.2,h,s);}
  for(let i=0;i<96;i++){const a=i*Math.PI*2/96,x=c.x+Math.cos(a)*c.rx*1.045,z=c.z+Math.sin(a)*c.rz*1.045;add(x,z,.82,2,[{x,y:1,z,r:1.1}]);}
  if(!customBridge)for(const side of [-1,1])for(let x=bank.west-1.35;x<=bank.east+1.35;x+=.75)add(x,B+side*1.96,.25,.9,[{x,y:.5,z:B+side*1.96,r:.28}]);

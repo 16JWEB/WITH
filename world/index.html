@@ -1105,8 +1105,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  // Arcade controls exist only in interiors containing the cabinet.
  const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null;
- const allArcades=[arcade,catchArcade,alchemyArcade];
- const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null;
+ const matchingArcade=adminWorld&&hasAdminAccess()?wordCabinets?.cabinetResults?.find(c=>c.kind==='word-matching')??null:null;
+ const allArcades=[arcade,catchArcade,alchemyArcade,matchingArcade];
+ const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null,matchingUI=null;
  window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled)shop.close();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=7':'./abc-arcade-ui.js?v=10');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
@@ -1115,8 +1116,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=28'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
  if(alchemyArcade&&worldAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=10'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
- function uiFor(c){return c&&c===alchemyArcade?alchemyUI:c&&c===catchArcade?catchUI:c&&c===arcade?abcUI:null;}
- function activeArcadeUI(){return alchemyUI?.isOpen?alchemyUI:catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
+ if(matchingArcade&&hasAdminAccess())try{const {createWordMatchingUI}=await import('./word-matching-ui.js?v=1');if(hasAdminAccess())matchingUI=createWordMatchingUI({canAccess:()=>hasAdminAccess()&&worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD MATCHING UI unavailable',e);}
+ function uiFor(c){return c&&c===matchingArcade?matchingUI:c&&c===alchemyArcade?alchemyUI:c&&c===catchArcade?catchUI:c&&c===arcade?abcUI:null;}
+ function activeArcadeUI(){return matchingUI?.isOpen?matchingUI:alchemyUI?.isOpen?alchemyUI:catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
  arcadeUI={get isOpen(){return !!activeArcadeUI();},get isPlaying(){return !!activeArcadeUI()?.isPlaying;},open(c){try{return uiFor(c)?.open()??false;}catch(error){console.error('WITH arcade open failed',error);try{uiFor(c)?.close();}catch{}clear();if(arcadeAction){arcadeAction.textContent='게임 열기 실패 · 다시 시도';arcadeAction.hidden=false;}return false;}},close(){return activeArcadeUI()?.close();},hardwareBack(){return activeArcadeUI()?.hardwareBack()??false;}};
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}
@@ -1147,7 +1149,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   arcadeLabelPoint.set(c.label.x,c.label.y,c.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
-  const label=pendingArcade?'이동 취소':c===alchemyArcade?'워드 연금술사 게임하기':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
+  const label=pendingArcade?'이동 취소':c===matchingArcade?'워드 매칭 게임하기':c===alchemyArcade?'워드 연금술사 게임하기':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
 function canUseDoor(){return !rideState&&towerMode==='ground'&&!benchSupport&&!benchExit&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
@@ -1270,7 +1272,7 @@ function refreshBenchAction(){
   let best=null,bestDistance=Infinity;
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
   if(nearFashion())consider('상점',fashionClerk,requestFashion);
-  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
+  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===matchingArcade?'워드 매칭':nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
   const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
   return best;

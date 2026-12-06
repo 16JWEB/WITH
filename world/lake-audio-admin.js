@@ -18,15 +18,15 @@ export function synthLakeAudio(kind,rate=24000){
  let peak=0,sum=0;for(const x of out){peak=Math.max(peak,Math.abs(x));sum+=x*x;}const rms=Math.sqrt(sum/n),target={fall:.22,shore:.13,wind:.10,birds:.045}[kind],scale=Math.min(target/Math.max(rms,.00001),.86/Math.max(peak,.00001));for(let i=0;i<n;i++)out[i]*=scale;
  return out;
 }
-export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,AudioCtor=()=>globalThis.AudioContext||globalThis.webkitAudioContext}={}){
- const key='with.admin.meadow.ambience.v1';let volume=.65,enabled=false,ctx=null,master=null,channels=[],disposed=false,paused=true,pending=false,last=-Infinity,lastMix=null,request=0;
+export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,AudioCtor=()=>globalThis.AudioContext||globalThis.webkitAudioContext,compact=typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches}={}){
+ const key='with.admin.meadow.ambience.v1';let volume=.65,enabled=false,ctx=null,master=null,channels=[],disposed=false,paused=true,pending=false,last=-Infinity,lastMix=null,request=0,resumeOnReturn=false;
  try{const saved=Number(storage().getItem(key));if(storage().getItem(key)!==null&&Number.isFinite(saved))volume=Math.max(0,Math.min(1,saved));}catch{}
  function gain(param,value,time=.18){if(!ctx)return;const now=ctx.currentTime;param.cancelScheduledValues(now);param.setTargetAtTime(value,now,time);}
  function silence(){if(!master||!ctx)return;master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(0,ctx.currentTime);}
  function build(){
   const C=AudioCtor();if(!C)throw Error('Web Audio unavailable');ctx=new C();master=ctx.createGain();master.gain.value=0;
   const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-18;limiter.knee.value=12;limiter.ratio.value=3;limiter.attack.value=.015;limiter.release.value=.25;master.connect(limiter);limiter.connect(ctx.destination);
-  const rate=24000,buffers={};
+  const rate=compact?18000:24000,buffers={};
   for(const kind of ['fall','shore','wind','birds']){const data=synthLakeAudio(kind,rate),b=ctx.createBuffer(1,data.length,rate);b.getChannelData(0).set(data);buffers[kind]=b;}
   const defs=[['fall','fall',0],['shoreEast','shore',0],['shoreSouth','shore',4.1],['wind','wind',2.4],['birdsNorth','birds',0],['birdsSouth','birds',8.3]];
   for(const [id,kind,offset] of defs){const src=ctx.createBufferSource();src.buffer=buffers[kind];src.loop=true;const g=ctx.createGain();g.gain.value=0;const pan=ctx.createStereoPanner?.()??null;src.connect(g);if(pan){g.connect(pan);pan.connect(master);}else g.connect(master);src.start(0,offset);channels.push({id,src,g,pan});}
@@ -39,14 +39,16 @@ export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,Audio
   }catch(e){if(token===request){pending=false;enabled=false;paused=true;silence();if(ctx){try{await ctx.close();}catch{}ctx=null;master=null;channels=[];}}return false;}
  }
  function pause(){if(paused&&!pending)return;paused=true;pending=false;request++;silence();if(ctx&&ctx.state!=='closed')void ctx.suspend().catch(()=>{});}
- async function setEnabled(v){if(disposed)return false;enabled=!!v;if(!enabled){pause();return false;}return resume();}
+ async function setEnabled(v){if(disposed)return false;enabled=!!v;if(!enabled){resumeOnReturn=false;pause();return false;}return resume();}
  function setVolume(v){if(!Number.isFinite(v))return;volume=Math.max(0,Math.min(1,v));try{storage().setItem(key,String(volume));}catch{}if(master&&!paused&&enabled&&canPlay())gain(master.gain,volume,.12);}
  function apply(mix){for(let i=0;i<channels.length;i++){const s=mix[i],c=channels[i];gain(c.g.gain,s.gain,.24);if(c.pan)gain(c.pan.pan,s.pan,.19);}}
  function update(pos,yaw,now){
   if(disposed||!enabled)return;
   if(now-last<.10&&now>=last)return;last=now;
-  if(!canPlay()){pause();return;}
-  if(!ctx||paused||ctx.state!=='running')return;lastMix=lakeAudioMix(pos.x,pos.y+1.2,pos.z,yaw);apply(lastMix);
+  if(!canPlay()){if(ctx&&!paused&&ctx.state==='running')resumeOnReturn=true;pause();return;}
+  if(!ctx)return;lastMix=lakeAudioMix(pos.x,pos.y+1.2,pos.z,yaw);
+  if(resumeOnReturn){resumeOnReturn=false;if(paused)void resume();}
+  if(paused||ctx.state!=='running')return;apply(lastMix);
  }
  function dispose(){if(disposed)return;disposed=true;enabled=false;pending=false;request++;silence();for(const c of channels){try{c.src.stop();c.src.disconnect();c.g.disconnect();c.pan?.disconnect();}catch{}}channels=[];if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});ctx=null;master=null;}
  return {get enabled(){return enabled},get volume(){return volume},get playing(){return !!ctx&&!paused&&ctx.state==='running'},setEnabled,setVolume,update,resume,pause,dispose};

@@ -1,4 +1,4 @@
-// FIRESTARTER v6 · multi-axis refinement of the stored 16.033 s reference retarget.
+// FIRESTARTER v7 · whole-body coordination and multi-axis refinement of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
@@ -171,6 +171,53 @@ function trackAt(track,t){
   return (2*v-3*u+1)*x+(v-2*u+f)*dt*m0+(-2*v+3*u)*y+(v-u)*dt*m1;
  });
 }
+// Authored direction/weight accents on the existing reference clock (not new video measurements).
+// [time, face heading offset, shoulder heading offset, pelvis heading offset, roll, pitch,
+//  local x weight shift, local z anticipation, left support bias (-1 right/+1 left)]
+const coordination=[
+ [0,0,0,0,0,0,0,0,0],
+ [.5,-7,4,8,-2,1,-.015,0,.7],
+ [1,7,-4,-7,2,-1,.015,0,-.7],
+ [1.27,-15,-4,9,-3,2,-.025,.008,.75],
+ [1.48,-9,5,8,1,-2,-.018,0,.6],
+ [1.78,-17,-6,12,-4,2,-.028,.006,.65],
+ [2,-10,5,12,-2,1,-.016,0,.6],
+ [2.5,0,0,0,0,0,0,0,0],
+ [3,-12,-7,10,-2,-2,-.016,.015,.45],
+ [3.3,-19,-8,12,-4,-3,-.025,.012,.65],
+ [3.67,-9,6,9,-3,-2,-.025,0,.75],
+ [4,6,8,-7,0,1,.005,-.012,-.2],
+ [4.5,14,-7,-10,3,2,.025,-.012,-.65],
+ [5,7,-5,-9,2,1,.020,.006,-.55],
+ [5.5,-10,6,8,-2,-2,-.015,.010,.4],
+ [5.75,0,0,0,0,0,0,0,0],
+ [6,4,-3,-7,3,-2,.025,.006,-.8],
+ [6.5,0,0,-5,2,0,.028,-.008,-.9],
+ [7,12,-5,-8,1,1,.010,-.004,-.45],
+ [7.5,4,-8,-10,2,3,.020,-.015,-.35],
+ [7.75,-12,-4,9,-3,1,-.018,.010,.55],
+ [8.17,-8,5,10,-2,0,-.018,0,.55],
+ [8.5,5,6,-8,2,1,.015,-.008,-.45],
+ [9,14,8,-12,3,-1,.023,0,-.7],
+ [9.5,3,-3,-7,0,-3,.006,.009,-.25],
+ [10,-10,6,11,-2,3,-.018,-.018,.45],
+ [10.25,-8,5,8,-1,2,-.008,-.012,.15],
+ [10.5,-8,4,6,0,-2,0,0,0],
+ [10.75,-12,6,8,0,-1,0,0,0],
+ [11,-16,8,12,-1,0,0,0,0],
+ [11.25,-18,8,12,0,0,0,0,0],
+ [11.5,-14,6,10,0,0,0,0,0],
+ [11.75,-8,3,7,0,0,0,0,0],
+ [12,0,0,-4,2,-1,.022,0,-.8],
+ [12.25,0,0,-4,2,0,.025,-.006,-.9],
+ [12.5,-8,5,7,-1,0,.008,0,-.35],
+ [12.75,-14,7,10,0,0,0,0,0],
+ [13,-8,4,6,0,0,0,0,0],
+ [13.25,0,0,0,0,0,0,0,0],
+ [16,0,0,0,0,0,0,0,0]
+];
+const ease01=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+const turnFade=(t,start,end)=>ease01((t-start+.12)/.12)*ease01((end+.12-t)/.12);
 const keys=rows.map(expand);
 function slope(a,b){return a*b<=0?0:2*a*b/(a+b);}
 function sample(i,f,j){const a=keys[i][j],b=keys[i+1][j],dt=rows[i+1][0]-rows[i][0],d=(b-a)/dt;
@@ -183,8 +230,15 @@ export function firestarterDancePose(seconds){
  let i=0;while(i<rows.length-2&&t>rows[i+1][0])i++;
  const f=clamp((t-rows[i][0])/(rows[i+1][0]-rows[i][0]),0,1);
  const k=keys[i].map((_,j)=>sample(i,f,j)),a=trackAt(armTracks[0],t),b=trackAt(armTracks[1],t),l=trackAt(legTracks[0],t),r=trackAt(legTracks[1],t);
- const floor=clamp(k[25],0,1),air=clamp(k[24],0,.08),turn=t>=11.05&&t<=11.95||t>=12.65&&t<=13.25;
+ const floor=clamp(k[25],0,1),air=clamp(k[24],0,.08);
+ const c=trackAt(coordination,t),ground=(1-ease01(floor/.10)),turn=Math.max(turnFade(t,11.05,11.95),turnFade(t,12.65,13.25));
+ const freedom=ground*(1-turn)*(1-ease01(air/.012));
  const flex=v=>Math.max(0,-v[0])*.8+Math.max(0,v[1]-12);
- const left=clamp((flex(r)-flex(l)+20)/40,0,1),freedom=(turn||floor>.02||air>.008)?0:1;
- return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
+ const left=clamp((flex(r)-flex(l)+20)/40+c[7]*.20,0,1);
+ // Weight shift is in the facing coordinate system, before foot-lock correction.
+ const weightX=clamp(c[5]+(1-2*left)*.018,-.05,.05)*freedom;
+ const weightZ=c[6]*freedom;
+ const faceYaw=k[2]+c[0]*ground,torsoYaw=c[1]*ground,pelvisYaw=c[2]*ground;
+ const roll=k[0]+c[3]*ground,tilt=k[1]+c[4]*ground;
+ return {roll:roll*rad,tilt:tilt*rad,yaw:faceYaw*rad,torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
 }

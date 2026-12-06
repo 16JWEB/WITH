@@ -215,7 +215,7 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
  for(const original of designs.filter(d=>!loungeLayout||gardenLayout||d.id==='abc'||d.id==='word-catch'||d.id==='word-alchemist'||d.id==='word-matching')){
-  const design=loungeLayout&&original.id==='word-matching'?{...original,x:-11.6,z:gardenLayout?8.0:9.6,heading:Math.PI/2}:loungeLayout?{...original,x:11.6,z:original.id==='abc'?-7.0:original.id==='word-catch'?7.0:0,heading:-Math.PI/2}:original;
+  const design=loungeLayout?{...original,x:11.6,z:({'abc':-10.5,'word-alchemist':-3.5,'word-catch':3.5,'word-matching':10.5})[original.id],heading:-Math.PI/2}:original;
   // In the smaller meadow/fallback cottage, leave clearance to the timber walls.
   const c=roomLimit<13?{...design,x:Math.sign(design.x)*10,z:design.id==='abc'?-8.6:design.id==='word-catch'?-2.05:design.z}:design;
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);

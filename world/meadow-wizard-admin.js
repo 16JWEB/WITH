@@ -19,87 +19,86 @@ export function wizardAnchor(spawn,obstacles=[],roads=[],limit=108){
  for(let dz=5;dz<=25;dz+=2)for(const x of [5,-5,7,-7,9,-9])if(clear(start.x+x,start.z-dz))return {x:start.x+x,z:start.z-dz,radius:3.3};
  return {x:WIZARD.x,z:WIZARD.z,radius:WIZARD.radius};
 }
+// Concept 02: a rounded, smiling elderly star wizard with an embroidered velvet cloak.
 export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null}={}){
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
- const root=new T.Group();root.name='여행하는 마법사 산타';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
- const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
- const m={skin:mat(0xffdfba),pink:mat(0xefada1),eye:mat(0x392b36,{roughness:.22}),white:mat(0xfff9f0),hair:mat(0x553326,{roughness:.66}),hairLight:mat(0x704735,{roughness:.63}),beard:mat(0x674535,{roughness:.82}),fur:mat(0xfff3e5),red:mat(0xb8283d),wine:mat(0x821d35),cloth:mat(0xc93948),boot:mat(0x402b35),gold:mat(0xf2c36d,{metalness:.56,roughness:.31}),wood:mat(0x835337),gem:mat(0xffd99d,{emissive:0xff9d38,emissiveIntensity:.32,roughness:.25}),sack:mat(0xc28b55),page:mat(0xffedbd)};
- const sphere=new T.SphereGeometry(1,compact?20:32,compact?14:24),cyl=new T.CylinderGeometry(1,1,1,compact?16:24);
- function mesh(p,g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);p.add(o);return o;}
+ const root=new T.Group();root.name='별빛 마법사 산타 · 시안 2';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
+ const m={skin:mat(0xffdfc4),blush:mat(0xf4a299),eye:mat(0x51302b),mouth:mat(0x883a3a),tongue:mat(0xf8908b),beard:mat(0xfff6e9),fur:mat(0xfff5e2),red:mat(0x9d1738),wine:mat(0x57152e),velvet:mat(0xbe2947),ivory:mat(0xf5d79f),boot:mat(0x493025),gold:mat(0xf3c568,{metalness:.48,roughness:.34}),gem:mat(0x72cfff,{metalness:.18,roughness:.22,emissive:0x2279b3,emissiveIntensity:.26}),wood:mat(0xa66b35),starLight:new T.MeshBasicMaterial({color:0xffe49a,toneMapped:false})};
+ const sphere=new T.SphereGeometry(1,compact?16:28,compact?12:20),cyl=new T.CylinderGeometry(1,1,1,compact?16:28);
+ function mesh(p,g,k,x=0,y=0,z=0){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);p.add(o);return o;}
  function oval(p,k,x,y,z,sx,sy,sz,rz=0){const o=mesh(p,sphere,k,x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;return o;}
- function lathe(p,k,points,x,y,z,scaleZ=1){const o=mesh(p,new T.LatheGeometry(points.map(q=>new T.Vector2(...q)),compact?24:40),k,x,y,z);o.scale.z=scaleZ;return o;}
- function tube(p,k,pts,r){const curve=new T.CatmullRomCurve3(pts.map(q=>new T.Vector3(...q)));return mesh(p,new T.TubeGeometry(curve,compact?12:20,r,compact?6:9,false),k,0,0,0);}
- // Upright boots and full-length velvet coat; no seated cushion.
+ function lathe(p,k,points,zscale=1){const o=mesh(p,new T.LatheGeometry(points.map(q=>new T.Vector2(...q)),compact?24:44),k);o.scale.z=zscale;return o;}
+ function tube(p,k,pts,r){return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(q=>new T.Vector3(...q))),compact?12:24,r,compact?6:9,false),k);}
+ function box(p,k,x,y,z,w,h,d){return mesh(p,new T.BoxGeometry(w,h,d),k,x,y,z);}
+ const starShape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:1;const x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
+ const starGeo=new T.ExtrudeGeometry(starShape,{depth:.15,bevelEnabled:true,bevelSize:.055,bevelThickness:.045,bevelSegments:1,steps:1});
+ function star(p,k,x,y,z,r,rot=0){const o=mesh(p,starGeo,k,x,y,z);o.scale.setScalar(r);o.rotation.z=rot;return o;}
+ // Chibi proportions: low, full robe and short rounded boots, large head.
  const body=new T.Group();root.add(body);
- for(const d of [-1,1]){oval(body,'boot',d*.25,.16,.12,.22,.16,.32);oval(body,'wine',d*.24,.33,-.015,.19,.20,.21);}
- lathe(body,'red',[[0,.30],[.47,.30],[.57,.36],[.56,.51],[.50,.83],[.43,1.10],[.38,1.30],[.23,1.39],[0,1.39]],0,0,0,.79);
- lathe(body,'fur',[[.40,.29],[.51,.30],[.56,.35],[.56,.41],[.50,.45],[.43,.44]],0,0,0,.81);
- oval(body,'fur',0,1.31,0,.40,.11,.32);oval(body,'boot',0,.83,0,.51,.065,.405);
- const buckle=mesh(body,new T.BoxGeometry(.20,.16,.065),'gold',0,.83,.412);mesh(body,new T.BoxGeometry(.116,.079,.072),'boot',0,.83,.449);
- for(const y of [1.03,1.18])oval(body,'gold',0,y,.34,.048,.048,.023);
- // Two slim ivory front seams keep the velvet coat readable at a distance.
- for(const d of [-1,1])tube(body,'fur',[[d*.065,.45,.438],[d*.065,.60,.414],[d*.065,.75,.405]],.022);
- // Arms are sculpted as sleeves and mittens, one holding the standing staff.
- oval(body,'cloth',-.44,1.08,.045,.17,.31,.18,-.32);oval(body,'fur',-.53,.88,.14,.17,.10,.16);oval(body,'skin',-.56,.80,.16,.135,.135,.135);
- oval(body,'cloth',.46,1.13,.04,.18,.28,.18,.48);oval(body,'cloth',.63,1.03,.16,.17,.16,.16,-.25);oval(body,'fur',.71,1.05,.20,.10,.16,.16);oval(body,'skin',.78,1.07,.20,.14,.13,.13);
- const head=new T.Group();head.position.set(0,1.72,0);body.add(head);
- oval(head,'skin',0,.015,0,.54,.49,.47);
- for(const d of [-1,1]){oval(head,'skin',d*.51,-.02,.015,.105,.14,.115);oval(head,'pink',d*.56,-.025,.078,.052,.079,.047);}
- // Youthful adult: fitted chestnut hair, visible swept fringe and short chin beard.
- // A continuous scalp shell covers the back and sides, with a higher hairline at the face.
- const hairRows=compact?12:20,hairCols=compact?32:48,hp=[],hi=[];
- for(let row=0;row<=hairRows;row++)for(let col=0;col<=hairCols;col++){
-  const phi=col/hairCols*Math.PI*2,front=Math.max(0,Math.cos(phi)),end=1.99-.94*Math.pow(front,1.55),theta=.002+(end-.002)*row/hairRows;
-  const ridge=1+.013*Math.sin(phi*13+theta*2)*Math.sin(theta);
-  hp.push(.554*ridge*Math.sin(theta)*Math.sin(phi),.015+.503*ridge*Math.cos(theta),.482*ridge*Math.sin(theta)*Math.cos(phi));
+ for(const d of [-1,1]){oval(body,'boot',d*.23,.15,.12,.23,.15,.32);oval(body,'gold',d*.23,.052,.13,.232,.052,.322);}
+ lathe(body,'ivory',[[0,.25],[.43,.25],[.49,.35],[.43,.68],[.35,1.15],[.29,1.35],[0,1.35]],.83);
+ // Split velvet cloak, open ivory front, broad shoulder mantle. Surface coordinates also drive embroidery.
+ const segments=compact?28:48,rows=compact?13:22;
+ function cloakPoint(u,v,offset=0){const ang=.25+u*(Math.PI*2-.50),r=.35+.42*v**1.18+(.025*Math.cos(ang*7)*v),y=1.30-1.02*v;return [Math.sin(ang)*(r+offset),y,Math.cos(ang)*(r*.76+offset)];}
+ function clothSurface(k,point,n=segments,nr=rows){const pos=[],ind=[];for(let j=0;j<=nr;j++)for(let i=0;i<=n;i++)pos.push(...point(i/n,j/n));for(let j=0;j<nr;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;ind.push(a,a+1,b,b,a+1,b+1);}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(ind);geo.computeVertexNormals();const o=mesh(body,geo,k);o.material.side=T.DoubleSide;return o;}
+ clothSurface('red',cloakPoint);clothSurface('wine',(u,v)=>cloakPoint(u,v,-.025));
+ const edgePts=(v,off)=>Array.from({length:33},(_,i)=>cloakPoint(i/32,v,off));
+ tube(body,'gold',edgePts(.93,.02),.022);
+ tube(body,'fur',edgePts(1,.025),.087);
+ for(const u of [0,1]){tube(body,'gold',Array.from({length:15},(_,i)=>cloakPoint(u,i/14,.025)),.035);tube(body,'ivory',Array.from({length:15},(_,i)=>cloakPoint(u+(u===0?.018:-.018),i/14,.024)),.043);}
+ // Embroidered stars and curling gold vines follow the cloak, not floating in front.
+ for(const u of [.055,.105,.19,.30,.43,.57,.70,.81,.895,.945]){
+  const p=cloakPoint(u,.77,.039),o=star(body,'gold',...p,.047,(u-.5)*.8);o.rotation.y=.25+u*(Math.PI*2-.5);
  }
- for(let row=0;row<hairRows;row++)for(let col=0;col<hairCols;col++){const a=row*(hairCols+1)+col,b=a+hairCols+1;hi.push(a,b,a+1,b,b+1,a+1);}
- const hairGeo=new T.BufferGeometry();hairGeo.setAttribute('position',new T.Float32BufferAttribute(hp,3));hairGeo.setIndex(hi);hairGeo.computeVertexNormals();mesh(head,hairGeo,'hair',0,0,0);
- // Broad overlapping locks show beneath the fur brim, leaving brows and eyes unobstructed.
- for(const [x,y,z,sx,sy,sz,rz,k] of [[-.29,.308,.343,.15,.083,.095,-.43,'hair'],[-.11,.335,.413,.19,.071,.071,-.27,'hairLight'],[.095,.347,.420,.18,.068,.067,-.34,'hair'],[.276,.335,.361,.14,.078,.073,-.53,'hairLight']])oval(head,k,x,y,z,sx,sy,sz,rz);
+ for(const side of [0,1]){const p=[];for(let i=0;i<=32;i++){const t=i/32,v=.35+t*.51,u=side===0?.062+.015*Math.sin(t*12):.938-.015*Math.sin(t*12);p.push(cloakPoint(u,v,.035));}tube(body,'gold',p,.009);}
+ function mantlePoint(u,v){const a=u*2*Math.PI,r=.30+.29*v;return [Math.sin(a)*r,1.34-.20*v+.018*Math.cos(a*2),Math.cos(a)*r*.82];}
+ clothSurface('velvet',mantlePoint,segments,8);tube(body,'gold',Array.from({length:41},(_,i)=>mantlePoint(i/40,1)),.026);
+ for(const d of [-1,1]){oval(body,'velvet',d*.48,1.03,.025,.18,.25,.19,-d*.43);oval(body,'fur',d*.58,.94,.15,.16,.12,.17);oval(body,'boot',d*.61,.96,.26,.137,.137,.12);}
+ const clasp=box(body,'gold',0,1.16,.43,.18,.18,.075);clasp.rotation.z=Math.PI/4;
+ const jewel=mesh(body,new T.OctahedronGeometry(.105,0),'gem',0,1.16,.495);jewel.scale.set(.8,1.25,.64);
+ for(const d of [-1,1]){tube(body,'gold',[[0,1.09,.46],[d*.17,.96,.45],[d*.31,.98,.40]],.012);star(body,'gold',d*.15,.77,.38,.055);}
+ // Soft elderly face. No brown fringe, goatee or open pupil eyes.
+ const head=new T.Group();head.position.set(0,1.71,0);body.add(head);
+ oval(head,'skin',0,.025,0,.59,.50,.50);
+ for(const d of [-1,1]){oval(head,'skin',d*.55,-.03,.03,.12,.14,.12);oval(head,'beard',d*.46,.17,.08,.15,.24,.21,d*.26);}
+ const beardGeo=new T.SphereGeometry(1,compact?28:48,compact?18:30),bp=beardGeo.attributes.position;
+ for(let i=0;i<bp.count;i++){const x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i),lower=Math.max(0,-y),a=Math.atan2(x,z),ridge=(.022*Math.cos(9*a+lower*.8)+.006*Math.cos(23*a))*Math.max(0,z)*(1-y*y);bp.setXYZ(i,x*(.54-.15*lower),y*.38-.30,z*.285+.27+ridge);}bp.needsUpdate=true;beardGeo.computeVertexNormals();mesh(head,beardGeo,'beard');
  for(const d of [-1,1]){
-  oval(head,'hair',d*.471,.128,.126,.067,.159,.111,d*.12);
-  oval(head,'hair',d*.483,.026,.167,.046,.094,.052,d*.14);
-  oval(head,'pink',d*.33,-.045,.404,.076,.038,.020);
-  oval(head,'eye',d*.187,.108,.429,.064,.083,.034);
-  oval(head,'white',d*.187-.018,.137,.459,.019,.023,.010);
-  oval(head,'white',d*.187+.016,.085,.458,.009,.011,.006);
-  tube(head,'hair',[[d*.105,.222,.420],[d*.18,.247,.419],[d*.268,.224,.395]],.019);
+  oval(head,'beard',d*.39,-.24,.20,.19,.23,.22,d*.23);
+  oval(head,'blush',d*.34,-.047,.438,.104,.055,.024);
+  for(let j=0;j<3;j++)oval(head,'blush',d*.34+(j-1)*.043,-.032,.465,.011,.027,.009,-.35);
+  tube(head,'eye',[[d*.10,.092,.496],[d*.18,.143,.487],[d*.25,.15,.462],[d*.32,.097,.436]],.024);
+  tube(head,'beard',[[d*.10,.245,.454],[d*.20,.276,.435],[d*.30,.239,.398]],.042);
+  const must=oval(head,'beard',d*.148,-.115,.523,.19,.075,.085,-d*.23);
  }
- // Small neat goatee and short moustache: roughly one fifth of the previous beard mass.
- // Keep the cheeks, jaw and neck visible; no long white beard or side whiskers.
- oval(head,'beard',0,-.325,.321,.179,.102,.102);
- oval(head,'beard',0,-.268,.402,.077,.044,.026);
- for(const d of [-1,1])oval(head,'beard',d*.073,-.105,.457,.081,.022,.023,-d*.20);
- oval(head,'pink',0,-.007,.477,.069,.054,.049);
- tube(head,'eye',[[-.077,-.169,.430],[0,-.194,.435],[.077,-.169,.430]],.012);
- // Sweeping tall wizard cap, smooth curved cloth with an ivory brim and golden stars.
- const hat=new T.Group();hat.position.set(0,.38,-.03);hat.rotation.z=-.09;head.add(hat);
- lathe(hat,'fur',[[.34,-.04],[.49,-.045],[.57,-.005],[.59,.047],[.56,.105],[.43,.13]],0,0,0,.88);
- const profile=[[0,.045],[.49,.045],[.48,.16],[.42,.36],[.33,.55],[.21,.75],[.10,.91],[.025,1.02],[0,1.06]];
+ oval(head,'skin',0,-.027,.509,.080,.055,.057);
+ oval(head,'mouth',0,-.159,.544,.062,.040,.023);oval(head,'tongue',0,-.176,.560,.034,.015,.009);
+ // Broad, flowing pointed hat, gold piping and embroidery, as in concept 02.
+ const hat=new T.Group();hat.position.set(0,.38,-.035);hat.rotation.z=-.11;head.add(hat);
+ const brimGeo=new T.LatheGeometry([new T.Vector2(.36,.035),new T.Vector2(.55,.028),new T.Vector2(.80,-.035),new T.Vector2(.88,-.065),new T.Vector2(.88,-.035),new T.Vector2(.78,.014),new T.Vector2(.55,.077),new T.Vector2(.36,.06)],compact?32:56);
+ const brim=mesh(hat,brimGeo,'red');brim.scale.z=.87;m.red.side=T.DoubleSide;
+ const ring=mesh(hat,new T.TorusGeometry(.88,.023,compact?6:10,compact?40:64),'gold',0,-.045,0);ring.rotation.x=Math.PI/2;ring.scale.y=.87;
+ const profile=[[0,.025],[.52,.025],[.51,.14],[.46,.34],[.36,.53],[.24,.72],[.13,.84],[.055,.89],[0,.90]];
  const cap=new T.LatheGeometry(profile.map(q=>new T.Vector2(...q)),compact?28:48),cp=cap.attributes.position;
- for(let i=0;i<cp.count;i++){const y=cp.getY(i);cp.setX(i,cp.getX(i)+.32*y*y);cp.setZ(i,cp.getZ(i)*.86-.10*y*y);}cp.needsUpdate=true;cap.computeVertexNormals();mesh(hat,cap,'red',0,0,0);
- lathe(hat,'wine',[[.478,.13],[.479,.17],[.464,.23],[.446,.26]],0,0,0,.88);
- oval(hat,'fur',.35,1.055,-.11,.12,.12,.12);
- const star=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.055:.12,x=Math.cos(a)*r,y=Math.sin(a)*r;i?star.lineTo(x,y):star.moveTo(x,y);}star.closePath();
- const starGeo=new T.ExtrudeGeometry(star,{depth:.018,bevelEnabled:true,bevelSize:.009,bevelThickness:.009,bevelSegments:1,steps:1});
- mesh(hat,starGeo,'gold',.03,.29,.39);for(const d of [-1,1]){const o=mesh(hat,starGeo,'gold',d*.24,.19,.30);o.scale.setScalar(.45);o.rotation.y=d*.45;}
- // Staff is held at the right mitten, topped with a star and faceted warm crystal.
- const staff=new T.Group();staff.position.set(.80,.025,.20);root.add(staff);
- const shaft=mesh(staff,cyl,'wood',0,1.20,0);shaft.scale.set(.045,2.40,.045);
- for(const y of [.12,1.04,2.28]){const ring=mesh(staff,cyl,'gold',0,y,0);ring.scale.set(.066,.10,.066);}
- const hoop=mesh(staff,new T.TorusGeometry(.23,.029,compact?8:12,compact?24:36),'gold',0,2.52,0);
- const gem=mesh(staff,new T.OctahedronGeometry(.135,0),'gem',0,2.52,0);gem.scale.y=1.36;
- const crest=mesh(staff,starGeo,'gold',0,2.52,.15);crest.scale.setScalar(1.08);
- // Small shoulder bag and spellbook, not a seat or ground cushion.
- oval(body,'sack',-.34,.75,-.31,.33,.39,.24,-.20);
- const book=new T.Group();book.position.set(-.52,.81,.22);book.rotation.set(.05,.12,.30);body.add(book);
- mesh(book,new T.BoxGeometry(.29,.35,.075),'page',0,0,0);
- for(const z of [-.05,.05])mesh(book,new T.BoxGeometry(.32,.38,.025),'wine',0,0,z);
- mesh(book,new T.BoxGeometry(.035,.38,.12),'gold',-.15,0,0);
- const badge=mesh(book,starGeo,'gold',0,0,.068);badge.scale.setScalar(.55);
- root.traverse(o=>{if(o.isMesh){o.castShadow=!compact;o.receiveShadow=true;}});
+ for(let i=0;i<cp.count;i++){const y=cp.getY(i);cp.setXYZ(i,cp.getX(i)+.55*y*y,y-.13*Math.pow(Math.max(0,(y-.65)/.25),2),cp.getZ(i)*.86-.08*y*y);}cp.needsUpdate=true;cap.computeVertexNormals();mesh(hat,cap,'red');
+ const bandPts=[];for(let i=0;i<=40;i++){const a=i*Math.PI*2/40;bandPts.push([Math.sin(a)*.505+.018,.16,Math.cos(a)*.435]);}tube(hat,'gold',bandPts,.015);
+ star(hat,'gold',.045,.30,.422,.18,.08);
+ for(const d of [-1,1]){for(let j=0;j<3;j++){const a=d*(.50+j*.35),o=star(hat,'gold',Math.sin(a)*.49,.19+j*.018,Math.cos(a)*.421,.039);o.rotation.y=a;} }
+ oval(hat,'fur',.45,.77,-.067,.14,.14,.14);
+ // Golden staff with a luminous star nested in two concentric rings.
+ const staff=new T.Group();staff.position.set(.71,.024,.29);staff.rotation.z=-.055;root.add(staff);
+ const shaft=mesh(staff,cyl,'wood',0,1.15,0);shaft.scale.set(.049,2.3,.049);
+ for(const [y,r,h] of [[.07,.078,.13],[.23,.064,.12],[1.0,.068,.13],[2.15,.095,.18],[2.30,.11,.08]]){const band=mesh(staff,cyl,'gold',0,y,0);band.scale.set(r,h,r);}
+ const hoop=mesh(staff,new T.TorusGeometry(.265,.026,compact?8:12,compact?28:44),'gold',0,2.56,0);
+ const inner=mesh(staff,new T.TorusGeometry(.208,.014,8,compact?24:36),'gold',0,2.56,0);
+ const crest=star(staff,'gold',0,2.56,.035,.197);const glow=star(staff,'starLight',0,2.56,.075,.126);
+ const sparkGroup=new T.Group();staff.add(sparkGroup);const sparkGeo=new T.OctahedronGeometry(.028,0);for(let i=0;i<(compact?5:9);i++)mesh(sparkGroup,sparkGeo,'starLight');
+ // Keep a small magic book as the quest prop, without obscuring the cloak.
+ const book=new T.Group();book.position.set(-.56,.83,.28);book.rotation.z=.24;body.add(book);
+ box(book,'ivory',0,0,0,.24,.28,.065);for(const z of [-.043,.043])box(book,'wine',0,0,z,.27,.31,.022);star(book,'gold',0,0,.06,.053);
+ root.traverse(o=>{if(o.isMesh){o.castShadow=!compact&&o.material!==m.starLight;o.receiveShadow=true;}});
  const near=p=>nearWizard(p,at);
- function update(t,p){if(!Number.isFinite(t))return;body.scale.y=1+.007*Math.sin(t*1.8);head.rotation.x=.018+.018*Math.sin(t*1.2);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.40,Math.min(.40,Math.atan2(Math.sin(delta),Math.cos(delta))))*.65;gem.rotation.y=t*.42;crest.rotation.y=.12*Math.sin(t*.9);}
- return {root,...at,label:{x:at.x,y:baseY+3.38,z:at.z},near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.75,z:at.z,r:.72},{x:at.x,y:baseY+1.75,z:at.z,r:.63},{x:at.x,y:baseY+2.55,z:at.z,r:.46}]}]};
+ function update(t,p){if(!Number.isFinite(t))return;body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
+ return {root,...at,label:{x:at.x,y:baseY+3.30,z:at.z},near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
 }

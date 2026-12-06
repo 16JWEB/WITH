@@ -826,7 +826,7 @@ export function buildExpansion(T,winter){
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,rides:park.rides,update(t,night){park.update(t,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos){park.update(t,night,pos);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
@@ -976,17 +976,19 @@ export function buildWinterLandPreview(T){
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();
+ const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
+ const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
  for(let i=0;i<9;i++){const h=(i+1)*.19,x=w.x-4.55+i*.45;block(root,wood,x,h*.5,w.z,.46,h,1.75);block(root,gold,x,h+.012,w.z,.46,.024,1.75);}
- function update(t,night){
+ function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);
-  wheel.update(rides.time('wheel'),night,rides.docked('wheel'));
-  carousel.update(rides.time('carousel'),night,rides.docked('carousel'));
-  decor.update(t,night);
+  wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
+  carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
+  decor.update(t,night);ambiance.update(t,night,pos);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
- update(0,false);return {root,obstacles,update,rides};
+ update(0,false);return {root,obstacles,update,rides,audio};
 }
 
 
@@ -1102,6 +1104,11 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   cab.sphere('trim',.79*cs,-1.83,.79*sn,.10,.10,.10);
  }
  cab.sphere('trim',0,-2.025,0,.26,.065,.26);
+ // Small interior bench and floor, inside the existing curved cabin shell.
+ cab.lathe('ivory',[[0,-1.85],[.62,-1.85],[.67,-1.81],[.67,-1.76],[0,-1.76]]);
+ cab.box('enamel',0,-1.49,-.35,.98,.13,.53);
+ cab.box('trim',0,-1.59,-.35,.98,.08,.53);
+ cab.box('enamel',0,-1.30,-.59,.98,.37,.10);
  const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
  // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
  const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
@@ -1603,7 +1610,7 @@ export function createWinterRideController(){
   wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-5.6,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
   carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/CAROUSEL_MOTION.angularSpeed}
  };
- const state={wheel:{time:0,target:null,index:null},carousel:{time:0,target:null,index:null}};
+ const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};
  let last=null;
  function dockTime(id,index){
   const s=specs[id],p=state[id],phase=id==='wheel'?mod(index/s.count+.25,1):mod(index/s.count-.25,1);
@@ -1622,12 +1629,93 @@ export function createWinterRideController(){
  function sample(id,index){
   const p=state[id];if(id==='wheel'){
    const w=WINTER_LAND.wheel,q=ferrisWheelPose(w,p.time,index);
-   return {x:w.x,y:q.y-1.49,z:w.z+q.x,heading:-Math.PI/2,scale:.52};
+   return {x:w.x+.24,y:q.y-1.37,z:w.z+q.x,heading:-Math.PI/2,scale:.48};
   }
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
   return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.48,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.88};
  }
  return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
-  release(id){state[id].target=null;},sample};
+  release(id){state[id].target=null;},setOccupied(id,v){if(state[id])state[id].occupied=!!v;},occupied:id=>!!state[id]?.occupied,sample};
+}
+
+/** Single batched ground glow and one star sprite batch. No additional scene lights. */
+export function buildWinterLandNight(T,{compact=false}={}){
+ const root=new T.Group();root.name='Winter Land golden night ambience';
+ const w=WINTER_LAND.wheel,cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
+ const spots=[[cl.x,cl.z,5.5,.72],[ca.x,ca.z,7.3,.65],[w.x,w.z,7,.65],
+  [w.x-3,w.z-10,5,.55],[w.x-3,w.z+10,5,.55],[72,-3.9,4.2,.66],[88,-44,4.4,.65],[72,-65,4.2,.5],
+  [72,-36,3.8,.4],[72,-49,3.8,.42],[63,-18,3.4,.42],[81,-18,3.4,.42],[54,0,4.2,.36],[86,0,4.5,.5]];
+ const p=[],uv=[],power=[];
+ for(const [x,z,r,v] of spots){
+  for(const [a,b] of [[-1,-1],[-1,1],[1,-1],[1,-1],[-1,1],[1,1]]){
+   p.push(x+a*r,.061,z+b*r);uv.push(a,b);power.push(v);
+  }
+ }
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('glowUV',new T.Float32BufferAttribute(uv,2));geo.setAttribute('power',new T.Float32BufferAttribute(power,1));geo.computeBoundingSphere();
+ const uniforms={night:{value:0}};
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
+ vertexShader:`attribute vec2 glowUV;attribute float power;varying vec2 vUV;varying float vPower;void main(){vUV=glowUV;vPower=power;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float night;varying vec2 vUV;varying float vPower;void main(){float r=length(vUV);float a=exp(-r*r*3.5)*(1.-smoothstep(.68,1.,r))*night*vPower*.24;gl_FragColor=vec4(1.,.64,.24,a);}`});
+ const ground=new T.Mesh(geo,mat);ground.name='Soft golden snow illumination';ground.renderOrder=2;root.add(ground);
+ const stars=[],sizes=[],phases=[];
+ for(let i=0;i<(compact?12:24);i++){
+  const a=i*2.399963,r=5+(i%5)*4;
+  stars.push(72+Math.cos(a)*r,6+(i%7)*1.65,-21+Math.sin(a)*r);sizes.push(.65+(i%4)*.24);phases.push(i*.83);
+ }
+ const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(stars,3));sg.setAttribute('sparkSize',new T.Float32BufferAttribute(sizes,1));sg.setAttribute('phase',new T.Float32BufferAttribute(phases,1));sg.computeBoundingSphere();
+ const su={night:uniforms.night,clock:{value:0}};
+ const sm=new T.ShaderMaterial({uniforms:su,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+ vertexShader:`attribute float sparkSize,phase;uniform float night,clock;varying float v;void main(){vec3 p=position;p.y+=.14*sin(clock*.6+phase);vec4 mv=modelViewMatrix*vec4(p,1.);float d=max(1.,-mv.z);v=night*(.58+.42*sin(clock*1.7+phase))*(1.-smoothstep(75.,135.,d));gl_PointSize=clamp(260.*sparkSize/d,2.,${compact?'18.':'28.'});gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`varying float v;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float a=(exp(-r*r*10.)*.35+exp(-r*r*70.)+.55*(exp(-abs(p.x)*25.-abs(p.y)*4.)+exp(-abs(p.y)*25.-abs(p.x)*4.)))*(1.-smoothstep(.75,1.,r))*v;gl_FragColor=vec4(1.,.85,.48,a);}`});
+ const points=new T.Points(sg,sm);points.name='Floating golden star glints';root.add(points);
+ let previous=null;function update(t,night,pos){if(previous!==night){previous=night;uniforms.night.value=night?1:0;root.visible=!!night;}if(night){su.clock.value=t;if(pos)root.visible=Math.hypot(pos.x-72,pos.z+21)<150;}}
+ update(0,false);return {root,update,stats:{groundPools:spots.length,stars:sizes.length,realLights:0,batches:2}};
+}
+/** Distance attenuation is bounded and reaches silence outside the audible radius. */
+export function winterLandAudioGain(distance,radius,max){
+ const u=Math.max(0,Math.min(1,1-distance/radius));return max*u*u*(3-2*u);
+}
+// Original short winter waltz, synthesized locally. No external or copyrighted recordings.
+export const WINTER_LAND_MELODY=Object.freeze([72,76,79,81,79,76,74,77,81,84,81,77,76,79,83,84,83,79,77,76,74,72,74,76,69,72,76,79,76,72,71,74,77,76,74,71]);
+export function createWinterLandAudio(){
+ let ctx=null,master=null,music=null,bell=null,enabled=false,disposed=false,lastTick=-Infinity,next=0,note=0,lastHour=null;
+ const active=new Set(),cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
+ function stopVoices(){for(const o of active){try{o.stop();}catch{}}active.clear();}
+ function tone(midi,time,duration,level,bus,partials=[1,2.01]){
+  if(!ctx||!bus||active.size>24)return;
+  for(let i=0;i<partials.length;i++){
+   const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=440*2**((midi-69)/12)*partials[i];
+   g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(Math.max(.0002,level/(i+1)**1.7),time+.012);g.gain.exponentialRampToValueAtTime(.0001,time+duration);
+   o.connect(g);g.connect(bus);active.add(o);o.onended=()=>{active.delete(o);o.disconnect();g.disconnect();};o.start(time);o.stop(time+duration+.03);
+  }
+ }
+ async function setEnabled(on){
+  if(disposed)return false;
+  if(!on){enabled=false;stopVoices();if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.05);return false;}
+  try{
+   if(!ctx){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return false;ctx=new A();master=ctx.createGain();music=ctx.createGain();bell=ctx.createGain();master.gain.value=0;music.gain.value=0;bell.gain.value=0;music.connect(master);bell.connect(master);master.connect(ctx.destination);}
+   await ctx.resume();if(disposed||ctx.state!=='running')return false;enabled=true;master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.06;lastTick=-Infinity;lastHour=Math.floor(Date.now()/3600000);return true;
+  }catch{return false;}
+ }
+ function update(t,pos,date=new Date()){
+  if(!enabled||disposed||!ctx||ctx.state!=='running'||!pos||t-lastTick<.12)return;lastTick=t;
+  const now=ctx.currentTime,dist=(p,h)=>Math.hypot(pos.x-p.x,pos.z-p.z,(pos.y||0)-h);
+  const mg=winterLandAudioGain(dist(ca,2),48,.30),bg=winterLandAudioGain(dist(cl,12),88,.42);
+  music.gain.setTargetAtTime(mg,now,.16);bell.gain.setTargetAtTime(bg,now,.18);
+  if(next<now-.3)next=now+.04;
+  // Only schedule near-future notes; when distant, no oscillator allocation.
+  if(mg>.002){let count=0;while(next<now+.22&&count++<3){
+    const n=WINTER_LAND_MELODY[note%WINTER_LAND_MELODY.length];tone(n,next,.76,.16,music,[1,2.02,3.01]);
+    if(note%3===0)tone(n-12,next,.90,.07,music,[1]);note++;next+=.34;
+   }}else next=now+.08;
+  const hour=Math.floor(date.getTime()/3600000);
+  if(lastHour!==null&&hour>lastHour&&hour-lastHour===1&&date.getMinutes()===0&&bg>.002){
+   const strikes=date.getHours()%12||12;for(let i=0;i<strikes;i++)tone(48,now+.05+i*1.4,1.25,.15,bell,[1,2.01,2.76,4.08]);
+  }lastHour=hour;
+ }
+ function pause(){if(!ctx)return;stopVoices();if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.03);ctx.suspend().catch(()=>{});}
+ async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=Math.floor(Date.now()/3600000);lastTick=-Infinity;}}catch{}}}
+ function dispose(){disposed=true;enabled=false;stopVoices();ctx?.close().catch(()=>{});}
+ return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
 }

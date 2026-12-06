@@ -123,7 +123,7 @@ export function meadowGrassAllowed(x,z,layout,obstacles){
 function meadowDetails(T,scene,layout,obstacles,compact){
  const root=new T.Group();root.name='Meadow · wind-swept grass';const rand=rng(67317),chunks=[],size=12,vertices=[],colors=[],idx=[];
  const ground=scene.getObjectByName('Meadow park')?.children.find(o=>o.isMesh&&o.geometry?.parameters?.width===340&&o.geometry?.parameters?.height===340);
- if(ground){ground.material.map=texture(T,'grass',170,170);ground.material.bumpMap=ground.material.map;ground.material.bumpScale=.025;ground.material.needsUpdate=true;}
+ if(ground){if(layout.heightAt){const n=128,rand=rng(87131),data=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const q=Math.round(235+(rand()-.5)*25);data.set([q,q,q,255],i*4);}const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(42,42);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=compact?2:4;tex.needsUpdate=true;ground.material.map=tex;ground.material.bumpMap=compact?null:tex;ground.material.bumpScale=.008;}else{ground.material.map=texture(T,'grass',170,170);ground.material.bumpMap=ground.material.map;ground.material.bumpScale=.025;}ground.material.needsUpdate=true;}
  for(let b=0;b<3;b++){const a=b*2.094,ux=Math.cos(a),uz=Math.sin(a),vx=-uz,vz=ux,k=vertices.length/3;
   for(const [l,y,width] of [[0,0,.10],[.10,.45,.075],[.25,.80,.035],[.38,1,0]])for(const side of [-1,1]){vertices.push(ux*l+vx*width*side,y,uz*l+vz*width*side);const shade=.58+y*.42;colors.push(shade,shade,shade);}
   for(let j=0;j<3;j++){const i=k+j*2;idx.push(i,i+1,i+2,i+1,i+3,i+2);}

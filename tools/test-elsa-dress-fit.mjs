@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {elsaYokePoint,elsaSkirtPoint} from '../world/elsa-costume-admin.js';
+import {elsaYokePoint,elsaSkirtPoint,elsaDressFabricPixels} from '../world/elsa-costume-admin.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 function verify(check){
  const profile=[[.0,0,0],[.105,0,0],[.15,.30,.275],[.22,.485,.445],[.32,.595,.55],[.45,.665,.61],[.53,.68,.624],[.58,.671,.622],[.64,.642,.608],[.69,.632,.603],[.73,.65,.616],[.78,.718,.654],[.83,.803,.716],[.88,.866,.756],[.93,.914,.783]];
@@ -14,3 +14,15 @@ function verify(check){
  return {minY,maxYoke,oldGap,newGap};
 }
 console.log(verify(assert.ok));
+
+function verifyPalette(check){
+ const result=[];
+ for(const compact of [true,false]){
+  const a=elsaDressFabricPixels(compact,'corset'),b=elsaDressFabricPixels(compact,'skirt');let seamDiff=0,maxVertical=0,minRed=255,maxRed=0;
+  for(let x=0;x<a.W;x++)for(let c=0;c<3;c++)seamDiff=Math.max(seamDiff,Math.abs(a.data[((a.H-1)*a.W+x)*4+c]-b.data[((b.H-1)*b.W+x)*4+c]));
+  for(const q of [a,b])for(let y=0;y<q.H;y++)for(let x=0;x<q.W;x++){const k=(y*q.W+x)*4;minRed=Math.min(minRed,q.data[k]);maxRed=Math.max(maxRed,q.data[k]);if(y>0)for(let c=0;c<3;c++)maxVertical=Math.max(maxVertical,Math.abs(q.data[k+c]-q.data[k-4*q.W+c]));check(q.data[k+3]===255,'opaque satin');}
+  check(seamDiff===0,'matching waist RGB');check(minRed>=110&&maxRed<=147&&maxVertical<=3,'subtle gradient without dots');
+  result.push({compact,seamDiff,maxVertical,minRed,maxRed});
+ }return result;
+}
+console.log(verifyPalette(assert.ok));

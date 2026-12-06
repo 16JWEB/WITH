@@ -2,7 +2,7 @@
 // Four independent items; no body, ear, face, or save-schema changes.
 export const ELSA_ITEMS=Object.freeze([
  {id:'elsa-hair',slot:'head',name:'엘사 헤어',shortName:'엘사 헤어',icon:'❄️',description:'백금색 옆가르마와 땋은 머리, 눈꽃 핀. 기존 귀 유지.'},
- {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'하늘색 긴소매와 크리스탈 상의, 길고 부드러운 슬릿 스커트.'},
+ {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'은은한 얼음빛 새틴 상의와 긴소매, 부드럽게 이어지는 슬릿 스커트.'},
  {id:'elsa-cape',slot:'back',name:'엘사 눈꽃 망토',shortName:'눈꽃 망토',icon:'❄️',description:'반투명 하늘색 눈꽃 망토. 이동에 따라 뒤로 흩날림.'},
  {id:'elsa-shoes',slot:'feet',name:'엘사 얼음 구두',shortName:'얼음 구두',icon:'🥿',description:'은빛 테두리와 얼음빛 광택의 낮은 굽 구두. 발의 뼈대와 함께 움직임.'}
 ].map(Object.freeze));
@@ -412,7 +412,7 @@ function elsaCorsetPoint(sample,u,v,extra=0){
  const y=lerp(bottom,top,v);
  // Fitted waist and broad soft shaping, not a cylindrical ring.
  const panel=.010*Math.cos(a*6)*Math.sin(Math.PI*v)**2;
- const fullness=.041+.016*(1-v)+.023*Math.sin(Math.PI*v)+.028*front*cup*Math.sin(Math.PI*v*.80)+panel+extra;
+ const fullness=.041+.005*(1-v)+.015*Math.sin(Math.PI*v)+.017*front*cup*Math.sin(Math.PI*v*.80)+panel*.5+extra;
  const p=sample(y,a);
  return [p[0]+fullness*Math.sin(a),y,p[2]+fullness*Math.cos(a)];
 }
@@ -453,21 +453,18 @@ function elsaAddSleeves(T,root,model){
   sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
  }
 }
-function elsaDressFabricPixels(compact,kind){
- // Small deterministic colour atlases: zero image downloads, no animated texture updates.
- const W=compact?128:256,H=compact?128:256,data=new Uint8Array(W*H*4),corset=kind==='corset';
- let seed=corset?5381:9277;
+export function elsaDressFabricPixels(compact,kind){
+ // Matched icy-blue satin palette, with an identical waist colour on both pieces.
+ const W=compact?128:256,H=W,data=new Uint8Array(W*H*4),corset=kind==='corset';
+ const waist=[111,190,222],tip=corset?[129,201,230]:[143,211,236];
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const u=x/W,v=y/(H-1),a=u*TAU;
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-  const noise=seed/4294967296-.5,thread=Math.sin(a*40+.12*Math.sin(v*TAU*2)),cross=Math.cos(v*TAU*41);
-  // UV V=0 is the corset neckline or skirt hem; V=1 is the waist.
-  const base=corset?[lerp(84,19,v),lerp(192,121,v),lerp(245,195,v)]:[lerp(122,37,v),lerp(215,164,v),lerp(242,211,v)];
-  const sheen=corset?1+.023*Math.cos(a*6)+.024*thread+.014*cross+.035*noise:1+.052*Math.cos(a*9+.35*v)+.020*thread+.011*cross+.026*noise;
+  const u=x/W,v=y/(H-1),a=u*TAU,t=1-v;
+  const blend=t*t*(3-2*t),base=waist.map((c,i)=>lerp(c,tip[i],blend));
+  // Very fine directional weave only; no isolated spots or raised gems.
+  const weave=.006*Math.sin(a*40+.12*Math.sin(v*TAU*2))+.003*Math.cos(v*TAU*41);
+  const sheen=1+(weave+(corset?.008:.013)*Math.cos(a*8+.3*v))*blend;
   const k=(y*W+x)*4;
   for(let c=0;c<3;c++)data[k+c]=Math.round(clamp(base[c]*sheen,0,255));
-  // Sparse woven highlights, not luminous glitter or high contrast static noise.
-  if(!corset&&seed%211===0){data[k]=Math.min(255,data[k]+33);data[k+1]=Math.min(255,data[k+1]+22);data[k+2]=Math.min(255,data[k+2]+13);}
   data[k+3]=255;
  }
  return {data,W,H};
@@ -702,18 +699,16 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
  if(id==='elsa-dress'){
   const corsetMap=elsaDressFabric(T,compact,'corset'),skirtMap=elsaDressFabric(T,compact,'skirt');
-  const top=mat(0xffffff,{map:corsetMap,roughness:.55,metalness:.045,...(!compact?{bumpMap:corsetMap,bumpScale:.0014}:{})});
-  const skirt=mat(0xffffff,{map:skirtMap,roughness:.68,metalness:0,...(!compact?{bumpMap:skirtMap,bumpScale:.0012}:{})});
+  const top=mat(0xffffff,{map:corsetMap,roughness:.72,metalness:0});
+  const skirt=mat(0xffffff,{map:skirtMap,roughness:.72,metalness:0});
   const yoke=add(T,root,elsaCorsetGeometry(T,compact?10:16,cols,(u,v)=>elsaYokePoint(sample,u,v)),mat(0xb8e5fa,{roughness:.82,metalness:0}));yoke.name='Elsa dress · pale blue shoulder and illusion neckline';
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
-  const lining=mat(0x9fc9df,{map:skirtMap,roughness:.76,metalness:0});
+  const lining=mat(0xf2f8fc,{map:skirtMap,roughness:.76,metalness:0});
   const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · long inner skirt with open front';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;
   const outer=add(T,root,elsaClothGeometry(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt'),'skirt'),skirt);outer.name='Elsa dress · layered flowing outer skirt';outer.userData.elsaClothMotion=true;outer.userData.elsaClothCols=cols;
-  const edge=mat(0xb9f4ff,{roughness:.44,metalness:.12});
+  const edge=mat(0x9dcfe9,{roughness:.72,metalness:0});
   const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>{const p=elsaCorsetPoint(sample,u,1,.008+.006*Math.sin(Math.PI*v));p[1]+=-.020+v*.026;return p;}),edge);neckline.name='Elsa dress · curved ice neckline';
-  const facets=mat(0xffffff,{vertexColors:true,roughness:.32,metalness:.16,side:T.FrontSide,emissive:0x000000});
-  const sequins=add(T,root,elsaCorsetSequinGeometry(T,sample,compact),facets);sequins.name='Elsa dress · raised crystal sequins';
-  const jewel=add(T,root,elsaDressJewel(T,sample),mat(0xffffff,{vertexColors:true,roughness:.29,metalness:.14,emissive:0x000000}));jewel.name='Elsa dress · central ice snowflake jewel';
+  // Keep the satin smooth: no raised sequins or central jewel on the dress.
   elsaAddSleeves(T,root,model);
  }else if(id==='elsa-cape'){
   const capeCols=compact?48:72,g=elsaClothGeometry(T,compact?24:36,capeCols,(u,v)=>elsaCapePoint(sample,u,v,0),'cape'),map=elsaCapeAtlas(T,compact);

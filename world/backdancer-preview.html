@@ -4334,6 +4334,10 @@ await mountMojiriDance();
   b.onclick=async()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createMasterMotionV2}=await import('./master-motion-v2-admin.js?v=1');if(!adminWorld||!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createMasterMotionV2(T).preview(()=>adminWorld&&hasAdminAccess()&&worldAccess());}catch(e){console.warn('Master motion V2',e);setSkillHint('V2 테스트 실패: '+e.message);}finally{b.disabled=false;}};
  }catch(e){console.warn('Master motion V2 unavailable',e);}
  if(adminWorld&&hasAdminAccess())try{
+  const b=document.createElement('button');b.type='button';b.id='bodyIsolationV2';b.textContent='MASTER MOTION V2 · 어깨/몸통 아이솔레이션';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
+  b.onclick=async()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createBodyIsolation}=await import('./body-isolation-v2-admin.js?v=1');if(!adminWorld||!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createBodyIsolation(T).preview(()=>adminWorld&&hasAdminAccess()&&worldAccess());}catch(e){console.warn('Body isolation V2',e);setSkillHint('아이솔레이션 테스트 실패: '+e.message);}finally{b.disabled=false;}};
+ }catch(e){console.warn('Body isolation unavailable',e);}
+ if(adminWorld&&hasAdminAccess())try{
   const b=document.createElement('button');b.type='button';b.id='masterMotionFirestarter';b.textContent='MASTER MOTION · FIRESTARTER 인간형 초안';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
   b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createHumanFirestarter}=await import('./backdancer-preview-motion.js?v=13');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createHumanFirestarter(T).preview({canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),audio:firestarterAudio});}catch(e){console.warn('Human FIRESTARTER',e);setSkillHint('인간형 안무 테스트 실패: '+e.message);}finally{b.disabled=false;}};
  }catch(e){console.warn('Human FIRESTARTER unavailable',e);}

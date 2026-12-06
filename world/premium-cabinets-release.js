@@ -4,6 +4,7 @@ import {arcadeCameraLimit} from './abc-arcade-stage2.js?v=3';
 const SCALE=1.875, GROWTH=SCALE/1.25;
 const designs=[
  {id:'abc',title:'DROP THE BEAT',sub:'ABC SONG',x:-10.88,z:-9.15,heading:Math.PI/2,body:0x6536a2,accent:0xf695ed,light:'#fa87e5',ink:'#372051',icon:'♫'},
+ {id:'word-alchemist',title:'WORD ALCHEMIST',sub:'워드 연금술사',x:10.78,z:0,heading:-Math.PI/2,body:0x18364c,accent:0x78e4ee,light:'#b3f5fa',ink:'#142a3b',icon:'✧'},
  {id:'word-catch',title:'WORD CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}

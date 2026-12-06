@@ -1,4 +1,4 @@
-// FIRESTARTER v7 · whole-body coordination and multi-axis refinement of the stored 16.033 s reference retarget.
+// FIRESTARTER v8 · timing, contact and landing refinement of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
@@ -161,9 +161,12 @@ const armTracks=[0,1].map(i=>rows.map(r=>[r[0],...A[r[2+i]],...AX[r[2+i]]]).conc
 const legTracks=[0,1].map(i=>rows.map(r=>[r[0],...L[r[4+i]],...LX[r[4+i]]]));
 // Shape-preserving cubic with zero slope on reversals; time-based, not frame-based.
 // Local extrema are retained so the fast elbow hits do not get averaged away.
-function trackAt(track,t){
+function trackAt(track,t,accentStrength=0){
  let i=0;while(i<track.length-2&&t>track[i+1][0])i++;
- const a=track[i],b=track[i+1],dt=b[0]-a[0],f=clamp((t-a[0])/dt,0,1),u=f*f,v=u*f;
+ const a=track[i],b=track[i+1],dt=b[0]-a[0],linear=clamp((t-a[0])/dt,0,1);
+ // Preserve every timed key. Fast accents reach their target early, then settle;
+ // long sweeps retain continuous cubic motion. Zero offset at either endpoint.
+ const f=linear+accentStrength*linear*linear*(1-linear)*(1-linear)*4,u=f*f,v=u*f;
  return a.slice(1).map((x,k)=>{
   const j=k+1,y=b[j],d=(y-x)/dt;
   const m0=i?slope((x-track[i-1][j])/(a[0]-track[i-1][0]),d):0;
@@ -229,16 +232,32 @@ export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  let i=0;while(i<rows.length-2&&t>rows[i+1][0])i++;
  const f=clamp((t-rows[i][0])/(rows[i+1][0]-rows[i][0]),0,1);
- const k=keys[i].map((_,j)=>sample(i,f,j)),a=trackAt(armTracks[0],t),b=trackAt(armTracks[1],t),l=trackAt(legTracks[0],t),r=trackAt(legTracks[1],t);
- const floor=clamp(k[25],0,1),air=clamp(k[24],0,.08);
+ const k=keys[i].map((_,j)=>sample(i,f,j));
+ // Phase accents follow the authored gesture times, not a newly measured beat map.
+ const hit=Math.max(turnFade(t,1.12,1.90),turnFade(t,4.75,5.64),turnFade(t,7.75,8.33),turnFade(t,12.38,12.88));
+ const a=trackAt(armTracks[0],t,.55*hit),b=trackAt(armTracks[1],t,.55*hit);
+ const l=trackAt(legTracks[0],t),r=trackAt(legTracks[1],t);
+ const floor=clamp(k[25],0,1);
+ // A single continuous flight arc, zero at takeoff and touchdown, with the apex
+ // aligned to the existing 10.5–10.75 second jump anchors.
+ const flight=clamp((t-10.32)/.66,0,1),air=.082*4*flight*(1-flight);
+ const landing=turnFade(t,10.98,11.10)*(1-ease01((t-11.10)/.12));
+ const prepare=turnFade(t,10.18,10.32)*(1-ease01((t-10.32)/.08));
  const c=trackAt(coordination,t),ground=(1-ease01(floor/.10)),turn=Math.max(turnFade(t,11.05,11.95),turnFade(t,12.65,13.25));
  const freedom=ground*(1-turn)*(1-ease01(air/.012));
+ // Compression and recovery are applied to the existing leg tracks, not to the audio.
+ for(const leg of [l,r]){
+  const flexAmount=prepare*6+landing*8;
+  leg[0]=clamp(leg[0]-flexAmount*.55,-120,65);
+  leg[1]=clamp(leg[1]+flexAmount,0,140);
+  leg[2]=clamp(leg[2]-flexAmount*.32,-55,45);
+ }
  const flex=v=>Math.max(0,-v[0])*.8+Math.max(0,v[1]-12);
  const left=clamp((flex(r)-flex(l)+20)/40+c[7]*.20,0,1);
  // Weight shift is in the facing coordinate system, before foot-lock correction.
  const weightX=clamp(c[5]+(1-2*left)*.018,-.05,.05)*freedom;
  const weightZ=c[6]*freedom;
  const faceYaw=k[2]+c[0]*ground,torsoYaw=c[1]*ground,pelvisYaw=c[2]*ground;
- const roll=k[0]+c[3]*ground,tilt=k[1]+c[4]*ground;
- return {roll:roll*rad,tilt:tilt*rad,yaw:faceYaw*rad,torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
+ const roll=k[0]+c[3]*ground,tilt=k[1]+c[4]*ground+prepare*2+landing*3;
+ return {roll:roll*rad,tilt:tilt*rad,yaw:faceYaw*rad,torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
 }

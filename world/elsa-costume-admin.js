@@ -143,6 +143,74 @@ function elsaBraidGeometry(T,sample,id,compact){
  for(let j=0;j<cols;j++)idx.push(last+j,last+(j+1)%cols,end);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
+function elsaHairTexture(T,compact){
+ // One periodic, deterministic fibre atlas per item. No downloaded textures or per-frame work.
+ const W=compact?256:512,H=compact?128:256,data=new Uint8Array(W*H*4);
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+  const u=i/W,v=j/H,a=u*TAU,b=v*TAU;
+  const warp=.15*Math.sin(b+a*3)+.09*Math.sin(b*2-a*5);
+  const fine=Math.sin(a*43+warp)+.46*Math.sin(a*67+.7*Math.sin(b+a*2))+.24*Math.cos(a*97-b*.0);
+  const ribbons=.55*Math.cos(a*12+.3*Math.sin(b))+.27*Math.sin(a*23-b);
+  const k=1+.021*fine+.026*ribbons;
+  const ix=(j*W+i)*4;data[ix]=Math.round(clamp(247*k,0,255));data[ix+1]=Math.round(clamp(232*k,0,255));data[ix+2]=Math.round(clamp(205*k,0,255));data[ix+3]=255;
+ }
+ const tex=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
+ tex.name='Elsa ivory directional silk fibres';tex.colorSpace=T.SRGBColorSpace;
+ tex.wrapS=T.RepeatWrapping;tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=compact?1:4;tex.needsUpdate=true;return tex;
+}
+function elsaHairFlowGeometry(T,g,compact,lock=-1){
+ // Duplicate only UV-seam and pole vertices. Preserve original positions, normals and triangle topology.
+ const crown=lock<0,rows=crown?(compact?24:36):(compact?42:66),cols=crown?(compact?64:96):(compact?12:16);
+ const source=g.getAttribute('position'),norm=g.getAttribute('normal'),index=g.index.array;
+ const end=crown?-1:source.count-1,p=[],n=[],uv=[],colors=[],idx=[],cache=new Map();
+ function ring(id){return id===0?[0,0]:id===end?[rows,0]:[1+Math.floor((id-1)/cols),(id-1)%cols];}
+ function append(id,j,key){
+  if(cache.has(key))return cache.get(key);
+  const [i]=ring(id),t=i/rows,a=j/cols*TAU;
+  const front=elsaBangEase((Math.cos(a)-.03)/.36),flow=elsaBangEase((t-.18)/.82);
+  const shift=crown?flow*(.91*front-.38*(1-front)):.05*Math.sin(t*TAU*3+lock);
+  const u=(a-shift)/TAU,v=t;
+  const edge=elsaBangEase(t/.16)*elsaBangEase((1-t)/.13);
+  const shadow=crown?1-.085*edge*(.5+.5*Math.cos(5*(a-shift))):1-.14*edge*(.5-.5*Math.sin(a))-.055*edge*Math.max(0,-elsaBraidLane(lock,t)[1]);
+  const out=p.length/3;p.push(source.getX(id),source.getY(id),source.getZ(id));n.push(norm.getX(id),norm.getY(id),norm.getZ(id));uv.push(u,v);colors.push(shadow,shadow,shadow);cache.set(key,out);return out;
+ }
+ for(let k=0;k<index.length;k+=3){
+  const ids=[index[k],index[k+1],index[k+2]],js=ids.filter(id=>id!==0&&id!==end).map(id=>ring(id)[1]),seam=Math.max(...js)-Math.min(...js)>cols/2;
+  const unwrap=j=>seam&&j===0?cols:j;
+  const center=js.map(unwrap).reduce((a,b)=>a+b,0)/js.length;
+  for(const id of ids){const pole=id===0||id===end,j=pole?center:unwrap(ring(id)[1]);idx.push(append(id,j,pole?id+':pole:'+k:id+':'+j));}
+ }
+ const out=new T.BufferGeometry();out.setAttribute('position',new T.Float32BufferAttribute(p,3));out.setAttribute('normal',new T.Float32BufferAttribute(n,3));out.setAttribute('uv',new T.Float32BufferAttribute(uv,2));out.setAttribute('color',new T.Float32BufferAttribute(colors,3));out.setIndex(idx);out.computeBoundingSphere();g.dispose();return out;
+}
+function elsaHairMaterial(T,compact){
+ const map=elsaHairTexture(T,compact),params={color:0xffffff,map,vertexColors:true,roughness:compact?.53:.49,metalness:0,side:T.DoubleSide};
+ if(compact||!T.MeshPhysicalMaterial)return new T.MeshStandardMaterial(params);
+ return new T.MeshPhysicalMaterial({...params,specularIntensity:.38,anisotropy:.26,anisotropyRotation:Math.PI/2,clearcoat:0,bumpMap:map,bumpScale:.009});
+}
+function elsaCrystalGeometry(T,r){
+ // Closed faceted lozenges: six main rays, twelve angled branches, central jewel.
+ const p=[],colors=[],palette=[0x75c7ef,0xc4eeff,0x98dbff,0xe0f6ff].map(c=>new T.Color(c));
+ function face(a,b,c,shade){p.push(...a,...b,...c);const col=palette[shade%4];for(let i=0;i<3;i++)colors.push(col.r,col.g,col.b);}
+ function facet(x,y,dx,dy,len,width,height){
+  const cx=x+dx*len*.50,cy=y+dy*len*.50,sx=-dy*width,sy=dx*width;
+  const A=[x,y,0],B=[cx+sx,cy+sy,0],C=[x+dx*len,y+dy*len,0],D=[cx-sx,cy-sy,0],U=[cx,cy,height],L=[cx,cy,-height*.48],ring=[A,B,C,D];
+  for(let i=0;i<4;i++){face(U,ring[(i+1)%4],ring[i],i);face(L,ring[i],ring[(i+1)%4],i+1);}
+ }
+ for(let k=0;k<6;k++){const a=k*TAU/6,dx=Math.cos(a),dy=Math.sin(a);facet(dx*r*.08,dy*r*.08,dx,dy,r*.92,r*.115,r*.135);for(const s of [-1,1]){const b=a+s*.86;facet(dx*r*.49,dy*r*.49,Math.cos(b),Math.sin(b),r*.43,r*.075,r*.085);}}
+ facet(-r*.19,0,1,0,r*.38,r*.19,r*.22);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+function elsaCrystalCluster(T,root,sample,material){
+ // Follow local surface orientation; all pieces sit on the hair, not floating in world space.
+ for(const [a,y,r,spin] of [[.86,1.92,.116,.14],[.59,1.99,.074,-.16],[1.10,1.84,.073,.3]]){
+  const t=2/Math.PI*Math.acos(1-clamp((2.12-y)/(2.12-elsaHairline(a)),0,1));
+  const point=(b,v)=>new T.Vector3(...elsaSideBackPoint(sample,b,clamp(v,.001,.999)));
+  const p=point(a,t),da=point(a+.004,t).sub(point(a-.004,t)),dt=point(a,t+.004).sub(point(a,t-.004));
+  const normal=dt.cross(da).normalize();if(normal.dot(new T.Vector3(Math.sin(a),0,Math.cos(a)))<0)normal.negate();
+  const mesh=add(T,root,elsaCrystalGeometry(T,r),material);mesh.name='Elsa hair · faceted ice snowflake';
+  mesh.position.copy(p).addScaledVector(normal,.017);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal);mesh.rotateZ(spin);
+ }
+}
 export function elsaDressPoint(sample,u,v,part){
  const a=u*TAU;
  if(part==='bodice'){
@@ -178,13 +246,14 @@ export function createElsaItem(T,id,sample,compact=false){
   g.morphAttributes.position=[new T.Float32BufferAttribute(delta,3)];g.morphTargetsRelative=true;
   const mesh=add(T,root,g,mat(0xffffff,{map:clothTexture(T,true),transparent:true,opacity:.58,depthWrite:false,roughness:.68,metalness:0}));mesh.renderOrder=3;mesh.userData.elsaMotion=true;
  }else if(id==='elsa-hair'){
-  const gold=mat(0xffebc2,{roughness:.57}),light=mat(0xfff4dc),shade=mat(0xe4cc9f),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
-  const base=add(T,root,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),gold);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
+  const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
+  const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});
+  const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),compact),silk);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
   // Stage 4: alternating left/right locks, not the former spiral cords.
-  for(let i=0;i<3;i++){const lock=add(T,root,elsaBraidGeometry(T,sample,i,compact),[gold,light,shade][i]);lock.name='Elsa hair · plait lock '+(i+1);}
+  for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);}
   const tieT=(1.77-.57)/(1.77-.48),tieRoute=elsaBraidRoute(tieT),tieP=sample(tieRoute.y,tieRoute.a),tieLift=lerp(.115,.218,tieRoute.root)*tieRoute.scale+.025*(1-tieRoute.scale);
   const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(tieP[0]+tieLift*Math.sin(tieRoute.a),tieRoute.y,tieP[2]+tieLift*Math.cos(tieRoute.a));tie.scale.set(1,.55,1);
-  const pinAngle=.86,pinT=2/Math.PI*Math.acos(1-clamp((2.12-1.92)/(2.12-elsaHairline(pinAngle)),0,1)),pin=elsaBangPoint(sample,pinAngle,pinT);pin[2]+=.028;for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
+  elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);
  return root;
 }

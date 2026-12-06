@@ -108,11 +108,13 @@ export function createPortalEffects(T,scene,player,rig){
  const pointsMat=new T.PointsMaterial({map:sprite,size:.105,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
  pointsMat.onBeforeCompile=shader=>{shader.vertexShader='attribute float sparkleSize;\n'+shader.vertexShader.replace('gl_PointSize = size;','gl_PointSize = size * sparkleSize;');};
  const points=new T.Points(pointsGeo,pointsMat);points.frustumCulled=false;root.add(points);
- const original=[];rig.traverse(m=>{if(m.isMesh){original.push({mesh:m,material:m.material,shadow:m.castShadow,fade:null});}});
+ // Snapshot the current equipped materials at the start of each fade, not at world boot.
+ const original=[];
+ function snapshot(){original.length=0;rig.traverseVisible(m=>{if(m.isMesh&&m.geometry?.getAttribute('position'))original.push({mesh:m,material:m.material,shadow:m.castShadow,fade:null});});}
  const fadeMaterials=new Map();let fading=false;
- function restore(){if(!fading)return;for(const o of original){o.mesh.material=o.material;o.mesh.castShadow=o.shadow;o.fade=null;}for(const m of fadeMaterials.values())m.dispose();fadeMaterials.clear();rig.visible=true;fading=false;}
+ function restore(){if(!fading)return;for(const o of original){if(o.mesh.material===o.fade)o.mesh.material=o.material;o.mesh.castShadow=o.shadow;o.fade=null;}for(const m of fadeMaterials.values())m.dispose();fadeMaterials.clear();rig.visible=true;fading=false;}
  function dissolve(amount){amount=sat(amount);if(amount<=.001){restore();return;}
-  if(!fading){for(const o of original){let m=fadeMaterials.get(o.material);if(!m){m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.customProgramCacheKey=o.material.customProgramCacheKey;m.transparent=true;m.depthWrite=false;fadeMaterials.set(o.material,m);}o.fade=m;o.mesh.material=m;}fading=true;}
+  if(!fading){snapshot();for(const o of original){let m=fadeMaterials.get(o.material);if(!m){m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.customProgramCacheKey=o.material.customProgramCacheKey;m.transparent=true;m.depthWrite=false;fadeMaterials.set(o.material,m);}o.fade=m;o.mesh.material=m;}fading=true;}
   for(const m of fadeMaterials.values()){m.opacity=1-amount;if(m.emissive){m.emissive.setHex(0x9bdfff);m.emissiveIntensity=amount*.85;}}
   for(const o of original)o.mesh.castShadow=amount<.25&&o.shadow;rig.visible=amount<.985;
  }
@@ -121,8 +123,9 @@ export function createPortalEffects(T,scene,player,rig){
  // Sample triangle surfaces in current world pose, then convert to coordinates relative to cast origin.
  const samples=new Float32Array(N*3),tmp=new T.Vector3(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),origin=new T.Vector3();
  function capture(count=N){
+  if(!fading)snapshot();
   player.updateMatrixWorld(true);origin.setFromMatrixPosition(player.matrixWorld);
-  const list=original.map(o=>{const g=o.mesh.geometry,p=g.getAttribute('position'),idx=g.index;return {mesh:o.mesh,p,idx,count:Math.floor((idx?idx.count:p.count)/3),weight:Math.max(.01,o.mesh.scale.x*o.mesh.scale.y+o.mesh.scale.y*o.mesh.scale.z+o.mesh.scale.z*o.mesh.scale.x)}});let total=list.reduce((v,o)=>v+o.weight,0);
+  const list=original.map(o=>{const g=o.mesh.geometry,p=g.getAttribute('position'),idx=g.index;return {mesh:o.mesh,p,idx,count:Math.floor((idx?idx.count:p.count)/3),weight:Math.max(.01,o.mesh.scale.x*o.mesh.scale.y+o.mesh.scale.y*o.mesh.scale.z+o.mesh.scale.z*o.mesh.scale.x)}});let total=list.reduce((v,o)=>v+o.weight,0);if(!list.length)return;
   for(let i=0;i<count;i++){let k=noise[i][0]*total,o=list[0];for(const a of list){o=a;k-=a.weight;if(k<=0)break;}const j=Math.min(o.count-1,Math.floor(noise[i][1]*o.count))*3,at=n=>o.idx?o.idx.getX(j+n):j+n;o.mesh.getVertexPosition(at(0),va);o.mesh.getVertexPosition(at(1),vb);o.mesh.getVertexPosition(at(2),vc);const r=Math.sqrt(noise[i][2]),q=noise[i][3];tmp.copy(va).multiplyScalar(1-r).addScaledVector(vb,r*(1-q)).addScaledVector(vc,r*q).applyMatrix4(o.mesh.matrixWorld).sub(origin);samples[i*3]=tmp.x;samples[i*3+1]=tmp.y;samples[i*3+2]=tmp.z;}
  }
  let previous={g:0,p:0,b:0,d:0,time:0},departureCaptured=false;
@@ -181,6 +184,7 @@ export function createPortalEffects(T,scene,player,rig){
  }
  function resetAtPlayer(arrival=false){restore();root.position.copy(player.position);departureCaptured=false;if(arrival)capture();previous={g:0,p:0,b:0,d:0,time:0,charge:false};}
  return {
+  get isFading(){return fading;},
   start(){resetAtPlayer();render(0,0,0,0,0)},
   cast(t,charge=false){const depart=charge?4.3:4;if(t>=depart&&!departureCaptured){capture(charge?chargeN:N);departureCaptured=true;}const g=ease(t),p=ease((t-1)/3),q=sat((t-depart)/(5-depart));const b=t>=depart?Math.sin(Math.PI*sat(q*.94))*.7+.30*q:charge?.16*ease((t-3.5)/.8):0;render(g,p,b,q,t,'cast',1,charge);dissolve(ease(q/.86));},
   arrive(){resetAtPlayer(true);render(1,1,.65,0,0,'arrival');dissolve(1);},

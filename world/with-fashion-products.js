@@ -6,3 +6,6 @@ export const PAID_FASHION_ITEMS=Object.freeze([
 export const PAID_FASHION_PRICES=Object.freeze(Object.fromEntries(PAID_FASHION_ITEMS.map(p=>[p.id,p.price])));
 export const paidFashion=id=>typeof id==='string'&&Object.hasOwn(PAID_FASHION_PRICES,id);
 export const fashionOwned=(id,owned)=>!paidFashion(id)||owned.has(id);
+
+// Preview-only phase; keep receipts and catalog prices intact for later reactivation.
+export const FASHION_PURCHASES_ENABLED=false;

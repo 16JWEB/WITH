@@ -792,7 +792,7 @@ function syncArmRoots(model){
  // The three-bone lengths, weights, rest channels and leg contacts remain unchanged.
  for(const [name,side] of [['L arm',-1],['R arm',1]]){const arm=model.getObjectByName(name);if(arm)arm.position.x=side*(appearanceMode>=9?.55:appearanceMode>=7?.605:.54);}
 }
-function syncCharacterShape(model){syncBodyShape(model,bodyMesh.geometry);syncPartShape(model,activeParts);syncArmRoots(model);}
+function syncCharacterShape(model){syncBodyShape(model,firestarterHeadRig?.active&&model!==rig?bodyGeometry(appearanceMode):bodyMesh.geometry);syncPartShape(model,activeParts);syncArmRoots(model);}
 syncPartShape(rig,activeParts);syncArmRoots(rig);
 articulatedRig.sync();
 // Clone the skeleton as well as the mesh, so neutral GLB exports never use live bones.
@@ -1058,7 +1058,7 @@ const marker=mesh(new T.RingGeometry(.22,.29,40),new T.MeshBasicMaterial({color:
 const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:0,pitch:.22,distance:6.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
 // UI and input bridge. Cancellation restores the model before forwarding the original action.
 const skillToggle=document.getElementById('skillToggle'),skillPanel=document.getElementById('skillPanel'),skillButton=document.getElementById('portalSkill'),skillHint=document.getElementById('skillHint');
-var mojiriDance=null,mojiriDanceButton=null,firestarterDanceButton=null,firestarterAudio=null,danceMode='mojiri';
+var mojiriDance=null,mojiriDanceButton=null,firestarterDanceButton=null,firestarterAudio=null,firestarterHeadRig=null,danceMode='mojiri';
 function syncMojiriDanceButton(){for(const [b,id,label] of [[mojiriDanceButton,'mojiri','모지리 춤 (J)'],[firestarterDanceButton,'firestarter','FIRESTARTER 춤']]){if(!b)continue;const active=!!mojiriDance?.active&&danceMode===id;b.textContent=(active?'■ ':'♫ ')+label+(active?' 중단':'');b.setAttribute('aria-pressed',String(active));b.hidden=!hasAdminAccess();}}
 function stopMojiriDance(immediate=true){if(danceMode==='firestarter')firestarterAudio?.stop();if(mojiriDance?.stop(immediate)){syncMojiriDanceButton();return true;}return false;}
 const portalBook=adminWorld?(await import('./portal-spellbook-admin.js?v=1')).createPortalBook({canAccess:()=>hasAdminAccess()&&worldAccess()}):null;
@@ -3467,6 +3467,15 @@ function makeScarf(){
   }
   const elsaLegPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
   const elsaLimbPoints=[...motionArmPoints,...elsaLegPoints];
+  const headLocalArmPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
+  function hairCollisionArms(){
+   if(!firestarterHeadRig?.active)return motionArmPoints;
+   for(let i=0;i<2;i++)for(let j=0;j<4;j++){
+    motionArmTemp.set(...motionArmPoints[i][j]);firestarterHeadRig.toHeadLocal(motionArmTemp);
+    const p=headLocalArmPoints[i][j];p[0]=motionArmTemp.x;p[1]=motionArmTemp.y;p[2]=motionArmTemp.z;
+   }
+   return headLocalArmPoints;
+  }
   function sampleElsaLegs(){
    for(let i=0;i<2;i++){
     const bones=articulatedRig.limbs[i].leg.bones;
@@ -3517,7 +3526,7 @@ function makeScarf(){
     if(hair?.visible||clothVisible)sampleCosmeticArms();
     if(clothVisible)sampleElsaLegs();
     elsaCostume.stepElsaClothMotion(dress,cape,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,clothVisible?elsaLimbPoints:null,danceGain);
-    elsaCostume.stepElsaHairMotion(hair,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,hair?.visible?motionArmPoints:null,danceGain);
+    elsaCostume.stepElsaHairMotion(hair,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,hair?.visible?hairCollisionArms():null,danceGain);
    }
    const hat=cache.get(equipped.head),scarf=cache.get('winter-scarf');
    if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}
@@ -4173,11 +4182,11 @@ function canMojiriDance(){
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=12');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=13');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;
-  let firestarter=null;try{const {firestarterDancePose,FIRESTARTER_DURATION}=await import('./firestarter-dance-admin.js?v=8');if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,pose:firestarterDancePose,duration:FIRESTARTER_DURATION,advancedContact:true,oneShot:true,bodyGroundPoints:(()=>{let cacheMode=-1,points=[];return ()=>{if(cacheMode===appearanceMode)return points;cacheMode=appearanceMode;points=[];const mode=appearanceMode;for(let i=0;i<=16;i++){const y=low+(high-low)*i/16,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);for(let j=0;j<20;j++)points.push(bodySurface(y,j*Math.PI/10,rx,rz,mode>=2,mode>=4&&mode<7));}return points;};})(),heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),bodyClearance:(x,y,z,r)=>{if(y<=low||y>=high)return 0;const mode=appearanceMode,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);if(rx<.001||rz<.001)return 0;const a=Math.atan2(x/rx,z/rz),p=bodySurface(y,a,rx,rz,mode>=2,mode>=4&&mode<7);return Math.hypot(p[0],p[2])+r-Math.hypot(x,z);},footMeshes:()=>{const result=danceOptions.footMeshes();const shoes=rig.getObjectByName('Avatar · elsa-shoes');if(shoes?.visible)shoes.traverse(o=>{if(o.isSkinnedMesh&&o.visible)result.push(o);});return result;}});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
+  let firestarter=null;try{const [{firestarterDancePose,FIRESTARTER_DURATION},{createFirestarterNeck}]=await Promise.all([import('./firestarter-dance-admin.js?v=9'),import('./firestarter-neck-admin.js?v=1')]);if(hasAdminAccess())firestarterHeadRig=createFirestarterNeck(T,{rig,body:bodyMesh,ears});if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,headRig:firestarterHeadRig,pose:firestarterDancePose,duration:FIRESTARTER_DURATION,advancedContact:true,oneShot:true,bodyGroundPoints:(()=>{let cacheMode=-1,points=[];return ()=>{if(cacheMode===appearanceMode)return points;cacheMode=appearanceMode;points=[];const mode=appearanceMode;for(let i=0;i<=16;i++){const y=low+(high-low)*i/16,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);for(let j=0;j<20;j++)points.push(bodySurface(y,j*Math.PI/10,rx,rz,mode>=2,mode>=4&&mode<7));}return points;};})(),heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),bodyClearance:(x,y,z,r)=>{if(y<=low||y>=high)return 0;const mode=appearanceMode,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);if(rx<.001||rz<.001)return 0;const a=Math.atan2(x/rx,z/rz),p=bodySurface(y,a,rx,rz,mode>=2,mode>=4&&mode<7);return Math.hypot(p[0],p[2])+r-Math.hypot(x,z);},footMeshes:()=>{const result=danceOptions.footMeshes();const shoes=rig.getObjectByName('Avatar · elsa-shoes');if(shoes?.visible)shoes.traverse(o=>{if(o.isSkinnedMesh&&o.visible)result.push(o);});return result;}});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
   if(!hasAdminAccess())return;
   const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
   function toggleDance(id='mojiri'){

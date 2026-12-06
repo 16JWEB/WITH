@@ -76,9 +76,11 @@ export function buildMeadowPreview(T,{compact=false}={}){
  for(const [i,r] of layout.roads.entries()){roadSurface(r.w+.42,r.d+.42,edge,r.x,r.z,.006+i*.0001);roadSurface(r.w,r.d,sand,r.x,r.z,.015+i*.0001);}
  flat(new T.CircleGeometry(9.65,64),edge,0,0,.024);flat(new T.CircleGeometry(9.35,64),sand,0,0,.027);
  flat(new T.CircleGeometry(3,40),green,0,0,.034);
- mesh(new T.CylinderGeometry(.65,1.1,5.7,12),bark,0,2.85,0);
+ const originalTree=new T.Group();originalTree.name='기본 중앙나무';outer.add(originalTree);
+ mesh(new T.CylinderGeometry(.65,1.1,5.7,12),bark,0,2.85,0,1,1,1,originalTree);
  const crown=[[0,6.5,0,3.4,3,3.2],[-2.1,5.4,.4,2.3,2.4,2.4],[2.1,5.5,-.4,2.4,2.4,2.3],[.5,8,-.3,2.3,2.1,2.3]];
- batch(ball,white,crown.map((c,i)=>[...c,0,[0x659e4e,0x83b864,0x76ac56,0x9ac772][i]]),true);
+ batch(ball,white,crown.map((c,i)=>[...c,0,[0x659e4e,0x83b864,0x76ac56,0x9ac772][i]]),true,originalTree);
+ const centralTree=createCentralTreeSelector(T,outer,originalTree,{compact});
  block(0,0,1.3,10,crown.map(([x,y,z,sx,sy,sz])=>({x,y,z,r:Math.max(sx,sy,sz)})).concat([{x:0,y:2,z:0,r:1}]));
  function bench(id,x,z,yaw){
   const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;outer.add(group);group.name='Bench '+id;
@@ -114,5 +116,70 @@ export function buildMeadowPreview(T,{compact=false}={}){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value);}},update(t){mill.update(t);gardenTime=t;}};
+}
+
+/** WITH central garden concept variants, admin only. The original stays default.
+ * Pink cherry blossom, red maple, golden ginkgo from the approved concept sheet. */
+export const CENTRAL_TREE_VARIANTS=Object.freeze([
+ {id:'original',name:'기본 나무'},
+ {id:'cherry',name:'벚나무',seed:261,spread:4.45,height:9.8,wood:0x775047,leaf:[0xffa8c8,0xffc9df,0xffe3ed,0xe980ad]},
+ {id:'maple',name:'단풍나무',seed:372,spread:4.15,height:10.4,wood:0x785039,leaf:[0xa82422,0xd94b24,0xf47e27,0xe23c22,0xffb141]},
+ {id:'ginkgo',name:'은행나무',seed:483,spread:3.65,height:11.4,wood:0x867451,leaf:[0xd49b16,0xf0c62c,0xffdc51,0xeeb333]}
+].map(Object.freeze));
+export function centralTreePlan(id,compact=false){
+ const s=CENTRAL_TREE_VARIANTS.find(v=>v.id===id&&v.id!=='original');if(!s)return null;
+ let seed=s.seed;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const branches=[],clusters=[],foliage=[];
+ const branch=(points,radii)=>branches.push({points,radii});
+ branch([[0,.04,0],[-.18,2.1,.05],[.13,4.2,-.06],[.05,6.2,.10],[.08,s.height*.83,0]],[.96,.78,.58,.32,.09]);
+ for(let i=0;i<7;i++){const a=i*2*Math.PI/7+.18;branch([[1.15*Math.cos(a),.08,1.15*Math.sin(a)],[.72*Math.cos(a),.32,.72*Math.sin(a)],[.26*Math.cos(a),1.06,.26*Math.sin(a)]],[.11,.30,.40]);}
+ const count=id==='ginkgo'?10:8;
+ for(let i=0;i<count;i++){
+  const a=i*2.399963,level=i/(count-1),r=s.spread*(.66-.29*level),y=5.1+level*(s.height-5.5),x=Math.cos(a)*r,z=Math.sin(a)*r;
+  branch([[0,3.5+level*2.1,0],[x*.43,y-.7,z*.43],[x,y,z]],[.30-.12*level,.18-.08*level,.055]);
+  for(let j=0;j<3;j++){const b=a+(j-1)*.75,rr=.65+rand()*.55,tip=[x+Math.cos(b)*rr,y+.36+rand()*.72,z+Math.sin(b)*rr];branch([[x*.72,y-.24,z*.72],[x,y,z],tip],[.12,.085,.023]);clusters.push({x:tip[0],y:tip[1],z:tip[2],r:.90+rand()*.42});}
+ }
+ clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
+ for(const p of clusters)for(let j=0;j<(compact?54:105);j++){
+  const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*.71,z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.26:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+ }
+ return {spec:s,branches,clusters,foliage};
+}
+export function buildCentralTreeVariant(T,id,{compact=false}={}){
+ const p=centralTreePlan(id,compact);if(!p)throw Error('Unknown central tree '+id);
+ const root=new T.Group();root.name=p.spec.name+' · central garden';const sides=compact?8:12;
+ const barkPos=[],barkColors=[],barkIndex=[];
+ for(const b of p.branches){
+  const curve=new T.CatmullRomCurve3(b.points.map(v=>new T.Vector3(...v))),steps=compact?8:13,base=barkPos.length/3,frames=curve.computeFrenetFrames(steps,false);
+  for(let j=0;j<=steps;j++){
+   const u=j/steps,q=curve.getPointAt(u),k=u*(b.radii.length-1),i=Math.min(b.radii.length-2,Math.floor(k)),radius=b.radii[i]+(b.radii[i+1]-b.radii[i])*(k-i);
+   for(let n=0;n<sides;n++){
+    const a=n*2*Math.PI/sides,r=radius*(1+.11*Math.sin(a*5+j*.48)+.055*Math.cos(a*3-j*.9)),x=q.clone().addScaledVector(frames.normals[j],Math.cos(a)*r).addScaledVector(frames.binormals[j],Math.sin(a)*r);
+    barkPos.push(x.x,x.y,x.z);const f=.73+.24*(.5+.5*Math.sin(a*5+j*.37)),color=new T.Color(p.spec.wood).multiplyScalar(f);barkColors.push(color.r,color.g,color.b);
+    if(j<steps){const v=base+j*sides+n,w=base+j*sides+(n+1)%sides;barkIndex.push(v,w,w+sides,v,w+sides,v+sides);}
+   }
+  }
+ }
+ const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(barkPos,3));bg.setAttribute('color',new T.Float32BufferAttribute(barkColors,3));bg.setIndex(barkIndex);bg.computeVertexNormals();
+ const trunk=new T.Mesh(bg,new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));trunk.castShadow=true;trunk.receiveShadow=true;root.add(trunk);
+ const shape=new T.Shape();
+ if(id==='cherry'){for(let i=0;i<=40;i++){const a=i*Math.PI*2/40,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}}
+ else if(id==='maple'){[[0,-.85],[-.18,-.4],[-.78,-.48],[-.58,-.06],[-1,.26],[-.42,.32],[-.5,.76],[-.14,.53],[0,1],[.14,.53],[.5,.76],[.42,.32],[1,.26],[.58,-.06],[.78,-.48],[.18,-.4]].forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));}
+ else{shape.moveTo(0,-.82);shape.quadraticCurveTo(-1.06,-.04,-.91,.48);shape.quadraticCurveTo(-.65,1.05,-.08,.83);shape.lineTo(0,.68);shape.lineTo(.08,.83);shape.quadraticCurveTo(.65,1.05,.91,.48);shape.quadraticCurveTo(1.06,-.04,0,-.82);}
+ shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),leaves=new T.InstancedMesh(geo,mat,p.foliage.length),dummy=new T.Object3D();
+ for(const [i,l] of p.foliage.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
+ leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+ const crowns=new T.InstancedMesh(new T.SphereGeometry(1,compact?8:12,compact?6:8),new T.MeshStandardMaterial({color:0xffffff,roughness:1}),p.clusters.length);
+ for(const [i,b] of p.clusters.entries()){dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,0,0);dummy.scale.set(b.r*.63,b.r*.48,b.r*.63);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);crowns.setColorAt(i,new T.Color(p.spec.leaf[i%p.spec.leaf.length]));}
+ crowns.instanceMatrix.needsUpdate=true;crowns.instanceColor.needsUpdate=true;crowns.computeBoundingSphere();crowns.castShadow=true;root.add(crowns);return root;
+}
+export function createCentralTreeSelector(T,parent,original,{compact=false}={}){
+ const models=new Map([['original',original]]);let current='original';
+ function select(id){if(!CENTRAL_TREE_VARIANTS.some(v=>v.id===id))return false;if(id===current)return true;
+  if(!models.has(id)){const m=buildCentralTreeVariant(T,id,{compact});m.visible=false;parent.add(m);models.set(id,m);}
+  models.get(current).visible=false;models.get(id).visible=true;current=id;return true;
+ }
+ return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,get current(){return current;}};
 }

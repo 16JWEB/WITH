@@ -211,6 +211,86 @@ function elsaCrystalCluster(T,root,sample,material){
   mesh.position.copy(p).addScaledVector(normal,.017);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal);mesh.rotateZ(spin);
  }
 }
+function elsaBraidMotionDelta(x,z,t,kind){
+ // Anchored at the nape; lengthwise gain is shared by the three locks and the tie.
+ const w=elsaBangEase((t-.13)/.87),r=Math.hypot(x,z)||1,nx=x/r,nz=z/r;
+ const outward=kind===0?.105:.022,tangent=kind===1?.072:kind===2?-.072:0;
+ return [w*(nx*outward+nz*tangent),0,w*(nz*outward-nx*tangent)];
+}
+function installElsaBraidMotion(T,mesh,tieT=null){
+ const g=mesh.geometry,p=g.getAttribute('position'),uv=g.getAttribute('uv'),targets=[];
+ for(let k=0;k<3;k++){
+  const d=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+   const t=tieT===null?uv.getY(i):tieT,x=tieT===null?p.getX(i):mesh.position.x,z=tieT===null?p.getZ(i):mesh.position.z;
+   const q=elsaBraidMotionDelta(x,z,t,k);d.set(q,i*3);
+  }
+  targets.push(new T.Float32BufferAttribute(d,3));
+ }
+ g.morphTargetsRelative=true;g.morphAttributes.position=targets;
+ g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.12;
+ mesh.updateMorphTargets();mesh.userData.elsaBraidMotion=true;
+}
+function elsaBraidDrive(s,dt,speed,yaw,vy,dash,air,landing,calm){
+ dt=clamp(Number.isFinite(dt)?dt:0,0,.04);speed=clamp(Number.isFinite(speed)?speed:0,0,1);
+ yaw=Number.isFinite(yaw)?yaw:0;vy=Number.isFinite(vy)?vy:0;
+ const turn=s.yaw===null||dt===0?0:clamp(Math.atan2(Math.sin(yaw-s.yaw),Math.cos(yaw-s.yaw))/Math.max(.008,dt)/5,-1,1);s.yaw=yaw;
+ if(calm){speed=0;dash=air=landing=false;}
+ if(!calm&&s.air&&!air)s.kick=.65;
+ if(!calm&&landing&&!s.landing)s.kick=Math.max(s.kick,.85);
+ if(calm)s.kick=0;
+ s.air=!!air;s.landing=!!landing;s.kick*=Math.exp(-dt*7);
+ const k=1-Math.exp(-dt*10);s.run+=(speed-s.run)*k;s.turn+=((calm?0:turn)-s.turn)*k;
+ s.phase=(s.phase+dt*(3+8*s.run))%(Math.PI*2);
+ const lift=calm?0:clamp(.20*s.run+(dash?.35:0)+(air?clamp(.23+vy*.035,.05,.48):0)+s.kick+.10*s.run*Math.sin(s.phase*2),0,.9);
+ const sway=calm?0:clamp(.33*s.run*Math.sin(s.phase)-.52*s.turn,-.72,.72);
+ s.lift+=(lift-s.lift)*k;s.sway+=(sway-s.sway)*k;
+ if(Math.abs(s.lift)<.0001)s.lift=0;if(Math.abs(s.sway)<.0001)s.sway=0;
+ const a=clamp(s.lift,0,.9),b=clamp(s.sway,-.72,.72)*(1-a);
+ return [a,Math.max(0,b),Math.max(0,-b)];
+}
+function elsaArmDist2(x,y,z,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],q=dx*dx+dy*dy+dz*dz;
+ const t=q>1e-10?clamp(((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/q,0,1):0;
+ return (x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2+(z-a[2]-t*dz)**2;
+}
+function elsaBraidArmLimit(samples,weights,arms){
+ if(!arms?.length)return 1;
+ // Conservative sampled capsule guard: do not introduce a new overlap or worsen an existing one.
+ function safe(f){
+  for(const p of samples){
+   const dx=f*(p[3]*weights[0]+p[5]*weights[1]+p[7]*weights[2]),dz=f*(p[4]*weights[0]+p[6]*weights[1]+p[8]*weights[2]);
+   for(const arm of arms)for(let j=0;j<arm.length-1;j++){
+    const r=j===0?.22:j===1?.19:.16,r2=r*r,base=elsaArmDist2(p[0],p[1],p[2],arm[j],arm[j+1]);
+    if(elsaArmDist2(p[0]+dx,p[1],p[2]+dz,arm[j],arm[j+1])+1e-8<Math.min(r2,base))return false;
+   }
+  }
+  return true;
+ }
+ if(safe(1))return 1;let lo=0,hi=1;for(let i=0;i<5;i++){const m=(lo+hi)/2;if(safe(m))lo=m;else hi=m;}return lo;
+}
+const elsaBraidMotionStates=new WeakMap();
+function elsaBraidMotionState(root){
+ let s=elsaBraidMotionStates.get(root);if(s)return s;
+ const meshes=root.children.filter(m=>m.userData.elsaBraidMotion&&m.morphTargetInfluences),samples=[];
+ for(const m of meshes){
+  const p=m.geometry.getAttribute('position'),d=m.geometry.morphAttributes.position,uv=m.geometry.getAttribute('uv'),tie=!m.name.startsWith('Elsa hair · plait');
+  // All locks share the same length gain; subsample the moving lower area for the arm guard.
+  const stride=tie?4:Math.max(1,Math.floor(p.count/85));
+  for(let i=0;i<p.count;i+=stride){
+   if(!tie&&uv.getY(i)<.35)continue;
+   samples.push([p.getX(i)*m.scale.x+m.position.x,p.getY(i)*m.scale.y+m.position.y,p.getZ(i)*m.scale.z+m.position.z,d[0].getX(i)*m.scale.x,d[0].getZ(i)*m.scale.z,d[1].getX(i)*m.scale.x,d[1].getZ(i)*m.scale.z,d[2].getX(i)*m.scale.x,d[2].getZ(i)*m.scale.z]);
+  }
+ }
+ s={yaw:null,air:false,landing:false,kick:0,run:0,turn:0,phase:0,lift:0,sway:0,limit:1,meshes,samples};elsaBraidMotionStates.set(root,s);return s;
+}
+export function stepElsaHairMotion(root,dt,speed,yaw,vy,dash,air,landing,calm,arms){
+ if(!root)return;
+ if(!root.visible){const prev=elsaBraidMotionStates.get(root);if(prev)for(const m of prev.meshes)m.morphTargetInfluences.fill(0);elsaBraidMotionStates.delete(root);return;}
+ const s=elsaBraidMotionState(root),weights=elsaBraidDrive(s,dt,speed,yaw,vy,dash,air,landing,calm);
+ const limit=elsaBraidArmLimit(s.samples,weights,arms);s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3);
+ for(const m of s.meshes)for(let i=0;i<3;i++)m.morphTargetInfluences[i]=weights[i]*s.limit;
+}
 export function elsaDressPoint(sample,u,v,part){
  const a=u*TAU;
  if(part==='bodice'){
@@ -250,9 +330,9 @@ export function createElsaItem(T,id,sample,compact=false){
   const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});
   const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),compact),silk);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
   // Stage 4: alternating left/right locks, not the former spiral cords.
-  for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);}
+  for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
   const tieT=(1.77-.57)/(1.77-.48),tieRoute=elsaBraidRoute(tieT),tieP=sample(tieRoute.y,tieRoute.a),tieLift=lerp(.115,.218,tieRoute.root)*tieRoute.scale+.025*(1-tieRoute.scale);
-  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(tieP[0]+tieLift*Math.sin(tieRoute.a),tieRoute.y,tieP[2]+tieLift*Math.cos(tieRoute.a));tie.scale.set(1,.55,1);
+  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(tieP[0]+tieLift*Math.sin(tieRoute.a),tieRoute.y,tieP[2]+tieLift*Math.cos(tieRoute.a));tie.scale.set(1,.55,1);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
   elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);
  return root;

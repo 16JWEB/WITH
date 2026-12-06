@@ -161,7 +161,60 @@ export function willowSprayWind(x,y,z,tree,t,local,scaleY){
  const a=willowWindAt(x,y,z,tree,t),q=Math.min(1,Math.hypot(local[0],local[1],local[2])/2.55),bend=q*q,amp=Math.min(1.45,Math.max(.42,scaleY*.66)),phase=x*.19+z*.13;
  return {x:a.x+bend*amp*(.14*Math.sin(t*.94+phase-local[1]*.48)+.035*Math.sin(t*2.1+phase)),z:a.z+bend*amp*(.085*Math.cos(t*.81+phase-local[1]*.37))};
 }
-export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact=false}){
+// Stage 5: reuse the existing sun and shadow map. No light objects, decals or render targets.
+export function willowLightWeights(key){
+ const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
+ return {day:smooth(1.20,2.05,key),night:1-smooth(1.15,1.70,key)};
+}
+export function installWillowGroundLight(T,material,trees,light,compact=false){
+ if(!trees.length||!material)return;
+ const centers={value:trees.map(t=>new T.Vector3(t.x,t.z,t.h))},previous=material.onBeforeCompile,cache=material.customProgramCacheKey.call(material);
+ material.onBeforeCompile=function(shader,renderer){
+  previous?.call(this,shader,renderer);
+  shader.uniforms.withWillowCenters=centers;shader.uniforms.withWillowDay=light.day;shader.uniforms.withWillowNight=light.night;shader.uniforms.withWillowTint=light.tint;shader.uniforms.withWillowSun=light.sun;shader.uniforms.withWillowTime=light.time;
+  shader.vertexShader='varying vec3 vWithWillowGround;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWithWillowGround=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=`varying vec3 vWithWillowGround;
+   uniform vec3 withWillowCenters[${trees.length}];
+   uniform float withWillowDay,withWillowNight,withWillowTime;
+   uniform vec3 withWillowTint;
+   uniform vec2 withWillowSun;
+   float withWillowHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+   float withWillowNoise(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+    return mix(mix(withWillowHash(i),withWillowHash(i+vec2(1.,0.)),f.x),mix(withWillowHash(i+vec2(0.,1.)),withWillowHash(i+vec2(1.,1.)),f.x),f.y);
+   }
+  `+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float willowNightPool=0.0;
+   // Only the dry lakeside ground near an actual willow receives the effect.
+   if(vWithWillowGround.y>-.035 && vWithWillowGround.y<.40 && vWithWillowGround.x>-94.0 && vWithWillowGround.x<0.0 && vWithWillowGround.z>22.0 && vWithWillowGround.z<104.0){
+    for(int wi=0;wi<${trees.length};wi++){
+     vec2 wp=vWithWillowGround.xz-withWillowCenters[wi].xy;
+     if(dot(wp,wp)<49.0){
+      vec2 projected=wp+withWillowSun*min(1.3,withWillowCenters[wi].z*.16);
+      float falloff=1.0-smoothstep(2.8,5.65,length(projected));
+      if(falloff>.001){
+       vec2 drift=vec2(sin(withWillowTime*.71),cos(withWillowTime*.57))*.12;
+       float holes=withWillowNoise(projected*1.65+drift+withWillowCenters[wi].xy*.14);
+       ${compact?'':'holes=holes*.72+withWillowNoise(projected*3.4-drift*.5)*.28;'}
+       float patches=smoothstep(.38,.70,holes);
+       float shade=falloff*withWillowDay;
+       diffuseColor.rgb*=1.0-.16*shade*(1.0-patches);
+       diffuseColor.rgb+=withWillowTint*(.10*shade*patches)*diffuseColor.rgb;
+      }
+      float pool=(1.0-smoothstep(.7,4.7,length(wp)))*withWillowNight;
+      willowNightPool=max(willowNightPool,pool);
+     }
+    }
+   }`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   totalEmissiveRadiance+=vec3(.043,.033,.014)*willowNightPool;`);
+ };
+ material.customProgramCacheKey=()=>cache+'|admin-willow-ground-v5-'+trees.length+'-'+Number(compact);
+ material.needsUpdate=true;
+}
+export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact=false,groundMaterial=null}){
  const layout=lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact}),root=new T.Group(),dummy=new T.Object3D(),obstacles=[],benchTargets=[],clock={value:0};
  root.name='Lakeside garden · water lilies, koi, willows and viewpoint';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra}),box=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,compact?8:12,8),cyl=new T.CylinderGeometry(1,1,1,compact?7:12);
@@ -202,6 +255,8 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  // Stage 3: synchronized branch and spray deformation in world axes.
  // Reuse the same wind equation for the visible meshes and their shadow passes.
  const canopies=[],willowFocus={value:new T.Vector3()};
+ const willowLight={day:{value:1},night:{value:0},tint:{value:new T.Color(0xfff5e6)},sun:{value:new T.Vector2(.65,.57)},time:clock};
+ installWillowGroundLight(T,groundMaterial,layout.trees,willowLight,compact);
  const foliageGeos=Array.from({length:3},(_,detail)=>Array.from({length:3},(_,kind)=>{const d=willowLeafSprigData(kind,detail);return geom(d.positions,d.indices,d.colors);}));
  const windGLSL=`
  uniform float lakeNatureTime;
@@ -236,8 +291,14 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
     float finer=sin(vWillowBark.x*226.195+sin(vWillowBark.y*8.0)*.6);
     diffuseColor.rgb*=.94+.09*groove+.035*finer;`);}
    if(fade){
-    shader.uniforms.willowFocus=willowFocus;shader.uniforms.willowTree=center;
-    shader.fragmentShader='varying vec3 vWillowWorld;\nuniform vec3 willowFocus;\nuniform vec2 willowTree;\n'+shader.fragmentShader;
+    shader.uniforms.willowFocus=willowFocus;shader.uniforms.willowTree=center;shader.uniforms.withWillowDay=willowLight.day;shader.uniforms.withWillowNight=willowLight.night;shader.uniforms.withWillowTint=willowLight.tint;
+    shader.fragmentShader='varying vec3 vWillowWorld;\nuniform vec3 willowFocus;\nuniform vec2 willowTree;\nuniform float withWillowDay,withWillowNight;\nuniform vec3 withWillowTint;\n'+shader.fragmentShader;
+    // Gentle translucency approximation on leaves, without additional light sources.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+     float inner=1.0-smoothstep(1.0,5.6,length(vWillowWorld.xz-willowTree));
+     float high=smoothstep(1.4,6.0,vWillowWorld.y);
+     totalEmissiveRadiance+=diffuseColor.rgb*withWillowTint*(.14*withWillowDay*(.38+.62*high));
+     totalEmissiveRadiance+=diffuseColor.rgb*vec3(.20,.25,.11)*withWillowNight*inner*(1.0-.55*high);`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
      // Ordered coverage fade, not alpha blending: keep normal opaque depth and batching.
      vec3 eyeToLeaf=vWillowWorld-cameraPosition;
@@ -253,7 +314,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
       if(noise>=coverage)discard;
      }`);
    }
-  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v4-'+kind+(withBark?'-bark':'')+(fade?'-near-fade':'');return mat;
+  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v5-'+kind+(withBark?'-bark':'')+(fade?'-near-fade':'');return mat;
  }
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),bark=windMaterial(std(0xffffff,{vertexColors:true,roughness:.96}),tree,'wood',true);
@@ -290,7 +351,12 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.91,0,3.5,1.85,1.38,g);pick.castShadow=false;pick.receiveShadow=false;pick.userData.benchId=b.id;benchTargets.push(pick);
   for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
  }
- let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t,focus=camera.position){clock.value=t;willowFocus.value.copy(focus);const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
+ let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t,focus=camera.position,sun=null){clock.value=t;willowFocus.value.copy(focus);
+  if(sun){
+   const w=willowLightWeights(sun.intensity);willowLight.day.value=w.day;willowLight.night.value=w.night;willowLight.tint.value.copy(sun.color);
+   const dx=sun.position.x-sun.target.position.x,dz=sun.position.z-sun.target.position.z,n=Math.hypot(dx,dz)||1;
+   willowLight.sun.value.set(dx/n,dz/n);
+  }const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
   for(const a of canopies){
    const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),near=compact?24:42,mid=compact?58:83,far=compact?125:180,thresholds=[near,mid,far];
    let lod=dd<near?0:dd<mid?1:dd<far?2:3;
@@ -299,7 +365,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    if(lod!==a.lod||shadow!==a.shadow){a.lod=lod;a.shadow=shadow;a.wood.visible=lod<3;a.wood.castShadow=dd<(compact?40:65);
     for(const g of a.groups){g.near.visible=lod===0;g.mid.visible=lod===1;g.far.visible=lod===2||shadow;g.far.material=shadow?a.proxyMat:a.frondMat;g.far.castShadow=shadow;}
    }
-   a.wood.castShadow=lod<3&&dd<(compact?40:65);
+   a.wood.castShadow=lod<3&&dd<(compact?40:65);a.wood.material.emissive.setRGB(.055,.042,.018);a.wood.material.emissiveIntensity=willowLight.night.value*.52;
   }
   if(t-last<(compact?1/20:1/30)&&t>=last)return;last=t;
   if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;

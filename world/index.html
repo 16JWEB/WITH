@@ -324,7 +324,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=28')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=29')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
  // Administrator-only garden selector. Persist independently of world checkpoints.
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
@@ -352,11 +352,20 @@ fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
- const {createAtmosphere}=await import('./weather-time.js?v=4');
- atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145});
+ const {createAtmosphere}=await import(adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4');
+ atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld&&!winter?'with-admin-meadow-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
- // Both outdoor worlds have fixed atmospheres; no time or weather controls.
- toggle.hidden=true;panel.hidden=true;weatherRow.hidden=true;
+ // Time preview is administrator meadow only; public worlds and weather remain fixed.
+ toggle.hidden=!(adminWorld&&!winter&&hasAdminAccess());panel.hidden=true;weatherRow.hidden=true;
+ if(!toggle.hidden){
+  const labels={morning:'아침',day:'낮',sunset:'노을',night:'밤'},buttons=[...panel.querySelectorAll('[data-time]')];
+  const refresh=()=>{const time=atmosphere.settings.time;toggle.querySelector('.atmosphereFull').textContent=labels[time];toggle.querySelector('.atmosphereCompact').textContent=labels[time];buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.time===time)));};
+  const close=()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');};
+  toggle.addEventListener('click',()=>{if(!worldAccess()||!hasAdminAccess()){close();return;}panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
+  buttons.forEach(b=>b.addEventListener('click',()=>{if(!worldAccess()||!hasAdminAccess()){close();return;}atmosphere.set({time:b.dataset.time});refresh();close();}));
+  document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target)&&!toggle.contains(e.target))close();});
+  refresh();
+ }
 }
 const doorTargets=buildDoorTargets(T,scene,doors);
 for(const target of doorTargets){const d=doors.find(x=>x.id===target.userData.houseId);if(d?.pickHeight){target.scale.set(d.pickWidth/1.75,d.pickHeight/2.45,1);target.position.y=(d.pickBase??.34)+d.pickHeight/2;target.updateMatrixWorld(true);}}
@@ -1964,7 +1973,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateLocalShadows();expansion.update(camera,focus);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 

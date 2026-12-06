@@ -7,10 +7,10 @@ const presets={
  sunset:{sky:[0x625c94,0xd897b4,0xffc28d],hemi:0xffdec3,ground:0xbfa6a4,sun:0xffb57d,ambient:1.48,key:1.75,festival:.80,stars:.12},
  night:{sky:[0x182b50,0x405a82,0x7b98bc],hemi:0xc3dbff,ground:0x9faabf,sun:0xc7d8ff,ambient:1.38,key:1.15,festival:1,stars:.85}
 };
-export function normalizeSettings(value,winter){
+export function normalizeSettings(value,winter,allowMeadowTime=false){
  // Christmas is a permanent winter night, regardless of saved or requested settings.
  if(winter)return {time:'night',weather:'light'};
- return {time:'day',weather:'clear'};
+ return {time:allowMeadowTime&&TIMES.includes(value?.time)?value.time:'day',weather:'clear'};
 }
 export function snowBudget(compact,weather){return (compact?{clear:0,light:64,snow:128,heavy:200}:{clear:0,light:150,snow:320,heavy:520})[weather]||0;}
 const fogFactor={clear:1,light:.96,snow:.85,heavy:.61};
@@ -39,9 +39,9 @@ function createSnow(T,scene,compact){
   attr.needsUpdate=true;
  }};
 }
-export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,festival,storageKey,skyRadius=145}){
+export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,festival,storageKey,skyRadius=145,allowMeadowTime=false}){
  let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
- let settings=normalizeSettings(saved,winter),target=presets[settings.time],progress=1;
+ let settings=normalizeSettings(saved,winter,allowMeadowTime),target=presets[settings.time],progress=1;
  const ice=scene.getObjectByName('Ice surface')?.material?.userData?.withIceAtmosphere;
  const baseNear=scene.fog?.near??32,baseFar=scene.fog?.far??75;
  // Reuse Christmas sky; meadow gets only a lightweight single sky sphere.
@@ -63,7 +63,7 @@ export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,fest
  }
  setGoal();state.colors.forEach((c,i)=>c.copy(goal.colors[i]));numeric.forEach(k=>state[k]=goal[k]);apply();
  return {get settings(){return {...settings};},set(next){
-  const normalized=normalizeSettings({...settings,...next},winter);if(normalized.time===settings.time&&normalized.weather===settings.weather)return;
+  const normalized=normalizeSettings({...settings,...next},winter,allowMeadowTime);if(normalized.time===settings.time&&normalized.weather===settings.weather)return;
   settings=normalized;state.colors.forEach((c,i)=>start.colors[i].copy(c));numeric.forEach(k=>start[k]=state[k]);setGoal();progress=0;try{localStorage.setItem(storageKey,JSON.stringify(settings));}catch{}
  },update(dt,player){
   if(progress<1){progress=Math.min(1,progress+Math.min(.1,dt)/1.8);const k=progress*progress*(3-2*progress);state.colors.forEach((c,i)=>c.copy(start.colors[i]).lerp(goal.colors[i],k));numeric.forEach(key=>state[key]=mix(start[key],goal[key],k));apply();}

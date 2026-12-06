@@ -9,6 +9,7 @@ try{
   for(const n of Object.keys(a.q)){if(!upper.test(n)||n.includes('Twist')||f>=408){assert.deepEqual(a.q[n],b.q[n],n+' preserved at '+f);locked++;}else if(f>0){const x=Q(a.q[n]).angleTo(Q(frames[f-1].v2.q[n]))/rad,y=Q(b.q[n]).angleTo(Q(frames[f-1].final.q[n]))/rad;maxStepBase=Math.max(maxStepBase,x);maxStepFinal=Math.max(maxStepFinal,y);maxAddedStep=Math.max(maxAddedStep,y-x);if(f>1){const x0=Q(frames[f-1].v2.q[n]).angleTo(Q(frames[f-2].v2.q[n]))/rad,y0=Q(frames[f-1].final.q[n]).angleTo(Q(frames[f-2].final.q[n]))/rad;jerkBase+=Math.abs(x-x0);jerkFinal+=Math.abs(y-y0);upperChecks++;}}}
   if(f>=40&&f<=72){asymLeft+=Q(a.q.forearmL).angleTo(Q(b.q.forearmL))/rad;asymRight+=Q(a.q.forearmR).angleTo(Q(b.q.forearmR))/rad;asymSamples++;}
  }
+ console.log(JSON.stringify({preflight:finalStats,maxAddedStep,maxStepBase,maxStepFinal,asymLeft,asymRight,asymSamples}));
  assert(maxAddedStep<15,'no new abrupt per-frame rotations over 15 degrees');assert(maxStepFinal<=maxStepBase+5,'bounded maximum upper joint step');assert(asymLeft>0&&asymRight>0&&Math.abs(asymLeft-asymRight)>1,'both arms independently refined');
  for(let half=0;half<=960;half++){const f=half/2,t=f/30,start=performance.now();pair.apply(t);times.push(performance.now()-start);baseline.apply(t);const a=baseline.b,b=pair.b;maxRoot=Math.max(maxRoot,a.group.position.distanceTo(b.group.position));
   for(const side of ['L','R'])for(const n of ['thigh','shin','foot','toe'])maxSupport=Math.max(maxSupport,a.bones[n+side].getWorldPosition(v).distanceTo(b.bones[n+side].getWorldPosition(w)));

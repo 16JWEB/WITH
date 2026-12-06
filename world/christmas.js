@@ -308,7 +308,8 @@ export function buildChristmas(T){
  function garlandRadius(y,a){
   let radius=0;
   heroTiers.forEach((l,j)=>{
-   const local=a-j*.39,w=(y-l.y)/l.h,fold=.027*Math.sin(local*9);
+   // Invert Three.js Y rotation: world azimuth + tier rotation = local azimuth.
+   const local=a+j*.39,w=(y-l.y)/l.h,fold=.027*Math.sin(local*9);
    for(const snow of [false,true]){
     const v=(w-fold-(snow?.022:0))/(1-fold);
     const edge=snow?.34+.075*Math.sin(local*9+.4)+.028*Math.sin(local*17):0;
@@ -327,26 +328,45 @@ export function buildChristmas(T){
   }
   return radius;
  }
- const ropeSamples=440,ropeTurns=5.15,ropeSurface=[];
+ // The visible fibre radius is about .20-.27 world units. Keep the core
+ // outside the full nearby foliage/snow envelope, with only inner tips touching.
+ function tinselClearance(y,a){
+  let surface=0;
+  for(const da of [-.035,0,.035])for(const dy of [-.10,0,.10]){
+   surface=Math.max(surface,garlandRadius(y+dy,a+da));
+  }
+  const height=Math.max(0,Math.min(1,(y-1.85)/9.05));
+  return surface+.235-.050*height;
+ }
+ const ropeSamples=880,ropeTurns=5.15,ropeSurface=[];
  for(let i=0;i<=ropeSamples;i++){
   const t=i/ropeSamples,a=TAU*ropeTurns*t+.4+.16*Math.sin(t*TAU*2);
   const y=1.85+9.05*t+.27*Math.sin(a+.7)+.13*Math.sin(a*2.13+1.7)+.13*Math.sin(t*TAU*2.2);
-  // Leave the centre outside the snow and branches, allowing the inner fine
-  // strands to touch the tree while the outer body remains visible.
-  const surface=Math.max(garlandRadius(y,a),garlandRadius(y-.075,a),garlandRadius(y+.075,a));
-  const r=surface+.145-.035*t;
-  ropeSurface.push({a,y,r});
+  ropeSurface.push({a,y,r:tinselClearance(y,a)});
  }
  for(let i=0;i<ropeSurface.length;i++){
   const p=ropeSurface[i];let r=p.r;
-  // Ease around protruding snow without cutting corners or floating far out.
-  for(let j=-3;j<=3;j++){
-   const q=ropeSurface[i+j];if(q)r=Math.max(r,q.r-.075*Math.abs(j));
+  // Ease across tier lips; this only lifts the rope, never cuts through the surface.
+  for(let j=-8;j<=8;j++){
+   const q=ropeSurface[i+j];if(q)r=Math.max(r,q.r-.045*Math.abs(j));
   }
   garland.push(new T.Vector3(Math.cos(p.a)*r,p.y,Math.sin(p.a)*r));
  }
- const ropePath=new T.CatmullRomCurve3(garland,false,'centripetal');
- ropePath.arcLengthDivisions=900;
+ const drapedPath=new T.CatmullRomCurve3(garland,false,'centripetal');
+ // Spline interpolation can dip back into a ruffle between control points.
+ // Project all queried points back outside the envelope before generating the
+ // body, fibres, continuous glow and lights. No per-frame collision work.
+ class SurfaceTinselCurve extends T.Curve{
+  getPoint(t,target=new T.Vector3()){
+   drapedPath.getPoint(t,target);
+   const a=Math.atan2(target.z,target.x),r=Math.hypot(target.x,target.z);
+   const safe=Math.max(r,tinselClearance(target.y,a));
+   target.x=Math.cos(a)*safe;target.z=Math.sin(a)*safe;
+   return target;
+  }
+ }
+ const ropePath=new SurfaceTinselCurve();
+ ropePath.arcLengthDivisions=1200;
  heroTiers.forEach((l,j)=>{
   const count=12-j;for(let i=0;i<count;i++){const local=(i+.43)*TAU/count,a=local+j*.39,y=.105+.10*rand(),r=branchRadius(local,y)*l.r+.13,size=.14+.075*rand();ornaments.push({x:Math.cos(a)*r,y:l.y+y*l.h-.04,z:Math.sin(a)*r,size,c:(i+j)%4});}
  });

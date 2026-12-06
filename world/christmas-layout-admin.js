@@ -1742,6 +1742,48 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   });}
   return {add,box,sphere,lathe,rod,ring,finish};
  }
+ // Shared welcome-chest light ribbon profile: three batches, including instanced cabins.
+ const wheelRibbon=new T.ShaderMaterial({
+  uniforms:{strength:{value:.55},tint:{value:new T.Color(0xffb840)}},
+  vertexShader:`
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   void main(){
+    vec4 local=vec4(position,1.0);
+    #ifdef USE_INSTANCING
+     local=instanceMatrix*local;
+    #endif
+    vec4 p=modelViewMatrix*local;
+    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
+    float s=length(modelViewMatrix[0].xyz);
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s+viewDir*.025*s;
+    vStrip=stripUV;gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
+   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
+    #include <colorspace_fragment>
+   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+ });
+ function wheelGlowBatch(parent,curves,name,instances=0){
+  const pos=[],dir=[],uv=[],indices=[];
+  for(const {points,width,closed=false} of curves){
+   const offset=pos.length/3,n=points.length;
+   for(let i=0;i<n;i++){
+    const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
+    for(const side of [-1,1]){pos.push(...p);dir.push(dx/l,dy/l,dz/l);uv.push(side,width);}
+    if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dir,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.6;
+  const mesh=instances?new T.InstancedMesh(g,wheelRibbon,instances):new T.Mesh(g,wheelRibbon);if(instances){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;}mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
+ }
+
+
+ function wheelGlowRing(r,y,z,width,horizontal=false,n=seg){return {closed:true,width,points:Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2;return horizontal?[r*Math.cos(a),y,z+r*Math.sin(a)]:[r*Math.cos(a),y+r*Math.sin(a),z];})};}
+ const standCurves=[],rotorCurves=[],cabCurves=[];
  const R=w.r,H=w.hub,stand=batch();
  // Sculpted double A-frame with layered plinths, gold edges and luminous front ribs.
  for(const side of [-1,1])for(const foot of [-1,1]){
@@ -1749,16 +1791,17 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   stand.box('frame',x,.31,z,1.75,.62,1.65);stand.box('trim',x,.66,z,1.46,.13,1.38);
   stand.rod('enamel',base,top,.46);stand.rod('frame',[x-.27,.7,z],[ -.18,H-.12,top[2]],.12);
   stand.rod('trim',[x+.27,.7,z],[.18,H-.12,top[2]],.12);
-  for(const offset of [-.24,.24])stand.rod('light',[x+offset,.83,z+side*.39],[offset*.45,H-.3,top[2]+side*.39],.055);
+  for(const offset of [-.24,.24]){const a=[x+offset,.83,z+side*.39],b=[offset*.45,H-.3,top[2]+side*.39];stand.rod('light',a,b,.055);standCurves.push({points:[a,b],width:.24});}
  }
  stand.rod('frame',[0,H,-3.6],[0,H,1.0],.53);
  for(const side of [-1,1]){
   const z=side===1?.95:-3.35;
   stand.sphere('trim',0,H,z,.85,.85,.32);
   stand.ring('light',.61,.045,0,H,z+side*.25);
+  standCurves.push(wheelGlowRing(.61,H,z+side*.25,.19,false,detail));
   stand.rod('frame',[-8.3,5,z],[8.3,5,z],.16);
  }
- const standMeshes=stand.finish(root);
+ const standMeshes=stand.finish(root);wheelGlowBatch(root,standCurves,'Ferris · fixed support golden ribbons');
  const rotor=new T.Group();rotor.name='Golden truss rotor';rotor.position.y=H;root.add(rotor);
  const frame=batch(),stars=[];
  const point=(r,a,z)=>[r*Math.cos(a),r*Math.sin(a),z];
@@ -1768,14 +1811,16 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   for(const [r,t] of [[R,.165],[R-.72,.10],[R*.64,.105],[R*.31,.075]]){
    frame.ring('frame',r,t,0,0,z);
    frame.ring('light',r,.095,0,0,face);
+   rotorCurves.push(wheelGlowRing(r,0,face,r===R?.33:.21));
   }
   frame.ring('trim',R-.36,.065,0,0,z);
   frame.ring('trim',1.16,.16,0,0,z);
-  frame.ring('light',.96,.06,0,0,side*1.19);
+  frame.ring('light',.96,.06,0,0,side*1.19);rotorCurves.push(wheelGlowRing(.96,0,side*1.19,.20,false,detail));
   for(let i=0;i<12;i++){
    const a=i*Math.PI/6,b=a+Math.PI/12;
    frame.rod('frame',point(1.05,a,z),point(R,a,z),.115);
    frame.rod('light',point(1.15,a,face),point(R-.12,a,face),.080);
+   rotorCurves.push({points:[point(1.15,a,face),point(R-.12,a,face)],width:.22});
    frame.rod('trim',point(R*.31,b,z),point(R*.64,a,z),.055);
    frame.rod('trim',point(R*.64,b,z),point(R-.72,a,z),.055);
    for(const rr of [R,R*.64,R*.31]){
@@ -1790,7 +1835,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  }
  frame.sphere('trim',0,0,0,.89,.89,1.25);
  for(const side of [-1,1]){stars.push([0,0,side*1.34,2.05,0]);frame.ring('light',.53,.062,0,0,side*1.25);}
- const rotorMeshes=frame.finish(rotor);
+ const rotorMeshes=frame.finish(rotor);wheelGlowBatch(rotor,rotorCurves,'Ferris · rotating golden rings and spokes');
  // Rounded enclosed gondola: domed cap, sculpted lower shell, amber panoramic windows,
  // fine mullions, beaded bands and continuous luminous rims. Shared geometry for all 12.
  const cab=batch();
@@ -1826,7 +1871,9 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  cab.sphere('enamel',0,-3.89,-1.37,1.31,.49,.17);
  for(const x of [-1.24,1.24]){cab.box('trim',x,-4.17,-.93,.12,.49,.98);cab.sphere('ivory',x,-3.93,-.93,.12,.10,.49);}
  cab.sphere('trim',0,-5.76,0,.45,.07,.45);
+ for(const [y,r] of [[-1.215,2.04],[-5.215,2.01],[-5.525,1.78]])cabCurves.push(wheelGlowRing(r,y,0,.19,true,detail));
  const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
+ cabinMeshes.push(wheelGlowBatch(root,cabCurves,'Ferris · instanced cabin golden rims',12));
  // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
  const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
  const geometry=new T.BufferGeometry();
@@ -1859,10 +1906,10 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2ce:0xffe2a1);mats.glass.opacity=night?.17:.13;}
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;wheelRibbon.uniforms.strength.value=night?.94:.55;mats.light.color.setHex(night?0xfff2ce:0xffe2a1);mats.glass.opacity=night?.17:.13;}
  }
  update(0,false);
- return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
+ return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length+2,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
 }
 
 

@@ -64,7 +64,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const kick=advancedContact?(1-smooth((p.floor||0)/.12))*smooth((-hip-95)/24)*smooth((24-knee)/16):0;
   const sideKick=kick*smooth(((p.hipSpread?.[i]??0)-15)/30);
   if(kick){l.leg.group.position.x+=side*.115*kick*w;l.leg.group.position.z+=.12*kick*w;}
-  aim(l.leg.bones[0],angle(hip-19*kick,-142,65),side*angle((p.hipSpread?.[i]??3.15)+34*sideKick,-30,88),angle(p.hipYaw?.[i],-50,50),angle(p.thighTwist?.[i],-35,35),w,'XYZ');
+  aim(l.leg.bones[0],angle(mix(hip-19*kick,-50,sideKick),-142,65),side*angle(mix(p.hipSpread?.[i]??3.15,120,sideKick),-30,150),angle(p.hipYaw?.[i],-50,50),angle(p.thighTwist?.[i],-35,35),w,'XYZ');
   joint(l.leg.bones[1],angle(knee,0,140),0,0,w);
   joint(l.leg.bones[2],angle(ankle,-55,45),angle(p.ankleYaw?.[i],-25,25),angle(p.ankleRoll?.[i],-30,30),w,'XYZ');
  }

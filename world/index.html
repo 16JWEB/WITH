@@ -1740,8 +1740,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{pikachuCostume=await import('./pikachu-costume.js?v=10');
-    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 품질 재제작 3단계: 피카츄 얼굴과 귀, 도톰한 소매와 손발, 갈색 등 무늬 두 줄, 넓은 번개 꼬리.'});
+   try{pikachuCostume=await import('./pikachu-costume.js?v=11');
+    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 품질 재제작 4단계: 선명한 노란색, 모찌 재질과 부드러운 윤곽광, 낮·밤 맞춤 조명.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
   // Only the final overlap scarf is offered in either inventory; retain shared construction helpers.
@@ -2656,7 +2656,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const suitOn=()=>equipped.costume==='pikachu-suit';
   const itemOn=item=>equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect');
   function buildPikachu(item){const root=pikachuCostume.createPikachuSuit(T,pikachuSample,compact);root.userData.pikachuFitKey=pikachuFitKey();rig.add(root);return root;}
-  function syncPikachuLive(){if(pikachuCostume)pikachuCostume.syncPikachuSuit(T,rig,cache.get('pikachu-suit'),suitOn()&&!!cache.get('pikachu-suit')?.visible);}
+  function syncPikachuLive(){if(pikachuCostume){pikachuCostume.setPikachuLighting(hemisphere.intensity,sun.intensity);pikachuCostume.syncPikachuSuit(T,rig,cache.get('pikachu-suit'),suitOn()&&!!cache.get('pikachu-suit')?.visible);}}
   function disposePikachu(root){const geometries=new Set(),materials=new Set();root.traverse(m=>{if(m.isMesh){geometries.add(m.geometry);materials.add(m.material);}});root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
   // Closed, smooth rings without duplicate seam vertices. All geometry is built only on first equip.
   function ringMesh(rows,segs,sample,colors){
@@ -3029,9 +3029,10 @@ function makeScarf(){
    for(const item of items){
     const on=itemOn(item);let obj=previewItems.get(item.id);
     if(adminWorld&&on&&item.slot==='neck'&&obj&&obj.userData.unifiedFit!==scarfShapeKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
-    if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
+    if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){obj.getObjectByName('Original Usagi face insert')?.material.dispose();obj.removeFromParent();previewItems.delete(item.id);obj=null;}
     if(on&&!obj){const source=cache.get(item.id);if(!source)continue;
      obj=source.clone(true);
+     if(isPikachu(item)){const face=obj.getObjectByName('Original Usagi face insert');if(face){face.material=face.material.clone();face.material.userData={...face.material.userData,pikachuFace:false};}}
      if(item.id==='santa-hat'){previewEar.add(obj);const pivot=obj.children.find(c=>c.isGroup);pivot?.rotation.set(0,0,0);}
      else{previewRig.add(obj);if(!adminWorld&&appearanceMode<7){const tails=obj.children.filter(c=>c.isGroup);tails.forEach((g,i)=>g.rotation.set(0,0,i===0?.25:-.20));}}
      obj.userData.unifiedFit=scarfShapeKey();previewItems.set(item.id,obj);
@@ -3101,10 +3102,12 @@ function makeScarf(){
      renderer.shadowMap.enabled=false;
      renderer.setViewport(0,0,pw/dpr,ph/dpr);renderer.setScissor(0,0,pw/dpr,ph/dpr);renderer.setScissorTest(true);
      if(adminWorld||appearanceMode>=8){appearanceUniforms.usagiAmbientLift.value=.15;appearanceUniforms.usagiMochiLift.value=appearanceMode>=8?finalMochiLift(2.1,2.4):mochiLift(2.1,2.4);appearanceUniforms.usagiMochiWarmth.value=appearanceMode>=8?finalMochiWarmth(2.4,1,.85):.45;}
+     pikachuCostume?.setPikachuLighting(2.1,2.4);
      renderer.render(previewScene,previewCamera);
      // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
      previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);
     }finally{
+     pikachuCostume?.setPikachuLighting(hemisphere.intensity,sun.intensity);
      renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;appearanceUniforms.usagiAmbientLift.value=worldLift;appearanceUniforms.usagiMochiLift.value=worldMochiLift;appearanceUniforms.usagiMochiWarmth.value=worldWarmth;
     }
     previewDirty=false;

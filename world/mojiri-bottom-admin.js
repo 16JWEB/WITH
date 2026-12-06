@@ -2,8 +2,8 @@
 export const MOJIRI_BOTTOM=Object.freeze({id:'mojiri-bottom',slot:'bottom',name:'모지리 베이지 반바지',shortName:'모지리 반바지',icon:'🩳',description:'관리자 테스트 · 밝은 베이지 반바지, 허리선, 주머니, 봉제선과 접힌 밑단.'});
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 function hipPoint(sample,y,a,extra=0){
- // Tucked under the plaid shirt, with a little fullness towards the exposed hem.
- const ease=.012+.027*(1-smooth((y-.17)/.12));
+ // Fuller visible shorts below the shirt, taper to a tucked waistband above it.
+ const ease=.013+.048*(1-smooth((y-.205)/.14));
  const p=sample(y,a),o=ease+extra;
  return [p[0]+o*Math.sin(a),y,p[2]+o*Math.cos(a)];
 }
@@ -56,7 +56,7 @@ export function shortsLegPlan(positions,indices,skinIndices,skinWeights,side){
   const toe=.036*smooth((t-.58)/.42);
   const r=Math.hypot(x,(z-toe)/1.02);
   // Straight, relaxed leg with a slight pressed crease. Keep each cuff clear of its neighbour.
-  const fullness=.038+.013*Math.sin(Math.PI*t)+.008*smooth((t-.49)/.135);
+  const fullness=.045+.016*Math.sin(Math.PI*t)+.009*smooth((t-.49)/.135);
   const fold=.004*Math.cos(2*a)*smooth(t/.3),radius=r+(inner?.004:fullness+fold);
   const scale=r>1e-8?radius/r:1;
   p.push(x*scale,y+(inner?.014:0),toe+(z-toe)*scale);

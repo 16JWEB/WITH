@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {MOJIRI_TOP,mojiriTopPanels,sleevePlan,clothPixels} from '../world/mojiri-top-admin.js';
+import {MOJIRI_TOP,mojiriTopPanels,sleevePlan,clothPixels,shirtHem,jacketHem} from '../world/mojiri-top-admin.js';
 function verify(check){
  const profile=[[.105,0,0],[.15,.30,.275],[.22,.485,.445],[.32,.595,.55],[.45,.665,.61],[.53,.68,.624],[.58,.671,.622],[.64,.642,.608],[.69,.632,.603],[.73,.65,.616],[.78,.718,.654],[.83,.803,.716]];
  const sample=(y,a)=>{let k=1;while(k<profile.length-1&&y>profile[k][0])k++;const lo=profile[k-1],hi=profile[k],t=(y-lo[0])/(hi[0]-lo[0]);return [(lo[1]+t*(hi[1]-lo[1]))*Math.sin(a),y,(lo[2]+t*(hi[2]-lo[2]))*Math.cos(a)];};
@@ -32,3 +32,5 @@ function verify(check){
 }
 assert.equal(MOJIRI_TOP.slot,'top');
 console.log(verify(assert.ok));
+
+for(let i=0;i<=360;i++){const a=i/180*Math.PI,s=shirtHem(a),j=jacketHem(a);assert.ok(s<.385&&j>.385&&j-s>.04,'layered shortened hems');}

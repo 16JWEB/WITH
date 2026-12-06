@@ -433,7 +433,7 @@ function elsaSleevePlan(positions,indices){
 }
 function elsaAddSleeves(T,root,model,compact){
  if(!model)return;
- const material=new T.MeshStandardMaterial({color:0xffffff,map:elsaDressFabric(T,compact,'sleeve'),vertexColors:true,transparent:false,side:T.DoubleSide,roughness:.78,metalness:0});
+ const material=installElsaSilverThread(new T.MeshStandardMaterial({color:0xffffff,map:elsaDressFabric(T,compact,'sleeve'),vertexColors:true,transparent:false,side:T.DoubleSide,roughness:.72,metalness:0}),compact);
  for(const name of ['L arm skin','R arm skin']){
   const source=model.getObjectByName(name);
   if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Elsa sleeves require original articulated arms');
@@ -448,10 +448,11 @@ function elsaAddSleeves(T,root,model,compact){
   sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
  }
 }
-export function elsaDressEmbroidery(data,W,H,kind){
+export function elsaDressEmbroidery(data,W,H,kind,encodeMask=false){
  // Baked silver thread, not additional geometry. UV zero is front center on bodice,
  // both front edges on outer skirt. Keep the waist's last row unchanged.
  let stitched=0;
+ if(encodeMask)for(let i=3;i<data.length;i+=4)data[i]=0;
  function line(x0,y0,x1,y1,width,opacity,wrap=false){
   const ax=x0*W,ay=y0*H,bx=x1*W,by=y1*H,dx=bx-ax,dy=by-ay,ll=dx*dx+dy*dy,r=width*W;
   for(let y=Math.max(0,Math.floor(Math.min(ay,by)-r-1));y<=Math.min(H-3,Math.ceil(Math.max(ay,by)+r+1));y++){
@@ -461,7 +462,7 @@ export function elsaDressEmbroidery(data,W,H,kind){
     const d=Math.hypot(x+.5-ax-t*dx,y+.5-ay-t*dy),k=clamp(r+.65-d,0,1)*opacity;
     if(!k)continue;
     const i=(y*W+(x%W+W)%W)*4;
-    data[i]=Math.round(lerp(data[i],232,k));data[i+1]=Math.round(lerp(data[i+1],247,k));data[i+2]=Math.round(lerp(data[i+2],255,k));stitched++;
+    data[i]=Math.round(lerp(data[i],232,k));data[i+1]=Math.round(lerp(data[i+1],247,k));data[i+2]=Math.round(lerp(data[i+2],255,k));if(encodeMask)data[i+3]=Math.max(data[i+3],Math.round(255*k));stitched++;
    }
   }
  }
@@ -514,7 +515,7 @@ export function elsaDressEmbroidery(data,W,H,kind){
 }
 export function elsaDressFabricPixels(compact,kind){
  // Matched icy-blue satin palette, with an identical waist colour on both pieces.
- const W=compact?256:512,H=W,data=new Uint8Array(W*H*4),corset=kind==='corset';
+ const W=kind==='lining'?(compact?128:256):(compact?512:1024),H=W,data=new Uint8Array(W*H*4),corset=kind==='corset';
  const waist=[111,190,222],tip=corset?[129,201,230]:[143,211,236];
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const u=x/W,v=y/(H-1),a=u*TAU,t=1-v;
@@ -529,9 +530,9 @@ export function elsaDressFabricPixels(compact,kind){
  return {data,W,H};
 }
 function elsaDressFabric(T,compact,kind){
- const {data,W,H}=elsaDressFabricPixels(compact,kind);elsaDressEmbroidery(data,W,H,kind);const tex=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
+ const {data,W,H}=elsaDressFabricPixels(compact,kind);elsaDressEmbroidery(data,W,H,kind,kind!=='lining');const tex=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
  tex.name='Elsa dress · '+kind+' woven gradient';tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;
- tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=compact?1:4;tex.needsUpdate=true;return tex;
+ tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=compact?2:8;tex.needsUpdate=true;return tex;
 }
 function elsaCorsetSequinGeometry(T,sample,compact){
  // One batched mesh of raised, staggered crystal facets. All corners follow the existing corset.
@@ -778,6 +779,42 @@ totalEmissiveRadiance+=vec3(0.66,0.88,1.0)*elsaSpark*(${cape?'0.72+0.42*elsaMoti
  };
  return material;
 }
+export function installElsaSilverThread(material,compact=false){
+ const time={value:0},motion={value:0};
+ material.userData.elsaSparkle={time,motion};
+ material.customProgramCacheKey=()=>compact?'elsa-silver-thread-mobile-v1':'elsa-silver-thread-pc-v1';
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.elsaTime=time;shader.uniforms.elsaMotion=motion;
+  shader.fragmentShader=`uniform float elsaTime;
+uniform float elsaMotion;
+float elsaThreadHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+`+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+float elsaThread=0.0;
+float elsaThreadPulse=0.0;
+#ifdef USE_MAP
+ // Alpha of the opaque dress atlas is reserved exclusively for the embroidery mask.
+ elsaThread=clamp(diffuseColor.a,0.0,1.0);
+ diffuseColor.a=1.0;
+ vec2 threadUV=vMapUv;
+ float stitch=0.5+0.5*cos(6.283185*(threadUV.x*${compact?'85.0':'145.0'}+threadUV.y*${compact?'29.0':'47.0'}));
+ float fine=mix(stitch,0.5,smoothstep(0.18,0.65,fwidth(threadUV.x*${compact?'85.0':'145.0'}+threadUV.y*${compact?'29.0':'47.0'})));
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(0.88+0.18*fine),elsaThread);
+ vec2 cell=floor(threadUV*vec2(36.0,17.0));
+ float h=elsaThreadHash(cell);
+ float wave=pow(max(0.0,cos(threadUV.x*30.0+threadUV.y*8.0-elsaTime*1.65)),8.0);
+ float flash=pow(max(0.0,sin(elsaTime*(0.95+0.45*h)+h*6.283185)),14.0);
+ elsaThreadPulse=elsaThread*(0.22*wave+0.78*flash*step(0.48,h));
+#endif`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+roughnessFactor=mix(roughnessFactor,0.28,elsaThread);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+metalnessFactor=mix(metalnessFactor,0.19,elsaThread);`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+totalEmissiveRadiance+=vec3(0.65,0.84,1.0)*(elsaThread*0.045+elsaThreadPulse*(0.54+0.23*elsaMotion));`);
+ };
+ return material;
+}
 export function stepElsaSparkle(root,dt,speed){
  if(!root?.visible)return;
  const seen=new Set();
@@ -807,14 +844,14 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
  if(id==='elsa-dress'){
   const corsetMap=elsaDressFabric(T,compact,'corset'),skirtMap=elsaDressFabric(T,compact,'skirt'),innerMap=elsaDressFabric(T,compact,'lining');
-  const top=installElsaSparkle(mat(0xffffff,{map:corsetMap,roughness:.57,metalness:.025}));
-  const skirt=installElsaSparkle(mat(0xffffff,{map:skirtMap,roughness:.61,metalness:.018}));
+  const top=installElsaSilverThread(mat(0xffffff,{map:corsetMap,roughness:.57,metalness:.025}),compact);
+  const skirt=installElsaSilverThread(mat(0xffffff,{map:skirtMap,roughness:.61,metalness:.018}),compact);
   const yoke=add(T,root,elsaCorsetGeometry(T,compact?10:16,cols,(u,v)=>elsaYokePoint(sample,u,v)),mat(0xb8e5fa,{roughness:.82,metalness:0}));yoke.name='Elsa dress · pale blue shoulder and illusion neckline';
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · straight fitted neckline';
   const lining=mat(0xffffff,{map:innerMap,roughness:.72,metalness:0});
   const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · closed opaque underskirt';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;
   const outer=add(T,root,elsaClothGeometry(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt'),'skirt'),skirt);outer.name='Elsa dress · layered flowing outer skirt';outer.userData.elsaClothMotion=true;outer.userData.elsaClothCols=cols;
-  const edge=mat(0xd3e9f3,{roughness:.43,metalness:.10,emissive:0x608da3,emissiveIntensity:.10});
+  const edge=mat(0xd3e9f3,{roughness:.30,metalness:.19,emissive:0x608da3,emissiveIntensity:.17});
   const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>elsaCorsetPoint(sample,u,.963+.037*v,.004)),edge);neckline.name='Elsa dress · narrow flat neckline trim';
   // Keep the satin smooth: no raised sequins or central jewel on the dress.
   elsaAddSleeves(T,root,model,compact);

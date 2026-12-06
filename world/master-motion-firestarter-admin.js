@@ -71,7 +71,20 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
     // shoulder joint or changing segment lengths to fake a contact.
     outward.set(d,0,0).applyQuaternion(rootQ);outward.y=0;
     if(outward.lengthSq()<1e-8)continue;outward.normalize();
+    const wrist=rig.bones['hand'+s],wristAuthored=wrist.quaternion.clone(),wristWorld=new T.Quaternion(),flat=new T.Quaternion(),normal=new T.Vector3(),up=new T.Vector3(0,1,0);
+    const rollWeight=weight*smooth((frame-416)/9);
     for(let j=0;j<4;j++){
+     // Ramp the inferred wrist correction only after the initial descent.
+     // The palm mesh is thinnest in local Z; limit local wrist rotation.
+     wrist.getWorldQuaternion(wristWorld);
+     normal.set(0,0,1).applyQuaternion(wristWorld);
+     up.set(0,normal.y<0?-1:1,0);
+     deltaQ.setFromUnitVectors(normal,up);
+     wrist.parent.getWorldQuaternion(parentQ);
+     flat.copy(parentQ).invert().multiply(deltaQ).multiply(wristWorld);
+     const angle=wristAuthored.angleTo(flat);
+     wrist.quaternion.copy(wristAuthored).slerp(flat,Math.min(1,70*rad/Math.max(angle,1e-8))*rollWeight);
+     rig.group.updateMatrixWorld(true);rig.skeleton.update();
      const y=palmLow(s,palm);if(y<=.008)break;
      upper.getWorldPosition(shoulder);arm.copy(palm).sub(shoulder);
      if(arm.lengthSq()<1e-8)break;

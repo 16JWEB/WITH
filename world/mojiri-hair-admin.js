@@ -7,9 +7,9 @@ export function mojiriHairline(a){
  a=Math.atan2(Math.sin(a),Math.cos(a));
  const c=Math.cos(a),front=ease((c-.22)/.48),side=ease((c-.12)/.55);
  const previous=1.19+.535*front+.045*ease((-c-.2)/.8)+.007*Math.sin(7*a+.5)+.005*Math.sin(19*a-.8)-(.235+.025*Math.abs(Math.sin(a)))*(1-side);
- // Narrow, softly rounded temple transition; carry the bob down to the lower jaw.
+ // Approved shorter bob: leave a visible strip of lower cheek and jaw; retain temple transition.
  const extend=ease((.75-c)/.28);
- const hem=.735+.035*ease((-c-.1)/.85)+.006*Math.sin(7*a+.5)+.003*Math.sin(19*a-.8);
+ const hem=.95+.035*ease((-c-.1)/.85)+.006*Math.sin(7*a+.5)+.003*Math.sin(19*a-.8);
  return previous+(hem-previous)*extend;
 }
 export function mojiriHairData(sample,compact=false){

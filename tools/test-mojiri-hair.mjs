@@ -12,8 +12,8 @@ function checkHair(data,check){
  }
  check(p[1]>2.30,'round raised crown');
  check(mojiriHairline(0)>1.69&&mojiriHairline(0)<1.75,'lower fringe');
- check(mojiriHairline(Math.PI/2)>.72&&mojiriHairline(Math.PI/2)<.75,'lower jaw side length');
- check(mojiriHairline(Math.PI)>.75&&mojiriHairline(Math.PI)<.79,'lower back length');
+ check(mojiriHairline(Math.PI/2)>.93&&mojiriHairline(Math.PI/2)<.97,'shorter side length');
+ check(mojiriHairline(Math.PI)>.97&&mojiriHairline(Math.PI)<1.01,'shorter back length');
  return {vertices:n,triangles:i.length/3};
 }
 const sample=(y,a)=>{const r=Math.sqrt(Math.max(0,1-((y-1.28)/.84)**2));return [r*Math.sin(a),y,.86*r*Math.cos(a)];};

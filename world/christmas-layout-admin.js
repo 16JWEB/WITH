@@ -904,22 +904,8 @@ export function buildWinterLandPreview(T){
  function sign(p,title,x,y,z,w=7){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#67422f';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#e9bf72';ctx.lineWidth=8;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#fff1cd';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,256,64);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return mesh(new T.PlaneGeometry(w,w/4),new T.MeshBasicMaterial({map,side:T.DoubleSide}),p,x,y,z);}
  // Clock tower on the west-facing forecourt of the Ferris wheel.
  const cl=WINTER_LAND.clock,ct=group(cl.x,cl.z,'Snowy European clock tower');
- const apron=mesh(new T.CircleGeometry(4.4,48),stone,ct,0,.041,0);apron.rotation.x=-Math.PI/2;
- block(ct,stone,0,.32,0,5.5,.64,5.5);block(ct,cream,0,5.1,0,4.2,9.6,4.2);
- for(const x of [-2.03,2.03])for(const z of [-2.03,2.03])block(ct,wood,x,5.1,z,.28,9.6,.28);
- for(const y of [3.3,6.5,9.9])block(ct,gold,0,y,0,4.6,.22,4.6);
- block(ct,wood,0,11.15,0,4.7,2.5,4.7);block(ct,snow,0,12.45,0,5.1,.26,5.1);
- const roof=mesh(new T.ConeGeometry(3.65,6,4),blue,ct,0,15.5,0);roof.rotation.y=Math.PI/4;
- const cap=mesh(new T.ConeGeometry(3.72,6.15,4),snow,ct,0,15.63,0);cap.rotation.y=Math.PI/4;
- mesh(ball,gold,ct,0,18.85,0,.24,.35,.24);
- const clockHands=[];
- for(let i=0;i<4;i++){const face=new T.Group();face.rotation.y=i*Math.PI/2;ct.add(face);
-  block(face,glass,0,5.1,2.14,1.3,2.4,.07);block(face,gold,0,5.1,2.2,.13,2.45,.07);
-  mesh(new T.CircleGeometry(.94,40),glass,face,0,11.1,2.39);ring(face,gold,1,.105,11.1,2.43);
-  const marks=[];for(let j=0;j<12;j++){const a=j*Math.PI/6;marks.push([.78*Math.sin(a),11.1+.78*Math.cos(a),2.47]);}lights(face,marks,.055);
-  const dial=new T.Group();dial.position.set(0,11.1,2.49);face.add(dial);
-  const h=new T.Group(),m=new T.Group();dial.add(h,m);block(h,wood,0,.23,0,.10,.46,.05);block(m,wood,0,.33,0,.065,.66,.045);clockHands.push({h,m});
- }
+ const clockCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
+ const clock=buildEuropeanClockTower(T,ct,{compact:clockCompact});
  solid(cl.x,cl.z,3.1,19.2);
  // Stage 2: retain the original position, west-facing axis and collision envelope.
  const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
@@ -936,11 +922,10 @@ export function buildWinterLandPreview(T){
  for(const x of [-3.6,3.6]){block(entry,wood,x,2,0,.48,4,.48);block(entry,gold,x,3.9,0,.64,.24,.64);solid(72+x,-3.9,.42,4);}
  block(entry,wood,0,4.03,0,7.8,.36,.45);sign(entry,'WINTER LAND',0,4.03,.27,7.2);
  const entryLights=[];for(let i=0;i<=38;i++)entryLights.push([-3.8+i*.2,4.25,.26]);lights(entry,entryLights,.075);
- let lastMinute=-1;
  function update(t,night){
+  clock.update(t,night);
   wheel.update(t,night);
   carousel.update(t,night);
-  const d=new Date(),minute=d.getHours()*60+d.getMinutes();if(minute!==lastMinute){lastMinute=minute;for(const {h,m} of clockHands){h.rotation.z=-minute*Math.PI/360;m.rotation.z=-d.getMinutes()*Math.PI/30;}}
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update};
@@ -1279,4 +1264,152 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  }
  update(0,false);
  return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+2,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:0,compact}};
+}
+
+
+/** Stage 4: European stone clock tower. Local device time, all four faces. */
+export function europeanClockAngles(date){
+ const minutes=date.getMinutes()+date.getSeconds()/60;
+ return {hour:-(date.getHours()%12+minutes/60)*Math.PI/6,minute:-minutes*Math.PI/30};
+}
+export function europeanClockRoofRadius(u){
+ u=Math.max(0,Math.min(1,u));
+ return .10+2.58*Math.pow(1-u,1.36)+.24*Math.exp(-u*17);
+}
+export function buildEuropeanClockTower(T,root,{compact=false}={}){
+ const seg=compact?32:64,rows=compact?18:32,radial=compact?6:10;
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.73,...extra});
+ const mats={
+  stone:std(0xc5b49e),limestone:std(0xe4d3b7),shadow:std(0x877a70),mortar:std(0x9d8b78),
+  gold:std(0xd6a14e,{metalness:.45,roughness:.31}),trim:std(0xf3ce87,{metalness:.28,roughness:.35}),
+  roof:std(0x34547a,{roughness:.57}),snow:std(0xf1f7ff,{roughness:.9}),
+  glass:std(0xffd99a,{emissive:0xffac50,emissiveIntensity:.85,roughness:.43}),
+  light:new T.MeshBasicMaterial({color:0xffe4b1,toneMapped:false}),
+  dial:std(0xffe6a8,{emissive:0xe6a64a,emissiveIntensity:.4,roughness:.44}),ink:std(0x533722,{roughness:.5})
+ };
+ const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),bins={};
+ function add(k,g,x=0,y=0,z=0,sx=1,sy=1,sz=1,q=null){
+  dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.quaternion.identity();if(q)dummy.quaternion.copy(q);dummy.updateMatrix();
+  g.applyMatrix4(dummy.matrix);const h=g.index?g.toNonIndexed():g,p=h.getAttribute('position'),n=h.getAttribute('normal'),b=bins[k]||(bins[k]={p:[],n:[]});
+  for(let i=0;i<p.count;i++){b.p.push(p.getX(i),p.getY(i),p.getZ(i));b.n.push(n.getX(i),n.getY(i),n.getZ(i));}
+  if(h!==g)h.dispose();g.dispose();
+ }
+ const box=(k,x,y,z,w,h,d,q=null)=>add(k,new T.BoxGeometry(w,h,d),x,y,z,1,1,1,q);
+ function cyl(k,x,y,z,r,h,rt=r,n=seg){add(k,new T.CylinderGeometry(rt,r,h,n),x,y,z);}
+ function ell(k,x,y,z,a,b,d){add(k,new T.SphereGeometry(1,compact?10:16,compact?6:10),x,y,z,a,b,d);}
+ function rod(k,a,b,r,rt=r){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),len=v.length();if(len<1e-6)return;const q=new T.Quaternion().setFromUnitVectors(up,v.normalize());A.add(B).multiplyScalar(.5);add(k,new T.CylinderGeometry(rt,r,len,radial),A.x,A.y,A.z,1,1,1,q);}
+ function torus(k,r,t,x,y,z,q=null){add(k,new T.TorusGeometry(r,t,radial,seg),x,y,z,1,1,1,q);}
+ function tube(k,points,r){const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));add(k,new T.TubeGeometry(curve,Math.max(8,points.length*(compact?2:4)),r,radial,false));}
+ // Four-sided facade coordinates: each face is authored in local XY, facing +Z.
+ function facePoint(i,x,y,z){const a=i*Math.PI/2;return [x*Math.cos(a)+z*Math.sin(a),y,-x*Math.sin(a)+z*Math.cos(a)];}
+ function fbox(k,i,x,y,z,w,h,d,roll=0){const p=facePoint(i,x,y,z),q=new T.Quaternion().setFromAxisAngle(up,i*Math.PI/2);if(roll)q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),roll));box(k,...p,w,h,d,q);}
+ function fmesh(k,i,g,x,y,z){add(k,g,...facePoint(i,x,y,z),1,1,1,new T.Quaternion().setFromAxisAngle(up,i*Math.PI/2));}
+ function fline(k,i,pts,r){tube(k,pts.map(p=>facePoint(i,...p)),r);}
+ // Chamfered base keeps the original 3.1m movement collision footprint.
+ cyl('shadow',0,.13,0,3.02,.26,3.02,8);cyl('stone',0,.35,0,2.87,.22,2.70,8);
+ box('stone',0,5.28,0,4.02,9.72,4.02);
+ for(const [y,w,h] of [[.64,4.35,.24],[.91,4.26,.19],[3.37,4.25,.22],[6.68,4.28,.24],[9.86,4.35,.28]]){
+  box('limestone',0,y,0,w,h,w);box('gold',0,y+h*.49,0,w+.04,.05,w+.04);
+ }
+ // Raised alternating stone courses and continuous slender corner pilasters.
+ for(const x of [-1.82,1.82])for(const z of [-1.82,1.82]){
+  box('limestone',x,5.31,z,.32,8.5,.32);box('shadow',x,5.29,z,.20,8.38,.20);
+  for(const y of [1.10,3.48,6.79,9.68]){box('stone',x,y,z,.46,.20,.46);box('trim',x,y+.13,z,.49,.075,.49);}
+ }
+ for(let i=0;i<4;i++){
+  for(let j=0;j<12;j++){
+   const y=1.31+j*.69;
+   for(const x of [-1.42,1.42])fbox(j%2?'stone':'limestone',i,x,y,2.045,j%2?.40:.52,.42,.10);
+  }
+  for(const x of [-1.11,1.11]){fbox('shadow',i,x,5.34,2.09,.10,7.94,.09);fbox('trim',i,x,5.34,2.15,.035,7.94,.035);}
+ }
+ function archShape(w,h){const r=w/2,s=new T.Shape();s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.lineTo(-r,0);s.closePath();return s;}
+ function arch(i,y,w,h,z){
+  const r=w/2;
+  fmesh('shadow',i,new T.ExtrudeGeometry(archShape(w+.27,h+.15),{depth:.10,bevelEnabled:false,curveSegments:compact?8:16}),0,y-.08,z);
+  fmesh('glass',i,new T.ExtrudeGeometry(archShape(w,h),{depth:.035,bevelEnabled:false,curveSegments:compact?8:16}),0,y,z+.115);
+  const pts=[[-r,y,z+.17],[-r,y+h-r,z+.17]];
+  for(let j=1;j<=12;j++){const a=Math.PI*(1-j/12);pts.push([r*Math.cos(a),y+h-r+r*Math.sin(a),z+.17]);}
+  pts.push([r,y,z+.17]);fline('trim',i,pts,.055);
+  fbox('gold',i,0,y+(h-r)*.5,z+.19,.065,h-r,.055);
+  fbox('gold',i,0,y+(h-r)*.63,z+.19,w,.055,.055);
+  fbox('limestone',i,0,y-.09,z+.13,w+.28,.14,.26);
+  fbox('light',i,0,y-.035,z+.28,w+.10,.022,.028);
+ }
+ for(let i=0;i<4;i++){arch(i,1.38,.89,1.62,2.025);arch(i,4.02,1.23,2.23,2.025);arch(i,7.10,.94,1.82,2.025);}
+ // Projecting clock chamber and upper lantern storey, both with carved cornices.
+ box('limestone',0,11.06,0,4.36,2.58,4.36);
+ box('stone',0,9.98,0,4.52,.20,4.52);box('trim',0,10.11,0,4.51,.075,4.51);
+ box('stone',0,12.40,0,4.63,.24,4.63);box('gold',0,12.53,0,4.68,.09,4.68);
+ box('stone',0,13.14,0,3.55,1.28,3.55);
+ for(const x of [-1.65,1.65])for(const z of [-1.65,1.65]){box('limestone',x,13.15,z,.27,1.30,.27);box('gold',x,13.75,z,.39,.13,.39);}
+ for(let i=0;i<4;i++){
+  arch(i,12.62,.72,1.00,1.79);
+  for(const x of [-1.88,1.88]){fbox('shadow',i,x,11.22,2.22,.14,2.11,.10);fbox('trim',i,x,11.22,2.30,.045,2.11,.045);}
+ }
+ // Clock face geometry, twelve engraved Roman labels, fine tick marks and filigree.
+ const clockY=11.23,clockZ=2.26,clockR=.93;
+ const roman=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=compact?256:512;
+ const ctx=canvas.getContext('2d'),S=canvas.width,C=S/2;
+ const gr=ctx.createRadialGradient(C,C,S*.06,C,C,S*.49);gr.addColorStop(0,'#fff6db');gr.addColorStop(.75,'#ffe1a0');gr.addColorStop(1,'#d29c52');ctx.fillStyle=gr;ctx.fillRect(0,0,S,S);
+ ctx.strokeStyle='#b8833d';ctx.lineWidth=S*.006;ctx.beginPath();ctx.arc(C,C,S*.455,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(C,C,S*.327,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle='#694526';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.round(S*.069)+'px Georgia,serif';
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;ctx.fillText(roman[i],C+S*.384*Math.sin(a),C-S*.384*Math.cos(a));}
+ ctx.strokeStyle='#805629';for(let i=0;i<60;i++){const a=i*Math.PI/30,r=S*.302,r2=S*(i%5===0?.275:.289);ctx.lineWidth=S*(i%5===0?.004:.002);ctx.beginPath();ctx.moveTo(C+r*Math.sin(a),C-r*Math.cos(a));ctx.lineTo(C+r2*Math.sin(a),C-r2*Math.cos(a));ctx.stroke();}
+ const dialTexture=new T.CanvasTexture(canvas);dialTexture.colorSpace=T.SRGBColorSpace;dialTexture.anisotropy=compact?1:4;
+ const dialMat=new T.MeshStandardMaterial({map:dialTexture,emissive:0xffc879,emissiveMap:dialTexture,emissiveIntensity:.50,roughness:.46});
+ const faceGeo=new T.CircleGeometry(clockR,seg),hands=[],handMat=mats.ink,pinGeo=new T.SphereGeometry(.074,12,8);
+ function handGeometry(len,width){const s=new T.Shape();s.moveTo(-width*.45,-.15);s.lineTo(width*.45,-.15);s.lineTo(width*.60,len*.43);s.lineTo(width*.32,len*.79);s.lineTo(0,len);s.lineTo(-width*.32,len*.79);s.lineTo(-width*.60,len*.43);s.closePath();return new T.ExtrudeGeometry(s,{depth:.024,bevelEnabled:false});}
+ const hourGeo=handGeometry(.49,.095),minuteGeo=handGeometry(.68,.063);
+ for(let i=0;i<4;i++){
+  const q=new T.Quaternion().setFromAxisAngle(up,i*Math.PI/2),p=facePoint(i,0,clockY,clockZ);
+  fmesh('shadow',i,new T.CircleGeometry(1.11,seg),0,clockY,clockZ-.055);
+  torus('gold',1.01,.105,...facePoint(i,0,clockY,clockZ+.03),q);
+  torus('light',1.035,.026,...facePoint(i,0,clockY,clockZ+.13),q);
+  torus('trim',.95,.035,...facePoint(i,0,clockY,clockZ+.14),q);
+  const f=new T.Group();f.position.set(...p);f.rotation.y=i*Math.PI/2;root.add(f);
+  const face=new T.Mesh(faceGeo,dialMat);face.position.z=.13;f.add(face);
+  const h=new T.Mesh(hourGeo,handMat),m=new T.Mesh(minuteGeo,handMat);h.position.z=.178;m.position.z=.212;f.add(h,m);
+  const pin=new T.Mesh(pinGeo,mats.gold);pin.position.z=.25;f.add(pin);hands.push({h,m});
+  for(let j=0;j<4;j++){const a=j*Math.PI/2+Math.PI/4,x=1.15*Math.cos(a),y=clockY+1.15*Math.sin(a);fmesh('gold',i,new T.SphereGeometry(.077,10,6),x,y,clockZ+.07);}
+ }
+ // Swept, rounded-square spire; roof and drifting snow follow the same radial profile.
+ const eave=13.84,H=4.73;
+ function outline(a){const co=Math.cos(a),si=Math.sin(a);return Math.pow(Math.pow(Math.abs(co),5)+Math.pow(Math.abs(si),5),-1/5);}
+ function shell(snow=false){
+  const p=[],ix=[];
+  for(let j=0;j<=rows;j++)for(let i=0;i<=seg;i++){
+   const a=i/seg*Math.PI*2,u=j/rows,edge=.10+.055*Math.sin(a*5+.8)+.035*Math.cos(a*9);
+   const v=snow?edge+(1-edge)*u:u;
+   const base=europeanClockRoofRadius(v),shape=outline(a);
+   const thickness=snow?(.072+.13*Math.exp(-v*8)+.024*Math.sin(a*7+v*6)):0;
+   p.push((base+thickness)*shape*Math.cos(a),eave+H*v+(snow?.065+.035*Math.sin(a*8)*(1-v):0),(base+thickness)*shape*Math.sin(a));
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,b=a+1,d=a+seg+2,k=a+seg+1;ix.push(a,k,b,b,k,d);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();return g;
+ }
+ add('roof',shell(false));add('snow',shell(true));
+ // Thick scalloped eave snow over the cornice, attached to the spire at its lower rim.
+ const corniceY=13.82;
+ box('stone',0,corniceY-.13,0,4.55,.28,4.55);box('trim',0,corniceY,0,4.67,.09,4.67);
+ for(let i=0;i<4;i++){
+  const edge=[];for(let j=0;j<=12;j++){const x=-2.31+4.62*j/12;edge.push([x,corniceY+.07+.035*Math.sin(j*1.8+i),2.30]);}
+  fline('snow',i,edge,.17);
+  fline('light',i,[[-2.19,corniceY-.09,2.36],[0,corniceY-.09,2.36],[2.19,corniceY-.09,2.36]],.023);
+ }
+ cyl('gold',0,18.58,0,.15,.23,.09,12);ell('trim',0,18.78,0,.16,.18,.16);
+ rod('gold',[0,18.88,0],[0,19.12,0],.055,.012);
+ const meshes=[];
+ for(const [k,b] of Object.entries(bins)){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.computeBoundingSphere();const mesh=new T.Mesh(g,mats[k]);mesh.name='Clock tower · '+k;mesh.receiveShadow=k!=='light';root.add(mesh);meshes.push(mesh);
+ }
+ let lastSecond=-1,lastNight=null;
+ function update(t,night,date=new Date()){
+  const second=Math.floor(date.getTime()/1000);
+  if(second!==lastSecond){lastSecond=second;const a=europeanClockAngles(date);for(const {h,m} of hands){h.rotation.z=a.hour;m.rotation.z=a.minute;}}
+  if(night!==lastNight){lastNight=night;mats.glass.emissiveIntensity=night?1.45:.52;dialMat.emissiveIntensity=night?.78:.25;mats.light.color.setHex(night?0xffe8bb:0xffca87);}
+ }
+ update(0,false);
+ return {update,hands,stats:{faces:4,staticBatches:meshes.length,roofTriangles:seg*rows*4,realLights:0,compact}};
 }

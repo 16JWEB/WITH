@@ -28,7 +28,7 @@ export function buildGameHall(T,compact=false){
  function tex(data,srgb,rx,ry){const t=new T.DataTexture(data,px.size,px.size,T.RGBAFormat);if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=compact?2:4;t.needsUpdate=true;return t;}
  const wood={map:tex(px.color,true,6,1),bumpMap:tex(px.height,false,6,1),bumpScale:.022};
  const shortWood={map:tex(px.color,true,2,1),bumpMap:tex(px.height,false,2,1),bumpScale:.020};
- const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,wood),plankAlt:mat(0xa97445,wood),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),purple:mat(0x4c2469,{roughness:.58}),purple2:mat(0x713a94,{roughness:.48}),dark:mat(0x392139),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b),violet:lit(0xeab0ff)};
+ const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,wood),plankAlt:mat(0xa97445,wood),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),dark:mat(0x39291e),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b)};
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?10:16,compact?6:10),dummy=new T.Object3D(),batches=new Map();
  function part(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const id=key+(geo===box?'B':'S');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
@@ -68,13 +68,7 @@ export function buildGameHall(T,compact=false){
   for(const dy of [-1.96,0,1.96])B('trim',x,3.4+dy,-14.56,3.68,.15,.26);
   B('beam',x,1.30,-14.45,3.9,.19,.45);
  }
- // Purple arcade-wall sections with gold trim. These are wall-mounted, not floor obstacles.
- for(const side of [-1,1])for(const z of [-10,-3.3,3.3,10]){
-  B('purple',side*14.78,6.85,z,.14,2.70,4.8);
-  for(const dz of [-2.4,2.4])B('gold',side*14.66,6.85,z+dz,.075,2.72,.075);
-  for(const y of [5.50,8.20])B('gold',side*14.66,y,z,.075,.075,4.82);
-  B('violet',side*14.60,5.65,z,.055,.032,4.35);
- }
+ // Keep the exposed timber walls free of colored decorative panels.
  // Expose the continuous timber floor throughout the game hall.
  // Hanging warm brass fixtures, emissive geometry with only one non-shadow-casting light.
  for(const x of [-7.4,0,7.4])for(const z of [-6.5,6.5]){
@@ -89,9 +83,9 @@ export function buildGameHall(T,compact=false){
  const light=new T.PointLight(0xffcf94,95,36,2);light.position.set(0,8.3,0);light.castShadow=false;root.add(light);
  // High central decorative sign and wall-mounted symbols; no font or asset requests.
  const cv=document.createElement('canvas');cv.width=1024;cv.height=256;const ctx=cv.getContext('2d');
- ctx.fillStyle='#482362';ctx.fillRect(0,0,1024,256);ctx.strokeStyle='#e7b76a';ctx.lineWidth=12;ctx.strokeRect(8,8,1008,240);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff2d5';ctx.font='bold 90px sans-serif';ctx.fillText('WITH GAME HOUSE',512,107);ctx.font='bold 34px sans-serif';ctx.fillStyle='#efd1ff';ctx.fillText('LEARN  ·  PLAY  ·  GROW',512,194);
+ ctx.fillStyle='#704629';ctx.fillRect(0,0,1024,256);ctx.strokeStyle='#e7b76a';ctx.lineWidth=12;ctx.strokeRect(8,8,1008,240);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff2d5';ctx.font='bold 90px sans-serif';ctx.fillText('WITH GAME HOUSE',512,107);ctx.font='bold 34px sans-serif';ctx.fillStyle='#f3d9ad';ctx.fillText('LEARN  ·  PLAY  ·  GROW',512,194);
  const signTexture=new T.CanvasTexture(cv);signTexture.colorSpace=T.SRGBColorSpace;signTexture.anisotropy=compact?2:4;
- B('purple2',0,6.9,-14.69,8.35,2.12,.25);
+ B('beam',0,6.9,-14.69,8.35,2.12,.25);
  const sign=new T.Mesh(new T.PlaneGeometry(8.10,2.025),new T.MeshBasicMaterial({map:signTexture,toneMapped:false}));sign.position.set(0,6.9,-14.54);root.add(sign);
  // Shared warm floor pools under the ceiling fixtures. No extra render pass.
  const n=64,pixels=new Uint8Array(n*n*4);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=Math.max(0,1-Math.hypot((i+.5)/n*2-1,(j+.5)/n*2-1)),k=(j*n+i)*4;pixels[k]=pixels[k+1]=pixels[k+2]=255;pixels[k+3]=Math.round(255*a*a);}

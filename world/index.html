@@ -315,7 +315,7 @@ let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=3':'./game-house-room-release.js?v=2');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=4':'./game-house-room-release.js?v=3');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));

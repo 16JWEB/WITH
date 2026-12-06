@@ -101,11 +101,12 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  // Work in the player's local coordinate system so a rotated player still dances in place.
  function supportContact(p,w,dt){
   const weights=p.support||[0,0],candidate=weights[0]>=weights[1]?0:1;
-  if(planted>=0&&(weights[planted]<.55||p.air>.009||w<.7))planted=-1;
-  if(planted<0&&weights[candidate]>.78&&p.air<=.009&&w>.85){
+  const release=1-smooth(Math.max((p.air||0)/.012,(p.floor||0)/.12));
+  if(planted>=0&&(weights[planted]<.55||p.air>.009||p.floor>.01||w<.7))planted=-1;
+  if(planted<0&&weights[candidate]>.78&&p.air<=.009&&(p.floor||0)<=.01&&w>.85){
    planted=candidate;lockWeight=0;
    footLocation(planted,anchor);
-   anchor.x+=correctionX;anchor.z+=correctionZ;
+   anchor.x+=correctionX*release;anchor.z+=correctionZ*release;
   }
   const target=planted>=0?clamp((weights[planted]-.55)/.45,0,1)*w:0;
   lockWeight+=(target-lockWeight)*(1-Math.exp(-dt*16));
@@ -117,7 +118,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   }
   const blend=1-Math.exp(-dt*(planted>=0?22:12));
   correctionX=mix(correctionX,x,blend);correctionZ=mix(correctionZ,z,blend);
-  rig.position.x+=correctionX;rig.position.z+=correctionZ;
+  rig.position.x+=correctionX*release;rig.position.z+=correctionZ*release;
  }
  function footLocation(i,out){
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
@@ -129,7 +130,11 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  function contact(air=0,floor=0){
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
   let low=Infinity;
-  const skins=limbs.map(l=>l.leg.skin).concat(footMeshes());if(floor>.01)for(const l of limbs)skins.push(l.arm.skin);
+  const skins=limbs.map(l=>l.leg.skin).concat(footMeshes());
+  // As soon as the floor transition begins, include hand and body surfaces.
+  // This avoids switching to a different support surface halfway through the drop.
+  const floorContact=advancedContact?floor>0:floor>.01;
+  if(floorContact)for(const l of limbs)skins.push(l.arm.skin);
   for(const skin of skins){
    if(!skin?.isSkinnedMesh)continue;
    const count=skin.geometry.attributes.position.count;
@@ -141,7 +146,10 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);
    low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
   }
-  if(floor>.01&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point).applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floor>.01?1.45:.32;rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-bound,bound);rig.updateMatrixWorld(true);}
+  if(floorContact&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point).applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
+   // Apply one correction to the lowest sampled visible surface. Air is actual
+   // clearance, not an extra root offset that would be cancelled by ground IK.
+   rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-bound,bound);rig.updateMatrixWorld(true);}
  }
  function start(){if(rest)return false;
   if(advancedContact&&!limbs.every(l=>validChain(l.arm)&&validChain(l.leg))){console.warn('FIRESTARTER: invalid articulated limb hierarchy');return false;}
@@ -158,9 +166,13 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
   if(advancedContact&&elapsed>.20)clearLock();
   const exitDuration=oneShot&&lastFloor>.01?1.05:.24;if(stopping){exit+=clock;if(exit>=exitDuration){stop(true);return false;}}
-  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0,lastFloor);driveMotion(null,clock);return true;}
+  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0,lastFloor*(1-u));driveMotion(null,clock);return true;}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
-  const oldTime=time;const nextTime=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0?audioTime:time+clock;time=oneShot?clamp(nextTime,0,duration):nextTime%duration;const p=pose(time);lastFloor=p.floor||0;
+  const oldTime=time;const mediaClock=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0;
+  // Follow the registered media clock exactly. Silent preview is frame-independent
+  // even after a slow frame; smoothing/contact dt stays separately bounded.
+  const elapsedClock=advancedContact?Math.max(0,Number.isFinite(elapsed)?elapsed:dt):dt;
+  const nextTime=mediaClock?audioTime:time+elapsedClock;time=oneShot?clamp(nextTime,0,duration):nextTime%duration;const p=pose(time);lastFloor=p.floor||0;
   if(advancedContact&&Number.isFinite(audioTime)&&Math.abs(time-oldTime-clock)>.25)clearLock();
   if(advancedContact&&time<oldTime)clearLock();
   restore();
@@ -188,7 +200,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    if(p.retarget){ears[i].rotateX(angle(p.earPitch,-4,4)*rad*w);ears[i].rotateY(angle(p.earFollow,-4,4)*rad*w);}
   }
   if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}
-  if(advancedContact&&p.contactV3){if(lastFloor>.01)clearLock();else supportContact(p,w,clock);}
+  if(advancedContact&&p.contactV3) supportContact(p,w,clock);
   contact((p.air||0)*w,lastFloor);driveMotion(p,clock);if(oneShot&&time>=duration&&!stopping)stop(false);return true;
  }
  return {get active(){return !!rest;},get stopping(){return stopping;},get motion(){return advancedContact&&rest?motion:null;},start,stop,tick};

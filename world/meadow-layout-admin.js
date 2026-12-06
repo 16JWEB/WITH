@@ -1,16 +1,16 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
-import {buildTulipGarden} from './tulip-garden-admin.js?v=3';
-import {buildSummitView} from './windmill-view-admin.js?v=1';
+import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
+import {buildSummitView} from './windmill-view-admin.js?v=2';
 export function hillHeight(x,z){
- const r=Math.hypot(x+72,z+72);
- if(r>=27.5)return 0;
- if(r<=9)return 10;
- const t=(r-9)/18.5;
- return 10*(1-t*t*(3-2*t));
+ const r=Math.hypot(x+57,z+57);
+ if(r>=50)return 0;
+ if(r<=16)return 12;
+ const t=(r-16)/34;
+ return 12*(1-t*t*(3-2*t));
 }
 export function hillCameraLimit(origin,dx,dy,dz,wanted){
- if(Math.hypot(origin.x+72,origin.z+72)>27.5+wanted)return wanted;
+ if(Math.hypot(origin.x+57,origin.z+57)>50+wanted)return wanted;
  const clearance=t=>origin.y+dy*t-hillHeight(origin.x+dx*t,origin.z+dz*t)-.28;
  let prev=0;
  for(let t=Math.min(.25,wanted);t<=wanted+1e-8;t=Math.min(wanted,t+.25)){
@@ -20,22 +20,22 @@ export function hillCameraLimit(origin,dx,dy,dz,wanted){
  return wanted;
 }
 export function hillAirOffset(jump,previousGround,nextGround){return jump+previousGround-nextGround;}
-// Align the base grid with the hill's 56m square and omit the covered triangles.
-export function meadowGroundAxis(n=100){const a=Array.from({length:n+1},(_,i)=>-170+340*i/n);for(const v of [-100,-44,44,100])a[Math.round((v+170)*n/340)]=v;return a;}
+// Align the base grid with the hill's 100m square and omit the covered triangles.
+export function meadowGroundAxis(n=100){const a=Array.from({length:n+1},(_,i)=>-170+340*i/n);for(const v of [-107,-7])a[Math.round((v+170)*n/340)]=v;return a;}
 export function meadowGroundColor(x,z){return Math.max(0,Math.min(1,.5+.2*Math.sin(x*.25-z*.15)+.15*Math.cos(z*.4)));}
 export function meadowPreviewLayout(){
- const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-hill',x:-72,z:-72,half:36},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
+ const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-hill',x:-57,z:-57,half:51},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
  const lake={x:-36.6,z:48,rx:27.8,rz:19},detourZ=24;
  const road=(x,z,w,d,axis)=>roads.push({x,z,w,d,axis});
  road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
- road(-loop,(detourZ-loop)/2,4.2,detourZ+loop,'z');road(loop,0,4.2,2*loop+4.2,'z');
- road(0,-loop,2*loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-loop/2,detourZ,loop,4.2,'x');
+ road(-loop,detourZ/2,4.2,detourZ,'z');road(loop,0,4.2,2*loop+4.2,'z');
+ road(loop/2,-loop,loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-loop/2,detourZ,loop,4.2,'x');
  road(14,-5.3,2.8,10.6,'z');road(34,49,3,9,'z');
  const west=lake.x-lake.rx-1.2,east=lake.x+lake.rx+1.2;
  road(east/2,lake.z,-east,3.4,'x');road((west-limit)/2,lake.z,west+limit,3.4,'x');
  // Preserve all existing districts and add a connected outer circuit for future content.
  const outerLoop=90;
- for(const sign of [-1,1]){road(sign*outerLoop,0,4.2,outerLoop*2+4.2,'z');road(0,sign*outerLoop,outerLoop*2,4.2,'x');}
+ road(outerLoop,0,4.2,outerLoop*2+4.2,'z');road(0,outerLoop,outerLoop*2,4.2,'x');road(-outerLoop,outerLoop/2,4.2,outerLoop+4.2,'z');road(outerLoop/2,-outerLoop,outerLoop,4.2,'x');road(-105,-52.5,4.2,105,'z');road(-52.5,-105,105+4.2,4.2,'x');
  return {limit,loop,outerLoop,oldLimit,roads,plots,lake,heightAt:hillHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
 export function buildMeadowPreview(T,{compact=false}={}){
@@ -51,14 +51,14 @@ export function buildMeadowPreview(T,{compact=false}={}){
  const terrain=new T.PlaneGeometry(340,340,100,100),p=terrain.attributes.position,uv=terrain.attributes.uv,colors=[],axis=meadowGroundAxis(),indices=[];
  const darkGrass=new T.Color(0x87b865),lightGrass=new T.Color(0xb9d78b),shade=new T.Color();
  for(let row=0;row<=100;row++)for(let col=0;col<=100;col++){const i=row*101+col,x=axis[col],z=axis[row];p.setXYZ(i,x,-z,0);uv.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z));colors.push(shade.r,shade.g,shade.b);}
- for(let row=0;row<100;row++)for(let col=0;col<100;col++){if(axis[col]>=-100&&axis[col+1]<=-44&&axis[row]>=-100&&axis[row+1]<=-44)continue;const a=row*101+col,b=a+101;indices.push(a,b,a+1,b,b+1,a+1);}
+ for(let row=0;row<100;row++)for(let col=0;col<100;col++){if(axis[col]>=-107&&axis[col+1]<=-7&&axis[row]>=-107&&axis[row+1]<=-7)continue;const a=row*101+col,b=a+101;indices.push(a,b,a+1,b,b+1,a+1);}
  terrain.setIndex(indices);terrain.computeVertexNormals();terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));flat(terrain,grass,0,0,0,1,1,root);
  // A local smooth heightfield keeps the large surrounding plane unchanged.
- const hillSegments=compact?80:112,hg=new T.PlaneGeometry(56,56,hillSegments,hillSegments),hp=hg.attributes.position,hu=hg.attributes.uv,hc=[];
- for(let i=0;i<hp.count;i++){const x=-72+hp.getX(i),z=-72-hp.getY(i),h=hillHeight(x,z);hp.setZ(i,h);hu.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z));hc.push(shade.r,shade.g,shade.b);}
+ const hillSegments=compact?120:160,hg=new T.PlaneGeometry(100,100,hillSegments,hillSegments),hp=hg.attributes.position,hu=hg.attributes.uv,hc=[];
+ for(let i=0;i<hp.count;i++){const x=-57+hp.getX(i),z=-57-hp.getY(i),h=hillHeight(x,z);hp.setZ(i,h);hu.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z));hc.push(shade.r,shade.g,shade.b);}
  hg.setAttribute('color',new T.Float32BufferAttribute(hc,3));hg.computeVertexNormals();
- const hill=flat(hg,grass,-72,-72,0,1,1,root);hill.name='Walkable windmill hill';
- function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+72)<=w/2+28&&Math.abs(z+72)<=d/2+28;const step=compact?.7:.5;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/step)):1,near?Math.max(1,Math.ceil(d/step)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
+ const hill=flat(hg,grass,-57,-57,0,1,1,root);hill.name='Walkable windmill hill';
+ function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+57)<=w/2+50&&Math.abs(z+57)<=d/2+50;const step=compact?.9:.65;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/step)):1,near?Math.max(1,Math.ceil(d/step)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
  for(const [i,r] of layout.roads.entries()){roadSurface(r.w+.42,r.d+.42,edge,r.x,r.z,.006+i*.0001);roadSurface(r.w,r.d,sand,r.x,r.z,.015+i*.0001);}
  flat(new T.CircleGeometry(7.7,64),edge,0,0,.024);flat(new T.CircleGeometry(7.4,64),sand,0,0,.027);
  flat(new T.CircleGeometry(3,40),green,0,0,.034);
@@ -88,7 +88,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
  for(const side of [-1,1]){const z=L.z+side*1.92;mesh(box,wood,L.x,.65,z,bridgeLength,.13,.12);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=3)mesh(box,bark,x,.4,z,.14,.8,.14);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=.95)block(x,z,.23,.85,[]);block(bridgeEast-.25,z,.23,.85,[]);}
  const ripples=[];for(let i=0;i<18;i++){const a=i*2.399,r=.64*Math.sqrt((i+1)/18),x=L.x+Math.cos(a)*L.rx*r,z=L.z+Math.sin(a)*L.rz*r;if(Math.abs(z-L.z)>3)ripples.push([x,.049,z,1.2+(i%3)*.45,.005,.05,0,0xa6dbe0]);}batch(box,white,ripples);
  // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
- const wx=-72,wz=-72,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
+ const wx=-57,wz=-57,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
  outer.add(mill.root);obstacles.push(...mill.obstacles);
  const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);const view=buildSummitView(T,{heightAt:hillHeight,flowers:garden.flowers,compact});outer.add(view.root);benches.push(...view.benches);benchTargets.push(...view.benchTargets);obstacles.push(...view.obstacles);layout.gardenClear=(x,z)=>garden.clearGrass(x,z)||view.clearGrass(x,z);let gardenTime=0;
  // Picnic clearing, flower garden and a closed future shop (no new transactions).

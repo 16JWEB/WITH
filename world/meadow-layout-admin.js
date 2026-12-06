@@ -36,7 +36,7 @@ export function meadowPreviewLayout(){
  road(east/2,lake.bridgeZ,-east,3.4,'x');road((-104+west)/2,lake.bridgeZ,west+104,3.4,'x');
  // Preserve all existing districts and add a connected outer circuit for future content.
  const outerLoop=90;
- road(outerLoop,0,4.2,outerLoop*2+4.2,'z');road(0,outerLoop,outerLoop*2,4.2,'x');road(-105,12,4.2,24+4.2,'z');road(-104,89.5,4.2,23+4.2,'z');road(-52,101,104+4.2,4.2,'x');road(outerLoop/2,-outerLoop,outerLoop,4.2,'x');road(-105,-52.5,4.2,105,'z');road(-52.5,-105,105+4.2,4.2,'x');
+ road(outerLoop,0,4.2,outerLoop*2+4.2,'z');road(outerLoop/2,outerLoop,outerLoop,4.2,'x');road(-105,12,4.2,24+4.2,'z');road(-104,89.5,4.2,23+4.2,'z');road(-52,101,104+4.2,4.2,'x');road(outerLoop/2,-outerLoop,outerLoop,4.2,'x');road(-105,-52.5,4.2,105,'z');road(-52.5,-105,105+4.2,4.2,'x');
  return {limit,loop,outerLoop,oldLimit,roads,plots,lake,lakeClear:(x,z)=>lakeClear(x,z,1),heightAt:hillHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
 export function buildMeadowPreview(T,{compact=false}={}){

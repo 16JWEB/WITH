@@ -23,7 +23,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
  const root=new T.Group();root.name='여행하는 마법사 산타';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
- const m={skin:mat(0xffdfba),pink:mat(0xefada1),eye:mat(0x392b36,{roughness:.22}),white:mat(0xfff9f0),fur:mat(0xfff3e5),red:mat(0xb8283d),wine:mat(0x821d35),cloth:mat(0xc93948),boot:mat(0x402b35),gold:mat(0xf2c36d,{metalness:.56,roughness:.31}),wood:mat(0x835337),gem:mat(0xffd99d,{emissive:0xff9d38,emissiveIntensity:.32,roughness:.25}),sack:mat(0xc28b55),page:mat(0xffedbd)};
+ const m={skin:mat(0xffdfba),pink:mat(0xefada1),eye:mat(0x392b36,{roughness:.22}),white:mat(0xfff9f0),hair:mat(0x553326,{roughness:.66}),hairLight:mat(0x704735,{roughness:.63}),beard:mat(0x674535,{roughness:.82}),fur:mat(0xfff3e5),red:mat(0xb8283d),wine:mat(0x821d35),cloth:mat(0xc93948),boot:mat(0x402b35),gold:mat(0xf2c36d,{metalness:.56,roughness:.31}),wood:mat(0x835337),gem:mat(0xffd99d,{emissive:0xff9d38,emissiveIntensity:.32,roughness:.25}),sack:mat(0xc28b55),page:mat(0xffedbd)};
  const sphere=new T.SphereGeometry(1,compact?20:32,compact?14:24),cyl=new T.CylinderGeometry(1,1,1,compact?16:24);
  function mesh(p,g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);p.add(o);return o;}
  function oval(p,k,x,y,z,sx,sy,sz,rz=0){const o=mesh(p,sphere,k,x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;return o;}
@@ -45,20 +45,34 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const head=new T.Group();head.position.set(0,1.72,0);body.add(head);
  oval(head,'skin',0,.015,0,.54,.49,.47);
  for(const d of [-1,1]){oval(head,'skin',d*.51,-.02,.015,.105,.14,.115);oval(head,'pink',d*.56,-.025,.078,.052,.079,.047);}
- // Sculpted flowing beard as one continuous mesh with a tapered rounded tip.
- const beardGeo=new T.SphereGeometry(1,compact?28:48,compact?20:32),bp=beardGeo.attributes.position;
- for(let i=0;i<bp.count;i++){const y=bp.getY(i),x=bp.getX(i),z=bp.getZ(i),lower=Math.max(0,-y),front=Math.max(0,z),ripple=.018*Math.cos(8*Math.atan2(x,z)+y*2.1)*front*(1-y*y);bp.setXYZ(i,x*(.46-.16*lower)+.024*lower*lower,y*.46-.34,z*(.27+.025*lower)+.255+ripple);}beardGeo.computeVertexNormals();mesh(head,beardGeo,'white',0,0,0);
+ // Youthful adult: fitted chestnut hair, visible swept fringe and short chin beard.
+ // A continuous scalp shell covers the back and sides, with a higher hairline at the face.
+ const hairRows=compact?12:20,hairCols=compact?32:48,hp=[],hi=[];
+ for(let row=0;row<=hairRows;row++)for(let col=0;col<=hairCols;col++){
+  const phi=col/hairCols*Math.PI*2,front=Math.max(0,Math.cos(phi)),end=1.99-.94*Math.pow(front,1.55),theta=.002+(end-.002)*row/hairRows;
+  const ridge=1+.013*Math.sin(phi*13+theta*2)*Math.sin(theta);
+  hp.push(.554*ridge*Math.sin(theta)*Math.sin(phi),.015+.503*ridge*Math.cos(theta),.482*ridge*Math.sin(theta)*Math.cos(phi));
+ }
+ for(let row=0;row<hairRows;row++)for(let col=0;col<hairCols;col++){const a=row*(hairCols+1)+col,b=a+hairCols+1;hi.push(a,b,a+1,b,b+1,a+1);}
+ const hairGeo=new T.BufferGeometry();hairGeo.setAttribute('position',new T.Float32BufferAttribute(hp,3));hairGeo.setIndex(hi);hairGeo.computeVertexNormals();mesh(head,hairGeo,'hair',0,0,0);
+ // Broad overlapping locks show beneath the fur brim, leaving brows and eyes unobstructed.
+ for(const [x,y,z,sx,sy,sz,rz,k] of [[-.29,.308,.343,.15,.083,.095,-.43,'hair'],[-.11,.335,.413,.19,.071,.071,-.27,'hairLight'],[.095,.347,.420,.18,.068,.067,-.34,'hair'],[.276,.335,.361,.14,.078,.073,-.53,'hairLight']])oval(head,k,x,y,z,sx,sy,sz,rz);
  for(const d of [-1,1]){
-  oval(head,'white',d*.39,-.12,.13,.105,.25,.18,d*.15);
-  oval(head,'pink',d*.33,-.025,.414,.085,.048,.019);
+  oval(head,'hair',d*.471,.128,.126,.067,.159,.111,d*.12);
+  oval(head,'hair',d*.483,.026,.167,.046,.094,.052,d*.14);
+  oval(head,'pink',d*.33,-.045,.404,.076,.038,.020);
   oval(head,'eye',d*.187,.108,.429,.064,.083,.034);
   oval(head,'white',d*.187-.018,.137,.459,.019,.023,.010);
   oval(head,'white',d*.187+.016,.085,.458,.009,.011,.006);
-  tube(head,'white',[[d*.09,.235,.425],[d*.18,.268,.421],[d*.28,.238,.396]],.027);
-  const moustache=oval(head,'white',d*.117,-.092,.482,.15,.055,.065,-d*.22);
+  tube(head,'hair',[[d*.105,.222,.420],[d*.18,.247,.419],[d*.268,.224,.395]],.019);
  }
- oval(head,'pink',0,-.007,.477,.078,.064,.056);
- tube(head,'eye',[[-.075,-.177,.510],[0,-.207,.524],[.075,-.177,.510]],.013);
+ // Small neat goatee and short moustache: roughly one fifth of the previous beard mass.
+ // Keep the cheeks, jaw and neck visible; no long white beard or side whiskers.
+ oval(head,'beard',0,-.325,.321,.179,.102,.102);
+ oval(head,'beard',0,-.268,.402,.077,.044,.026);
+ for(const d of [-1,1])oval(head,'beard',d*.073,-.105,.457,.081,.022,.023,-d*.20);
+ oval(head,'pink',0,-.007,.477,.069,.054,.049);
+ tube(head,'eye',[[-.077,-.169,.430],[0,-.194,.435],[.077,-.169,.430]],.012);
  // Sweeping tall wizard cap, smooth curved cloth with an ivory brim and golden stars.
  const hat=new T.Group();hat.position.set(0,.38,-.03);hat.rotation.z=-.09;head.add(hat);
  lathe(hat,'fur',[[.34,-.04],[.49,-.045],[.57,-.005],[.59,.047],[.56,.105],[.43,.13]],0,0,0,.88);

@@ -1740,13 +1740,14 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   frame.tube('trim',pts,.028);
  }
  frame.ell('gold',0,6.45,0,.38,.22,.38);frame.ell('light',0,6.66,0,.12,.12,.12);
- // Full height stationary poles relative to the rotating deck; no stretching with horse bob.
+ // Golden telescoping supports below each horse, never above its belly.
+ // Static sleeve is fixed to the deck; the inner rod is part of the bobbing horse batch.
  for(let i=0;i<CAROUSEL_MOTION.count;i++){
   const p=carouselHorsePose(0,i);
-  frame.rod('gold',[p.x,.65,p.z],[p.x,4.48,p.z],.072);
-  frame.ring('trim',.12,.033,.76,p.x,p.z);frame.ring('trim',.12,.033,4.30,p.x,p.z);
-  const helix=[];for(let j=0;j<=48;j++){const a=j*Math.PI/4;helix.push([p.x+.075*Math.cos(a),.78+j*3.35/48,p.z+.075*Math.sin(a)]);}
-  frame.tube('trim',helix,.012);
+  frame.cyl('gold',p.x,.89,p.z,.107,.54);
+  frame.cyl('gold',p.x,.68,p.z,.18,.10,.15);
+  frame.ring('trim',.15,.024,.74,p.x,p.z);
+  frame.ring('trim',.108,.018,1.14,p.x,p.z);
  }
  const frameMeshes=frame.finish(ride);
  // Sculpted horse: overlapping organic forms, swept neck, muzzle, ears, mane, tail,
@@ -1795,6 +1796,10 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   h.tube('red',[[.22,.39,side*.21],[.55,.50,side*.25],[.91,.70,side*.20]],.018);
  }
  h.ell('gold',-.50,.47,0,.12,.16,.25);
+ // Local rod travels with the existing horse transform, hidden inside the belly at its top.
+ // At the highest bob the rod still overlaps the sleeve; at the lowest it stops at the deck.
+ h.rod('gold',[0,-.85,0],[0,-.25,0],.072,.072);
+ h.ell('trim',0,-.34,0,.13,.055,.13);
  const horseMeshes=h.finish(ride,CAROUSEL_MOTION.count);
  const colors=[0xffe1bb,0xe6b07f,0xfff0da,0xb98465];
  for(const {key,mesh} of horseMeshes)if(key==='horse'){

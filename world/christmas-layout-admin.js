@@ -1767,6 +1767,7 @@ export const WINTER_LAND_MELODY=Object.freeze([72,76,79,81,79,76,74,77,81,84,81,
 export function createWinterLandAudio(){
  let ctx=null,master=null,music=null,bell=null,enabled=false,disposed=false,lastTick=-Infinity,next=0,note=0,lastHour=null,bellNext=0,bellRemaining=0,activation=0;
  const active=new Set(),cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
+ const hourKey=d=>[d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getTimezoneOffset()].join(':');
  function stopVoices(){for(const o of active){try{o.stop();}catch{}}active.clear();}
  function tone(midi,time,duration,level,bus,partials=[1,2.01]){
   if(!ctx||!bus||active.size>24)return;
@@ -1782,7 +1783,7 @@ export function createWinterLandAudio(){
   if(!on){enabled=false;bellRemaining=0;stopVoices();if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.05);return false;}
   try{
    if(!ctx){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return false;ctx=new A();master=ctx.createGain();music=ctx.createGain();bell=ctx.createGain();master.gain.value=0;music.gain.value=0;bell.gain.value=0;music.connect(master);bell.connect(master);master.connect(ctx.destination);}
-   await ctx.resume();if(disposed||token!==activation||ctx.state!=='running')return false;enabled=true;master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.06;lastTick=-Infinity;lastHour=Math.floor(Date.now()/3600000);return true;
+   await ctx.resume();if(disposed||token!==activation||ctx.state!=='running')return false;enabled=true;master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.06;lastTick=-Infinity;lastHour=hourKey(new Date());return true;
   }catch{return false;}
  }
  function update(t,pos,date=new Date()){
@@ -1796,14 +1797,14 @@ export function createWinterLandAudio(){
     const n=WINTER_LAND_MELODY[note%WINTER_LAND_MELODY.length];tone(n,next,.76,.16,music,[1,2.02,3.01]);
     if(note%3===0)tone(n-12,next,.90,.07,music,[1]);note++;next+=.34;
    }}else next=now+.08;
-  const hour=Math.floor(date.getTime()/3600000);
-  if(lastHour!==null&&hour>lastHour&&hour-lastHour===1&&date.getMinutes()===0&&bg>.002){
+  const hour=hourKey(date);
+  if(lastHour!==null&&hour!==lastHour&&date.getMinutes()===0&&bg>.002){
    bellRemaining=date.getHours()%12||12;bellNext=now+.05;
   }lastHour=hour;
   if(bellRemaining&&bellNext<now+.22){if(bg>.002)tone(48,Math.max(now+.015,bellNext),1.25,.15,bell,[1,2.01,2.76,4.08]);bellRemaining--;bellNext=Math.max(now,bellNext)+1.4;}
  }
  function pause(){if(!ctx)return;bellRemaining=0;stopVoices();if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.03);ctx.suspend().catch(()=>{});}
- async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=Math.floor(Date.now()/3600000);lastTick=-Infinity;}}catch{}}}
+ async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=hourKey(new Date());lastTick=-Infinity;}}catch{}}}
  function dispose(){disposed=true;enabled=false;activation++;bellRemaining=0;stopVoices();ctx?.close().catch(()=>{});}
  return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
 }

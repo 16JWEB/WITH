@@ -287,9 +287,9 @@ if(indoors){
  // Only the designated game cottage loads the arcade and its collision geometry.
  if(isGameHouse&&worldAccess()){
   try{
-   const {buildAbcArcade}=await import('./abc-arcade-stage2.js?v=2');
+   const {buildAbcArcade}=await import('./abc-arcade-stage2.js?v=3');
    if(worldAccess()){
-    arcade=buildAbcArcade(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+    arcade=buildAbcArcade(T,{winter,adminLayout:adminWorld,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     scene.add(arcade.root);obstacles.push(...arcade.obstacles);
    }
   }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
@@ -297,7 +297,7 @@ if(indoors){
  // Three static cabinet previews are isolated from the public world and game logic.
  if(isGameHouse&&adminWorld&&hasAdminAccess()){
   try{
-   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=1'),import('./abc-arcade-stage2.js?v=2')]);
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=1'),import('./abc-arcade-stage2.js?v=3')]);
    if(hasAdminAccess()){
     const preview=buildWordCabinets(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};

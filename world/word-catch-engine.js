@@ -47,10 +47,37 @@ export function updateRecord(old,event){
  if(event.kind==='appeared')r.appeared++;else if(event.kind==='caught'){r.caught++;r.clean+=event.clean?1:0;r.totalMs+=event.ms;r.bestMs=r.bestMs===null?event.ms:Math.min(r.bestMs,event.ms);}else if(event.kind==='missed')r.missed++;else if(event.kind==='cancelled')r.cancelled++;
  return r;
 }
+// Review ratings are separate from game appearances, catches, misses and coin rewards.
+export function reviewRecord(old,word,rating){
+ if(rating!=='known'&&rating!=='missed')throw Error('Invalid review rating');
+ const r=old?{...old}:{id:word.id,appeared:0,caught:0,missed:0,cancelled:0,clean:0,totalMs:0,bestMs:null};
+ r.reviewKnown=(r.reviewKnown||0)+(rating==='known'?1:0);
+ r.reviewMissed=(r.reviewMissed||0)+(rating==='missed'?1:0);
+ r.reviewStreak=rating==='known'?(r.reviewStreak||0)+1:0;
+ r.reviewLast=rating;r.reviewAt=Date.now();return r;
+}
+export function wordMastery(record){
+ const r=record||{},caught=r.caught||0,missed=r.missed||0,streak=r.reviewStreak||0;
+ const n=caught+missed,rate=n?caught/n:0;
+ const weak=r.reviewLast==='missed'||(missed>0&&rate<.8&&streak<2);
+ if(weak)return {label:'복습 필요',rank:1,weak:true};
+ if(caught>=5&&rate>=.85||streak>=3)return {label:'숙련',rank:4,weak:false};
+ if(caught>=2&&rate>=.7||streak>=2)return {label:'익숙함',rank:3,weak:false};
+ if(n||r.reviewKnown||r.reviewMissed)return {label:'학습 중',rank:2,weak:false};
+ return {label:'미학습',rank:0,weak:false};
+}
 export function createWordHistory({idb=globalThis.indexedDB,canAccess=()=>false}={}){
  let dbPromise=null;
  function db(){if(!canAccess())return Promise.reject(Error('denied'));if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{const q=idb.open('WITH.admin.word-catch.v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('words',{keyPath:'id'});q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('blocked'));}).catch(e=>{dbPromise=null;throw e;});return dbPromise;}
  async function read(){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('words'),q=t.objectStore('words').getAll();q.onsuccess=()=>resolve(Object.fromEntries(q.result.map(r=>[r.id,r])));q.onerror=()=>reject(q.error);});}
  async function record(event){const d=await db();if(!canAccess())throw Error('denied');return new Promise((resolve,reject)=>{const t=d.transaction('words','readwrite'),s=t.objectStore('words'),q=s.get(event.word.id);q.onsuccess=()=>s.put(updateRecord(q.result,event));t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('storage'));t.onerror=()=>{};});}
- return {read,record};
+ async function review(word,rating){
+  const d=await db();if(!canAccess())throw Error('denied');
+  return new Promise((resolve,reject)=>{
+   const t=d.transaction('words','readwrite'),s=t.objectStore('words'),q=s.get(word.id);let next;
+   q.onsuccess=()=>{try{next=reviewRecord(q.result,word,rating);s.put(next);}catch(error){t.abort();reject(error);}};
+   t.oncomplete=()=>resolve(next);t.onabort=()=>reject(t.error||Error('storage'));t.onerror=()=>{};
+  });
+ }
+ return {read,record,review};
 }

@@ -1740,8 +1740,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{pikachuCostume=await import('./pikachu-costume.js?v=12');
-    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 품질 재제작 5단계: 관절 맞춤 보정, 꼬리 움직임, 모찌 재질과 기존 우사기 표정.'});
+   try{pikachuCostume=await import('./pikachu-costume.js?v=13');
+    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 원본 우사기 체형 보존: 기존 머리·몸통·팔다리 메시 그대로, 밀착 후드와 노란 옷, 귀 끝·등 무늬와 번개 꼬리.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
   // Only the final overlap scarf is offered in either inventory; retain shared construction helpers.
@@ -3033,10 +3033,9 @@ function makeScarf(){
    for(const item of items){
     const on=itemOn(item);let obj=previewItems.get(item.id);
     if(adminWorld&&on&&item.slot==='neck'&&obj&&obj.userData.unifiedFit!==scarfShapeKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
-    if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){obj.getObjectByName('Original Usagi face insert')?.material.dispose();obj.removeFromParent();previewItems.delete(item.id);obj=null;}
+    if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
     if(on&&!obj){const source=cache.get(item.id);if(!source)continue;
      obj=source.clone(true);
-     if(isPikachu(item)){const face=obj.getObjectByName('Original Usagi face insert');if(face){face.material=face.material.clone();face.material.userData={...face.material.userData,pikachuFace:false};}}
      if(item.id==='santa-hat'){previewEar.add(obj);const pivot=obj.children.find(c=>c.isGroup);pivot?.rotation.set(0,0,0);}
      else{previewRig.add(obj);if(!adminWorld&&appearanceMode<7){const tails=obj.children.filter(c=>c.isGroup);tails.forEach((g,i)=>g.rotation.set(0,0,i===0?.25:-.20));}}
      obj.userData.unifiedFit=scarfShapeKey();previewItems.set(item.id,obj);

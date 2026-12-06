@@ -108,29 +108,55 @@ function elsaProfileHairPoint(sample,a,t){
  const fitted=[p[0]+lift*Math.sin(a),y+.196*c*(1-elsaBangEase((t-.15)/.43)),p[2]+lift*Math.cos(a)];
  return original.map((x,k)=>lerp(x,fitted[k],mask));
 }
-const ELSA_SIDE_SWEEPS=[[0.9,1.92,0.26,0.76,0.34,0.125],[1.03,2.4,0.43,0.93,0.37,0.12],[1.34,2.74,0.65,0.995,0.32,0.105],[2.1,3.05,0.29,0.88,0.4,0.085]];
-function elsaSideSweep(a0,a1,t0,t1,width,height,v){
- const f=elsaBangEase(v),a=lerp(a0,a1,.35*v+.65*f),t=lerp(t0,t1,v),w=width*Math.pow(Math.max(0,Math.sin(Math.PI*v)),.66);
- const h=height*Math.pow(Math.max(0,Math.sin(Math.PI*v)),.72);
- return {a,t,w,h};
+
+function elsaGatherScalp(sample,a,t){
+ a=Math.atan2(Math.sin(a),Math.cos(a));
+ const front=elsaBangEase((Math.abs(a)-.60)/.64),line=lerp(elsaHairline(a)-.035,elsaProfileHairline(a),front);
+ const c=Math.cos(t*Math.PI/2),s=Math.sin(t*Math.PI/2),y=2.12-(2.12-line)*(1-c),p=sample(y,a);
+ const rim=elsaBangEase((1-t)/.14),d=(.036+.057*Math.sin(Math.PI*t))*s*rim-.008*(1-rim);
+ return [p[0]+d*Math.sin(a),y+.112*c*c*c,p[2]+d*Math.cos(a)];
 }
-function elsaSideSweepLift(sample,a,t,side,def,v,q){
- const {a:center,w,h}=elsaSideSweep(...def,v),p=elsaProfileHairPoint(sample,a,t);
- const ear=elsaBangEase((Math.hypot(Math.abs(p[0])-.32,p[2]+.035)-.17)/.28);
- return -.012+(h*ear+.012)*Math.pow(Math.max(0,1-q*q),.72)*Math.sin(Math.PI*v)**.20;
+// Independent front sections and converging rear sections in scalp coordinates.
+// [start azimuth,end azimuth,start depth,end depth,half width,raised volume]
+const ELSA_FRONT_LOCKS=[
+ [-.48,1.04,.22,.91,.61,.235],
+ [-.80,.48,.18,.87,.49,.205],
+ [-.94,-1.32,.34,.89,.42,.147],
+ [.16,1.50,.38,.94,.48,.145],
+ [-.43,-1.45,.48,.97,.39,.115]
+];
+const ELSA_GATHER_LOCKS=[
+ [1.02,2.42,.40,.91,.48,.132],
+ [1.36,2.42,.58,.91,.43,.139],
+ [1.72,2.42,.76,.91,.36,.114],
+ [2.36,2.42,.27,.91,.50,.136],
+ [3.10,2.42,.35,.91,.51,.140],
+ [3.82,2.42,.44,.91,.54,.134],
+ [4.48,2.42,.57,.91,.47,.129],
+ [4.95,2.42,.73,.91,.40,.115]
+];
+function elsaGatherSection(def,v){
+ const [a0,a1,t0,t1,width,height]=def,f=elsaBangEase(v),bell=Math.max(0,Math.sin(Math.PI*v));
+ return {a:lerp(a0,a1,.24*v+.76*f),t:lerp(t0,t1,v),w:width*bell**.68,h:height*bell**.75};
 }
-function elsaSideSweepPoint(sample,side,def,v,q){
- const {a:center,t,w}=elsaSideSweep(...def,v),a=side*center+w*q,p=elsaProfileHairPoint(sample,a,t),d=elsaSideSweepLift(sample,a,t,side,def,v,q);
- return [p[0]+d*Math.sin(a),p[1],p[2]+d*Math.cos(a)];
+function elsaGatherRelief(sample,a,t,def,v,q){
+ const {h}=elsaGatherSection(def,v),p=elsaGatherScalp(sample,a,t);
+ const ear=elsaBangEase((Math.hypot(Math.abs(p[0])-.32,p[2]+.035)-.14)/.28);
+ const arch=Math.pow(Math.max(0,1-q*q),.72);
+ return -.013+(h*ear+.013)*arch*Math.sin(Math.PI*v)**.18;
 }
-function elsaSideSweepGeometry(T,sample,compact){
- // Eight independently sculpted overlapping locks, batched into a single draw.
- const rows=compact?16:24,cols=compact?10:14,pos=[],uv=[],color=[],idx=[];
- function append(p,u,v,q){const i=pos.length/3;pos.push(...p);uv.push(u,v);const tone=.91+.09*Math.pow(Math.max(0,1-q*q),.7);color.push(tone,tone,tone);return i;}
- for(const side of [-1,1])for(const def of ELSA_SIDE_SWEEPS){
-  const first=append(elsaSideSweepPoint(sample,side,def,0,0),.5,0,0),start=pos.length/3;
-  for(let i=1;i<rows;i++)for(let j=0;j<=cols;j++){const v=i/rows,q=2*j/cols-1;append(elsaSideSweepPoint(sample,side,def,v,q),j/cols,v,q);}
-  const last=append(elsaSideSweepPoint(sample,side,def,1,0),.5,1,0),stride=cols+1;
+function elsaGatherLockPoint(sample,def,v,q){
+ const {a:center,t,w}=elsaGatherSection(def,v),a=center+w*q,p=elsaGatherScalp(sample,a,t),d=elsaGatherRelief(sample,a,t,def,v,q);
+ const up=.48*Math.cos(t*Math.PI/2),rad=Math.sqrt(1-up*up);
+ return [p[0]+d*rad*Math.sin(a),p[1]+d*up,p[2]+d*rad*Math.cos(a)];
+}
+function elsaGatherLockGeometry(T,sample,compact,defs){
+ const rows=compact?18:26,cols=compact?10:14,pos=[],uv=[],color=[],idx=[];
+ function append(p,u,v,q){const i=pos.length/3;pos.push(...p);uv.push(u,v);const tone=.88+.12*Math.pow(Math.max(0,1-q*q),.75);color.push(tone,tone,tone);return i;}
+ for(const def of defs){
+  const first=append(elsaGatherLockPoint(sample,def,0,0),.5,0,0),start=pos.length/3;
+  for(let i=1;i<rows;i++)for(let j=0;j<=cols;j++){const v=i/rows,q=2*j/cols-1;append(elsaGatherLockPoint(sample,def,v,q),j/cols,v,q);}
+  const last=append(elsaGatherLockPoint(sample,def,1,0),.5,1,0),stride=cols+1;
   for(let j=0;j<cols;j++)idx.push(first,start+j,start+j+1);
   for(let i=0;i<rows-2;i++)for(let j=0;j<cols;j++){const a=start+i*stride+j,b=a+stride;idx.push(a,b,a+1,a+1,b,b+1);}
   const end=start+(rows-2)*stride;for(let j=0;j<cols;j++)idx.push(end+j,last,end+j+1);
@@ -138,13 +164,14 @@ function elsaSideSweepGeometry(T,sample,compact){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 function elsaProfileHairOuterPoint(sample,a,t){
- const p=elsaProfileHairPoint(sample,a,t);let lift=0;
- for(const side of [-1,1])for(const def of ELSA_SIDE_SWEEPS){
+ const p=elsaGatherScalp(sample,a,t);let lift=0;
+ for(const def of [...ELSA_FRONT_LOCKS,...ELSA_GATHER_LOCKS]){
   const v=(t-def[2])/(def[3]-def[2]);if(v<=0||v>=1)continue;
-  const {a:center,w}=elsaSideSweep(...def,v),q=(a-side*center)/Math.max(.0001,w);
-  if(Math.abs(q)<1)lift=Math.max(lift,elsaSideSweepLift(sample,a,t,side,def,v,q));
+  const {a:center,w}=elsaGatherSection(def,v),delta=Math.atan2(Math.sin(a-center),Math.cos(a-center)),q=delta/Math.max(.0001,w);
+  if(Math.abs(q)<1)lift=Math.max(lift,elsaGatherRelief(sample,a,t,def,v,q));
  }
- return [p[0]+lift*Math.sin(a),p[1],p[2]+lift*Math.cos(a)];
+ const up=.48*Math.cos(t*Math.PI/2),rad=Math.sqrt(1-up*up);
+ return [p[0]+lift*rad*Math.sin(a),p[1]+lift*up,p[2]+lift*rad*Math.cos(a)];
 }
 function elsaHairBaseGeometry(T,sample,compact,point=elsaHairBasePoint){
  const rows=compact?24:36,cols=compact?64:96,pos=point(sample,0,0),idx=[];
@@ -166,7 +193,7 @@ function elsaBraidLane(id,t){
  return [lerp(at-1,to-1,e),cross*(at===outer?1:at===1?-1:0),cross];
 }
 function elsaBraidRoute(t){
- const y=lerp(1.77,.48,t),a=2.25-1.62*(.45*t+.55*elsaBangEase(t));
+ const y=lerp(1.10,.48,t),a=2.42-1.79*(.58*t+.42*elsaBangEase(t));
  const root=elsaBangEase(t/.12),tip=elsaBangEase((t-.91)/.09);
  const scale=(1-.36*elsaBangEase((t-.36)/.60))*(1-.71*tip);
  return {y,a,scale,root,tip};
@@ -666,11 +693,12 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  }else if(id==='elsa-hair'){
   const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
   const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});
-  const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaProfileHairPoint),compact),silk);base.name='Elsa hair · close fitted side and nape scalp';
-  const sweeps=add(T,root,elsaSideSweepGeometry(T,sample,compact),silk);sweeps.name='Elsa hair · eight layered swept side locks';
+  const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaGatherScalp),compact),silk);base.name='Elsa hair · close fitted side and nape scalp';
+  const bangs=add(T,root,elsaGatherLockGeometry(T,sample,compact,ELSA_FRONT_LOCKS),silk);bangs.name='Elsa hair · five independent raised front sections';
+  const sweeps=add(T,root,elsaGatherLockGeometry(T,sample,compact,ELSA_GATHER_LOCKS),silk);sweeps.name='Elsa hair · eight converging rear sections';
   // Dense rounded plait: eight alternating crossings, from root to tie.
   for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
-  const tieT=(1.77-.57)/(1.77-.48),tieP=elsaBraidAxis(sample,tieT);
+  const tieT=(1.10-.57)/(1.10-.48),tieP=elsaBraidAxis(sample,tieT);
   const tie=add(T,root,new T.SphereGeometry(.085,10,7),ice);tie.position.set(...tieP);tie.scale.set(1,.45,1);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
   elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);

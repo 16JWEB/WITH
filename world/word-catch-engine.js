@@ -5,7 +5,7 @@ export const normalize=s=>String(s??'').normalize('NFKC').trim().toLowerCase().r
 export function wordPool(rows,level){return rows.map(r=>({id:level+':'+normalize(r.word),word:r.word,answer:normalize(r.word),meaning:r.meaning,level,ipa:r.ipa||'',partOfSpeech:r.partOfSpeech||''})).filter(r=>r.answer&&typeof r.meaning==='string'&&r.meaning.trim());}
 export function lifetime(mode,word){return mode.fall+Math.min(3,Math.max(0,(word.answer.length-7)*.35));}
 export function selectWord(pool,active,history,random=Math.random){
- const available=pool.filter(w=>!active.some(a=>a.word.answer===w.answer));if(!available.length)return null;
+ const available=pool.filter(w=>!active.some(a=>a.word.answer.startsWith(w.answer)||w.answer.startsWith(a.word.answer)));if(!available.length)return null;
  const weights=available.map(w=>{const h=history[w.id];return !h?.appeared?2:h.missed>0&&h.caught/(h.caught+h.missed)<.7?3:1;});
  let n=random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<available.length;i++){n-=weights[i];if(n<0)return available[i];}return available.at(-1);
 }

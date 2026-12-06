@@ -14,12 +14,15 @@ export function lakeCliffCameraClearance(x,y,z,L=lakeSpec()){
 }
 export function lakeClear(x,z,margin=0,L=lakeSpec()){return lakeNorm(x,z,L)<1+margin/Math.min(L.rx,L.rz)||cliffNorm(x,z,L)<1.12+margin/L.cliff.rx;}
 export function createLakeBoundary(L=lakeSpec()){
- const B=L.bridgeZ,west=-88,east=-11;
+ const B=L.bridgeZ,west=-88,east=-11,rail=1.98,railRadius=.22,railStart=west+1.8,railEnd=railStart+Math.floor((east-1.8-railStart)/.5)*.5;
  // Continuous analytic shoreline; the only opening is the actual bridge deck.
  function distance(x,z,r=.43){
   const shore=(lakeNorm(x,z,L)-1)*Math.min(L.rx,L.rz)-r;
   const lane=Math.min(1.87-r-Math.abs(z-B),x-west+.8,east+.8-x);
-  return Math.max(shore,lane);
+  // Exact rounded-end rail segments replace the scalloped chain of collision circles.
+  const railX=x-Math.max(railStart,Math.min(railEnd,x));
+  const railGap=Math.hypot(railX,Math.abs(z-B)-rail)-railRadius-r;
+  return Math.min(Math.max(shore,lane),railGap);
  }
  function hit(a,b,r=.43){
   const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
@@ -28,8 +31,8 @@ export function createLakeBoundary(L=lakeSpec()){
   if(d< -1e-7)return {t:0,x:a.x,z:a.z};
   if(len<1e-9)return null;
   // Conservative adaptive sweep; short steps close to the curved boundary, long steps on dry land.
-  for(let i=0;i<Math.ceil(len/.08)+2&&t<1;i++){
-   const next=Math.min(1,t+Math.max(.08,d*.45)/len),x=a.x+dx*next,z=a.z+dz*next,nd=distance(x,z,r);
+  for(let i=0;i<Math.ceil(len/.04)+2&&t<1;i++){
+   const next=Math.min(1,t+Math.max(.04,d*.35)/len),x=a.x+dx*next,z=a.z+dz*next,nd=distance(x,z,r);
    if(nd< -1e-7){let lo=t,hi=next;for(let j=0;j<17;j++){const m=(lo+hi)/2;if(distance(a.x+dx*m,a.z+dz*m,r)>=0)lo=m;else hi=m;}return {t:lo,x:a.x+dx*lo,z:a.z+dz*lo};}
    t=next;d=nd;
   }

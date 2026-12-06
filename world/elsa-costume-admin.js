@@ -82,6 +82,17 @@ function elsaSideBackPoint(sample,a,t){
  const radial=mask*envelope*(.055+lobes+.045*root)*earClear;
  return [p[0]+to[0]-from[0]+radial*Math.sin(a),p[1]-drop,p[2]+to[2]-from[2]+radial*Math.cos(a)];
 }
+function elsaNapePoint(sample,a,t){
+ // Cover the full occiput down to the head/torso transition, never the back of the torso.
+ // Only the rear half changes; retain the front, temples, ear roots and existing braid.
+ a=Math.atan2(Math.sin(a),Math.cos(a));const p=elsaSideBackPoint(sample,a,t);
+ const rear=elsaBangEase((Math.abs(a)-1.55)/.96),down=elsaBangEase((t-.36)/.64);
+ if(rear===0||down===0)return p;
+ const drop=.49*rear*down,y=p[1]-drop,from=sample(p[1],a),to=sample(y,a);
+ // Fitted rounded nape with a soft taper into the original head surface.
+ const fullness=.045*rear*Math.sin(Math.PI*down);
+ return [p[0]+to[0]-from[0]+fullness*Math.sin(a),y,p[2]+to[2]-from[2]+fullness*Math.cos(a)];
+}
 function elsaHairBaseGeometry(T,sample,compact,point=elsaHairBasePoint){
  const rows=compact?24:36,cols=compact?64:96,pos=point(sample,0,0),idx=[];
  // One pole and shared seam vertices for uninterrupted normals, no stacked strips.
@@ -328,7 +339,7 @@ export function createElsaItem(T,id,sample,compact=false){
  }else if(id==='elsa-hair'){
   const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
   const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});
-  const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),compact),silk);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
+  const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaNapePoint),compact),silk);base.name='Elsa hair · extended fitted nape';
   // Stage 4: alternating left/right locks, not the former spiral cords.
   for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
   const tieT=(1.77-.57)/(1.77-.48),tieRoute=elsaBraidRoute(tieT),tieP=sample(tieRoute.y,tieRoute.a),tieLift=lerp(.115,.218,tieRoute.root)*tieRoute.scale+.025*(1-tieRoute.scale);

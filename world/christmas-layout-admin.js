@@ -790,6 +790,97 @@ export function auroraRibbonPoint(c,u,v,time){
  const cs=Math.cos(c.angle),sn=Math.sin(c.angle);
  return {x:c.x+cs*s-sn*n,y:edge+c.h*v*stretch,z:c.z+sn*s+cs*n};
 }
+// Supplemental large, layered and multicolour aurora. The original five ribbons remain unchanged.
+export const AURORA_EXTRA=Object.freeze([
+ Object.freeze({name:'Grand flowing veil',x:-10,z:-78,angle:-.16,length:236,b:103,h:105,p:1.3,gain:.86,w:1.24,style:0,tint:.12}),
+ Object.freeze({name:'Layered emerald curtain',x:-4,z:-99,angle:.10,length:188,b:120,h:89,p:3.1,gain:.68,w:1.08,style:1,tint:.20}),
+ Object.freeze({name:'Layered violet curtain',x:8,z:-115,angle:.24,length:152,b:133,h:79,p:5.2,gain:.59,w:.93,style:1,tint:.84}),
+ Object.freeze({name:'Multicolour southern silk',x:39,z:73,angle:-.42,length:208,b:108,h:92,p:7.1,gain:.80,w:1.17,style:2,tint:.66})
+]);
+export function extraAuroraPoint(c,u,v,time){
+ const t=time*.038+c.p,f=u*Math.PI*2,q=u-.5;
+ const wave=f*(1.06+.16*c.style)+t+.70*Math.sin(f*.72-t*.32);
+ const n=c.w*(22*Math.sin(wave)+9*Math.sin(f*2.45-t*.61)+3*Math.sin(f*4.1+t*.32))+v*(10*Math.sin(f*1.72+t*.51)+4*Math.sin(f*3.35-t*.29));
+ const edge=c.b+12*Math.sin(f*.78+t)+5*Math.sin(f*2.35-t*.41)+9*q;
+ const y=edge+c.h*v*(.79+.21*Math.sin(f*1.24+t*.44));
+ const cs=Math.cos(c.angle),sn=Math.sin(c.angle);
+ return {x:c.x+cs*q*c.length-sn*n,y,z:c.z+sn*q*c.length+cs*n};
+}
+export function extraAuroraGeometry(compact=false){
+ const nx=compact?64:108,ny=compact?10:16;
+ const positions=[],uv=[],layout=[],shape=[],style=[],indices=[];
+ for(const c of AURORA_EXTRA){
+  const start=positions.length/3;
+  for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){
+   positions.push(0,0,0);uv.push(x/nx,y/ny);
+   layout.push(c.x,c.z,c.angle,c.length);shape.push(c.b,c.h,c.p,c.gain);style.push(c.w,c.style,c.tint);
+  }
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const p=start+y*(nx+1)+x,q=p+nx+1;indices.push(p,p+1,q,p+1,q+1,q);}
+ }
+ return {positions,uv,layout,shape,style,indices};
+}
+function buildExtraAurora(T,uniforms,compact){
+ const data=extraAuroraGeometry(compact),g=new T.BufferGeometry();
+ for(const [name,array,size] of [['position',data.positions,3],['uv',data.uv,2],['ribbonLayout',data.layout,4],['ribbonShape',data.shape,4],['ribbonStyle',data.style,3]])g.setAttribute(name,new T.Float32BufferAttribute(array,size));
+ g.setIndex(data.indices);
+ const material=new T.ShaderMaterial({uniforms:{...uniforms},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
+ vertexShader:`
+  uniform float clock;
+  attribute vec4 ribbonLayout,ribbonShape;
+  attribute vec3 ribbonStyle;
+  varying vec2 vUv;
+  varying vec4 vData;
+  varying float vTint,vFold;
+  void main(){
+   vUv=uv;float u=uv.x,v=uv.y,q=u-.5,f=u*6.28318530718;
+   float t=clock*.038+ribbonShape.z,kind=ribbonStyle.y;
+   float wave=f*(1.06+.16*kind)+t+.70*sin(f*.72-t*.32);
+   float n=ribbonStyle.x*(22.*sin(wave)+9.*sin(f*2.45-t*.61)+3.*sin(f*4.1+t*.32))+v*(10.*sin(f*1.72+t*.51)+4.*sin(f*3.35-t*.29));
+   vec2 axis=vec2(cos(ribbonLayout.z),sin(ribbonLayout.z));
+   vec2 xz=ribbonLayout.xy+axis*q*ribbonLayout.w+vec2(-axis.y,axis.x)*n;
+   float edge=ribbonShape.x+12.*sin(f*.78+t)+5.*sin(f*2.35-t*.41)+9.*q;
+   float y=edge+ribbonShape.y*v*(.79+.21*sin(f*1.24+t*.44));
+   vData=vec4(ribbonShape.z,ribbonShape.w,kind,t);vTint=ribbonStyle.z;vFold=.74+.26*sin(wave+f*.65);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(xz.x,y,xz.y,1.);
+  }`,
+ fragmentShader:`
+  uniform float clock,strength;
+  varying vec2 vUv;
+  varying vec4 vData;
+  varying float vTint,vFold;
+  void main(){
+   float u=vUv.x,v=vUv.y,phase=vData.x,gain=vData.y,kind=vData.z,t=vData.w;
+   float ends=smoothstep(0.,.15,u)*smoothstep(0.,.19,1.-u);
+   float y=v-.014*sin(u*31.+t)-.010*sin(u*55.-t*.7);
+   float lower=smoothstep(-.015,.09,y),top=1.-smoothstep(.48,1.,v);
+   float rayPhase=u*175.+4.*sin(u*38.+t*.7)+1.3*sin(u*84.-t*.43);
+   float rayDetail=1.-smoothstep(.7,2.8,fwidth(rayPhase));
+   float rays=.67+.33*sin(rayPhase)*rayDetail;
+   float swell=.65+.35*sin(u*17.-clock*.105+phase+.6*sin(u*32.+t));
+   float ribbon=lower*top*exp(-max(0.,y)*2.0);
+   float core=exp(-pow((y-.10)/.075,2.))*lower;
+   float mist=lower*(1.-smoothstep(.57,1.,v))*exp(-max(0.,y)*1.1);
+   float blend=.5+.5*sin(u*11.-t*.65+phase);
+   vec3 emerald=mix(vec3(.08,.94,.38),vec3(.12,.95,.75),blend);
+   vec3 aqua=mix(vec3(.12,.65,.99),vec3(.10,.95,.78),blend);
+   vec3 pink=mix(vec3(.50,.26,.99),vec3(.95,.22,.59),blend);
+   vec3 col=mix(emerald,aqua,smoothstep(.08,.57,y));
+   col=mix(col,pink,smoothstep(.25,.80,y)*(.55+.4*vTint));
+   if(kind>1.5){
+    float flow=.5+.5*sin(u*12.+t*.68+2.5*y);
+    col=mix(col,mix(aqua,pink,flow),.58+.19*sin(u*8.-t));
+    col=mix(col,vec3(.82,.96,.29),.34*(1.-smoothstep(.06,.24,y))*(1.-flow));
+   }else if(kind>.5){
+    col=mix(col,mix(aqua,pink,vTint),.24+.25*vTint);
+   }
+   col=mix(col,vec3(.68,1.,.86),core*.16);
+   float varied=.58+.42*smoothstep(-.6,.7,sin(u*22.+phase)+.38*sin(u*39.-t*.3));
+   float opacity=ends*vFold*gain*strength*varied*(ribbon*(.16+.41*rays)*swell+.18*core+.10*mist);
+   gl_FragColor=vec4(col,clamp(opacity,0.,.54));
+  }`});
+ const mesh=new T.Mesh(g,material);mesh.name='Grand layered and multicolour aurora · single batch';mesh.frustumCulled=false;
+ return mesh;
+}
 export function buildNorthPreview(T){
   const root=new T.Group(),obstacles=[];root.name='Admin winter northern districts';
   const snow=new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.82}),wood=new T.MeshStandardMaterial({color:0x946448,roughness:.85}),rail=new T.MeshStandardMaterial({color:0x75503a}),gold=new T.MeshStandardMaterial({color:0xffc06e,emissive:0xa85e16,emissiveIntensity:.4});
@@ -872,6 +963,7 @@ export function buildNorthPreview(T){
      }`});
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
+  aurora.add(buildExtraAurora(T,uniforms,compact));
   root.add(aurora);aurora.visible=false;
   return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day',lighting=null){
    park.update(t,night,pos);tower.updateLighting(t,'night');aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;

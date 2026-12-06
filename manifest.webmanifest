@@ -7,8 +7,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0a1120",
-  "theme_color": "#0a1120",
+  "background_color": "#211b4b",
+  "theme_color": "#211b4b",
   "icons": [
     {
       "src": "icons/with-winter-192.png",

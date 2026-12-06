@@ -1,0 +1,98 @@
+/* WITH winter UI — shared presentation only. Gameplay colors and geometry are preserved. */
+html:root{
+ color-scheme:dark;
+ --bg:#141633;--panel:#29234f;--line:#8e76c5;--text:#fff6ff;--muted:#d1c4ec;--accent:#d5baff;
+ --with-bg:radial-gradient(ellipse at 50% 0%,#383071 0%,#211b4b 48%,#141633 100%);
+ --with-panel:linear-gradient(145deg,#3c2e67,#28234e 62%,#31264f);
+ --with-button:linear-gradient(150deg,#51417f,#322951 72%,#413265);
+ --with-primary:linear-gradient(145deg,#7956b9,#553b91 66%,#6546a4);
+ --with-edge:#bda2f5;--with-soft:#d1c4ec;--with-focus:#f2ddff;--with-gold:#ffe3a1;
+ --with-shadow:0 4px 14px #100b2d45,inset 0 0 10px #b89bf21f;
+}
+html body{background:var(--with-bg);color:var(--text)}
+html body a{color:var(--accent)}
+html body button,html body select{background:var(--with-button);color:var(--text);border-color:var(--line)}
+html body button.primary,html body .profiles button[aria-pressed=true],html body button[aria-pressed=true],html body .rotate-controls .rotate-button[aria-pressed=true]{
+ background:var(--with-primary);color:#fff;border-color:var(--with-edge)
+}
+html body button:focus-visible,html body select:focus-visible,html body a:focus-visible,html body input:focus-visible{outline-color:var(--with-focus)}
+html body button:disabled{cursor:default}
+html body .panel,html body .menu-card:not(#homeView .menu-card){background:var(--with-panel);border-color:var(--with-edge);box-shadow:var(--with-shadow)}
+html body .menu-card:not(#homeView .menu-card) .tile{background:#41316e;color:#e8d2ff}
+html body .menu-card:not(#homeView .menu-card) .arrow{color:#e8d2ff}
+html body .admin-link:not(#homeView .admin-link),html body .nav a{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body .admin-auth input,html body .profiles,html body .stat{background:#211b40;border-color:var(--line)}
+html body .admin-auth input{color:var(--text)}
+html body .progress{background:#49366f}
+html body .progress i{background:linear-gradient(90deg,#9c77ef,#e3c8ff)}
+html body .sequence .next{background:#6a4ba0;color:#fff}
+html body .sequence .done,html body .prompt.good b{color:#a6f2c7}
+html body .prompt.error b{color:#ff9dad}
+html body .stage:has(.lane){background:#1a1636;border-color:var(--line)}
+html body .lane{background:color-mix(in srgb,var(--c) 8%,#211a3d)}
+html body .lane .target{background:color-mix(in srgb,var(--c) 18%,#211a3d)}
+html body .lane.active .target{background:color-mix(in srgb,var(--c) 55%,#211a3d)}
+html body .lane.hit .target{background:var(--c)}
+html body .kb button{background:color-mix(in srgb,var(--c) 28%,#30234f);border-color:color-mix(in srgb,var(--c) 52%,#7458a3)}
+html body .kb button.next{background:var(--c);color:#182333}
+html body .kb button.selected{box-shadow:0 0 0 3px #d5baff66}
+html body #withScreen.virtual-rotation,html.with-virtual-rotation body #withViewport{background:var(--with-bg)}
+html body .game-slot iframe{background:transparent}
+
+/* World HUD and controls — no change to touch areas, positions or canvas. */
+html body #worldBack{color:#e8d2ff}
+html body #stage{border-color:var(--with-edge)}
+html body .bar p,html body header small,html body #skillHint,html body #destinationHint,html body .destination-current{color:var(--with-soft)}
+html body #worldLocationHud #hud,html body #hud{background:#291f49e8;border:1px solid #a98cde;color:var(--text)}
+html body #hud b{color:var(--with-gold)}
+html body #skillToggle,html body #avatarToggle,html body #atmosphereToggle,html body #worldOrientation button{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body #skillToggle kbd,html body #avatarToggle kbd{background:#695292;color:#fff}
+html body #worldOrientation button[aria-pressed=true],html body .atmosphereChoices button[aria-pressed=true],html body #atmosphereToggle[aria-expanded=true]{background:var(--with-primary);border-color:var(--with-edge);color:#fff}
+html body #skillPanel,html body #destinationPanel,html body #atmospherePanel,html body #worldOrientationHint{background:var(--with-panel);border-color:var(--with-edge);color:var(--text);box-shadow:var(--with-shadow)}
+html body #portalSkill,html body .destination-item{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body #portalSkill small,html body .destination-item small,html body #skillPanel small{color:var(--with-soft)}
+html body #touchInteract,html body #benchAction,html body #houseAction,html body #arcadeAction{background:var(--with-primary);border-color:var(--with-edge);color:#fff}
+html body #joystick{background:#33265380;border-color:#e6d4ffb0}
+html body #joystick::before{border-color:#e6d4ff70}
+html body #stickKnob{background:#c6a8f3d9;border-color:#f8eeff}
+html body #joystick.active{background:#4a3378aa}
+html body #touchJump,html body #touchDash{background:radial-gradient(circle at 40% 25%,#6f54a8d9,#34264ee6);border-color:#e0c8ffe0;color:#fff}
+html body #touchJump.active,html body #touchDash.active{background:var(--with-primary);border-color:#f3dfff;color:#fff}
+html body #touchJump.active small,html body #touchDash.active small{color:#fff}
+html body #dashGestureHint{color:#f0e4ff}
+html body #dashGestureHint .jumpArc{fill:#59417ecf;stroke:#e0c8ff}
+html body #dashGestureHint.active .jumpArc{fill:#9a72d5;stroke:#fff0ff;filter:none}
+
+/* Native and dynamically inserted dialogs: specificity wins over legacy runtime styles. */
+html body #worldExitConfirm,html body #avatarInventory,html body #abcArcadeDialog:not(.playing){
+ color:var(--text);background:var(--with-panel);border:1.5px solid var(--with-edge);
+ box-shadow:0 12px 35px #120b3080,inset 0 0 12px #b89bf238
+}
+html body #worldExitConfirm::backdrop,html body #abcArcadeDialog::backdrop{background:#100b28a6}
+html body #avatarInventory::backdrop{background:#17102b1a}
+html body #worldExitConfirm button{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body #worldExitConfirm [data-exit]{background:var(--with-primary);border-color:var(--with-edge);color:#fff}
+html body #avatarInventory .avatar-head{background:#30264f;border-bottom-color:var(--line)}
+html body #avatarInventory .avatar-head h2::before{color:var(--accent)}
+html body #avatarInventory .avatar-preview{background:radial-gradient(ellipse,#64518c,#241d40);border-color:var(--line)}
+html body #avatarInventory .preset-row,html body #avatarInventory .avatar-slot,html body #avatarInventory .avatar-cell{background:#211b40;border-color:#69548e}
+html body #avatarInventory button.avatar-cell{background:var(--with-button)}
+html body #avatarInventory .avatar-slot.active,html body #avatarInventory button.avatar-cell[aria-pressed=true]{background:var(--with-primary);border-color:var(--with-edge)}
+html body #avatarInventory .preview-status,html body #avatarInventory .preset-status,html body #avatarInventory .avatar-note,html body #avatarInventory .avatar-info,html body #avatarInventory .avatar-slot small{color:var(--with-soft)}
+html body #abcArcadeDialog h2,html body #abcArcadeDialog.playing h2{color:var(--text)}
+html body #abcArcadeDialog .arc-copy,html body #abcArcadeDialog .arc-foot,html body #abcArcadeDialog .arc-mode small{color:var(--with-soft)}
+html body #abcArcadeDialog .arc-mode{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body #abcArcadeDialog .arc-mode strong{color:#e5ccff}
+html body #abcArcadeDialog .arc-mode[data-mode=practice] strong{color:#b8efc9}
+html body #abcArcadeDialog .arc-mode[data-mode=normal] strong{color:#d6c2ff}
+html body #abcArcadeDialog .arc-mode[data-mode=hard] strong{color:#ffe2a6}
+html body #abcArcadeDialog .arc-mode[data-mode=hell] strong{color:#ffb5cb}
+html body #abcArcadeDialog .arc-mode:hover,html body #abcArcadeDialog button:focus-visible{outline-color:var(--with-focus)}
+html body #abcArcadeDialog.playing,html body #abcArcadeDialog iframe{background:var(--with-bg)}
+html body #abcArcadeDialog.playing .arc-head{background:#30244e;color:var(--text)}
+html body #abcArcadeDialog .arc-head button,html body #abcArcadeDialog.playing .arc-head button{background:var(--with-button);border-color:var(--line);color:var(--text)}
+
+/* Standalone developer preview controls share the same palette. */
+html body .name,html body .tag,html body #label,html body #status:not(#hud #status){background:#2c234cde;color:var(--text)}
+html body input[type=range]{accent-color:#c7a6ff}
+@media(prefers-reduced-motion:reduce){html body #dashGestureHint .jumpArc{transition:none}}

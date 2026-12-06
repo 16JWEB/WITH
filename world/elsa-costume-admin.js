@@ -198,38 +198,46 @@ function elsaBraidRoute(t){
  const scale=(1-.36*elsaBangEase((t-.36)/.60))*(1-.71*tip);
  return {y,a,scale,root,tip};
 }
+
 function elsaBraidRadius(t,id){
  const {scale}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
  const cap=Math.sqrt(Math.max(0,1-(1-clamp(t/.055,0,1))**2))*Math.sqrt(Math.max(0,1-(1-clamp((1-t)/.04,0,1))**2));
- // Each passing lock is plump in the middle, with a slight valley between successive crossings.
- return .110*scale*cap*(.85+.15*lane[2]+.085*Math.max(0,lane[1]));
+ return .118*scale*cap*(.90+.10*lane[2]+.075*Math.max(0,lane[1]));
 }
 function elsaBraidAxis(sample,t){
- const {y,a,scale,root}=elsaBraidRoute(t),p=sample(y,a),lift=lerp(.048,.248,root)*scale+.035*(1-scale);
- return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];
+ const {y,a,scale}=elsaBraidRoute(t);
+ // Bridge the cheek-to-neck indentation with a smooth radial profile.
+ const p0=sample(1.10,2.42),p1=sample(.48,.63),r0=Math.hypot(p0[0],p0[2]),r1=Math.hypot(p1[0],p1[2]);
+ const radial=lerp(r0,r1,t)+.048+.32*(1-Math.exp(-t*9))*scale+.055*Math.sin(Math.PI*t);
+ return [radial*Math.sin(a),y,radial*Math.cos(a)];
 }
-function elsaBraidCenter(sample,id,t){
- const {y,a,scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t),p=sample(y,a);
- const spacing=.142*scale*(.32+.68*root)*(1-.92*tip),ang=a+spacing*lane[0]/Math.max(.38,Math.hypot(p[0],p[2])),q=sample(y,ang);
- const lift=lerp(.048,.248,root)*scale+.035*(1-scale)+.094*scale*lane[1]*root*(1-tip);
- return {p:[q[0]+lift*Math.sin(ang),y,q[2]+lift*Math.cos(ang)],a:ang};
+function elsaBraidFrame(sample,t){
+ const p=elsaBraidAxis(sample,t),{a}=elsaBraidRoute(t),r=Math.hypot(p[0],p[2]);
+ // Stable transverse sections preserve vertical thickness along the diagonal path.
+ const da=-1.79*(.58+.42*6*t*(1-t)),dy=-.62,l=Math.hypot(r*da,dy);
+ const across=[-dy*Math.cos(a)/l,-r*da/l,dy*Math.sin(a)/l],out=[Math.sin(a),0,Math.cos(a)];
+ return {p,across,out,tangent:[r*da*Math.cos(a)/l,dy/l,-r*da*Math.sin(a)/l]};
+}
+function elsaBraidCenter(sample,id,t,frame=elsaBraidFrame(sample,t)){
+ const {scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
+ const spacing=.118*scale*(.35+.65*root)*(1-.92*tip),depth=.110*scale*lane[1]*root*(1-tip);
+ return frame.p.map((x,k)=>x+frame.across[k]*spacing*lane[0]+frame.out[k]*depth);
 }
 function elsaBraidPoint(sample,id,t,phi){
- const {p,a}=elsaBraidCenter(sample,id,t),r=elsaBraidRadius(t,id),c=Math.cos(phi),s=Math.sin(phi);
- return [p[0]+r*(Math.cos(a)*c+Math.sin(a)*s*.96),p[1],p[2]+r*(-Math.sin(a)*c+Math.cos(a)*s*.96)];
+ const frame=elsaBraidFrame(sample,t),p=elsaBraidCenter(sample,id,t,frame),r=elsaBraidRadius(t,id),c=Math.cos(phi),s=Math.sin(phi);
+ return p.map((x,k)=>x+r*(frame.across[k]*c+frame.out[k]*s*.96));
 }
 function elsaBraidGeometry(T,sample,id,compact){
  const rows=compact?80:112,cols=compact?12:16,pos=elsaBraidPoint(sample,id,0,0),idx=[];
  for(let i=1;i<rows;i++)for(let j=0;j<cols;j++)pos.push(...elsaBraidPoint(sample,id,i/rows,j*TAU/cols));
  const end=pos.length/3;pos.push(...elsaBraidPoint(sample,id,1,0));
- // Shared vertices at seam and explicit end caps; all three locks are watertight.
- for(let j=0;j<cols;j++)idx.push(0,1+(j+1)%cols,1+j);
+ for(let j=0;j<cols;j++)idx.push(0,1+j,1+(j+1)%cols);
  for(let i=0;i<rows-2;i++)for(let j=0;j<cols;j++){
   const a=1+i*cols+j,b=1+i*cols+(j+1)%cols,c=a+cols,d=b+cols;
-  idx.push(a,b,c,b,d,c);
+  idx.push(a,c,b,b,c,d);
  }
  const last=1+(rows-2)*cols;
- for(let j=0;j<cols;j++)idx.push(last+j,last+(j+1)%cols,end);
+ for(let j=0;j<cols;j++)idx.push(last+j,end,last+(j+1)%cols);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 function elsaHairTexture(T,compact){
@@ -699,7 +707,7 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
   // Dense rounded plait: eight alternating crossings, from root to tie.
   for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
   const tieT=(1.10-.57)/(1.10-.48),tieP=elsaBraidAxis(sample,tieT);
-  const tie=add(T,root,new T.SphereGeometry(.085,10,7),ice);tie.position.set(...tieP);tie.scale.set(1,.45,1);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
+  const tieGeo=new T.SphereGeometry(.085,10,7);tieGeo.scale(1,.45,1);tieGeo.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(...elsaBraidFrame(sample,tieT).tangent)));const tie=add(T,root,tieGeo,ice);tie.position.set(...tieP);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
   elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);
  return root;

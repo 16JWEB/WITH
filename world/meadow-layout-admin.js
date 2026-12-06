@@ -3,8 +3,8 @@ import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
 import {buildSummitView} from './windmill-view-admin.js?v=2';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,buildLakeStage1} from './lake-landscape-admin.js?v=4';
-import {buildWaterfall} from './waterfall-admin.js?v=1';
-import {buildLakeWater} from './lake-water-admin.js?v=1';
+import {buildWaterfall} from './waterfall-admin.js?v=2';
+import {buildLakeWater} from './lake-water-admin.js?v=2';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;

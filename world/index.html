@@ -1411,8 +1411,8 @@ function advanceAir(dt){
   if(groundDash?.prep){const p=groundDash.prep;p.age+=dt;if(p.age>=p.turn+p.hold+p.forward)launchAxel(groundDash);return;}
   if(jumpCount===0)return;
   jump+=vy*dt-.5*GRAVITY*dt*dt;vy-=GRAVITY*dt;
-  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<=0)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed};axel=null;windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
-  if(jump<=0&&(vy<=0||terrainMesh)&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
+  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<-.001)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed};axel=null;windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
+  if(jump<=0&&(vy<=0||(terrainMesh&&jump<-.001))&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
 }
 // Pose-only animation controller: no changes to collision, gravity, jump height or dash direction.
 const clamp01=x=>Math.max(0,Math.min(1,x));

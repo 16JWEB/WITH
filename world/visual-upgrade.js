@@ -50,7 +50,7 @@ function addCottageFestive(T,group,std,glowMap,compact=false){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(gp,3));
  const halo=new T.Points(geo,new T.PointsMaterial({map:glowMap,color:0xffc477,size:.88,transparent:true,opacity:.88,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));halo.name='Soft warm fairy light halos';group.add(halo);
 }
-function cottageDetails(T,scene,layout,existing,compact,winter=true){
+function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCottage=null){
  const root=new T.Group();root.name=winter?'Snowy timber cottages and rink lights':'Meadow game cottage';const obstacles=[];
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra}),wood=texture(T,'wood',3,1);
  const mats={wall:std(0xb78457,{map:wood}),beam:std(0x70442b,{map:wood}),roof:std(winter?0x684334:0x59765b,{map:wood}),snow:std(0xf4f8ff),stone:std(winter?0x8e97a4:0xaaa394),glass:std(winter?0xffd79c:0xffe5b8,{emissive:0xffb15a,emissiveIntensity:winter?1.25:.35,roughness:.45}),door:std(winter?0x6e3733:0x76533a),metal:std(0x3c4856)};
@@ -60,6 +60,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true){
  const glowMap=new T.CanvasTexture(cv);glowMap.colorSpace=T.SRGBColorSpace;const glowMat=new T.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,toneMapped:false});const poolGeo=new T.PlaneGeometry(1,1);
  function pool(x,z,w,d){const m=new T.Mesh(poolGeo,glowMat);m.rotation.x=-Math.PI/2;m.position.set(x,.045,z);m.scale.set(w,d,1);root.add(m);}
  for(const [index,p] of cottageLayout(layout.plots,winter).entries()){
+  const replacement=replaceCottage?.(p);if(replacement){root.add(replacement.root);obstacles.push(...replacement.obstacles);continue;}
   const group=new T.Group();group.name='Timber cottage '+p.id;group.position.set(p.x,0,p.z);root.add(group);
   const items=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]));const put=(k,...a)=>{if(k!=='snow'||winter)items[k].push(a);};
   put('stone',0,.20,0,6.8,.4,5.8);put('wall',0,1.95,0,6.2,3.3,5.2);
@@ -186,8 +187,8 @@ export function applyLightweightIce(T,scene){
  material.customProgramCacheKey=()=> 'with-ice-static-sky-v2';
  material.needsUpdate=true;return true;
 }
-export async function upgradeScenery(T,scene,layout,obstacles,winter,compact){
- const cottages=cottageDetails(T,scene,layout,obstacles,compact,winter);
+export async function upgradeScenery(T,scene,layout,obstacles,winter,compact,replaceCottage=null){
+ const cottages=cottageDetails(T,scene,layout,obstacles,compact,winter,replaceCottage);
  if(winter){scene.add(cottages.root);applyLightweightIce(T,scene);return cottages;}
  const details=meadowDetails(T,scene,layout,[...obstacles,...cottages.obstacles],compact);
  details.root.add(cottages.root);details.obstacles.push(...cottages.obstacles);scene.add(details.root);return details;

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {createFirestarterGarmentFloor} from '../world/mojiri-dance-admin.js';
+const g=new T.PlaneGeometry(2,2,40,40);g.morphTargetsRelative=true;
+const p=g.attributes.position,morph=new Float32Array(p.count*3);
+for(let i=0;i<p.count;i++)morph[i*3+1]=-.25;
+g.morphAttributes.position=[new T.Float32BufferAttribute(morph,3)];
+const mesh=new T.Mesh(g);mesh.morphTargetInfluences[0]=.7;mesh.rotation.z=.6;mesh.position.y=.35;mesh.updateMatrixWorld(true);
+const solver=createFirestarterGarmentFloor(T,()=>0),original=Array.from(p.array);
+assert.ok(solver.project(mesh,true,'fixed:1').rebuilt);solver.restore();
+const hit=solver.project(mesh,true,'fixed:1');assert.equal(hit.reused,true);assert.equal(hit.visited,0);
+solver.restore();mesh.morphTargetInfluences[0]=.6;assert.notEqual(solver.project(mesh,true,'fixed:1').reused,true);
+solver.restore();mesh.position.y+=.1;mesh.updateMatrixWorld(true);assert.notEqual(solver.project(mesh,true,'fixed:1').reused,true);
+solver.restore();assert.notEqual(solver.project(mesh,true,'fixed:2').reused,true);
+solver.clear();assert.equal(mesh.geometry,g);assert.deepEqual(Array.from(p.array),original);
+console.log('Exact stationary pose cache and invalidation passed');

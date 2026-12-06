@@ -595,8 +595,16 @@ function unifiedBodyPose(t,old){
  }
  return floorFinale(t,old);
 }
+// Stage 11-2 candidate: delay the horizontal sole-lock weight during the
+// source-frame 323 touchdown. Preserve authored vertical trajectory,
+// landing time, limb angles and root travel. The lock ramps over 3 frames.
+function landingSupport(t,support){
+ if(t<320/30||t>=325/30)return support;
+ const u=clamp((t-322/30)/(3/30),0,1),w=u*u*(3-2*u);
+ return support.map(v=>v*w);
+}
 export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t),p=unifiedBodyPose(t,old);
  const a=trackAt(unifiedArms[0],t),b=trackAt(unifiedArms[1],t),l=trackAt(unifiedLegs[0],t),r=trackAt(unifiedLegs[1],t);
- return {...p,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],rootTravel:firestarterRootTravel(t)};
+ return {...p,support:landingSupport(t,p.support),arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],rootTravel:firestarterRootTravel(t)};
 }

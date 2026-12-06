@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {settleFirestarterCostumes as settle,mojiriDancePose} from '../world/mojiri-dance-admin.js';
+const mesh=(key,w)=>({userData:{[key]:true},morphTargetInfluences:[w]});
+const dress=mesh('elsaClothMotion',.8),cape=mesh('elsaClothMotion',.4),hair=mesh('elsaBraidMotion',.2);
+const all=[dress,cape,hair],weights=()=>all.map(m=>m.morphTargetInfluences[0]);
+let calls=0;
+const sample=()=>{calls++;return .052-.1*weights()[0];};
+let r=settle(all,sample);assert.ok(Math.abs(r.gain-.5)<1e-9);assert.ok(Math.abs(r.low-.012)<1e-9);assert.equal(calls,3);assert.deepEqual(weights().map(x=>Math.round(x*100)),[40,20,10]);
+calls=0;r=settle(all,()=>{calls++;return .1;});assert.equal(calls,1);assert.equal(r.gain,1);
+const scarf=mesh('scarfMotionEight',.5);r=settle([scarf],()=>-.1+scarf.morphTargetInfluences[0]*.1);assert.equal(r.gain,1);assert.equal(scarf.morphTargetInfluences[0],.5);
+r=settle([scarf],()=>-.02-scarf.morphTargetInfluences[0]*.1);assert.equal(r.gain,0);assert.equal(r.low,-.02);
+const skin={isSkinnedMesh:true,userData:{elsaClothMotion:true},morphTargetInfluences:[.5]};r=settle([skin],()=>-.05);assert.equal(r.passes,1);assert.equal(skin.morphTargetInfluences[0],.5);
+assert.deepEqual(mojiriDancePose(0),mojiriDancePose(3.2));
+console.log('FIRESTARTER floor costume tests passed');

@@ -7,17 +7,17 @@ export function lakeBanks(z,L=lakeSpec()){function find(sign){let a=0,b=L.rx*1.0
 export function lakeBedHeight(x,z,L=lakeSpec()){const t=Math.max(0,Math.min(1,(1-lakeNorm(x,z,L))/.20));return -3.4*t*t*(3-2*t);}
 export function cliffNorm(x,z,L=lakeSpec()){const c=L.cliff;return Math.hypot((x-c.x)/c.rx,(z-c.z)/c.rz);}
 export function lakeClear(x,z,margin=0,L=lakeSpec()){return lakeNorm(x,z,L)<1+margin/Math.min(L.rx,L.rz)||cliffNorm(x,z,L)<1.12+margin/L.cliff.rx;}
-export function lakeObstacles(L=lakeSpec()){
+export function lakeObstacles(L=lakeSpec(),{customBridge=false}={}){
  const out=[],add=(x,z,r,h,cameraSpheres=[])=>out.push({x,z,r,h,cameraSpheres}),B=L.bridgeZ,bank=lakeBanks(B,L),c=L.cliff;
  // Aligned rows ensure a clear central lane and continuous water coverage.
  for(const side of [-1,1])for(let d=3.25;d<66;d+=2.4){const z=B+side*d;if(z<L.z-L.rz||z>L.z+L.rz)continue;for(let x=L.x-L.rx;x<=L.x+L.rx;x+=2.4)if(lakeNorm(x,z,L)<1)add(x,z,1.85,.05);}
  for(let i=0;i<240;i++){const p=lakePoint(i*Math.PI*2/240,L);if(Math.abs(p.z-B)>=2.7)add(p.x,p.z,.8,.05);}
  for(let z=c.z-c.rz;z<=c.z+c.rz;z+=3)for(let x=c.x-c.rx;x<=c.x+c.rx;x+=3){const r=cliffNorm(x,z,L);if(r>1.04)continue;const h=r<.72?25:Math.max(2,25*(1.06-r)/.34),s=[];for(let y=1.2;y<h+1.4;y+=3)s.push({x,y,z,r:2.35});add(x,z,2.2,h,s);}
  for(let i=0;i<96;i++){const a=i*Math.PI*2/96,x=c.x+Math.cos(a)*c.rx*1.045,z=c.z+Math.sin(a)*c.rz*1.045;add(x,z,.82,2,[{x,y:1,z,r:1.1}]);}
- for(const side of [-1,1])for(let x=bank.west-1.35;x<=bank.east+1.35;x+=.75)add(x,B+side*1.96,.25,.9,[{x,y:.5,z:B+side*1.96,r:.28}]);
+ if(!customBridge)for(const side of [-1,1])for(let x=bank.west-1.35;x<=bank.east+1.35;x+=.75)add(x,B+side*1.96,.25,.9,[{x,y:.5,z:B+side*1.96,r:.28}]);
  return out;
 }
-export function buildLakeStage1(T,{compact=false,customWater=false}={}){
+export function buildLakeStage1(T,{compact=false,customWater=false,customBridge=false}={}){
  const L=lakeSpec(),root=new T.Group(),c=L.cliff,bank=lakeBanks(L.bridgeZ,L);root.name='Southwest lake · natural basin and western cliff';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.83,...extra});
  const sand=mat(0xd9c5a0),water=mat(0x64b8c7,{roughness:.30,metalness:.05}),deep=mat(0x50a8bc,{roughness:.36}),rock=mat(0xffffff,{vertexColors:true,roughness:.96}),wood=mat(0xb98c5f),dark=mat(0x89633f),moss=mat(0x779b58),dummy=new T.Object3D(),box=new T.BoxGeometry(1,1,1);
@@ -41,9 +41,9 @@ export function buildLakeStage1(T,{compact=false,customWater=false}={}){
  for(let i=0;i<(compact?34:56);i++){const a=i*2.399,r=.84+rand()*.12,x=c.x+Math.cos(a)*c.rx*r,z=c.z+Math.sin(a)*c.rz*r;if(Math.abs(z-L.bridgeZ)<5)continue;const s=.75+rand()*1.1;rubble.push([x,.5+s*.48,z,s,1.2*s,s,rand()*6.283,[0x9c9685,0x817e72,0xb1a791][i%3]]);}
  for(let i=0;i<16;i++){const a=i*2.399,r=.32+rand()*.23,x=c.x+Math.cos(a)*c.rx*r,z=c.z+Math.sin(a)*c.rz*r;if(Math.abs(z-c.z)<8&&x>c.x-4.2)continue;mosses.push([x,25.03,z,.65+rand()*.6,.09,1+rand()*.6,rand()*6.28]);}
  batch(new T.IcosahedronGeometry(1,1),mat(0xffffff),rubble);batch(new T.SphereGeometry(1,8,6),moss,mosses,false);
- const west=bank.west-1.35,east=bank.east+1.35,len=east-west,planks=[],rails=[],posts=[],count=Math.ceil(len/.6);
+ if(!customBridge){const west=bank.west-1.35,east=bank.east+1.35,len=east-west,planks=[],rails=[],posts=[],count=Math.ceil(len/.6);
  for(let i=0;i<count;i++)planks.push([west+(i+.5)*len/count,.06,L.bridgeZ,len/count-.025,.11,3.45]);
  for(const side of [-1,1]){const z=L.bridgeZ+side*1.96;rails.push([(west+east)/2,.65,z,len,.13,.12]);for(let x=west+.25;x<east;x+=3)posts.push([x,.4,z,.15,.8,.15]);}
- batch(box,wood,planks,false);batch(box,dark,rails);batch(box,dark,posts);
- return {root,obstacles:lakeObstacles(L),spec:L,clearGrass:(x,z)=>lakeClear(x,z,1,L)};
+ batch(box,wood,planks,false);batch(box,dark,rails);batch(box,dark,posts);}
+ return {root,obstacles:lakeObstacles(L,{customBridge}),spec:L,clearGrass:(x,z)=>lakeClear(x,z,1,L)};
 }

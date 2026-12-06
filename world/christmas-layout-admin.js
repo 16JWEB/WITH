@@ -791,37 +791,60 @@ export function buildExpansion(T,winter){
   label(-8,-83,'오로라 전망대','유리 엘리베이터');
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.
-  // High curved aurora curtains; three GPU-animated meshes, no extra lights.
+  // Three layered auroral curtains: coherent, slowly drifting folds and
+  // vertical light rays with green oxygen emission and violet upper wisps.
+  // Keep the previously lowered base altitudes; no bloom pass or extra lights.
   const uniforms={clock:{value:0},strength:{value:0}};
-  const aurora=new T.Group();aurora.name='High sky aurora curtains';
-  const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1}];
+  const aurora=new T.Group();aurora.name='Layered natural aurora curtains';
+  const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0,gain:1},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2,gain:.78},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1,gain:.62}];
   for(const c of curtains){
    const g=new T.PlaneGeometry(1,1,128,20);
-   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p},layerGain:{value:c.gain}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
     vertexShader:`
      uniform float clock,radius,base,height,arc,startAngle,phase;
      varying vec2 vUv;varying float fold;
      void main(){
-      vUv=uv;float u=uv.x,v=uv.y,a=startAngle+arc*u,t=clock*.075+phase;
-      float r=radius+sin(a*3.0+t)*15.0+sin(a*7.0-t*.63)*5.0+v*5.0*sin(a*5.0+t*.7);
-      float edge=base+8.0*sin(a*2.6+t)+4.0*sin(a*6.0-t*.4);
-      vec3 p=vec3(sin(a)*r,edge+height*v,cos(a)*r);
-      fold=.74+.26*sin(a*5.0+t);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+      vUv=uv;
+      float u=uv.x,v=uv.y,a=startAngle+arc*u,t=clock*.047+phase;
+      float wave=a*3.0+t+.34*sin(a*1.7-t*.43);
+      float r=radius+sin(wave)*17.0+sin(a*6.0-t*.71)*7.0+sin(a*10.0+t*.42)*2.0;
+      r+=v*(6.0*sin(a*4.0+t*.65)+3.0*sin(a*7.0-t*.3));
+      float edge=base+7.5*sin(a*2.6+t)+3.8*sin(a*6.0-t*.4);
+      float stretch=.92+.08*sin(a*3.4+t*.51);
+      vec3 p=vec3(sin(a)*r,edge+height*v*stretch,cos(a)*r);
+      fold=.78+.22*sin(wave+a*2.0);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
      }`,
     fragmentShader:`
-     uniform float clock,strength,phase;
+     uniform float clock,strength,phase,layerGain;
      varying vec2 vUv;varying float fold;
      void main(){
-      float u=vUv.x,v=vUv.y,t=clock*.12+phase;
-      float edge=smoothstep(0.,.055,u)*smoothstep(0.,.055,1.-u);
-      float curtain=smoothstep(0.,.055,v)*pow(max(0.,1.-v),1.65);
-      float rays=.48+.28*sin(u*215.+2.6*sin(u*37.+t))+.18*sin(u*397.-t*.8);
-      float swell=.72+.28*sin(u*24.+t),d=(v-.085)/.065,core=exp(-d*d);
-      vec3 green=mix(vec3(.15,1.,.43),vec3(.03,.83,1.),.5+.5*sin(u*17.+t));
-      vec3 purple=mix(vec3(.30,.23,1.),vec3(.79,.18,.98),.5+.5*sin(u*12.-t));
-      vec3 col=mix(green,purple,smoothstep(.23,.82,v));col=mix(col,vec3(.58,1.,.72),core*.38);
-      float alpha=edge*fold*swell*strength*(curtain*(.24+.51*max(0.,rays))+.17*core);
-      gl_FragColor=vec4(col,alpha);
+      float u=vUv.x,v=vUv.y,t=clock*.065+phase;
+      float ends=smoothstep(0.,.085,u)*smoothstep(0.,.085,1.-u);
+      float sway=.012*sin(u*28.+t)+.009*sin(u*57.-t*.7);
+      float y=v-sway;
+      float lower=smoothstep(-.005,.075,y);
+      float fade=1.-smoothstep(.39,1.,v);
+      float broad=lower*fade*exp(-max(0.,y)*2.5);
+      float d=(y-.105)/.077;
+      float core=exp(-d*d)*lower;
+      float drift=u+.008*sin(u*19.+t*.48);
+      float rayPhase=drift*156.+2.8*sin(u*39.+t*.55);
+      float finePhase=drift*305.+1.8*sin(u*83.-t*.37);
+      // Fade high frequency detail as its projected pixel width shrinks.
+      float detail=1.-smoothstep(.65,2.6,fwidth(rayPhase));
+      float fineDetail=1.-smoothstep(.65,2.6,fwidth(finePhase));
+      float rays=.66+.22*sin(rayPhase)*detail+.12*sin(finePhase)*fineDetail;
+      float pulse=.8+.2*sin(u*14.+t*.72+.6*sin(u*31.-t*.36));
+      float colorFlow=.5+.5*sin(u*13.+t*.72);
+      vec3 green=mix(vec3(.09,.92,.37),vec3(.08,.88,.68),colorFlow);
+      vec3 teal=mix(vec3(.10,.68,.94),vec3(.20,.92,.73),.5+.5*sin(u*8.-t*.5));
+      vec3 violet=mix(vec3(.36,.27,.92),vec3(.72,.32,.90),.5+.5*sin(u*19.-t*.43));
+      vec3 col=mix(green,teal,smoothstep(.15,.53,y));
+      col=mix(col,violet,smoothstep(.43,.82,y)*(.53+.25*colorFlow));
+      col=mix(col,vec3(.55,1.,.77),core*.26);
+      float wisps=smoothstep(.24,.48,y)*(1.-smoothstep(.68,1.,v))*(.12+.09*rays);
+      float alpha=ends*fold*pulse*strength*layerGain*(broad*(.20+.49*rays)+.24*core+wisps);
+      gl_FragColor=vec4(col,clamp(alpha,0.,.82));
      }`});
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }

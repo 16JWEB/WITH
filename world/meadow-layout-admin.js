@@ -185,17 +185,39 @@ export function centralTreePlan(id,compact=false){
   cluster([0,8.65,0],1.46,.80,.90);
   cluster([0,10.12,0],1.29,.78,.90);
  }else{
- const count=id==='ginkgo'?10:8;
- for(let i=0;i<count;i++){
-  const a=i*2.399963,level=i/(count-1),r=s.spread*(.66-.29*level),y=5.1+level*(s.height-5.5),x=Math.cos(a)*r,z=Math.sin(a)*r;
-  branch([[0,3.5+level*2.1,0],[x*.43,y-.7,z*.43],[x,y,z]],[.30-.12*level,.18-.08*level,.055]);
-  for(let j=0;j<3;j++){const b=a+(j-1)*.75,rr=.65+rand()*.55,tip=[x+Math.cos(b)*rr,y+.36+rand()*.72,z+Math.sin(b)*rr];branch([[x*.72,y-.24,z*.72],[x,y,z],tip],[.12,.085,.023]);clusters.push({x:tip[0],y:tip[1],z:tip[2],r:.90+rand()*.42});}
+  const maple=id==='maple',tau=Math.PI*2;
+  const ring=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r],mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+  const cluster=(p,r,vertical,density=1)=>clusters.push({x:p[0],y:p[1],z:p[2],r,vertical,density});
+  const main=[],count=maple?5:7;
+  // Spreading maple scaffolds and ascending staggered ginkgo limbs.
+  for(let i=0;i<count;i++){
+   const a=i*2.399963+.25,level=i/(count-1),baseY=maple?3.3+level*.65:3.6+level*4.25;
+   const reach=maple?4.65+rand()*.5:4.05*(1-.45*level)+rand()*.25,topY=maple?6.4+level*.8:baseY+2.05;
+   const base=[0,baseY,0],shoulder=ring(a,reach*.31,baseY+.7),fork=ring(a+.09,reach*.67,topY-.65),tip=ring(a,reach,topY);
+   branch([base,shoulder,fork,tip],[maple?.26:.19,.13,.065,.014]);main.push({shoulder,fork,tip});
+   cluster(tip,maple?1.45:1.18,maple?.76:1.12);
+   for(let j=0;j<4;j++){
+    const b=a+(j-1.5)*.33,parent=mix(shoulder,fork,.65+j*.09),rr=reach*(.83+rand()*.28);
+    const end=ring(b,rr,Math.max(maple?4.8:5.0,topY+(.4+rand()*.7)*(j%2?1:-1)));
+    branch([parent,mix(parent,end,.58),end],[.057,.027,.007]);cluster(end,maple?1.18:1.02,maple?.80:1.05);
+    const low=ring(b+.12,rr*.86,Math.max(maple?4.25:4.85,end[1]-.8));
+    branch([mix(parent,end,.78),low],[.019,.005]);cluster(low,maple?1.04:.88,maple?.83:1.02,.95);
+   }
+  }
+  // Irregular overlapping leaf sprays, with no opaque sphere cores.
+  const tiers=maple?[[4.8,2.1,9,1.25,.82],[5.35,4.65,16,1.30,.82],[6.65,5.25,16,1.32,.82],[7.85,3.9,13,1.35,.87],[8.85,2.2,8,1.35,.93],[9.35,0,1,1.35,.94]]:
+   [[4.95,1.65,7,1.08,1.1],[5.75,3.35,12,1.10,1.10],[6.9,3.8,12,1.12,1.16],[8.2,3.05,11,1.12,1.14],[9.5,2.15,9,1.04,1.17],[10.65,1.15,6,.97,1.18],[11.4,0,1,.95,1.12]];
+  for(const [y,rr,n,rad,vertical] of tiers)for(let i=0;i<n;i++){
+   const a=i*tau/n+y*.31+(rand()-.5)*.14,p=ring(a,Math.max(0,rr+(rand()-.5)*.28),y+(rand()-.5)*.38);
+   let nearest=[0,Math.min(y-.65,s.height*.83),0],best=Math.hypot(p[0],p[1]-nearest[1],p[2]);
+   for(const limb of main)for(const q of [limb.shoulder,limb.fork,limb.tip]){const d=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);if(d<best){best=d;nearest=q;}}
+   if(best>.12)branch([nearest,mix(nearest,p,.63),p],[.024,.013,.004]);
+   cluster(p,rad*(.94+rand()*.12),vertical,1);
+  }
  }
- clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
- }
- for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)*1.48):(compact?100:185));j++){
+ for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)*1.48):Math.round((compact?65:106)*(p.density||1)));j++){
   const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
-  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.35:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.35:id==='maple'?.32:.29)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
  }
  // Stretch only the flowering crown and attached limbs horizontally. Keep root,
  // trunk, flower height and individual petal proportions intact.
@@ -239,7 +261,7 @@ export function createCentralTreeSelector(T,parent,original,{compact=false,obsta
  function select(id){if(!CENTRAL_TREE_VARIANTS.some(v=>v.id===id))return false;if(id===current)return true;
   if(!models.has(id)){const m=buildCentralTreeVariant(T,id,{compact});m.visible=false;parent.add(m);models.set(id,m);}
   models.get(current).visible=false;models.get(id).visible=true;current=id;
-  if(obstacle){const p=centralTreePlan(id,compact);const trunk=Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}));obstacle.h=p?Math.max(...p.foliage.map(f=>f.y+f.size)):originalH;obstacle.cameraSpheres=p?(id==='cherry'?trunk:[...p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,r:q.r+.28})),...trunk]):originalSpheres;obstacle.cameraEllipsoids=id==='cherry'?p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,rx:q.r*q.horizontal+.35,ry:q.r*(q.vertical||.71)+.35})):originalEllipsoids;obstacle.cameraRadius=id==='cherry'?Math.max(...p.clusters.map(q=>Math.hypot(q.x,q.z)+q.r*q.horizontal+.35)):originalRadius;}
+  if(obstacle){const p=centralTreePlan(id,compact);const trunk=Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}));obstacle.h=p?Math.max(...p.foliage.map(f=>f.y+f.size)):originalH;obstacle.cameraSpheres=p?trunk:originalSpheres;obstacle.cameraEllipsoids=p?p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,rx:q.r*(q.horizontal||1)+.35,ry:q.r*(q.vertical||.71)+.35})):originalEllipsoids;obstacle.cameraRadius=p?Math.max(...p.clusters.map(q=>Math.hypot(q.x,q.z)+q.r*(q.horizontal||1)+.35)):originalRadius;}
   return true;
  }
  return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,get current(){return current;}};

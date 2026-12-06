@@ -2,7 +2,7 @@
 // Four independent items; no body, ear, face, or save-schema changes.
 export const ELSA_ITEMS=Object.freeze([
  {id:'elsa-hair',slot:'head',name:'엘사 헤어',shortName:'엘사 헤어',icon:'❄️',description:'백금색 옆가르마와 땋은 머리, 눈꽃 핀. 기존 귀 유지.'},
- {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'청록색 크리스탈 상의와 매끄러운 슬릿 스커트.'},
+ {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'하늘색 긴소매와 크리스탈 상의, 길고 부드러운 슬릿 스커트.'},
  {id:'elsa-cape',slot:'back',name:'엘사 눈꽃 망토',shortName:'눈꽃 망토',icon:'❄️',description:'반투명 하늘색 눈꽃 망토. 이동에 따라 뒤로 흩날림.'},
  {id:'elsa-shoes',slot:'feet',name:'엘사 얼음 구두',shortName:'얼음 구두',icon:'🥿',description:'은빛 테두리와 얼음빛 광택의 낮은 굽 구두. 발의 뼈대와 함께 움직임.'}
 ].map(Object.freeze));
@@ -426,19 +426,19 @@ function elsaCorsetGeometry(T,rows,cols,point){
  n.needsUpdate=true;return g;
 }
 function elsaSleevePlan(positions,indices){
- const p=Array.from(positions),colors=new Float32Array(p.length),faces=[],cut=.50*25/32;
+ const p=Array.from(positions),colors=new Float32Array(p.length),faces=[],cut=.50*28/32;
  for(let i=0;i<p.length;i+=3){
   const x=p[i],y=p[i+1],z=p[i+2],t=clamp(-y/.50,0,1),r=Math.hypot(x,z/.88);
-  const cuff=clamp((t-.70)/.075,0,1),extra=.013+.012*Math.sin(Math.PI*t)+.008*cuff;
+  const cuff=clamp((t-.80)/.075,0,1),extra=.014+.009*Math.sin(Math.PI*t)+.005*cuff;
   if(r>1e-8){p[i]=x*(1+extra/r);p[i+2]=z*(1+extra/r);}
-  colors[i]=lerp(.72,.94,cuff);colors[i+1]=lerp(.89,.97,cuff);colors[i+2]=1;
+  const fibre=.97+.03*Math.cos(t*TAU*14);colors[i]=lerp(.84,.98,cuff)*fibre;colors[i+1]=lerp(.94,1,cuff)*fibre;colors[i+2]=fibre;
  }
  for(let k=0;k<indices.length;k+=3){const a=indices[k],b=indices[k+1],c=indices[k+2];if([a,b,c].every(i=>-p[i*3+1]<=cut+1e-6))faces.push(a,b,c);}
  return {positions:p,colors,indices:faces,cut};
 }
 function elsaAddSleeves(T,root,model){
  if(!model)return;
- const material=new T.MeshStandardMaterial({color:0xa8e4ff,vertexColors:true,transparent:true,opacity:.62,depthWrite:false,side:T.FrontSide,roughness:.66,metalness:0});
+ const material=new T.MeshStandardMaterial({color:0xb8e5fa,vertexColors:true,transparent:false,side:T.DoubleSide,roughness:.82,metalness:0});
  for(const name of ['L arm skin','R arm skin']){
   const source=model.getObjectByName(name);
   if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Elsa sleeves require original articulated arms');
@@ -447,7 +447,7 @@ function elsaAddSleeves(T,root,model){
   p.array.set(plan.positions);p.needsUpdate=true;g.setAttribute('color',new T.Float32BufferAttribute(plan.colors,3));g.setIndex(plan.indices);g.clearGroups();g.computeVertexNormals();g.computeBoundingSphere();
   // The original limb has duplicated seam vertices; retain smooth seam normals.
   const n=g.getAttribute('normal');
-  if(n.count===777){for(let i=0;i<25;i++){const a=1+i*25,b=a+24,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
+  if(n.count===777){for(let i=0;i<28;i++){const a=1+i*25,b=a+24,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
   const sleeve=new T.SkinnedMesh(g,material);sleeve.name='Elsa sheer ice sleeve '+name[0];
   sleeve.position.copy(source.parent.position);sleeve.quaternion.copy(source.parent.quaternion);sleeve.scale.copy(source.parent.scale);
   sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
@@ -511,21 +511,26 @@ function elsaDressJewel(T,sample){
  }
  p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
-function elsaSkirtPoint(sample,u,v,outer=false){
- // A true open front, not a raised hem pretending to be a slit.
- // Both layers begin underneath the corset and spread into distinct, softly folded hems.
- const s=v*v*(3-2*v),open=lerp(outer?.014:.006,outer?.57:.31,s);
+export function elsaYokePoint(sample,u,v){
+ const a=u*TAU,f=Math.max(0,Math.cos(a)),angle=Math.atan2(Math.sin(a),Math.cos(a));
+ // Pale illusion neckline bridges the sweetheart corset and the articulated sleeves.
+ const top=.855-.054*f+.027*Math.abs(Math.sin(a));
+ const y=lerp(.665,top,v),p=sample(y,a);
+ const off=.023+.005*Math.sin(Math.PI*v)+.004*Math.abs(Math.sin(a));
+ return [p[0]+off*Math.sin(a),y,p[2]+off*Math.cos(a)];
+}
+export function elsaSkirtPoint(sample,u,v,outer=false,legacy=false){
+ const s=v*v*(3-2*v),open=lerp(outer?.014:.006,legacy?(outer?.57:.31):(outer?.235:.095),s);
  const a=lerp(open,TAU-open,u),front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a));
  const waist=.417-.041*Math.exp(-((Math.atan2(Math.sin(a),Math.cos(a))/.36)**2))+(outer?.042:.065);
- const hem=(outer?.066:.034)+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25);
+ const hem=legacy?((outer?.066:.034)+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25)):((outer?.037:.020)+.009*front+.005*Math.cos(5*a+.3)+.003*Math.cos(9*a-.25));
  const y=lerp(waist,hem,v);
- const anchor=sample(waist,a),p=sample(y,a),flare=Math.pow(v,.92);
+ const anchor=sample(waist,a),p=sample(y,a),flare=Math.pow(v,legacy?.92:1.25);
  const dr=(outer?.043:.026)+.025*s;
- const rx=outer?1.02:.935,rz=(outer?.91:.83)+.055*back;
- const fold=(outer?.047:.024)*s*(.68*Math.cos(7*a+.46*v)+.32*Math.cos(11*a-.40*v));
+ const rx=legacy?(outer?1.02:.935):(outer?.84:.765),rz=(legacy?(outer?.91:.83):(outer?.79:.715))+.055*back;
+ const fold=(legacy?(outer?.047:.024):(outer?.027:.015))*s*(.68*Math.cos(7*a+.46*v)+.32*Math.cos(11*a-.40*v));
  const x=lerp(anchor[0]+dr*Math.sin(a),(rx+fold)*Math.sin(a),flare);
  const z=lerp(anchor[2]+dr*Math.cos(a),(rz+fold)*Math.cos(a),flare);
- // Keep fabric outside the fitted torso even in alternative appearance modes.
  const rr=Math.hypot(x,z),body=Math.hypot(p[0],p[2]),push=Math.max(0,body+(outer?.039:.021)-rr);
  return [x+Math.sin(a)*push,y,z+Math.cos(a)*push];
 }
@@ -538,7 +543,7 @@ function elsaCapeSkirtEnvelope(sample,y,a){
  const front=Math.max(0,Math.cos(a)),waist=.459-.041*Math.exp(-((Math.atan2(Math.sin(a),Math.cos(a))/.36)**2));
  const hem=.066+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25);
  const v=clamp((waist-y)/(waist-hem),0,1),open=lerp(.014,.57,v*v*(3-2*v));
- return elsaSkirtPoint(sample,clamp((a-open)/(TAU-2*open),0,1),v,true);
+ return elsaSkirtPoint(sample,clamp((a-open)/(TAU-2*open),0,1),v,true,true);
 }
 export function elsaCapePoint(sample,u,v,wind=0){
  // Short curved shoulder yoke; the hem fans out well beyond the skirt on both sides.
@@ -699,6 +704,7 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
   const corsetMap=elsaDressFabric(T,compact,'corset'),skirtMap=elsaDressFabric(T,compact,'skirt');
   const top=mat(0xffffff,{map:corsetMap,roughness:.55,metalness:.045,...(!compact?{bumpMap:corsetMap,bumpScale:.0014}:{})});
   const skirt=mat(0xffffff,{map:skirtMap,roughness:.68,metalness:0,...(!compact?{bumpMap:skirtMap,bumpScale:.0012}:{})});
+  const yoke=add(T,root,elsaCorsetGeometry(T,compact?10:16,cols,(u,v)=>elsaYokePoint(sample,u,v)),mat(0xb8e5fa,{roughness:.82,metalness:0}));yoke.name='Elsa dress · pale blue shoulder and illusion neckline';
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
   const lining=mat(0x9fc9df,{map:skirtMap,roughness:.76,metalness:0});
   const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · long inner skirt with open front';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;

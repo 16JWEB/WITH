@@ -1224,6 +1224,7 @@ export function buildWinterLandPreview(T){
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();
+ const boardingTargets=[];rides.boardingTargets=boardingTargets;
  // Visible boarding stations, derived from the same coordinates used by routing.
  for(const id of ['carousel','wheel']){
   const s=rides.specs[id],e=s.entry;
@@ -1237,13 +1238,37 @@ export function buildWinterLandPreview(T){
   if(id==='wheel')station.rotation.y=-Math.PI/2;
   // Offset the sign to the side, leaving the approach and boarding pad clear.
   const side=id==='carousel'?{x:e.x+2.25,z:e.z}:{x:e.x,z:e.z+2.25};
-  const board=group(side.x,side.z,s.name+' 탑승 안내');
-  block(board,wood,0,.94,0,.18,1.88,.18);block(board,gold,0,1.78,0,.25,.10,.25);
-  block(board,wood,0,2.1,0,3.3,.86,.13);
-  sign(board,s.name+' 탑승하기',0,2.1,.078,3.2);
-  solid(side.x,side.z,.16,1.9);
+  if(id==='carousel'){
+   const board=group(side.x,side.z,s.name+' 탑승 안내');
+   block(board,wood,0,.94,0,.18,1.88,.18);block(board,gold,0,1.78,0,.25,.10,.25);
+   block(board,wood,0,2.1,0,3.3,.86,.13);sign(board,s.name+' 탑승하기',0,2.1,.078,3.2);
+   solid(side.x,side.z,.16,1.9);
+  }else{
+   // Replaceable attendant kiosk; only its presentation is tied to this model.
+   const kiosk=group(side.x,side.z,'WITH LAND · 관람차 탑승 기계');kiosk.rotation.y=-Math.PI/2;
+   block(kiosk,stone,0,.12,0,1.05,.24,.90);
+   const body=block(kiosk,wood,0,1.04,0,.94,1.65,.68);body.userData.parkRideId=id;boardingTargets.push(body);
+   block(kiosk,gold,0,1.87,0,1.06,.14,.77);
+   const screen=sign(kiosk,'탑승하기',0,1.55,.37,.84);screen.userData.parkRideId=id;boardingTargets.push(screen);
+   block(kiosk,blue,0,1.14,.36,.66,.40,.065);
+   sign(kiosk,'WITH LAND',0,2.12,.06,1.38);
+   mesh(ball,lamp,kiosk,0,1.12,.42,.085,.085,.045);
+   solid(side.x,side.z,.58,2.25);
+  }
  }
 
+ // Red velvet queue cord across the staircase entrance. It retracts when the
+ // reserved cabin is docked, and closes as soon as the ride moves again.
+ const e=rides.specs.wheel.entry,gate=group(e.x+1.45,e.z,'관람차 탑승 대기 차단봉');
+ for(const z of [-1.48,1.48]){
+  cyl(gate,gold,0,.08,z,.28,.16);cyl(gate,wood,0,.72,z,.105,1.35);
+  mesh(ball,gold,gate,0,1.42,z,.15,.15,.15);solid(e.x+1.45,e.z+z,.23,1.58);
+ }
+ const cord=new T.Group();gate.add(cord);
+ const cordPoints=[new T.Vector3(0,1.27,-1.48),new T.Vector3(0,1.05,0),new T.Vector3(0,1.27,1.48)];
+ const rope=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cordPoints),20,.065,8,false),red);cord.add(rope);
+ let cordOpen=0,cordTime=0;
+ function updateCord(t){const dt=Math.max(0,Math.min(.1,t-cordTime));cordTime=t;const open=rides.occupied('wheel')&&rides.docked('wheel');cordOpen+=((open?1:0)-cordOpen)*(1-Math.exp(-dt*12));const f=Math.max(.015,1-cordOpen);cord.scale.z=f;cord.position.z=-1.48*(1-f);cord.visible=f>.025;}
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
@@ -1253,7 +1278,7 @@ export function buildWinterLandPreview(T){
  block(root,wood,w.x-5.32,platformY*.5,w.z,.91,platformY,2.8);block(root,gold,w.x-5.32,platformY+.012,w.z,.91,.024,2.8);
  function update(t,night,pos){
   clock.update(t,night);
-  rides.advance(t);
+  rides.advance(t);updateCord(t);
   wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
   carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
   decor.update(t,night);ambiance.update(t,night,pos);audio.update(t,pos);
@@ -1279,7 +1304,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   enamel:std(0x87333c,{metalness:.15,roughness:.44}),
   ivory:std(0xffe3ac,{roughness:.46}),
   snow:std(0xeaf3fc,{roughness:.88}),
-  glass:std(0xffce85,{emissive:0xf39a39,emissiveIntensity:.85,roughness:.22,metalness:.08,transparent:true,opacity:.52,depthWrite:false}),
+  glass:std(0xdcefff,{roughness:.15,metalness:.02,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide}),
   light:new T.MeshBasicMaterial({color:0xffe5a8,toneMapped:false})
  };
  const dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
@@ -1365,27 +1390,29 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  cab.lathe('snow',[[1.81,-.66],[1.55,-.54],[1.04,-.38],[.58,-.29],[0,-.27]]);
  cab.lathe('enamel',[[0,-5.8],[.8,-5.77],[1.5,-5.56],[1.87,-5.35],[2.01,-5.15]]);
  cab.lathe('ivory',[[0,-5.24],[1.82,-5.24],[1.82,-5.15],[0,-5.15]]);
- // Glass panes omit the west-facing entrance (local +Z). No clipping through a solid window on boarding.
- for(let k=0;k<12;k++){
-  const a=k*Math.PI/6,b=(k+1)*Math.PI/6,mid=(a+b)/2;
-  if(Math.sin(mid)>.70)continue;
-  const g=new T.CylinderGeometry(1.94,1.98,3.79,compact?3:6,1,true,Math.PI/2-b,b-a);
-  cab.add('glass',g,0,-3.125,0);
- }
+ // Panoramic lounge: four sculpted corner posts instead of a cage of vertical bars.
+ // Cylinder angles are measured from local +Z, the west-facing boarding door.
+ const door=Math.PI/4,arc=Math.PI*2-door*2;
+ cab.add('glass',new T.CylinderGeometry(1.94,1.98,2.82,compact?24:48,1,true,door,arc),0,-2.62,0);
+ cab.add('ivory',new T.CylinderGeometry(1.98,2.01,1.12,compact?24:48,1,true,door,arc),0,-4.59,0);
+ cab.add('enamel',new T.CylinderGeometry(2.005,2.025,.36,compact?24:48,1,true,door,arc),0,-4.87,0);
  for(const [y,r] of [[-1.15,2.04],[-5.15,2.01],[-5.46,1.78]]){
   cab.ring('trim',r,.075,0,y,0,true,detail);
   cab.ring('light',r,.035,0,y-.065,0,true,detail);
  }
- for(let k=0;k<12;k++){
-  const a=k*Math.PI/6,cs=Math.cos(a),sn=Math.sin(a);
-  if(sn>.9)continue;
-  cab.rod('frame',[1.96*cs,-5.13,1.96*sn],[1.98*cs,-1.18,1.98*sn],.052);
-  cab.sphere('light',2.0*cs,-1.09,2.0*sn,.09,.09,.09);
+ for(const theta of [door,Math.PI*.75,Math.PI*1.25,Math.PI*1.75]){
+  const x=Math.sin(theta),z=Math.cos(theta);
+  cab.rod('trim',[1.96*x,-5.13,1.96*z],[1.98*x,-1.18,1.98*z],.085);
+  cab.sphere('trim',1.98*x,-1.20,1.98*z,.16,.20,.16);
+  cab.sphere('trim',1.96*x,-4.05,1.96*z,.13,.14,.13);
  }
- // Rear bench faces west; the full-size Usagi sits at the shared seat anchor.
+ // Warm upholstered bench with rounded edges and gold details.
  cab.box('enamel',0,-4.47,-.93,2.65,.22,1.2);
+ cab.sphere('enamel',0,-4.42,-.90,1.32,.16,.57);
  cab.box('trim',0,-4.64,-.93,2.65,.12,1.2);
  cab.box('enamel',0,-3.89,-1.46,2.65,.94,.18);
+ cab.sphere('enamel',0,-3.89,-1.37,1.31,.49,.17);
+ for(const x of [-1.24,1.24]){cab.box('trim',x,-4.17,-.93,.12,.49,.98);cab.sphere('ivory',x,-3.93,-.93,.12,.10,.49);}
  cab.sphere('trim',0,-5.76,0,.45,.07,.45);
  const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
  // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
@@ -1420,7 +1447,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedbc:0xffcf82);mats.glass.emissiveIntensity=night?1.5:.48;}
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedbc:0xffcf82);mats.glass.opacity=night?.17:.13;}
  }
  update(0,false);
  return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
@@ -1915,6 +1942,7 @@ export function createWinterRideController(){
  }
  return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
+  cabinView(index,yaw,pitch,distance){return winterCabinView(sample('wheel',index),yaw,pitch,distance);},
   release(id){state[id].target=null;},setOccupied(id,v){if(state[id])state[id].occupied=!!v;},occupied:id=>!!state[id]?.occupied,sample};
 }
 
@@ -2000,4 +2028,12 @@ export function createWinterLandAudio(){
  async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=hourKey(new Date());lastTick=-Infinity;}}catch{}}}
  function dispose(){disposed=true;enabled=false;activation++;bellRemaining=0;stopVoices();ctx?.close().catch(()=>{});}
  return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
+}
+
+/** Close third-person cabin orbit, kept in the open front half of the gondola. */
+export function winterCabinView(p,yaw,pitch,distance){
+ const a=Math.max(-1.12,Math.min(1.12,Math.atan2(Math.sin(yaw+Math.PI/2),Math.cos(yaw+Math.PI/2))));
+ const r=1.64+Math.max(0,Math.min(1,(distance-.25)/.60))*.14;
+ const cx=p.x-.53,cy=p.y+1.55,cz=p.z;
+ return {x:cx-r*Math.cos(a),y:cy+.22+Math.max(-.30,Math.min(.55,Math.sin(pitch)*.75)),z:cz+r*Math.sin(a),target:{x:p.x,y:cy,z:cz}};
 }

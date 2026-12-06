@@ -291,13 +291,17 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.87':'1.90';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.87':'1.91';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
  const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=3');
  let priorAvatar=false;try{const prefix=adminWorld?'WITH.admin.world.avatar.':'WITH.world.avatar.';priorAvatar=localStorage.getItem(prefix+'v1')!==null||localStorage.getItem(prefix+'presets.v1')!==null;}catch{}
+ // Legacy public players already had the portal ability. Preserve it on migration.
+ let priorGift=false;try{priorGift=localStorage.getItem(adminWorld?'WITH.admin.world.christmas-gift.v1':'WITH.world.christmas-gift.v1')!==null;}catch{}
+ const {createPortalBook}=await import('./portal-spellbook-admin.js?v=2');
+ const portalBook=createPortalBook({admin:adminWorld,legacy:!adminWorld&&(!!savedCheckpoint||priorAvatar||priorGift),canAccess:worldAccess});
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});
  let christmasGift=null,refreshGiftInventory=null;
  const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
@@ -310,6 +314,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  }
  mapParams.delete('resume');
  if(!findMap(mapParams.get('map')))mapParams.set('map',MAPS[0].id);
+ // Direct winter URLs must not strand a new public player without the return skill.
+ if(!adminWorld&&!portalBook.unlocked&&mapParams.get('map')==='christmas'){mapParams.set('map','meadow');for(const k of ['house','fromHouse','arrival','adminZone'])mapParams.delete(k);}
  try{const u=new URL(location.href);u.search=mapParams.toString();if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch{}
  const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
  const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
@@ -447,17 +453,18 @@ if(worldAccess()){
  const square=buildWithSquare(T,{compact:compactGraphics,winter});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
  if(adminWorld&&hasAdminAccess())try{const {buildMotionAcademy}=await import('./motion-academy-admin.js?v=1');if(hasAdminAccess()){const academy=buildMotionAcademy(T,{square:square.spec,winter,compact:compactGraphics});scene.add(academy.root);obstacles.push(...academy.obstacles);}}catch(error){console.warn('Motion Academy exterior unavailable',error);}
 }
-if(!winter&&adminWorld&&hasAdminAccess()){
+if(!winter&&worldAccess()){
  try{
   const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=7');
   const options={spawn,obstacles:obstacles.slice(),roads:expansion.layout.roads,limit:mapLimit,walkable:p=>!lakeBoundary||lakeBoundary.clear(p,p,1.1)};
-  let stored=null;try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
-  const candidate=savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;
-  const position=resolveWizardPosition(stored,candidate,options);
+  let stored=null;if(adminWorld)try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
+  const candidate=adminWorld&&savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;
+  // Public placement is deterministic from the release map, never a player checkpoint or admin override.
+  const position=adminWorld?resolveWizardPosition(stored,candidate,options):null;
   meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:options.roads,limit:mapLimit,heightAt:groundHeightAt,position});
   // Keep one permanent anchor rather than following subsequent player checkpoints.
-  try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:meadowWizard.x,z:meadowWizard.z}));}catch{}
-  meadowWizard.pinPosition=p=>{if(!validWizardPosition(p,options))return false;try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000}));return true;}catch{return false;}};
+  if(adminWorld){try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:meadowWizard.x,z:meadowWizard.z}));}catch{}
+  meadowWizard.pinPosition=p=>{if(!hasAdminAccess()||!validWizardPosition(p,options))return false;try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000}));return true;}catch{return false;}};}
   scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};
  }catch(error){console.warn('Santa wizard unavailable',error);}
 }
@@ -1061,10 +1068,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
 var mojiriDance=null,mojiriDanceButton=null,firestarterDanceButton=null,firestarterAudio=null,firestarterHeadRig=null,danceMode='mojiri';
 function syncMojiriDanceButton(){for(const [b,id,label] of [[mojiriDanceButton,'mojiri','모지리 춤 (J)'],[firestarterDanceButton,'firestarter','FIRESTARTER 춤']]){if(!b)continue;const active=!!mojiriDance?.active&&danceMode===id;b.textContent=(active?'■ ':'♫ ')+label+(active?' 중단':'');b.setAttribute('aria-pressed',String(active));b.hidden=!hasAdminAccess();}}
 function stopMojiriDance(immediate=true){if(danceMode==='firestarter')firestarterAudio?.stop();if(mojiriDance?.stop(immediate)){if(immediate&&danceMode==='firestarter')saveCheckpoint();syncMojiriDanceButton();return true;}return false;}
-const portalBook=adminWorld?(await import('./portal-spellbook-admin.js?v=1')).createPortalBook({canAccess:()=>hasAdminAccess()&&worldAccess()}):null;
-const portalLearned=()=>!adminWorld||portalBook?.unlocked===true;
+const portalLearned=()=>worldAccess()&&portalBook.unlocked===true;
 let openSpellInventory=null,notifySpellInventory=null;
-function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'벚꽃나무 아래 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
+function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'시작 길목의 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'현재 마을을 선택하면 시작 위치로 이동합니다. 벤치에서는 자동으로 일어납니다.';
@@ -1125,7 +1131,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.87':'1.90');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.87':'1.91');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1157,10 +1163,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const wizardParagraphs=wizardDialog.querySelectorAll('p'),wizardButton=wizardDialog.querySelector('button');
   wizardDialog.addEventListener('wizard-refresh',()=>wizardMessage());
   function wizardMessage(){const state=portalBook?.state;wizardParagraphs[1].textContent=state==='learned'?(christmasGiftStore.owned?'허허, 이제 마음껏 여행해 보렴!':'크리스마스 마을의 커다란 트리 앞에 네 선물을 숨겨 두었단다. K 키로 여행을 떠나 보렴.'):state==='received'?'네 인벤토리에 순간이동 마법서를 넣어 두었단다. 책을 읽으면 다른 마을로 여행할 수 있을 게야.':'마침 네게도 줄 선물이 있지. 이 마법서를 읽으면 아주 특별한 마을로 여행할 수 있을 게야. 그곳에도 네 선물이 준비되어 있단다.';wizardParagraphs[2].textContent=state==='received'?'📖 순간이동 마법서 1개 획득 · I 키 또는 인벤토리 버튼으로 확인':state==='learned'?'🎄 크리스마스 마을 · 중앙 트리 앞 별빛 환영 선물상자':'🎁 첫 선물: 순간이동 마법서 (무료)';wizardButton.textContent=state==='none'?'선물 받기':state==='received'?'인벤토리에서 확인':'대화 마치기';}
-  function nearWizardAccess(){return adminWorld&&hasAdminAccess()&&worldAccess()&&wizardDialog.open&&meadowWizard.near(player.position);}
+  function nearWizardAccess(){return worldAccess()&&wizardDialog.open&&meadowWizard.near(player.position);}
   document.body.append(wizardDialog);wizardDialog.querySelector('button').onclick=()=>{if(!nearWizardAccess())return;const state=portalBook?.state;if(state==='received'){wizardDialog.close();openSpellInventory?.();return;}if(state==='learned'){wizardDialog.close();return;}if(portalBook.receive()){wizardMessage();syncPortalSkill();notifySpellInventory?.();}else wizardParagraphs[2].textContent='마법서 저장에 실패했습니다. 다시 시도해 주세요.';};wizardDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));wizardDialog.addEventListener('keydown',e=>e.stopPropagation());wizardDialog.addEventListener('keyup',e=>e.stopPropagation());
  }
- function nearMeadowWizard(){return !!(meadowWizard&&wizardDialog&&adminWorld&&hasAdminAccess()&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&meadowWizard.near(player.position));}
+ function nearMeadowWizard(){return !!(meadowWizard&&wizardDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&meadowWizard.near(player.position));}
  function requestWizard(){if(!nearMeadowWizard())return false;clear();menu(false);wizardDialog.dispatchEvent(new Event('wizard-refresh'));wizardDialog.showModal();wizardAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshWizardAction(){if(!wizardAction)return;const show=!touchInteractionMedia.matches&&nearMeadowWizard();wizardAction.hidden=!show;if(!show)return;const p=meadowWizard.label;wizardPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(wizardPoint.x)<=.82&&Math.abs(wizardPoint.y)<=.82&&wizardPoint.z>=-1&&wizardPoint.z<=1;wizardAction.style.left=visible?((wizardPoint.x*.5+.5)*100)+'%':'50%';wizardAction.style.top=visible?((.5-wizardPoint.y*.5)*100)+'%':'76%';}
  const fashionAction=isFashion&&fashionClerk&&worldAccess()?document.createElement('button'):null,fashionLabelPoint=new T.Vector3();
@@ -1222,7 +1228,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.87':'1.90');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.87':'1.91');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -3705,7 +3711,7 @@ function makeScarf(){
   }
   let refreshSpellbook=()=>{};
   let showSpellInventory=()=>{};
-  if(adminWorld&&portalBook){
+  if(portalBook&&worldAccess()){
    const layout=dialog.querySelector('.avatar-layout'),tabs=document.createElement('div');tabs.className='avatar-item-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','인벤토리 분류');
    const avatarTab=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';generalTab.textContent='일반 아이템';
    const spell=document.createElement('section');spell.id='avatarGeneralItems';spell.className='avatar-spellbook';spell.hidden=true;
@@ -3731,7 +3737,7 @@ function makeScarf(){
    avatarTab.onclick=()=>selectTab('avatar');generalTab.onclick=()=>selectTab('general');
    read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
-   window.addEventListener('storage',e=>{if(e.key==='WITH.admin.portal-spellbook.v1'){refreshSpellbook();syncPortalSkill();}});
+   window.addEventListener('storage',e=>{if(e.key===portalBook.key){refreshSpellbook();syncPortalSkill();}});
   }
   document.body.append(dialog);
   // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
@@ -3983,7 +3989,7 @@ function makeScarf(){
    if(previewActive)stopPreview();
    // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
    if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
-   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(adminWorld&&portalBook?.state==='received')showSpellInventory();dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
+   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(portalBook.state==='received')showSpellInventory();dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   openSpellInventory=()=>{if(!avatarAccess()||!portalBook)return;if(!dialog.open)open();if(dialog.open){showSpellInventory();dialog.scrollTop=0;}};

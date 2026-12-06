@@ -78,7 +78,7 @@ export function willowSkeletonData(tree,compact=false){
  for(let i=0;i<3;i++){const a=phase+i*tau/3,start=bezier(trunk,.79+i*.035),branch=[start,add(start,radial(a,.28,.45)),add(start,radial(a,.72,.40)),add(start,radial(a,1.05,-.24))];tube(branch,[.047,.007,.9],compact?6:9,compact?5:7,'crown');for(const t of [.40,.72,1])leafAt(bezier(branch,t),a,.78+rand()*.26,.90+rand()*.24);}
  return {positions,colors,uv,indices,rows,curves,seams,mainCount};
 }
-export function willowFoliageRows(tree,anchors){
+export function willowFoliageRows(tree,anchors,trunkTip=null){
  const tau=2*Math.PI,rows=[];let seed=(Math.floor((tree.x+120)*4129+(tree.z+120)*1877+tree.phase*8921)>>>0)||1;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  // Each sprig begins at an existing branch anchor, with a curved leafy shoot
@@ -94,6 +94,7 @@ export function willowFoliageRows(tree,anchors){
   add(0,0);add(0,1);add(1,0);add(1,2);
   if(outer>.45){add(2,1);if(outer>.78)add(2,2);}
  }
+ if(trunkTip){for(let i=0;i<12;i++){const a=i*tau/12+tree.phase,s=.85+rand()*.30;rows.push({kind:0,anchor:-1,transform:[tree.x+trunkTip[0],trunkTip[1],tree.z+trunkTip[2],s,.76+rand()*.26,s,0,a,0,[0xe5edbf,0xffffff,0xd3e6b5][i%3]],outer:0});}}
  return rows;
 }
 export function willowLeafSprigData(kind,detail=2){
@@ -103,7 +104,7 @@ export function willowLeafSprigData(kind,detail=2){
  const shoots=detail===0?2:3,leaves=detail===2?18:detail===1?13:8;
  const vertical=kind===0?1.02:kind===1?1.78:2.48;
  const width=kind===0?.76:kind===1?.62:.47;
- function center(t,j){const a=(j-(shoots-1)/2)*.88;const reach=width*(.20*t+.80*Math.sin(t*Math.PI/2)),rise=kind===0?.69:kind===1?.36:.20;
+ function center(t,j){const a=(j-(shoots-1)/2)*.88;const reach=width*(.20*t+.80*Math.sin(t*Math.PI/2)),rise=kind===0?.95:kind===1?.36:.20;
   return [Math.sin(a)*reach+.09*Math.sin(t*4+j)*t,rise*Math.sin(Math.PI*t)-vertical*t*t,Math.cos(a)*reach];}
  function put(v,col){p.push(...v);c.push(...col);return p.length/3-1;}
  for(let j=0;j<shoots;j++){
@@ -178,9 +179,9 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),base=wp.length/3;
   for(const v of data.positions)wp.push(v);for(const v of data.colors)wc.push(v);for(const v of data.uv)wu.push(v);for(const v of data.indices)wi.push(base+v);for(const [a,b] of data.seams)ws.push([base+a,base+b]);
-  const rows=willowFoliageRows(tree,data.rows),groups=[];
+  const rows=willowFoliageRows(tree,data.rows,data.curves[0].end),groups=[];
   for(let kind=0;kind<3;kind++){
-   const all=rows.filter(r=>r.kind===kind),nearRows=compact?all.filter((r,i)=>i%3!==2):all,midRows=all.filter((r,i)=>i%2===0),farRows=all.filter((r,i)=>i%4===0);
+   const all=rows.filter(r=>r.kind===kind),nearRows=compact?all.filter((r,i)=>r.anchor<0||i%3!==2):all,midRows=all.filter((r,i)=>r.anchor<0||i%2===0),farRows=all.filter((r,i)=>r.anchor<0||i%4===0);
    const near=batch(foliageGeos[compact?1:2][kind],frondMat,nearRows.map(r=>r.transform),root,false),mid=batch(foliageGeos[1][kind],frondMat,midRows.map(r=>r.transform),root,false),far=batch(foliageGeos[0][kind],frondMat,farRows.map(r=>r.transform),root,false);
    for(const o of [near,mid,far]){if(o.boundingSphere)o.boundingSphere.radius+=.48;o.visible=false;}
    groups.push({near,mid,far});

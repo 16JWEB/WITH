@@ -844,27 +844,35 @@ export function towerRideFrame(age,down=false,spec=TOWER_SPEC){
 }
 // Local, opt-in procedural effects. No external downloads, looping audio files,
 // or sound outside the active lift. A single context is created on a gesture.
+// Keep the orbit outside the opaque cabin roof while allowing glass views.
+export function towerCameraLimit(origin,dx,dy,dz,wanted,floorHeight,spec=TOWER_SPEC){
+ if(!origin||!Number.isFinite(wanted)||wanted<=0||Math.abs(dy)<1e-7)return wanted;
+ const t=(floorHeight+3.36-origin.y)/dy;
+ if(t<=0||t>=wanted)return wanted;
+ return Math.hypot(origin.x+dx*t-spec.x,origin.z+dz*t-spec.z)<=2.57?Math.max(.12,t-.14):wanted;
+}
 export function createTowerRideAudio(){
- let ctx=null,bus=null,motor=null,motorGain=null,phase='',generation=0,ready=false;
+ let ctx=null,bus=null,motor=null,motorGain=null,phase='',generation=0,ready=false,pending=false;
+ const voices=new Set();
  function silence(){if(motor){try{motor.stop();}catch{}try{motor.disconnect();motorGain.disconnect();}catch{}motor=null;motorGain=null;}}
- function pause(){generation++;ready=false;phase='';silence();if(ctx&&bus){try{bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime);}catch{}}}
+ function pause(){generation++;ready=false;pending=false;phase='';silence();for(const v of voices){try{v.stop();}catch{}try{v.disconnect();}catch{}}voices.clear();if(ctx&&bus){try{bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime);}catch{}}}
  async function begin(enabled){
   pause();if(!enabled)return false;
-  const token=generation;
+  const token=generation;pending=true;
   try{
    if(!ctx){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return false;ctx=new A();bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);}
    await ctx.resume();if(token!==generation||ctx.state!=='running')return false;
    bus.gain.setValueAtTime(.30,ctx.currentTime);ready=true;return true;
-  }catch{return false;}
+  }catch{return false;}finally{if(token===generation)pending=false;}
  }
  function tone(hz,delay,length,volume=.09,type='sine'){
   if(!ready||!ctx||ctx.state!=='running')return;
   const start=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz;
   g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(volume,start+.035);g.gain.exponentialRampToValueAtTime(.0001,start+length);
-  o.connect(g);g.connect(bus);o.onended=()=>{o.disconnect();g.disconnect();};o.start(start);o.stop(start+length+.02);
+  o.connect(g);g.connect(bus);voices.add(o);o.onended=()=>{voices.delete(o);try{o.disconnect();g.disconnect();}catch{}};o.start(start);o.stop(start+length+.02);
  }
  function update(frame,enabled){
-  if(!enabled){if(ready)pause();return;}if(!ready||!ctx||ctx.state!=='running')return;
+  if(!enabled){if(ready||pending||voices.size)pause();return;}if(!ready||!ctx||ctx.state!=='running')return;
   if(phase!==frame.phase){
    phase=frame.phase;
    if(phase==='closing'){tone(440,0,.16,.065);tone(660,.12,.23,.07);}
@@ -877,10 +885,11 @@ export function createTowerRideAudio(){
   if(motor&&frame.phase==='moving'){const speed=Math.max(0,Math.min(1,frame.speed/9));motor.frequency.setTargetAtTime(45+speed*22,ctx.currentTime,.12);motorGain.gain.setTargetAtTime(.004+speed*.045,ctx.currentTime,.12);}
  }
  function dispose(){pause();if(ctx){try{void ctx.close().catch(()=>{});}catch{}ctx=null;bus=null;}}
- return {begin,update,pause,dispose};
+ function finish(){generation++;pending=false;ready=false;phase='';silence();if(ctx&&bus){try{const t=ctx.currentTime;bus.gain.cancelScheduledValues(t);bus.gain.setTargetAtTime(0,t+.12,.025);}catch{}}}
+ return {begin,update,finish,pause,dispose};
 }
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 5';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 6';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -956,7 +965,8 @@ export function buildCrystalTower(T){
  const glazingR=3.30,angleGap=.046,levels=[4.48,H*.25,H*.5,H*.75,H-1.23];
  for(let bay=0;bay<3;bay++)for(let i=0;i<levels.length-1;i++){
   const from=Math.PI/4+bay*Math.PI/2+angleGap,length=Math.PI/2-2*angleGap,lo=levels[i]+.13,hi=levels[i+1]-.13;
-  const a=mesh(new T.CylinderGeometry(glazingR,glazingR,hi-lo,compact?16:28,1,true,from,length),crystal,0,(lo+hi)/2,0);a.name='Curved crystal shaft panel';a.receiveShadow=false;
+  const mid=from+length*.5,cx=Math.sin(mid)*glazingR,cz=Math.cos(mid)*glazingR,g=new T.CylinderGeometry(glazingR,glazingR,hi-lo,compact?16:28,1,true,from,length);g.translate(-cx,0,-cz);
+  const a=mesh(g,crystal,cx,(lo+hi)/2,cz);a.name='Curved crystal shaft panel';a.receiveShadow=false;
  }
  // The annular landing canopy has a genuine 3.85m inner radius and sits above the door.
  const canopyY=4.25;
@@ -1010,9 +1020,10 @@ export function buildCrystalTower(T){
  // Separate strips keep smooth curved normals and crisp bevelled edges.
  const railRim=11.77,railInner=11.732,railOuter=11.78,railBottom=.055,railTop=1.00,gap=.004;
  const arcStart=gap/2,arcLength=panelAngle-gap,steps=compact?12:20;
+ const railCenterX=railRim*Math.sin(panelAngle*.5),railCenterZ=railRim*Math.cos(panelAngle*.5);
  function railPanelGeometry(){
   const p=[],idx=[];
-  const pos=(r,y,a)=>[r*Math.sin(a),y,r*Math.cos(a)];
+  const pos=(r,y,a)=>[r*Math.sin(a)-railCenterX,y,r*Math.cos(a)-railCenterZ];
   // Surface strips share vertices along the curve but not across the sharp corners.
   function strip(r0,y0,r1,y1,reverse=false){
    const k=p.length/3;
@@ -1023,7 +1034,7 @@ export function buildCrystalTower(T){
   strip(railInner,railBottom,railInner,railTop,true); // inner face
   strip(railOuter,railTop,railInner,railTop); // upper glass edge, no metal bar
   strip(railInner,railBottom,railOuter,railBottom); // bottom edge
-  for(const [angle,reverse] of [[arcStart,true],[arcStart+arcLength,false]]){
+  for(const [angle,reverse] of [[arcStart,false],[arcStart+arcLength,true]]){
    const k=p.length/3;
    p.push(...pos(railInner,railBottom,angle),...pos(railOuter,railBottom,angle),...pos(railInner,railTop,angle),...pos(railOuter,railTop,angle));
    if(reverse)idx.push(k,k+2,k+1,k+1,k+2,k+3);else idx.push(k,k+1,k+2,k+1,k+3,k+2);
@@ -1034,7 +1045,7 @@ export function buildCrystalTower(T){
  const mounts=new T.InstancedMesh(box,champagne,panels),seamPosts=new T.InstancedMesh(cylinder,silver,panels);
  mounts.name='Low champagne glass anchors';seamPosts.name='Slim silver seam supports';
  for(let i=0;i<panels;i++){
-  const a=i*panelAngle,glassPanel=deckMesh('Curved laminated glass railing',railGeo,railGlass,0,H,0);glassPanel.rotation.y=a;glassPanel.receiveShadow=false;
+  const a=i*panelAngle,cx=railCenterX*Math.cos(a)+railCenterZ*Math.sin(a),cz=railCenterZ*Math.cos(a)-railCenterX*Math.sin(a),glassPanel=deckMesh('Curved laminated glass railing',railGeo,railGlass,cx,H,cz);glassPanel.rotation.y=a;glassPanel.receiveShadow=false;
   dummy.position.set(Math.sin(a)*railRim,H+.105,Math.cos(a)*railRim);dummy.scale.set(.16,.21,.19);dummy.rotation.set(0,a,0);dummy.updateMatrix();mounts.setMatrixAt(i,dummy.matrix);
   dummy.position.set(Math.sin(a)*railRim,H+.36,Math.cos(a)*railRim);dummy.scale.set(.025,.66,.025);dummy.rotation.set(0,0,0);dummy.updateMatrix();seamPosts.setMatrixAt(i,dummy.matrix);
  }
@@ -1084,7 +1095,8 @@ export function buildCrystalTower(T){
   return cabinMesh(name,new T.TubeGeometry(new T.CatmullRomCurve3(points),compact?24:40,t,tubeSeg,false),mat,0,0,0,parent);
  }
  function glazing(name,r,from,len,parent,mat){
-  const a=cabinMesh(name,new T.CylinderGeometry(r,r,3.24,compact?24:40,1,true,from,len),mat,0,1.73,0,parent);a.receiveShadow=false;return a;
+  const mid=from+len*.5,cx=r*Math.sin(mid),cz=r*Math.cos(mid),g=new T.CylinderGeometry(r,r,3.24,compact?24:40,1,true,from,len);g.translate(-cx,0,-cz);
+  const a=cabinMesh(name,g,mat,cx,1.73,cz,parent);a.receiveShadow=false;return a;
  }
  function post(name,r,theta,y,height,radius,mat,parent){return cabinMesh(name,new T.CylinderGeometry(radius,radius,height,compact?10:16),mat,r*Math.sin(theta),y,r*Math.cos(theta),parent);}
  // Three contiguous fixed curved bays with narrow gold framing and an open south entrance.
@@ -1113,12 +1125,12 @@ export function buildCrystalTower(T){
  }
  // Physical double-sided height indicator above eye level. Two separate screen
  // faces read correctly from the cabin and the external camera.
- const housing=block(0,3.01,-2.32,1.20,.48,.14,dark,cab);housing.name='Height display housing';
+ const housing=block(0,3.01,-2.27,1.20,.48,.14,dark,cab);housing.name='Height display housing';
  const screenCanvas=document.createElement('canvas');screenCanvas.width=256;screenCanvas.height=128;
  const ctx=screenCanvas.getContext('2d');
  const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.minFilter=T.LinearFilter;screenTex.magFilter=T.LinearFilter;screenTex.generateMipmaps=false;
  const screenMat=new T.MeshBasicMaterial({map:screenTex,toneMapped:false});
- for(const side of [-1,1]){const screen=cabinMesh('Live elevation display',new T.PlaneGeometry(1.10,.40),screenMat,0,3.01,-2.32+side*.076);screen.rotation.y=side<0?Math.PI:0;}
+ for(const side of [-1,1]){const screen=cabinMesh('Live elevation display',new T.PlaneGeometry(1.10,.40),screenMat,0,3.01,-2.27+side*.076);screen.rotation.y=side<0?Math.PI:0;}
  let lastHeight=-1,lastDisplayMode='',displayMode='READY';
  function updateHeight(height){
   const metres=Math.round(height);if(metres===lastHeight&&displayMode===lastDisplayMode)return;lastHeight=metres;lastDisplayMode=displayMode;
@@ -1143,19 +1155,18 @@ export function buildCrystalTower(T){
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  // Smooth time-of-day transitions. Glass optics remain restrained at every time.
  const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
- let lightLevel=.94,lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10;
+ const lightLevel=towerLightingTarget('night');let lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10,previousAccent=-1;
  const rideAudio=createTowerRideAudio();
  function updateLighting(time,phase='night'){
   const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;
-  const target=towerLightingTarget('night');arrivalAge+=dt;
-  lightLevel+=(target-lightLevel)*(1-Math.exp(-dt*4));
-  if(Math.abs(target-lightLevel)<.0005)lightLevel=target;
+  arrivalAge=Math.min(3,arrivalAge+dt);
   // setCab is only called during rides; extinguish the trailing highlight if
   // motion has stopped even when no further setCab call arrives.
   if(pulseClock===null||t-pulseClock>.15)pulseTarget=0;
-  pulseLevel+=(pulseTarget-pulseLevel)*(1-Math.exp(-dt*10));
+  pulseLevel+=(pulseTarget-pulseLevel)*(1-Math.exp(-dt*10));if(Math.abs(pulseTarget-pulseLevel)<.0005)pulseLevel=pulseTarget;
   lineUniforms.brightness.value=lightLevel;lineUniforms.liftActive.value=pulseLevel;lineUniforms.liftDirection.value=pulseDirection;
-  for(const {mat,gain,base} of lightingMats){const accent=(mat===deckWarm||mat===deckCool)? .12*Math.sin(Math.PI*Math.min(1,arrivalAge/3)):0;mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain+accent));}
+  const accent=arrivalAge>=3?0:.12*Math.sin(Math.PI*arrivalAge/3);
+  if(accent!==previousAccent){for(const {mat,gain,base} of lightingMats){if(previousAccent>=0&&mat!==deckWarm&&mat!==deckCool)continue;mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain+((mat===deckWarm||mat===deckCool)?accent:0)));}previousAccent=accent;}
   poolMat.opacity=.22*lightLevel*lightLevel;
  }
  function setCab(height,open){
@@ -1171,7 +1182,7 @@ export function buildCrystalTower(T){
   setCab(frame.height,frame.open);
  }
  function celebrateArrival(){arrivalAge=0;}
- setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit};
 }
 
 

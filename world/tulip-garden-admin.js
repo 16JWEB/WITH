@@ -41,14 +41,14 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   function grid(rows,cols,fn){const start=vertices.length/3;for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const p=fn(i/rows,j/cols);point(...p);}
    for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=start+i*(cols+1)+j,b=a+cols+1;indices.push(a,b,a+1,a+1,b,b+1);}}
   if(!bloom){
-   const sides=low?5:8;
-   grid(low?2:5,sides,(t,u)=>{const a=u*Math.PI*2,r=.024*(1-.22*t);return [Math.sin(a)*r,.58*t,Math.cos(a)*r,.72+.28*t];});
+   const sides=low?4:compact?6:8;
+   grid(low?1:compact?3:5,sides,(t,u)=>{const a=u*Math.PI*2,r=.024*(1-.22*t);return [Math.sin(a)*r,.58*t,Math.cos(a)*r,.72+.28*t];});
    for(let k=0;k<2;k++){const a=k*2.85+.6,dx=Math.cos(a),dz=Math.sin(a),vx=-dz,vz=dx;
-    grid(low?4:8,low?2:4,(t,u)=>{const w=.092*Math.pow(Math.sin(Math.PI*t),.85),v=(u*2-1),d=.31*t*t,h=.08+k*.09+.43*t-.10*t*t+.028*(1-v*v)*Math.sin(Math.PI*t);return [dx*d+vx*w*v,h,dz*d+vz*w*v,.72+.22*(1-Math.abs(v))+.05*t];});}
+    grid(low?3:compact?5:8,low?2:compact?3:4,(t,u)=>{const w=.092*Math.pow(Math.sin(Math.PI*t),.85),v=(u*2-1),d=.31*t*t,h=.08+k*.09+.43*t-.10*t*t+.028*(1-v*v)*Math.sin(Math.PI*t);return [dx*d+vx*w*v,h,dz*d+vz*w*v,.72+.22*(1-Math.abs(v))+.05*t];});}
   }else{
    for(let k=0;k<6;k++){
     const a=k*Math.PI/3,inner=k%2,ca=Math.cos(a),sa=Math.sin(a);
-    grid(low?3:7,low?3:6,(t,u)=>{const v=u*2-1,w=(.035+.087*Math.sin(Math.PI*t*.78))*Math.pow(Math.max(.005,1-t*.98),.40),radius=.042+.111*Math.sin(t*Math.PI*.61)-.029*t*t+(inner?.008:0);const tip=.045*(1-v*v)*t*t;const y=.535+.235*t+tip+(inner?.014:0),r=radius-.025*v*v*Math.sin(Math.PI*t);return [ca*r-sa*w*v,y,sa*r+ca*w*v,.62+.38*Math.min(1,t*1.5)-.07*Math.abs(v)];});
+    grid(low?2:compact?5:7,low?3:compact?4:6,(t,u)=>{const v=u*2-1,w=(.035+.087*Math.sin(Math.PI*t*.78))*Math.pow(Math.max(.005,1-t*.98),.40),radius=.042+.111*Math.sin(t*Math.PI*.61)-.029*t*t+(inner?.008:0);const tip=.045*(1-v*v)*t*t;const y=.535+.235*t+tip+(inner?.014:0),r=radius-.025*v*v*Math.sin(Math.PI*t);return [ca*r-sa*w*v,y,sa*r+ca*w*v,.62+.38*Math.min(1,t*1.5)-.07*Math.abs(v)];});
    }
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;

@@ -1055,7 +1055,7 @@ export function buildCrystalTower(T){
  // glass radius, so neither door can extend outside the moving cabin envelope.
  const cab=new T.Group();cab.name='Premium panoramic crystal lift cabin';root.add(cab);
  const cabinRadius=2.55,wallRadius=2.46,doorRadius=2.35,doorHalf=.73,doorSlide=.77;
- const floorMat=new T.MeshStandardMaterial({color:0xdce4ec,roughness:.37,metalness:.12});
+ const floorMat=new T.MeshStandardMaterial({color:0xf2f1ed,roughness:.65,metalness:.04});
  const ceilingMat=new T.MeshStandardMaterial({color:0xe5ecf2,roughness:.31,metalness:.22});
  const cabGlass=new T.MeshPhysicalMaterial({color:0xccecff,transparent:true,opacity:.105,depthWrite:false,roughness:.18,metalness:.04,clearcoat:compact?.18:.35,clearcoatRoughness:.18,side:T.DoubleSide,forceSinglePass:true});
  const doorGlass=new T.MeshPhysicalMaterial({color:0xd6f2ff,transparent:true,opacity:.135,depthWrite:false,roughness:.19,metalness:.04,clearcoat:compact?.18:.35,clearcoatRoughness:.19,side:T.DoubleSide,forceSinglePass:true});
@@ -1063,24 +1063,30 @@ export function buildCrystalTower(T){
  function cabinMesh(name,g,mat,x,y,z,parent=cab){const a=mesh(g,mat,x,y,z,parent);a.name=name;return a;}
  function cabBand(name,r,t,y,mat,parent=cab){const a=cabinMesh(name,new T.TorusGeometry(r,t,tubeSeg,radial),mat,0,y,0,parent);a.rotation.x=Math.PI/2;return a;}
  function cabLathe(name,profile,mat,y){return cabinMesh(name,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),radial),mat,0,y,0);}
- // Real rounded metal platform and a flush pearl stone floor. Top surface = 0m.
- cabinMesh('Cabin solid floor',new T.CylinderGeometry(2.49,2.49,.17,radial),floorMat,0,-.085,0);
- cabLathe('Bevelled champagne floor rim',[[2.45,-.19],[2.49,-.20],[2.54,-.15],[2.55,-.065],[2.53,-.014],[2.49,-.004],[2.45,-.004],[2.45,-.19]],champagne,0);
- // Deterministic subtle pearl-stone veins, generated once, no external assets.
- const texN=compact?128:256,texels=new Uint8Array(texN*texN*4);
+ // Single opaque cap with all decoration baked into its texture.
+ // Lift the cap clear of the existing snow and road at ground level.
+ const cabinFloorY=.032;
+ const cabinFloor=cabinMesh('Single-surface pearl stone cabin floor',new T.CylinderGeometry(2.49,2.49,.17,radial),floorMat,0,cabinFloorY-.085,0);
+ cabinFloor.receiveShadow=false;
+ cabLathe('Bevelled champagne floor rim',[[2.49,-.19],[2.54,-.15],[2.55,-.065],[2.53,.022],[2.49,cabinFloorY],[2.49,-.19]],champagne,0);
+ const texN=compact?256:512,texels=new Uint8Array(texN*texN*4);
+ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ const mix=(a,b,t)=>a+(b-a)*t,aa=4.98/texN*1.15;
  for(let j=0;j<texN;j++)for(let i=0;i<texN;i++){
-  const u=i/texN,v=j/texN,warp=u*.72+v*.43+.055*Math.sin(v*12.5)+.025*Math.sin((u-v)*22);
-  const vein=Math.pow(.5+.5*Math.sin(warp*44),18),fine=Math.pow(.5+.5*Math.sin(warp*94+Math.sin(v*19)),12);
-  const shade=Math.round(235-16*vein-5*fine+3*Math.sin((u+v)*22)),k=(j*texN+i)*4;
-  texels[k]=Math.min(255,shade+3);texels[k+1]=shade;texels[k+2]=Math.min(255,shade+1);texels[k+3]=255;
+  const u=(i+.5)/texN,v=(j+.5)/texN,x=(u-.5)*4.98,z=(v-.5)*4.98,r=Math.hypot(x,z),angle=Math.atan2(x,z);
+  const warp=u*.72+v*.43+.055*Math.sin(v*12.5)+.025*Math.sin((u-v)*22);
+  const vein=Math.pow(.5+.5*Math.sin(warp*35),12),fine=Math.pow(.5+.5*Math.sin(warp*70+Math.sin(v*19)),8);
+  const shade=242-5*vein-2*fine+1.5*Math.sin((u+v)*22);
+  const inner=1-smooth(.009,.009+aa,Math.abs(r-1.62)),outer=1-smooth(.013,.013+aa,Math.abs(r-2.40));
+  const compass=1-smooth(.48,.51,r),spokeDist=Math.abs(Math.sin(angle*4))*r/4;
+  const spoke=(1-smooth(.012,.012+aa,spokeDist))*smooth(.19,.23,r)*(1-smooth(.41,.44,r));
+  let red=shade+3-compass*5,green=shade-compass*5,blue=shade+1-compass*4;
+  const s=inner*.72,g=Math.max(outer*.87,spoke*.75);
+  red=mix(mix(red,166,s),196,g);green=mix(mix(green,176,s),165,g);blue=mix(mix(blue,188,s),112,g);
+  const k=(j*texN+i)*4;texels[k]=Math.round(red);texels[k+1]=Math.round(green);texels[k+2]=Math.round(blue);texels[k+3]=255;
  }
  const floorTex=new T.DataTexture(texels,texN,texN,T.RGBAFormat);floorTex.colorSpace=T.SRGBColorSpace;floorTex.magFilter=T.LinearFilter;floorTex.minFilter=T.LinearMipmapLinearFilter;floorTex.generateMipmaps=true;floorTex.anisotropy=compact?2:4;floorTex.needsUpdate=true;
  floorMat.map=floorTex;
- // Fine inset rings and a subtle compass rose stay at or below the walkable surface.
- cabBand('Floor gold perimeter inlay',2.40,.012,-.010,champagne);
- cabBand('Floor inner silver inlay',1.62,.009,-.008,silver);
- const medallion=cabinMesh('Pearl floor compass',new T.CircleGeometry(.50,compact?32:48),floorMat,0,.001,0);medallion.rotation.x=-Math.PI/2;
- for(let i=0;i<8;i++){const a=i*Math.PI/4,r=.33,bar=block(Math.sin(a)*r,.003,Math.cos(a)*r,.018,.004,.22,champagne,cab);bar.rotation.y=a;}
  // Sculpted circular roof, recessed underside and double warm/cool rings.
  cabinMesh('Circular ceiling',new T.CylinderGeometry(2.48,2.48,.18,radial),ceilingMat,0,3.55,0);
  cabLathe('Rounded crown shell',[[2.31,3.39],[2.46,3.39],[2.51,3.44],[2.52,3.57],[2.46,3.65],[2.31,3.65],[2.31,3.39]],champagne,0);
@@ -1154,6 +1160,55 @@ export function buildCrystalTower(T){
  poolPositions.forEach(([x,z,sx,sz],i)=>{dummy.position.set(x,.043,z);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(sx,sz,1);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  // Smooth time-of-day transitions. Glass optics remain restrained at every time.
+ // Continuous soft gold halos, based on the same view-facing ribbon as the tree tinsel.
+ const haloMat=new T.ShaderMaterial({uniforms:{strength:{value:.48},tint:{value:new T.Color(0xffcf91)}},
+  vertexShader:`
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.0);
+    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y+viewDir*.012;
+    vStrip=stripUV;gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
+   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.65,1.0,x)),core=exp(-52.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.86,.65),core*.25),strength*(.55*halo+.19*core));
+    #include <colorspace_fragment>
+   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
+ function haloBatch(name,parent,curves){
+  const pos=[],dirs=[],uv=[],indices=[];
+  for(const {points,width,closed} of curves){
+   const offset=pos.length/3,n=points.length;
+   for(let i=0;i<n;i++){
+    const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
+    for(const side of [-1,1]){pos.push(...p);dirs.push(dx/l,dy/l,dz/l);uv.push(side,width);}
+    if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dirs,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.5;
+  const o=mesh(g,haloMat,0,0,0,parent);o.name=name;o.receiveShadow=false;return o;
+ }
+ function haloRing(r,y,width){const n=compact?48:80;return {closed:true,width,points:Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2;return [r*Math.sin(a),y,r*Math.cos(a)];})};}
+ const shaftCurves=[];
+ for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
+  const r=Math.hypot(x,z),xx=x+x/r*.265,zz=z+z/r*.265;
+  shaftCurves.push({closed:false,width:.18,points:[[xx,.43,zz],[xx,H-.43,zz]]});
+ }
+ for(const y of [H*.25,H*.5,H*.75,H-1])shaftCurves.push(haloRing(railR,y-.125,.13));
+ shaftCurves.push(haloRing(4.25,4.175,.18),haloRing(3.92,.048,.13));
+ haloBatch('Continuous tower shaft gold light haze',root,shaftCurves);
+ haloBatch('Continuous deck gold light haze',deckGroup,[haloRing(11.76,H+.033,.15),haloRing(11.91,H-.155,.13)]);
+ haloBatch('Continuous cabin ring light haze',cab,[haloRing(2.18,3.405,.13),haloRing(1.79,3.388,.10),haloRing(2.49,.045,.10)]);
+ function localLight(name,parent,color,power,range,x,y,z){
+  const l=new T.PointLight(color,power,range,2);l.name=name;l.position.set(x,y,z);l.castShadow=false;parent.add(l);return l;
+ }
+ // Fixed budget: two unshadowed lights on mobile, three on desktop.
+ localLight('Aurora warm cabin ceiling light',cab,0xffdcaa,18,6.5,0,3.14,0);
+ localLight('Aurora warm landing light',root,0xffc17c,31,9.5,0,3.75,3.5);
+ if(!compact)localLight('Aurora warm deck light',root,0xffdfad,27,10.5,0,H+2.75,0);
  const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
  const lightLevel=towerLightingTarget('night');let lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10,previousAccent=-1;
  const rideAudio=createTowerRideAudio();
@@ -1187,7 +1242,7 @@ export function buildCrystalTower(T){
   setCab(frame.height,frame.open);
  }
  function celebrateArrival(){arrivalAge=0;}
- setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit};
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit,cabinFloorY};
 }
 
 

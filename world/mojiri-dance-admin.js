@@ -14,14 +14,23 @@ export function mojiriDancePose(seconds){
  return {roll:.13*sway,tilt:-.045+.035*beat,yaw:.10*sway,bob:.028*pulse,arms,legs,ear:.045*beat};
 }
 export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false}){
- const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]),nodes=[rig,...bones,...ears];
+ const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]);
+ // Group transforms are saved only for the advanced dance; cancellation must restore attachment roots too.
+ const groups=advancedContact?limbs.flatMap(l=>[l.arm.group,l.leg.group]):[],nodes=[rig,...groups,...bones,...ears];
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
  let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0;
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0};let previousMotion=null;
  const axis=new T.Vector3(),delta=new T.Vector3(),rotation=new T.Quaternion(),baseJoint=new T.Quaternion(),bestJoint=new T.Quaternion(),candidateJoint=new T.Quaternion();
  // FIRESTARTER only: parent-space swing, local axial twist and independent distal joints.
- const yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1),axisQ=new T.Quaternion();
+ const yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1),axisQ=new T.Quaternion(),groupQ=new T.Quaternion(),weightVector=new T.Vector3();
+ // The face is painted on one seamless head/body mesh. Root heading steers the face;
+ // rotate the shoulder and hip attachment rings relative to it, without splitting the mesh.
+ function rotateAttachment(group,degrees,w,limit){
+  const a=angle(degrees,-limit,limit)*rad*w;
+  groupQ.setFromAxisAngle(yAxis,a);group.position.applyQuaternion(groupQ);
+  group.quaternion.premultiply(groupQ).normalize();
+ }
  const angle=(value,min,max,fallback=0)=>clamp(Number.isFinite(value)?value:fallback,min,max);
  function aim(node,pitch,spread,yaw,twist,w,order){
   e.set(pitch*rad,0,spread*rad,order);q.setFromEuler(e);
@@ -46,7 +55,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   joint(l.leg.bones[2],angle(ankle,-55,45),angle(p.ankleYaw?.[i],-25,25),angle(p.ankleRoll?.[i],-30,30),w,'XYZ');
  }
  function resetMotion(){previousMotion=null;Object.assign(motion,{speed:0,yaw:0,vy:0,air:false,landing:false,turn:0});}
- function driveMotion(p,dt){if(!advancedContact)return;axis.set(0,0,1).applyQuaternion(rig.quaternion);const yaw=Math.atan2(axis.x,axis.z),air=(p?.air||0)>.008;
+ function driveMotion(p,dt){if(!advancedContact)return;axis.set(0,0,1).applyQuaternion(rig.quaternion);const yaw=p?.retarget&&Number.isFinite(p.yaw)?p.yaw:Math.atan2(axis.x,axis.z),air=(p?.air||0)>.008;
   if(!previousMotion)previousMotion={x:rig.position.x,y:rig.position.y,z:rig.position.z,yaw,air,activity:0};
   const old=previousMotion,d=Math.max(.008,dt),turn=Math.atan2(Math.sin(yaw-old.yaw),Math.cos(yaw-old.yaw))/d;
   const speed=Math.hypot(rig.position.x-old.x,rig.position.z-old.z)/d;
@@ -157,16 +166,26 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   restore();
   e.set(p.tilt,p.yaw,p.roll,p.retarget?'YXZ':'XYZ');q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
   // Optional retarget channels belong to the FIRESTARTER track only. Legacy dance is unchanged.
-  if(p.retarget&&p.shift){rig.position.x+=clamp(p.shift[0],-.06,.06)*w;rig.position.z+=clamp(p.shift[1],-.06,.06)*w;}
+  if(p.retarget&&p.shift){
+   // Existing translation is player-local; the new weight channel follows the face heading.
+   weightVector.set(angle(p.weightShift?.[0],-.05,.05),0,angle(p.weightShift?.[1],-.03,.03));
+   weightVector.applyQuaternion(groupQ.setFromAxisAngle(yAxis,p.yaw));
+   rig.position.x+=clamp(p.shift[0]+weightVector.x,-.09,.09)*w;
+   rig.position.z+=clamp(p.shift[1]+weightVector.z,-.09,.09)*w;
+  }
   for(let i=0;i<2;i++){
    const l=limbs[i],side=l.side,[spread,shoulder,elbow,wrist]=p.arms[i],[hip,knee,ankle]=p.legs[i];
-   if(p.retarget)retargetLimb(l,p,i,w);
+   if(p.retarget){
+    if(advancedContact){rotateAttachment(l.arm.group,p.torsoYaw,w,12);rotateAttachment(l.leg.group,p.pelvisYaw,w,15);}
+    retargetLimb(l,p,i,w);
+   }
    else{
     joint(l.arm.bones[0],shoulder,0,side*spread,w,'ZXY');
     joint(l.arm.bones[1],-elbow,0,0,w);joint(l.arm.bones[2],wrist,0,0,w);
     joint(l.leg.bones[0],hip,0,side*3.15,w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
    }
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
+   if(p.retarget){ears[i].rotateX(angle(p.earPitch,-4,4)*rad*w);ears[i].rotateY(angle(p.earFollow,-4,4)*rad*w);}
   }
   if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}
   if(advancedContact&&p.contactV3){if(lastFloor>.01)clearLock();else supportContact(p,w,clock);}

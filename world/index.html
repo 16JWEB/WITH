@@ -445,6 +445,7 @@ if(worldAccess()){
  startupStep='위드스퀘어 광장';
  const {buildWithSquare}=await import('./with-square-admin.js?v=2');
  const square=buildWithSquare(T,{compact:compactGraphics,winter});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
+ if(adminWorld&&hasAdminAccess())try{const {buildMotionAcademy}=await import('./motion-academy-admin.js?v=1');if(hasAdminAccess()){const academy=buildMotionAcademy(T,{square:square.spec,winter,compact:compactGraphics});scene.add(academy.root);obstacles.push(...academy.obstacles);}}catch(error){console.warn('Motion Academy exterior unavailable',error);}
 }
 if(!winter&&adminWorld&&hasAdminAccess()){
  try{

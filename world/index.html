@@ -279,7 +279,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.50':'1.72';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.51':'1.72';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1068,7 +1068,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.50':'1.72');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.51':'1.72');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1081,8 +1081,9 @@ let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=fal
 const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction'),touchInteract=document.getElementById('touchInteract');
  const touchInteractionMedia=matchMedia('(any-pointer:coarse)');
  // Arcade controls exist only in interiors containing the cabinet.
- const catchArcade=wordCabinets?.catchArcade??null;
- const arcadeAction=arcade||catchArcade?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null;
+ const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=adminWorld?wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null:null;
+ const allArcades=[arcade,catchArcade,alchemyArcade];
+ const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null;
  window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=7':'./abc-arcade-ui.js?v=10');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
@@ -1090,13 +1091,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  if(catchArcade&&worldAccess()){
   try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=23'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
- function uiFor(c){return c===catchArcade?catchUI:c===arcade?abcUI:null;}
- function activeArcadeUI(){return catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
+ if(alchemyArcade&&hasAdminAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=1'),import('./word-catch-avatar.js?v=3')]);if(hasAdminAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>hasAdminAccess()&&isGameHouse}),canAccess:()=>hasAdminAccess()&&worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
+ function uiFor(c){return c&&c===alchemyArcade?alchemyUI:c&&c===catchArcade?catchUI:c&&c===arcade?abcUI:null;}
+ function activeArcadeUI(){return alchemyUI?.isOpen?alchemyUI:catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
  arcadeUI={get isOpen(){return !!activeArcadeUI();},get isPlaying(){return !!activeArcadeUI()?.isPlaying;},open(c){try{return uiFor(c)?.open()??false;}catch(error){console.error('WITH arcade open failed',error);try{uiFor(c)?.close();}catch{}clear();if(arcadeAction){arcadeAction.textContent='게임 열기 실패 · 다시 시도';arcadeAction.hidden=false;}return false;}},close(){return activeArcadeUI()?.close();},hardwareBack(){return activeArcadeUI()?.hardwareBack()??false;}};
  if(arcadeAction){arcadeAction.id='arcadeAction';arcadeAction.type='button';arcadeAction.hidden=true;arcadeAction.textContent='게임하기';arcadeAction.setAttribute('aria-label','게임하기');stage.append(arcadeAction);
  arcadeAction.addEventListener('click',()=>{if(pendingArcade)cancelRoute();else requestArcade();if(!arcadeUI?.isOpen)canvas.focus({preventScroll:true});});}
  function canUseArcade(c){return !!c&&!!uiFor(c)&&worldAccess()&&canUseDoor()&&!seat&&!document.querySelector('dialog[open]');}
- function nearArcade(){return [arcade,catchArcade].filter(c=>canUseArcade(c)&&(c.front.x<c.bounds.min[0]?player.position.x<c.bounds.min[0]:player.position.x>c.bounds.max[0])&&dist2(player.position,c.front)<=2.45**2).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front))[0]??null;}
+ function nearArcade(){return allArcades.filter(c=>canUseArcade(c)&&(c.front.x<c.bounds.min[0]?player.position.x<c.bounds.min[0]:player.position.x>c.bounds.max[0])&&dist2(player.position,c.front)<=2.45**2).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front))[0]??null;}
  function finishArcade(c){if(!canUseArcade(c)||dist2(player.position,c.front)>.09**2)return false;cancelRoute();heading=c.front.heading;player.rotation.y=heading;yaw=heading+Math.PI;pitch=.22;distance=6.5;return true;}
  function requestArcade(c=nearArcade()){
   if(!canUseArcade(c))return false;
@@ -1108,7 +1110,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   pendingArcade=c;target=new T.Vector3(c.front.x,0,c.front.z);route=found.points;marker.position.set(target.x,.043,target.z);return true;
  }
  function tryArcadeTap(e){
-  const available=[arcade,catchArcade].filter(canUseArcade);if(!available.length)return false;
+  const available=allArcades.filter(canUseArcade);if(!available.length)return false;
   const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;
   ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
   const hits=available.map(c=>({c,hit:ray.intersectObject(c.target,c===catchArcade)[0]})).filter(a=>a.hit).sort((a,b)=>a.hit.distance-b.hit.distance),a=hits[0];if(!a)return false;
@@ -1121,7 +1123,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   arcadeLabelPoint.set(c.label.x,c.label.y,c.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
-  const label=pendingArcade?'이동 취소':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
+  const label=pendingArcade?'이동 취소':c===alchemyArcade?'워드 연금술사 게임하기':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
 function canUseDoor(){return !rideState&&towerMode==='ground'&&!benchSupport&&!benchExit&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
@@ -1129,7 +1131,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.50':'1.72');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.51':'1.72');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1241,7 +1243,7 @@ function refreshBenchAction(){
   if(!canUseDoor())return null;
   let best=null,bestDistance=Infinity;
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
-  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
+  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
   const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
   return best;
@@ -1269,7 +1271,7 @@ function tryBenchTap(e){
  requestBench(b);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if((arcade||catchArcade)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
+window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
 function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState)return;standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k);if(k==='Shift'&&!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});

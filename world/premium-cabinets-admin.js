@@ -124,12 +124,95 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const violetFloor=halo(3.1,3.1,0,.046,.92,lightV,.19);violetFloor.rotation.x=-Math.PI/2;
   neonUpdates.push(time=>{const pulse=.88+.12*Math.sin(time*1.8);for(const [m,a] of glows)m.opacity=a*pulse;cyan.emissiveIntensity=1.25+.20*Math.sin(time*1.8);amber.emissiveIntensity=1.05+.15*Math.sin(time*1.8+.7);crystalMat.emissiveIntensity=1.2+.2*Math.sin(time*1.8);gem.rotation.y=time*.45;});
  }
+ // Independent magical library: real carved furniture, book spines, open tome and illustrated attract display.
+ function buildMatchingLibrary(p){
+  const walnut=mat(0x69412b,.49,.12),darkWood=mat(0x422638,.47,.13),edge=mat(0xa36b3d,.40,.16),brass=mat(0xd7a657,.30,.50),purple=mat(0x594079,.49,.10),ivory=mat(0xffe8b7,.72,.02);
+  const cyan=new T.Color(0x65e8ff),violet=new T.Color(0xd68fff),amber=new T.Color(0xffcd80),glows=[];
+  const jewelMat=new T.MeshStandardMaterial({color:0xd8b6ff,emissive:0x9d47f2,emissiveIntensity:.85,roughness:.22,flatShading:true});
+  const grain=document.createElement('canvas');grain.width=grain.height=compact?128:256;const gc=grain.getContext('2d'),n=grain.width;
+  gc.fillStyle='#e1c3a5';gc.fillRect(0,0,n,n);
+  for(let i=0;i<42;i++){gc.strokeStyle=i%3?'rgba(105,62,34,.13)':'rgba(255,244,219,.28)';gc.lineWidth=1+(i%4)*.35;gc.beginPath();for(let j=0;j<=32;j++){const x=j*n/32,y=i*n/42+Math.sin(j*.26+i*.71)*2.2+Math.sin(j*.65+i)*.8;if(j===0)gc.moveTo(x,y);else gc.lineTo(x,y);}gc.stroke();}
+  const grainTex=new T.CanvasTexture(grain);grainTex.colorSpace=T.SRGBColorSpace;grainTex.anisotropy=compact?1:2;walnut.map=grainTex;edge.map=grainTex;
+  function glow(w,h,x,y,z,color,opacity,kind='frame'){const a=neonPanel(p,w,h,x,y,z,{color,opacity},kind);glows.push([a.material,opacity]);return a;}
+  function orb(m,x,y,z,sx,sy,sz){const a=add(p,sphere,m,x,y,z);a.scale.set(sx,sy,sz);return a;}
+  const box=new T.BoxGeometry(1,1,1);
+  function mold(x,y,z,w,h,d){plate(p,brass,x,y,z,w,h,d,.045);}
+  // Heavy library plinth and inset lower double doors.
+  plate(p,brass,0,.12,.02,3.00,.24,1.44,.13);plate(p,walnut,0,.39,.02,2.85,.36,1.38,.11);
+  plate(p,darkWood,0,1.72,-.27,2.86,2.68,.94,.20);
+  plate(p,walnut,0,.81,.32,2.77,.80,.62,.10);
+  for(const side of [-1,1]){
+   plate(p,brass,side*.67,.83,.655,1.22,.63,.075,.12);plate(p,purple,side*.67,.83,.710,1.12,.53,.055,.10);
+   const badge=artwork(p,.94,.42,side*.67,.83,.748,(g,w,h)=>{g.strokeStyle='#d3a55f';g.lineWidth=2;g.strokeRect(8,8,w-16,h-16);star(g,w/2,h/2,h*.26,'#f6d690');},256);
+   orb(brass,side*.12,.82,.77,.037,.051,.026);
+  }
+  // Two bookcase towers flank the broad bilingual display; all books are instanced by material.
+  const spines=[mat(0x825278),mat(0x36686d),mat(0xa36b48),mat(0x5d518b),mat(0x7d8751),mat(0x9c4f50)],bookRows=spines.map(()=>[]),bands=[],pageEnds=[];
+  for(const side of [-1,1]){
+   const x=side*1.205;
+   plate(p,walnut,x,2.02,.08,.59,2.37,.78,.07);
+   plate(p,darkWood,x,2.02,.49,.46,2.16,.07,.05);
+   for(const xx of [x-.25,x+.25]){plate(p,edge,xx,2.02,.49,.085,2.33,.21,.025);mold(xx,2.02,.612,.031,2.13,.04);}
+   for(let j=0;j<5;j++){
+    const y=.95+j*.45;
+    plate(p,edge,x,y,.48,.53,.075,.40,.025);
+    for(let k=0;k<4;k++){const bx=x-.163+k*.105,bh=.25+.035*((j+k)%3),z=.56,by=y+.04+bh/2;
+     bookRows[(j*3+k+(side>0?2:0))%spines.length].push([bx,by,z,.085,bh,.20]);
+     pageEnds.push([bx,by+bh/2-.018,z,.063,.025,.17]);
+     for(const dy of [-1,1])bands.push([bx,by+dy*bh*.33,z+.103,.075,.015,.008]);
+    }
+   }
+   const cap=plate(p,brass,x,3.16,.13,.62,.15,.79,.07);plate(p,walnut,x,3.28,.10,.51,.12,.66,.05);
+   const sideGlow=glow(.56,2.36,x,2.05,.68,side<0?cyan:violet,.85); 
+   // Etched ornamental panels visible when approaching from the sides.
+   const ornament=artwork(p,.72,1.38,side*1.509,1.73,-.06,(g,w,h)=>{gradient(g,w,h,'#553044','#39253d');g.strokeStyle='#d8ad69';g.lineWidth=w*.025;g.strokeRect(w*.10,h*.07,w*.80,h*.86);for(let i=0;i<7;i++){const yy=h*(.18+i*.105);star(g,w*.5,yy,w*(i===3?.21:.055),'#eec77d');}g.strokeStyle='#b98be8';g.beginPath();g.moveTo(w*.25,h*.45);g.quadraticCurveTo(w*.5,h*.16,w*.75,h*.45);g.quadraticCurveTo(w*.5,h*.84,w*.25,h*.45);g.stroke();},256);
+   ornament.rotation.y=side*Math.PI/2;
+   const sideHalo=glow(.93,1.64,side*1.525,1.73,-.06,side<0?cyan:violet,.65);sideHalo.rotation.y=side*Math.PI/2;
+  }
+  bookRows.forEach((items,i)=>batch(p,box,spines[i],items));batch(p,box,brass,bands);batch(p,box,ivory,pageEnds);
+  // Parchment word cards on a deep-plum library board, not an interactive game yet.
+  plate(p,brass,0,2.12,.32,1.90,1.91,.15,.18);plate(p,darkWood,0,2.12,.415,1.77,1.78,.08,.14);
+  artwork(p,1.70,1.70,0,2.12,.462,(g,w,h)=>{
+   gradient(g,w,h,'#40283d','#241d41');
+   for(let i=0;i<25;i++)star(g,(i*113+13)%w,(i*71+19)%h,2+(i%3)*1.5,'#e8c57a70');
+   const en=['Apple','Cloud','Flower','Dream'],ko=['꿈','사과','꽃','구름'];
+   for(let i=0;i<4;i++){const y=h*(.13+i*.18),hh=h*.13;for(const [x,words,gl] of [[w*.035,en,'#6de7ff'],[w*.60,ko,'#dfa7ff']]){g.save();g.shadowColor=gl;g.shadowBlur=i===0&&x<w/2?14:5;pill(g,x,y,w*.365,hh,h*.035,'#fff0d5');g.shadowBlur=0;g.strokeStyle=gl;g.lineWidth=h*.008;g.beginPath();g.roundRect(x,y,w*.365,hh,h*.035);g.stroke();text(g,words[i],x+w*.1825,y+hh*.52,h*.057,'#342447',null,w*.31);g.restore();}}
+   g.save();g.strokeStyle='#ffdf8c';g.shadowColor='#d7aaff';g.shadowBlur=15;g.lineWidth=h*.016;g.beginPath();g.moveTo(w*.405,h*.195);g.bezierCurveTo(w*.49,h*.195,w*.51,h*.375,w*.595,h*.375);g.stroke();g.restore();
+   star(g,w*.50,h*.285,h*.027,'#fff0a8');text(g,'MAGIC LIBRARY',w*.5,h*.925,h*.065,'#ffe4a7','#241b35',w*.88);
+  },1024);
+  glow(2.02,2.04,0,2.12,.48,cyan,.86);
+  // Ornate carved title, gilded corners, small crystal and luminous sign lettering.
+  plate(p,brass,0,3.48,.18,2.91,.71,.27,.23);plate(p,purple,0,3.48,.335,2.72,.59,.09,.19);
+  artwork(p,2.64,.55,0,3.48,.39,(g,w,h)=>{gradient(g,w,h,'#51305f','#30204c');for(const x of [w*.065,w*.935]){star(g,x,h*.46,h*.15,'#f9d88e');}text(g,'WORD MATCHING',w*.5,h*.35,h*.34,'#fff1ba','#4b2b52',w*.85);text(g,'MAGIC LIBRARY',w*.5,h*.77,h*.21,'#e4c2ff',null,w*.76);},1024);
+  glow(2.98,.79,0,3.48,.41,amber,.83);glow(2.78,.66,0,3.48,.42,violet,.96);
+  const jewel=add(p,new T.OctahedronGeometry(1,0),jewelMat,0,3.97,.26);jewel.scale.set(.16,.19,.12);
+  glow(.65,.52,0,3.97,.41,violet,.55,'floor');
+  // Lectern and sculpted open magical tome; curved top surfaces, golden page edges.
+  plate(p,walnut,0,1.18,.57,2.29,.19,1.12,.11);mold(0,1.18,1.13,2.18,.075,.04);
+  const book=group(p,0,1.35,.63,.20);
+  const cover=plate(book,purple,0,0,0,1.74,.88,.09,.08);cover.rotation.x=-Math.PI/2;
+  function pageSurface(side,offset){const pos=[],uv=[],ix=[],cols=compact?8:14,rows=compact?4:8;
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){const u=i/cols,v=j/rows,x=side*(.025+u*.79),y=.068+Math.sin(Math.PI*u)*.085+u*.027+offset,z=(v-.5)*.77;pos.push(x,y,z);uv.push(side<0?1-u:u,1-v);}
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+1,c=a+cols+1;if(side>0)ix.push(a,c,b,b,c,c+1);else ix.push(a,b,c,b,c+1,c);}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;}
+  const pageArt=document.createElement('canvas');pageArt.width=compact?256:512;pageArt.height=pageArt.width;const pg=pageArt.getContext('2d'),pw=pageArt.width;
+  gradient(pg,pw,pw,'#fff4d6','#ebc991');pg.strokeStyle='#bb8751';pg.lineWidth=3;pg.strokeRect(pw*.09,pw*.08,pw*.82,pw*.84);star(pg,pw*.5,pw*.22,pw*.08,'#ba7e44');for(let i=0;i<6;i++){pg.fillStyle='#b99563';pg.fillRect(pw*.18,pw*(.39+i*.073),pw*(.64-(i%3)*.07),2);}
+  const pt=new T.CanvasTexture(pageArt);pt.colorSpace=T.SRGBColorSpace;const pageMat=mat(0xffffff,.72,.01);pageMat.map=pt;pageMat.side=T.DoubleSide;
+  for(const side of [-1,1]){const stack=plate(book,ivory,side*.417,.038,0,.80,.78,.065,.045);stack.rotation.x=-Math.PI/2;add(book,pageSurface(side,0),pageMat);const edgePage=plate(book,brass,side*.82,.067,0,.018,.75,.035,.006);edgePage.rotation.x=-Math.PI/2;}
+  const spine=plate(book,brass,0,.055,0,.055,.80,.04,.012);spine.rotation.x=-Math.PI/2;
+  const ribbon=plate(book,purple,.08,.049,.39,.085,.17,.012,.006);ribbon.rotation.x=-Math.PI/2;
+  const bookGlow=neonPanel(book,1.82,.92,0,.185,0,{color:amber,opacity:.34},'floor');bookGlow.rotation.x=-Math.PI/2;glows.push([bookGlow.material,.34]);
+  // Small side lanterns and crystal tips; no dynamic point lights or bloom passes.
+  for(const side of [-1,1]){const x=side*1.25;plate(p,brass,x,1.20,.86,.20,.07,.20,.025);orb(warm,x,1.36,.86,.09,.15,.09);plate(p,brass,x,1.52,.86,.18,.07,.18,.025);glow(.42,.48,x,1.36,.98,amber,.46,'floor');}
+  const floor=glow(3.70,3.70,0,.049,.75,violet,.27,'floor');floor.rotation.x=-Math.PI/2;
+  neonUpdates.push(time=>{const pulse=.89+.11*Math.sin(time*1.8);for(const [m,a] of glows)m.opacity=a*pulse;jewel.rotation.y=time*.40;jewelMat.emissiveIntensity=.9+.16*Math.sin(time*1.8);});
+ }
  let lastNeon=-Infinity;
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
- for(const original of designs.filter(d=>!loungeLayout||gardenLayout||d.id==='abc'||d.id==='word-catch'||d.id==='word-alchemist')){
-  const design=gardenLayout&&original.id==='word-matching'?{...original,x:-11.6,z:8.0,heading:Math.PI/2}:loungeLayout?{...original,x:11.6,z:original.id==='abc'?-7.0:original.id==='word-catch'?7.0:0,heading:-Math.PI/2}:original;
+ for(const original of designs.filter(d=>!loungeLayout||gardenLayout||d.id==='abc'||d.id==='word-catch'||d.id==='word-alchemist'||d.id==='word-matching')){
+  const design=loungeLayout&&original.id==='word-matching'?{...original,x:-11.6,z:gardenLayout?8.0:9.6,heading:Math.PI/2}:loungeLayout?{...original,x:11.6,z:original.id==='abc'?-7.0:original.id==='word-catch'?7.0:0,heading:-Math.PI/2}:original;
   // In the smaller meadow/fallback cottage, leave clearance to the timber walls.
   const c=roomLimit<13?{...design,x:Math.sign(design.x)*10,z:design.id==='abc'?-8.6:design.id==='word-catch'?-2.05:design.z}:design;
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);
@@ -137,7 +220,7 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const liquidA=alchemy?new T.MeshStandardMaterial({color:0x66e6f8,emissive:0x39cbed,emissiveIntensity:.8,roughness:.24}):null,liquidB=alchemy?new T.MeshStandardMaterial({color:0xeb79fd,emissive:0xc546ed,emissiveIntensity:.85,roughness:.24}):null;
   const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-alchemist'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
   function frame(parent,w,h,x,y,z,color=neonColor,opacity=.92){const n=neonPanel(parent,w,h,x,y,z,{color,opacity});animated.push({mat:n.material,opacity});return n;}
-  if(alchemy){buildAlchemy(p);}else{
+  if(alchemy){buildAlchemy(p);}else if(c.id==='word-matching'){buildMatchingLibrary(p);}else{
   add(p,shellGeo,body);
   // Project a faint soft color wash on the timber immediately around the cabinet, not a rug.
   const floor=neonPanel(p,3.7,3.7,0,.009,.78,{color:neonColor,opacity:.22},'floor');floor.rotation.x=-Math.PI/2;
@@ -234,7 +317,7 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const bound=boundsFor(c),target=add(p,new T.BoxGeometry(3.15,4.18,2.01),new T.MeshBasicMaterial({visible:false}),0,2.09,.225);
   const side=c.heading<0?-1:1,front={x:c.x+side*4.30,z:c.z,heading:-c.heading},label={x:c.x+side*.65*GROWTH,y:bound.max[1]+.18,z:c.z};
   const obs=[-1.08,0,1.08].map(d=>({x:c.x+side*.22*GROWTH,z:c.z+d*GROWTH,r:1.42*GROWTH,h:bound.max[1],cameraSpheres:[.7,1.8,3,4.1].map(y=>({x:c.x,y:y*GROWTH,z:c.z+d*GROWTH,r:1.0*GROWTH}))}));
-  const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:alchemy?0:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
+  const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:alchemy||c.id==='word-matching'?0:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
  }
  root.updateMatrixWorld(true);
  update(0);

@@ -4279,7 +4279,7 @@ await mountMojiriDance();
  }catch(e){console.warn('Master motion diagnostic unavailable',e);}
  if(adminWorld&&hasAdminAccess())try{
   const b=document.createElement('button');b.type='button';b.id='masterMotionStage2';b.textContent='MASTER MOTION · 인간형/손가락 테스트';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
-  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createMasterMotionLab}=await import('./master-motion-lab-admin.js?v=1');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createMasterMotionLab(T).preview(()=>adminWorld&&hasAdminAccess()&&worldAccess());}catch(e){console.warn('Master motion lab',e);setSkillHint('인간형 테스트 실패: '+e.message);}finally{b.disabled=false;}};
+  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createMasterMotionLab}=await import('./master-motion-lab-admin.js?v=2');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createMasterMotionLab(T).preview(()=>adminWorld&&hasAdminAccess()&&worldAccess());}catch(e){console.warn('Master motion lab',e);setSkillHint('인간형 테스트 실패: '+e.message);}finally{b.disabled=false;}};
  }catch(e){console.warn('Master motion lab unavailable',e);}
 
 

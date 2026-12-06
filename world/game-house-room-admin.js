@@ -28,7 +28,7 @@ export function buildGameHall(T,compact=false){
  function tex(data,srgb,rx,ry){const t=new T.DataTexture(data,px.size,px.size,T.RGBAFormat);if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=compact?2:4;t.needsUpdate=true;return t;}
  const wood={map:tex(px.color,true,6,1),bumpMap:tex(px.height,false,6,1),bumpScale:.022};
  const shortWood={map:tex(px.color,true,2,1),bumpMap:tex(px.height,false,2,1),bumpScale:.020};
- const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,wood),plankAlt:mat(0xa97445,wood),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),purple:mat(0x4c2469,{roughness:.58}),purple2:mat(0x713a94,{roughness:.48}),dark:mat(0x392139),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b),violet:lit(0xeab0ff),rug:mat(0x4b2869,{roughness:.96}),rugEdge:mat(0xad8050,{roughness:.88})};
+ const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,wood),plankAlt:mat(0xa97445,wood),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),purple:mat(0x4c2469,{roughness:.58}),purple2:mat(0x713a94,{roughness:.48}),dark:mat(0x392139),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b),violet:lit(0xeab0ff)};
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?10:16,compact?6:10),dummy=new T.Object3D(),batches=new Map();
  function part(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const id=key+(geo===box?'B':'S');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
@@ -75,18 +75,7 @@ export function buildGameHall(T,compact=false){
   for(const y of [5.50,8.20])B('gold',side*14.66,y,z,.075,.075,4.82);
   B('violet',side*14.60,5.65,z,.055,.032,4.35);
  }
- // Flush floor inlays frame each cabinet bay; no elevated platform, no new collisions.
- for(const c of GAME_HALL_SLOTS){
-  const x=c.x,z=c.z,accent=c.reserved?'rugEdge':'violet';
-  B('rug',x,.003,z,3.65,.006,3.65);
-  for(const dz of [-1.82,1.82])B('rugEdge',x,.009,z+dz,3.65,.004,.045);
-  for(const dx of [-1.82,1.82])B('rugEdge',x+dx,.009,z,.045,.004,3.65);
-  if(c.reserved){const inner=x<0?x+1.60:x-1.60;B(accent,inner,.013,z,.038,.004,1.25);}
- }
- // Wide central royal-purple runner and border, leaving the south exit unobstructed.
- B('rug',0,.004,0,5.8,.008,18.0);
- for(const x of [-2.83,2.83])B('rugEdge',x,.011,0,.065,.005,17.9);
- for(const z of [-8.92,8.92])B('rugEdge',0,.011,z,5.7,.005,.065);
+ // Expose the continuous timber floor throughout the game hall.
  // Hanging warm brass fixtures, emissive geometry with only one non-shadow-casting light.
  for(const x of [-7.4,0,7.4])for(const z of [-6.5,6.5]){
   B('beam',x,12.36,z,.09,3.30,.09);B('gold',x,10.67,z,.76,.16,.76);

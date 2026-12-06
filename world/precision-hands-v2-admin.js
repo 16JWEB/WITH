@@ -37,6 +37,18 @@ export function createPrecisionHandsV2(T){
   r.mesh.morphTargetInfluences[r.mesh.morphTargetDictionary['palmCup'+s]]=pose.cup;
   r.group.updateMatrixWorld(true);r.skeleton.update();return result;
  }
+ // Adversarial converging finger poses, separate from ordinary presets.
+ function verifyStress(r){
+  let cases=0,overlapCases=0,before=0,after=0,worstIncrease=0;
+  for(const s of S)for(const flex of [0,25,55,80])for(const spread of [15,25,30]){
+   const angles=inputPose(s,{}).angles;
+   for(const [f,k,sign] of [['index',0,-1],['middle',0,1],['ring',0,-1],['pinky',0,1]])angles[key(f,k,s)]=[flex,sign*spread,0];
+   const pose={angles,contact:null,wrist:null},a=legacy.solve(r.bones,s,pose,{collision:true,iterations:5});
+   cases++;before+=a.before.penetration;after+=a.after.penetration;worstIncrease=Math.max(worstIncrease,a.after.penetration-a.before.penetration);if(a.before.penetration>1e-10)overlapCases++;
+  }
+  if(overlapCases===0||!(after<before)||worstIncrease>1e-10)throw Error('Adversarial overlap correction not demonstrated');
+  return {cases,overlapCases,before,after,worstIncrease};
+ }
  function verify(){
   const r=character(),checks=[],check=(ok,n)=>{if(!ok)throw Error(n);checks.push(n);},p=r.mesh.geometry.attributes.position,v=V(),before=V(),rest=Object.fromEntries(r.skeleton.bones.map(b=>[b.name,b.position.length()]));let frames=0,samples=0,collisionBefore=0,collisionAfter=0,worstIncrease=0,maxLength=0,maxQuat=0,tipBefore=0,tipAfter=0,tipCount=0;
   try{check(r.skeleton.bones.length===67&&r.mesh.isSkinnedMesh,'67 weighted bones retained');
@@ -51,13 +63,13 @@ export function createPrecisionHandsV2(T){
    }
    check(collisionAfter<=collisionBefore+1e-9,'aggregate segment overlap not increased');check(tipCount>0&&tipAfter<tipBefore,'pinch proxy tip error reduced');check(maxLength<1e-8&&maxQuat<1e-8,'fixed bone lengths and unit rotations');
    base.apply(r);const pose=preset('wave',.7,'L');apply(r,'L',pose);const snapshot=r.skeleton.bones.map(b=>b.quaternion.toArray());base.apply(r);apply(r,'L',pose);check(JSON.stringify(snapshot)===JSON.stringify(r.skeleton.bones.map(b=>b.quaternion.toArray())),'deterministic seek');
-   base.apply(r);check(r.mesh.morphTargetInfluences.every(x=>x===0),'morph neutral reset');return {checks,bones:67,fingerJoints:30,frames,samples,collisionBefore,collisionAfter,worstIncrease,tipBefore,tipAfter,tipCount,maxLength,maxQuat,palmDelta,minFingerVertexMotion:Math.min(...moved)};
+   base.apply(r);check(r.mesh.morphTargetInfluences.every(x=>x===0),'morph neutral reset');const stress=verifyStress(r);check(stress.overlapCases>0,'adversarial converging finger overlap reduced');return {checks,stress,bones:67,fingerJoints:30,frames,samples,collisionBefore,collisionAfter,worstIncrease,tipBefore,tipAfter,tipCount,maxLength,maxQuat,palmDelta,minFingerVertexMotion:Math.min(...moved)};
   }finally{r.dispose();}
  }
  function preview(canAccess){
   if(!canAccess())throw Error('Admin required');const d=document.createElement('dialog'),wrap=document.createElement('div'),mode=document.createElement('select'),side=document.createElement('select'),close=document.createElement('button'),pause=document.createElement('button'),manual=document.createElement('div'),status=document.createElement('p'),compare=document.createElement('select');d.id='precisionHandDialog';d.style.cssText='width:min(760px,94vw);max-height:92dvh;background:#142637;color:white;border:1px solid #7891aa;border-radius:12px;padding:12px';wrap.style.cssText='height:min(48dvh,420px);width:100%';for(const [k,v] of Object.entries(HAND_MODES))mode.add(new Option(v,k));for(const s of S)side.add(new Option(s==='L'?'왼손':'오른손',s));for(const [k,v] of [['v2','V2 정밀 보정'],['v1','기존 손 엔진']])compare.add(new Option(v,k));close.textContent='닫기';pause.textContent='일시정지';
   const values={},fields=[...F.map(f=>[f,f]),['joint1','선택 손가락 1관절'],['joint2','선택 손가락 2관절'],['joint3','선택 손가락 3관절'],['cup','손바닥'],['opposition','엄지 맞섬'],['spread','벌리기'],['flex','손목 굽힘'],['deviation','손목 좌우'],['twist','손목 회전']],finger=document.createElement('select');for(const f of F)finger.add(new Option(f,f));manual.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:5px';manual.append(finger);
-  for(const [k,label] of fields){const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type='range';i.min=0;i.max=100;i.value=0;i.style.width='100%';i.oninput=()=>values[k]=Number(i.value)/100;l.append(i);manual.append(l);}
+  for(const [k,label] of fields){const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;i.type='range';i.min=['spread','flex','deviation','twist','joint1','joint2','joint3'].includes(k)?-100:0;i.max=100;i.value=0;i.style.width='100%';i.oninput=()=>values[k]=Number(i.value)/100;l.append(i);manual.append(l);}
   d.append('MASTER MOTION V2 · 정밀 손 실험실',wrap,mode,side,compare,pause,close,manual,status);document.body.append(d);
   let r,renderer,obs,raf=0,done=false,paused=false,last=0,t=0;
   function dispose(){if(done)return;done=true;cancelAnimationFrame(raf);obs?.disconnect();r?.dispose();renderer?.dispose();renderer?.forceContextLoss();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',dispose);d.remove();}

@@ -24,7 +24,11 @@ export function buildLakeStage1(T,{compact=false}={}){
  function mesh(g,m,x=0,y=0,z=0,shadow=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;root.add(o);return o;}
  function batch(g,m,parts,shadow=true){if(!parts.length)return;const b=new T.InstancedMesh(g,m,parts.length);b.castShadow=shadow;b.receiveShadow=true;parts.forEach(([x,y,z,sx,sy,sz,ry=0,col],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(col!==undefined)b.setColorAt(i,new T.Color(col));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);return b;}
  function surface(scale,y,m){const n=128,v=[L.x,y,L.z],idx=[];for(let i=0;i<n;i++){const p=lakePoint(i*Math.PI*2/n,L);v.push(L.x+(p.x-L.x)*scale,y,L.z+(p.z-L.z)*scale);}for(let i=0;i<n;i++)idx.push(0,1+(i+1)%n,1+i);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return mesh(g,m,0,0,0,false);}
- surface(1.045,.012,sand);surface(1,.041,water);surface(.77,.043,deep);
+ // Only the shoreline is sand; the recessed bed remains available for the transparent water pass in stage 3.
+ const rimPos=[],rimIdx=[],rimN=128;for(let i=0;i<rimN;i++){const p=lakePoint(i*Math.PI*2/rimN,L);for(const r of [.975,1.045])rimPos.push(L.x+(p.x-L.x)*r,.012,L.z+(p.z-L.z)*r);}
+ for(let i=0;i<rimN;i++){const a=i*2,b=((i+1)%rimN)*2;rimIdx.push(a,b,a+1,a+1,b,b+1);}
+ const rimGeo=new T.BufferGeometry();rimGeo.setAttribute('position',new T.Float32BufferAttribute(rimPos,3));rimGeo.setIndex(rimIdx);rimGeo.computeVertexNormals();mesh(rimGeo,sand,0,0,0,false);
+ surface(1,.041,water);surface(.77,.043,deep);
  const n=compact?56:88,levels=[[0,1.04],[2,1.02],[5,.98],[8,.96],[11,.91],[14,.88],[17,.84],[20,.79],[23,.75],[24.5,.71],[25,.69]],pos=[],cols=[],idx=[],palette=[0x948a7a,0xaaa18f,0x80796f,0xb3a994,0x8e877b],shade=new T.Color();
  for(let j=0;j<levels.length;j++){const [y,r]=levels[j];for(let i=0;i<n;i++){const a=i*2*Math.PI/n,noise=.025*Math.sin(a*11+j*.67)+.018*Math.cos(a*17-j*.31)+.024*Math.sin(a*5+.7),rr=r*(1+noise),yy=y+(j>0&&j<levels.length-1?.46*Math.sin(a*7+j*.9)+.18*Math.cos(a*13-j):0);pos.push(c.x+Math.cos(a)*c.rx*rr,yy,c.z+Math.sin(a)*c.rz*rr);shade.setHex(palette[(j+Math.floor(i/5))%palette.length]);shade.multiplyScalar(.90+.09*Math.sin(a*9+j*.4));cols.push(shade.r,shade.g,shade.b);}}
  for(let j=0;j<levels.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n,d=a+n,e=b+n;idx.push(a,d,b,b,d,e);}
@@ -32,7 +36,7 @@ export function buildLakeStage1(T,{compact=false}={}){
  const cliffGeo=new T.BufferGeometry();cliffGeo.setAttribute('position',new T.Float32BufferAttribute(pos,3));cliffGeo.setAttribute('color',new T.Float32BufferAttribute(cols,3));cliffGeo.setIndex(idx);cliffGeo.computeVertexNormals();mesh(cliffGeo,rock).name='Western 25m layered natural cliff';
  const source=mesh(new T.CircleGeometry(1,48),water,c.x,25.025,c.z,false);source.rotation.x=-Math.PI/2;source.scale.set(4,7,1);
  // Source ribbon tapers to the actual crest. Full moving waterfall comes in stage 2.
- const channel=mesh(new T.PlaneGeometry(6.3,7.2),water,c.x+3,25.045,c.z,false);channel.rotation.x=-Math.PI/2;channel.name='Waterfall headwater · stage 2 attachment';
+ const channel=mesh(new T.PlaneGeometry(7,7.2),water,c.x+3.4,25.045,c.z,false);channel.rotation.x=-Math.PI/2;channel.name='Waterfall headwater · stage 2 attachment';
  let seed=813;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const rubble=[],mosses=[];
  for(let i=0;i<(compact?34:56);i++){const a=i*2.399,r=.84+rand()*.12,x=c.x+Math.cos(a)*c.rx*r,z=c.z+Math.sin(a)*c.rz*r;if(Math.abs(z-L.bridgeZ)<5)continue;const s=.75+rand()*1.1;rubble.push([x,.5+s*.48,z,s,1.2*s,s,rand()*6.283,[0x9c9685,0x817e72,0xb1a791][i%3]]);}
  for(let i=0;i<16;i++){const a=i*2.399,r=.32+rand()*.23,x=c.x+Math.cos(a)*c.rx*r,z=c.z+Math.sin(a)*c.rz*r;if(Math.abs(z-c.z)<8&&x>c.x-4.2)continue;mosses.push([x,25.03,z,.65+rand()*.6,.09,1+rand()*.6,rand()*6.28]);}

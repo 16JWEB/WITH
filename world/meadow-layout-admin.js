@@ -2,7 +2,8 @@
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
 import {buildSummitView} from './windmill-view-admin.js?v=3';
-import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,buildLakeStage1} from './lake-landscape-admin.js?v=4';
+import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,buildLakeStage1} from './lake-landscape-admin.js?v=5';
+import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-admin.js?v=1';
 import {buildWaterfall} from './waterfall-admin.js?v=2';
 import {buildLakeWater} from './lake-water-admin.js?v=2';
 export function hillHeight(x,z){
@@ -12,9 +13,11 @@ export function hillHeight(x,z){
  const t=(r-16)/34;
  return 12*(1-t*t*(3-2*t));
 }
+export function meadowSurfaceHeight(x,z){return Math.max(hillHeight(x,z),bridgeHeight(x,z,bridgeSpec(lakeSpec())));}
 export function hillCameraLimit(origin,dx,dy,dz,wanted){
- if(Math.hypot(origin.x+57,origin.z+57)>50+wanted)return wanted;
- const clearance=t=>origin.y+dy*t-hillHeight(origin.x+dx*t,origin.z+dz*t)-.28;
+ const B=bridgeSpec(lakeSpec());
+ if(Math.hypot(origin.x+57,origin.z+57)>50+wanted&&(origin.x<B.west-wanted||origin.x>B.east+wanted||Math.abs(origin.z-B.z)>B.half+wanted))return wanted;
+ const clearance=t=>origin.y+dy*t-meadowSurfaceHeight(origin.x+dx*t,origin.z+dz*t)-.28;
  let prev=0;
  for(let t=Math.min(.25,wanted);t<=wanted+1e-8;t=Math.min(wanted,t+.25)){
   if(clearance(t)<0){let a=prev,b=t;for(let i=0;i<8;i++){const m=(a+b)/2;if(clearance(m)>=0)a=m;else b=m;}return Math.max(.01,a);}
@@ -34,12 +37,12 @@ export function meadowPreviewLayout(){
  road(-loop,detourZ/2,4.2,detourZ,'z');road(loop,0,4.2,2*loop+4.2,'z');
  road(loop/2,-loop,loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-52.5,detourZ,105,4.2,'x');
  road(14,-5.3,2.8,10.6,'z');road(34,49,3,9,'z');
- const banks=lakeBanks(lake.bridgeZ,lake),west=banks.west-1.1,east=banks.east+1.1;
+ const B=bridgeSpec(lake),west=B.west,east=B.east;
  road(east/2,lake.bridgeZ,-east,3.4,'x');road((-104+west)/2,lake.bridgeZ,west+104,3.4,'x');
  // Preserve all existing districts and add a connected outer circuit for future content.
  const outerLoop=90;
  road(outerLoop,0,4.2,outerLoop*2+4.2,'z');road(outerLoop/2,outerLoop,outerLoop,4.2,'x');road(-105,12,4.2,24+4.2,'z');road(-104,89.5,4.2,23+4.2,'z');road(-52,101,104+4.2,4.2,'x');road(outerLoop/2,-outerLoop,outerLoop,4.2,'x');road(-105,-52.5,4.2,105,'z');road(-52.5,-105,105+4.2,4.2,'x');
- return {limit,loop,outerLoop,oldLimit,roads,plots,lake,lakeClear:(x,z)=>lakeClear(x,z,1),heightAt:hillHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
+ return {limit,loop,outerLoop,oldLimit,roads,plots,lake,lakeClear:(x,z)=>lakeClear(x,z,1),heightAt:meadowSurfaceHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
 export function buildMeadowPreview(T,{compact=false}={}){
  const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[];
@@ -86,11 +89,11 @@ export function buildMeadowPreview(T,{compact=false}={}){
   for(const d of [-1.15,0,1.15]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
  }
  for(const [id,x,z,yaw] of [['west-north',-4.5,-4.5,Math.PI/2],['east-north',4.5,-4.5,-Math.PI/2],['west-south',-4.5,4.5,Math.PI/2],['east-south',4.5,4.5,-Math.PI/2],['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
- const lakeArea=buildLakeStage1(T,{compact,customWater:true});outer.add(lakeArea.root);obstacles.push(...lakeArea.obstacles);const waterfall=buildWaterfall(T,{spec:lakeArea.spec,containsWater:(x,z)=>lakeNorm(x,z,lakeArea.spec)<.99,compact});outer.add(waterfall.root);const lakeWater=buildLakeWater(T,{spec:lakeArea.spec,point:lakePoint,impact:waterfall.impact,basin,compact});outer.add(lakeWater.root);
+ const lakeArea=buildLakeStage1(T,{compact,customWater:true,customBridge:true});outer.add(lakeArea.root);obstacles.push(...lakeArea.obstacles);const waterfall=buildWaterfall(T,{spec:lakeArea.spec,containsWater:(x,z)=>lakeNorm(x,z,lakeArea.spec)<.99,compact});outer.add(waterfall.root);const lakeWater=buildLakeWater(T,{spec:lakeArea.spec,point:lakePoint,impact:waterfall.impact,basin,compact});outer.add(lakeWater.root);const bridge=buildLakeBridge(T,{spec:lakeArea.spec,compact});outer.add(bridge.root);obstacles.push(...bridge.obstacles);
  // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
  const wx=-57,wz=-57,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
  outer.add(mill.root);obstacles.push(...mill.obstacles);
- const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);const view=buildSummitView(T,{heightAt:hillHeight,flowers:garden.flowers,compact});outer.add(view.root);benches.push(...view.benches);benchTargets.push(...view.benchTargets);obstacles.push(...view.obstacles);layout.gardenClear=(x,z)=>garden.clearGrass(x,z)||view.clearGrass(x,z)||lakeArea.clearGrass(x,z);let gardenTime=0;
+ const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);const view=buildSummitView(T,{heightAt:hillHeight,flowers:garden.flowers,compact});outer.add(view.root);benches.push(...view.benches);benchTargets.push(...view.benchTargets);obstacles.push(...view.obstacles);layout.gardenClear=(x,z)=>garden.clearGrass(x,z)||view.clearGrass(x,z)||lakeArea.clearGrass(x,z)||bridge.clearGrass(x,z);let gardenTime=0;
  // Picnic clearing, flower garden and a closed future shop (no new transactions).
  flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
  const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
@@ -100,11 +103,11 @@ export function buildMeadowPreview(T,{compact=false}={}){
  mesh(box,wood,0,1,2.53,1.25,2,.13,shop);for(const x of [-2.2,2.2])mesh(box,mat(0x82b8c7),x,2.05,2.54,1.45,1.1,.12,shop);
  for(const x of [31.5,34,36.5])for(const z of [52.4,54,55.6])block(x,z,1.55,4.8);
  let seed=3127;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- const open=(x,z)=>!lakeClear(x,z,3)&&!layout.roads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!layout.plots.some(p=>p.id!=='lake-reserve'&&Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
+ const open=(x,z)=>lakePathDistance(x,z,bridge.paths)>3.5&&!bridge.clearGrass(x,z)&&!lakeClear(x,z,3)&&!layout.roads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!layout.plots.some(p=>p.id!=='lake-reserve'&&Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
  const trunks=[],crowns=[];
  for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx>0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles,benches,benchTargets,heightAt:hillHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,obstacles,benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);}},update(t){mill.update(t);gardenTime=t;}};
 }

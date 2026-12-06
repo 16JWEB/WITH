@@ -33,4 +33,4 @@ function verify(check){
 assert.equal(MOJIRI_TOP.slot,'top');
 console.log(verify(assert.ok));
 
-for(let i=0;i<=360;i++){const a=i/180*Math.PI,s=shirtHem(a),j=jacketHem(a);assert.ok(s<.385&&j>.385&&j-s>.04,'layered shortened hems');}
+for(let i=0;i<=360;i++){const a=i/180*Math.PI,s=shirtHem(a),j=jacketHem(a);assert.ok(s<.385&&j>.30&&s-j>=.0259&&s-j<=.0321,'blazer slightly longer than shirt while exposing shorts');}

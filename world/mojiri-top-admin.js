@@ -1,16 +1,16 @@
 // WITH Mojiri stage 3 — open blazer, plaid shirt, articulated sleeves. Administrator-only caller.
-export const MOJIRI_TOP=Object.freeze({id:'mojiri-top',slot:'top',name:'모지리 재킷과 체크 셔츠',shortName:'모지리 상의',icon:'🧥',description:'관리자 테스트 · 회색 세미오버핏 재킷과 짧은 체크 셔츠. 넥타이 없이 자연스러운 소매와 옷깃.'});
+export const MOJIRI_TOP=Object.freeze({id:'mojiri-top',slot:'top',name:'모지리 재킷과 체크 셔츠',shortName:'모지리 상의',icon:'🧥',description:'관리자 테스트 · 다크그레이 세미오버핏 재킷과 체크 셔츠. 넥타이 없이 자연스러운 소매와 옷깃.'});
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 function garmentSurface(sample,y,a,offset){
  const p=sample(y,a);
  return [p[0]+offset*Math.sin(a),p[1],p[2]+offset*Math.cos(a)];
 }
 export function shirtHem(a){return .345+.021*Math.abs(Math.sin(a))+.008*Math.cos(a);}
-export function jacketHem(a){return .405+.020*Math.abs(Math.sin(a))+.012*Math.cos(a);}
+export function jacketHem(a){return shirtHem(a)-.026-.006*Math.abs(Math.sin(a));}
 function jacketOpening(v){return .25+.30*smooth((v-.40)/.60)-.035*Math.sin(Math.PI*v);}
 function jacketPoint(sample,a,y,extra=0){
- const v=clamp((y-.405)/.36,0,1);
- const fullness=.043+.028*(1-v)+.018*Math.sin(Math.PI*v)+.015*Math.abs(Math.sin(a));
+ const v=clamp((y-jacketHem(a))/(.765-jacketHem(a)),0,1);
+ const fullness=.043+.040*(1-v)+.018*Math.sin(Math.PI*v)+.015*Math.abs(Math.sin(a));
  return garmentSurface(sample,y,a,fullness+extra);
 }
 function gridData(rows,cols,point){
@@ -27,7 +27,7 @@ function gridData(rows,cols,point){
 export function mojiriTopPanels(sample,compact=false){
  const rows=compact?12:20,cols=compact?44:72,parts=[];
  const add=(name,mat,r,c,fn)=>parts.push({name,mat,...gridData(r,c,fn)});
- // Entire sleeveless plaid underlayer, longer than the open blazer.
+ // Plaid underlayer ends slightly above the open blazer hem.
  add('Plaid shirt with curved untucked hem','plaid',rows,cols,(u,v)=>{
   const a=(u-.5)*TAU,hem=shirtHem(a);
   const y=mix(hem,.755,v),p=garmentSurface(sample,y,a,.027+.010*Math.sin(Math.PI*v));
@@ -47,7 +47,7 @@ export function mojiriTopPanels(sample,compact=false){
   });
   // Notched broad lapel. The diagonal lower point folds into the front opening.
   add('Notched lapel '+side,'lapel',compact?10:16,5,(u,v)=>{
-   const y=mix(.49,.762,v),open=jacketOpening(clamp((y-.405)/.36,0,1));
+   const y=mix(.49,.762,v),open=jacketOpening(clamp((y-jacketHem(side*.35))/(.765-jacketHem(side*.35)),0,1));
    const width=.035+.38*Math.sin(Math.PI*v)**.8-.072*Math.exp(-(((v-.76)/.065)**2));
    const a=side*(open-.035+u*Math.max(.024,width));
    return [...jacketPoint(sample,a,y,.018+.019*Math.sin(Math.PI*u)*Math.sin(Math.PI*v)),a*2,y*11];
@@ -59,11 +59,11 @@ export function mojiriTopPanels(sample,compact=false){
   });
   // Welt pocket and flap, formed directly against the jacket curve.
   add('Raised pocket flap '+side,'trim',4,9,(u,v)=>{
-   const a=side*mix(.74,1.17,u),y=.455+.018*(u-.5)+.033*v+.005*Math.sin(Math.PI*u);
+   const a=side*mix(.74,1.17,u),y=.412+.018*(u-.5)+.033*v+.005*Math.sin(Math.PI*u);
    return [...jacketPoint(sample,a,y,.013+.006*Math.sin(Math.PI*v)),a*2,y*11];
   });
   add('Pocket welt '+side,'seam',2,8,(u,v)=>{
-   const a=side*mix(.74,1.17,u),y=.454+.018*(u-.5)+.008*v;
+   const a=side*mix(.74,1.17,u),y=.411+.018*(u-.5)+.008*v;
    return [...jacketPoint(sample,a,y,.021),u,v];
   });
  }
@@ -120,7 +120,7 @@ export function createMojiriTop(T,model,sample,compact=false){
  }
  const fabric=tex(false),plaid=tex(true);
  const mat=(color,map=null)=>new T.MeshStandardMaterial({color,map,roughness:.94,metalness:0,side:T.DoubleSide,...(map&&!compact?{bumpMap:map,bumpScale:.0018}:{})});
- const materials={cloth:mat(0x777b86,fabric),trim:mat(0x666b76,fabric),lapel:mat(0x838894,fabric),plaid:mat(0xffffff,plaid),seam:mat(0x505560),button:mat(0x373a42),shirtButton:mat(0xbcb9af)};
+ const materials={cloth:mat(0x565b65,fabric),trim:mat(0x494e58,fabric),lapel:mat(0x626773,fabric),plaid:mat(0xffffff,plaid),seam:mat(0x40454f),button:mat(0x2e3139),shirtButton:mat(0xbcb9af)};
  function mesh(g,m,name){const o=new T.Mesh(g,m);o.name=name;o.castShadow=false;o.receiveShadow=false;root.add(o);return o;}
  for(const part of mojiriTopPanels(sample,compact)){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(part.positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(part.uv,2));g.setIndex(part.indices);g.computeVertexNormals();g.computeBoundingSphere();mesh(g,materials[part.mat],part.name);
@@ -131,7 +131,7 @@ export function createMojiriTop(T,model,sample,compact=false){
   o.position.set(...p);o.rotation.y=a;const r=shirt?.014:.028;o.scale.set(r,r,r*.32);
  }
  for(const y of [.40,.49,.58,.67,.72])button(0,y,true);
- for(const y of [.455,.545])button(.42,y,false);
+ for(const y of [.414,.515])button(.42,y,false);
  // Same skinned rig and bind transforms as the original arm; no new bones.
  for(const name of ['L arm skin','R arm skin']){
   const source=model.getObjectByName(name);

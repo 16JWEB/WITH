@@ -2321,7 +2321,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   let mojiriTop=null;
   if(adminWorld&&hasAdminAccess()){
-   try{mojiriTop=await import('./mojiri-top-admin.js?v=2');items.push(mojiriTop.MOJIRI_TOP);}
+   try{mojiriTop=await import('./mojiri-top-admin.js?v=3');items.push(mojiriTop.MOJIRI_TOP);}
    catch(error){console.warn('Mojiri top test unavailable',error);}
   }
   let mojiriBottom=null;

@@ -2381,7 +2381,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
   if(worldAccess()){
-   try{elsaCostume=await import('./elsa-costume-admin.js?v=27');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
+   try{elsaCostume=await import('./elsa-costume-admin.js?v=28');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
    catch(error){console.warn('Elsa costume test unavailable',error);}
   }
   let mojiriCostume=null;
@@ -3449,11 +3449,12 @@ function makeScarf(){
  rig.add(group);return group;
 }
   // Cosmetic-only secondary motion. Bounded local rotations, no bones or collision state modified.
-  let clothPhase=0,clothDrive=0,clothLift=0,clothTurn=0;
+  let clothPhase=0,clothDrive=0,clothLift=0,clothTurn=0,previousFirestarterCloth=false,cosmeticArmsSampled=false;
   const motionEightState=scarfMotionEight?.makeScarfMotionState(),motionEightSamples=new WeakMap();
   const motionArmPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
   const motionArmTemp=new T.Vector3(),motionArmInverse=new T.Matrix4();
   function sampleCosmeticArms(){
+   if(cosmeticArmsSampled)return;cosmeticArmsSampled=true;
    rig.updateWorldMatrix(true,false);motionArmInverse.copy(rig.matrixWorld).invert();
    for(let i=0;i<2;i++){
     const bones=articulatedRig.limbs[i].arm.bones;
@@ -3476,40 +3477,53 @@ function makeScarf(){
     }
    }
   }
-  function updateMotionEight(dt,speed,dance=null){
+  function updateMotionEight(dt,speed,dance=null,danceGain=1){
    if(!motionEightState)return;
    const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
    if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
-   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||(adminWorld&&!hasAdminAccess());
+   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||(adminWorld&&!hasAdminAccess())||!!dance?.recovering||(dance?.floor??0)>.35;
    const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,dance?dance.speed*3.5:speed,dance?dance.air:jumpCount>0,dance?dance.vy:vy,dance?Math.abs(dance.turn)>.65:!!(groundDash||dashing||axel),calm);
    if(!m.left&&!m.right){weights[0]=weights[1]=0;return;}
    let samples=motionEightSamples.get(mesh.geometry);if(!samples){samples=scarfMotionEight.scarfMotionSamples(mesh.geometry);motionEightSamples.set(mesh.geometry,samples);}
    sampleCosmeticArms();
    // Reduce immediately for clearance; restore gradually to avoid a pop when the arm moves away.
    const recover=4*Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
-   weights[0]=Math.min(scarfMotionEight.scarfArmLimit(samples[0],m.left,motionArmPoints),weights[0]+recover);
-   weights[1]=Math.min(scarfMotionEight.scarfArmLimit(samples[1],m.right,motionArmPoints),weights[1]+recover);
+   weights[0]=Math.min(scarfMotionEight.scarfArmLimit(samples[0],m.left*danceGain,motionArmPoints),weights[0]+recover);
+   weights[1]=Math.min(scarfMotionEight.scarfArmLimit(samples[1],m.right*danceGain,motionArmPoints),weights[1]+recover);
   }
   function updateCloth(dt,speed,dance=null){
-   updateMotionEight(dt,speed,dance);
-   const drive=dance?dance.speed:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8:!!(groundDash||dashing||axel);
+   cosmeticArmsSampled=false;
+   // Dance-only session boundary. Clear stale garment inertia after cancellation,
+   // before a new dance, and after the final floor recovery.
+   const firestarter=adminWorld&&!!dance;
+   if(firestarter!==previousFirestarterCloth||(firestarter&&dance.reset)){
+    elsaCostume?.resetElsaDanceMotion(cache.get('elsa-dress'),cache.get('elsa-cape'),cache.get('elsa-hair'));
+    if(motionEightState)scarfMotionEight.stepScarfMotion(motionEightState,0,0,false,0,false,true);
+    const scarf=cache.get('winter-scarf')?.children[0];if(scarf?.userData.scarfMotionEight&&scarf.morphTargetInfluences)scarf.morphTargetInfluences.fill(0);
+    clothDrive=clothLift=clothTurn=clothPhase=0;
+   }
+   previousFirestarterCloth=firestarter;
+   const floor=firestarter?Math.max(0,Math.min(1,dance.floor||0)):0;
+   const floorEase=floor*floor*(3-2*floor),danceGain=firestarter?(dance.recovering?.15:1-.90*floorEase):1;
+   updateMotionEight(dt,speed,dance,danceGain);
+   const drive=dance?dance.speed*danceGain:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8&&floor<.25&&!dance.recovering:!!(groundDash||dashing||axel);
    if(pikachuCostume){
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
     pikachuCostume.stepPikachuMotion(cache.get('pikachu-tail'),dt,drive,clothYaw,clothVy,dance?false:!!(groundDash||dashing),dance?Math.abs(dance.turn)>.65:!!axel,clothLand,calm);
    }
-   if(elsaCostume){const calm=!!seat||!!rideState||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!worldAccess();
+   if(elsaCostume){const calm=!!seat||!!rideState||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!worldAccess()||(firestarter&&(floor>.35||dance.recovering));
     const dress=cache.get('elsa-dress'),cape=cache.get('elsa-cape'),hair=cache.get('elsa-hair'),clothVisible=!!(dress?.visible||cape?.visible);
     if(hair?.visible||clothVisible)sampleCosmeticArms();
     if(clothVisible)sampleElsaLegs();
-    elsaCostume.stepElsaClothMotion(dress,cape,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,clothVisible?elsaLimbPoints:null);
-    elsaCostume.stepElsaHairMotion(hair,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,hair?.visible?motionArmPoints:null);
+    elsaCostume.stepElsaClothMotion(dress,cape,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,clothVisible?elsaLimbPoints:null,danceGain);
+    elsaCostume.stepElsaHairMotion(hair,dt,drive,clothYaw,clothVy,clothDash,clothAir,clothLand,calm,hair?.visible?motionArmPoints:null,danceGain);
    }
    const hat=cache.get(equipped.head),scarf=cache.get('winter-scarf');
    if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}
    dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
    const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
-   const spin=!calm&&(dance?Math.abs(dance.turn)>.65:!!axel);
+   const spin=!calm&&(dance?Math.abs(dance.turn)>.65&&floor<.25&&!dance.recovering:!!axel);
    const run=calm?0:drive;
    const lift=calm?0:spin?.34:clothAir?Math.max(-.035,Math.min(.32,.13+clothVy*.022)):groundDash||dashing?.26*run:.15*run;
    const turn=dance?dance.turn:spin?Math.sign(axel.spin||1):0;
@@ -4159,7 +4173,7 @@ function canMojiriDance(){
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=11');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=12');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;

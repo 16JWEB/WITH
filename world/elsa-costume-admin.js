@@ -1,0 +1,86 @@
+// Administrator-only Elsa-inspired outfit. Local rig units, +Z front.
+// Three independent items; no body, ear, face, or save-schema changes.
+export const ELSA_ITEMS=Object.freeze([
+ {id:'elsa-hair',slot:'head',name:'엘사 헤어',shortName:'엘사 헤어',icon:'❄️',description:'백금색 옆가르마와 땋은 머리, 눈꽃 핀. 기존 귀 유지.'},
+ {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'청록색 크리스탈 상의와 매끄러운 슬릿 스커트.'},
+ {id:'elsa-cape',slot:'back',name:'엘사 눈꽃 망토',shortName:'눈꽃 망토',icon:'❄️',description:'반투명 하늘색 눈꽃 망토. 이동에 따라 뒤로 흩날림.'}
+].map(Object.freeze));
+const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
+function surface(T,rows,cols,point){
+ const pos=[],uv=[],idx=[];
+ for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const v=i/rows,u=j/cols;pos.push(...point(u,v));uv.push(u,1-v);}
+ for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+function add(T,root,g,m){const o=new T.Mesh(g,m);o.castShadow=false;o.receiveShadow=false;root.add(o);return o;}
+function snowflake(ctx,x,y,r){ctx.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6,dx=Math.cos(a),dy=Math.sin(a);ctx.moveTo(x,y);ctx.lineTo(x+dx*r,y+dy*r);for(const k of [-1,1]){const b=a+k*.65;ctx.moveTo(x+dx*r*.64,y+dy*r*.64);ctx.lineTo(x+dx*r*.64-Math.cos(b)*r*.27,y+dy*r*.64-Math.sin(b)*r*.27);}}ctx.stroke();}
+function clothTexture(T,cape){
+ const c=document.createElement('canvas');c.width=256;c.height=256;const ctx=c.getContext('2d');if(!ctx)return null;
+ const g=ctx.createLinearGradient(0,0,0,256);g.addColorStop(0,cape?'#b9edff':'#42c3df');g.addColorStop(1,cape?'#73cfe9':'#128eaf');ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
+ let seed=779;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<(cape?150:650);i++){const x=rand()*256,y=rand()*256,r=.6+rand()*1.7;ctx.fillStyle='rgba(245,255,255,'+(.15+rand()*.64)+')';ctx.fillRect(x,y,r,r*(cape?1:1.65));}
+ if(cape){ctx.strokeStyle='rgba(240,255,255,.9)';ctx.lineWidth=1.6;for(const [x,y,r] of [[44,42,19],[170,68,26],[100,136,32],[225,186,23],[34,210,20],[170,235,14]])snowflake(ctx,x,y,r);}
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
+}
+function strand(T,root,points,r0,r1,mat,compact){
+ const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),steps=compact?16:28,cols=compact?7:10,frames=curve.computeFrenetFrames(steps,false);
+ const g=surface(T,steps,cols,(u,v)=>{const i=Math.round(v*steps),p=curve.getPointAt(v),a=u*TAU,r=lerp(r0,r1,v)*( .90+.10*Math.cos(a*3));return p.addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r).toArray();});
+ return add(T,root,g,mat);
+}
+export function elsaDressPoint(sample,u,v,part){
+ const a=u*TAU;
+ if(part==='bodice'){
+  const y=lerp(.36,.735-.025*Math.abs(Math.sin(a)),v),p=sample(y,a),d=.028+.012*Math.sin(Math.PI*v);
+  return [p[0]+d*Math.sin(a),y,p[2]+d*Math.cos(a)];
+ }
+ // Floor-length appearance for the short body, with a shallow front slit
+ // and a body-conforming inside edge. Keep the original feet unobstructed.
+ const a0=Math.atan2(Math.sin(a),Math.cos(a)),slit=.14*Math.exp(-Math.pow(a0/.23,2));
+ const hem=.105+slit,y=lerp(.44,hem,v),p=sample(y,a);
+ const rx=.66+.21*v,rz=.61+.19*v,fold=.024*Math.sin(9*a+v*.9)*v;
+ const x=Math.sin(a)*(rx+fold),z=Math.cos(a)*(rz+fold);
+ return [lerp(p[0]+.033*Math.sin(a),x,v),y,lerp(p[2]+.033*Math.cos(a),z,v)];
+}
+export function elsaCapePoint(sample,u,v,wind=0){
+ const a=Math.PI+(u-.5)*lerp(2.0,2.65,v),y=lerp(.73,.105,v);
+ const p=sample(.70,a),wave=.045*Math.sin(u*TAU*3+.7)*v*v;
+ return [lerp(p[0]*1.06,Math.sin(a)*(.87+wave),v),y+wind*.26*v*v,lerp(p[2]-.035,Math.cos(a)*.89-.43+wave,v)-wind*.62*v*v];
+}
+export function createElsaItem(T,id,sample,compact=false){
+ const root=new T.Group();root.name='Avatar · '+id;root.userData.elsa=true;
+ const cols=compact?40:64,rows=compact?18:28;
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
+ if(id==='elsa-dress'){
+  const spark=clothTexture(T,false),top=mat(0xffffff,{map:spark,roughness:.36,metalness:.18}),skirt=mat(0x45c1db,{roughness:.58});
+  add(T,root,surface(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);
+  add(T,root,surface(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt')),skirt);
+  const edge=mat(0xb9f4ff,{roughness:.34,metalness:.18});
+  add(T,root,surface(T,5,cols,(u,v)=>{const p=elsaDressPoint(sample,u,1,'bodice'),a=u*TAU;return [p[0]+.012*Math.sin(a),p[1]-.018+v*.022,p[2]+.012*Math.cos(a)];}),edge);
+ }else if(id==='elsa-cape'){
+  const g=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,0)),p=g.getAttribute('position'),delta=new Float32Array(p.array.length);
+  for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const k=(i*(cols+1)+j)*3,q=elsaCapePoint(sample,j/cols,i/rows,1);for(let a=0;a<3;a++)delta[k+a]=q[a]-p.array[k+a];}
+  g.morphAttributes.position=[new T.Float32BufferAttribute(delta,3)];g.morphTargetsRelative=true;
+  const mesh=add(T,root,g,mat(0xffffff,{map:clothTexture(T,true),transparent:true,opacity:.58,depthWrite:false,roughness:.68,metalness:0}));mesh.renderOrder=3;mesh.userData.elsaMotion=true;
+ }else if(id==='elsa-hair'){
+  const gold=mat(0xffebc2,{roughness:.57}),light=mat(0xfff4dc),shade=mat(0xe4cc9f),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
+  function hairPoint(a,y,extra=.065){const p=sample(y,a);return [p[0]+extra*Math.sin(a),y+.025,p[2]+extra*Math.cos(a)];}
+  // An asymmetric swept hairline above the eyebrows; rear extends lower.
+  const low=a=>1.47+.45*Math.max(0,Math.cos(a))+.075*Math.sin(a*2+.5)*Math.max(0,Math.cos(a));
+  add(T,root,surface(T,rows,cols,(u,v)=>{const a=u*TAU,y=lerp(low(a),2.12,v),p=hairPoint(a,y,(.055+.025*Math.sin(a*9+v*4))*Math.sin(Math.PI*(.15+.85*v)));return p;}),gold);
+  for(let i=0;i<12;i++){
+   const a=-1.46+i*.245,points=[];for(let k=0;k<7;k++){const t=k/6,b=a+.48*t,y=lerp(low(a)+.035,2.075,t);points.push(hairPoint(b,y,.065+.028*Math.sin(Math.PI*t)));}
+   strand(T,root,points,.052,.020,i%3===0?light:gold,compact);
+  }
+  // Braid on the right shoulder, outside the face and body. Three interwoven strands.
+  const center=[[.74,1.66,-.47],[.91,1.46,-.17],[.97,1.22,.22],[.85,.98,.43],[.68,.74,.56],[.59,.56,.57]],curve=new T.CatmullRomCurve3(center.map(p=>new T.Vector3(...p)));
+  for(let i=0;i<3;i++){const points=[];for(let j=0;j<=24;j++){const t=j/24,p=curve.getPointAt(t),a=t*TAU*4+i*TAU/3,r=lerp(.085,.027,t);points.push([p.x+Math.cos(a)*r,p.y,p.z+Math.sin(a)*r]);}strand(T,root,points,.078,.028,[gold,light,shade][i],compact);}
+  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(.59,.57,.57);tie.scale.set(1,.55,1);
+  const pin=hairPoint(.86,1.92,.12);for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
+ }else throw Error('Unknown Elsa item '+id);
+ return root;
+}
+export function stepElsaMotion(root,dt,speed,dash,air,calm){
+ if(!root?.visible)return;
+ const target=calm?0:clamp(speed*.65+(dash?.35:0)+(air?.15:0),0,1),k=1-Math.exp(-Math.min(.04,Math.max(0,dt||0))*9);
+ for(const m of root.children){if(m.userData.elsaMotion&&m.morphTargetInfluences)m.morphTargetInfluences[0]+=(target-m.morphTargetInfluences[0])*k;}
+}

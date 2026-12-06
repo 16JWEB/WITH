@@ -17,7 +17,7 @@ export function lakeObstacles(L=lakeSpec()){
  for(const side of [-1,1])for(let x=bank.west-1.35;x<=bank.east+1.35;x+=.75)add(x,B+side*1.96,.25,.9,[{x,y:.5,z:B+side*1.96,r:.28}]);
  return out;
 }
-export function buildLakeStage1(T,{compact=false}={}){
+export function buildLakeStage1(T,{compact=false,customWater=false}={}){
  const L=lakeSpec(),root=new T.Group(),c=L.cliff,bank=lakeBanks(L.bridgeZ,L);root.name='Southwest lake · natural basin and western cliff';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.83,...extra});
  const sand=mat(0xd9c5a0),water=mat(0x64b8c7,{roughness:.30,metalness:.05}),deep=mat(0x50a8bc,{roughness:.36}),rock=mat(0xffffff,{vertexColors:true,roughness:.96}),wood=mat(0xb98c5f),dark=mat(0x89633f),moss=mat(0x779b58),dummy=new T.Object3D(),box=new T.BoxGeometry(1,1,1);
@@ -28,7 +28,7 @@ export function buildLakeStage1(T,{compact=false}={}){
  const rimPos=[],rimIdx=[],rimN=128;for(let i=0;i<rimN;i++){const p=lakePoint(i*Math.PI*2/rimN,L);for(const r of [.975,1.045])rimPos.push(L.x+(p.x-L.x)*r,.012,L.z+(p.z-L.z)*r);}
  for(let i=0;i<rimN;i++){const a=i*2,b=((i+1)%rimN)*2;rimIdx.push(a,b,a+1,a+1,b,b+1);}
  const rimGeo=new T.BufferGeometry();rimGeo.setAttribute('position',new T.Float32BufferAttribute(rimPos,3));rimGeo.setIndex(rimIdx);rimGeo.computeVertexNormals();mesh(rimGeo,sand,0,0,0,false);
- surface(1,.041,water);surface(.77,.043,deep);
+ if(!customWater){surface(1,.041,water);surface(.77,.043,deep);}
  const n=compact?56:88,levels=[[0,1.04],[2,1.02],[5,.98],[8,.96],[11,.91],[14,.88],[17,.84],[20,.79],[23,.75],[24.5,.71],[25,.69]],pos=[],cols=[],idx=[],palette=[0x948a7a,0xaaa18f,0x80796f,0xb3a994,0x8e877b],shade=new T.Color();
  for(let j=0;j<levels.length;j++){const [y,r]=levels[j];for(let i=0;i<n;i++){const a=i*2*Math.PI/n,noise=.025*Math.sin(a*11+j*.67)+.018*Math.cos(a*17-j*.31)+.024*Math.sin(a*5+.7),rr=r*(1+noise),yy=Math.min(j===levels.length-1?25:24.92,y+(j>0&&j<levels.length-1?.46*Math.sin(a*7+j*.9)+.18*Math.cos(a*13-j):0));pos.push(c.x+Math.cos(a)*c.rx*rr,yy,c.z+Math.sin(a)*c.rz*rr);shade.setHex(palette[(j+Math.floor(i/5))%palette.length]);shade.multiplyScalar(.90+.09*Math.sin(a*9+j*.4));cols.push(shade.r,shade.g,shade.b);}}
  for(let j=0;j<levels.length-1;j++)for(let i=0;i<n;i++){const a=j*n+i,b=j*n+(i+1)%n,d=a+n,e=b+n;idx.push(a,d,b,b,d,e);}

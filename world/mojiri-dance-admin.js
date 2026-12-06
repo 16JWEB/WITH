@@ -20,6 +20,31 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0};let previousMotion=null;
  const axis=new T.Vector3(),delta=new T.Vector3(),rotation=new T.Quaternion(),baseJoint=new T.Quaternion(),bestJoint=new T.Quaternion(),candidateJoint=new T.Quaternion();
+ // FIRESTARTER only: parent-space swing, local axial twist and independent distal joints.
+ const yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1),axisQ=new T.Quaternion();
+ const angle=(value,min,max,fallback=0)=>clamp(Number.isFinite(value)?value:fallback,min,max);
+ function aim(node,pitch,spread,yaw,twist,w,order){
+  e.set(pitch*rad,0,spread*rad,order);q.setFromEuler(e);
+  q.premultiply(axisQ.setFromAxisAngle(yAxis,yaw*rad));
+  q.multiply(axisQ.setFromAxisAngle(yAxis,twist*rad)).normalize();
+  node.quaternion.slerp(q,w);
+ }
+ function validChain(limb){
+  const [a,b,c]=limb.bones||[];
+  return !!(a&&b&&c&&limb.group&&limb.skin&&a.parent===limb.skin&&limb.skin.parent===limb.group&&b.parent===a&&c.parent===b&&
+   b.position.y<0&&c.position.y<0&&limb.skin.skeleton?.bones[0]===a&&limb.skin.skeleton.bones[1]===b&&limb.skin.skeleton.bones[2]===c);
+ }
+ function retargetLimb(l,p,i,w){
+  const side=l.side,[spread,shoulder,elbow,wrist]=p.arms[i],[hip,knee,ankle]=p.legs[i];
+  // Yaw is applied before swing so it rotates the reach direction, not just the bone's long axis.
+  aim(l.arm.bones[0],angle(shoulder,-125,100),side*angle(spread,-35,175),angle(p.armYaw?.[i],-100,100),angle(p.upperArmTwist?.[i],-80,80),w,'ZXY');
+  // Elbow/knee flex only; forearm roll is a separate axial channel, not sideways elbow bending.
+  joint(l.arm.bones[1],-angle(elbow,0,145),angle(p.forearmTwist?.[i],-85,85),0,w,'XYZ');
+  joint(l.arm.bones[2],angle(wrist,-85,85),angle(p.wristTwist?.[i],-35,35),angle(p.wristSide?.[i],-40,40),w,'XYZ');
+  aim(l.leg.bones[0],angle(hip,-120,65),side*angle(p.hipSpread?.[i],-30,50,3.15),angle(p.hipYaw?.[i],-50,50),angle(p.thighTwist?.[i],-35,35),w,'XYZ');
+  joint(l.leg.bones[1],angle(knee,0,140),0,0,w);
+  joint(l.leg.bones[2],angle(ankle,-55,45),angle(p.ankleYaw?.[i],-25,25),angle(p.ankleRoll?.[i],-30,30),w,'XYZ');
+ }
  function resetMotion(){previousMotion=null;Object.assign(motion,{speed:0,yaw:0,vy:0,air:false,landing:false,turn:0});}
  function driveMotion(p,dt){if(!advancedContact)return;axis.set(0,0,1).applyQuaternion(rig.quaternion);const yaw=Math.atan2(axis.x,axis.z),air=(p?.air||0)>.008;
   if(!previousMotion)previousMotion={x:rig.position.x,y:rig.position.y,z:rig.position.z,yaw,air,activity:0};
@@ -44,9 +69,17 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  }
  function guardLimb(l,isArm,p,i,w){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
   baseJoint.copy(node.quaternion);bestJoint.copy(baseJoint);
-  const [spread,shoulder]=p.arms[i],hip=p.legs[i][0],side=l.side;
-  const candidates=isArm?[[shoulder,0,side*clamp(spread,55,115),'ZXY'],[-28,0,side*72,'ZXY']]:[[clamp(hip,-78,45),0,side*12,'XYZ'],[clamp(hip,-58,35),0,side*18,'XYZ']];
-  for(const [x,y,z,order] of candidates){e.set(x*rad,y*rad,z*rad,order);candidateJoint.setFromEuler(e);node.quaternion.copy(baseJoint).slerp(candidateJoint,.50*w*smooth((score-.0016)/.008));const q=clearanceScore(limb,isArm);if(q+1e-7<score){score=q;bestJoint.copy(node.quaternion);}}
+  // Preserve the authored gesture: search bounded parent-space offsets around the current joint.
+  // Do not replace the arm with an unrelated fixed shoulder pose when it crosses the chest.
+  const strength=w*smooth((score-.0016)/.008),side=l.side,originalScore=score;
+  let bestCost=score;
+  const offsets=isArm?[8,16,24,32]:[6,12,18];
+  for(const deg of offsets)for(const [ax,sign] of [[zAxis,side],[zAxis,-side],[yAxis,1],[yAxis,-1]]){
+   candidateJoint.setFromAxisAngle(ax,sign*deg*rad*strength).multiply(baseJoint);
+   node.quaternion.copy(candidateJoint);
+   const penetration=clearanceScore(limb,isArm),cost=penetration+originalScore*.08*(deg/32)**2;
+   if(cost+1e-7<bestCost){bestCost=cost;bestJoint.copy(node.quaternion);}
+  }
   node.quaternion.copy(bestJoint);
  }let planted=-1,lockWeight=0,correctionX=0,correctionZ=0;
  function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;}
@@ -101,7 +134,9 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   }
   if(floor>.01&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point).applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floor>.01?1.45:.32;rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-bound,bound);rig.updateMatrixWorld(true);}
  }
- function start(){if(rest)return false;rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=null;lastFloor=0;clearLock();resetMotion();return true;}
+ function start(){if(rest)return false;
+  if(advancedContact&&!limbs.every(l=>validChain(l.arm)&&validChain(l.leg))){console.warn('FIRESTARTER: invalid articulated limb hierarchy');return false;}
+  rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=null;lastFloor=0;clearLock();resetMotion();return true;}
  function stop(immediate=false){
   if(!rest)return false;
   if(immediate){restore();rest=null;stopping=false;exitPose=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
@@ -125,9 +160,12 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(p.retarget&&p.shift){rig.position.x+=clamp(p.shift[0],-.06,.06)*w;rig.position.z+=clamp(p.shift[1],-.06,.06)*w;}
   for(let i=0;i<2;i++){
    const l=limbs[i],side=l.side,[spread,shoulder,elbow,wrist]=p.arms[i],[hip,knee,ankle]=p.legs[i];
-   joint(l.arm.bones[0],shoulder,p.retarget?clamp(p.armYaw?.[i]||0,-25,25):0,side*spread,w,'ZXY');
-   joint(l.arm.bones[1],-elbow,0,0,w);joint(l.arm.bones[2],wrist,0,0,w);
-   joint(l.leg.bones[0],hip,0,side*(p.retarget?clamp(p.hipSpread?.[i]??3.15,-8,9):3.15),w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
+   if(p.retarget)retargetLimb(l,p,i,w);
+   else{
+    joint(l.arm.bones[0],shoulder,0,side*spread,w,'ZXY');
+    joint(l.arm.bones[1],-elbow,0,0,w);joint(l.arm.bones[2],wrist,0,0,w);
+    joint(l.leg.bones[0],hip,0,side*3.15,w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
+   }
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
   }
   if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}

@@ -4267,7 +4267,7 @@ async function mountMojiriDance(){
    const selected=id==='firestarter'?firestarter:originalDance;if(!selected)return;
    if(id==='firestarter'&&firestarterAudio?.restoring){setSkillHint('FIRESTARTER 음원을 확인하는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
    if(mojiriDance.active)stopMojiriDance();mojiriDance=selected;danceMode=id;
-   if(id==='firestarter'&&worldBackdancers&&!worldBackdancers.prepare(player.position,heading)){menu(true);return;}
+   if(id==='firestarter'&&worldBackdancers){menu(true);if(!worldBackdancers.prepare(player.position,heading))return;}
    if(!mojiriDance.start()){worldBackdancers?.stop();syncMojiriDanceButton();setSkillHint('춤 관절을 초기화할 수 없습니다. 월드에 다시 입장해 주세요.');return;}if(id==='firestarter')firestarterAudio?.start();syncMojiriDanceButton();menu(false);canvas.focus({preventScroll:true});
   }
   b.addEventListener('click',()=>toggleDance());

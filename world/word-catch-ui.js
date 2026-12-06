@@ -14,7 +14,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  dialog.innerHTML='<div class="wc-head" data-menuhead><h2>✦ WORD CATCH</h2><button data-close>나가기</button></div><section data-menu><p class="wc-note">하늘에서 떨어지는 영단어를 타이핑하고 우사기의 마법 올가미로 수집해요!</p><b>단어 범위</b><div class="wc-options" data-level><button data-value="all">전체<small>모든 단어</small></button><button data-value="elementary">초등</button><button data-value="middle">중등</button><button data-value="high">고등</button></div><b>난이도</b><div class="wc-options wc-modes" data-mode><button data-value="normal">NORMAL<small>20개 · ♥ 5</small></button><button data-value="hard">HARD<small>30개 · ♥ 5</small></button><button data-value="hell">HELL<small>40개 · ♥ 3</small></button></div><button class="wc-start" data-start>게임 시작 · 약 1분</button><div class="wc-actions"><button data-book>📖 단어 도감</button><span data-note class="wc-note" role="status"></span></div><p class="wc-note">영어와 한글 뜻을 함께 표시합니다. 시간 초과마다 목숨 1개 감소, 오타는 목숨을 차감하지 않습니다. 테스트 전용 기록 및 코인.</p></section><section class="wc-play" data-play hidden><div class="wc-stats"><b data-time>01:00</b><span data-progress>0/20</span><span data-combo>COMBO 0</span><span data-coins>✦ +0</span><span class="wc-heart" data-life></span></div><div class="wc-field"><canvas aria-label="떨어지는 단어와 마법 올가미"></canvas><div class="wc-count" data-count hidden></div><button data-ready hidden style="position:absolute;inset:0;margin:auto;width:min(220px,85%);height:54px;background:#f1d894;color:#39284e;z-index:2">터치하여 시작</button></div><div class="wc-input"><input data-type aria-label="영단어 입력" placeholder="영단어를 입력하세요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="done"><button data-quit>중단</button></div></section><section data-result hidden></section><section data-collection hidden><div class="wc-head"><h3>📖 나의 단어 도감</h3><button data-menu-back>메뉴</button></div><p data-summary class="wc-note"></p><input data-search placeholder="영어 또는 한글 뜻 검색"><div class="wc-actions"><button data-only>획득 단어만 보기</button><span data-page-label></span></div><div class="wc-scroll"><table class="wc-table"><thead><tr><th>단어</th><th>출현</th><th>성공</th><th>놓침</th><th>성공률</th><th>평균/최고</th></tr></thead><tbody data-rows></tbody></table></div><div class="wc-actions"><button data-prev>이전</button><button data-next>다음</button></div></section>';
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s),$$=s=>[...dialog.querySelectorAll(s)],menu=$('[data-menu]'),play=$('[data-play]'),result=$('[data-result]'),collection=$('[data-collection]'),input=$('[data-type]'),canvas=$('canvas'),ctx=canvas.getContext('2d'),note=$('[data-note]');
- let bookPool=[],page=0,only=false;const textCache=new Map();let latestMeaning='';
+ let bookPool=[],page=0,only=false;const textCache=new Map();let latestMeaning='',cramped=false;
  function show(p){if(p!=='playing')avatar?.dispose();phase=p;menu.hidden=p!=='menu';play.hidden=p!=='playing';result.hidden=p!=='result';collection.hidden=p!=='collection';$('[data-menuhead]').hidden=p==='playing';dialog.classList.toggle('wc-playing',p==='playing');if(p!=='playing'){dialog.style.height='';dialog.style.top='';}}
  function choose(){for(const [sel,value] of [['[data-level]',level],['[data-mode]',mode]])for(const b of $$(sel+' button'))b.setAttribute('aria-pressed',String(b.dataset.value===value));}
  choose();
@@ -54,23 +54,34 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  // Keep core source glosses; parenthetical grammar notes remain available in the collection.
  function gloss(meaning){let depth=0,out='';for(const ch of meaning){if(ch==='('||ch==='（'){depth++;continue;}if(ch===')'||ch==='）'){depth=Math.max(0,depth-1);continue;}if(!depth)out+=ch;}return out.replace(/\s*\/[^/]+\/\s*/g,' ').replace(/\s+/g,' ').replace(/\s+([,;])/g,'$1').trim()||meaning;}
  function wrapText(text,maxWidth){const lines=[];let line='';for(const word of text.split(/\s+/)){const test=line?line+' '+word:word;if(ctx.measureText(test).width<=maxWidth){line=test;continue;}if(line){lines.push(line);line='';}for(const ch of word){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line='';}line+=ch;}}if(line)lines.push(line);return lines;}
- function cardText(word,cw,compact){const key=word.id+'|'+cw+'|'+compact;if(textCache.has(key))return textCache.get(key);
-  const width=cw-18,english=compact?18:24,korean=compact?16:21;let e=english;ctx.font='800 '+e+'px system-ui';while(ctx.measureText(word.word).width>width&&e>14){e--;ctx.font='800 '+e+'px system-ui';}
-  let en=wrapText(word.word,width);if(en.length>2){e=13;ctx.font='800 '+e+'px system-ui';en=wrapText(word.word,width);}
+ function cardText(word,cw,compact,packed=false){const key=word.id+'|'+cw+'|'+compact+'|'+packed;if(textCache.has(key))return textCache.get(key);
+  const width=cw-18,english=packed?16:compact?18:24,korean=packed?14:compact?16:21;let e=english;ctx.font='800 '+e+'px system-ui';while(ctx.measureText(word.word).width>width&&e>14){e--;ctx.font='800 '+e+'px system-ui';}
+  let en=wrapText(word.word,width);
   ctx.font='800 '+korean+'px system-ui';const core=gloss(word.meaning),clauses=core.split(';').map(a=>a.trim()).filter(Boolean);let shown=clauses[0]||core,lines=wrapText(shown,width-6);
-  // Preserve a complete first gloss even if long. Extra meanings are added only if they fit.
-  if(lines.length<=2)for(const clause of clauses.slice(1)){const candidate=shown+'; '+clause,l=wrapText(candidate,width-6);if(l.length>2)break;shown=candidate;lines=l;}
+  // A cramped keyboard viewport can show the first complete comma-delimited sense.
+  // Never replace it with an invented gloss or cut the last syllable.
+  if(packed&&lines.length>2){const first=shown.split(/[,，]/)[0].trim();if(first&&first!==shown){shown=first;lines=wrapText(shown,width-6);}}
+  if(!packed&&lines.length<=2)for(const clause of clauses.slice(1)){const candidate=shown+'; '+clause,l=wrapText(candidate,width-6);if(l.length>2)break;shown=candidate;lines=l;}
   const ch=12+en.length*(e+2)+lines.length*(korean+2)+15;
   const value={en,e,korean,lines,ch,more:shown!==core};textCache.set(key,value);return value;
  }
- function arrange(w,h){const active=round.state.active,n=active.length;if(!n)return [];const compact=h<320||w<600;const maxCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200)));const cols=Math.min(maxCols,Math.max(2,n));const cw=Math.floor(Math.min(245,w/cols-10)),laneWidth=w/cols,gap=6,avatarSpace=Math.min(145,Math.max(42,h*.22));
-  const groups=Array.from({length:cols},()=>[]);const old=active.slice().sort((a,b)=>a.seq-b.seq);
-  for(const c of old){const t=cardText(c.word,cw,compact),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));let lane=(c.seq-1)%cols;groups[lane].push({c,p,cw,...t});}
-  const result=[];for(let lane=0;lane<cols;lane++){const g=groups[lane].sort((a,b)=>a.p-b.p),height=Math.max(1,h-avatarSpace);let cursor=4;
-   // Push nearby cards apart, with the oldest nearest the floor. If the keyboard leaves
-   // little height, prioritize readable text and use the available full field.
-   const needed=g.reduce((sum,v)=>sum+v.ch+gap,0),bottom=Math.max(height,Math.min(h-3,needed+4));
-   for(const p of g){p.x=(lane+.5)*laneWidth;p.y=Math.max(cursor+p.ch/2,p.ch/2+4+p.p*Math.max(0,bottom-p.ch-8));cursor=p.y+p.ch/2+gap;}
+ function arrange(w,h){const active=round.state.active,n=active.length;if(!n)return [];const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
+  let best=null;
+  // Try the normal fixed lanes first. On a crowded keyboard viewport, use a
+  // balanced layout and only then the compact card format. Keep both languages.
+  search:for(const packed of [false,true])for(const cols of [...new Set([baseCols,baseCols+1,baseCols+2])].filter(c=>w/c>=100)){
+   const cw=Math.floor(Math.min(245,w/cols-9)),groups=Array.from({length:cols},()=>[]),heights=Array(cols).fill(0);
+   for(const c of old){const t=cardText(c.word,cw,compact,packed),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));const preferred=(c.seq-1)%cols;
+    let lane=preferred;if(heights[lane]+t.ch+gap>h-8){lane=heights.indexOf(Math.min(...heights));}
+    groups[lane].push({c,p,cw,...t});heights[lane]+=t.ch+gap;
+   }
+   const maxHeight=Math.max(...heights),candidate={cols,groups,maxHeight,packed};if(!best||maxHeight<best.maxHeight)best=candidate;
+   if(maxHeight<=h-8){best=candidate;break search;}
+  }
+  const {cols,groups}=best,laneWidth=w/cols,result=[];
+  for(let lane=0;lane<cols;lane++){const g=groups[lane].sort((a,b)=>a.p-b.p),needed=g.reduce((sum,v)=>sum+v.ch+gap,0),avatarSpace=Math.min(145,Math.max(42,h*.22));let cursor=3;
+   const bottom=Math.min(h-3,Math.max(h-avatarSpace,needed+3));
+   for(const p of g){p.x=(lane+.5)*laneWidth;p.y=Math.max(cursor+p.ch/2,p.ch/2+3+p.p*Math.max(0,bottom-p.ch-6));cursor=p.y+p.ch/2+gap;}
    let edge=bottom;for(let i=g.length-1;i>=0;i--){const p=g[i];p.y=Math.max(p.ch/2+3,Math.min(p.y,edge-p.ch/2));edge=p.y-p.ch/2-gap;}
    result.push(...g);
   }return result;
@@ -89,12 +100,12 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   const bx=w*.5,by=h-2,avatarSize=Math.max(48,Math.min(160,h*.34,w*.28)),cast=effects.length?Math.max(...effects.map(e=>Math.min(1,Math.max(0,(now-e.at)/70))*Math.max(0,1-(now-e.at-300)/290))):0;
   const portrait=avatar?.render(now,cast),ax=bx-avatarSize/2,ay=by-avatarSize,hand=portrait?{x:ax+portrait.hand.x*avatarSize,y:ay+portrait.hand.y*avatarSize}:{x:bx+avatarSize*.14,y:by-avatarSize*.45};
   if(portrait){ellipse(bx,by-4,avatarSize*.25,5,'#15173750');ctx.drawImage(portrait.image,ax,ay,avatarSize,avatarSize);}
-  const typed=normalize(input.value);positions.clear();for(const p of arrange(w,h)){positions.set(p.c.seq,p);paintCard(p,typed);}
+  const typed=normalize(input.value);positions.clear();const cards=arrange(w,h);for(const p of cards){positions.set(p.c.seq,p);paintCard(p,typed);}
   effects=effects.filter(e=>now-e.at<590);
   for(const e of effects){const t=(now-e.at)/590,launch=Math.min(1,t/.29),pull=Math.max(0,(t-.29)/.65),cx=e.x+(hand.x-e.x)*pull*pull,cy=e.y+(hand.y-e.y)*pull*pull;const x=hand.x+(cx-hand.x)*launch,y=hand.y+(cy-hand.y)*launch,rad=(Math.max(15,e.cw*.48)*launch+8*(1-launch))*(1-.82*pull),color=e.combo>=20?'#d5afff':e.combo>=10?'#a9eaff':'#ffe29b';ctx.save();ctx.globalAlpha=1-Math.max(0,(t-.85)/.15);ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hand.x,hand.y);ctx.quadraticCurveTo((hand.x+x)/2+Math.sin(t*14)*16,(hand.y+y)/2-22,x,y);ctx.stroke();ctx.beginPath();ctx.ellipse(x,y,rad,Math.max(4,rad*.52),-.23,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;if(t<.79){const shrink=1-.7*pull,ww=e.cw*shrink,hh=e.ch*shrink;ctx.beginPath();ctx.roundRect(cx-ww/2,cy-hh/2,ww,hh,8);ctx.fillStyle='#f2dcff';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.font='bold '+Math.max(9,14*shrink)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#2b224b';ctx.fillText(e.word,cx,cy-hh*.17,ww-5);if(shrink>.55){ctx.font='800 '+Math.max(10,16*shrink)+'px system-ui';ctx.fillText(e.layout?.lines?.join(' ')||e.meaning,cx,cy+hh*.2,ww-5);}}else{star(cx,cy,rad*.65,color);}for(let i=0;i<6;i++){const a=i*Math.PI/3+t*3;star(cx+Math.cos(a)*rad*(1.2+t),cy+Math.sin(a)*rad*.9,2.5,color);}ctx.restore();}
   if(!portrait){ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff2c4';ctx.fillText('아바타 표시를 확인해 주세요',bx,h-8);}
  }
- function frame(now){if(phase!=='playing'||!round)return;if(!canAccess()){close(true);return;}const dt=document.hidden?0:Math.max(0,Math.min(.12,(now-last)/1000));last=now;if(!awaitingReady)clock+=dt;countdown=Math.max(0,3-clock);const count=$('[data-count]');count.hidden=awaitingReady||countdown<=0;count.textContent=String(Math.ceil(countdown));if(countdown<=0&&!round.state.done)round.advance(clock-3);
+ function frame(now){if(phase!=='playing'||!round)return;if(!canAccess()){close(true);return;}const dt=document.hidden?0:Math.max(0,Math.min(.12,(now-last)/1000));last=now;const box=canvas.getBoundingClientRect();cramped=box.height<155||box.width<280;if(!awaitingReady&&!cramped)clock+=dt;countdown=Math.max(0,3-clock);const count=$('[data-count]');count.hidden=awaitingReady||(!cramped&&countdown<=0);count.textContent=cramped?'화면 공간을 넓혀 주세요':String(Math.ceil(countdown));count.style.fontSize=cramped?'16px':'';if(countdown<=0&&!round.state.done)round.advance(clock-3);
   const s=round.state,m=MODES[mode],remain=Math.max(0,Math.ceil(60-s.elapsed));$('[data-time]').textContent=s.elapsed>60?'마무리':String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');$('[data-progress]').textContent='획득 '+s.caught+'/'+m.count;$('[data-life]').textContent='♥'.repeat(s.life)+'♡'.repeat(m.life-s.life);$('[data-combo]').textContent='COMBO '+s.combo;$('[data-coins]').textContent='✦ +'+Math.floor(s.caught*m.coin);draw(now);if(s.done&&effects.length===0){finish();return;}raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{last=performance.now();});

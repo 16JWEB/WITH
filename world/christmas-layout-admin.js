@@ -690,7 +690,7 @@ export const ADMIN_WINTER_DISTRICTS=Object.freeze([
  Object.freeze({number:6,id:'winter-land',name:'겨울 놀이공원',x:72,z:-18,half:15,reserved:true}),
  Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-72,z:72,half:22.5,reserved:true}),
  Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:69.75,half:28.5}),
- Object.freeze({number:9,id:'market',name:'크리스마스 마켓',x:72,z:72,half:22.5,reserved:true})
+ Object.freeze({number:9,id:'market',name:'위드스퀘어',x:72,z:72,half:22.5,reserved:true})
 ]);
 export function expansionLayout(winter){
  const oldLimit=winter?24:19,limit=winter?ADMIN_MAP_LIMIT:oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];

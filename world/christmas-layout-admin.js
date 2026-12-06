@@ -695,14 +695,15 @@ export function expansionLayout(winter){
   roads.length=0;
   const H=(x,z,w)=>roads.push({x,z,w,d:4.2,axis:'x'}),V=(x,z,d)=>roads.push({x,z,w:4.2,d,axis:'z'});
   // Keep the 3x3 district topology while extending links to the relocated facilities.
-  H(-66,0,84);H(49.5,0,51); // east promenade ends at the clock forecourt
+  H(-66,0,84);H(59,0,70); // east promenade reaches the Ferris wheel forecourt
   V(0,-57.5,67); // core to tower entrance at -90.5
   H(0,-36.5,144);H(0,44,74);H(0,94,74);
   V(0,34.25,19.5);V(0,101,14); // south core approach and spawn
   for(const x of [-37,37])V(x,28.75,130.5);
   V(72,-52,31.6);V(-72,-46.25,19.5); // game house and sled
-  for(const x of [-72,72])V(x,-7,14);
-  V(72,-27.25,18.5);H(67,-18,10);H(76,-18,8);H(72,-55,38);
+  V(-72,-7,14);V(72,-5.5,11);
+  // Bypass the central clock tower on both sides, keeping the south gate and game house connected.
+  V(72,-30.75,11.5);H(72,-25,18);H(72,-11,18);V(63,-18,14);V(81,-18,14);H(72,-55,38);
   for(const x of [-72,72])V(x,35,70);
   H(72,44,70);H(-72,44,70);H(72,94,70);H(-72,94,70);
  }
@@ -885,7 +886,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:82,z:0},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:54,z:-19,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:50,z:-27,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH Winter Land';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});

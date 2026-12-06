@@ -24,7 +24,7 @@ export function buildGameHall(T,compact=false){
  function tex(data,srgb,rx,ry){const t=new T.DataTexture(data,px.size,px.size,T.RGBAFormat);if(srgb)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=compact?2:4;t.needsUpdate=true;return t;}
  const wood={map:tex(px.color,true,6,1),bumpMap:tex(px.height,false,6,1),bumpScale:.022};
  const shortWood={map:tex(px.color,true,2,1),bumpMap:tex(px.height,false,2,1),bumpScale:.020};
- const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,wood),plankAlt:mat(0xa97445,wood),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),dark:mat(0x39291e),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b)};
+ const mats={wall:mat(0xb47743,shortWood),plank:mat(0xb98550,{...wood,roughness:.43,metalness:.025}),plankAlt:mat(0xa97445,{...wood,roughness:.47,metalness:.025}),beam:mat(0x714326,shortWood),trim:mat(0x86502e,shortWood),ceiling:mat(0xab7547,shortWood),door:mat(0x963c30,shortWood),gold:mat(0xd2a04d,{metalness:.38,roughness:.4}),dark:mat(0x39291e),glass:mat(0xffd999,{emissive:0xffbb65,emissiveIntensity:.72,roughness:.38}),snow:mat(0xe8edff),windowSky:mat(0xc6dfff,{emissive:0x91b5de,emissiveIntensity:.24,roughness:.43}),glow:lit(0xffdf9b)};
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?10:16,compact?6:10),dummy=new T.Object3D(),batches=new Map();
  function part(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const id=key+(geo===box?'B':'S');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
@@ -76,17 +76,21 @@ export function buildGameHall(T,compact=false){
  for(const side of [-1,1])for(const z of [-11,-5.5,0,5.5,11]){
   B('gold',side*14.57,4.62,z,.13,.50,.47);B('glass',side*14.43,4.54,z,.30,.40,.31);B('gold',side*14.43,4.80,z,.40,.10,.41);B('gold',side*14.43,4.29,z,.36,.10,.36);
  }
- const light=new T.PointLight(0xffcf94,95,36,2);light.position.set(0,8.3,0);light.castShadow=false;root.add(light);
+ const light=new T.PointLight(0xffca86,145,36,2);light.position.set(0,8.3,0);light.castShadow=false;root.add(light);
  // High central decorative sign and wall-mounted symbols; no font or asset requests.
- const cv=document.createElement('canvas');cv.width=1024;cv.height=256;const ctx=cv.getContext('2d');
- ctx.fillStyle='#704629';ctx.fillRect(0,0,1024,256);ctx.strokeStyle='#e7b76a';ctx.lineWidth=12;ctx.strokeRect(8,8,1008,240);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff2d5';ctx.font='bold 90px sans-serif';ctx.fillText('WITH GAME HOUSE',512,107);ctx.font='bold 34px sans-serif';ctx.fillStyle='#f3d9ad';ctx.fillText('LEARN  ·  PLAY  ·  GROW',512,194);
+ const cv=document.createElement('canvas');cv.width=1024;cv.height=320;const ctx=cv.getContext('2d');
+ // Carved dark wood plaque with softly luminous double gilded molding.
+ function outline(c,inset){const l=inset,t=inset+22,r=1024-inset,b=320-inset-14;c.beginPath();c.moveTo(l+90,t);c.lineTo(r-90,t);c.quadraticCurveTo(r-55,t,r-48,t+32);c.quadraticCurveTo(r,t+40,r,b-46);c.quadraticCurveTo(r-48,b-30,r-72,b);c.lineTo(l+72,b);c.quadraticCurveTo(l+48,b-30,l,b-46);c.quadraticCurveTo(l,t+40,l+48,t+32);c.quadraticCurveTo(l+55,t,l+90,t);c.closePath();}
+ const plaque=ctx.createLinearGradient(0,0,0,320);plaque.addColorStop(0,'#654126');plaque.addColorStop(.5,'#382418');plaque.addColorStop(1,'#57321e');outline(ctx,17);ctx.fillStyle=plaque;ctx.fill();ctx.shadowColor='#ffb340';ctx.shadowBlur=21;ctx.strokeStyle='#ffcc70';ctx.lineWidth=13;ctx.stroke();ctx.shadowBlur=0;outline(ctx,37);ctx.strokeStyle='#ffe6a0';ctx.lineWidth=3;ctx.stroke();
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#ffb85b';ctx.shadowBlur=13;ctx.fillStyle='#fff3d6';ctx.font='bold 78px sans-serif';ctx.fillText('WITH GAME HOUSE',512,146,850);ctx.shadowBlur=6;ctx.font='bold 31px sans-serif';ctx.fillText('✦  LEARN  ·  PLAY  ·  GROW  ✦',512,222,770);ctx.shadowBlur=0;
+ for(const side of [-1,1])for(let j=0;j<5;j++){ctx.save();ctx.translate(512+side*(388+10*Math.sin(j*.5)),185+j*14);ctx.rotate(side*(.7+j*.12));ctx.fillStyle='#e9bb66';ctx.beginPath();ctx.ellipse(0,0,6,17,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  const signTexture=new T.CanvasTexture(cv);signTexture.colorSpace=T.SRGBColorSpace;signTexture.anisotropy=compact?2:4;
- B('beam',0,6.9,-14.69,8.35,2.12,.25);
- const sign=new T.Mesh(new T.PlaneGeometry(8.10,2.025),new T.MeshBasicMaterial({map:signTexture,toneMapped:false}));sign.position.set(0,6.9,-14.54);root.add(sign);
+ B('beam',0,7.14,-14.78,10.35,2.88,.18);
+ const sign=new T.Mesh(new T.PlaneGeometry(10.45,3.27),new T.MeshBasicMaterial({map:signTexture,transparent:true,alphaTest:.05,toneMapped:false}));sign.position.set(0,7.14,-14.64);root.add(sign);
  // Shared warm floor pools under the ceiling fixtures. No extra render pass.
  const n=64,pixels=new Uint8Array(n*n*4);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=Math.max(0,1-Math.hypot((i+.5)/n*2-1,(j+.5)/n*2-1)),k=(j*n+i)*4;pixels[k]=pixels[k+1]=pixels[k+2]=255;pixels[k+3]=Math.round(255*a*a);}
  const poolTex=new T.DataTexture(pixels,n,n,T.RGBAFormat);poolTex.magFilter=poolTex.minFilter=T.LinearFilter;poolTex.needsUpdate=true;
- const poolMat=new T.MeshBasicMaterial({map:poolTex,color:0xffbd6c,transparent:true,opacity:.18,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),poolGeo=new T.PlaneGeometry(1,1);
+ const poolMat=new T.MeshBasicMaterial({map:poolTex,color:0xffbd6c,transparent:true,opacity:.12,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),poolGeo=new T.PlaneGeometry(1,1);
  const pools=new T.InstancedMesh(poolGeo,poolMat,6);let k=0;
  for(const x of [-7.4,0,7.4])for(const z of [-6.5,6.5]){dummy.position.set(x,.021,z);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(9,9,1);dummy.updateMatrix();pools.setMatrixAt(k++,dummy.matrix);}
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
@@ -95,6 +99,7 @@ export function buildGameHall(T,compact=false){
   items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});
   a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);
  }
+ root.add(buildGameHallFestivalLighting(T,compact));
  return {root,obstacles:[],limit:s.limit,spawn:{x:0,z:s.spawnZ,heading:Math.PI},door:gameHallDoor('east-north'),cameraLimit:gameHallCameraLimit};
 }
 
@@ -156,4 +161,57 @@ export function buildGameHallLounge(T,compact=false){
  for(const z of [-11,-7,-3,1,5,9,13]){O('light',-14.36,8.25,z,.12,.12,.12);O('light',14.36,8.25,z,.12,.12,.12);}
  for(const {key,geo,items} of batches.values()){const mesh=new T.InstancedMesh(geo,mats[key],items.length);items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],j)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);}
  return {root,obstacles,bounds};
+}
+
+/** Stage 3: warm festival illumination. All decorations are static and collision-free. */
+export function buildGameHallFestivalLighting(T,compact=false){
+ const root=new T.Group();root.name='Game hall · golden festival lighting';
+ const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),cableEnds=[],bulbs=[],goldParts=[],starPositions=[];
+ const basic=c=>new T.MeshBasicMaterial({color:c,toneMapped:false});
+ const warm=basic(0xffe1a0),silver=basic(0xfff3d2),gold=new T.MeshStandardMaterial({color:0xc59242,metalness:.4,roughness:.46});
+ const cableMat=new T.MeshStandardMaterial({color:0x78502c,roughness:.86});
+ const sphere=new T.SphereGeometry(1,compact?8:12,compact?6:8),cylinder=new T.CylinderGeometry(1,1,1,compact?6:10),box=new T.BoxGeometry(1,1,1);
+ function instance(name,geo,mat,items,write){if(!items.length)return;const m=new T.InstancedMesh(geo,mat,items.length);m.name=name;items.forEach((v,i)=>{dummy.position.set(0,0,0);dummy.quaternion.identity();dummy.scale.set(1,1,1);write(v,dummy);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();root.add(m);return m;}
+ function cable(a,b,r=.035){cableEnds.push({a,b,r});}
+ function bulb(x,y,z,size=.105,cool=false){bulbs.push({x,y,z,size,cool});}
+ function swag(a,b,sag){const distance=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.max(8,Math.ceil(distance/(compact?.61:.43)));let last=null;for(let j=0;j<=n;j++){const t=j/n,v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t];if(last)cable(last,v);if(j<n||!last)bulb(v[0],v[1]-.065,v[2],.10,j%5===2);last=v;}}
+ // Garlands follow the rear windows and side timber beams, with deliberate draping.
+ const rear=[-14,-10,-4,4,10,14];for(let i=0;i<rear.length-1;i++)swag([rear[i],5.94,-13.98],[rear[i+1],5.94,-13.98],.64);
+ for(const side of [-1,1]){const x=side*14.08,anchors=[-13.8,-7.4,0,7.4,13.8];for(let j=0;j<anchors.length-1;j++)swag([x,8.18,anchors[j]],[x,8.18,anchors[j+1]],.83);}
+ // Sculpted double-sided pendant stars; hanging cords attach to the existing ceiling.
+ function starShape(r){const s=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,k=i%2?r*.47:r,x=k*Math.cos(a),y=k*Math.sin(a);if(i===0)s.moveTo(x,y);else s.lineTo(x,y);}s.closePath();return s;}
+ const shellGeo=new T.ExtrudeGeometry(starShape(1),{depth:.16,bevelEnabled:true,bevelSize:.045,bevelThickness:.045,bevelSegments:compact?1:2,steps:1,curveSegments:1});shellGeo.translate(0,0,-.08);
+ const faceGeo=new T.ShapeGeometry(starShape(.83));const faceMat=new T.MeshBasicMaterial({color:0xffe5a8,side:T.DoubleSide,toneMapped:false});
+ for(const [x,y,z,r] of [[-8.5,8.65,-8.2,1.12],[8.5,8.65,-8.2,1.12],[-8.5,8.8,7.6,.88],[8.5,8.8,7.6,.88],[0,9.5,-.5,1.05]]){
+  starPositions.push({x,y,z,r});cable([x,13.82,z],[x,y+r,z],.045);goldParts.push([x,y+r+.10,z,.23,.19,.23]);bulb(x,y,z,r*.43,false);
+ }
+ // Signature star above the illuminated sign and small brass window-sill stars.
+ starPositions.push({x:0,y:9.18,z:-14.16,r:.78});bulb(0,9.18,-14.16,.27,false);
+ for(const x of [-10,-4,4,10]){starPositions.push({x,y:1.74,z:-14.04,r:.28});bulb(x,1.74,-14.04,.13,false);}
+ instance('Brass pendant stars',shellGeo,gold,starPositions,(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.r);});
+ const faces=starPositions.flatMap(v=>[-1,1].map(side=>({...v,side})));
+ instance('Luminous pendant star faces',faceGeo,faceMat,faces,(v,d)=>{d.position.set(v.x,v.y,v.z+v.side*v.r*.135);d.rotation.y=v.side<0?Math.PI:0;d.scale.setScalar(v.r);});
+ instance('Garland cables and pendant cords',cylinder,cableMat,cableEnds,(v,d)=>{const a=new T.Vector3(...v.a),b=new T.Vector3(...v.b),axis=b.clone().sub(a);d.position.copy(a.add(b).multiplyScalar(.5));d.quaternion.setFromUnitVectors(up,axis.clone().normalize());d.scale.set(v.r,axis.length(),v.r);});
+ instance('Warm festive bulbs',sphere,warm,bulbs.filter(v=>!v.cool),(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.size);});
+ instance('Ivory festive bulbs',sphere,silver,bulbs.filter(v=>v.cool),(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.size);});
+ // Indirect LED trim follows the actual book shelves, console and window sills.
+ const strips=[];for(let j=0;j<5;j++)strips.push([-12.43,.40+j*.89,-9.5,.065,.065,4.42]);
+ strips.push([0,1.17,-12.91,12.2,.055,.055]);for(const x of [-10,-4,4,10])strips.push([x,1.36,-14.18,3.52,.055,.08]);
+ strips.push([-14.21,10.19,0,.07,.075,28],[14.21,10.19,0,.07,.075,28],[0,10.19,-14.21,28,.075,.07]);
+ instance('Concealed golden light strips',box,warm,strips,(v,d)=>{d.position.set(...v.slice(0,3));d.scale.set(...v.slice(3));});
+ instance('Pendant brass fittings',box,gold,goldParts,(v,d)=>{d.position.set(...v.slice(0,3));d.scale.set(...v.slice(3));});
+ // Shared soft glow texture rendered as one points batch, no bloom pipeline.
+ const p=new T.BufferGeometry();p.setAttribute('position',new T.Float32BufferAttribute(bulbs.flatMap(v=>[v.x,v.y,v.z]),3));p.setAttribute('size',new T.Float32BufferAttribute(bulbs.map(v=>v.size),1));p.computeBoundingSphere();
+ const glowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+ vertexShader:`attribute float size;varying float alpha;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(size*760./max(1.,-mv.z),3.,${compact?'48.':'78.'});alpha=.85;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`varying float alpha;void main(){float r=length(gl_PointCoord*2.-1.);float a=(exp(-r*r*4.)*.34+exp(-r*r*18.)*.28)*(1.-smoothstep(.65,1.,r))*alpha;gl_FragColor=vec4(1.,.68,.28,a);}`});
+ const halos=new T.Points(p,glowMat);halos.name='Soft golden bulb halos';root.add(halos);
+ // Baked floor reflection: single transparent texture, below the rugs, no mirror/extra camera.
+ const cv=document.createElement('canvas');cv.width=cv.height=compact?256:512;const c=cv.getContext('2d');
+ if(c){const n=cv.width;function pool(x,z,rx,rz,opacity){c.save();c.translate((x+15)/30*n,(z+15)/30*n);c.scale(rx/30*n,rz/30*n);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,190,100,'+opacity+')');g.addColorStop(.38,'rgba(255,161,67,'+(opacity*.48)+')');g.addColorStop(1,'rgba(255,151,58,0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();}
+ for(const v of starPositions)pool(v.x,v.z,2.9,4.0,.30);
+ for(const x of [-10,-4,4,10]){pool(x,-11.5,2.5,5.4,.36);for(const dx of [-.74,.74])for(const dz of [-.7,.7]){c.save();c.translate((x+dx+15)/30*n,(-10.4+dz+15)/30*n);c.transform(1,0,.30,1,0,0);const w=n*.034,h=n*.057;const g=c.createLinearGradient(0,-h/2,0,h/2);g.addColorStop(0,'rgba(255,224,159,.03)');g.addColorStop(.36,'rgba(255,219,148,.18)');g.addColorStop(1,'rgba(255,187,90,.015)');c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h);c.restore();}}
+ pool(-9.15,-1,2.0,2.8,.26);pool(11.6,-5,3.1,3.7,.24);pool(11.6,5,3.1,3.7,.24);
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;const reflection=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));reflection.rotation.x=-Math.PI/2;reflection.position.y=.015;reflection.name='Baked timber reflection and window light';root.add(reflection);}
+ root.userData.lightingStats={bulbs:bulbs.length,stars:starPositions.length,extraPointLights:0,batches:root.children.length};return root;
 }

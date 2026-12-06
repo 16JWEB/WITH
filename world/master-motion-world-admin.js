@@ -1,6 +1,6 @@
 // WITH admin-only world backdancers. Never persists a selection or modifies player travel.
 import {formation} from './master-motion-admin.js?v=1';
-import {createHumanFirestarter} from './master-motion-firestarter-admin.js?v=3';
+import {createHumanFirestarter} from './master-motion-firestarter-admin.js?v=4';
 const SPACING=2.8,RADIUS=1.1,PLAYER_CLEARANCE=1.35,MIN_Z=-.55,MAX_Z=2.55;
 const finitePoint=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 function point(anchor,heading,x,z){const c=Math.cos(heading),s=Math.sin(heading);return {x:anchor.x+x*c+z*s,z:anchor.z-x*s+z*c};}

@@ -1157,8 +1157,12 @@ export function buildCrystalTower(T){
  const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
  const lightLevel=towerLightingTarget('night');let lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10,previousAccent=-1;
  const rideAudio=createTowerRideAudio();
+ const kiosk=buildBoardingKiosk(T,{label:'올라가기',rideId:'aurora',x:2.25,z:spec.entryZ-spec.z+.10,yaw:0});root.add(kiosk.root);
+ const queue=buildBoardingCord(T,{x:0,z:spec.entryZ-spec.z-1.15,yaw:Math.PI/2});root.add(queue.root);
+ for(const o of [...kiosk.obstacles,...queue.obstacles])obstacles.push({...o,x:o.x+spec.x,z:o.z+spec.z,cameraSpheres:o.cameraSpheres.map(p=>({...p,x:p.x+spec.x,z:p.z+spec.z}))});
+ let queueOpen=false;
  function updateLighting(time,phase='night'){
-  const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;
+  const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;queue.update(t,queueOpen);
   arrivalAge=Math.min(3,arrivalAge+dt);
   // setCab is only called during rides; extinguish the trailing highlight if
   // motion has stopped even when no further setCab call arrives.
@@ -1178,11 +1182,12 @@ export function buildCrystalTower(T){
   pulseTarget=pulse.active?1:0;if(pulse.active)pulseClock=lastLightTime;
  }
  function setRideFrame(frame){
+  queueOpen=frame.height<.05&&(frame.phase==='closing'||frame.phase==='opening');
   displayMode=frame.phase==='closing'?'DOORS CLOSING':frame.phase==='moving'?(frame.direction>0?'ASCENDING':'DESCENDING'):frame.phase==='opening'?'DOORS OPENING':frame.height>0?'OBSERVATORY':'GROUND';
   setCab(frame.height,frame.open);
  }
  function celebrateArrival(){arrivalAge=0;}
- setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit};
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit};
 }
 
 
@@ -1238,39 +1243,15 @@ export function buildWinterLandPreview(T){
   if(id==='wheel')station.rotation.y=-Math.PI/2;
   // Offset the sign to the side, leaving the approach and boarding pad clear.
   const side=id==='carousel'?{x:e.x+2.25,z:e.z}:{x:e.x,z:e.z+2.25};
-  if(id==='carousel'){
-   const board=group(side.x,side.z,s.name+' 탑승 안내');
-   block(board,wood,0,.94,0,.18,1.88,.18);block(board,gold,0,1.78,0,.25,.10,.25);
-   block(board,wood,0,2.1,0,3.3,.86,.13);sign(board,s.name+' 탑승하기',0,2.1,.078,3.2);
-   solid(side.x,side.z,.16,1.9);
-  }else{
-   // Replaceable attendant kiosk; only its presentation is tied to this model.
-   const kiosk=group(side.x,side.z,'WITH LAND · 관람차 탑승 기계');kiosk.rotation.y=-Math.PI/2;
-   block(kiosk,stone,0,.12,0,1.05,.24,.90);
-   const body=block(kiosk,wood,0,1.04,0,.94,1.65,.68);body.userData.parkRideId=id;boardingTargets.push(body);
-   block(kiosk,gold,0,1.87,0,1.06,.14,.77);
-   const screen=sign(kiosk,'탑승하기',0,1.55,.37,.84);screen.userData.parkRideId=id;boardingTargets.push(screen);
-   block(kiosk,blue,0,1.14,.36,.66,.40,.065);
-   sign(kiosk,'탑승하기',0,2.16,.08,1.75);
-   mesh(ball,lamp,kiosk,0,1.12,.42,.085,.085,.045);
-   solid(side.x,side.z,.58,2.25);
-  }
+  const kiosk=buildBoardingKiosk(T,{label:'탑승하기',rideId:id,x:side.x,z:side.z,yaw:id==='wheel'?-Math.PI/2:0});root.add(kiosk.root);boardingTargets.push(...kiosk.targets);obstacles.push(...kiosk.obstacles);
  }
+ const queueGates=['wheel','carousel'].map(id=>{
+  const e=rides.specs[id].entry;
+  const g=buildBoardingCord(T,{x:e.x+(id==='wheel'?1.45:0),z:e.z-(id==='carousel'?1.45:0),yaw:id==='wheel'?0:Math.PI/2});
+  root.add(g.root);obstacles.push(...g.obstacles);return {id,g};
+ });
+ function updateCord(t){for(const {id,g} of queueGates)g.update(t,rides.occupied(id)&&rides.docked(id));}
 
- // Red velvet queue cord across the staircase entrance. It retracts when the
- // reserved cabin is docked, and closes as soon as the ride moves again.
- const e=rides.specs.wheel.entry,gate=group(e.x+1.45,e.z,'관람차 탑승 대기 차단봉');
- for(const z of [-1.48,1.48]){
-  cyl(gate,gold,0,.08,z,.28,.16);cyl(gate,wood,0,.72,z,.105,1.35);
-  mesh(ball,gold,gate,0,1.42,z,.15,.15,.15);solid(e.x+1.45,e.z+z,.23,1.58);
- }
- // Ground navigation stops at the cord; reserved boarding motion uses its own path.
- for(let z=-1.15;z<=1.16;z+=.38)solid(e.x+1.45,e.z+z,.19,1.32);
- const cord=new T.Group();gate.add(cord);
- const cordPoints=[new T.Vector3(0,1.27,-1.48),new T.Vector3(0,1.05,0),new T.Vector3(0,1.27,1.48)];
- const rope=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cordPoints),20,.065,8,false),red);cord.add(rope);
- let cordOpen=0,cordTime=0;
- function updateCord(t){const dt=Math.max(0,Math.min(.1,t-cordTime));cordTime=t;const open=rides.occupied('wheel')&&rides.docked('wheel');cordOpen+=((open?1:0)-cordOpen)*(1-Math.exp(-dt*12));const f=Math.max(.015,1-cordOpen);cord.scale.z=f;cord.position.z=-1.48*(1-f);cord.visible=f>.025;}
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
@@ -2038,4 +2019,30 @@ export function winterCabinView(p,yaw,pitch,distance){
  const r=1.64+Math.max(0,Math.min(1,(distance-.25)/.60))*.14;
  const cx=p.x-.53,cy=p.y+1.55,cz=p.z;
  return {x:cx-r*Math.cos(a),y:cy+.22+Math.max(-.30,Math.min(.55,Math.sin(pitch)*.75)),z:cz+r*Math.sin(a),target:{x:p.x,y:cy,z:cz}};
+}
+
+/** Shared replaceable attendant kiosk for all three attractions. */
+export function buildBoardingKiosk(T,{label,rideId,x,z,yaw=0}){
+ const root=new T.Group();root.name=rideId+' · boarding kiosk';root.position.set(x,0,z);root.rotation.y=yaw;
+ const wood=new T.MeshStandardMaterial({color:0x8e5a3c,roughness:.72}),gold=new T.MeshStandardMaterial({color:0xd6ad62,metalness:.35,roughness:.4}),stone=new T.MeshStandardMaterial({color:0xb5a38b}),blue=new T.MeshStandardMaterial({color:0x304c76}),lamp=new T.MeshBasicMaterial({color:0xffdf97,toneMapped:false});
+ const box=new T.BoxGeometry(1,1,1),targets=[];
+ function block(m,x,y,z,w,h,d){const o=new T.Mesh(box,m);o.position.set(x,y,z);o.scale.set(w,h,d);root.add(o);return o;}
+ function sign(label,y,z,w,h){const c=document.createElement('canvas');c.width=512;c.height=192;const ctx=c.getContext('2d');ctx.fillStyle='#263d50';ctx.fillRect(0,0,512,192);ctx.strokeStyle='#f0ca81';ctx.lineWidth=10;ctx.strokeRect(8,8,496,176);ctx.font='bold 65px sans-serif';ctx.fillStyle='#fff0c7';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,98);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));o.position.set(0,y,z);root.add(o);return o;}
+ block(stone,0,.12,0,1.05,.24,.90);const body=block(wood,0,1.04,0,.94,1.65,.68);
+ block(gold,0,1.87,0,1.06,.14,.77);const screen=sign(label,1.48,.37,.84,.36);const header=sign(label,2.12,.08,1.6,.60);
+ block(blue,0,1.03,.36,.66,.30,.065);const light=new T.Mesh(new T.SphereGeometry(.075,10,8),lamp);light.position.set(0,1.04,.42);root.add(light);
+ for(const o of [body,screen,header]){o.userData.parkRideId=rideId;targets.push(o);}
+ return {root,targets,obstacles:[{x,z,r:.58,h:2.45,cameraSpheres:[{x,y:1.0,z,r:.58}]}]};
+}
+export function buildBoardingCord(T,{x,z,yaw=0}){
+ const root=new T.Group();root.name='Velvet boarding queue';root.position.set(x,0,z);root.rotation.y=yaw;
+ const gold=new T.MeshStandardMaterial({color:0xd6ad62,metalness:.4,roughness:.35}),wood=new T.MeshStandardMaterial({color:0x805333}),red=new T.MeshStandardMaterial({color:0xa82e3d,roughness:.8}),obstacles=[];
+ function mesh(g,m,y,z){const o=new T.Mesh(g,m);o.position.set(0,y,z);root.add(o);return o;}
+ function solid(localZ,r,h){const px=x+Math.sin(yaw)*localZ,pz=z+Math.cos(yaw)*localZ;obstacles.push({x:px,z:pz,r,h,cameraSpheres:[{x:px,y:h*.5,z:pz,r}]});}
+ for(const k of [-1.48,1.48]){mesh(new T.CylinderGeometry(.28,.28,.16,16),gold,.08,k);mesh(new T.CylinderGeometry(.105,.105,1.35,12),wood,.72,k);mesh(new T.SphereGeometry(.15,12,8),gold,1.42,k);solid(k,.23,1.58);}
+ for(let k=-1.15;k<=1.16;k+=.38)solid(k,.19,1.32);
+ const cord=new T.Group();root.add(cord);const points=[new T.Vector3(0,1.27,-1.48),new T.Vector3(0,1.05,0),new T.Vector3(0,1.27,1.48)];cord.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),20,.065,8,false),red));
+ let value=0,last=null;
+ function update(t,open){const dt=last===null?0:Math.max(0,Math.min(.1,t-last));last=t;value+=((open?1:0)-value)*(1-Math.exp(-dt*12));const f=Math.max(.015,1-value);cord.scale.z=f;cord.position.z=-1.48*(1-f);cord.visible=f>.025;}
+ return {root,obstacles,update};
 }

@@ -64,14 +64,15 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  const confirmation=document.createElement('dialog');confirmation.id='fashionConfirm';confirmation.setAttribute('aria-label','상품 구매 확인');confirmation.innerHTML='<h3>상품 구매 확인</h3><p data-summary></p><p data-after></p><button type="button" data-yes>구매 확정</button><button type="button" data-no>취소</button>';document.body.append(confirmation);
  const yes=confirmation.querySelector('[data-yes]'),no=confirmation.querySelector('[data-no]');
  const format=n=>Number.isSafeInteger(n)?n.toLocaleString('ko-KR')+' WC':'—';
+ const giftOnly=p=>!!p&&['christmas-preview-set','santa-hat','winter-scarf'].includes(p.id);
  const owned=p=>{const q=quote(p);return q? q.complete:ownership.has(p.id);};
  const payable=p=>quote(p)?.price??p.price;
- function refreshPurchase(){const s=wallet?.snapshot;balance.textContent=s?.available?format(s.balance):'—';if(!FASHION_PURCHASES_ENABLED||selected?.previewOnly){buy.disabled=true;buy.textContent='미리보기 전용 · 구매 준비 중';return;}buy.disabled=busy||!selected||owned(selected)||!ownership.ready||!s?.available||!canAccess();buy.textContent=busy?'구매 처리 중…':!selected?'상품을 선택하세요':owned(selected)?'보유 중 · 인벤토리에서 장착':!ownership.ready||!s?.available?'지갑 확인 중 · 구매 불가':'구매하기 · '+format(payable(selected));}
- buy.onclick=()=>{if(!FASHION_PURCHASES_ENABLED||selected?.previewOnly||busy||!canAccess()||!dialog.open||!selected||owned(selected)||!ownership.ready)return;const s=wallet?.snapshot;if(!s?.available){purchaseStatus.textContent='지갑을 확인할 수 없습니다.';return;}const cost=payable(selected);if(s.balance<cost){purchaseStatus.textContent='위드코인이 '+format(cost-s.balance)+' 부족합니다.';return;}confirmProduct={...selected,confirmedPrice:cost};confirmation.querySelector('[data-summary]').textContent=selected.name+' · '+format(cost);confirmation.querySelector('[data-after]').textContent='구매 후 예상 잔액: '+format(s.balance-cost);confirmation.showModal();};
+ function refreshPurchase(){const s=wallet?.snapshot;balance.textContent=s?.available?format(s.balance):'—';if(giftOnly(selected)){buy.disabled=true;buy.textContent=owned(selected)?'선물 보유 중':'크리스마스 트리 앞 선물상자에서 획득';return;}if(!FASHION_PURCHASES_ENABLED||selected?.previewOnly){buy.disabled=true;buy.textContent='미리보기 전용 · 구매 준비 중';return;}buy.disabled=busy||!selected||owned(selected)||!ownership.ready||!s?.available||!canAccess();buy.textContent=busy?'구매 처리 중…':!selected?'상품을 선택하세요':owned(selected)?'보유 중 · 인벤토리에서 장착':!ownership.ready||!s?.available?'지갑 확인 중 · 구매 불가':'구매하기 · '+format(payable(selected));}
+ buy.onclick=()=>{if(giftOnly(selected)||!FASHION_PURCHASES_ENABLED||selected?.previewOnly||busy||!canAccess()||!dialog.open||!selected||owned(selected)||!ownership.ready)return;const s=wallet?.snapshot;if(!s?.available){purchaseStatus.textContent='지갑을 확인할 수 없습니다.';return;}const cost=payable(selected);if(s.balance<cost){purchaseStatus.textContent='위드코인이 '+format(cost-s.balance)+' 부족합니다.';return;}confirmProduct={...selected,confirmedPrice:cost};confirmation.querySelector('[data-summary]').textContent=selected.name+' · '+format(cost);confirmation.querySelector('[data-after]').textContent='구매 후 예상 잔액: '+format(s.balance-cost);confirmation.showModal();};
  no.onclick=()=>{if(!busy)confirmation.close();};
  confirmation.addEventListener('cancel',e=>{if(busy)e.preventDefault();});confirmation.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&busy)e.preventDefault();});confirmation.addEventListener('keyup',e=>e.stopPropagation());
  confirmation.addEventListener('close',()=>{if(!busy&&!confirmation.open)confirmProduct=null;});
- yes.onclick=async()=>{if(!FASHION_PURCHASES_ENABLED||confirmProduct?.previewOnly||busy||!confirmation.open||!dialog.open||!canAccess()||!confirmProduct)return;const p=confirmProduct;busy=true;yes.disabled=no.disabled=true;refreshPurchase();
+ yes.onclick=async()=>{if(giftOnly(confirmProduct)||!FASHION_PURCHASES_ENABLED||confirmProduct?.previewOnly||busy||!confirmation.open||!dialog.open||!canAccess()||!confirmProduct)return;const p=confirmProduct;busy=true;yes.disabled=no.disabled=true;refreshPurchase();
   try{const r=await wallet.purchaseFashion(p.id,p.confirmedPrice);if(r.ok){await ownership.refresh();purchaseStatus.textContent=!ownership.ready?'구매 기록 저장됨 · 다시 열어 보유 상태를 확인해 주세요.':r.duplicate?'이미 보유한 상품입니다. 추가 차감되지 않았습니다.':'구매 완료! 인벤토리에서 장착할 수 있습니다.';}else{purchaseStatus.textContent=({insufficient:'위드코인이 부족합니다.',denied:'월드 접근이 종료되었습니다.','price-changed':'보유 상태가 변경되었습니다. 가격을 확인해 다시 구매하세요.',storage:'저장 오류 · 다시 확인해 주세요.',corrupt:'지갑 기록 오류 · 구매 중단'})[r.code]||'구매 실패';await wallet.refresh();}}
   catch(e){purchaseStatus.textContent='구매 결과 확인 실패 · 다시 열어 보유 상태를 확인해 주세요.';console.warn(e);}finally{busy=false;yes.disabled=no.disabled=false;if(confirmation.open)confirmation.close();confirmProduct=null;render();}
  };
@@ -81,14 +82,14 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  panel.append(actions,status);
  function apply(){try{onFit({...state});status.textContent='착용 중: '+(items.filter(p=>fittingVisible(p,state)).map(p=>p.name).join(' · ')||'기본 외형');}catch(error){status.textContent='미리보기 오류 · 다시 선택해 주세요.';console.warn('Fashion fitting unavailable',error);}render();}
  function quote(p){return fashionSetQuote(p.id,id=>ownership.ready&&ownership.has(id)===true);}
- function price(p){const v=document.createElement('span');v.className='fashion-price';const q=quote(p);
+ function price(p){const v=document.createElement('span');v.className='fashion-price';if(giftOnly(p)){v.textContent=owned(p)?'무료 선물 · 보유 중':'무료 선물 · 트리 앞 상자';return v;}const q=quote(p);
   if(q?.complete){v.textContent='전체 보유 · '+format(q.base);return v;}if(!q&&owned(p)){v.textContent='보유 중 · '+format(p.price);return v;}
   const coin=document.createElement('img');coin.src='./with-coin-admin.svg?v=1';coin.alt='';
   v.append(coin,format(q?.price??p.price)+((!FASHION_PURCHASES_ENABLED||p.previewOnly)?' (예정)':''));
 
   return v;
  }
- function setDetails(p){const q=quote(p);if(!q)return null;const box=document.createElement('div');box.style.cssText='border-top:1px solid #e1ceba;padding-top:6px;margin-top:6px';
+ function setDetails(p){if(giftOnly(p))return null;const q=quote(p);if(!q)return null;const box=document.createElement('div');box.style.cssText='border-top:1px solid #e1ceba;padding-top:6px;margin-top:6px';
   for(const label of ['개별 합계: '+format(q.individualTotal),'풀세트 기본가: '+format(q.base),ownership.ready?'이미 보유한 구성품: '+format(q.deduction):'구매 기록 확인 중', '남은 구성품: '+q.remaining.length+' / '+(q.remaining.length+q.purchased.length),q.complete?'모든 구성품 보유':'남은 구성품 구매가: '+format(q.price)]){const row=document.createElement('p');row.textContent=label;box.append(row);}return box;
  }
  function backToSets(){openedSet=null;category='set';selected=null;purchaseStatus.textContent='';render();}

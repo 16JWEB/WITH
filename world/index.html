@@ -979,6 +979,7 @@ function setCastExpression(i,force=false){
  fur.roughness=i===0?1:appearancePalette().rough;if(previousRoughness!==!!fur.roughnessMap)fur.needsUpdate=true;castEyeIndex=i;
 }
 function setCharacterAppearance(mode){
+ stopMojiriDance();
  if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8,9,10].includes(mode)||mode===appearanceMode)return false;
  const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
  let assets=appearanceCache.get(assetKey);
@@ -1021,12 +1022,15 @@ const marker=mesh(new T.RingGeometry(.22,.29,40),new T.MeshBasicMaterial({color:
 const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:0,pitch:.22,distance:6.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
 // UI and input bridge. Cancellation restores the model before forwarding the original action.
 const skillToggle=document.getElementById('skillToggle'),skillPanel=document.getElementById('skillPanel'),skillButton=document.getElementById('portalSkill'),skillHint=document.getElementById('skillHint');
+var mojiriDance=null,mojiriDanceButton=null;
+function syncMojiriDanceButton(){if(!mojiriDanceButton)return;const active=!!mojiriDance?.active;mojiriDanceButton.textContent=active?'■ 모지리 춤 중단 (J)':'♫ 모지리 춤 (J)';mojiriDanceButton.setAttribute('aria-pressed',String(active));mojiriDanceButton.hidden=!hasAdminAccess();}
+function stopMojiriDance(immediate=true){if(mojiriDance?.stop(immediate)){syncMojiriDanceButton();return true;}return false;}
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'목적지를 누르면 마법을 시전합니다. 벤치에서는 자동으로 일어납니다.';
 let selectedDestination=null;
 // Physical shortcuts work during Shift-dash and with Korean keyboard input enabled.
-function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
+function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF'||c==='KeyJ')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
 function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);}
 function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
 function menu(open){skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
@@ -1044,6 +1048,7 @@ function setSkillHint(msg){(destinationPanel.hidden?skillHint:destinationHint).t
 function isCasting(){return castClock.mode==='casting'}
 function closeCastUi(){skillButton.disabled=false;selectedDestination=null;}
 function cancelMagic(){
+ stopMojiriDance();
  if(castClock.cancel()){portalEffects.cancel();resetCastMotion();closeCastUi();return true;}
  if(castClock.mode==='arrival'){castClock.finish();portalEffects.hide();closeCastUi();return true;}
  return false;
@@ -1060,7 +1065,7 @@ function startMagic(mapId){
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){setSkillHint('이동을 멈춘 다음 시전해 주세요.');return;}
  // Validate the destination and casting guards before leaving the bench.
  if(seat&&!standUp())return;
- cancelRoute();if(!castClock.start())return;
+ stopMojiriDance();cancelRoute();if(!castClock.start())return;
  windFX?.clear();selectedDestination=chosen.id;resetCastMotion();selectCastMotion();articulatedRig.sync();if(activeCastMotion.id===CHARGE.id)chargeEffects.start();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
 skillToggle.addEventListener('click',()=>menu(!menuIsOpen()));
@@ -1115,6 +1120,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearArcade(){return allArcades.filter(c=>canUseArcade(c)&&(c.front.x<c.bounds.min[0]?player.position.x<c.bounds.min[0]:player.position.x>c.bounds.max[0])&&dist2(player.position,c.front)<=2.45**2).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front))[0]??null;}
  function finishArcade(c){if(!canUseArcade(c)||dist2(player.position,c.front)>.09**2)return false;cancelRoute();heading=c.front.heading;player.rotation.y=heading;yaw=heading+Math.PI;pitch=.22;distance=6.5;return true;}
  function requestArcade(c=nearArcade()){
+ stopMojiriDance();
   if(!canUseArcade(c))return false;
   const already=dist2(player.position,c.front)<=.09**2;
   cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();
@@ -1149,6 +1155,7 @@ function changeHouse(d){
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
+ stopMojiriDance();
  if(!d||!canUseDoor())return false;if(seat)standUp();cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();
  if(dist2(player.position,d.front)<=.045**2)return changeHouse(d);
  const found=planRoute(player.position,d.front,obstacles);
@@ -1193,6 +1200,7 @@ function sitOn(b){
 // Same obstacle-aware route planner as right-click navigation, at normal running speed.
 const BENCH_RUN_SPEED=3.5;
 function requestBench(b){
+ stopMojiriDance();
  if(!b||!benches.includes(b)||benchSupport||benchExit||groundDash||axelLanding||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
  if(seat&&seat.bench.id===b.id){standUp();return true;}
  if(seat)standUp();
@@ -1476,6 +1484,7 @@ function planRoute(start,requested,obs){
 }
 function cancelRoute(){target=null;route=[];pendingBench=null;pendingDoor=null;pendingArcade=false;pendingRide=null;}
 function setDestination(x,z){
+ stopMojiriDance();
  if(rideState)return;
  if(towerMode!=='ground'||benchSupport||benchExit)return;
  const found=planRoute(player.position,{x,z},obstacles);cancelRoute();
@@ -2270,7 +2279,7 @@ function followCamera(dt,instant=false){
  }
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null,lakeAudioRefresh=-Infinity;
 function frame(now){try{runFrame(now);}catch(error){console.error('WITH world frame failed',error);loading.hidden=false;loading.textContent='월드 실행 오류 ('+(error?.message||String(error))+') · 새로고침해 주세요.';}}
-function runFrame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;wordCabinets?.update?.(t);if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);if(touchInteractionMedia.matches)refreshTouchInteraction();else refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
+function runFrame(now){if(mojiriDance?.active&&!canMojiriDance())stopMojiriDance();if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;wordCabinets?.update?.(t);if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(mojiriDance?.active){if(mojiriDance.tick(dt)){marker.visible=false;dashTrail.idle();windFX?.idle();refreshBenchAction();if(oldStatus!=='모지리 춤'){status.textContent='모지리 춤';oldStatus='모지리 춤';}updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}syncMojiriDanceButton();}if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);if(touchInteractionMedia.matches)refreshTouchInteraction();else refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
 const {u,v}=readMoveInput();let dx=0,dz=0,speed=RUN_SPEED;
 if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){steerGroundDash(axelLanding,u,v,dt);dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingRide||pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;
@@ -3998,10 +4007,32 @@ function mountWorldUiToggle(){
  observer.observe(loading,{attributes:true,attributeFilter:['hidden']});
  window.addEventListener('pagehide',()=>setHidden(false));
 }
+// Administrator-only emote. Physical position, save data and normal skill controllers stay unchanged.
+function canMojiriDance(){
+ return adminWorld&&hasAdminAccess()&&worldAccess()&&loading.hidden&&canUseDoor()&&!seat&&!arcadeUI?.isOpen&&castClock.mode==='idle'&&!target&&!pendingBench&&!pendingDoor&&!pendingArcade&&!pendingRide&&!keys.size&&Math.hypot(stickX,stickY)<.001&&jump<=.001&&jumpId===null&&dashId===null&&!document.querySelector('dialog[open]')&&!stage.classList.contains('admin-ui-hidden');
+}
+async function mountMojiriDance(){
+ if(!adminWorld||!hasAdminAccess())return;
+ try{
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=1');
+  if(!hasAdminAccess())return;
+  mojiriDance=createMojiriDance(T,{rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}});
+  const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
+  function toggleDance(){
+   if(mojiriDance.active){stopMojiriDance(false);menu(false);canvas.focus({preventScroll:true});return;}
+   if(!canMojiriDance()){menu(true);setSkillHint('지상에서 이동을 멈춘 뒤 춤을 시작해 주세요.');return;}
+   mojiriDance.start();syncMojiriDanceButton();menu(false);canvas.focus({preventScroll:true});
+  }
+  b.addEventListener('click',toggleDance);
+  window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});
+  window.addEventListener('pagehide',()=>stopMojiriDance());
+ }catch(error){console.warn('Mojiri dance unavailable',error);}
+}
 startupStep='저장 위치 복구';
 initCheckpoint();
 mountAdminFastTravel();
 mountWorldUiToggle();
+await mountMojiriDance();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();

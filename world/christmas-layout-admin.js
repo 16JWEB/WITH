@@ -918,14 +918,12 @@ export function buildWinterLandPreview(T){
  const carousel=buildGoldenCarousel(T,cg,ca,{compact:wheelCompact});
  solid(ca.x,ca.z,6.45,6.8);
  // Redundant word-game booth and winter shop removed; the main game house is retained.
- const entry=group(72,-3.9,'Winter Land entrance');
- for(const x of [-3.6,3.6]){block(entry,wood,x,2,0,.48,4,.48);block(entry,gold,x,3.9,0,.64,.24,.64);solid(72+x,-3.9,.42,4);}
- block(entry,wood,0,4.03,0,7.8,.36,.45);sign(entry,'WINTER LAND',0,4.03,.27,7.2);
- const entryLights=[];for(let i=0;i<=38;i++)entryLights.push([-3.8+i*.2,4.25,.26]);lights(entry,entryLights,.075);
+ const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  function update(t,night){
   clock.update(t,night);
   wheel.update(t,night);
   carousel.update(t,night);
+  decor.update(t,night);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update};
@@ -1412,4 +1410,128 @@ export function buildEuropeanClockTower(T,root,{compact=false}={}){
  }
  update(0,false);
  return {update,hands,stats:{faces:4,staticBatches:meshes.length,roofTriangles:seg*rows*4,realLights:0,compact}};
+}
+
+
+/** Stage 5: open winter promenade, festive timber details and a walk-in photo spot. */
+export const WINTER_LAND_DECOR=Object.freeze({
+ gate:{x:72,z:-3.9,half:3.6},photo:{x:88,z:-44},
+ fences:[[46,17,65,17],[79,17,91,17],[45,-83,61,-83],[83,-83,102,-83],[44,-64,44,-43],[104,-67,104,-23]],
+ trees:[[57,-58],[86,-64],[95,-31],[47,8],[85,11],[59,-80]],
+ gifts:[[68,-5.8],[76,-5.8],[86,-47],[90,-47]]
+});
+export function winterLandDecorPlan(){
+ const roads=expansionLayout(true).roads;
+ const blocks=[{x:72,z:-72,r:10},{...WINTER_LAND.clock,r:4.8},{...WINTER_LAND.carousel,r:7.2}];
+ function clear(x,z,r){
+  if(blocks.some(p=>Math.hypot(x-p.x,z-p.z)<r+p.r))return false;
+  const w=WINTER_LAND.wheel;if(Math.abs(x-w.x)<7+r&&Math.abs(z-w.z)<17+r)return false;
+  return !roads.some(p=>Math.abs(x-p.x)<p.w/2+r+.25&&Math.abs(z-p.z)<p.d/2+r+.25);
+ }
+ const posts=[],rails=[];
+ for(const [x1,z1,x2,z2] of WINTER_LAND_DECOR.fences){
+  const n=Math.ceil(Math.hypot(x2-x1,z2-z1)/2.2);let previous=null;
+  for(let i=0;i<=n;i++){
+   const p={x:x1+(x2-x1)*i/n,z:z1+(z2-z1)*i/n};
+   if(!clear(p.x,p.z,.48)){previous=null;continue;}
+   posts.push(p);
+   if(previous&&clear((previous.x+p.x)/2,(previous.z+p.z)/2,1.2))rails.push([previous,p]);
+   previous=p;
+  }
+ }
+ return {posts,rails,trees:WINTER_LAND_DECOR.trees.filter(([x,z])=>clear(x,z,1.45)),gifts:WINTER_LAND_DECOR.gifts.filter(([x,z])=>clear(x,z,.55)),clear};
+}
+export function buildWinterLandDecor(T,{compact=false}={}){
+ const root=new T.Group();root.name='Winter Land · festive promenade';const obstacles=[],plan=winterLandDecorPlan();
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
+ const mats={wood:std(0x986440),dark:std(0x63422d),trim:std(0xddaa67),gold:std(0xd6a04d,{metalness:.35,roughness:.35}),snow:std(0xf2f7ff),red:std(0xb82c3d),pine:std(0x24543d),pine2:std(0x3d7551),stone:std(0xc4b8a8),stone2:std(0xd3c5b3),stone3:std(0xb7b2ad),light:new T.MeshBasicMaterial({color:0xffe0a0,toneMapped:false})};
+ const d=new T.Object3D(),up=new T.Vector3(0,1,0),bins={},seg=compact?8:12;
+ function add(k,g,x,y,z,sx=1,sy=1,sz=1,q=null){
+  d.position.set(x,y,z);d.scale.set(sx,sy,sz);d.quaternion.identity();if(q)d.quaternion.copy(q);d.updateMatrix();
+  g.applyMatrix4(d.matrix);const h=g.index?g.toNonIndexed():g,p=h.getAttribute('position'),n=h.getAttribute('normal'),b=bins[k]||(bins[k]={p:[],n:[]});
+  for(let i=0;i<p.count;i++){b.p.push(p.getX(i),p.getY(i),p.getZ(i));b.n.push(n.getX(i),n.getY(i),n.getZ(i));}
+  if(h!==g)h.dispose();g.dispose();
+ }
+ const box=(k,x,y,z,w,h,dd,q=null)=>add(k,new T.BoxGeometry(1,1,1),x,y,z,w,h,dd,q);
+ const ell=(k,x,y,z,a,b,dd)=>add(k,new T.SphereGeometry(1,seg,compact?6:8),x,y,z,a,b,dd);
+ function rod(k,a,b,r){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),len=v.length();if(len<1e-6)return;const q=new T.Quaternion().setFromUnitVectors(up,v.normalize());A.add(B).multiplyScalar(.5);add(k,new T.CylinderGeometry(r,r,len,seg),A.x,A.y,A.z,1,1,1,q);}
+ function tube(k,pts,r){const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));add(k,new T.TubeGeometry(curve,Math.max(8,pts.length*(compact?2:4)),r,seg,false),0,0,0);}
+ function solid(x,z,r,h){obstacles.push({x,z,r,h,cameraSpheres:Array.from({length:Math.max(1,Math.ceil(h/(r*1.5)))},(_,i)=>({x,y:Math.min(h-r*.3,r+i*r*1.5),z,r}))});}
+ function bow(x,y,z,s=1){
+  // Folded ribbon loops, center knot and two tapered tails.
+  for(const sign of [-1,1]){
+   const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(sign*.20*s,.24*s,sign*.52*s,.34*s,sign*.53*s,.10*s);shape.bezierCurveTo(sign*.49*s,-.16*s,sign*.21*s,-.13*s,0,0);shape.closePath();
+   add('red',new T.ExtrudeGeometry(shape,{depth:.065*s,bevelEnabled:true,bevelThickness:.02*s,bevelSize:.02*s,bevelSegments:1,curveSegments:compact?5:9}),x,y,z);
+   const tail=new T.Shape();tail.moveTo(sign*.04*s,-.03*s);tail.lineTo(sign*.26*s,-.47*s);tail.lineTo(sign*.14*s,-.40*s);tail.lineTo(sign*.09*s,-.53*s);tail.lineTo(-sign*.065*s,-.055*s);tail.closePath();
+   add('red',new T.ExtrudeGeometry(tail,{depth:.035*s,bevelEnabled:false}),x,y,z);
+  }
+  ell('gold',x,y,z+.055*s,.095*s,.102*s,.065*s);
+ }
+ function garland(pts,r=.105){tube('pine',pts,r);tube('light',pts.map(([x,y,z])=>[x,y,z+.09]),.022);}
+ // Arched entrance: generous clear opening, carved timber posts, raised lettering,
+ // continuous golden lights, evergreen garland and soft snow on the crown.
+ const {x:gx,z:gz,half}=WINTER_LAND_DECOR.gate;
+ for(const s of [-1,1]){
+  const x=gx+s*half;box('dark',x,.16,gz,.76,.32,.76);box('wood',x,1.99,gz,.54,3.55,.54);
+  for(const y of [.43,3.54]){box('trim',x,y,gz,.69,.17,.69);box('gold',x,y+.10,gz,.71,.04,.71);}
+  for(const dx of [-.17,.17])box('trim',x+dx,1.96,gz+.29,.035,3.0,.05);
+  ell('snow',x,3.74,gz,.40,.14,.40);bow(x,3.04,gz+.37,.82);
+  rod('light',[x-.20,.54,gz+.32],[x-.20,3.45,gz+.32],.025);
+  rod('light',[x+.20,.54,gz+.32],[x+.20,3.45,gz+.32],.025);
+  solid(x,gz,.43,3.8);
+ }
+ const arch=[],snowArch=[],litArch=[],gar=[];
+ for(let i=0;i<=24;i++){const u=i/24,x=gx+(u*2-1)*half,y=3.70+1.13*Math.sin(Math.PI*u);arch.push([x,y,gz]);snowArch.push([x,y+.19,gz]);litArch.push([x,y,gz+.19]);gar.push([x,y-.12-.065*Math.sin(i*.7),gz+.26]);}
+ tube('wood',arch,.20);tube('snow',snowArch,.12);tube('gold',arch.map(([x,y,z])=>[x,y-.13,z+.11]),.045);tube('light',litArch,.037);garland(gar,.083);bow(gx,4.84,gz+.38,1.05);
+ // Small sign sits above the arch, leaving the passage unobstructed.
+ box('dark',gx,5.26,gz,4.7,.60,.19);box('gold',gx,5.26,gz+.11,4.58,.54,.035);
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#68432c';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#f5ce83';ctx.lineWidth=5;ctx.strokeRect(6,6,500,84);ctx.font='bold 42px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffedbc';ctx.fillText('WINTER LAND',256,50);
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;const sign=new T.Mesh(new T.PlaneGeometry(4.5,.53),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));sign.position.set(gx,5.26,gz+.14);root.add(sign);
+ // Decorative paving laid only inside the existing roads, with a flat photo spur.
+ // Grid-cell union prevents overlapping meshes at intersections and leaves all paths unchanged.
+ const roads=expansionLayout(true).roads.filter(p=>p.x+p.w/2>43&&p.z-p.d/2<19&&p.z+p.d/2>-88);
+ const cells=new Set(),step=.95;
+ function paveRect(x,z,w,h){for(let i=Math.ceil((x-w/2+.48)/step);i<=Math.floor((x+w/2-.48)/step);i++)for(let j=Math.ceil((z-h/2+.48)/step);j<=Math.floor((z+h/2-.48)/step);j++){const xx=i*step,zz=j*step;if(xx<43||xx>93||zz< -67||zz>18)continue;if(Math.hypot(xx-WINTER_LAND.clock.x,zz-WINTER_LAND.clock.z)<4.1||Math.hypot(xx-WINTER_LAND.carousel.x,zz-WINTER_LAND.carousel.z)<6.6)continue;cells.add(i+','+j);}}
+ for(const p of roads)paveRect(p.x,p.z,p.w,p.d);
+ paveRect(80,-44,17,3.8);paveRect(88,-44,6,6);
+ for(const s of cells){const [i,j]=s.split(',').map(Number),h=((i*17+j*31)%3+3)%3;box(['stone','stone2','stone3'][h],i*step,.029,j*step,.914,.020,.914);}
+ // Open stretches of low timber fencing. Collision samples cover rails, not roads.
+ for(const p of plan.posts){box('wood',p.x,.61,p.z,.26,1.22,.26);box('trim',p.x,1.19,p.z,.35,.15,.35);ell('snow',p.x,1.31,p.z,.22,.095,.22);solid(p.x,p.z,.22,1.4);}
+ for(const [a,b] of plan.rails){
+  for(const y of [.38,.83])rod('wood',[a.x,y,a.z],[b.x,y,b.z],.075);
+  rod('snow',[a.x,.92,a.z],[b.x,.92,b.z],.047);
+  rod('light',[a.x,.77,a.z],[b.x,.77,b.z],.020);
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.38);for(let i=1;i<n;i++)solid(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,.19,1.0);
+ }
+ // Small decorated snow-covered conifers placed away from the paths.
+ for(const [x,z] of plan.trees){
+  box('wood',x,.4,z,.24,.8,.24);
+  for(let j=0;j<4;j++){
+   const rr=1.05-j*.22,y=.8+j*.59,h=1.10;
+   add(j%2?'pine2':'pine',new T.ConeGeometry(rr,h,compact?10:16),x,y,z);
+   add('snow',new T.ConeGeometry(rr*.79,h*.80,compact?10:16),x,y+.18,z);
+   const pts=[];for(let k=0;k<=16;k++){const a=k*Math.PI/8;pts.push([x+rr*.76*Math.cos(a),y-.24+.045*Math.sin(a*3),z+rr*.76*Math.sin(a)]);}tube('light',pts,.018);
+  }
+  ell('gold',x,3.10,z,.12,.19,.12);solid(x,z,.88,3.3);
+ }
+ for(const [x,z] of plan.gifts){box('red',x,.28,z,.57,.56,.52);box('gold',x,.29,z,.10,.59,.55);box('gold',x,.29,z,.60,.59,.09);bow(x,.57,z+.06,.42);solid(x,z,.38,.65);}
+ // Walk-in photo zone: a gold star frame with open middle, no new building.
+ const {x:px,z:pz}=WINTER_LAND_DECOR.photo;
+ const plinth=new T.Mesh(new T.CircleGeometry(2.8,compact?32:64),mats.stone2);plinth.rotation.x=-Math.PI/2;plinth.position.set(px,.048,pz);root.add(plinth);
+ const star=[];for(let i=0;i<=10;i++){const a=Math.PI/2-i*Math.PI/5,r=i%2?1.25:2.25;star.push([px+r*Math.cos(a),2.58+r*Math.sin(a),pz-1.75]);}
+ tube('gold',star,.10);tube('light',star.map(([x,y,z])=>[x,y,z+.12]),.036);
+ for(const s of [-1,1]){const x=px+s*1.95;box('wood',x,.18,pz-1.75,.55,.36,.55);rod('gold',[x,.28,pz-1.75],[x,1.38,pz-1.75],.07);solid(x,pz-1.75,.34,1.4);}
+ bow(px,4.78,pz-1.57,.63);
+ // Low boundary ring on the snow, with an open walkable photo surface.
+ const ring=[];for(let i=0;i<=48;i++){const a=i*Math.PI/24;ring.push([px+2.67*Math.cos(a),.065,pz+2.67*Math.sin(a)]);}tube('light',ring,.023);
+ // The frame itself is a thin decoration, block its back plane with a row of
+ // small collision samples while keeping the front of the photo spot fully open.
+ for(let x=px-1.6;x<=px+1.61;x+=.4)solid(x,pz-1.75,.19,4.8);
+ const meshes=[];for(const [k,b] of Object.entries(bins)){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.computeBoundingSphere();
+  const m=new T.Mesh(g,mats[k]);m.name='Winter decor · '+k;m.receiveShadow=k!=='light';root.add(m);meshes.push(m);
+ }
+ let prev=null;function update(t,night){if(night!==prev){prev=night;mats.light.color.setHex(night?0xffe7ae:0xe5b777);}}
+ update(0,false);return {root,obstacles,update,stats:{batches:meshes.length+2,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
 }

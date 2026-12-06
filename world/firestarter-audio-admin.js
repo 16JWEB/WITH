@@ -12,14 +12,14 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
  const report=t=>{if(allowed())onStatus(t);};
  function stop(){playSerial++;session=false;lastClock=0;audio.pause();try{audio.currentTime=0;}catch{}}
  function detach(){stop();ready=false;audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;}
- function metadata(){return new Promise((resolve,reject)=>{let timer;function finish(ok){clearTimeout(timer);audio.removeEventListener('loadedmetadata',good);audio.removeEventListener('error',bad);ok?resolve():reject(Error('metadata'));}const good=()=>finish(true),bad=()=>finish(false);audio.addEventListener('loadedmetadata',good);audio.addEventListener('error',bad);timer=setTimeout(bad,12000);if(audio.readyState>=1)good();});}
+ function metadata(source,id){return new Promise((resolve,reject)=>{let timer,poll,done=false;function finish(error){if(done)return;done=true;clearTimeout(timer);clearInterval(poll);audio.removeEventListener('loadedmetadata',check);audio.removeEventListener('durationchange',check);audio.removeEventListener('error',check);error?reject(error):resolve();}function check(){if(id!==serial||!allowed()){finish(Error('superseded'));return;}if(audio.currentSrc!==source)return;if(audio.error){finish(Error('media '+audio.error.code));return;}if(audio.readyState>=1&&Number.isFinite(audio.duration))finish();}audio.addEventListener('loadedmetadata',check);audio.addEventListener('durationchange',check);audio.addEventListener('error',check);timer=setTimeout(()=>{check();if(!done)finish(Error('metadata timeout'));},45000);poll=setInterval(check,250);check();});}
  async function load(blob,persist=false){
   if(!allowed()||!(blob instanceof Blob)||!blob.size||blob.size>MAX_BYTES)return false;
-  const id=++serial;detach();url=URL.createObjectURL(blob);audio.src=url;const pending=metadata();audio.load();report('음원 확인 중');
+  const id=++serial;detach();url=URL.createObjectURL(blob);audio.src=url;const pending=metadata(url,id);report('음원 확인 중');
   try{await pending;if(!allowed()||id!==serial)return false;if(!validFirestarterDuration(audio.duration))throw Error('duration');ready=true;report('FIRESTARTER 음원 연결 완료');
    if(persist)try{await readWrite('readwrite',blob);}catch{report('음원 연결 완료 · 이번 실행만 저장');}
    return true;
-  }catch{if(id===serial){detach();report('16초 음원 파일을 선택해 주세요.');}return false;}
+  }catch(e){if(id===serial){console.warn('FIRESTARTER audio metadata',e.message);detach();report('16초 음원 확인 실패 · '+e.message);}return false;}
  }
  async function restore(){
   if(!allowed()||restoring)return false;
@@ -31,7 +31,7 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
     if(res.ok){
      const blob=await res.blob();
      if(!allowed()||id!==serial)return false;
-     if(blob.size===388185){expected=id+1;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}}
+     if(blob.size===388185){expected=id+1;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}if(allowed()&&serial===expected){expected++;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}}}
     }
    }catch{}
    if(!allowed()||serial!==expected||ready)return ready;

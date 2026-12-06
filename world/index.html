@@ -1034,6 +1034,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
 var mojiriDance=null,mojiriDanceButton=null;
 function syncMojiriDanceButton(){if(!mojiriDanceButton)return;const active=!!mojiriDance?.active;mojiriDanceButton.textContent=active?'■ 모지리 춤 중단 (J)':'♫ 모지리 춤 (J)';mojiriDanceButton.setAttribute('aria-pressed',String(active));mojiriDanceButton.hidden=!hasAdminAccess();}
 function stopMojiriDance(immediate=true){if(mojiriDance?.stop(immediate)){syncMojiriDanceButton();return true;}return false;}
+const portalBook=adminWorld?(await import('./portal-spellbook-admin.js?v=1')).createPortalBook({canAccess:()=>hasAdminAccess()&&worldAccess()}):null;
+const portalLearned=()=>!adminWorld||portalBook?.unlocked===true;
+function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':'보유 스킬 없음';if(!learned)destinationPanel.hidden=true;}
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'목적지를 누르면 마법을 시전합니다. 벤치에서는 자동으로 일어납니다.';
@@ -1042,8 +1045,9 @@ let selectedDestination=null;
 function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF'||c==='KeyJ')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
 function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);}
 function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
-function menu(open){skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
+function menu(open){syncPortalSkill();skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
 function openDestinations(){
+ if(!portalLearned()){menu(true);return;}
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
  destinationList.replaceChildren();
  for(const map of MAPS){const b=document.createElement('button');b.type='button';b.className='destination-item';const icon=document.createElement('span');icon.className='destination-icon';icon.textContent=map.icon;icon.setAttribute('aria-hidden','true');
@@ -1063,6 +1067,7 @@ function cancelMagic(){
  return false;
 }
 function startMagic(mapId){
+ if(!portalLearned()){menu(true);return;}
  if(rideState){setSkillHint('놀이기구에서 안전하게 하차한 뒤 순간이동해 주세요.');return;}
  if(towerMode!=='ground'){setSkillHint('전망대에서는 엘리베이터로 내려가 주세요.');return;}
  if(doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;
@@ -1077,6 +1082,7 @@ function startMagic(mapId){
  stopMojiriDance();cancelRoute();if(!castClock.start())return;
  windFX?.clear();selectedDestination=chosen.id;resetCastMotion();selectCastMotion();articulatedRig.sync();if(activeCastMotion.id===CHARGE.id)chargeEffects.start();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
+syncPortalSkill();
 skillToggle.addEventListener('click',()=>menu(!menuIsOpen()));
 skillButton.addEventListener('click',openDestinations);
 destinationBack.addEventListener('click',()=>menu(true));
@@ -1108,11 +1114,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  if(wizardAction){
   wizardAction.id='wizardNpcAction';wizardAction.type='button';wizardAction.textContent='대화 [F]';wizardAction.hidden=true;stage.append(wizardAction);wizardAction.onclick=()=>requestWizard();
   wizardDialog=document.createElement('dialog');wizardDialog.id='wizardDialog';wizardDialog.setAttribute('aria-labelledby','wizardTitle');wizardDialog.style.cssText='width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);box-sizing:border-box;border:1px solid #d7b67b;border-radius:16px;background:#fcf4e6;color:#40334e;padding:18px';
-  wizardDialog.innerHTML='<h2 id="wizardTitle" style="margin:0 0 8px;color:#644b8e">벚꽃 아래의 마법사</h2><p style="line-height:1.65">어서 오렴, 작은 여행자. 여기 바람이 참 기분 좋구나.</p><p style="line-height:1.65">다른 마을로 여행하고 싶다면 순간이동 마법을 배워 보렴. 네게 전해 줄 마법서가 있단다.</p><p style="font-size:12px;color:#75647d">마법서 지급은 다음 개발 단계에서 열립니다.</p><button type="button" style="width:100%;min-height:42px;background:#654b8f;color:white;border:0;border-radius:8px">대화 마치기</button>';
-  document.body.append(wizardDialog);wizardDialog.querySelector('button').onclick=()=>wizardDialog.close();wizardDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));wizardDialog.addEventListener('keydown',e=>e.stopPropagation());wizardDialog.addEventListener('keyup',e=>e.stopPropagation());
+  wizardDialog.innerHTML='<h2 id="wizardTitle" style="margin:0 0 8px;color:#644b8e">벚꽃 아래의 마법사</h2><p style="line-height:1.65">어서 오렴, 작은 여행자. 여기 바람이 참 기분 좋구나.</p><p style="line-height:1.65">다른 마을로 여행하고 싶다면 순간이동 마법을 배워 보렴. 네게 전해 줄 마법서가 있단다.</p><p style="font-size:12px;color:#75647d">마법서를 받아 인벤토리에서 읽어 보렴.</p><button type="button" style="width:100%;min-height:42px;background:#654b8f;color:white;border:0;border-radius:8px">마법서 받기</button>';
+  const wizardParagraphs=wizardDialog.querySelectorAll('p'),wizardButton=wizardDialog.querySelector('button');
+  wizardDialog.addEventListener('wizard-refresh',()=>wizardMessage());
+  function wizardMessage(){const state=portalBook?.state;wizardParagraphs[1].textContent=state==='learned'?'순간이동 마법을 익혔구나! K 키 또는 스킬 메뉴에서 마법을 사용할 수 있단다.':state==='received'?'마법서를 인벤토리에 넣어 두었단다.':'다른 마을로 여행하고 싶다면 순간이동 마법을 배워 보렴. 네게 전해 줄 마법서가 있단다.';wizardParagraphs[2].textContent=state==='received'?'인벤토리를 확인하세요. (I 키 또는 인벤토리 버튼)':state==='learned'?'즐거운 여행이 되길 바란다.':'마법서를 받아 인벤토리에서 읽어 보렴.';wizardButton.textContent=state==='none'?'마법서 받기':'대화 마치기';}
+  document.body.append(wizardDialog);wizardDialog.querySelector('button').onclick=()=>{if(portalBook?.state!=='none'){wizardDialog.close();return;}if(portalBook.receive()){wizardMessage();syncPortalSkill();}else wizardParagraphs[2].textContent='마법서 저장에 실패했습니다. 다시 시도해 주세요.';};wizardDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));wizardDialog.addEventListener('keydown',e=>e.stopPropagation());wizardDialog.addEventListener('keyup',e=>e.stopPropagation());
  }
  function nearMeadowWizard(){return !!(meadowWizard&&wizardDialog&&adminWorld&&hasAdminAccess()&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&meadowWizard.near(player.position));}
- function requestWizard(){if(!nearMeadowWizard())return false;clear();menu(false);wizardDialog.showModal();wizardAction.hidden=true;touchInteract.hidden=true;return true;}
+ function requestWizard(){if(!nearMeadowWizard())return false;clear();menu(false);wizardDialog.dispatchEvent(new Event('wizard-refresh'));wizardDialog.showModal();wizardAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshWizardAction(){if(!wizardAction)return;const show=!touchInteractionMedia.matches&&nearMeadowWizard();wizardAction.hidden=!show;if(!show)return;const p=meadowWizard.label;wizardPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(wizardPoint.x)<=.82&&Math.abs(wizardPoint.y)<=.82&&wizardPoint.z>=-1&&wizardPoint.z<=1;wizardAction.style.left=visible?((wizardPoint.x*.5+.5)*100)+'%':'50%';wizardAction.style.top=visible?((.5-wizardPoint.y*.5)*100)+'%':'76%';}
  const fashionAction=isFashion&&fashionClerk&&worldAccess()?document.createElement('button'):null,fashionLabelPoint=new T.Vector3();
  if(fashionAction){fashionAction.id='fashionNpcAction';fashionAction.type='button';fashionAction.textContent='상점 [F]';fashionAction.setAttribute('aria-label','위드패션 상점 열기');fashionAction.hidden=true;stage.append(fashionAction);fashionAction.onclick=()=>requestFashion();}
@@ -3627,6 +3636,8 @@ function makeScarf(){
    if(withCoinWallet)withCoinWallet.subscribe(syncWallet);
    else syncWallet(null);
   }
+  let refreshSpellbook=()=>{};
+  if(adminWorld&&portalBook){const spell=document.createElement('section');spell.className='avatar-spellbook';spell.hidden=true;spell.style.cssText='margin:6px 0;padding:8px;border:1px solid #b89b64;border-radius:9px;background:#3a3048;color:#fff1cc';const title=document.createElement('strong');title.textContent='📖 순간이동 마법서';const desc=document.createElement('p');desc.style.cssText='font-size:11px;line-height:1.5;margin:4px 0';desc.setAttribute('role','status');const read=document.createElement('button');read.type='button';read.textContent='마법서 읽기';read.style.cssText='width:100%;background:#72549c;color:white;border:1px solid #d4b4f0;border-radius:7px';spell.append(title,desc,read);dialog.querySelector('.avatar-note').after(spell);refreshSpellbook=()=>{const state=portalBook.state;spell.hidden=state==='none';spell.style.display=spell.hidden?'none':'';read.hidden=state!=='received';read.style.display=read.hidden?'none':'';desc.textContent=state==='learned'?'마법 습득 완료! K 키 또는 스킬 메뉴를 눌러 순간이동을 사용하세요.':'마법서를 읽으면 순간이동 포탈 스킬을 배울 수 있습니다.';};read.onclick=()=>{if(!dialog.open||!avatarAccess())return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};refreshSpellbook();}
   document.body.append(dialog);
   // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
   const dragHead=dialog.querySelector('.avatar-head');
@@ -3877,7 +3888,7 @@ function makeScarf(){
    if(previewActive)stopPreview();
    // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
    if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
-   menu(false);refresh();refreshPresets();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');
+   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   toggle.onclick=()=>{if(dialog.open)dialog.close();else open();};

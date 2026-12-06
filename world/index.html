@@ -2316,7 +2316,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   let mojiriCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=3');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
+   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=4');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
    catch(error){console.warn('Mojiri hair test unavailable',error);}
   }
   let mojiriTop=null;

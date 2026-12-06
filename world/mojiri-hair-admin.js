@@ -5,9 +5,11 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function mojiriHairline(a){
  a=Math.atan2(Math.sin(a),Math.cos(a));
- // Broad straight-across fringe and long rounded side panels, not a cap brim.
  const front=ease((Math.cos(a)-.22)/.48);
- return 1.19+.535*front+.045*ease((-Math.cos(a)-.2)/.8)+.007*Math.sin(7*a+.5)+.005*Math.sin(19*a-.8);
+ // Keep the original fringe, extend side/back below the cheek with a rounded hem.
+ const side=ease((Math.cos(a)-.12)/.55);
+ const extension=(.235+.025*Math.abs(Math.sin(a)))*(1-side);
+ return 1.19+.535*front+.045*ease((-Math.cos(a)-.2)/.8)+.007*Math.sin(7*a+.5)+.005*Math.sin(19*a-.8)-extension;
 }
 export function mojiriHairData(sample,compact=false){
  const rows=compact?36:50,cols=compact?112:160,positions=[],colors=[],indices=[];
@@ -20,7 +22,7 @@ export function mojiriHairData(sample,compact=false){
   // Full silhouette from crown through cheeks; lower edge curls inward gently.
   const front=ease((Math.cos(a)-.25)/.55);
   const swell=(.15+.085*Math.sin(Math.PI*t)+.045*(1-front))*s;
-  const curl=.075*ease((t-.83)/.17)*s;
+  const curl=(.075+.025*(1-front))*ease((t-.83)/.17)*s;
   const volume=swell-curl+wave;
   const lift=.215*c+.008*Math.sin(Math.PI*t)*Math.sin(a-.45);
   const tone=.88+root*(.13*Math.cos(27*flow+.8*Math.sin(4*flow))+.075*Math.cos(53*flow)+.035*Math.sin(9*flow));

@@ -400,7 +400,21 @@ function segmentOnePose(t,old){
  for(const key of Object.keys(next))next[key]=blend(old[key],next[key]);
  return next;
 }
+// First segment: the reference dancer advances with three crossing steps, then
+// settles into mostly stationary arm gestures. Distances are retarget estimates
+// in world units, not calibrated metres from the single camera.
+const segmentOneTravel=[
+ [0,0,0],[10,0,.025],[18,-.035,.12],[25,-.04,.18],[32,0,.25],
+ [40,.045,.36],[48,.045,.46],[56,.012,.53],[65,-.018,.60],
+ [72,-.035,.70],[80,0,.79],[90,0,.81],[100,0,.81],[124,0,.81],
+ [135,.025,.81],[140,.045,.81],[150,.045,.81],[160,.015,.81],[169,.015,.81]
+].map(([f,x,z])=>[f/30,x,z]);
+export function firestarterRootTravel(seconds){
+ const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
+ // Until segments 2/3 are reviewed, hold the endpoint; never rewind to the start.
+ return trackAt(segmentOneTravel,Math.min(t,169/30));
+}
 export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
- return t<169/30?segmentOnePose(t,old):old;
+ return {...(t<169/30?segmentOnePose(t,old):old),rootTravel:firestarterRootTravel(t)};
 }

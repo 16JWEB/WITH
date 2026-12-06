@@ -1,8 +1,7 @@
 // Shared cottage arcade. Seasonal decoration is visual only; gameplay and collision remain identical.
 export const ARCADE_LAYOUT=Object.freeze({x:-10.88,z:9.15,heading:Math.PI/2,width:2.84,height:3.88,back:-.76,front:1.17});
 const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
-export function arcadeObstacles(){
- const p=ARCADE_LAYOUT;
+export function arcadeObstacles(p=ARCADE_LAYOUT){
  return [-.87,0,.87].map(d=>({x:p.x+.19,z:p.z+d,r:1.14,h:3.55,cameraSpheres:[.53,1.47,2.39,3.22].map(y=>({x:p.x+.03,y,z:p.z+d,r:.77}))}));
 }
 // Axis-aligned because the cabinet is exactly perpendicular to the X wall.
@@ -14,8 +13,8 @@ export function arcadeCameraLimit(origin,dx,dy,dz,wanted,bounds=arcadeBounds()){
   let u=(a-pos[i])/dir[i],v=(b-pos[i])/dir[i];if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>hi)return wanted;}
  return Math.max(.18,lo-.15);
 }
-export function buildAbcArcade(T,{compact=false,winter=true}={}){
- const p=ARCADE_LAYOUT,root=new T.Group();root.name=winter?'Winter · ABC Song wooden arcade':'Meadow · ABC Song wooden arcade';root.position.set(p.x,0,p.z);root.rotation.y=p.heading;
+export function buildAbcArcade(T,{compact=false,winter=true,adminLayout=false}={}){
+ const p=adminLayout?{...ARCADE_LAYOUT,z:-9.15}:ARCADE_LAYOUT,root=new T.Group();root.name=winter?'Winter · ABC Song wooden arcade':'Meadow · ABC Song wooden arcade';root.position.set(p.x,0,p.z);root.rotation.y=p.heading;
  const seg=compact?3:6,curve=compact?6:12;
  const mat=(color,roughness=.72)=>new T.MeshStandardMaterial({color,roughness});
  const oak=mat(0xb8793d),honey=mat(0xd9a361),cream=mat(0xffdf9e),dark=mat(0x70432b),red=mat(winter?0x9f3734:0x557f86),key=mat(0xffe7b8,.52),green=mat(0x477a35),berry=mat(0xad292b,.58),ribbon=mat(winter?0xc4312e:0xd6a347,.62);
@@ -108,7 +107,7 @@ export function buildAbcArcade(T,{compact=false,winter=true}={}){
  }
  oval(ribbon,0,3.63,.55,.135,.145,.115);
  }
- const bounds=arcadeBounds(),target=mesh(new T.BoxGeometry(p.width,p.height,p.front-p.back),new T.MeshBasicMaterial({visible:false}),root,0,p.height/2,(p.front+p.back)/2);
+ const bounds=arcadeBounds(p),target=mesh(new T.BoxGeometry(p.width,p.height,p.front-p.back),new T.MeshBasicMaterial({visible:false}),root,0,p.height/2,(p.front+p.back)/2);
  root.updateMatrixWorld(true);
- return {root,target,bounds,label:{x:p.x+.52,y:p.height+.20,z:p.z},obstacles:arcadeObstacles(),front:{x:p.x+2.65,z:p.z,heading:-Math.PI/2},keyCount:n,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bounds)};
+ return {root,target,bounds,label:{x:p.x+.52,y:p.height+.20,z:p.z},obstacles:arcadeObstacles(p),front:{x:p.x+2.65,z:p.z,heading:-Math.PI/2},keyCount:n,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bounds)};
 }

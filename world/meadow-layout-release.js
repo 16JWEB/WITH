@@ -32,7 +32,7 @@ export function hillAirOffset(jump,previousGround,nextGround){return jump+previo
 export function meadowGroundAxis(n=100){const a=Array.from({length:n+1},(_,i)=>-170+340*i/n);for(const v of [-107,-94,-7,-4,26,94])a[Math.round((v+170)*n/340)]=v;return a;}
 export function meadowGroundColor(x,z){return Math.max(0,Math.min(1,.5+.2*Math.sin(x*.25-z*.15)+.15*Math.cos(z*.4)));}
 export function meadowReleasedLayout(){
- const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-49,z:60,half:45},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-hill',x:-57,z:-57,half:51},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
+ const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-49,z:60,half:45},{id:'plaza-reserve',x:0,z:0,half:9.65},{id:'windmill-hill',x:-57,z:-57,half:51},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
  const lake=lakeSpec(),detourZ=24;
  const road=(x,z,w,d,axis)=>roads.push({x,z,w,d,axis});
  road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
@@ -74,12 +74,15 @@ export function buildMeadowReleased(T,{compact=false}={}){
  basinGeo.setAttribute('color',new T.Float32BufferAttribute(bc,3));basinGeo.computeVertexNormals();const basin=flat(basinGeo,grass,lx,lz,0,1,1,root);basin.name='Recessed lake basin';
  function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+57)<=w/2+50&&Math.abs(z+57)<=d/2+50;const step=compact?.9:.65;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/step)):1,near?Math.max(1,Math.ceil(d/step)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
  for(const [i,r] of layout.roads.entries()){roadSurface(r.w+.42,r.d+.42,edge,r.x,r.z,.006+i*.0001);roadSurface(r.w,r.d,sand,r.x,r.z,.015+i*.0001);}
- flat(new T.CircleGeometry(7.7,64),edge,0,0,.024);flat(new T.CircleGeometry(7.4,64),sand,0,0,.027);
+ flat(new T.CircleGeometry(9.65,64),edge,0,0,.024);flat(new T.CircleGeometry(9.35,64),sand,0,0,.027);
  flat(new T.CircleGeometry(3,40),green,0,0,.034);
- mesh(new T.CylinderGeometry(.65,1.1,5.7,12),bark,0,2.85,0);
- const crown=[[0,6.5,0,3.4,3,3.2],[-2.1,5.4,.4,2.3,2.4,2.4],[2.1,5.5,-.4,2.4,2.4,2.3],[.5,8,-.3,2.3,2.1,2.3]];
- batch(ball,white,crown.map((c,i)=>[...c,0,[0x659e4e,0x83b864,0x76ac56,0x9ac772][i]]),true);
- block(0,0,1.3,10,crown.map(([x,y,z,sx,sy,sz])=>({x,y,z,r:Math.max(sx,sy,sz)})).concat([{x:0,y:2,z:0,r:1}]));
+ // Released garden uses the approved cherry variant, without the admin selector.
+ const cherry=buildCentralTreeVariant(T,'cherry',{compact});outer.add(cherry);
+ const pCherry=centralTreePlan('cherry',compact);
+ block(0,0,1.3,Math.max(...pCherry.foliage.map(f=>f.y+f.size)),Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)})));
+ const treeObstacle=obstacles[obstacles.length-1];
+ treeObstacle.cameraEllipsoids=pCherry.clusters.map(q=>({x:q.x,y:q.y,z:q.z,rx:q.r*q.horizontal+.35,ry:q.r*(q.vertical||.71)+.35}));
+ treeObstacle.cameraRadius=Math.max(...pCherry.clusters.map(q=>Math.hypot(q.x,q.z)+q.r*q.horizontal+.35));
  function bench(id,x,z,yaw){
   const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;outer.add(group);group.name='Bench '+id;
   const part=(m,x,y,z,sx,sy,sz)=>mesh(box,m,x,y,z,sx,sy,sz,group);
@@ -90,7 +93,7 @@ export function buildMeadowReleased(T,{compact=false}={}){
   benches.push({id,x,z,yaw,seatY:.87,front:{x:x+Math.sin(yaw)*1.65,z:z+Math.cos(yaw)*1.65}});
   for(const d of [-1.15,0,1.15]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
  }
- for(const [id,x,z,yaw] of [['west-north',-4.5,-4.5,Math.PI/2],['east-north',4.5,-4.5,-Math.PI/2],['west-south',-4.5,4.5,Math.PI/2],['east-south',4.5,4.5,-Math.PI/2],['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
+ for(const [id,x,z,yaw] of [...centralGardenBenchLayout(),['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
  const lakeArea=buildLakeStage1(T,{compact,customWater:true,customBridge:true});outer.add(lakeArea.root);obstacles.push(...lakeArea.obstacles);const waterfall=buildWaterfall(T,{spec:lakeArea.spec,containsWater:(x,z)=>lakeNorm(x,z,lakeArea.spec)<.99,compact});outer.add(waterfall.root);const lakeWater=buildLakeWater(T,{spec:lakeArea.spec,point:lakePoint,impact:waterfall.impact,basin,compact});outer.add(lakeWater.root);const bridge=buildLakeBridge(T,{spec:lakeArea.spec,compact});outer.add(bridge.root);obstacles.push(...bridge.obstacles);
  const lakeNature=buildLakeNature(T,{spec:lakeArea.spec,norm:lakeNorm,point:lakePoint,bed:lakeBedHeight,paths:bridge.paths,pathDistance:lakePathDistance,roads:layout.roads,obstacles,compact,groundMaterial:grass});outer.add(lakeNature.root);obstacles.push(...lakeNature.obstacles);benches.push(...lakeNature.benches);benchTargets.push(...lakeNature.benchTargets);
  // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
@@ -115,4 +118,118 @@ export function buildMeadowReleased(T,{compact=false}={}){
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
  return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
+}
+
+// Approved central garden geometry snapshot from admin meadow.
+export function centralGardenBenchLayout(){
+ const d=2.7;
+ return [['west-north',-d,-d,-3*Math.PI/4],['east-north',d,-d,3*Math.PI/4],['west-south',-d,d,-Math.PI/4],['east-south',d,d,Math.PI/4]];
+}
+export const CHERRY_CANOPY_WIDTH_SCALE=1.30;
+export const CENTRAL_TREE_VARIANTS=Object.freeze([
+ {id:'original',name:'기본 나무'},
+ {id:'cherry',name:'벚나무',seed:261,spread:4.45,height:9.8,wood:0x775047,leaf:[0xffa8c8,0xffc9df,0xffe3ed,0xe980ad]},
+ {id:'maple',name:'단풍나무',seed:372,spread:4.15,height:10.4,wood:0x785039,leaf:[0xa82422,0xd94b24,0xf47e27,0xe23c22,0xffb141]},
+ {id:'ginkgo',name:'은행나무',seed:483,spread:3.65,height:11.4,wood:0x867451,leaf:[0xd49b16,0xf0c62c,0xffdc51,0xeeb333]}
+].map(Object.freeze));
+export function centralTreePlan(id,compact=false){
+ const s=CENTRAL_TREE_VARIANTS.find(v=>v.id===id&&v.id!=='original');if(!s)return null;
+ let seed=s.seed;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const branches=[],clusters=[],foliage=[];
+ const branch=(points,radii)=>branches.push({points,radii});
+ branch([[0,.04,0],[-.18,2.1,.05],[.13,4.2,-.06],[.05,6.2,.10],[.08,s.height*.83,0]],[.96,.78,.58,.32,.09]);
+ for(let i=0;i<7;i++){const a=i*2*Math.PI/7+.18;branch([[1.15*Math.cos(a),.08,1.15*Math.sin(a)],[.72*Math.cos(a),.32,.72*Math.sin(a)],[.26*Math.cos(a),1.06,.26*Math.sin(a)]],[.11,.30,.40]);}
+ // A broad blossom canopy with a continuous lower skirt, not exposed scaffold limbs.
+ if(id==='cherry'){
+  const TAU=Math.PI*2,ring=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r],mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+  const cluster=(p,r,vertical=.78,density=1)=>clusters.push({x:p[0],y:p[1],z:p[2],r,vertical,density});
+  // Four short primary limbs stay inside the dense canopy. The secondary limbs
+  // start partway along them, never as a bundle at the trunk.
+  for(let i=0;i<4;i++){
+   const a=i*TAU/4+.23+(rand()-.5)*.18;
+   const base=[0,3.20+i*.15,0],shoulder=ring(a-.06,1.38,4.02+i*.09),fork=ring(a+.04,2.70,5.00+rand()*.22),tip=ring(a,4.05,6.10+rand()*.25);
+   branch([base,shoulder,fork,tip],[.275,.19,.10,.022]);
+   for(let j=0;j<4;j++){
+    const ang=a+(j-1.5)*.39,parent=mix(shoulder,fork,.68+j*.08),joint=ring(ang,4.25,5.50+rand()*.35),outer=ring(ang,5.90+rand()*.29,6.42+rand()*.30);
+    branch([parent,joint,outer],[.060,.033,.008]);
+    cluster(outer,1.34,.86,.90);
+    const upper=ring(ang,4.25+rand()*.34,7.65+rand()*.50);
+    branch([joint,mix(joint,upper,.56),upper],[.029,.017,.006]);cluster(upper,1.38,.76,.90);
+    // Hanging flower shoots are visibly finer than the structural branches.
+    const low=ring(ang+.10,4.9+rand()*.55,4.74+rand()*.40);
+    branch([mix(joint,outer,.50),low],[.015,.004]);cluster(low,1.20,.78,1.12);
+   }
+   const inner=ring(a,2.10,8.75+rand()*.30),top=ring(a+.18,1.80,9.55+rand()*.22);
+   branch([fork,ring(a,2.55,6.8),inner,top],[.045,.025,.014,.005]);
+   cluster(inner,1.47,.83,.85);cluster(top,1.20,.75,.85);
+  }
+  // Fill the ENTIRE lower silhouette in every viewing direction, including the
+  // center and the gaps between limbs. These are blossom placement volumes,
+  // never opaque spheres. Their irregular overlap creates a scalloped edge.
+  for(let layer=0;layer<3;layer++){
+   const n=[9,14,18][layer],radius=[1.85,3.90,5.95][layer],height=[4.65,4.86,5.25][layer];
+   for(let i=0;i<n;i++){
+    const a=(i+.37*(layer+1))*TAU/n+(rand()-.5)*.09;
+    const p=ring(a,radius+(rand()-.5)*.36,height+(rand()-.5)*.50);
+    cluster(p,[1.18,1.25,1.22][layer]+rand()*.12,.78,1.12);
+   }
+  }
+  // Middle-to-upper transition prevents a flat cap above the new lower skirt.
+  for(let i=0;i<12;i++){
+   const a=(i+.2)*TAU/12,r=3.25+rand()*.48;
+   cluster(ring(a,r,6.88+rand()*.48),1.36,.83,.95);
+  }
+  cluster([0,5.25,0],1.32,.78,1.10);
+  cluster([0,7.08,0],1.58,.86,.95);
+  cluster([0,8.65,0],1.46,.80,.90);
+  cluster([0,10.12,0],1.29,.78,.90);
+ }else{
+ const count=id==='ginkgo'?10:8;
+ for(let i=0;i<count;i++){
+  const a=i*2.399963,level=i/(count-1),r=s.spread*(.66-.29*level),y=5.1+level*(s.height-5.5),x=Math.cos(a)*r,z=Math.sin(a)*r;
+  branch([[0,3.5+level*2.1,0],[x*.43,y-.7,z*.43],[x,y,z]],[.30-.12*level,.18-.08*level,.055]);
+  for(let j=0;j<3;j++){const b=a+(j-1)*.75,rr=.65+rand()*.55,tip=[x+Math.cos(b)*rr,y+.36+rand()*.72,z+Math.sin(b)*rr];branch([[x*.72,y-.24,z*.72],[x,y,z],tip],[.12,.085,.023]);clusters.push({x:tip[0],y:tip[1],z:tip[2],r:.90+rand()*.42});}
+ }
+ clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
+ }
+ for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)*1.48):(compact?100:185));j++){
+  const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.35:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+ }
+ // Stretch only the flowering crown and attached limbs horizontally. Keep root,
+ // trunk, flower height and individual petal proportions intact.
+ if(id==='cherry'){
+  const k=CHERRY_CANOPY_WIDTH_SCALE;
+  for(const b of branches.slice(8))for(const v of b.points){v[0]*=k;v[2]*=k;}
+  for(const p of clusters){p.x*=k;p.z*=k;p.horizontal=k;}
+  for(const f of foliage){f.x*=k;f.z*=k;}
+ }
+ return {spec:s,branches,clusters,foliage};
+}
+export function buildCentralTreeVariant(T,id,{compact=false}={}){
+ const p=centralTreePlan(id,compact);if(!p)throw Error('Unknown central tree '+id);
+ const root=new T.Group();root.name=p.spec.name+' · central garden';const sides=compact?8:12;
+ const barkPos=[],barkColors=[],barkIndex=[];
+ for(const b of p.branches){
+  const curve=new T.CatmullRomCurve3(b.points.map(v=>new T.Vector3(...v))),steps=compact?8:13,base=barkPos.length/3,frames=curve.computeFrenetFrames(steps,false);
+  for(let j=0;j<=steps;j++){
+   const u=j/steps,q=curve.getPointAt(u),k=u*(b.radii.length-1),i=Math.min(b.radii.length-2,Math.floor(k)),radius=b.radii[i]+(b.radii[i+1]-b.radii[i])*(k-i);
+   for(let n=0;n<sides;n++){
+    const a=n*2*Math.PI/sides,r=radius*(1+.11*Math.sin(a*5+j*.48)+.055*Math.cos(a*3-j*.9)),x=q.clone().addScaledVector(frames.normals[j],Math.cos(a)*r).addScaledVector(frames.binormals[j],Math.sin(a)*r);
+    barkPos.push(x.x,x.y,x.z);const f=.73+.24*(.5+.5*Math.sin(a*5+j*.37)),color=new T.Color(p.spec.wood).multiplyScalar(f);barkColors.push(color.r,color.g,color.b);
+    if(j<steps){const v=base+j*sides+n,w=base+j*sides+(n+1)%sides;barkIndex.push(v,w,w+sides,v,w+sides,v+sides);}
+   }
+  }
+ }
+ const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(barkPos,3));bg.setAttribute('color',new T.Float32BufferAttribute(barkColors,3));bg.setIndex(barkIndex);bg.computeVertexNormals();
+ const trunk=new T.Mesh(bg,new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));trunk.castShadow=true;trunk.receiveShadow=true;root.add(trunk);
+ const shape=new T.Shape();
+ if(id==='cherry'){const n=compact?20:30;for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}}
+ else if(id==='maple'){[[0,-.85],[-.18,-.4],[-.78,-.48],[-.58,-.06],[-1,.26],[-.42,.32],[-.5,.76],[-.14,.53],[0,1],[.14,.53],[.5,.76],[.42,.32],[1,.26],[.58,-.06],[.78,-.48],[.18,-.4]].forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));}
+ else{shape.moveTo(0,-.82);shape.quadraticCurveTo(-1.06,-.04,-.91,.48);shape.quadraticCurveTo(-.65,1.05,-.08,.83);shape.lineTo(0,.68);shape.lineTo(.08,.83);shape.quadraticCurveTo(.65,1.05,.91,.48);shape.quadraticCurveTo(1.06,-.04,0,-.82);}
+ shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),leaves=new T.InstancedMesh(geo,mat,p.foliage.length),dummy=new T.Object3D();
+ for(const [i,l] of p.foliage.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
+ leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+ // No opaque sphere cores: individual blossoms and leaf silhouettes form the entire crown.
+ return root;
 }

@@ -4157,11 +4157,11 @@ function canMojiriDance(){
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=2');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=3');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;
-  let firestarter=null;try{const {firestarterDancePose,FIRESTARTER_DURATION}=await import('./firestarter-dance-admin.js?v=1');if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,pose:firestarterDancePose,duration:FIRESTARTER_DURATION});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
+  let firestarter=null;try{const {firestarterDancePose,FIRESTARTER_DURATION}=await import('./firestarter-dance-admin.js?v=2');if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,pose:firestarterDancePose,duration:FIRESTARTER_DURATION});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
   if(!hasAdminAccess())return;
   const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
   function toggleDance(id='mojiri'){

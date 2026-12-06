@@ -614,7 +614,7 @@ export function buildChristmas(T){
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
  for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
- const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)},auroraClock:{value:0},auroraStrength:{value:0}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; uniform float auroraClock,auroraStrength; void main(){vec3 d=normalize(vDir);float h=d.y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));float t=auroraClock*.045;float a=atan(d.x,d.z);float q=(h-.46-.17*sin(a*2.0+t))/.24;float p=(h-.67-.12*cos(a*3.0-t*.7))/.26;float belt=exp(-q*q);float halo=exp(-p*p);float skyFade=smoothstep(.02,.2,h);vec3 glow=mix(vec3(.03,.28,.16),vec3(.16,.035,.24),.5+.5*sin(a*2.0+t*.8));c+=auroraStrength*skyFade*(glow*belt*.43+vec3(.015,.065,.15)*halo*.35);gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
+ const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)},auroraClock:{value:0},auroraStrength:{value:0}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; uniform float auroraClock,auroraStrength; void main(){vec3 d=normalize(vDir);float h=d.y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));float t=auroraClock*.045;float a=atan(d.x,d.z);float q=(h-.64-.055*sin(a*2.0+t))/.24;float belt=exp(-q*q);vec2 az=d.xz/max(length(d.xz),.001);float north=smoothstep(.77,.97,-az.y);float west=smoothstep(.82,.98,-az.x);float east=smoothstep(.84,.98,dot(az,vec2(.71,.704)));float lobes=max(north,max(.62*west,.52*east));float skyFade=smoothstep(.14,.32,h);vec3 glow=mix(vec3(.035,.22,.14),vec3(.12,.035,.20),.5+.5*sin(a*2.0+t*.8));c+=auroraStrength*skyFade*lobes*glow*belt*.31;gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
  // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
@@ -773,7 +773,24 @@ export function buildExpansion(T,winter){
 
 
  // Layout preview only: flat-world movement retained. Slope is a solid visual structure, not a playable ride.
- export function buildNorthPreview(T){
+ // Separate open, non-concentric sky ribbons. Coordinates are world metres.
+export const AURORA_RIBBONS=Object.freeze([
+ Object.freeze({x:-12,z:-151,angle:.10,length:174,b:107,h:76,p:0,gain:1.12,w:1.0,tint:.08}),
+ Object.freeze({x:112,z:-80,angle:1.10,length:82,b:120,h:65,p:2.2,gain:.76,w:.86,tint:.58}),
+ Object.freeze({x:-139,z:-8,angle:1.38,length:101,b:110,h:77,p:4.1,gain:.85,w:.90,tint:.20}),
+ Object.freeze({x:108,z:113,angle:-.66,length:109,b:103,h:60,p:5.4,gain:.82,w:1.06,tint:.70}),
+ Object.freeze({x:-52,z:136,angle:.24,length:72,b:133,h:53,p:7.2,gain:.57,w:.70,tint:.38})
+]);
+export function auroraRibbonPoint(c,u,v,time){
+ const t=time*.047+c.p,q=u-.5,s=q*c.length,f=u*Math.PI*2;
+ const wave=f*1.25+t+.58*Math.sin(f*.65-t*.43);
+ const n=c.w*(17*Math.sin(wave)+6*Math.sin(f*2.2-t*.71)+2.4*Math.sin(f*4.2+t*.42))+v*(7*Math.sin(f*1.8+t*.65)+3*Math.sin(f*3.3-t*.3));
+ const edge=c.b+9*Math.sin(f*.83+t)+4*Math.sin(f*2.6-t*.4)+6*q;
+ const stretch=.79+.21*Math.sin(f*1.5+t*.51);
+ const cs=Math.cos(c.angle),sn=Math.sin(c.angle);
+ return {x:c.x+cs*s-sn*n,y:edge+c.h*v*stretch,z:c.z+sn*s+cs*n};
+}
+export function buildNorthPreview(T){
   const root=new T.Group(),obstacles=[];root.name='Admin winter northern districts';
   const snow=new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.82}),wood=new T.MeshStandardMaterial({color:0x946448,roughness:.85}),rail=new T.MeshStandardMaterial({color:0x75503a}),gold=new T.MeshStandardMaterial({color:0xffc06e,emissive:0xa85e16,emissiveIntensity:.4});
   const box=new T.BoxGeometry(1,1,1);
@@ -791,42 +808,38 @@ export function buildExpansion(T,winter){
   label(-8,-83,'오로라 전망대','유리 엘리베이터');
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.
-  // Five overlapping auroral curtains, sky haze and animated landscape color spill.
+  // Five independent open-ended curtains: no closed or concentric arcs.
   const uniforms={clock:{value:0},strength:{value:0}};
-  const aurora=new T.Group();aurora.name='Layered natural aurora curtains';
-  const curtains=[
-   {r:158,b:126,h:83,a:4.8,s:-1.75,p:0,gain:1.16,w:1.20,tint:0},
-   {r:113,b:151,h:78,a:4.4,s:1.0,p:2.2,gain:.93,w:.91,tint:.48},
-   {r:68,b:181,h:65,a:4.1,s:2.65,p:4.1,gain:.78,w:.75,tint:.16},
-   {r:180,b:102,h:74,a:3.35,s:1.72,p:5.4,gain:.74,w:1.08,tint:.74},
-   {r:43,b:151,h:86,a:3.6,s:-.85,p:7.2,gain:.65,w:.64,tint:.32}
-  ];
+  const aurora=new T.Group();aurora.name='Floating open aurora ribbons';
+  const curtains=AURORA_RIBBONS;
   const compact=typeof matchMedia==='function'&&(matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
   const lightColors=[new T.Color(0x79f5c9),new T.Color(0x87d9ff),new T.Color(0xc68bff)];
   const wash=new T.Color(),accent=new T.Color();let baseLight=null;
   for(const c of curtains){
    const g=new T.PlaneGeometry(1,1,compact?80:128,compact?12:18);
-   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p},layerGain:{value:c.gain},waveScale:{value:c.w},tint:{value:c.tint}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,center:{value:new T.Vector2(c.x,c.z)},axis:{value:new T.Vector2(Math.cos(c.angle),Math.sin(c.angle))},span:{value:c.length},base:{value:c.b},height:{value:c.h},phase:{value:c.p},layerGain:{value:c.gain},waveScale:{value:c.w},tint:{value:c.tint}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
     vertexShader:`
-     uniform float clock,radius,base,height,arc,startAngle,phase,waveScale;
-     varying vec2 vUv;varying float fold;
-     void main(){
-      vUv=uv;
-      float u=uv.x,v=uv.y,a=startAngle+arc*u,t=clock*.047+phase;
-      float wave=a*2.6+t+.65*sin(a*1.7-t*.43);
-      float r=radius+waveScale*(sin(wave)*23.0+sin(a*5.0-t*.71)*9.0+sin(a*9.0+t*.42)*3.0);
-      r+=v*(9.0*sin(a*4.0+t*.65)+4.0*sin(a*7.0-t*.3));
-      float edge=base+7.5*sin(a*2.6+t)+3.8*sin(a*6.0-t*.4);
-      float stretch=.85+.15*sin(a*3.4+t*.51);
-      vec3 p=vec3(sin(a)*r,edge+height*v*stretch,cos(a)*r);
-      fold=.78+.22*sin(wave+a*2.0);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
-     }`,
-    fragmentShader:`
+     uniform float clock,span,base,height,phase,waveScale;
+      uniform vec2 center,axis;
+      varying vec2 vUv;varying float fold;
+      void main(){
+       vUv=uv;
+       float u=uv.x,v=uv.y,q=u-.5,t=clock*.047+phase,f=u*6.28318530718;
+       float wave=f*1.25+t+.58*sin(f*.65-t*.43);
+       float n=waveScale*(17.0*sin(wave)+6.0*sin(f*2.2-t*.71)+2.4*sin(f*4.2+t*.42));
+       n+=v*(7.0*sin(f*1.8+t*.65)+3.0*sin(f*3.3-t*.3));
+       vec2 p=center+axis*(q*span)+vec2(-axis.y,axis.x)*n;
+       float edge=base+9.0*sin(f*.83+t)+4.0*sin(f*2.6-t*.4)+6.0*q;
+       float stretch=.79+.21*sin(f*1.5+t*.51);
+       fold=.79+.21*sin(wave+f*.8);
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,edge+height*v*stretch,p.y,1.0);
+      }`,
+     fragmentShader:`
      uniform float clock,strength,phase,layerGain,tint;
      varying vec2 vUv;varying float fold;
      void main(){
       float u=vUv.x,v=vUv.y,t=clock*.065+phase;
-      float ends=smoothstep(0.,.085,u)*smoothstep(0.,.085,1.-u);
+      float ends=smoothstep(0.,.14,u)*smoothstep(0.,.18,1.-u);
       float sway=.012*sin(u*28.+t)+.009*sin(u*57.-t*.7);
       float y=v-sway;
       float lower=smoothstep(-.005,.075,y);
@@ -841,7 +854,7 @@ export function buildExpansion(T,winter){
       float detail=1.-smoothstep(.65,2.6,fwidth(rayPhase));
       float fineDetail=1.-smoothstep(.65,2.6,fwidth(finePhase));
       float rays=.66+.22*sin(rayPhase)*detail+.12*sin(finePhase)*fineDetail;
-      float pulse=.74+.26*sin(u*14.+t*.72+.6*sin(u*31.-t*.36));
+      float pulse=.68+.32*sin(u*14.+t*.72+.6*sin(u*31.-t*.36));
       float travelling=.66+.34*sin(u*27.-clock*.13+phase+1.2*sin(u*8.+t));
       float colorFlow=.5+.5*sin(u*13.+t*.72);
       vec3 green=mix(vec3(.09,.92,.37),vec3(.08,.88,.68),colorFlow);
@@ -853,7 +866,8 @@ export function buildExpansion(T,winter){
       col=mix(col,mix(vec3(.65,1.,.42),vec3(.61,1.,.87),colorFlow),core*.38);
       float wisps=smoothstep(.24,.48,y)*(1.-smoothstep(.68,1.,v))*(.12+.09*rays);
       float veil=lower*exp(-max(0.,y)*1.6)*(1.-smoothstep(.62,1.,v));
-      float alpha=ends*fold*pulse*strength*layerGain*(broad*(.18+.51*rays)*travelling+.32*core+.16*veil+wisps);
+      float breaks=mix(.28,1.,smoothstep(-.66,.48,sin(u*19.+phase+.22*sin(t))+.38*sin(u*37.-t*.24)));
+       float alpha=ends*fold*pulse*breaks*strength*layerGain*(broad*(.18+.51*rays)*travelling+.24*core+.16*veil+wisps);
       gl_FragColor=vec4(col,clamp(alpha,0.,.82));
      }`});
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);

@@ -786,15 +786,45 @@ export function buildExpansion(T,winter){
     block(x,.025,z,.25,.05,1.4,markerMat);
    }
   }
-  // Two animated sky ribbons, one draw call each, visible only at night.
+  // High curved aurora curtains; three GPU-animated meshes, no extra lights.
   const uniforms={clock:{value:0},strength:{value:0}};
-  const aurora=new T.Group();aurora.name='Admin aurora ribbons';
-  for(let k=0;k<2;k++){const g=new T.PlaneGeometry(104,25,64,8);const m=new T.ShaderMaterial({uniforms:{...uniforms,phase:{value:k*1.7}},side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'uniform float clock;uniform float phase;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.y+=5.0*sin(p.x*.06+clock*.22+phase)+2.0*sin(p.x*.17+phase);p.z+=8.0*sin(p.x*.05+clock*.12+phase);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',fragmentShader:'uniform float clock;uniform float strength;uniform float phase;varying vec2 vUv;void main(){float edge=sin(3.14159*vUv.x);float v=vUv.y;float a=pow(max(0.0,sin(3.14159*v)),1.6)*pow(max(0.0,edge),.7);float bands=.65+.35*sin(vUv.x*85.0+clock*.5+phase);vec3 col=mix(vec3(.12,.95,.55),vec3(.52,.24,.85),smoothstep(.35,.9,v));gl_FragColor=vec4(col,a*bands*strength*.45);}'});const mesh=new T.Mesh(g,m);mesh.position.set(0,33+k*8,-112-k*12);aurora.add(mesh);}
+  const aurora=new T.Group();aurora.name='High sky aurora curtains';
+  const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1}];
+  for(const c of curtains){
+   const g=new T.PlaneGeometry(1,1,128,20);
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+    vertexShader:`
+     uniform float clock,radius,base,height,arc,startAngle,phase;
+     varying vec2 vUv;varying float fold;
+     void main(){
+      vUv=uv;float u=uv.x,v=uv.y,a=startAngle+arc*u,t=clock*.075+phase;
+      float r=radius+sin(a*3.0+t)*15.0+sin(a*7.0-t*.63)*5.0+v*5.0*sin(a*5.0+t*.7);
+      float edge=base+8.0*sin(a*2.6+t)+4.0*sin(a*6.0-t*.4);
+      vec3 p=vec3(sin(a)*r,edge+height*v,cos(a)*r);
+      fold=.74+.26*sin(a*5.0+t);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+     }`,
+    fragmentShader:`
+     uniform float clock,strength,phase;
+     varying vec2 vUv;varying float fold;
+     void main(){
+      float u=vUv.x,v=vUv.y,t=clock*.12+phase;
+      float edge=smoothstep(0.,.055,u)*smoothstep(0.,.055,1.-u);
+      float curtain=smoothstep(0.,.055,v)*pow(max(0.,1.-v),1.65);
+      float rays=.48+.28*sin(u*215.+2.6*sin(u*37.+t))+.18*sin(u*397.-t*.8);
+      float swell=.72+.28*sin(u*24.+t),d=(v-.085)/.065,core=exp(-d*d);
+      vec3 green=mix(vec3(.15,1.,.43),vec3(.03,.83,1.),.5+.5*sin(u*17.+t));
+      vec3 purple=mix(vec3(.30,.23,1.),vec3(.79,.18,.98),.5+.5*sin(u*12.-t));
+      vec3 col=mix(green,purple,smoothstep(.23,.82,v));col=mix(col,vec3(.58,1.,.72),core*.38);
+      float alpha=edge*fold*swell*strength*(curtain*(.24+.51*max(0.,rays))+.17*core);
+      gl_FragColor=vec4(col,alpha);
+     }`});
+   const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
+  }
   root.add(aurora);aurora.visible=false;
   return {root,obstacles,tower,update(t,night){aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
-export const TOWER_SPEC=Object.freeze({x:0,z:-54,height:40,radius:12,walkRadius:10.7,entryZ:-49.5,rideSeconds:8});
+export const TOWER_SPEC=Object.freeze({x:0,z:-54,height:100,radius:12,walkRadius:10.7,entryZ:-49.5,rideSeconds:14});
 export function towerRideHeight(progress,descending=false){
  const p=Math.max(0,Math.min(1,progress)),ease=p*p*(3-2*p);return TOWER_SPEC.height*(descending?1-ease:ease);
 }
@@ -804,7 +834,7 @@ export function constrainTowerWalk(x,z){
  if(r>s.walkRadius)return {x:s.x+dx*s.walkRadius/r,z:s.z+dz*s.walkRadius/r};return {x,z};
 }
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -812,24 +842,30 @@ export function buildCrystalTower(T){
  function ring(r,t,y,mat,parent=root){const a=mesh(new T.TorusGeometry(r,t,8,64),mat,0,y,0,parent);a.rotation.x=Math.PI/2;return a;}
  mesh(new T.CylinderGeometry(4.3,5,.35,48),snow,0,.12,0);
  for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
-  block(x,20,z,.26,40,.26,metal,root,true);block(x,20,z,.085,39.4,.085,glow);
-  obstacles.push({x:spec.x+x,z:spec.z+z,r:.32,h:40,cameraSpheres:[]});
+  block(x,H/2,z,.26,H,.26,metal,root,true);block(x,H/2,z,.085,H-.6,.085,glow);
+  obstacles.push({x:spec.x+x,z:spec.z+z,r:.32,h:H,cameraSpheres:[]});
  }
- obstacles.push({x:spec.x,z:spec.z,r:2.25,h:40,cameraSpheres:[]});
- for(const y of [1.5,10,20,30,39])ring(3.1,.10,y,gold);
- for(const x of [-2.45,2.45])block(x,21,0,.055,36,4.65,glass);
- block(0,21,-2.45,4.65,36,.055,glass);
- const deck=mesh(new T.RingGeometry(2.55,12,72),wood,0,40,0);deck.rotation.x=-Math.PI/2;
- const underside=mesh(new T.RingGeometry(2.55,12,72),metal,0,39.65,0);underside.rotation.x=Math.PI/2;
- ring(11.95,.28,39.85,metal);ring(11.8,.09,40.08,glow);ring(11.8,.10,41.35,gold);ring(2.55,.08,40.04,gold);
+ obstacles.push({x:spec.x,z:spec.z,r:2.25,h:H,cameraSpheres:[]});
+ for(const y of [1.5,H*.25,H*.5,H*.75,H-1])ring(3.1,.10,y,gold);
+ for(const x of [-2.45,2.45])block(x,(H+2)/2,0,.055,H-4,4.65,glass);
+ block(0,(H+2)/2,-2.45,4.65,H-4,.055,glass);
+ // Clear glass floor, no opaque underside or real-time transmission pass.
+ const deckGlass=new T.MeshBasicMaterial({color:0xc9edff,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide});
+ const deck=mesh(new T.RingGeometry(2.55,12,72),deckGlass,0,H,0);deck.name='Transparent panoramic glass floor';deck.rotation.x=-Math.PI/2;deck.receiveShadow=false;
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,r=(2.55+11.8)/2,len=11.8-2.55;
+  const bar=block(Math.cos(a)*r,H-.035,Math.sin(a)*r,len,.07,.055,gold);bar.rotation.y=-a;
+ }
+ ring(7.2,.045,H-.025,gold);
+ ring(11.95,.28,H-.15,metal);ring(11.8,.09,H+.08,glow);ring(11.8,.10,H+1.35,gold);ring(2.55,.08,H+.04,gold);
  for(let i=0;i<24;i++){
   const a=i*Math.PI*2/24,b=(i+.5)*Math.PI*2/24;
-  block(Math.cos(a)*11.8,40.70,Math.sin(a)*11.8,.11,1.4,.11,metal);
-  const panel=block(Math.cos(b)*11.78,40.68,Math.sin(b)*11.78,3.04,1.20,.055,glass);panel.rotation.y=Math.PI/2-b;
+  block(Math.cos(a)*11.8,H+.70,Math.sin(a)*11.8,.11,1.4,.11,metal);
+  const panel=block(Math.cos(b)*11.78,H+.68,Math.sin(b)*11.78,3.04,1.20,.055,glass);panel.rotation.y=Math.PI/2-b;
  }
  for(let i=0;i<4;i++){
   const a=(i+.5)*Math.PI/2;
-  mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,41.55,Math.sin(a)*11.4);
+  mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,H+1.55,Math.sin(a)*11.4);
  }
  // The cabin floor fills the central deck opening when the lift reaches the top.
  const cab=new T.Group();cab.name='Crystal lift cabin';root.add(cab);

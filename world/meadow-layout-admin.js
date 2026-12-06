@@ -1,5 +1,5 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
-import {buildDutchWindmill} from './dutch-windmill-admin.js?v=1';
+import {buildDutchWindmill} from './dutch-windmill-admin.js?v=2';
 export function hillHeight(x,z){
  const r=Math.hypot(x+72,z+72);
  if(r>=27.5)return 0;

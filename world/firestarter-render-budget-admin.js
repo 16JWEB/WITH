@@ -1,15 +1,26 @@
-// FIRESTARTER-only adaptive raster budget; never modify animation or audio time.
+// FIRESTARTER only. Canvas backing-store reallocations can block on queued GPU
+// work. Select a bounded raster budget before the media clock starts, then lock
+// it for the session. Never skip, delay, rescale or rewrite the audio clock.
 export function createFirestarterRenderBudget(renderer){
- let base=null,slow=0,cooldown=0,ema=0;
- const restore=()=>{if(base!==null&&renderer.getPixelRatio()!==base)renderer.setPixelRatio(base);base=null;slow=0;cooldown=0;ema=0;};
- function start(){restore();base=renderer.getPixelRatio();}
- function tick(seconds){if(base===null||!Number.isFinite(seconds)||seconds<=0)return;
-  const ms=seconds*1000;ema=ema?ema*.75+ms*.25:ms;cooldown=Math.max(0,cooldown-ms);
-  slow=ms>48?slow+1:0;
-  const current=renderer.getPixelRatio(),floor=Math.min(base,Math.max(.75,base*.70));
-  if(!cooldown&&slow>=3&&ema>48&&current>floor+1e-6){
-   renderer.setPixelRatio(Math.max(floor,current*.85));slow=0;cooldown=1500;
-  }
+ let base=null,history=[];
+ function observe(seconds){
+  if(base!==null||!Number.isFinite(seconds)||seconds<=0)return;
+  history.push(Math.min(5000,seconds*1000));if(history.length>12)history.shift();
  }
- return {start,tick,restore,get active(){return base!==null;}};
+ function restore(){
+  if(base!==null&&renderer.getPixelRatio()!==base)renderer.setPixelRatio(base);
+  base=null;history=[];
+ }
+ function start(){
+  if(base!==null)return false;
+  base=renderer.getPixelRatio();
+  const recent=history.slice(-8),ordered=recent.slice().sort((a,b)=>a-b);
+  const median=ordered[Math.floor(ordered.length/2)]??0;
+  const enough=recent.length>=3&&recent.filter(ms=>ms>48).length>=Math.ceil(recent.length*.75);
+  const floor=Math.min(base,Math.max(.75,base*.70));
+  const next=enough&&median>48?Math.max(floor,base*(median>100?.70:.85)):base;
+  history=[];
+  if(next!==base){renderer.setPixelRatio(next);return true;}return false;
+ }
+ return {observe,start,restore,get active(){return base!==null;}};
 }

@@ -357,7 +357,7 @@ if(indoors){
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
-  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=8':'./premium-cabinets-release.js?v=2');
+  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=9':'./premium-cabinets-release.js?v=3');
   if(worldAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,gardenLayout:!winter&&premiumRoom&&adminWorld&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');

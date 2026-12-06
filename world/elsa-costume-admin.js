@@ -192,40 +192,55 @@ function elsaBraidLane(id,t){
  const e=elsaBangEase(f),cross=moving?Math.sin(Math.PI*f)**2:0;
  return [lerp(at-1,to-1,e),cross*(at===outer?1:at===1?-1:0),cross];
 }
+
 function elsaBraidRoute(t){
- const y=lerp(1.10,.48,t),a=2.42-1.79*(.58*t+.42*elsaBangEase(t));
- const root=elsaBangEase(t/.12),tip=elsaBangEase((t-.91)/.09);
- const scale=(1-.36*elsaBangEase((t-.36)/.60))*(1-.71*tip);
+ const y=1.10-.68*(.70*t+.30*t*t),a=2.42-1.94*(1.25*t-.25*t*t);
+ const root=elsaBangEase(t/.15),tip=elsaBangEase((t-.90)/.10);
+ const scale=(1-.35*elsaBangEase((t-.38)/.62))*(1-.72*tip);
  return {y,a,scale,root,tip};
 }
-
 function elsaBraidRadius(t,id){
  const {scale}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
  const cap=Math.sqrt(Math.max(0,1-(1-clamp(t/.055,0,1))**2))*Math.sqrt(Math.max(0,1-(1-clamp((1-t)/.04,0,1))**2));
- return .118*scale*cap*(.90+.10*lane[2]+.075*Math.max(0,lane[1]));
+ return .097*scale*cap*(.97+.045*Math.max(0,lane[1]));
 }
+function elsaBraidPolar(sample,t){
+ const p0=sample(1.10,2.42),p1=sample(.42,.48),a0=Math.atan2(p0[0],p0[2]),a1=Math.atan2(p1[0],p1[2]);
+ return lerp(a0,a1,1.25*t-.25*t*t);
+}
+function elsaBraidBodyRadius(sample,y,az){
+ let a=az;
+ for(let i=0;i<5;i++){
+  const p=sample(y,a),d=Math.atan2(p[0],p[2])-az;
+  a-=Math.atan2(Math.sin(d),Math.cos(d));
+ }
+ const p=sample(y,a);return Math.hypot(p[0],p[2]);
+}
+function elsaBraidSmoothMax(a,b,k=.035){const w=clamp(.5+.5*(a-b)/k,0,1);return lerp(b,a,w)+k*w*(1-w);}
 function elsaBraidAxis(sample,t){
- const {y,a,scale}=elsaBraidRoute(t);
- // Bridge the cheek-to-neck indentation with a smooth radial profile.
- const p0=sample(1.10,2.42),p1=sample(.48,.63),r0=Math.hypot(p0[0],p0[2]),r1=Math.hypot(p1[0],p1[2]);
- const radial=lerp(r0,r1,t)+.048+.32*(1-Math.exp(-t*9))*scale+.055*Math.sin(Math.PI*t);
+ const {y,scale,root}=elsaBraidRoute(t),a=elsaBraidPolar(sample,t),r=elsaBraidBodyRadius(sample,y,a);
+ // Smooth neck profile, with enough room for the vertically rounded, interwoven locks.
+ const r1=elsaBraidBodyRadius(sample,y+.10,a),r2=elsaBraidBodyRadius(sample,y-.10,a);
+ const soft=elsaBraidSmoothMax(r,(r1+r2)*.5);
+ const envelope=elsaBraidSmoothMax(soft,Math.max(r1,r2)-.035);
+ const radial=lerp(r+.036,envelope+.165*scale+.023,root);
  return [radial*Math.sin(a),y,radial*Math.cos(a)];
 }
 function elsaBraidFrame(sample,t){
- const p=elsaBraidAxis(sample,t),{a}=elsaBraidRoute(t),r=Math.hypot(p[0],p[2]);
- // Stable transverse sections preserve vertical thickness along the diagonal path.
- const da=-1.79*(.58+.42*6*t*(1-t)),dy=-.62,l=Math.hypot(r*da,dy);
+ const p=elsaBraidAxis(sample,t),a=elsaBraidPolar(sample,t),r=Math.hypot(p[0],p[2]);
+ const a0=elsaBraidPolar(sample,0),a1=elsaBraidPolar(sample,1),da=(a1-a0)*(1.25-.5*t),dy=-.68*(.70+.60*t),l=Math.hypot(r*da,dy);
  const across=[-dy*Math.cos(a)/l,-r*da/l,dy*Math.sin(a)/l],out=[Math.sin(a),0,Math.cos(a)];
  return {p,across,out,tangent:[r*da*Math.cos(a)/l,dy/l,-r*da*Math.sin(a)/l]};
 }
 function elsaBraidCenter(sample,id,t,frame=elsaBraidFrame(sample,t)){
  const {scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
- const spacing=.118*scale*(.35+.65*root)*(1-.92*tip),depth=.110*scale*lane[1]*root*(1-tip);
+ // Compact interlocking locks with restrained crossing relief.
+ const spacing=.080*scale*(.32+.68*root)*(1-.92*tip),depth=.055*scale*lane[1]*root*(1-tip);
  return frame.p.map((x,k)=>x+frame.across[k]*spacing*lane[0]+frame.out[k]*depth);
 }
 function elsaBraidPoint(sample,id,t,phi){
  const frame=elsaBraidFrame(sample,t),p=elsaBraidCenter(sample,id,t,frame),r=elsaBraidRadius(t,id),c=Math.cos(phi),s=Math.sin(phi);
- return p.map((x,k)=>x+r*(frame.across[k]*c+frame.out[k]*s*.96));
+ return p.map((x,k)=>x+r*(frame.across[k]*c+frame.out[k]*s*.98));
 }
 function elsaBraidGeometry(T,sample,id,compact){
  const rows=compact?80:112,cols=compact?12:16,pos=elsaBraidPoint(sample,id,0,0),idx=[];
@@ -311,7 +326,7 @@ function elsaCrystalCluster(T,root,sample,material){
 function elsaBraidMotionDelta(x,z,t,kind){
  // Anchored at the nape; lengthwise gain is shared by the three locks and the tie.
  const w=elsaBangEase((t-.13)/.87),r=Math.hypot(x,z)||1,nx=x/r,nz=z/r;
- const outward=kind===0?.105:.022,tangent=kind===1?.072:kind===2?-.072:0;
+ const outward=kind===0?.055:.014,tangent=kind===1?.043:kind===2?-.043:0;
  return [w*(nx*outward+nz*tangent),0,w*(nz*outward-nx*tangent)];
 }
 function installElsaBraidMotion(T,mesh,tieT=null){
@@ -706,7 +721,7 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
   const sweeps=add(T,root,elsaGatherLockGeometry(T,sample,compact,ELSA_GATHER_LOCKS),silk);sweeps.name='Elsa hair · eight converging rear sections';
   // Dense rounded plait: eight alternating crossings, from root to tie.
   for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
-  const tieT=(1.10-.57)/(1.10-.48),tieP=elsaBraidAxis(sample,tieT);
+  const tieT=.91,tieP=elsaBraidAxis(sample,tieT);
   const tieGeo=new T.SphereGeometry(.085,10,7);tieGeo.scale(1,.45,1);tieGeo.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(...elsaBraidFrame(sample,tieT).tangent)));const tie=add(T,root,tieGeo,ice);tie.position.set(...tieP);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
   elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);

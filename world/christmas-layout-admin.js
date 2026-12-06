@@ -34,12 +34,8 @@ export function buildIceRink(T){
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
+ // Open plaza: remove all peripheral evergreens; keep the separate hero tree.
  const trees=[],lamps=[];
- for(const x of [-20,-15,-10,10,15,20]){
-  trees.push({x,z:-21,h:4.8+((Math.abs(x)*3)%5)*.24});
-  trees.push({x,z:21,h:4.6+((Math.abs(x)*7)%5)*.26});
- }
- for(const z of [-15,-8,-1,6,13])for(const x of [-21,21])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
  for(const z of [-14,14])for(const x of [-3.55,3.55])lamps.push({x,z,festival:true});
  for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
  // Entrance road shares the festival lantern model, without long tree cables.
@@ -47,7 +43,7 @@ export function winterLayout(){
  // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
  lamps.push(...rinkLanterns());
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees:trees.filter(t=>!southwestTree(t)&&!(t.z>=18&&Math.abs(t.x)<23)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
+ return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
@@ -353,7 +349,7 @@ export function buildChristmas(T){
  heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:l.y+l.h*.43,z:0,r:Math.hypot(l.r*1.11,l.h*.42)});});
  obstacles.push({x:0,z:0,r:tree.r,h:tree.height,cameraSpheres:heroSpheres});
  const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
- for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});}
+ for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;if(!ls.length)continue;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});}
  // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.
  const clumps=[];
  heroTiers.forEach((l,j)=>{const n=12-j;for(let i=0;i<n;i++){const a=i*TAU/n+j*.39+.18,y=.34+.12*rand(),r=branchRadius(a-j*.39,y)*l.r;clumps.push([Math.cos(a)*r,l.y+y*l.h+.08,Math.sin(a)*r,.33*l.r/3.58+.08,.095+.055*rand(),.24*l.r/3.58+.07,a]);}});

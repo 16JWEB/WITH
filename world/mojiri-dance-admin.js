@@ -39,14 +39,22 @@ export function settleFirestarterCostumes(meshes,sampleLow,clearance=.012){
 // below-ground vertices while the existing limb capsule guard handles motion.
 export function createFirestarterGarmentFloor(T,heightAt,guard=null){
  const states=new Map(),box=new T.Box3(),matrix=new T.Matrix4(),v=new T.Vector3(),local=new T.Vector3(),world=new T.Vector3(),delta=new T.Vector3(),target=new T.Vector3();
- const indexed=new WeakMap();
+ const indexed=new WeakMap();let reuse=new WeakMap();
  function indices(g){let a=indexed.get(g);if(a)return a;const p=g.attributes.position;if(g.index)a=Uint32Array.from(new Set(g.index.array));else a=Uint32Array.from({length:p.count},(_,i)=>i);indexed.set(g,a);return a;}
  function restore(){for(const [mesh,s] of states)if(mesh.geometry===s.live){mesh.geometry=s.source;mesh.frustumCulled=s.culled;}}
- function clear(){restore();for(const s of states.values())s.live.dispose();states.clear();}
- function project(mesh,force=false){
+ function clear(){restore();for(const s of states.values())s.live.dispose();states.clear();reuse=new WeakMap();}
+ function project(mesh,force=false,stableKey=null){
   if(!mesh?.geometry?.attributes?.position||mesh.isSkinnedMesh||!mesh.getVertexPosition)return {changed:0,visited:0};
   let s=states.get(mesh);if(s&&mesh.geometry!==s.source){if(mesh.geometry===s.live){mesh.geometry=s.source;mesh.frustumCulled=s.culled;}else{s.live.dispose();states.delete(mesh);s=null;}}
   const g=mesh.geometry,source=g.attributes.position;
+  // Opt-in only for a fixed terrain and exactly repeated pose. The caller
+  // includes rig transform, neck angles and appearance mode in stableKey.
+  const key=stableKey==null?null:JSON.stringify([stableKey,mesh.matrixWorld.elements,source.version,mesh.morphTargetInfluences??[],(g.morphAttributes.position??[]).map(a=>a.version)]);
+  const cached=key===null?null:reuse.get(mesh);
+  if(cached&&cached.g===g&&cached.key===key){
+   if(cached.changed&&s){mesh.geometry=s.live;mesh.frustumCulled=false;}
+   return {changed:cached.changed,visited:0,rebuilt:false,reused:true};
+  }
   // A conservative broad phase for normal upright movement. Floor phases
   // scan every referenced vertex, including the seams, at either mesh LOD.
   if(!force){
@@ -80,11 +88,12 @@ export function createFirestarterGarmentFloor(T,heightAt,guard=null){
    if(dirty){a.set(s.next);s.live.attributes.position.needsUpdate=true;s.live.computeVertexNormals();rebuilt=true;}
    mesh.geometry=s.live;mesh.frustumCulled=false;
   }
+  if(key!==null)reuse.set(mesh,{g,key,changed});else reuse.delete(mesh);
   return {changed,visited:ids.length,rebuilt};
  }
  return {project,restore,clear};
 }
-export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false,headRig=null,moveRoot=null,floorMeshes=()=>[],canFloor=null,onFloorBlocked=null,isFloorCostume=null,updateFloorCostumes=null}){
+export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false,headRig=null,moveRoot=null,floorMeshes=()=>[],canFloor=null,onFloorBlocked=null,isFloorCostume=null,updateFloorCostumes=null,floorCacheKey=null}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]);
  // Group transforms are saved only for the advanced dance; cancellation must restore attachment roots too.
  const groups=advancedContact?limbs.flatMap(l=>[l.arm.group,l.leg.group]):[],nodes=[rig,...groups,...bones,...ears];
@@ -94,8 +103,8 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
  const contactSamples=new WeakMap(),contactSkins=[],floorSamples=new WeakMap(),deferredFloorMeshes=[],floorSeen=new Set();let costumesUpdated=false;
  const clothInv=new T.Matrix4(),clothP=new T.Vector3(),clothTry=new T.Vector3(),clothBest=new T.Vector3(),clothDirection=new T.Vector3(),clothCenter=new T.Vector3();
- // Only consider new overlap caused by a floor correction on loose cloth;
- // leave the fitted neckline, skin weights and intended contact seams alone.
+ // Resolve bounded overlap on loose cloth in floor poses; leave fitted
+ // neckline meshes, skin weights and intended contact seams alone.
  function guardGarmentFloor(original,target){
   // Ignore the fitted seams and sub-.02 intersections. Only loose cloth
   // reaches this guard. A small radial correction never scales bones.
@@ -386,7 +395,9 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   updateFloorCostumes(dt,motion);costumesUpdated=true;
   rig.updateMatrixWorld(true);
   clothInv.copy(rig.matrixWorld).invert();clothCenter.set(0,1.1,0).applyMatrix4(rig.matrixWorld);
-  for(const mesh of deferredFloorMeshes)garmentFloor.project(mesh,floor>0);
+  const terrainKey=floor>.99&&!motion.recovering?floorCacheKey?.():null;
+  const key=terrainKey==null?null:[terrainKey,rig.matrixWorld.elements,headRig?.angles??[]];
+  for(const mesh of deferredFloorMeshes)garmentFloor.project(mesh,floor>0,key);
  }
  // Root travel is an absolute authored track in the initial player's frame.
  // Consume only per-frame deltas; blocked displacement is discarded, not banked.

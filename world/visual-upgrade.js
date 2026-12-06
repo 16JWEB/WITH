@@ -113,6 +113,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
  return {root,obstacles,update(){}};
 }
 export function meadowGrassAllowed(x,z,layout,obstacles){
+ if(layout.gardenClear?.(x,z))return false;
  if(Math.abs(x)>layout.limit-.6||Math.abs(z)>layout.limit-.6)return false;
  if(Math.abs(x)<2.75&&Math.abs(z)<20.1||Math.abs(z)<1.95&&Math.abs(x)<14.6||Math.hypot(x,z)<3.85)return false;
  if(layout.roads.some(p=>Math.abs(x-p.x)<p.w/2+.42&&Math.abs(z-p.z)<p.d/2+.42))return false;

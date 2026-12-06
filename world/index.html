@@ -347,11 +347,11 @@ if(indoors){
  let room=null;
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=4');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
-  const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=2':'./meadow-game-room-release.js?v=1');
+  const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=1');
   if(worldAccess())room=buildMeadowGameRoom(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Garden game room unavailable; using original room',e);}
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=5');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=13':'./game-house-room-release.js?v=5');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
@@ -359,14 +359,14 @@ if(indoors){
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
-  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=11':'./premium-cabinets-release.js?v=3');
+  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=12':'./premium-cabinets-release.js?v=3');
   if(worldAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,gardenLayout:!winter&&premiumRoom&&adminWorld&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
    if(worldAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
-    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=5');if(worldAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
+    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import(adminWorld?'./game-house-room-admin.js?v=13':'./game-house-room-release.js?v=5');if(worldAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
    }else premiumArcades=null;
   }
  }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}

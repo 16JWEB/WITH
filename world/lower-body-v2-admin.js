@@ -33,7 +33,7 @@ export function createLowerBodyV2(T){
   r.group.updateMatrixWorld(true);setQ(b.spine,rest.spineQ);
   const legs={};
   for(const s of S){
-   const roll=Math.max(0,c['roll'+s])*25,footQ=rot(-roll),toe=b['toe'+s];
+   const roll=Math.max(0,c['roll'+s])*25,footQ=rot(roll),toe=b['toe'+s];
    // For heel lift, preserve the toe-joint anchor; for flat foot preserve ankle.
    const target=roll>0?rest.toe[s].clone().sub(toe.position.clone().applyQuaternion(footQ)):rest.feet[s].clone();
    legs[s]=solve(r,s,target,footQ);

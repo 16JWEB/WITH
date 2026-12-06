@@ -319,20 +319,20 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=33':'./christmas-layout-release.js?v=1');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=34':'./christmas-layout-release.js?v=1');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
 const map=adminWorld?(await import('./meadow-layout-admin.js?v=18')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=3')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=33':'./christmas-layout-release.js?v=1');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=34':'./christmas-layout-release.js?v=1');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
 const gameHouseModule=winter?await import(adminWorld?'./game-house-admin.js?v=7':'./game-house-release.js?v=1'):null;
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=33':'./christmas-layout-release.js?v=1');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=34':'./christmas-layout-release.js?v=1');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
@@ -757,7 +757,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 }
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 const {createDashTrail}=await import('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=33':'./christmas-layout-release.js?v=1')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=34':'./christmas-layout-release.js?v=1')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -1153,7 +1153,7 @@ function refreshBenchAction(){
 
 function tryBenchTap(e){
  if(rideState)return;
- if(tryArcadeTap(e)||tryDoorTap(e))return;
+ if(tryParkKioskTap(e)||tryArcadeTap(e)||tryDoorTap(e))return;
  if(!benchTargets.length||isCasting()||castClock.mode==='departed')return;
  const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
@@ -1823,10 +1823,10 @@ function cameraClearance(origin,dx,dy,dz,wanted,obs){
  }
  return Math.max(hill?.12:.65,nearest);
 }
-let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true;
+let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true,parkSavedFov=54;
 function parkCameraAvailable(){return rideState?.id==='wheel'&&(rideState.phase==='riding'||rideState.phase==='exitWait');}
 function parkCameraMin(){return parkCameraAvailable()?.25:4.5;}
-function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;camera.near=.025;player.visible=false;}else{camera.near=parkSavedNear;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
+function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;parkSavedFov=camera.fov;camera.near=.035;if(parkRides?.cabinView){player.visible=true;camera.fov=camera.aspect<1?100:82;}else player.visible=false;}else{camera.near=parkSavedNear;camera.fov=parkSavedFov;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
 function followCamera(dt,instant=false){
  const inside=parkCameraAvailable()&&distance<=.85;
  setParkInside(inside);
@@ -1846,7 +1846,11 @@ function followCamera(dt,instant=false){
  const clear=towerCameraActive?tower.cameraLimit(focus,dx,dy,dz,terrainClear,player.position.y):terrainClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
- if(inside){
+ if(inside&&parkRides?.cabinView){
+  const v=parkRides.cabinView(rideState.index,viewYaw,viewPitch,viewDistance);
+  const fov=camera.aspect<1?100:82;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+  camera.position.set(v.x,v.y,v.z);camera.lookAt(v.target.x,v.target.y,v.target.z);focus.copy(goal);
+ }else if(inside){
   // The eye stays inside the upright gondola, independent of the orbit collision boom.
   // The passenger faces west; a slight forward offset clears the seat back.
   const eye=parkRides.sample('wheel',rideState.index).eye;const ex=eye.x,ey=eye.y,ez=eye.z;
@@ -1942,7 +1946,15 @@ function followCamera(dt,instant=false){
   parkRideButton.style.cssText='position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:4;padding:10px 18px;border:1px solid #ffe0a2;border-radius:11px;background:#704626;color:#fff4db;font-weight:800;white-space:nowrap';
   stage.append(parkRideButton);parkRideButton.addEventListener('click',()=>{parkRideAction()?.run();canvas.focus({preventScroll:true});});
   parkViewButton=document.createElement('button');parkViewButton.type='button';parkViewButton.hidden=true;parkViewButton.textContent='객실 내부 보기';parkViewButton.style.cssText='position:absolute;left:50%;bottom:112px;transform:translateX(-50%);z-index:4;padding:8px 14px;border:1px solid #ffe0a2;border-radius:10px;background:#704626;color:#fff4db;font-weight:700;white-space:nowrap';stage.append(parkViewButton);
-  parkViewButton.addEventListener('click',()=>{if(!parkCameraAvailable())return;if(distance<=.85){distance=viewDistance=Math.max(4.5,rideState.cameraBefore.distance);actualCameraDistance=distance;}else{distance=viewDistance=.25;yaw=viewYaw=Math.PI/2;pitch=viewPitch=.02;}refreshParkRideButton();canvas.focus({preventScroll:true});});
+  parkViewButton.addEventListener('click',()=>{if(!parkCameraAvailable())return;if(distance<=.85){distance=viewDistance=Math.max(4.5,rideState.cameraBefore.distance);actualCameraDistance=distance;}else{distance=viewDistance=.25;yaw=viewYaw=parkRides?.cabinView?-Math.PI/2:Math.PI/2;pitch=viewPitch=.02;}refreshParkRideButton();canvas.focus({preventScroll:true});});
+ }
+ function tryParkKioskTap(e){
+  const targets=parkRides?.boardingTargets;if(!targets?.length||rideState||!worldAccess()||!canUseDoor()||seat||document.querySelector('dialog[open]'))return false;
+  const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;
+  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+  const hit=ray.intersectObjects(targets,false)[0];if(!hit)return false;
+  const id=hit.object.userData.parkRideId,s=parkRides.specs[id];if(!s||dist2(player.position,s.entry)>9**2)return false;
+  return requestParkRide(id);
  }
  function parkRideAction(){
   if(!parkRides||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;

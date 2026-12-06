@@ -24,6 +24,19 @@ if(adminWorld&&hasAdminAccess()){
   }else lastDraw=0;
  };
  window.__firestarterQA={
+  fixed:()=>{
+   if(mojiriDance?.active)stopMojiriDance(true);
+   firestarterDanceButton.click();if(!mojiriDance?.active||danceMode!=='firestarter')throw Error('cannot start fixed-frame review');
+   firestarterPlayback.stop(); // offline pose pass, deliberately separate from real-time audio QA
+   const results=[],frames=new Set([0,30,60,90,120,150,180,210,240,270,300,320,323,330,360,390,408,420,450,480]);
+   const reviewCamera=camera.clone(),point=new T.Vector3(),target=new T.Vector3(),v=new T.Vector3();
+   const measure=()=>{const meshes=[...firestarterFloorMeshes(),...articulatedRig.limbs.flatMap(l=>[l.arm.skin,l.leg.skin])];let lowest=Infinity;const details=[];for(const m of new Set(meshes)){if(!m?.visible||!m.getVertexPosition)continue;const p=m.geometry.attributes.position,ids=m.geometry.index?new Set(m.geometry.index.array):Array.from({length:p.count},(_,i)=>i);let low=Infinity;for(const i of ids){m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);low=Math.min(low,v.y-groundHeightAt(v.x,v.z));}if(Number.isFinite(low)){lowest=Math.min(lowest,low);details.push({name:m.name,low});}}return {lowest,details};};
+   const capture=(frame,angle)=>{target.copy(player.position);target.y+=1.05*player.scale.y;point.set(Math.sin(heading+angle)*4.8,2.6,Math.cos(heading+angle)*4.8);reviewCamera.position.copy(player.position).add(point);reviewCamera.lookAt(target);reviewCamera.updateMatrixWorld(true);originalRender(scene,reviewCamera);return {frame,angle,png:renderer.domElement.toDataURL('image/png'),draws:renderer.info.render.calls};};
+   const shots=[];for(let i=0;i<=480;i++){qaClock=i/30;if(!mojiriDance.tick(1/30,1/30,qaClock))throw Error('dance stopped at '+i);if(!mojiriDance.costumesUpdated)updateAdminAvatar?.(1/30,0,mojiriDance.motion);player.updateMatrixWorld(true);if(frames.has(i)){results.push({frame:i,...measure(),finite:snapshot().every(Number.isFinite)});shots.push(capture(i,0));if([323,408,450,480].includes(i))shots.push(capture(i,Math.PI/2));}}
+   for(let i=0;i<40&&mojiriDance.active;i++)mojiriDance.tick(1/30,1/30,null);
+   const values=snapshot(),recovery={maxTransformError:Math.max(...values.map((v,i)=>Math.abs(v-qaRest.values[i]))),bodyGeometryRestored:bodyMesh.geometry===qaRest.body,active:mojiriDance.active};
+   shots.push(capture(481,0));syncMojiriDanceButton();return {results,shots,recovery};
+  },
   ready:()=>loading.hidden&&!!firestarterAudio?.ready&&!!firestarterPlayback,
   state:(full=false)=>({active:!!mojiriDance?.active&&danceMode==='firestarter',stopping:!!mojiriDance?.stopping,ready:!!firestarterAudio?.ready,t:qaClock,hint:skillHint.textContent,loading:loading.textContent,draws:renderer.info.render.calls,glError:full?renderer.getContext().getError():null,rigFinite:rig.matrixWorld.elements.every(Number.isFinite),costumes:rig.children.filter(n=>n.visible&&(n.name.startsWith('Avatar · ')||n.name==='Pikachu · original Usagi shape')).map(n=>n.name),pikaBody:bodyMesh.material?.userData?.withPikachu===true||bodyMesh.material?.name?.includes('Pikachu')===true,recovery:qaRecovery,samples:full?samples.slice():undefined,captures:full?captures.slice():undefined}),
   prepare:()=>{if(firestarterFloorSpace())return true;const old=player.position.clone();for(let z=-8;z<=8;z+=2)for(let x=-8;x<=8;x+=2){const pos={x:old.x+x,z:old.z+z};if(Math.abs(pos.x)>WORLD_LIMIT-4||Math.abs(pos.z)>WORLD_LIMIT-4||!segmentClear(pos,pos,obstacles,1))continue;player.position.set(pos.x,groundHeightAt(pos.x,pos.z),pos.z);if(firestarterFloorSpace())return true;}player.position.copy(old);return false;}
@@ -42,7 +55,7 @@ const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://1
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 const reports=[];
-const selected=process.env.QA_PROFILE||'';
+const selected=process.env.QA_PROFILE||'',fixed=process.env.QA_FIXED_POSE==='1';
 try{
  browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
  for(const profile of [{name:'desktop-basic',viewport:{width:1100,height:760},outfit:{}},{name:'mobile-basic',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{}},{name:'desktop-elsa',viewport:{width:1100,height:760},outfit:{costume:'elsa-dress',head:'elsa-hair',back:'elsa-cape',feet:'elsa-shoes'}},{name:'mobile-mojiri',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{head:'mojiri-hair',face:'mojiri-marker',top:'mojiri-top',bottom:'mojiri-bottom',feet:'mojiri-feet'}},{name:'mobile-pikachu',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{costume:'pikachu-outfit',back:'pikachu-tail'}}]){
@@ -58,6 +71,15 @@ try{
    await page.goto(origin+'/qa-parent',{waitUntil:'domcontentloaded',timeout:60000});const frame=page.frames().find(f=>f!==page.mainFrame())||await page.waitForEvent('frameattached');
    await frame.waitForFunction(()=>window.__firestarterQA?.ready(),{},{timeout:120000});
    assert.ok(await frame.evaluate(()=>window.__firestarterQA.prepare()),'no clear test floor');
+   if(fixed){
+    const equipped=await frame.evaluate(()=>window.__firestarterQA.state().costumes);
+    for(const item of Object.values(outfit).filter(id=>!id.startsWith('pikachu-')))assert.ok(equipped.includes('Avatar · '+item),'missing equipped mesh '+item);
+    if(outfit.back==='pikachu-tail')assert.ok(equipped.includes('Pikachu · original Usagi shape'),'missing Pikachu accessory root');
+    const data=await frame.evaluate(()=>window.__firestarterQA.fixed());
+    const shots=[];for(const {png,...meta} of data.shots){assert.ok(png.startsWith('data:image/png;base64,'));await writeFile(resolve(out,name+'-fixed-'+meta.frame+'-'+(meta.angle?'side':'front')+'.png'),Buffer.from(png.split(',')[1],'base64'));shots.push(meta);}
+    const result={name,mode:'fixed-pose-not-realtime',samples:data.results,shots,recovery:data.recovery,costumes:equipped,diagnostics};await writeFile(resolve(out,name+'-fixed.json'),JSON.stringify(result,null,2));
+    assert.ok(data.results.every(r=>r.finite&&Number.isFinite(r.lowest)),'invalid vertex/transform');assert.equal(data.results.length,20);assert.ok(data.results.every(r=>r.lowest>=-.02),'visible mesh floor penetration > .02');assert.ok(!data.recovery.active&&data.recovery.bodyGeometryRestored&&data.recovery.maxTransformError<1e-7,'recovery failed');assert.equal(errors.length,0);reports.push({name,ok:true,mode:result.mode,recovery:data.recovery,frames:data.results.length,shots:shots.length});continue;
+   }
    await frame.locator('#skillToggle').click();await frame.locator('#firestarterDanceSkill').click();
    await frame.waitForFunction(()=>window.__firestarterQA.state().active,{}, {timeout:20000});
    const equipped=await frame.evaluate(()=>window.__firestarterQA.state().costumes);

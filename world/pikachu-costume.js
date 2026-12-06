@@ -34,14 +34,50 @@ function earGeometry(T,side,compact){
   return [c.r,c.g,c.b];
  });
 }
+// Stage 3: broad lightning tip, two clear steps, soft bevel and brown root.
 function tailGeometry(T,compact){
- // Broad, flat lightning silhouette, narrow brown root, crisp corners with a tiny soft bevel.
- const pts=[[-.06,-.055],[.20,-.055],[.45,.18],[.29,.34],[.67,.57],[.56,.77],[1.37,.95],[1.42,.40],[.93,.32],[1.01,.14],[.65,-.015],[.69,-.16],[.16,-.20]];
- const s=new T.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();
- const g=new T.ExtrudeGeometry(s,{depth:.085,steps:1,bevelEnabled:true,bevelSize:.018,bevelThickness:.018,bevelSegments:compact?1:2,curveSegments:2});g.translate(0,0,-.0425);
- const p=g.getAttribute('position'),rgb=[],a=new T.Color(BROWN),b=new T.Color(GOLD);
- for(let i=0;i<p.count;i++){const c=a.clone().lerp(b,smooth((p.getX(i)-.29)/.035));rgb.push(c.r,c.g,c.b);}
+ const pts=[[-.075,-.075],[.20,-.075],[.22,.16],[.46,.16],[.46,.38],[.76,.38],[.76,.68],[1.65,.50],[1.38,.12],[1.03,.20],[1.03,-.015],[.69,-.015],[.69,-.20],[.17,-.20]];
+ const shape=new T.Shape(),r=.018;
+ for(let i=0;i<pts.length;i++){
+  const p=pts[i],prev=pts[(i+pts.length-1)%pts.length],next=pts[(i+1)%pts.length];
+  const toward=v=>{const d=Math.hypot(v[0]-p[0],v[1]-p[1]),t=Math.min(.24,r/d);return [p[0]+(v[0]-p[0])*t,p[1]+(v[1]-p[1])*t];};
+  const a=toward(prev),b=toward(next);if(i===0)shape.moveTo(...a);else shape.lineTo(...a);shape.quadraticCurveTo(...p,...b);
+ }
+ shape.closePath();
+ const g=new T.ExtrudeGeometry(shape,{depth:.10,steps:1,bevelEnabled:true,bevelSize:.022,bevelThickness:.022,bevelSegments:compact?2:3,curveSegments:compact?3:5});g.translate(0,0,-.05);
+ const p=g.getAttribute('position'),rgb=[],brown=new T.Color(BROWN),yellow=new T.Color(GOLD);
+ for(let i=0;i<p.count;i++){const boundary=.235+.045*Math.sin((p.getY(i)+.12)*14),c=brown.clone().lerp(yellow,smooth((p.getX(i)-boundary)/.025));rgb.push(c.r,c.g,c.b);}
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));return g;
+}
+// Original skin weights, bone lengths and vertical foot contact are unchanged.
+const limbFits=new WeakMap();
+function fittedLimb(source,arm){
+ let cache=limbFits.get(source);if(!cache){cache={};limbFits.set(source,cache);}
+ const key=arm?'arm':'leg';if(cache[key])return cache[key];
+ const g=source.clone(),p=g.getAttribute('position'),length=arm?.50:.43;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),q=clamp(-y/length);
+  const sleeve=smooth(q/.24)*(1-smooth((q-.69)/.25)),paw=smooth((q-.48)/.27)*(1-smooth((q-.94)/.06));
+  const toe=arm?0:.036*smooth((q-.58)/.42);
+  const sx=arm?1+.14*sleeve+.10*paw:1+.08*sleeve+.27*paw,sz=arm?1+.19*sleeve+.12*paw:1+.10*sleeve+.24*paw;
+  p.setXYZ(i,x*sx,y,toe+(z-toe)*sz+(arm?.014:.047)*paw);
+ }
+ p.needsUpdate=true;g.computeVertexNormals();
+ const n=g.getAttribute('normal'),rows=32,segs=24,stride=25;
+ if(p.count===2+(rows-1)*stride){for(let i=0;i<rows-1;i++){const a=1+i*stride,b=a+segs,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
+ g.computeBoundingBox();g.computeBoundingSphere();cache[key]=g;return g;
+}
+function setLimbGeometry(p,g){if(p.geometry===g)return;p.geometry=g;p.boundingBox=null;p.boundingSphere=null;}
+function fitLimb(entry,on){
+ const p=entry.p;
+ if(on){
+  if(p.geometry!==entry.fitted){entry.originalGeometry=p.geometry;entry.fitted=fittedLimb(p.geometry,entry.arm);setLimbGeometry(p,entry.fitted);}
+  if(entry.arm&&entry.root){const x=entry.root.position.x;if(entry.fittedX===undefined||Math.abs(x-entry.fittedX)>1e-6){entry.originalX=x;entry.fittedX=x+(x<0?-1:1)*.065;}entry.root.position.x=entry.fittedX;}
+ }else{
+  if(entry.fitted&&p.geometry===entry.fitted)setLimbGeometry(p,entry.originalGeometry);
+  if(entry.arm&&entry.root&&entry.fittedX!==undefined&&Math.abs(entry.root.position.x-entry.fittedX)<1e-6)entry.root.position.x=entry.originalX;
+  entry.fitted=null;entry.fittedX=undefined;
+ }
 }
 export function createPikachuSuit(T,sample,compact=false){
  const root=new T.Group();root.name='Usagi wearing reference Pikachu costume';
@@ -141,31 +177,38 @@ export function createPikachuSuit(T,sample,compact=false){
  patch(black,'Pikachu hood tiny nose',0,1.956,.028,.011,false,.012,.004);
  const smile=[];for(let i=0;i<=40;i++){const x=-.135+.27*i/40,y=1.912-.021*Math.sin(Math.PI*Math.abs(x)/.135);smile.push(point(x,y,.019));}
  tube(smile,.010,black,'Pikachu hood W smile');
- // All-yellow round belly; no cream panel, zipper or separate collar.
- for(const [y,w] of [[.78,.38],[.55,.42]])patch(brown,'Brown back stripe',0,y,w,.076,true,.014);
- const tail=new T.Group();tail.name='Pikachu lightning tail';
- tail.position.set(.16,.57,outer(.57,Math.PI)[2]+.045);tail.rotation.set(-.10,-.21,-.13);root.add(tail);
- mesh(T,tail,tailGeometry(T,compact),vertexMat,'Wide yellow lightning with brown base');
+ // Two horizontal tapered markings that hug the back.
+ function stripe(y,width,height,bend){
+  const p=[],ix=[],columns=compact?24:40,rows=compact?6:10;
+  for(let i=0;i<=columns;i++){const u=-1+2*i/columns,x=width*u,half=height*Math.sqrt(Math.max(.001,1-Math.pow(Math.abs(u),6)));
+   for(let j=0;j<=rows;j++)p.push(...point(x,y+bend*u*u+half*(-1+2*j/rows),.009,true));}
+  for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){const a=i*(rows+1)+j,b=a+rows+1;ix.push(a,a+1,b,b,a+1,b+1);}
+  return mesh(T,root,geo(T,p,ix),brown,'Fitted brown back stripe');
+ }
+ stripe(.73,.43,.054,.018);stripe(.49,.40,.062,.026);
+ const tail=new T.Group();tail.name='Pikachu lightning tail';tail.position.set(.13,.56,outer(.56,Math.PI)[2]+.055);tail.rotation.set(-.13,-.27,.12);root.add(tail);
+ mesh(T,tail,tailGeometry(T,compact),vertexMat,'Reference broad lightning tail with brown root');
  return root;
 }
 function getState(T,model){
  let state=states.get(model);if(state)return state;
  const parts=['L arm skin','R arm skin','L leg skin','R leg skin'].map(n=>model.getObjectByName(n)).filter(Boolean);
  const body=model.getObjectByName('Sculpted seamless head and body'),tail=model.getObjectByName('Tail');
- state={parts:parts.map(p=>({p,material:p.material,visible:p.visible})),body,bodyVisible:body?.visible,tail,tailVisible:tail?.visible,ears:['Ear L','Ear R'].map(n=>model.getObjectByName(n)),wear:null,active:false};
+ state={parts:parts.map(p=>({p,material:p.material,visible:p.visible,arm:p.name.includes('arm'),root:p.parent,originalGeometry:p.geometry,fitted:null})),body,bodyVisible:body?.visible,tail,tailVisible:tail?.visible,ears:['Ear L','Ear R'].map(n=>model.getObjectByName(n)),wear:null,active:false};
  states.set(model,state);return state;
 }
 export function syncPikachuSuit(T,model,suit,on){
  const state=getState(T,model);on=!!(on&&suit);
  if(state.active!==on){
   if(on&&!state.wear)state.wear=fabric(T,GOLD);
-  for(const entry of state.parts)entry.p.material=on?state.wear:entry.material;
+  for(const entry of state.parts){entry.p.material=on?state.wear:entry.material;if(!on)fitLimb(entry,false);}
   if(state.body)state.body.visible=on?false:state.bodyVisible;
   if(state.tail)state.tail.visible=on?false:state.tailVisible;
   for(const ear of state.ears)if(ear)ear.visible=!on;
   state.active=on;
  }
  if(!on)return;
+ for(const entry of state.parts)fitLimb(entry,true);
  const face=suit.getObjectByName('Original Usagi face insert'),source=state.body?.material;
  if(face&&source){
   const mat=face.material;

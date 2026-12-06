@@ -2304,6 +2304,11 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    try{mojiriTop=await import('./mojiri-top-admin.js?v=1');items.push(mojiriTop.MOJIRI_TOP);}
    catch(error){console.warn('Mojiri top test unavailable',error);}
   }
+  let mojiriBottom=null;
+  if(adminWorld&&hasAdminAccess()){
+   try{mojiriBottom=await import('./mojiri-bottom-admin.js?v=1');items.push(mojiriBottom.MOJIRI_BOTTOM);}
+   catch(error){console.warn('Mojiri shorts test unavailable',error);}
+  }
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=()=>false,paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3231,8 +3236,9 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const suitOn=()=>equipped.costume==='pikachu-outfit';
   const tailOn=()=>equipped.back==='pikachu-tail';
   const isElsa=item=>item.id.startsWith('elsa-');
-  const isMojiri=item=>item.id==='mojiri-hair'||item.id==='mojiri-marker'||item.id==='mojiri-top';
-  function buildMojiri(parent,item){if(item.id==='mojiri-top'&&parent!==rig)syncCharacterShape(parent);const root=item.id==='mojiri-top'?mojiriTop.createMojiriTop(T,parent,pikachuSample,compact):item.id==='mojiri-marker'?mojiriCostume.createMojiriMarker(T,pikachuSample,compact,appearanceMode>=3):mojiriCostume.createMojiriHair(T,pikachuSample,compact);root.userData.mojiriFitKey=pikachuFitKey();parent.add(root);return root;}
+  const isMojiri=item=>['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom'].includes(item.id);
+  const mojiriModule=item=>item.id==='mojiri-bottom'?mojiriBottom:item.id==='mojiri-top'?mojiriTop:mojiriCostume;
+  function buildMojiri(parent,item){if(['mojiri-top','mojiri-bottom'].includes(item.id)&&parent!==rig)syncCharacterShape(parent);const root=item.id==='mojiri-bottom'?mojiriBottom.createMojiriBottom(T,parent,pikachuSample,compact):item.id==='mojiri-top'?mojiriTop.createMojiriTop(T,parent,pikachuSample,compact):item.id==='mojiri-marker'?mojiriCostume.createMojiriMarker(T,pikachuSample,compact,appearanceMode>=3):mojiriCostume.createMojiriHair(T,pikachuSample,compact);root.userData.mojiriFitKey=pikachuFitKey();parent.add(root);return root;}
   const dressOn=()=>equipped.costume==='elsa-dress';
   const itemOn=item=>isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
   function buildElsa(item){const root=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,rig):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact);root.userData.elsaFitKey=pikachuFitKey();rig.add(root);return root;}
@@ -3457,7 +3463,7 @@ function makeScarf(){
     if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){disposePikachu(obj);cache.delete(item.id);obj=null;}
     if(on&&isElsa(item)&&obj&&obj.userData.elsaFitKey!==pikachuFitKey()){disposeElsa(obj);cache.delete(item.id);obj=null;}
     if(on&&isMojiri(item)&&obj&&obj.userData.mojiriFitKey!==pikachuFitKey()){disposeElsa(obj);cache.delete(item.id);obj=null;}
-    if(on&&!obj){if(isMojiri(item)){if(!(item.id==='mojiri-top'?mojiriTop:mojiriCostume)||!adminWorld||!hasAdminAccess())continue;obj=buildMojiri(rig,item);}else if(isElsa(item)){if(!elsaCostume||!hasAdminAccess())continue;obj=buildElsa(item);}else if(isPikachu(item)){if(!pikachuCostume||!hasAdminAccess())continue;obj=buildPikachu(item);}else if(isHat(item))obj=makeHat(ears[1],true,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);rig.add(obj);}else continue;cache.set(item.id,obj);}
+    if(on&&!obj){if(isMojiri(item)){if(!mojiriModule(item)||!adminWorld||!hasAdminAccess())continue;obj=buildMojiri(rig,item);}else if(isElsa(item)){if(!elsaCostume||!hasAdminAccess())continue;obj=buildElsa(item);}else if(isPikachu(item)){if(!pikachuCostume||!hasAdminAccess())continue;obj=buildPikachu(item);}else if(isHat(item))obj=makeHat(ears[1],true,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);rig.add(obj);}else continue;cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
    }
    syncPikachuLive();
@@ -3619,7 +3625,7 @@ function makeScarf(){
    for(const item of items){const on=fashionFittingVisible(item,fashionEquipped);let obj=fashionPreviewItems.get(item.id);
     const fit=isHat(item)?0:item.slot==='neck'?scarfShapeKey():pikachuFitKey();
     if(obj&&obj.userData.shopFit!==fit){obj.removeFromParent();if(isElsa(item))disposeElsa(obj);else if(isMojiri(item))disposeElsa(obj);else if(isPikachu(item))disposePikachu(obj);fashionPreviewItems.delete(item.id);obj=null;}
-    if(on&&!obj){if(isHat(item))obj=makeHat(previewEar,false,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);fitScarfGroup(obj,scarfShapeKey());previewRig.add(obj);}else if(isMojiri(item)&&(item.id==='mojiri-top'?mojiriTop:mojiriCostume)){obj=buildMojiri(previewRig,item);}else if(isElsa(item)&&elsaCostume){obj=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,previewRig):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact);previewRig.add(obj);}else if(isPikachu(item)&&pikachuCostume){obj=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();previewRig.add(obj);}else continue;obj.userData.shopFit=fit;fashionPreviewItems.set(item.id,obj);}
+    if(on&&!obj){if(isHat(item))obj=makeHat(previewEar,false,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);fitScarfGroup(obj,scarfShapeKey());previewRig.add(obj);}else if(isMojiri(item)&&mojiriModule(item)){obj=buildMojiri(previewRig,item);}else if(isElsa(item)&&elsaCostume){obj=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,previewRig):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact);previewRig.add(obj);}else if(isPikachu(item)&&pikachuCostume){obj=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();previewRig.add(obj);}else continue;obj.userData.shopFit=fit;fashionPreviewItems.set(item.id,obj);}
     if(obj){obj.visible=on;if(on)obj.traverse(p=>{if(p.morphTargetInfluences)p.morphTargetInfluences.fill(0);});}
    }
    if(pikachuCostume){const tail=fashionPreviewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,fashionEquipped.costume==='pikachu-outfit',fashionEquipped.back==='pikachu-tail'&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}

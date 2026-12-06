@@ -46,15 +46,14 @@ try{
    assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.89');
    await frame.locator('#skillToggle').click();
    await frame.locator('#firestarterBackdancerCount').waitFor({state:'visible',timeout:30000});
-   await frame.locator('#firestarterSoundtrack').getByText('음원 변경',{exact:false}).waitFor({state:'visible',timeout:30000}).catch(async()=>{assert.match(await frame.locator('#firestarterSoundtrack').textContent(),/음원 변경/);});
+   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);await child.waitForFunction(()=>document.getElementById('firestarterSoundtrack')?.textContent.includes('음원 변경'),{},{timeout:30000});
    assert.ok(w.audioAsset,'bundled source soundtrack must load');
    // Confirm the world has rendered WebGL rather than treating a DOM-only page as success.
    const canvas=frame.locator('#stage > canvas').first();
    assert.ok(await canvas.isVisible(),'world canvas visible');
    w.canvas=await canvas.evaluate(c=>({width:c.width,height:c.height}));
    assert.ok(w.canvas.width>0&&w.canvas.height>0);
-   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);
-   w.webgl=await child.evaluate(()=>{const c=document.createElement('canvas'),g=c.getContext('webgl2');if(!g)return null;const e=g.getExtension('WEBGL_debug_renderer_info'),r={version:g.getParameter(g.VERSION),renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):null};g.getExtension('WEBGL_lose_context')?.loseContext();return r;});
+   w.webgl=await canvas.evaluate(c=>{const g=c.getContext('webgl2');if(!g)return null;const e=g.getExtension('WEBGL_debug_renderer_info');return {version:g.getParameter(g.VERSION),renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):null};});
    assert.ok(w.webgl,'WebGL2 context required');
    for(const count of [1,2,3]){
     let started=false;

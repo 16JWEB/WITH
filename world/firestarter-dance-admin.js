@@ -1,9 +1,9 @@
-// FIRESTARTER v10 · reference frames 0–169, independent head and torso channels of the stored 16.033 s reference retarget.
+// FIRESTARTER v12 · reference frames 0–329, independent head and torso channels of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–169 visually reviewed at 30 fps; first segment manually retargeted; remaining sections provisional'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–329 visually reviewed at 30 fps; first and second segments manually retargeted; final segment provisional'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -391,11 +391,11 @@ const segmentOneLegs=[
  [[0,'cross'],[12,'stand'],[17,'stand'],[25,'stand'],[32,'cross'],[38,'soft'],[43,'back'],[48,'back'],[52,'stand'],[65,'stand'],[72,'stand'],[79,'stand'],[84,'stand'],[99,'stand'],[124,'stand'],[135,'soft'],[140,'bend'],[148,'bend'],[153,'soft'],[160,'back'],[164,'stand'],[169,'stand']],
  [[0,'stand'],[12,'soft'],[17,'back'],[21,'back'],[25,'soft'],[30,'stand'],[38,'stand'],[48,'stand'],[55,'stand'],[65,'soft'],[70,'back'],[75,'back'],[80,'stand'],[84,'stand'],[99,'stand'],[124,'stand'],[135,'soft'],[140,'bend'],[148,'bend'],[153,'soft'],[160,'stand'],[164,'soft'],[169,'soft']]
 ].map(track=>track.map(([f,k])=>[f/30,...L[k],...LX[k]]));
-function segmentOnePose(t,old){
+function segmentOnePose(t,old,full=false){
  const a=trackAt(segmentOneArms[0],t),b=trackAt(segmentOneArms[1],t),l=trackAt(segmentOneLegs[0],t),r=trackAt(segmentOneLegs[1],t),c=trackAt(segmentOneBody,t);
  const next={...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,bob:c[3],neck:c.slice(4,7),torsoYaw:c[7],pelvisYaw:c[8],weightShift:c.slice(9,11),shift:[0,0],support:[c[11],1-c[11]],ear:c[0]*rad*.3,earPitch:clamp(-c[4]*.25,-4,4),earFollow:clamp(c[5]*.12,-4,4),arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
  // Stage 8 will replace the temporary overlap. Do not alter the remaining clip.
- const w=1-ease01((t-160/30)/(9/30));
+ const w=full?1:1-ease01((t-160/30)/(9/30));
  const blend=(x,y)=>Array.isArray(x)?x.map((v,i)=>blend(v,y[i])):typeof x==='number'?lerp(x,y,w):y;
  for(const key of Object.keys(next))next[key]=blend(old[key],next[key]);
  return next;
@@ -412,9 +412,56 @@ const segmentOneTravel=[
 export function firestarterRootTravel(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  // Until segments 2/3 are reviewed, hold the endpoint; never rewind to the start.
- return trackAt(segmentOneTravel,Math.min(t,169/30));
+ return trackAt(combinedTravel,Math.min(t,329/30));
 }
 export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
- return {...(t<169/30?segmentOnePose(t,old):old),rootTravel:firestarterRootTravel(t)};
+ let p=old;
+ if(t<160/30)p=segmentOnePose(t,old,true);
+ else if(t<329/30){
+  const next=segmentTwoPose(t,old);
+  if(t<169/30)p=blendPose(segmentOnePose(t,old,true),next,ease01((t-160/30)/(9/30)));
+  else p=blendPose(old,next,1-ease01((t-320/30)/(9/30)));
+ }
+ return {...p,rootTravel:firestarterRootTravel(t)};
+}
+
+// Stage 8, frames 151–329 inspected from the source MP4. Single-view depth,
+// hidden wrist orientations and world distances are estimated, not measured mocap.
+// [frame, spread, shoulder pitch, elbow, wrist, yaw, upper twist, forearm roll, wrist side, wrist twist]
+// Each limb follows its own visible arc. Rapid deliberate accents remain timed,
+// while occluded joints are connected by shape-preserving cubic interpolation.
+const seg2A=[
+ [[160,126,-64,20,0,15,5,0,-4,0],[163,35,-83,90,12,28,-15,24,8,-4],[168,26,-68,80,12,20,-20,30,16,-6],[173,20,-75,35,15,20,-10,22,12,-4],[176,48,-100,32,0,15,0,8,0,0],[179,125,-44,20,0,8,8,0,-4,0],[183,146,-24,14,0,4,8,0,-4,0],[187,145,-23,15,0,4,8,0,-4,0],[189,96,-72,36,0,12,0,8,0,0],[191,35,-68,52,5,20,-10,14,5,0],[194,-6,-20,26,4,8,-6,10,0,0],[198,-6,-18,24,4,8,-6,10,0,0],[203,8,-14,35,0,5,0,8,0,0],[207,32,-12,72,0,5,-8,18,-5,0],[211,80,-15,70,0,5,0,12,0,0],[214,75,-40,106,8,12,-10,25,10,0],[218,25,14,30,0,-5,0,-8,0,0],[223,12,20,12,0,-10,5,-10,0,0],[228,10,17,15,0,-8,5,-8,0,0],[232,17,24,15,-5,-12,10,-10,0,0],[239,15,27,14,-5,-12,10,-10,0,0],[243,22,14,26,0,-5,3,0,0,0],[247,16,22,15,0,-10,5,-8,0,0],[252,15,27,14,-5,-12,10,-10,0,0],[259,18,16,24,0,-5,3,0,0,0],[264,20,26,15,0,-10,8,-10,0,0],[268,28,-35,28,0,10,0,8,0,0],[271,55,-98,28,0,15,-5,8,0,0],[274,142,-25,15,0,5,8,0,0,0],[277,87,0,12,0,-3,8,-8,0,0],[280,12,22,12,0,-8,8,-10,0,0],[283,34,-62,20,0,15,-5,10,0,0],[286,140,-32,15,0,5,8,0,0,0],[291,147,-14,15,0,5,8,0,0,0],[294,100,-70,35,0,15,-8,14,0,0],[297,33,-65,30,0,12,-5,10,0,0],[300,14,24,12,0,-10,8,-8,0,0],[304,50,38,14,0,-12,10,-10,0,0],[307,25,14,15,0,-5,5,-5,0,0],[310,35,-68,20,0,14,-5,10,0,0],[313,142,-32,14,0,5,8,0,0,0],[317,151,-18,15,0,4,8,0,0,0],[322,145,-20,16,0,4,8,0,0,0],[326,105,-16,14,0,0,5,0,0,0],[329,80,-8,16,0,0,5,0,0,0]],
+ [[160,37,10,16,16,-7,12,-12,-10,5],[163,32,-60,94,15,15,-20,34,12,-6],[168,28,-71,94,16,18,-20,35,15,-8],[173,22,-72,48,12,18,-12,22,12,-4],[176,45,-100,32,0,15,0,8,0,0],[179,125,-42,20,0,8,8,0,-4,0],[183,147,-23,14,0,4,8,0,-4,0],[187,145,-22,15,0,4,8,0,-4,0],[189,96,-72,36,0,12,0,8,0,0],[191,35,-68,52,5,20,-10,14,5,0],[194,-6,-20,26,4,8,-6,10,0,0],[198,-6,-18,24,4,8,-6,10,0,0],[204,12,-14,38,0,5,0,8,0,0],[208,36,-10,80,0,5,-8,20,-6,0],[212,30,17,18,0,-5,6,-8,0,0],[216,26,22,14,0,-8,8,-8,0,0],[219,46,-10,66,15,10,-10,22,12,-5],[222,50,-34,100,22,15,-20,35,20,-10],[226,49,-32,98,24,15,-20,35,22,-10],[229,42,-8,55,-12,8,-8,-12,-15,6],[232,28,25,15,-12,-10,10,-15,-14,6],[238,32,30,13,-16,-12,12,-16,-16,6],[241,40,15,22,-8,-6,6,-8,-6,3],[244,44,-25,83,14,12,-16,30,14,-6],[247,48,-31,99,24,15,-20,38,22,-10],[250,40,-7,58,-12,8,-8,-12,-15,6],[253,27,27,15,-14,-10,10,-15,-14,6],[257,29,27,16,-12,-10,10,-14,-12,6],[260,46,-30,99,24,15,-20,38,22,-10],[263,63,5,48,-12,0,-6,-12,-15,6],[266,20,27,15,-7,-10,10,-12,-6,0],[268,26,-37,25,0,15,-5,10,0,0],[271,55,-100,28,0,18,-6,15,0,0],[274,145,-24,14,0,5,8,0,0,0],[277,90,0,12,0,-5,8,-8,0,0],[280,15,24,12,0,-10,8,-10,0,0],[283,37,-68,20,0,16,-5,10,0,0],[286,140,-34,15,0,5,8,0,0,0],[291,149,-15,15,0,5,8,0,0,0],[294,100,-72,35,0,15,-8,14,0,0],[297,32,-65,30,0,12,-5,10,0,0],[300,15,25,12,0,-10,8,-8,0,0],[304,52,39,14,0,-12,10,-10,0,0],[307,25,15,15,0,-5,5,-5,0,0],[310,35,-70,20,0,14,-5,10,0,0],[313,144,-30,14,0,5,8,0,0,0],[317,151,-18,15,0,4,8,0,0,0],[322,145,-20,16,0,4,8,0,0,0],[326,105,-16,14,0,0,5,0,0,0],[329,80,-8,16,0,0,5,0,0,0]]
+].map(tr=>tr.map(([f,...v])=>[f/30,...v]));
+// Legs: explicitly sustain the high kick at frames 193–199 instead of
+// the previous single kick key. Short Usagi limbs use bounded hip spread.
+const seg2L=[
+ [[160,24,84,-18,4,8,5,4,-5],[166,-5,15,-7,3,0,0,0,0],[175,0,8,-5,3,0,0,0,0],[183,-12,27,-12,6,5,0,2,0],[186,-70,92,-8,18,15,-8,3,0],[189,-96,45,0,30,19,-10,0,0],[193,-118,8,4,48,20,-10,0,0],[199,-118,8,4,48,20,-10,0,0],[202,-88,35,-6,30,14,-7,0,0],[205,-48,55,-12,15,8,-5,0,0],[209,0,12,-5,3,0,0,0,0],[214,0,12,-5,3,0,0,0,0],[219,-37,66,-20,6,5,2,4,-3],[225,-45,76,-25,7,6,3,5,-3],[233,-22,44,-14,5,4,0,3,0],[239,-24,46,-14,5,4,0,3,0],[244,-44,75,-24,6,5,3,5,-3],[249,-39,69,-22,6,5,2,4,-3],[254,-54,83,-24,7,6,3,5,-3],[260,-40,72,-23,6,5,2,4,-3],[266,-34,62,-20,5,5,2,4,-3],[272,-48,78,-24,6,5,3,5,-3],[278,-38,66,-20,5,4,2,4,-3],[285,-42,72,-23,6,5,2,4,-3],[294,-36,64,-20,5,4,2,4,-3],[304,-48,80,-26,7,6,3,5,-3],[308,-54,85,-28,7,6,3,5,-3],[312,-18,35,-12,4,2,0,2,0],[316,0,10,-5,3,0,0,0,0],[322,-15,28,-12,4,3,0,2,0],[326,-24,44,-15,4,4,0,3,0],[329,-27,41,-12,4,4,0,3,0]],
+ [[160,0,8,-5,3,0,0,0,0],[169,-12,27,-14,4,4,0,3,0],[179,0,10,-5,3,0,0,0,0],[186,0,8,-5,3,0,0,0,0],[199,0,10,-5,3,0,0,0,0],[206,-5,15,-8,3,0,0,0,0],[210,5,24,-12,4,4,0,2,0],[214,25,85,-16,8,8,5,4,-4],[217,14,62,-18,6,6,3,4,-3],[221,-35,65,-22,5,4,2,3,-3],[228,-39,70,-24,6,5,2,4,-3],[234,-24,46,-15,5,4,1,3,-2],[240,-26,50,-16,5,4,1,3,-2],[246,-42,74,-24,6,5,2,4,-3],[251,-35,64,-21,5,4,2,3,-2],[257,-37,68,-22,5,4,2,3,-2],[263,-38,68,-22,5,4,2,3,-2],[269,-33,60,-19,5,4,2,3,-2],[275,-42,75,-24,6,5,2,4,-3],[281,-34,62,-20,5,4,2,3,-2],[288,-40,70,-23,5,4,2,3,-2],[295,-36,64,-20,5,4,2,3,-2],[304,-46,79,-25,6,5,3,4,-3],[308,-50,84,-27,6,5,3,4,-3],[312,20,55,-14,6,5,3,3,-3],[316,43,115,-20,8,8,5,5,-4],[320,42,119,-21,8,8,5,5,-4],[323,32,100,-18,7,6,4,4,-3],[326,8,55,-15,5,4,2,3,-2],[329,-12,28,-10,4,2,0,2,0]]
+].map(tr=>tr.map(([f,...v])=>[f/30,...v]));
+// [frame, body roll/pitch/yaw, neck pitch/yaw/roll, shoulder yaw,
+// pelvis yaw, body height accent, left support]
+const seg2Body=[
+ [160,-2,0,3,-3,14,1,4,-3,0,.2],[169,2,0,0,0,0,-1,0,0,0,.6],[179,-2,0,0,-2,0,1,0,0,0,.25],[186,5,-3,0,0,0,-3,0,-4,.01,.04],[193,7,-5,-6,3,7,-4,0,-5,.012,.02],[199,5,-4,-6,2,6,-3,0,-5,.01,.02],[205,2,-2,0,0,0,-1,0,0,0,.12],[210,-1,-2,7,-4,-7,1,2,-3,0,.85],[216,1,0,32,-3,-22,-1,5,-6,0,.85],[223,2,7,62,-5,-29,-2,7,-9,-.02,.6],[229,2,6,63,-4,-28,-2,6,-8,-.017,.6],[235,0,3,65,-2,-27,0,5,-8,-.008,.58],[241,1,4,65,-3,-29,-1,6,-8,-.01,.6],[246,3,7,65,-5,-30,-2,7,-8,-.022,.57],[253,1,5,65,-3,-27,-1,6,-8,-.015,.72],[260,2,7,65,-4,-30,-2,7,-8,-.021,.6],[268,1,5,65,0,-26,-1,6,-8,-.013,.65],[274,0,3,65,-2,-26,0,5,-8,-.012,.6],[281,2,7,65,7,-12,-1,6,-8,-.018,.57],[288,0,4,65,1,-22,0,5,-8,-.015,.6],[295,1,7,65,8,-10,-1,6,-8,-.02,.58],[302,0,6,65,-8,-20,0,6,-8,-.018,.55],[308,0,8,65,-3,-24,0,5,-6,-.024,.55],[313,-2,-5,62,-4,-22,1,4,-4,.008,.88],[318,-3,-7,58,-4,-22,2,4,-4,.012,.95],[324,-2,-3,42,-3,-18,1,3,-3,.005,.85],[329,0,0,12,0,-6,0,0,0,0,.5]
+].map(([f,...v])=>[f/30,...v]);
+// Approximate screen-left drift through profile steps, no artificial forward
+// walk during the high kick or fixed-position arm circles. Track stays cumulative.
+const combinedTravel=[...segmentOneTravel,...[
+ [179,.015,.81],[188,.015,.81],[200,.015,.81],[209,.005,.81],
+ [218,-.045,.815],[228,-.075,.82],[239,-.075,.82],[253,-.095,.82],
+ [264,-.115,.82],[276,-.115,.82],[290,-.115,.82],[307,-.115,.82],
+ [318,-.09,.84],[329,-.065,.86]
+].map(([f,x,z])=>[f/30,x,z])];
+function blendPose(a,b,w){
+ const mix=(x,y)=>Array.isArray(x)?x.map((v,i)=>mix(v,y[i])):typeof x==='number'?lerp(x,y,w):y;
+ return Object.fromEntries(Object.keys(b).map(k=>[k,mix(a[k],b[k])]));
+}
+function segmentTwoPose(t,old){
+ const a=trackAt(seg2A[0],t),b=trackAt(seg2A[1],t),l=trackAt(seg2L[0],t),r=trackAt(seg2L[1],t),c=trackAt(seg2Body,t);
+ // Small hop around 10.4 s, not an exaggerated long airborne jump.
+ const u=clamp((t-310/30)/(13/30),0,1),air=.065*4*u*(1-u);
+ const landing=turnFade(t,323/30,326/30),support=(1-ease01(air/.012));
+ return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),torsoYaw:c[6],pelvisYaw:c[7],bob:c[8],weightShift:[clamp((1-2*c[9])*.025,-.025,.025),0],shift:[0,0],support:[c[9]*support,(1-c[9])*support],ear:c[0]*rad*.3,earPitch:clamp(-c[3]*.25,-4,4),earFollow:clamp(c[4]*.12,-4,4),air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
 }

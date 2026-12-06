@@ -826,7 +826,7 @@ export function buildExpansion(T,winter){
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,update(t,night){park.update(t,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,rides:park.rides,update(t,night){park.update(t,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
@@ -919,14 +919,18 @@ export function buildWinterLandPreview(T){
  solid(ca.x,ca.z,6.45,6.8);
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
+ const rides=createWinterRideController();
+ // Boarding stairs stay inside the existing wheel footprint, between its supports.
+ for(let i=0;i<9;i++){const h=(i+1)*.19,x=w.x-4.55+i*.45;block(root,wood,x,h*.5,w.z,.46,h,1.75);block(root,gold,x,h+.012,w.z,.46,.024,1.75);}
  function update(t,night){
   clock.update(t,night);
-  wheel.update(t,night);
-  carousel.update(t,night);
+  rides.advance(t);
+  wheel.update(rides.time('wheel'),night);
+  carousel.update(rides.time('carousel'),night);
   decor.update(t,night);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
- update(0,false);return {root,obstacles,update};
+ update(0,false);return {root,obstacles,update,rides};
 }
 
 
@@ -946,7 +950,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   enamel:std(0x87333c,{metalness:.15,roughness:.44}),
   ivory:std(0xffe3ac,{roughness:.46}),
   snow:std(0xeaf3fc,{roughness:.88}),
-  glass:std(0xffce85,{emissive:0xf39a39,emissiveIntensity:.85,roughness:.22,metalness:.08}),
+  glass:std(0xffce85,{emissive:0xf39a39,emissiveIntensity:.85,roughness:.22,metalness:.08,transparent:true,opacity:.52,depthWrite:false}),
   light:new T.MeshBasicMaterial({color:0xffe5a8,toneMapped:false})
  };
  const dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
@@ -1534,4 +1538,40 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  }
  let prev=null;function update(t,night){if(night!==prev){prev=night;mats.light.color.setHex(night?0xffe7ae:0xe5b777);}}
  update(0,false);return {root,obstacles,update,stats:{batches:meshes.length+2,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
+}
+
+/** Ride clocks are shared by models and riders. Docking never reverses a ride. */
+export function createWinterRideController(){
+ const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
+ const specs={
+  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-5.6,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
+  carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/CAROUSEL_MOTION.angularSpeed}
+ };
+ const state={wheel:{time:0,target:null,index:null},carousel:{time:0,target:null,index:null}};
+ let last=null;
+ function dockTime(id,index){
+  const s=specs[id],p=state[id],phase=id==='wheel'?mod(index/s.count+.25,1):mod(index/s.count-.25,1);
+  return p.time+mod(phase*s.period-p.time,s.period);
+ }
+ function requestDock(id,index=null){
+  const s=specs[id],p=state[id];if(!s)return false;
+  if(index!==null&&(!Number.isInteger(index)||index<0||index>=s.count))return false;
+  let best=Infinity,selected=index;
+  for(let i=0;i<s.count;i++){if(index!==null&&i!==index)continue;let next=dockTime(id,i);if(next-p.time>s.period-1e-7)next=p.time;if(next<best){best=next;selected=i;}}
+  p.target=best;p.index=selected;return true;
+ }
+ function advance(t){if(!Number.isFinite(t))return;const dt=last===null?0:Math.max(0,Math.min(.1,t-last));last=t;
+  for(const p of Object.values(state))p.time=p.target===null?p.time+dt:Math.min(p.target,p.time+dt);
+ }
+ function sample(id,index){
+  const p=state[id];if(id==='wheel'){
+   const w=WINTER_LAND.wheel,q=ferrisWheelPose(w,p.time,index);
+   return {x:w.x,y:q.y-1.49,z:w.z+q.x,heading:-Math.PI/2,scale:.52};
+  }
+  const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
+  return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.48,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.88};
+ }
+ return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
+  docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
+  release(id){state[id].target=null;},sample};
 }

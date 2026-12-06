@@ -13,12 +13,12 @@ export function mojiriDancePose(seconds){
  });
  return {roll:.13*sway,tilt:-.045+.035*beat,yaw:.10*sway,bob:.028*pulse,arms,legs,ear:.045*beat};
 }
-export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false}){
+export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false,headRig=null}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]);
  // Group transforms are saved only for the advanced dance; cancellation must restore attachment roots too.
  const groups=advancedContact?limbs.flatMap(l=>[l.arm.group,l.leg.group]):[],nodes=[rig,...groups,...bones,...ears];
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
- let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0;
+ let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0,exitHead=null;
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
  const contactSamples=new WeakMap(),contactSkins=[];
@@ -79,7 +79,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    const length=k===1?(isArm?.169:.150):(isArm?.112:.105);
    // Sample the actual thick rounded skin envelope, not just a thin center line.
    // Distal tip tapers to zero; the middle and bend are the broadest points.
-   for(let j=0;j<3;j++){const u=j===0?.15:j===1?.55:1,r=k===1?(isArm?.095:.100):(j===2?.025:.085);delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);const d=bodyClearance(delta.x,delta.y,delta.z,r);score+=Math.max(0,d)**2;}
+   for(let j=0;j<3;j++){const u=j===0?.15:j===1?.55:1,r=k===1?(isArm?.095:.100):(j===2?.025:.085);delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);if(headRig?.active)headRig.unpose(delta);const d=bodyClearance(delta.x,delta.y,delta.z,r);score+=Math.max(0,d)**2;}
   }return score;
  }
  function guardLimb(l,isArm,p,i,w){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
@@ -169,18 +169,19 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
     skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
    }
   }
-  if(floorContact&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point).applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
+  if(floorContact&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point);if(headRig?.active)headRig.point(temp);temp.applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
    // Apply one correction to the lowest sampled visible surface. Air is actual
    // clearance, not an extra root offset that would be cancelled by ground IK.
    rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-bound,bound);rig.updateMatrixWorld(true);}
  }
  function start(){if(rest)return false;
   if(advancedContact&&!limbs.every(l=>validChain(l.arm)&&validChain(l.leg))){console.warn('FIRESTARTER: invalid articulated limb hierarchy');return false;}
-  rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=null;lastFloor=0;clearLock();resetMotion();return true;}
+  if(headRig&&!headRig.start())return false;
+  rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=exitHead=null;lastFloor=0;clearLock();resetMotion();return true;}
  function stop(immediate=false){
   if(!rest)return false;
-  if(immediate){restore();rest=null;stopping=false;exitPose=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
-  else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);if(advancedContact){exitPose=snapshot();clearLock();}}
+  if(immediate){restore();headRig?.stop();rest=null;stopping=false;exitPose=exitHead=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
+  else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);if(advancedContact){exitPose=snapshot();exitHead=headRig?.angles??null;clearLock();}}
   return true;
  }
  function tick(dt,elapsed=dt,audioTime=null){
@@ -189,7 +190,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
   if(advancedContact&&elapsed>.20)clearLock();
   const exitDuration=oneShot&&lastFloor>.01?1.05:.24;if(stopping){exit+=clock;if(exit>=exitDuration){stop(true);return false;}}
-  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0,lastFloor*(1-u));driveMotion(null,clock);motion.floor=lastFloor*(1-u);return true;}
+  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});if(exitHead)headRig.apply(exitHead,1-u,false);contact(0,lastFloor*(1-u));driveMotion(null,clock);motion.floor=lastFloor*(1-u);return true;}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
   const oldTime=time;const mediaClock=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0;
   // Follow the registered media clock exactly. Silent preview is frame-independent
@@ -222,6 +223,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
    if(p.retarget){ears[i].rotateX(angle(p.earPitch,-4,4)*rad*w);ears[i].rotateY(angle(p.earFollow,-4,4)*rad*w);}
   }
+  if(headRig?.active)headRig.apply(p.neck,w);
   if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}
   if(advancedContact&&p.contactV3) supportContact(p,w,clock);
   contact((p.air||0)*w,lastFloor);driveMotion(p,clock);if(oneShot&&time>=duration&&!stopping)stop(false);return true;

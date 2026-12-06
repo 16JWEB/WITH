@@ -181,6 +181,7 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
    star(g,w*.50,h*.285,h*.027,'#fff0a8');text(g,'MAGIC LIBRARY',w*.5,h*.925,h*.065,'#ffe4a7','#241b35',w*.88);
   },1024);
   glow(2.02,2.04,0,2.12,.48,cyan,.86);
+  const cornerItems=[];for(const side of [-1,1])for(const y of [1.23,3.01])cornerItems.push([side*.865,y,.49,.045,.045,.025]);batch(p,sphere,warm,cornerItems);
   // Ornate carved title, gilded corners, small crystal and luminous sign lettering.
   plate(p,brass,0,3.48,.18,2.91,.71,.27,.23);plate(p,purple,0,3.48,.335,2.72,.59,.09,.19);
   artwork(p,2.64,.55,0,3.48,.39,(g,w,h)=>{gradient(g,w,h,'#51305f','#30204c');for(const x of [w*.065,w*.935]){star(g,x,h*.46,h*.15,'#f9d88e');}text(g,'WORD MATCHING',w*.5,h*.35,h*.34,'#fff1ba','#4b2b52',w*.85);text(g,'MAGIC LIBRARY',w*.5,h*.77,h*.21,'#e4c2ff',null,w*.76);},1024);
@@ -189,6 +190,8 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   glow(.65,.52,0,3.97,.41,violet,.55,'floor');
   // Lectern and sculpted open magical tome; curved top surfaces, golden page edges.
   plate(p,walnut,0,1.18,.57,2.29,.19,1.12,.11);mold(0,1.18,1.13,2.18,.075,.04);
+  // Gilded carved lectern fascia and small inset star medallions within the existing silhouette.
+  artwork(p,1.80,.12,0,1.17,1.154,(g,w,h)=>{gradient(g,w,h,'#49304a','#6b4330');g.strokeStyle='#d9b774';g.lineWidth=2;g.strokeRect(4,3,w-8,h-6);for(let i=0;i<9;i++)star(g,w*(.1+i*.1),h*.5,h*(i===4?.35:.17),'#ffe0a1');},512);
   const book=group(p,0,1.35,.63,.20);
   const cover=plate(book,purple,0,0,0,1.74,.88,.09,.08);cover.rotation.x=-Math.PI/2;
   function pageSurface(side,offset){const pos=[],uv=[],ix=[],cols=compact?8:14,rows=compact?4:8;

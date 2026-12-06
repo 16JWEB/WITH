@@ -32,14 +32,14 @@ export function createDeformationV2(T){
   const transforms=r.skeleton.bones.map((b,i)=>{mat.copy(inv).multiply(b.matrixWorld).multiply(r.skeleton.boneInverses[i]).multiply(bind);mat.decompose(t,q,scale);q.normalize();dual.set(t.x,t.y,t.z,0).multiply(q);return {e:mat.elements.slice(),q:q.toArray(),d:dual.toArray().map(x=>x*.5)};});
   const a=r.group.worldToLocal(r.bones.spine.getWorldPosition(V())),b=r.group.worldToLocal(r.bones.upperChest.getWorldPosition(V())),ab=b.clone().sub(a),den=Math.max(ab.lengthSq(),1e-9);
   function clearance(x,y,z){const u=clamp(((x-a.x)*ab.x+(y-a.y)*ab.y+(z-a.z)*ab.z)/den,0,1);return Math.hypot(x-a.x-ab.x*u,y-a.y-ab.y*u,z-a.z-ab.z*u)-.12;}
-  let guarded=0,proxyBefore=0,proxyAfter=0;const rr=Q(),dd=Q(),translation=Q(),v=V(),normal=V();
+  let guarded=0,proxyBefore=0,proxyAfter=0;const rr=Q(),dd=Q(),translation=Q(),v=V(),normal=V(),shift=V();
   for(const group of d.groups){
    const {ids,weights,adjusted,mix,guard,vertices}=group,e=new Float64Array(16),real=[0,0,0,0],du=[0,0,0,0],reference=transforms[ids[0]].q;
    for(let j=0;j<ids.length;j++){const f=transforms[ids[j]],w=weights[j],s=f.q.reduce((n,x,k)=>n+x*reference[k],0)<0?-1:1;for(let k=0;k<16;k++)e[k]+=f.e[k]*w;for(let k=0;k<4;k++){real[k]+=f.q[k]*adjusted[j]*s;du[k]+=f.d[k]*adjusted[j]*s;}}
    const len=Math.hypot(...real);if(len<1e-9)throw Error('Degenerate dual quaternion');for(let k=0;k<4;k++){real[k]/=len;du[k]/=len;}const dot=real.reduce((n,x,k)=>n+x*du[k],0);for(let k=0;k<4;k++)du[k]-=dot*real[k];
-   rr.fromArray(real);dd.fromArray(du);translation.copy(dd).multiply(rr.clone().conjugate());
+   rr.fromArray(real);dd.fromArray(du);translation.copy(dd).multiply(rr.clone().conjugate());shift.set(2*translation.x,2*translation.y,2*translation.z);
    for(const i of vertices){const k=i*3,x=m[k],y=m[k+1],z=m[k+2],bx=e[0]*x+e[4]*y+e[8]*z+e[12],by=e[1]*x+e[5]*y+e[9]*z+e[13],bz=e[2]*x+e[6]*y+e[10]*z+e[14];d.baseline[k]=bx;d.baseline[k+1]=by;d.baseline[k+2]=bz;
-    let f=mix;v.set(x,y,z).applyQuaternion(rr).addScaledVector(new T.Vector3(translation.x,translation.y,translation.z),2);
+    let f=mix;v.set(x,y,z).applyQuaternion(rr).add(shift);
     let cx=bx+(v.x-bx)*f,cy=by+(v.y-by)*f,cz=bz+(v.z-bz)*f;
     if(guard){const old=clearance(bx,by,bz),next=clearance(cx,cy,cz);if(old<0)proxyBefore++;if(next<old&&next<.01){f*=smooth(clamp(next/.01,0,1));cx=bx+(v.x-bx)*f;cy=by+(v.y-by)*f;cz=bz+(v.z-bz)*f;guarded++;}if(clearance(cx,cy,cz)<0)proxyAfter++;}
     d.corrected[k]=cx;d.corrected[k+1]=cy;d.corrected[k+2]=cz;out[k]=enabled?cx:bx;out[k+1]=enabled?cy:by;out[k+2]=enabled?cz:bz;
@@ -60,20 +60,21 @@ export function createDeformationV2(T){
  function apply(r,mode,t,enabled=true){iso.apply(r,preset(mode,t));if(mode==='compound')for(const s of S)hands.apply(r,s,{cup:.3*(1+Math.sin(t)),curls:{index:.4,middle:.5,ring:.6,pinky:.65,thumb:.2}},{collision:false});return update(r,enabled);}
  function measure(r){const {morphed:m,baseline:a,corrected:b}=r.deform;let edgeBefore=0,edgeAfter=0,areaBefore=0,areaAfter=0,edges=0,triangles=0,maxMove=0;const u=V(),v=V();
   const length=(x,i,j)=>Math.hypot(x[i]-x[j],x[i+1]-x[j+1],x[i+2]-x[j+2]),area=(x,i)=>u.set(x[i+3]-x[i],x[i+4]-x[i+1],x[i+5]-x[i+2]).cross(v.set(x[i+6]-x[i],x[i+7]-x[i+1],x[i+8]-x[i+2])).length();
-  for(let i=0;i<m.length;i+=9){for(const [j,k] of [[i,i+3],[i+3,i+6],[i+6,i]]){const l=length(m,j,k);if(l<1e-5)continue;edgeBefore+=Math.abs(length(a,j,k)/l-1);edgeAfter+=Math.abs(length(b,j,k)/l-1);edges++;}const ar=area(m,i);if(ar>1e-7){areaBefore+=Math.abs(area(a,i)/ar-1);areaAfter+=Math.abs(area(b,i)/ar-1);triangles++;}for(let k=i;k<i+9;k+=3)maxMove=Math.max(maxMove,length(a,k,k)-0,Math.hypot(a[k]-b[k],a[k+1]-b[k+1],a[k+2]-b[k+2]));}
+  for(let i=0;i<m.length;i+=9){for(const [j,k] of [[i,i+3],[i+3,i+6],[i+6,i]]){const l=length(m,j,k);if(l<1e-5)continue;edgeBefore+=Math.abs(length(a,j,k)/l-1);edgeAfter+=Math.abs(length(b,j,k)/l-1);edges++;}const ar=area(m,i);if(ar>1e-7){areaBefore+=Math.abs(area(a,i)/ar-1);areaAfter+=Math.abs(area(b,i)/ar-1);triangles++;}for(let k=i;k<i+9;k+=3)maxMove=Math.max(maxMove,Math.hypot(a[k]-b[k],a[k+1]-b[k+1],a[k+2]-b[k+2]));}
   return {edgeBefore,edgeAfter,areaBefore,areaAfter,edges,triangles,maxMove};
  }
- function verify(){const r=character(),checks=[],check=(ok,n)=>{if(!ok)throw Error(n);checks.push(n);},d=r.deform,ref=V();let frames=0,vertices=0,maxLbsError=0,maxLength=0,edgeBefore=0,edgeAfter=0,areaBefore=0,areaAfter=0,edges=0,triangles=0,maxMove=0,guarded=0,proxyBefore=0,proxyAfter=0;const times=[];
+ function verify(){const r=character(),checks=[],check=(ok,n)=>{if(!ok)throw Error(n);checks.push(n);},d=r.deform,ref=V();let frames=0,vertices=0,maxLbsError=0,maxLength=0,edgeBefore=0,edgeAfter=0,areaBefore=0,areaAfter=0,edges=0,triangles=0,maxMove=0,guarded=0,proxyBefore=0,proxyAfter=0,supportError=0;const times=[];
   try{check(r.skeleton.bones.length===67,'67 bones retained');check(d.changedWeights>0&&d.maxWeightChange<.02,'bounded normalized weight redistribution');check(d.groups.every(g=>Math.abs(g.adjusted.reduce((a,b)=>a+b,0)-1)<1e-8&&g.adjusted.every(x=>x>=0)),'normalized nonnegative weights');
    for(const mode of Object.keys(DEFORM_MODES))for(let f=0;f<=30;f++){const start=performance.now(),stats=apply(r,mode,f*Math.PI*2/30);times.push(performance.now()-start);frames++;guarded+=stats.guarded;proxyBefore+=stats.proxyBefore;proxyAfter+=stats.proxyAfter;
     for(const bone of r.skeleton.bones)maxLength=Math.max(maxLength,Math.abs(bone.position.length()-r.rest[bone.name].length()));
     const n=d.geo.attributes.normal.array;for(let i=0;i<d.corrected.length;i+=3){if(![d.corrected[i],d.corrected[i+1],d.corrected[i+2],n[i],n[i+1],n[i+2]].every(Number.isFinite))throw Error('Nonfinite deformation');if(i%51===0){r.mesh.getVertexPosition(i/3,ref);maxLbsError=Math.max(maxLbsError,Math.hypot(ref.x-d.baseline[i],ref.y-d.baseline[i+1],ref.z-d.baseline[i+2]));}vertices++;}
+    for(const g of d.groups.filter(g=>g.mix===0))for(const i of g.vertices){const k=i*3;supportError=Math.max(supportError,Math.hypot(d.corrected[k]-d.baseline[k],d.corrected[k+1]-d.baseline[k+1],d.corrected[k+2]-d.baseline[k+2]));}
     const a=measure(r);edgeBefore+=a.edgeBefore;edgeAfter+=a.edgeAfter;areaBefore+=a.areaBefore;areaAfter+=a.areaAfter;edges+=a.edges;triangles+=a.triangles;maxMove=Math.max(maxMove,a.maxMove);
    }
-   check(maxLbsError<1e-5,'CPU baseline matches Three.js actual skin vertices');check(maxLength<1e-8,'bone lengths unchanged');check(maxMove>.001&&maxMove<.20,'visible bounded deformation');check(edgeAfter<edgeBefore*1.25&&areaAfter<areaBefore*1.25,'aggregate edge and area distortion bounded versus LBS');check(proxyAfter<=proxyBefore,'torso capsule proxy overlap not increased');
+   check(maxLbsError<1e-5,'CPU baseline matches Three.js actual skin vertices');check(maxLength<1e-8,'bone lengths unchanged');check(maxMove>.001&&maxMove<.20,'visible bounded deformation');check(edgeAfter<edgeBefore*1.25&&areaAfter<areaBefore*1.25,'aggregate edge and area distortion bounded versus LBS');check(edgeAfter<edgeBefore*.995||areaAfter<areaBefore*.995,'measurable improvement in edge or area distortion');check(proxyAfter<=proxyBefore,'torso capsule proxy overlap not increased');
    iso.apply(r);update(r);const snapshot=d.corrected.slice();apply(r,'compound',1.5);iso.apply(r);update(r);check(snapshot.every((x,i)=>x===d.corrected[i]),'deterministic neutral restoration');
-   let supportError=0;for(const g of d.groups.filter(g=>g.mix===0))for(const i of g.vertices){const k=i*3;supportError=Math.max(supportError,Math.hypot(d.corrected[k]-d.baseline[k],d.corrected[k+1]-d.baseline[k+1],d.corrected[k+2]-d.baseline[k+2]));}check(supportError<1e-8,'protected hand and foot surfaces unchanged');
-   times.sort((a,b)=>a-b);return {checks,frames,vertices,groups:d.groups.length,changedWeights:d.changedWeights,maxWeightChange:d.maxWeightChange,maxLbsError,maxLength,maxMove,edgeBefore:edgeBefore/edges,edgeAfter:edgeAfter/edges,areaBefore:areaBefore/triangles,areaAfter:areaAfter/triangles,guarded,proxyBefore,proxyAfter,supportError,cpuP50Ms:times[Math.floor(times.length*.5)],cpuP95Ms:times[Math.floor(times.length*.95)]};
+   check(supportError<1e-8,'protected hand and foot surfaces unchanged');
+   times.sort((a,b)=>a-b);check(times[Math.floor(times.length*.95)]<100,'CPU runner p95 under 100ms');return {checks,frames,vertices,groups:d.groups.length,changedWeights:d.changedWeights,maxWeightChange:d.maxWeightChange,maxLbsError,maxLength,maxMove,edgeBefore:edgeBefore/edges,edgeAfter:edgeAfter/edges,areaBefore:areaBefore/triangles,areaAfter:areaAfter/triangles,guarded,proxyBefore,proxyAfter,supportError,cpuP50Ms:times[Math.floor(times.length*.5)],cpuP95Ms:times[Math.floor(times.length*.95)]};
   }finally{r.dispose();}
  }
  function preview(canAccess){

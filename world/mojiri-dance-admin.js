@@ -20,7 +20,10 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
  let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0;
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
- const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0};let previousMotion=null;
+ const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
+ const contactSamples=new WeakMap(),contactSkins=[];
+ const guardAxes=[[new T.Vector3(0,0,1),1],[new T.Vector3(0,0,1),-1],[new T.Vector3(0,1,0),1],[new T.Vector3(0,1,0),-1]];
+ const armOffsets=[8,16,24,32],legOffsets=[6,12,18];
  const axis=new T.Vector3(),delta=new T.Vector3(),rotation=new T.Quaternion(),baseJoint=new T.Quaternion(),bestJoint=new T.Quaternion(),candidateJoint=new T.Quaternion();
  // FIRESTARTER only: parent-space swing, local axial twist and independent distal joints.
  const yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1),axisQ=new T.Quaternion(),groupQ=new T.Quaternion(),weightVector=new T.Vector3();
@@ -54,14 +57,15 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   joint(l.leg.bones[1],angle(knee,0,140),0,0,w);
   joint(l.leg.bones[2],angle(ankle,-55,45),angle(p.ankleYaw?.[i],-25,25),angle(p.ankleRoll?.[i],-30,30),w,'XYZ');
  }
- function resetMotion(){previousMotion=null;Object.assign(motion,{speed:0,yaw:0,vy:0,air:false,landing:false,turn:0});}
- function driveMotion(p,dt){if(!advancedContact)return;axis.set(0,0,1).applyQuaternion(rig.quaternion);const yaw=p?.retarget&&Number.isFinite(p.yaw)?p.yaw:Math.atan2(axis.x,axis.z),air=(p?.air||0)>.008;
+ function resetMotion(){previousMotion=null;Object.assign(motion,{speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:true});}
+ function driveMotion(p,dt){if(!advancedContact)return;
+  motion.floor=clamp(p?.floor??lastFloor,0,1);motion.recovering=!p;motion.reset=!previousMotion;axis.set(0,0,1).applyQuaternion(rig.quaternion);const yaw=p?.retarget&&Number.isFinite(p.yaw)?p.yaw:Math.atan2(axis.x,axis.z),air=(p?.air||0)>.008;
   if(!previousMotion)previousMotion={x:rig.position.x,y:rig.position.y,z:rig.position.z,yaw,air,activity:0};
   const old=previousMotion,d=Math.max(.008,dt),turn=Math.atan2(Math.sin(yaw-old.yaw),Math.cos(yaw-old.yaw))/d;
   const speed=Math.hypot(rig.position.x-old.x,rig.position.z-old.z)/d;
   const activity=p?Math.max(Math.abs(p.arms[0][0]-p.arms[1][0])/140,Math.abs(p.legs[0][0]-p.legs[1][0])/100)*.42:0;
   const blend=1-Math.exp(-d*10);motion.speed+=(clamp(speed*.8+Math.abs(turn)*.15+activity,0,.85)-motion.speed)*blend;
-  motion.yaw=yaw;motion.vy=clamp((rig.position.y-old.y)/d,-2.8,2.8);motion.turn=clamp(turn/5,-1,1);motion.landing=old.air&&!air;motion.air=air;
+  motion.yaw=yaw;motion.vy=clamp((rig.position.y-old.y)/d,-2.8,2.8);motion.turn=clamp(turn/5,-1,1);motion.landing=(old.air&&!air)||(p?.landing||0)>.45;motion.air=air;
   old.x=rig.position.x;old.y=rig.position.y;old.z=rig.position.z;old.yaw=yaw;old.air=air;
  }
  // Rig-local distal center samples. Exclude the intentional embedded shoulder/hip seam.
@@ -73,17 +77,19 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    const bone=bones[k];delta.copy(bone.position).applyQuaternion(rotation);axis.add(delta);rotation.multiply(bone.quaternion);
    if(k===0)continue;
    const length=k===1?(isArm?.169:.150):(isArm?.112:.105);
-   for(const u of [.40,1]){delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);const d=bodyClearance(delta.x,delta.y,delta.z,isArm?.055:.045);score+=Math.max(0,d)**2;}
+   // Sample the actual thick rounded skin envelope, not just a thin center line.
+   // Distal tip tapers to zero; the middle and bend are the broadest points.
+   for(let j=0;j<3;j++){const u=j===0?.15:j===1?.55:1,r=k===1?(isArm?.095:.100):(j===2?.025:.085);delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);const d=bodyClearance(delta.x,delta.y,delta.z,r);score+=Math.max(0,d)**2;}
   }return score;
  }
  function guardLimb(l,isArm,p,i,w){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
   baseJoint.copy(node.quaternion);bestJoint.copy(baseJoint);
   // Preserve the authored gesture: search bounded parent-space offsets around the current joint.
   // Do not replace the arm with an unrelated fixed shoulder pose when it crosses the chest.
-  const strength=w*smooth((score-.0016)/.008),side=l.side,originalScore=score;
+  const strength=w*smooth((score-.0016)/.008),originalScore=score;
   let bestCost=score;
-  const offsets=isArm?[8,16,24,32]:[6,12,18];
-  for(const deg of offsets)for(const [ax,sign] of [[zAxis,side],[zAxis,-side],[yAxis,1],[yAxis,-1]]){
+  const offsets=isArm?armOffsets:legOffsets;
+  for(const deg of offsets)for(const [ax,sign] of guardAxes){
    candidateJoint.setFromAxisAngle(ax,sign*deg*rad*strength).multiply(baseJoint);
    node.quaternion.copy(candidateJoint);
    const penetration=clearanceScore(limb,isArm),cost=penetration+originalScore*.08*(deg/32)**2;
@@ -127,10 +133,24 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(rig.parent?.worldToLocal)rig.parent.worldToLocal(out);
   return out;
  }
+ // Index-only sampling: shoes retain the original leg vertex buffer but render
+ // only their lower rings. Unreferenced vertices must not contribute to contact.
+ function indicesFor(geometry){
+  let cached=contactSamples.get(geometry);if(cached)return cached;
+  const pos=geometry.attributes.position,count=pos.count,index=geometry.index;
+  const used=new Uint8Array(count);if(index){for(let i=0;i<index.count;i++)used[index.getX(i)]=1;}else used.fill(1);
+  const list=[];let seen=0,last=-1;
+  for(let i=0;i<count;i++)if(used[i]){last=i;
+   // Include every distal ring vertex, and subsample upper surfaces.
+   if(pos.getY(i)<-.30||seen++%3===0)list.push(i);
+  }
+  if(last>=0&&list[list.length-1]!==last)list.push(last);
+  cached=Uint32Array.from(list);contactSamples.set(geometry,cached);return cached;
+ }
  function contact(air=0,floor=0){
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
   let low=Infinity;
-  const skins=limbs.map(l=>l.leg.skin).concat(footMeshes());
+  const skins=contactSkins;skins.length=0;for(const l of limbs)skins.push(l.leg.skin);for(const skin of footMeshes())if(!skins.includes(skin))skins.push(skin);
   // As soon as the floor transition begins, include hand and body surfaces.
   // This avoids switching to a different support surface halfway through the drop.
   const floorContact=advancedContact?floor>0:floor>.01;
@@ -138,13 +158,16 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   for(const skin of skins){
    if(!skin?.isSkinnedMesh)continue;
    const count=skin.geometry.attributes.position.count;
-   // Same subsampling strategy as production locomotion; no geometry allocation per vertex.
-   for(let i=0;i<count;i+=3){
-    skin.getVertexPosition(i,temp);temp.applyMatrix4(skin.matrixWorld);
-    low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
+   if(!count)continue;
+   if(advancedContact){
+    for(const i of indicesFor(skin.geometry)){
+     skin.getVertexPosition(i,temp);temp.applyMatrix4(skin.matrixWorld);
+     low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
+    }
+   }else{
+    for(let i=0;i<count;i+=3){skin.getVertexPosition(i,temp);temp.applyMatrix4(skin.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}
+    skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
    }
-   skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);
-   low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
   }
   if(floorContact&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point).applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}} if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
    // Apply one correction to the lowest sampled visible surface. Air is actual
@@ -166,7 +189,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
   if(advancedContact&&elapsed>.20)clearLock();
   const exitDuration=oneShot&&lastFloor>.01?1.05:.24;if(stopping){exit+=clock;if(exit>=exitDuration){stop(true);return false;}}
-  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0,lastFloor*(1-u));driveMotion(null,clock);return true;}
+  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0,lastFloor*(1-u));driveMotion(null,clock);motion.floor=lastFloor*(1-u);return true;}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
   const oldTime=time;const mediaClock=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0;
   // Follow the registered media clock exactly. Silent preview is frame-independent

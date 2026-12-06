@@ -2,7 +2,7 @@
 // Existing motion controllers write invisible pose channels; only skinned limbs are rendered.
 import {makeLimb} from './rig-v3.js?v=3';
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sat=x=>clamp(x,0,1),ease=x=>{x=sat(x);return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t;
-export function createWorldRig(T,rig,material,arms,feet){
+export function createWorldRig(T,rig,material,arms,feet,{heightAt=null}={}){
  const restA=arms.map(a=>a.position.clone()),restF=feet.map(f=>f.position.clone());
  const limbs=[-1,1].map(side=>({side,arm:makeLimb(T,material,{side,kind:'arm'}),leg:makeLimb(T,material,{side,kind:'leg'})}));
  const contacts=limbs.map(l=>{rig.add(l.arm.group,l.leg.group);const point=new T.Object3D();point.name='Foot contact';point.position.set(0,-.075,.036);l.leg.bones[2].add(point);return {children:[point]};});
@@ -21,8 +21,8 @@ export function createWorldRig(T,rig,material,arms,feet){
  function sampleSole(l){
   const skin=l.leg.skin,n=skin.geometry.attributes.position.count;let y=Infinity;
   // Subsample the continuous skin during live play; no temporary meshes or arrays.
-  for(let j=0;j<n;j+=5){skin.getVertexPosition(j,tmp);tmp.applyMatrix4(skin.matrixWorld);y=Math.min(y,tmp.y);}
-  skin.getVertexPosition(n-1,tmp);tmp.applyMatrix4(skin.matrixWorld);return Math.min(y,tmp.y);
+  for(let j=0;j<n;j+=5){skin.getVertexPosition(j,tmp);tmp.applyMatrix4(skin.matrixWorld);y=Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));}
+  skin.getVertexPosition(n-1,tmp);tmp.applyMatrix4(skin.matrixWorld);return Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));
  }
  function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,cast=null,castTime=0,ground=true}={}){
   for(let i=0;i<2;i++){
@@ -40,10 +40,10 @@ export function createWorldRig(T,rig,material,arms,feet){
    write(l,v);
   }
   // Use the visible foot skin rather than the legacy spherical contact shape.
-  rig.updateMatrixWorld(true);
+  if(heightAt)rig.updateWorldMatrix(true,true);else rig.updateMatrixWorld(true);
   if(ground&&!air&&!cast&&seat===0){
    const sole=Math.min(...limbs.map(sampleSole));
-   if(Number.isFinite(sole)){rig.position.y+=clamp(.012-sole,-.36,.32);rig.updateMatrixWorld(true);}
+   if(Number.isFinite(sole)){rig.position.y+=clamp((heightAt?.clearance??.012)-sole,-.36,heightAt?1.1:.32);rig.updateMatrixWorld(true);}
   }
  }
  return {sync,contacts,limbs};

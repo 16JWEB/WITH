@@ -743,7 +743,54 @@ function elsaClothState(root){
  }
  s={meshes,samples,yaw:null,air:false,landing:false,kick:0,run:0,turn:0,phase:0,lift:0,sway:0,limit:1,weights:[0,0,0]};elsaClothStates.set(root,s);return s;
 }
+export function installElsaSparkle(material,cape=false){
+ const time={value:0},motion={value:0};
+ material.userData.elsaSparkle={time,motion};
+ material.customProgramCacheKey=()=>cape?'elsa-sparkle-cape-v1':'elsa-sparkle-dress-v1';
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.elsaTime=time;shader.uniforms.elsaMotion=motion;
+  shader.fragmentShader=`uniform float elsaTime;
+uniform float elsaMotion;
+float elsaHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float elsaGlint(vec2 uv){
+ vec2 grid=uv*vec2(${cape?'19.0,16.0':'24.0,13.0'});
+ vec2 cell=floor(grid),f=fract(grid);
+ float h=elsaHash(cell);
+ vec2 pos=vec2(0.25+0.5*elsaHash(cell+vec2(5.1,2.8)),0.25+0.5*elsaHash(cell+vec2(8.7,1.2)));
+ vec2 d=abs(f-pos);
+ float phase=elsaTime*(0.8+0.65*h)+h*6.283185+${cape?'uv.y*2.6':'uv.x*1.2'};
+ float pulse=pow(max(0.0,sin(phase)),10.0);
+ float center=1.0-smoothstep(0.023,0.079,length(d));
+ float rayX=(1.0-smoothstep(0.011,0.035,d.y))*(1.0-smoothstep(0.035,0.16,d.x));
+ float rayY=(1.0-smoothstep(0.011,0.035,d.x))*(1.0-smoothstep(0.035,0.16,d.y));
+ return max(center,0.52*max(rayX,rayY))*pulse*step(${cape?'0.45':'0.76'},h);
+}
+`+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`#ifdef USE_MAP
+ float elsaSpark=elsaGlint(vMapUv);
+ ${cape?'diffuseColor.a=max(diffuseColor.a,elsaSpark*0.88);':''}
+#else
+ float elsaSpark=0.0;
+#endif
+#include <alphatest_fragment>`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+totalEmissiveRadiance+=vec3(0.66,0.88,1.0)*elsaSpark*(${cape?'0.72+0.42*elsaMotion':'0.30+0.16*elsaMotion'});`);
+ };
+ return material;
+}
+export function stepElsaSparkle(root,dt,speed){
+ if(!root?.visible)return;
+ const seen=new Set();
+ for(const child of root.children){
+  const m=child.material,s=m?.userData?.elsaSparkle;
+  if(!s||seen.has(m))continue;seen.add(m);
+  const d=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0)),v=Math.max(0,Math.min(1,Number.isFinite(speed)?speed:0));
+  s.motion.value+=(v-s.motion.value)*(1-Math.exp(-d*5));
+  s.time.value=(s.time.value+d*(1+.65*s.motion.value))%4096;
+ }
+}
 export function stepElsaClothMotion(dress,cape,dt,speed,yaw,vy,dash,air,landing,calm,limbs){
+ stepElsaSparkle(dress,dt,calm?0:speed);stepElsaSparkle(cape,dt,calm?0:speed);
  // Drive both garments from the same state to avoid asynchronous layer or train motion.
  const active=dress?.visible?dress:cape?.visible?cape:null;
  for(const root of [dress,cape])if(root&&!root.visible){const s=elsaClothStates.get(root);if(s){for(const m of s.meshes)m.morphTargetInfluences.fill(0);elsaClothStates.delete(root);}}
@@ -760,20 +807,20 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
  if(id==='elsa-dress'){
   const corsetMap=elsaDressFabric(T,compact,'corset'),skirtMap=elsaDressFabric(T,compact,'skirt'),innerMap=elsaDressFabric(T,compact,'lining');
-  const top=mat(0xffffff,{map:corsetMap,roughness:.72,metalness:0});
-  const skirt=mat(0xffffff,{map:skirtMap,roughness:.72,metalness:0});
+  const top=installElsaSparkle(mat(0xffffff,{map:corsetMap,roughness:.57,metalness:.025}));
+  const skirt=installElsaSparkle(mat(0xffffff,{map:skirtMap,roughness:.61,metalness:.018}));
   const yoke=add(T,root,elsaCorsetGeometry(T,compact?10:16,cols,(u,v)=>elsaYokePoint(sample,u,v)),mat(0xb8e5fa,{roughness:.82,metalness:0}));yoke.name='Elsa dress · pale blue shoulder and illusion neckline';
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · straight fitted neckline';
   const lining=mat(0xffffff,{map:innerMap,roughness:.72,metalness:0});
   const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · closed opaque underskirt';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;
   const outer=add(T,root,elsaClothGeometry(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt'),'skirt'),skirt);outer.name='Elsa dress · layered flowing outer skirt';outer.userData.elsaClothMotion=true;outer.userData.elsaClothCols=cols;
-  const edge=mat(0xd3e9f3,{roughness:.57,metalness:.05});
+  const edge=mat(0xd3e9f3,{roughness:.43,metalness:.10,emissive:0x608da3,emissiveIntensity:.10});
   const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>elsaCorsetPoint(sample,u,.963+.037*v,.004)),edge);neckline.name='Elsa dress · narrow flat neckline trim';
   // Keep the satin smooth: no raised sequins or central jewel on the dress.
   elsaAddSleeves(T,root,model,compact);
  }else if(id==='elsa-cape'){
   const capeCols=compact?48:72,g=elsaClothGeometry(T,compact?24:36,capeCols,(u,v)=>elsaCapePoint(sample,u,v,0),'cape'),map=elsaCapeAtlas(T,compact);
-  const mesh=add(T,root,g,mat(0xffffff,{map,transparent:true,opacity:.94,depthWrite:false,roughness:.82,metalness:0,forceSinglePass:true,emissive:0x000000}));
+  const mesh=add(T,root,g,installElsaSparkle(mat(0xffffff,{map,transparent:true,opacity:.98,depthWrite:false,roughness:.60,metalness:.015,forceSinglePass:true,emissive:0x000000}),true));
   mesh.name='Elsa cape · flowing sheer embroidered snowflake train';mesh.renderOrder=3;mesh.userData.elsaClothMotion=true;mesh.userData.elsaClothCols=capeCols;
  }else if(id==='elsa-hair'){
   const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});

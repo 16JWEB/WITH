@@ -16,7 +16,7 @@ export function lakePathDistance(x,z,paths){
  let best=Infinity;for(const g of groups){const bx=Math.max(0,g.minX-x,x-g.maxX),bz=Math.max(0,g.minZ-z,z-g.maxZ);if(bx*bx+bz*bz>=best)continue;for(const a of g.segments){const px=x-a.x,pz=z-a.z,t=Math.max(0,Math.min(1,(px*a.dx+pz*a.dz)*a.inv));best=Math.min(best,(px-a.dx*t)**2+(pz-a.dz*t)**2);}}return Math.sqrt(best);
 }
 export function bridgeObstacles(B){
- const out=[];for(const s of [-1,1])for(let x=B.west+1.8;x<=B.east-1.8;x+=.5){const z=B.z+s*B.rail,y=bridgeHeight(x,B.z,B);out.push({x,z,r:.22,h:1.34,cameraSpheres:[{x,y:y+.48,z,r:.26},{x,y:y+1.1,z,r:.29}]});}return out;
+ const out=[];for(const s of [-1,1])for(let x=B.west+1.8;x<=B.east-1.8;x+=.5){const z=B.z+s*B.rail,y=bridgeHeight(x,B.z,B);out.push({x,z,r:.22,h:1.34,continuousRail:true,cameraSpheres:[{x,y:y+.48,z,r:.26},{x,y:y+1.1,z,r:.29}]});}return out;
 }
 export function buildLakeBridge(T,{spec:L,compact=false}){
  const B=bridgeSpec(L),paths=lakeWalkPaths(),root=new T.Group(),dummy=new T.Object3D();root.name='Arched timber bridge and lakeside promenade';

@@ -1,10 +1,10 @@
 // Stage 4 · terrain-following summit promenade, seated panorama, open timber fence and wildlife.
 export function summitViewLayout(heightAt){
- const cx=-72,cz=-72,point=(r,a)=>({x:cx+Math.sin(a)*r,z:cz+Math.cos(a)*r});
- const benches=[{id:'hill-view-southeast',a:Math.PI/4},{id:'hill-view-east',a:Math.PI*100/180}].map(({id,a})=>{const p=point(5.95,a),front=point(7.60,a);return {...p,id,yaw:a,front,seatY:.87,y:heightAt(p.x,p.z)};});
- const fence=[];const start=Math.PI*27/180,end=Math.PI*146/180,segments=12;
- for(let i=0;i<=segments;i++){const p=point(8.9,start+(end-start)*i/segments);fence.push({...p,y:heightAt(p.x,p.z)});}
- return {cx,cz,benches,fence,terrace:{inner:4.55,outer:8.98,start:-Math.PI/15,end:Math.PI*150/180}};
+ const cx=-57,cz=-57,point=(r,a)=>({x:cx+Math.sin(a)*r,z:cz+Math.cos(a)*r});
+ const benches=[{id:'hill-view-southeast',a:Math.PI/4},{id:'hill-view-east',a:Math.PI*100/180}].map(({id,a})=>{const p=point(12.35,a),front=point(14,a);return {...p,id,yaw:a,front,seatY:.87,y:heightAt(p.x,p.z)};});
+ const fence=[];const start=Math.PI*27/180,end=Math.PI*146/180,segments=22;
+ for(let i=0;i<=segments;i++){const p=point(15.65,start+(end-start)*i/segments);fence.push({...p,y:heightAt(p.x,p.z)});}
+ return {cx,cz,benches,fence,terrace:{inner:4.55,outer:15.9,start:-Math.PI/15,end:Math.PI*150/180}};
 }
 export function butterflyFlight(f,t,heightAt){
  const a=t*f.speed+f.phase,rx=f.rx,rz=f.rz,x=f.x+rx*Math.cos(a)+.38*Math.sin(a*2.1+f.phase),z=f.z+rz*Math.sin(a)+.28*Math.cos(a*1.7);
@@ -64,7 +64,7 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
  }
  batch(rounded,dark,posts);batch(rounded,endWood,caps);batch(rounded,wood,rails);
  // Butterfly flight centers sampled deterministically from the existing flower rows.
- const candidates=flowers.filter(f=>Math.hypot(f.x+72,f.z+72)>13&&Math.hypot(f.x+72,f.z+72)<31);
+ const candidates=flowers.filter(f=>Math.hypot(f.x+57,f.z+57)>20&&Math.hypot(f.x+57,f.z+57)<47);
  const flies=[],n=compact?10:18,colors=[0xffad58,0xf7d96c,0xef91bc,0xd4b0f0,0x9fd5ef];
  for(let i=0;i<n&&candidates.length;i++){const start=Math.floor((i+.45)*candidates.length/n),f=candidates[Math.min(candidates.length-1,start)];flies.push({x:f.x,z:f.z,rx:.65+rand()*1.35,rz:.50+rand()*1.1,phase:rand()*Math.PI*2,speed:.65+rand()*.48,scale:.82+rand()*.52,color:colors[i%colors.length]});}
  // Curved wing outline, shaded inner patches and a dark edge. Each side uses a positive-scale mesh.
@@ -85,11 +85,11 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
  const pose=new T.Object3D(),local=new T.Object3D(),matrix=new T.Matrix4();
  for(let i=0;i<flies.length;i++){const c=new T.Color(flies[i].color);left.setColorAt(i,c);right.setColorAt(i,c);}if(left.instanceColor)left.instanceColor.needsUpdate=true;if(right.instanceColor)right.instanceColor.needsUpdate=true;
  const pollenN=compact?14:26,pollen=new T.InstancedMesh(sphere,new T.MeshBasicMaterial({color:0xffe9aa,transparent:true,opacity:.48,depthWrite:false}),pollenN);pollen.frustumCulled=false;wildlife.add(pollen);if(T.DynamicDrawUsage!==undefined)pollen.instanceMatrix.setUsage(T.DynamicDrawUsage);
- const motes=Array.from({length:pollenN},(_,i)=>{const f=candidates[(i*137+19)%Math.max(1,candidates.length)]??{x:-72,z:-57};return {x:f.x,z:f.z,phase:rand()*Math.PI*2};});
+ const motes=Array.from({length:pollenN},(_,i)=>{const f=candidates[(i*137+19)%Math.max(1,candidates.length)]??{x:-57,z:-37};return {x:f.x,z:f.z,phase:rand()*Math.PI*2};});
  let last=-Infinity;
  function update(camera,t){
   const d=Math.hypot(camera.position.x-layout.cx,camera.position.z-layout.cz);
-  wildlife.visible=d<(compact?48:67);if(!wildlife.visible)return;
+  wildlife.visible=d<(compact?64:85);if(!wildlife.visible)return;
   if(t-last<(compact?1/24:1/40))return;last=t;
   for(let i=0;i<flies.length;i++){const f=flies[i],p=butterflyFlight(f,t,heightAt);pose.position.set(p.x,p.y,p.z);pose.rotation.set(0,p.yaw,0);pose.scale.setScalar(f.scale);pose.updateMatrix();
    for(const [m,s] of [[left,-1],[right,1]]){local.position.set(0,0,0);local.rotation.set(0,0,s*p.flap);local.scale.setScalar(1);local.updateMatrix();matrix.multiplyMatrices(pose.matrix,local.matrix);m.setMatrixAt(i,matrix);}

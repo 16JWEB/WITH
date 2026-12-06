@@ -33,6 +33,30 @@ function giftGlowMap(T){
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot((x+.5-n/2)/(n/2),(y+.5-n/2)/(n/2)),i=(y*n+x)*4;data[i]=255;data[i+1]=215;data[i+2]=126;data[i+3]=Math.round(255*Math.max(0,1-r)**2);}
  const map=new T.DataTexture(data,n,n,T.RGBAFormat);map.needsUpdate=true;return map;
 }
+// The same camera-facing, additive light ribbon profile as the Christmas tree tinsel.
+// Batch all body strips and all moving lid strips separately; no additional point lights.
+function giftGoldRibbon(T,parent,material,curves){
+ const pos=[],dir=[],uv=[],indices=[];
+ for(const {points,width,closed=false} of curves){
+  const offset=pos.length/3,n=points.length;
+  for(let i=0;i<n;i++){
+   const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
+   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
+   for(const side of [-1,1]){pos.push(...p);dir.push(dx/l,dy/l,dz/l);uv.push(side,width);}
+   if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dir,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.25;
+ const mesh=new T.Mesh(g,material);mesh.name='Chest · continuous gold trim glow';mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
+}
+function giftGoldLoop(x0,x1,z0,z1,y,width){
+ // Closed rectangular trim with tiny rounded corners to prevent seams.
+ const r=.025,points=[];
+ for(const [x,z,start] of [[x1-r,z1-r,0],[x0+r,z1-r,Math.PI/2],[x0+r,z0+r,Math.PI],[x1-r,z0+r,Math.PI*1.5]]){
+  for(let i=0;i<=4;i++){const a=start+i*Math.PI/8;points.push([x+r*Math.cos(a),y,z+r*Math.sin(a)]);}
+ }
+ points.push(points[0]);return {points,width,closed:true};
+}
 export function buildChristmasGift(T,{compact=false,opened=false}={}){
  const root=new T.Group();root.name='WITH · 별빛 환영 선물상자';root.position.set(GIFT_SPEC.x,.045,GIFT_SPEC.z);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.54,...extra});
@@ -86,6 +110,32 @@ export function buildChristmasGift(T,{compact=false,opened=false}={}){
  const ribbon=new T.Group();ribbon.position.set(0,.35,.82);lid.add(ribbon);
  for(const d of [-1,1]){const loop=new T.Mesh(new T.TorusGeometry(.26,.075,compact?6:10,compact?16:24),ice);loop.position.set(d*.24,.09,0);loop.scale.set(1.1,.68,1);loop.rotation.z=d*.42;ribbon.add(loop);}
  ribbon.add(new T.Mesh(new T.SphereGeometry(.15,12,8),gold));
+ const trimGlow=new T.ShaderMaterial({
+  uniforms:{strength:{value:1.0},tint:{value:new T.Color(0xffb840)}},
+  vertexShader:`
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.0);
+    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y+viewDir*.018;
+    vStrip=stripUV;gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
+   void main(){
+    float x=abs(vStrip.x);
+    float halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
+    #include <colorspace_fragment>
+   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+ });
+ const bodyLines=[giftGoldLoop(-1.006,1.006,-.834,.834,.18,.135),giftGoldLoop(-1.006,1.006,-.834,.834,1.21,.15)];
+ for(const x of [-1,1])for(const z of [-1,1])bodyLines.push({points:[[x*.968,.22,z*.808],[x*.968,1.17,z*.808]],width:.11});
+ for(const z of [-1,1])bodyLines.push({points:[[0,.19,z*.886],[0,1.18,z*.886]],width:.105});
+ for(const x of [-1,1])bodyLines.push({points:[[x*1.047,.19,0],[x*1.047,1.18,0]],width:.105});
+ const bodyTrimGlow=giftGoldRibbon(T,root,trimGlow,bodyLines);
+ const lidTrimGlow=giftGoldRibbon(T,lid,trimGlow,[giftGoldLoop(-1.049,1.049,-.105,1.745,.10,.15),giftGoldLoop(-.92,.92,.075,1.565,-.066,.12)]);
  const glowMap=giftGlowMap(T);
  const glowMat=opacity=>new T.MeshBasicMaterial({map:glowMap,color:0xffc66c,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});
  const groundGlow=face(root,glowMat(.65),0,.014,0,4.4,4.4,-Math.PI/2);
@@ -108,6 +158,11 @@ export function buildChristmasGift(T,{compact=false,opened=false}={}){
   innerGlow.visible=isOpen&&q>.04;innerGlow.material.opacity=fade*(.55+.34*burst);
   aura.visible=isOpen&&q>.08;aura.material.opacity=fade*(.21+.38*burst);
   halo.material.opacity=fade*(isOpen?.16+.43*burst:.36+.15*pulse);
+  // Keep the solid gold trim readable at a distance and pulse only the soft halo.
+  trimGlow.uniforms.strength.value=(.85+.12*pulse+.34*burst)*(.55+.45*fade);
+  goldEdge.emissiveIntensity=.65+.10*pulse+.28*burst;
+  gold.emissiveIntensity=.20+.06*pulse;
+  bodyTrimGlow.visible=lidTrimGlow.visible=true;
   shine.emissiveIntensity=.65+.35*pulse+burst;
   sparks.visible=fade>0;
   for(const [i,p] of sparks.children.entries()){const a=t*.58+i*2.399963,r=isOpen?.32+.43*(i%4)/3+burst*.95:1.12+.12*Math.sin(i*2);p.position.set(Math.cos(a)*r,(isOpen?.75: .38)+(i%5)*.24+burst*.70+.10*Math.sin(t*2+i),Math.sin(a)*r);p.rotation.y=t+i;p.scale.setScalar(fade*(isOpen?.40+.48*pulse+.45*burst:.65+.35*Math.sin(t*2+i)**2));}

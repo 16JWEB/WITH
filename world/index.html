@@ -292,7 +292,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
- const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=1');
+ const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=2');
  let priorAvatar=false;try{const prefix=adminWorld?'WITH.admin.world.avatar.':'WITH.world.avatar.';priorAvatar=localStorage.getItem(prefix+'v1')!==null||localStorage.getItem(prefix+'presets.v1')!==null;}catch{}
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});
  let christmasGift=null,refreshGiftInventory=null;
@@ -446,7 +446,7 @@ if(!winter&&adminWorld&&hasAdminAccess()){
  try{const {buildMeadowWizard}=await import('./meadow-wizard-admin.js?v=2');meadowWizard=buildMeadowWizard(T,{compact:compactGraphics});scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};}catch(error){console.warn('Meadow wizard unavailable',error);}
 }
 if(winter&&worldAccess()){
- try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time);};}catch(error){console.warn('Welcome gift unavailable',error);}
+ try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}
 }
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=2'),import('./with-fashion-room-admin.js?v=4')]);doors.push(fashionDoor(squareSpec(winter).shop));}const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};

@@ -3,10 +3,46 @@
 const states=new WeakMap(),anchors=new WeakMap();
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
-const GOLD=0xffd51a,INK=0x211b19,RED=0xe83825,BROWN=0x874319;
+const GOLD=0xffd900,INK=0x211b19,RED=0xe83825,BROWN=0x874319;
 function mesh(T,parent,g,m,name){const o=new T.Mesh(g,m);o.name=name;o.castShadow=false;o.receiveShadow=false;parent.add(o);return o;}
 function geo(T,p,idx,colors){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();return g;}
-function fabric(T,color,extra={}){return new T.MeshStandardMaterial({color,roughness:.72,metalness:0,emissive:color,emissiveIntensity:.17,...extra});}
+// Stage 4: local, single-pass satin/mochi shading. No extra light, texture or render target.
+const pikachuLight={value:0};
+export function setPikachuLighting(ambient,key){
+ const a=Number.isFinite(ambient)?ambient:2.1,k=Number.isFinite(key)?key:2.4;
+ pikachuLight.value=clamp(((2.1-a)*.55+(2.4-k)*.45)/.96);
+}
+function fabric(T,color,extra={}){
+ const material=new T.MeshStandardMaterial({color,roughness:.86,metalness:0,emissive:0x000000,emissiveIntensity:0,...extra});
+ material.onBeforeCompile=shader=>{
+  const marker='#include <opaque_fragment>';
+  if(!shader.fragmentShader.includes(marker))return;
+  shader.uniforms.withPikaNight=pikachuLight;
+  shader.fragmentShader='uniform float withPikaNight;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace(marker,`
+   // Linear RGB mask isolates the golden fabric, including vertex-colored ears/tail.
+   // Red cheeks, dark tips, brown stripes and painted eyes keep their authored colors.
+   vec3 pikaBase = max(diffuseColor.rgb, vec3(0.0));
+   float pikaMask = smoothstep(0.48, 0.78, pikaBase.r)
+     * smoothstep(0.30, 0.52, pikaBase.g)
+     * (1.0 - smoothstep(0.06, 0.18, pikaBase.b));
+   float pikaFacing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+   float pikaRim = (1.0-pikaFacing)*(1.0-pikaFacing);
+   vec3 pikaLuma = vec3(0.2126,0.7152,0.0722);
+   float pikaLightRatio = dot(max(outgoingLight,vec3(0.0)),pikaLuma)
+       / max(0.12,dot(pikaBase,pikaLuma));
+   // Retain real PBR light/shadow variation, but compress harsh lighting extremes.
+   float pikaSoft = clamp(pikaLightRatio, 0.0, 1.8);
+   float pikaForm = 0.28 + 0.61*pikaSoft + 0.19*withPikaNight;
+   vec3 pikaNeutral = pikaBase * pikaForm;
+   // A warm, broad, subtle edge bounce, not a glowing outline.
+   pikaNeutral += pikaBase * vec3(1.0,0.91,0.48) * pikaRim * (0.055+0.035*withPikaNight);
+   outgoingLight = mix(outgoingLight, pikaNeutral, pikaMask*(0.64+0.20*withPikaNight));
+   `+marker);
+ };
+ material.customProgramCacheKey=()=> 'with-pikachu-mochi-satin-v4';
+ return material;
+}
 function ringSurface(T,point,rows,seg,color){
  const p=[],idx=[],rgb=color?[]:null;
  function add(q,a){p.push(...point(q,a));if(color)rgb.push(...color(q));}
@@ -82,8 +118,8 @@ function fitLimb(entry,on){
 }
 export function createPikachuSuit(T,sample,compact=false){
  const root=new T.Group();root.name='Usagi wearing reference Pikachu costume';
- const yellow=fabric(T,GOLD,{side:T.DoubleSide}),black=fabric(T,INK,{roughness:.32,side:T.DoubleSide}),red=fabric(T,RED,{side:T.DoubleSide}),white=fabric(T,0xfffdf4,{roughness:.45,side:T.DoubleSide}),brown=fabric(T,BROWN,{side:T.DoubleSide});
- const vertexMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:0,emissive:0x403000,emissiveIntensity:.10});
+ const yellow=fabric(T,GOLD,{side:T.DoubleSide}),black=fabric(T,INK,{roughness:.43,side:T.DoubleSide}),red=fabric(T,RED,{side:T.DoubleSide}),white=fabric(T,0xfffdf4,{roughness:.45,side:T.DoubleSide}),brown=fabric(T,BROWN,{side:T.DoubleSide});
+ const vertexMat=fabric(T,0xffffff,{vertexColors:true,roughness:.86});
  // Stage 1: independent rounded torso and fitted hood, not an enlarged Usagi body.
  // Keep the original face as an exact UV-mapped surface inside a real fabric opening.
  const low=.20,high=2.12,faceLow=.105,center=1.40,ry=.43,rx=.90,seg=compact?48:72,rows=compact?60:88;
@@ -213,7 +249,13 @@ export function syncPikachuSuit(T,model,suit,on){
  const face=suit.getObjectByName('Original Usagi face insert'),source=state.body?.material;
  if(face&&source){
   const mat=face.material;
-  if(!mat.userData.pikachuFace){mat.copy(source);mat.userData={...mat.userData,pikachuFace:true};mat.needsUpdate=true;}
+  if(!mat.userData.pikachuFace){
+   mat.copy(source);
+   // Material.copy does not copy custom shader callbacks in Three.js.
+   mat.onBeforeCompile=source.onBeforeCompile.bind(source);
+   mat.customProgramCacheKey=source.customProgramCacheKey.bind(source);
+   mat.userData={...mat.userData,pikachuFace:true};mat.needsUpdate=true;
+  }
   if(mat.map!==source.map||mat.roughnessMap!==source.roughnessMap){const changed=!!mat.map!==!!source.map||!!mat.roughnessMap!==!!source.roughnessMap;mat.map=source.map;mat.roughnessMap=source.roughnessMap;if(changed)mat.needsUpdate=true;}
  }
  let covers=anchors.get(suit);

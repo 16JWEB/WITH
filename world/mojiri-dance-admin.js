@@ -120,7 +120,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(advancedContact&&Number.isFinite(audioTime)&&Math.abs(time-oldTime-clock)>.25)clearLock();
   if(advancedContact&&time<oldTime)clearLock();
   restore();
-  e.set(p.tilt,p.yaw,p.roll);q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
+  e.set(p.tilt,p.yaw,p.roll,p.retarget?'YXZ':'XYZ');q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
   // Optional retarget channels belong to the FIRESTARTER track only. Legacy dance is unchanged.
   if(p.retarget&&p.shift){rig.position.x+=clamp(p.shift[0],-.06,.06)*w;rig.position.z+=clamp(p.shift[1],-.06,.06)*w;}
   for(let i=0;i<2;i++){

@@ -1,4 +1,4 @@
-// High quality game house rebuild, stage 3. Admin winter only.
+// High quality game house rebuild, stage 4. Admin winter only.
 // Stage 2: deterministic multi-scale wood grain, knots, pores and matching height maps.
 // Generated once per material set; no downloads, extra render passes or frame updates.
 export function gameHouseWoodPixels(size=512,vertical=false){
@@ -82,7 +82,7 @@ export function gameHouseObstacles(p){
  return out;
 }
 export function buildGameHouse(T,p,compact=false){
- const s=GAME_HOUSE_SPEC,group=new T.Group();group.name='WITH Game House · stage 3';group.position.set(p.x,0,p.z);
+ const s=GAME_HOUSE_SPEC,group=new T.Group();group.name='WITH Game House · stage 4';group.position.set(p.x,0,p.z);
  const standard=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
  const wood=woodTextures(T,compact,false),logWood=woodTextures(T,compact,true);
  const timber=(color,tex=wood,amount=.027)=>standard(color,{...tex,bumpScale:amount,roughness:.58});
@@ -170,12 +170,13 @@ export function buildGameHouse(T,p,compact=false){
  }
  // Stage 3 marquee is an independent 3D assembly; stage 2 materials remain unchanged.
  group.add(buildGameHouseMarquee(T,compact));
+ group.add(buildGameHouseDecor(T,compact));
  for(const {key,geo,items} of batches.values()){
   const o=new T.InstancedMesh(geo,mats[key],items.length);o.name='Game house '+key;o.castShadow=key!=='glass';o.receiveShadow=true;
   items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
   o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();group.add(o);
  }
- return {root:group,obstacles:gameHouseObstacles(p),door:gameHouseDoor(p)};
+ return {root:group,obstacles:[...gameHouseObstacles(p),...gameHouseDecorObstacles(p)],door:gameHouseDoor(p)};
 }
 
 // Stage 3: sculpted arcade marquee. All glyphs are solid rounded vector strokes,
@@ -288,5 +289,134 @@ export function buildGameHouseMarquee(T,compact=false){
  // Three golden accent rays above the controller, leave the ridge free for stage 4 ribbon.
  const rayGeo=new T.CapsuleGeometry(.045,.19,compact?4:6,seg);
  for(const [x,y,a] of [[-.27,6.43,.47],[0,6.51,0],[.27,6.43,-.47]]){const r=add(rayGeo,mats.goldCore,x,y,4.49);r.rotation.z=a;}
+ return root;
+}
+
+// Stage 4: festive exterior assembly, based on the approved winter arcade reference.
+export const GAME_HOUSE_DECOR=Object.freeze({board:Object.freeze({x:-3.35,z:5.95}),ribbon:Object.freeze({x:0,y:6.93,z:4.91}),wreath:Object.freeze({x:0,y:1.34,z:4.35})});
+export function gameHouseDecorObstacles(p){
+ const b=GAME_HOUSE_DECOR.board;
+ return [-.43,.43].map(dx=>({x:p.x+b.x+dx,z:p.z+b.z,r:.59,h:1.65,cameraSpheres:[{x:p.x+b.x+dx,y:.72,z:p.z+b.z,r:.75}]}));
+}
+export function buildGameHouseDecor(T,compact=false){
+ const root=new T.Group();root.name='Game house · festive exterior stage 4';
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra}),lit=color=>new T.MeshBasicMaterial({color,toneMapped:false});
+ const mats={red:std(0xc91d32,{roughness:.32}),fold:std(0x8f1625,{roughness:.45}),redLight:std(0xe63a43,{roughness:.36}),green:std(0x285c34),green2:std(0x438048),green3:std(0x19492d),berry:std(0xd92838,{roughness:.32}),snow:std(0xf8faff,{roughness:.84}),wood:std(0x9d6337),woodDark:std(0x623b27),gold:std(0xe2ab48,{metalness:.38,roughness:.35}),purple:std(0x652b91,{roughness:.75}),board:std(0x321b50,{roughness:.48}),pink:lit(0xf28aff),white:lit(0xfff0ff),yellow:lit(0xffdb62),rose:lit(0xff73af)};
+ const box=new T.BoxGeometry(1,1,1),sphere=new T.SphereGeometry(1,compact?10:16,compact?7:12),dummy=new T.Object3D(),batches=new Map();
+ function group(name,x,y,z,parent=root){const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g;}
+ function mesh(parent,geo,key,x,y,z){const a=new T.Mesh(geo,mats[key]);a.position.set(x,y,z);a.receiveShadow=!['pink','white','yellow','rose'].includes(key);parent.add(a);return a;}
+ function solid(parent,q,key,x,y,z,depth,bevel=.025){return mesh(parent,new T.ExtrudeGeometry(q,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelSegments:compact?2:3,curveSegments:compact?9:16,steps:1}),key,x,y,z);}
+ function part(parent,key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
+  if(!batches.has(parent))batches.set(parent,new Map());const map=batches.get(parent),id=key+(geo===box?'B':geo===sphere?'S':'R');
+  if(!map.has(id))map.set(id,{geo,key,items:[]});map.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
+ }
+ const B=(p,k,...a)=>part(p,k,box,...a),O=(p,k,...a)=>part(p,k,sphere,...a);
+ function outline(points){const q=new T.Shape();points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.closePath();return q;}
+ function rounded(w,h,r){const q=new T.Shape(),x=w/2,y=h/2;r=Math.min(r,x,y);
+  q.moveTo(-x+r,-y);q.lineTo(x-r,-y);q.quadraticCurveTo(x,-y,x,-y+r);q.lineTo(x,y-r);q.quadraticCurveTo(x,y,x-r,y);q.lineTo(-x+r,y);q.quadraticCurveTo(-x,y,-x,y-r);q.lineTo(-x,-y+r);q.quadraticCurveTo(-x,-y,-x+r,-y);q.closePath();return q;
+ }
+ // Satin ribbon: separate curved loops, dark folds, knot and tapered curling tails.
+ function bow(parent,x,y,z,scale){
+  const g=group('Sculpted satin ribbon',x,y,z,parent);g.scale.set(scale,scale,scale);
+  for(const side of [-1,1]){
+   const q=new T.Shape(),P=(x,y)=>[x*side,y];
+   q.moveTo(...P(.08,.06));q.bezierCurveTo(...P(.35,.31),...P(.71,.38),...P(.83,.25));q.bezierCurveTo(...P(.97,.12),...P(.88,-.27),...P(.73,-.27));q.bezierCurveTo(...P(.43,-.27),...P(.18,-.11),...P(.08,-.07));q.closePath();
+   solid(g,q,'red',0,0,0,.18,.085);
+   O(g,'fold',side*.54,-.10,.205,.26,.065,.028,0,0,side*.24);
+   O(g,'redLight',side*.57,.14,.215,.23,.048,.025,0,0,-side*.18);
+   const tail=new T.Shape();tail.moveTo(...P(.04,-.07));tail.bezierCurveTo(...P(.20,-.31),...P(.40,-.47),...P(.67,-.56));tail.lineTo(...P(.54,-.66));tail.lineTo(...P(.56,-.79));tail.bezierCurveTo(...P(.26,-.65),...P(.07,-.31),...P(.04,-.07));tail.closePath();
+   solid(g,tail,'red',0,0,-.035,.085,.035);
+  }
+  solid(g,rounded(.29,.34,.11),'redLight',0,0,.17,.13,.05);return g;
+ }
+ // Ridge ribbon with fan-shaped evergreen backing, kept forward of roof fascia.
+ const ridge=GAME_HOUSE_DECOR.ribbon;
+ for(const side of [-1,1])for(let i=0;i<8;i++){
+  const a=.15+i*.10;
+  O(root,i%3===0?'green2':'green',side*(.25+i*.097),ridge.y-.11-i*.045,ridge.z-.04,.35,.095,.08,0,0,-side*a);
+ }
+ bow(root,ridge.x,ridge.y,ridge.z, .72);
+ // Full wreath: volumetric overlapping evergreen sprigs, holly berries and satin bow.
+ const wr=GAME_HOUSE_DECOR.wreath,wreath=group('Door Christmas wreath',wr.x,wr.y,wr.z);
+ mesh(wreath,new T.TorusGeometry(.43,.10,compact?8:12,compact?28:44),'green3',0,0,0);
+ for(let i=0;i<36;i++){
+  const a=i*Math.PI*2/36,r=.43+.023*Math.sin(i*2.4);
+  O(wreath,i%3===0?'green2':'green',Math.cos(a)*r,Math.sin(a)*r,.07,.16,.075,.065,0,0,a+.64);
+  O(wreath,i%2?'green3':'green',Math.cos(a)*(.40),Math.sin(a)*.40,.12,.13,.055,.058,0,0,a-.65);
+  if(i%5===0)O(wreath,'berry',Math.cos(a)*.45,Math.sin(a)*.45,.19,.057,.057,.048);
+ }
+ bow(wreath,0,.45,.15,.31);
+ // Snow-covered timber planters and layered foliage under the front windows.
+ for(const x of [-2.93,2.93]){
+  const g=group('Festive window planter',x,.98,4.29);
+  B(g,'woodDark',0,-.12,0,2.62,.27,.44);B(g,'wood',0,.015,.22,2.72,.10,.12);
+  for(let i=0;i<13;i++){
+   const xx=-1.20+i*.20;
+   O(g,i%3===0?'green2':'green',xx,.10,.16,.20,.105,.18,0,0,.20*Math.sin(i*1.8));
+   O(g,'green3',xx,.045,.30,.17,.09,.12,0,0,-.30);
+   O(g,'snow',xx,.21,.04,.21,.085,.17);
+   if(i%2===0)O(g,'berry',xx,.12,.30,.075,.075,.065);
+  }
+ }
+ // Pixel rabbit and star use discrete protruding emissive blocks, not flat textures.
+ const rabbit=['..##...##..','..##...##..','..##...##..','..##...##..','..##...##..','..#.....#..','..#.....#..','.#.......#.','#.........#','#..#...#..#','#.r.....r.#','#....#....#','.#.......#.','..#######..'];
+ const star=['....#....','....#....','...#.#...','###...###','.#.....#.','..#...#..','..#.#.#..','.#.#.#.#.','.#.....#.'];
+ function pixels(parent,rows,step,y,key){
+  const width=rows[0].length;for(let j=0;j<rows.length;j++)for(let i=0;i<width;i++){
+   const c=rows[j][i];if(c==='.')continue;B(parent,c==='r'?'rose':key,(i-(width-1)/2)*step,y+((rows.length-1)/2-j)*step,0,step*.83,step*.83,.072);
+  }
+ }
+ for(const side of [-1,1]){
+  const g=group('Side pixel arcade art',side*4.88,0,0);g.rotation.y=side*Math.PI/2;
+  pixels(g,rabbit,.104,2.98,'pink');pixels(g,star,.101,1.31,'yellow');
+ }
+ // Wall banner at front left corner, gold edging and folded purple pennant.
+ const flag=group('Purple gamepad pennant',-4.56,3.20,4.22);
+ const bannerPts=[[-.36,.63],[.36,.63],[.36,-.63],[0,-.40],[-.36,-.63]];
+ solid(flag,outline(bannerPts),'gold',0,0,0,.07,.025);
+ solid(flag,outline(bannerPts.map(([x,y])=>[x*.86,y*.91])),'purple',0,0,.075,.035,.015);
+ B(flag,'wood',0,.69,0,.93,.10,.14);O(flag,'gold',-.47,.69,0,.075,.075,.075);O(flag,'gold',.47,.69,0,.075,.075,.075);
+ O(flag,'snow',0,.77,0,.48,.075,.115);
+ function controller(q,x,y,z,scale,key){
+  const p=new T.Shape(),P=(a,b)=>[a*scale,b*scale];p.moveTo(...P(-.16,.13));
+  p.bezierCurveTo(...P(-.34,.29),...P(-.48,.13),...P(-.51,-.12));p.bezierCurveTo(...P(-.56,-.37),...P(-.33,-.35),...P(-.20,-.15));
+  p.bezierCurveTo(...P(-.10,-.10),...P(.10,-.10),...P(.20,-.15));p.bezierCurveTo(...P(.33,-.35),...P(.56,-.37),...P(.51,-.12));
+  p.bezierCurveTo(...P(.48,.13),...P(.34,.29),...P(.16,.13));p.lineTo(...P(-.16,.13));p.closePath();
+  solid(q,p,key,x,y,z,.035,.018*scale);
+  B(q,'purple',x-.28*scale,y-.02*scale,z+.057,.20*scale,.06*scale,.026);B(q,'purple',x-.28*scale,y-.02*scale,z+.057,.06*scale,.20*scale,.026);
+  for(const [dx,dy] of [[.28,.065],[.36,-.015],[.28,-.095],[.20,-.015]])O(q,'purple',x+dx*scale,y+dy*scale,z+.057,.035*scale,.035*scale,.022);
+ }
+ controller(flag,0,.07,.145,.49,'white');
+ // A-frame entry sign positioned off the central walking lane.
+ const b=GAME_HOUSE_DECOR.board,stand=group('Game entry A-frame sign',b.x,0,b.z);
+ stand.rotation.y=.09;
+ const panel=group('Sloping sign front',0,.83,.13,stand);panel.rotation.x=-.15;
+ solid(panel,rounded(1.28,1.50,.11),'wood',0,0,0,.12,.035);
+ solid(panel,rounded(1.08,1.29,.075),'board',0,0,.13,.045,.018);
+ for(const x of [-.52,.52]){
+  B(stand,'wood',x,.72,-.20,.13,1.48,.13,.31);
+  B(stand,'woodDark',x,.24,0,.13,.10,.70);
+ }
+ O(panel,'snow',0,.77,.065,.65,.10,.15);
+ controller(panel,0,.41,.20,.72,'pink');
+ // Additional Hangul glyph for 기, composed from the same solid-stroke alphabet.
+ const word='게임하기',step=.96/4,lines=[];
+ Array.from(word).forEach((c,i)=>{const g=c==='기'?[[[.10,.82],[.49,.82],[.49,.18]],[[.80,.90],[.80,.10]]]:GLYPHS[c];for(const a of g)lines.push(a.map(([u,v])=>[-.48+step*(i+.065+.87*u),-.015+(v-.5)*.25]));});
+ const rod=new T.CylinderGeometry(.014,.014,1,compact?8:12);
+ for(const line of lines)for(let i=1;i<line.length;i++){
+  const [x,y]=line[i-1],[u,v]=line[i],len=Math.hypot(u-x,v-y);if(len<1e-6)continue;
+  // Batch the small glyph strokes with the same instancing machinery, using a separate group.
+  part(panel,'white',rod,(x+u)/2,(y+v)/2,.211,1,len,1,0,0,Math.atan2(v-y,u-x)-Math.PI/2);
+ }
+ for(const x of [-.12,.12]){
+  B(panel,'yellow',x,-.33,.207,.23,.048,.038,0,0,-.75);
+  B(panel,'yellow',x,-.48,.207,.23,.048,.038,0,0,.75);
+ }
+ // Warm emissive detail, actual light pools and eave illumination are stage 5.
+ for(const [parent,map] of batches)for(const {geo,key,items} of map.values()){
+  const o=new T.InstancedMesh(geo,mats[key],items.length);o.name='Festive '+key;o.receiveShadow=!['pink','white','yellow','rose'].includes(key);
+  items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
+  o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();parent.add(o);
+ }
  return root;
 }

@@ -315,14 +315,35 @@ export function buildChristmas(T){
     if(v>=edge&&v<=1)radius=Math.max(radius,l.r*(branchRadius(local,v)+(snow?.018:0)));
    }
   });
+  // Include the visible snow puff ellipsoids, not just the underlying bough.
+  const ca=Math.cos(a),sa=Math.sin(a);
+  for(const [x,cy,z,sx,sy,sz,angle] of clumps){
+   const dy=(y-cy)/sy;if(Math.abs(dy)>=1)continue;
+   const c=Math.cos(angle),d=Math.sin(angle);
+   const u=(c*ca-d*sa)/sx,v=(d*ca+c*sa)/sz;
+   const ox=(c*x-d*z)/sx,oz=(d*x+c*z)/sz;
+   const A=u*u+v*v,B=u*ox+v*oz,C=ox*ox+oz*oz+dy*dy-1;
+   const disc=B*B-A*C;if(disc>=0)radius=Math.max(radius,(B+Math.sqrt(disc))/A);
+  }
   return radius;
  }
- const ropeSamples=440,ropeTurns=5.15;
+ const ropeSamples=440,ropeTurns=5.15,ropeSurface=[];
  for(let i=0;i<=ropeSamples;i++){
   const t=i/ropeSamples,a=TAU*ropeTurns*t+.4+.16*Math.sin(t*TAU*2);
   const y=1.85+9.05*t+.27*Math.sin(a+.7)+.13*Math.sin(a*2.13+1.7)+.13*Math.sin(t*TAU*2.2);
-  const r=garlandRadius(y,a)+.025;
-  garland.push(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+  // Leave the centre outside the snow and branches, allowing the inner fine
+  // strands to touch the tree while the outer body remains visible.
+  const surface=Math.max(garlandRadius(y,a),garlandRadius(y-.075,a),garlandRadius(y+.075,a));
+  const r=surface+.145-.035*t;
+  ropeSurface.push({a,y,r});
+ }
+ for(let i=0;i<ropeSurface.length;i++){
+  const p=ropeSurface[i];let r=p.r;
+  // Ease around protruding snow without cutting corners or floating far out.
+  for(let j=-3;j<=3;j++){
+   const q=ropeSurface[i+j];if(q)r=Math.max(r,q.r-.075*Math.abs(j));
+  }
+  garland.push(new T.Vector3(Math.cos(p.a)*r,p.y,Math.sin(p.a)*r));
  }
  const ropePath=new T.CatmullRomCurve3(garland,false,'centripetal');
  ropePath.arcLengthDivisions=900;

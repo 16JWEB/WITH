@@ -1715,7 +1715,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   const z=side*.88,face=side*1.11;
   for(const [r,t] of [[R,.165],[R-.72,.10],[R*.64,.105],[R*.31,.075]]){
    frame.ring('frame',r,t,0,0,z);
-   frame.ring('light',r,.048,0,0,face);
+   frame.ring('light',r,.095,0,0,face);
   }
   frame.ring('trim',R-.36,.065,0,0,z);
   frame.ring('trim',1.16,.16,0,0,z);
@@ -1723,7 +1723,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   for(let i=0;i<12;i++){
    const a=i*Math.PI/6,b=a+Math.PI/12;
    frame.rod('frame',point(1.05,a,z),point(R,a,z),.115);
-   frame.rod('light',point(1.15,a,face),point(R-.12,a,face),.043);
+   frame.rod('light',point(1.15,a,face),point(R-.12,a,face),.080);
    frame.rod('trim',point(R*.31,b,z),point(R*.64,a,z),.055);
    frame.rod('trim',point(R*.64,b,z),point(R-.72,a,z),.055);
    for(const rr of [R,R*.64,R*.31]){
@@ -1758,7 +1758,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  cab.add('enamel',new T.CylinderGeometry(2.005,2.025,.36,compact?24:48,1,true,door,arc),0,-4.87,0);
  for(const [y,r] of [[-1.15,2.04],[-5.15,2.01],[-5.46,1.78]]){
   cab.ring('trim',r,.075,0,y,0,true,detail);
-  cab.ring('light',r,.035,0,y-.065,0,true,detail);
+  cab.ring('light',r,.075,0,y-.065,0,true,detail);
  }
  for(const theta of [door,Math.PI*.75,Math.PI*1.25,Math.PI*1.75]){
   const x=Math.sin(theta),z=Math.cos(theta);
@@ -1785,8 +1785,8 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  vertexShader:`
   attribute vec2 spark;uniform float clock,night,pixelScale;varying float vGlow;
   void main(){vec4 p=modelViewMatrix*vec4(position,1.);float d=max(1.,-p.z);
-   float tw=.78+.22*sin(clock*1.9+spark.y);vGlow=tw*mix(.26,.92,night)*(1.-smoothstep(115.,210.,d));
-   gl_PointSize=clamp(pixelScale*spark.x/d,3.,${compact?'22.':'34.'});gl_Position=projectionMatrix*p;}
+   float tw=.78+.22*sin(clock*1.9+spark.y);vGlow=tw*mix(.76,1.22,night)*(1.-.70*smoothstep(195.,310.,d));
+   gl_PointSize=clamp(pixelScale*spark.x/d,4.5,${compact?'22.':'34.'});gl_Position=projectionMatrix*p;}
  `,
  fragmentShader:`
   varying float vGlow;
@@ -1807,7 +1807,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedbc:0xffcf82);mats.glass.opacity=night?.17:.13;}
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2ce:0xffe2a1);mats.glass.opacity=night?.17:.13;}
  }
  update(0,false);
  return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
@@ -1895,16 +1895,16 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,pts=[],lit=[];
   for(let j=0;j<=12;j++){const r=.28+(R-.28)*j/12,y=carouselCanopyHeight(r,R);pts.push([r*Math.cos(a),y+.035,r*Math.sin(a)]);lit.push([r*Math.cos(a),y+.085,r*Math.sin(a)]);}
-  frame.tube('gold',pts,.047);frame.tube('light',lit,.021);
+  frame.tube('gold',pts,.047);frame.tube('light',lit,.062);
  }
  frame.cyl('gold',0,4.31,0,R,.30);frame.ring('gold',R,.115,4.48);frame.ring('trim',R,.072,4.14);
- frame.ring('light',R+.025,.039,4.46);frame.ring('light',R+.025,.031,4.18);
+ frame.ring('light',R+.06,.085,4.46);frame.ring('light',R+.06,.065,4.18);
  // Raised medallions, scalloped floral swags and tiny pearl bulbs on the perimeter.
  for(let i=0;i<16;i++){
   const a=i*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a),q=new T.Quaternion().setFromAxisAngle(up,-a);
   frame.add('blue',new T.SphereGeometry(1,detail,8),R*cs,4.29,R*sn,.105,.205,.32,q);
   frame.add('gold',new T.SphereGeometry(1,detail,8),(R+.075)*cs,4.29,(R+.075)*sn,.075,.145,.22,q);
-  frame.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.068,.068,.068);
+  frame.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.11,.11,.11);
   const pts=[];for(let j=0;j<=8;j++){const u=j/8,b=a+u*Math.PI/8;pts.push([(R+.032)*Math.cos(b),4.37-.17*Math.sin(Math.PI*u),(R+.032)*Math.sin(b)]);}
   frame.tube('trim',pts,.028);
  }
@@ -1979,7 +1979,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  const sparkGeo=new T.BufferGeometry();sparkGeo.setAttribute('position',new T.Float32BufferAttribute(sparks,3));sparkGeo.computeBoundingSphere();
  const uniforms={night:{value:0},clock:{value:0}};
  const sparkMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
-  vertexShader:`uniform float night,clock;varying float a;void main(){vec4 p=modelViewMatrix*vec4(position,1.);a=mix(.18,.75,night)*(.83+.17*sin(clock*1.6+position.x*2.));gl_PointSize=clamp(170./max(1.,-p.z),2.,${compact?'16.':'24.'});gl_Position=projectionMatrix*p;}`,
+  vertexShader:`uniform float night,clock;varying float a;void main(){vec4 p=modelViewMatrix*vec4(position,1.);a=mix(.68,1.0,night)*(.86+.14*sin(clock*1.6+position.x*2.));gl_PointSize=clamp(260./max(1.,-p.z),4.,${compact?'16.':'24.'});gl_Position=projectionMatrix*p;}`,
   fragmentShader:`varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float v=exp(-r*r*7.)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(1.,.76,.33,v*a);}`});
  const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';ride.add(sparkMesh);
  let last=-Infinity,lastNight=null;
@@ -1995,7 +1995,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
    for(const {mesh} of horseMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedb5:0xffd394);}
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2cb:0xffe3a8);}
  }
  update(0,false);
  return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+2,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:0,compact}};

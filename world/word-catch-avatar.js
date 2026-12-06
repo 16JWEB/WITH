@@ -36,7 +36,7 @@ export function createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAcces
    const oldTarget=renderer.getRenderTarget(),oldAlpha=renderer.getClearAlpha(),oldShadow=renderer.shadowMap.enabled,oldScissor=renderer.getScissorTest(),oldAuto=renderer.autoClear;
    renderer.getClearColor(clearColor);renderer.getViewport(viewport);renderer.getScissor(scissor);
    try{
-    renderer.shadowMap.enabled=false;renderer.autoClear=true;renderer.setRenderTarget(target);renderer.setViewport(0,0,N,N);renderer.setScissorTest(false);renderer.setClearColor(0x000000,0);renderer.clear(true,true,true);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,N,N,pixels);
+    renderer.shadowMap.enabled=false;renderer.autoClear=true;renderer.setRenderTarget(target);renderer.setScissorTest(false);renderer.setClearColor(0x000000,0);renderer.clear(true,true,true);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,N,N,pixels);
    }finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(oldScissor);renderer.setClearColor(clearColor,oldAlpha);renderer.shadowMap.enabled=oldShadow;renderer.autoClear=oldAuto;}
    // WebGL origin is bottom-left; convert premultiplied RGBA to canvas image data.
    const data=image.data;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const src=((N-1-y)*N+x)*4,dst=(y*N+x)*4,a=pixels[src+3];data[dst+3]=a;for(let c=0;c<3;c++)data[dst+c]=a?Math.min(255,Math.round(pixels[src+c]*255/a)):0;}

@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.12':'1.61';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.13':'1.62';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -281,6 +281,7 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null;
+let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0;
 let interiorCameraLimit=roomCameraLimit;
 if(indoors){
@@ -597,7 +598,7 @@ for(const side of [-1,1]){
  const foot=new T.Group();foot.name='Legacy foot channel';foot.position.set(side*.265,.155,.035);rig.add(foot);feet.push(foot);
 }
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
-const articulatedRig=createWorldRig(T,rig,plush,arms,feet,terrainMesh?{heightAt:(x,z)=>groundHeightAt(x,z)+.003}:{});
+const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:terrainMesh?groundHeightAt(x,z)+.003:0});
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
 // A single analytic capsule-like curve replaces the local bulge on the lower ear.
 function smoothEarRadii(q){
@@ -946,6 +947,7 @@ function startMagic(mapId){
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
  const chosen=destinationMap(mapId,activeMap,indoors);if(!chosen){setSkillHint('이동 가능한 다른 맵을 선택해 주세요.');return;}
  if(groundDash||axelLanding){setSkillHint('활주와 착지가 끝난 다음 마법을 사용해 주세요.');return;}
+ if(benchSupport||benchExit){setSkillHint('벤치에서 내려온 다음 마법을 사용해 주세요.');return;}
  if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift'].some(k=>keys.has(k))||Math.hypot(stickX,stickY)>.001){setSkillHint('이동을 멈춘 다음 시전해 주세요.');return;}
  // Validate the destination and casting guards before leaving the bench.
@@ -967,7 +969,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.12':'1.61');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.13':'1.62');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1016,13 +1018,13 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
   const label=pendingArcade?'이동 취소':arcadeUI?'게임하기':'게임 연결 불가';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
-function canUseDoor(){return towerMode==='ground'&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
+function canUseDoor(){return towerMode==='ground'&&!benchSupport&&!benchExit&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
 function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.12':'1.61');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.13':'1.62');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1056,7 +1058,7 @@ function benchFrontEligible(p,b){
  return forward>=1.12&&forward<=3.0&&Math.abs(lateral)<=1.45&&dist2(p,b.front)<=1.7**2;
 }
 function canSit(b){
- return towerMode==='ground'&&!!b&&!seat&&!groundDash&&!axelLanding&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&benchFrontEligible(player.position,b)&&segmentClear(player.position,b.front,obstacles)&&!blocked(b.front.x,b.front.z);
+ return towerMode==='ground'&&!!b&&!benchSupport&&!benchExit&&!seat&&!groundDash&&!axelLanding&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&benchFrontEligible(player.position,b)&&segmentClear(player.position,b.front,obstacles)&&!blocked(b.front.x,b.front.z);
 }
 function closestBench(){let best=null,d=Infinity;for(const b of benches){if(canSit(b)&&dist2(player.position,b.front)<d){best=b;d=dist2(player.position,b.front);}}return best;}
 function sitOn(b){
@@ -1068,7 +1070,7 @@ function sitOn(b){
 // Same obstacle-aware route planner as right-click navigation, at normal running speed.
 const BENCH_RUN_SPEED=3.5;
 function requestBench(b){
- if(!b||!benches.includes(b)||groundDash||axelLanding||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
+ if(!b||!benches.includes(b)||benchSupport||benchExit||groundDash||axelLanding||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
  if(seat&&seat.bench.id===b.id){standUp();return true;}
  if(seat)standUp();
  cancelRoute();
@@ -1276,7 +1278,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function snapshotSafe(){
   if(!checkpointReady||checkpointTransition||!worldAccess()||towerMode!=='ground')return;
   if(seat){const b=seat.bench,p={x:b.front.x,z:b.front.z,heading:b.yaw};if(safePosition(p,WORLD_LIMIT,checkpointClear))lastSafePosition=p;return;}
-  if(jumpCount||groundDash||axel||axelLanding||dashing||doorTransition||isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
+  if(benchSupport||benchExit||jumpCount||groundDash||axel||axelLanding||dashing||doorTransition||isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
   const p={x:player.position.x,z:player.position.z,heading};if(safePosition(p,WORLD_LIMIT,checkpointClear))lastSafePosition=p;
  }
  function saveCheckpoint(){
@@ -1344,7 +1346,7 @@ function planRoute(start,requested,obs){
 }
 function cancelRoute(){target=null;route=[];pendingBench=null;pendingDoor=null;pendingArcade=false;}
 function setDestination(x,z){
- if(towerMode!=='ground')return;
+ if(towerMode!=='ground'||benchSupport||benchExit)return;
  const found=planRoute(player.position,{x,z},obstacles);cancelRoute();
  if(!found||!found.points.length)return;
  target=new T.Vector3(found.end.x,0,found.end.z);route=found.points;marker.position.set(target.x,groundHeightAt(target.x,target.z)+(winter?.043:.03),target.z);
@@ -1355,19 +1357,61 @@ const VAULT_CLEARANCE=.075,VAULT_MAX_HEIGHT=1.8;
 let vaultAssistUsed=false,vaultSafe=null;
 function canVault(o){return (o.vaultable===true||!!o.benchId)&&Number.isFinite(o.h)&&o.h>0&&o.h<=VAULT_MAX_HEIGHT;}
 function vaultTop(o){return groundHeightAt(o.x,o.z)+o.h+VAULT_CLEARANCE;}
-function vaultContact(a,b){
+function vaultContact(a,b,ignoreBench=null){
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
  let top=-Infinity,solid=false;
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0,r=o.r+PLAYER_RADIUS;
   if((a.x+dx*k-o.x)**2+(a.z+dz*k-o.z)**2>=r*r-1e-10)continue;
+  if(ignoreBench&&o.benchId===ignoreBench.id)continue;
   if(canVault(o))top=Math.max(top,vaultTop(o));else solid=true;
  }
  return {top,solid};
 }
+// Real seat-board support, independent of inflated horizontal navigation obstacles.
+function benchLocal(b,p){const x=p.x-b.x,z=p.z-b.z,c=Math.cos(b.yaw),n=Math.sin(b.yaw);return {x:x*c-z*n,z:x*n+z*c};}
+function benchSeatTop(b){return (Number.isFinite(b.y)?b.y:groundHeightAt(b.x,b.z))+b.seatY;}
+function benchSeatContains(b,p){
+ const q=benchLocal(b,p),flat=b.id.startsWith('rink-bench-'),half=b.id.startsWith('hill-view-')?1.10:1.45;
+ return Math.abs(q.x)<=half&&q.z>=(flat?-.36:-.28)&&q.z<=.36;
+}
+function benchSeatAt(p){let best=null;for(const b of benches){if(Number.isFinite(b.seatY)&&benchSeatContains(b,p)&&(!best||benchSeatTop(b)>benchSeatTop(best)))best=b;}return best;}
+function overlapsBench(b,p){for(const o of nearbyObstacles(p,p,obstacles,0)){if(o.benchId===b.id&&dist2(o,p)<(o.r+PLAYER_RADIUS)**2)return true;}return false;}
+function benchPass(a,b){
+ const seat=benchSupport||benchExit;if(!seat)return null;
+ const q=benchLocal(seat,b),before=benchLocal(seat,a),flat=seat.id.startsWith('rink-bench-'),foot=player.position.y+jump;
+ if(!flat&&q.z<-.30&&Math.abs(q.x)<1.72&&foot<benchSeatTop(seat)+.90)return null;
+ if(seat.id.startsWith('hill-view-')&&Math.abs(q.x)>1.10&&Math.abs(q.x)<1.49&&Math.abs(q.z)<.44&&foot<benchSeatTop(seat)+.37)return null;
+ if(benchSupport)return seat;
+ if(jumpCount&&foot>=benchSeatTop(seat)&&benchSeatContains(seat,b))return seat;
+ if(benchSeatContains(seat,b))return null;
+ return Math.hypot(q.x/1.45,q.z/.36)+1e-6>=Math.hypot(before.x/1.45,before.z/.36)?seat:null;
+}
+function updateBenchGround(){
+ const p=player.position,ground=groundHeightAt(p.x,p.z);
+ if(benchSupport&&!jumpCount&&benchSeatContains(benchSupport,p)){p.y=benchSeatTop(benchSupport);return;}
+ if(benchSupport){
+  benchExit=benchSupport;benchSupport=null;
+  if(!jumpCount){jumpCount=1;vy=0;groundDash=null;axelLanding=null;dashUsed=dashing=false;vaultAssistUsed=true;}
+  jump+=p.y-ground;
+ }else if(jumpCount&&terrainMesh)jump=terrainAirOffset(jump,p.y,ground);
+ p.y=ground;
+ if(benchExit&&!overlapsBench(benchExit,p))benchExit=null;
+}
+function tryBenchLanding(previousFoot){
+ if(vy>0||!jumpCount)return false;
+ const p=player.position,b=benchSeatAt(p);if(!b)return false;
+ const top=benchSeatTop(b);
+ if(previousFoot<top-1e-6||p.y+jump>top||vaultContact(p,p,b).solid)return false;
+ benchSupport=b;benchExit=b;vaultSafe=null;
+ p.y=top;jump=vy=jumpCount=0;dashUsed=dashing=false;groundDash=axel=axelLanding=null;
+ windFX?.burst('land',p,0,heading,.65);return true;
+}
 function moveSegment(a,b,assist=false){
- if(!jumpCount)return segmentClear(a,b,obstacles);
- const hit=vaultContact(a,b),foot=player.position.y+jump;
+ const ignore=benchPass(a,b);
+ if(!jumpCount&&!ignore)return segmentClear(a,b,obstacles);
+ const hit=vaultContact(a,b,ignore),foot=player.position.y+jump;
+ if(!jumpCount)return !hit.solid&&!Number.isFinite(hit.top);
  if(hit.solid)return false;
  if(foot<hit.top){
   // A normal jump peaks below a tall bench. Give one local upward assist
@@ -1382,13 +1426,14 @@ function moveSegment(a,b,assist=false){
 }
 function rememberVaultPosition(a,b){
  if(!jumpCount){vaultSafe=null;return;}
- const here=vaultContact(b,b);
+ const here=vaultContact(b,b,benchExit);
  if(!Number.isFinite(here.top)){vaultSafe=null;return;}
  if(!vaultSafe&&segmentClear(a,a,obstacles))vaultSafe={x:a.x,z:a.z};
 }
 function resolveVaultLanding(){
  if(!vaultSafe)return;
- const p=player.position,hit=vaultContact(p,p);
+ const p=player.position,hit=vaultContact(p,p,benchExit);
+ const landing=benchSeatAt(p);if(jumpCount&&landing&&p.y+jump>=benchSeatTop(landing))return;
  if(!Number.isFinite(hit.top)){vaultSafe=null;return;}
  if(jumpCount&&p.y+jump>=hit.top)return;
  // If the player stops on a rail/seat or descends before fully crossing,
@@ -1426,7 +1471,7 @@ const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCA
   return Math.atan2(dir.x,dir.z);
  }
  function startGroundDash(){
-  if(groundDash||axelLanding||groundDashCooldown>0||jumpCount||jump>.001||seat||isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return false;
+  if(benchSupport||groundDash||axelLanding||groundDashCooldown>0||jumpCount||jump>.001||seat||isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return false;
   const style=GROUND_DASH_MOTIONS[Math.floor(Math.random()*GROUND_DASH_MOTIONS.length)];
   const {u,v}=readMoveInput();heading=dashInputHeading(heading,u,v);
   groundDash={age:0,heading,style,support:nextGroundDashSupport,prep:null,lastSpeed:resumeGroundDashSpeed??RUN_SPEED,releaseAge:null,releaseSpeed:0};
@@ -1488,7 +1533,9 @@ const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCA
 function advanceAir(dt){
   if(groundDash?.prep){const p=groundDash.prep;p.age+=dt;if(p.age>=p.turn+p.hold+p.forward)launchAxel(groundDash);return;}
   if(jumpCount===0)return;
-  jump+=vy*dt-.5*GRAVITY*dt*dt;vy-=GRAVITY*dt;
+  const previousFoot=player.position.y+jump;
+ jump+=vy*dt-.5*GRAVITY*dt*dt;vy-=GRAVITY*dt;
+ if(tryBenchLanding(previousFoot))return;
   if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<-.001)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed};axel=null;windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
   if(jump<=0&&(vy<=0||(terrainMesh&&jump<-.001))&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
 }
@@ -1793,7 +1840,7 @@ if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);spee
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else if(axel){heading=axel.heading;}else if(axelLanding){heading=axelLanding.heading;}else if(groundDash){heading=groundDash.heading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
 if(groundDash&&!groundDash.prep){const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);advanceGroundDashContact(groundDash,dt,projected,speed,groundDashHeld());}
- if(terrainMesh){const nextGround=groundHeightAt(player.position.x,player.position.z);if(jumpCount>0)jump=terrainAirOffset(jump,player.position.y,nextGround);player.position.y=nextGround;}
+ updateBenchGround();
  advanceAir(dt);resolveVaultLanding();if(fieldCoins&&!seat&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed')fieldCoins.touch({x:frameStartX,y:frameStartJump,z:frameStartZ},{x:player.position.x,y:jump,z:player.position.z});if(!seat&&!isCasting()&&(dashing||groundDash&&!groundDash.prep||axel))windFX?.trail(dt,player.position,jump,player.position.x-frameStartX,player.position.z-frameStartZ,!!(dashing||axel));else windFX?.idle();const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash,axel,landing:axelLanding,air:jumpCount>0,airDash:dashing});if(!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingArcade?'게임기로 달려가는 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}

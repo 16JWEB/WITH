@@ -165,6 +165,15 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const side=l.side,[spread,shoulder,elbow,wrist]=p.arms[i],[hip,knee,ankle]=p.legs[i];
   // Yaw is applied before swing so it rotates the reach direction, not just the bone's long axis.
   aim(l.arm.bones[0],angle(shoulder,-125,100),side*angle(spread,-35,175),angle(p.armYaw?.[i],-100,100),angle(p.upperArmTwist?.[i],-80,80),w,'ZXY');
+  // FIRESTARTER raised-paw clearance: preserve short bones and the embedded shoulder seam.
+  const reach=advancedContact?w*smooth((spread-80)/60)*(1-smooth((p.floor||0)/.12)):0;
+  if(reach&&bodyClearance){
+   const g=l.arm.group;const x=g.position.x,y=g.position.y,z=g.position.z;
+   for(const gain of [1,.75,.5,.25,0]){
+    g.position.set(x+side*.20*reach*gain,y+.19*reach*gain,z+.12*reach*gain);
+    if(bodyClearance(g.position.x,g.position.y,g.position.z,0)>=.015||gain===0)break;
+   }
+  }
   // Elbow/knee flex only; forearm roll is a separate axial channel, not sideways elbow bending.
   joint(l.arm.bones[1],-angle(elbow,0,145),angle(p.forearmTwist?.[i],-85,85),0,w,'XYZ');
   joint(l.arm.bones[2],angle(wrist,-85,85),angle(p.wristTwist?.[i],-35,35),angle(p.wristSide?.[i],-40,40),w,'XYZ');

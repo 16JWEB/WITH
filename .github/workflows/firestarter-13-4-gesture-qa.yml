@@ -1,0 +1,44 @@
+name: FIRESTARTER 13-4 gesture and costume regression
+on:
+  push:
+    branches: ['admin/firestarter-13-4-gesture-review']
+permissions:
+  contents: read
+jobs:
+  rig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-firestarter-actual-rig.mjs
+      - run: |
+          for t in garment-floor garment-cache stationary-cache costumes landing playback; do
+            node --experimental-default-type=module tools/test-firestarter-$t.mjs || exit 1
+          done
+  pose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop-basic, mobile-basic, desktop-elsa, mobile-mojiri, mobile-pikachu]
+    env:
+      QA_PROFILE: ${{ matrix.profile }}
+      QA_FIXED_POSE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: node tools/test-firestarter-world-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firestarter-13-4-${{ matrix.profile }}
+          path: qa-output/
+          if-no-files-found: warn

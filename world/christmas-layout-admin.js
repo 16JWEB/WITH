@@ -827,7 +827,7 @@ export function buildExpansion(T,winter){
   return {root,obstacles,tower,update(t,night){aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
-export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:77,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:11});
+export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
 export function towerRideHeight(progress,descending=false){
  const p=Math.max(0,Math.min(1,progress)),ease=p*p*(3-2*p);return TOWER_SPEC.height*(descending?1-ease:ease);
 }
@@ -860,15 +860,15 @@ export function buildCrystalTower(T){
   const bar=block(Math.cos(a)*r,H-.035,Math.sin(a)*r,len,.07,.055,gold);bar.rotation.y=-a;
  }
  ring(7.2,.045,H-.025,gold);
- ring(11.95,.28,H-.15,metal);ring(11.8,.09,H+.08,glow);ring(11.8,.10,H+1.35,gold);ring(2.55,.08,H+.04,gold);
+ ring(11.95,.28,H-.15,metal);ring(11.8,.09,H+.08,glow);ring(2.55,.08,H+.04,gold);
  for(let i=0;i<24;i++){
   const a=i*Math.PI*2/24,b=(i+.5)*Math.PI*2/24;
-  block(Math.cos(a)*11.8,H+.70,Math.sin(a)*11.8,.11,1.4,.11,metal);
-  const panel=block(Math.cos(b)*11.78,H+.68,Math.sin(b)*11.78,3.04,1.20,.055,glass);panel.rotation.y=Math.PI/2-b;
+  block(Math.cos(a)*11.8,H+.55,Math.sin(a)*11.8,.085,1.1,.085,metal);
+  const panel=block(Math.cos(b)*11.78,H+.525,Math.sin(b)*11.78,3.04,.95,.055,glass);panel.rotation.y=Math.PI/2-b;
  }
  for(let i=0;i<4;i++){
   const a=(i+.5)*Math.PI/2;
-  mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,H+1.55,Math.sin(a)*11.4);
+  mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,H+1.15,Math.sin(a)*11.4);
  }
  // The cabin floor fills the central deck opening when the lift reaches the top.
  const cab=new T.Group();cab.name='Crystal lift cabin';root.add(cab);

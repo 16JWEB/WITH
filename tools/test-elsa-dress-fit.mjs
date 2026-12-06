@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {elsaYokePoint,elsaSkirtPoint,elsaDressFabricPixels} from '../world/elsa-costume-admin.js';
+import {elsaYokePoint,elsaSkirtPoint,elsaDressFabricPixels,elsaCorsetPoint} from '../world/elsa-costume-admin.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 function verify(check){
  const profile=[[.0,0,0],[.105,0,0],[.15,.30,.275],[.22,.485,.445],[.32,.595,.55],[.45,.665,.61],[.53,.68,.624],[.58,.671,.622],[.64,.642,.608],[.69,.632,.603],[.73,.65,.616],[.78,.718,.654],[.83,.803,.716],[.88,.866,.756],[.93,.914,.783]];
@@ -26,3 +26,19 @@ function verifyPalette(check){
  }return result;
 }
 console.log(verifyPalette(assert.ok));
+
+function verifyStraightDress(check){
+ const profile=[[.0,0,0],[.105,0,0],[.15,.30,.275],[.22,.485,.445],[.32,.595,.55],[.45,.665,.61],[.53,.68,.624],[.58,.671,.622],[.64,.642,.608],[.69,.632,.603],[.73,.65,.616],[.78,.718,.654],[.83,.803,.716],[.88,.866,.756],[.93,.914,.783]];
+ const sample=(y,a)=>{let k=1;while(k<profile.length-1&&y>profile[k][0])k++;const l=profile[k-1],h=profile[k],t=clamp((y-l[0])/(h[0]-l[0]),0,1);return [lerp(l[1],h[1],t)*Math.sin(a),y,lerp(l[2],h[2],t)*Math.cos(a)];};
+ let maxSeam=0,minHem=Infinity,maxYoke=0,minYokeClearance=Infinity;
+ for(let j=0;j<=128;j++){
+  const u=j/128,p=elsaCorsetPoint(sample,u,1),q=elsaYokePoint(sample,u,1);
+  check(Math.abs(p[1]-.715)<1e-10,'straight neckline');check(q[1]<=.7340001,'lower shoulder');
+  if(Math.cos(u*TAU)>.5){minYokeClearance=Math.min(minYokeClearance,p[1]-q[1]);check(q[1]<p[1],'front underlayer hidden');}maxYoke=Math.max(maxYoke,q[1]);
+  for(let i=0;i<=64;i++){const v=i/64,inner=elsaSkirtPoint(sample,u,v,false),outer=elsaSkirtPoint(sample,u,v,true);check(inner.every(Number.isFinite)&&outer.every(Number.isFinite),'finite geometry');minHem=Math.min(minHem,inner[1]);}
+ }
+ for(let i=0;i<=128;i++){const v=i/128,a=elsaSkirtPoint(sample,0,v,false),b=elsaSkirtPoint(sample,1,v,false);maxSeam=Math.max(maxSeam,Math.hypot(...a.map((x,k)=>x-b[k])));}
+ check(maxSeam<1e-10,'closed underskirt seam');check(minHem>.011,'hem above ground');
+ return {maxSeam,minHem,maxYoke,minYokeClearance,neckline:.715};
+}
+console.log(verifyStraightDress(assert.ok));

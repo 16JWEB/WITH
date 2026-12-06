@@ -403,17 +403,12 @@ export function stepElsaHairMotion(root,dt,speed,yaw,vy,dash,air,landing,calm,ar
  const limit=elsaBraidArmLimit(s.samples,weights,arms);s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3);
  for(const m of s.meshes)for(let i=0;i<3;i++)m.morphTargetInfluences[i]=weights[i]*s.limit;
 }
-function elsaCorsetPoint(sample,u,v,extra=0){
- const a=u*TAU,angle=Math.atan2(Math.sin(a),Math.cos(a)),abs=Math.abs(angle),front=Math.max(0,Math.cos(a));
- // The two rounded cup peaks blend into a dipped central sweetheart neckline.
- const cup=Math.exp(-(((abs-.40)/.32)**2)),dip=Math.exp(-((angle/.18)**2));
- const top=.718+.112*cup*front+.043*front-.028*dip;
- const bottom=.417-.041*Math.exp(-((angle/.36)**2));
- const y=lerp(bottom,top,v);
- // Fitted waist and broad soft shaping, not a cylindrical ring.
- const panel=.010*Math.cos(a*6)*Math.sin(Math.PI*v)**2;
- const fullness=.041+.005*(1-v)+.015*Math.sin(Math.PI*v)+.017*front*cup*Math.sin(Math.PI*v*.80)+panel*.5+extra;
- const p=sample(y,a);
+export function elsaCorsetPoint(sample,u,v,extra=0){
+ const a=u*TAU,angle=Math.atan2(Math.sin(a),Math.cos(a));
+ // A single horizontal neckline, fitted over the original rounded torso.
+ const top=.715,bottom=.417-.041*Math.exp(-((angle/.36)**2));
+ const y=lerp(bottom,top,v),p=sample(y,a);
+ const fullness=.039+.007*(1-v)+.008*Math.sin(Math.PI*v)+extra;
  return [p[0]+fullness*Math.sin(a),y,p[2]+fullness*Math.cos(a)];
 }
 function elsaCorsetGeometry(T,rows,cols,point){
@@ -509,15 +504,17 @@ function elsaDressJewel(T,sample){
  p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 export function elsaYokePoint(sample,u,v){
- const a=u*TAU,f=Math.max(0,Math.cos(a)),angle=Math.atan2(Math.sin(a),Math.cos(a));
- // Pale illusion neckline bridges the sweetheart corset and the articulated sleeves.
- const top=.855-.054*f+.027*Math.abs(Math.sin(a));
- const y=lerp(.665,top,v),p=sample(y,a);
- const off=.023+.005*Math.sin(Math.PI*v)+.004*Math.abs(Math.sin(a));
+ const a=u*TAU,side=Math.abs(Math.sin(a));
+ // Conceal the front underlayer under the straight bodice; only the side shoulder rises slightly.
+ const top=.690+.044*side**8;
+ const y=lerp(.650,top,v),p=sample(y,a);
+ const off=.023+.004*Math.sin(Math.PI*v);
  return [p[0]+off*Math.sin(a),y,p[2]+off*Math.cos(a)];
 }
 export function elsaSkirtPoint(sample,u,v,outer=false,legacy=false){
- const s=v*v*(3-2*v),open=lerp(outer?.014:.006,legacy?(outer?.57:.31):(outer?.235:.095),s);
+ const s=v*v*(3-2*v);
+ // Closed opaque underskirt. Only the decorative outer fabric has a front opening.
+ const open=legacy?lerp(outer?.014:.006,outer?.57:.31,s):outer?lerp(.014,.235,s):0;
  const a=lerp(open,TAU-open,u),front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a));
  const waist=.417-.041*Math.exp(-((Math.atan2(Math.sin(a),Math.cos(a))/.36)**2))+(outer?.042:.065);
  const hem=legacy?((outer?.066:.034)+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25)):((outer?.037:.020)+.009*front+.005*Math.cos(5*a+.3)+.003*Math.cos(9*a-.25));
@@ -702,12 +699,12 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
   const top=mat(0xffffff,{map:corsetMap,roughness:.72,metalness:0});
   const skirt=mat(0xffffff,{map:skirtMap,roughness:.72,metalness:0});
   const yoke=add(T,root,elsaCorsetGeometry(T,compact?10:16,cols,(u,v)=>elsaYokePoint(sample,u,v)),mat(0xb8e5fa,{roughness:.82,metalness:0}));yoke.name='Elsa dress · pale blue shoulder and illusion neckline';
-  const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
-  const lining=mat(0xf2f8fc,{map:skirtMap,roughness:.76,metalness:0});
-  const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · long inner skirt with open front';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;
+  const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · straight fitted neckline';
+  const lining=mat(0xffffff,{map:skirtMap,roughness:.72,metalness:0});
+  const inner=add(T,root,elsaClothGeometry(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner'),'skirt'),lining);inner.name='Elsa dress · closed opaque underskirt';inner.userData.elsaClothMotion=true;inner.userData.elsaClothCols=cols;
   const outer=add(T,root,elsaClothGeometry(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt'),'skirt'),skirt);outer.name='Elsa dress · layered flowing outer skirt';outer.userData.elsaClothMotion=true;outer.userData.elsaClothCols=cols;
-  const edge=mat(0x9dcfe9,{roughness:.72,metalness:0});
-  const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>{const p=elsaCorsetPoint(sample,u,1,.008+.006*Math.sin(Math.PI*v));p[1]+=-.020+v*.026;return p;}),edge);neckline.name='Elsa dress · curved ice neckline';
+  const edge=mat(0xb5d9ec,{roughness:.76,metalness:0});
+  const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>elsaCorsetPoint(sample,u,.963+.037*v,.004)),edge);neckline.name='Elsa dress · narrow flat neckline trim';
   // Keep the satin smooth: no raised sequins or central jewel on the dress.
   elsaAddSleeves(T,root,model);
  }else if(id==='elsa-cape'){

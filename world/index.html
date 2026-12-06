@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.24':'1.66';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.25':'1.66';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -319,20 +319,20 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=30':'./christmas-layout-release.js?v=1');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=31':'./christmas-layout-release.js?v=1');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
 const map=adminWorld?(await import('./meadow-layout-admin.js?v=18')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=3')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=30':'./christmas-layout-release.js?v=1');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=31':'./christmas-layout-release.js?v=1');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
 const gameHouseModule=winter?await import(adminWorld?'./game-house-admin.js?v=7':'./game-house-release.js?v=1'):null;
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=30':'./christmas-layout-release.js?v=1');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=31':'./christmas-layout-release.js?v=1');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
@@ -757,7 +757,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 }
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 const {createDashTrail}=await import('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=30':'./christmas-layout-release.js?v=1')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=31':'./christmas-layout-release.js?v=1')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -970,7 +970,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.24':'1.66');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.25':'1.66');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1025,7 +1025,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.24':'1.66');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.25':'1.66');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1855,7 +1855,8 @@ function followCamera(dt,instant=false){
 
 
  // Separate elevated mode avoids applying ground routing, jump, dash and field rewards above ground.
- let towerButton=null,towerWalkSpeed=0,towerFog=null;
+ let towerButton=null,towerWalkSpeed=0,towerFog=null,towerArrivalAge=99;
+ if(adminWorld&&tower?.rideAudio){document.addEventListener('visibilitychange',()=>{if(document.hidden)tower.rideAudio.pause();});window.addEventListener('pagehide',e=>{if(e.persisted)tower.rideAudio.pause();else tower.rideAudio.dispose();});}
  const towerSoleSample=new T.Vector3();
  if(tower){
   towerButton=document.createElement('button');towerButton.type='button';towerButton.hidden=true;
@@ -1891,6 +1892,7 @@ function followCamera(dt,instant=false){
   towerMode=down?'descending':'ascending';towerAge=0;const s=tower.spec;
   player.position.set(s.x,down?s.height:0,s.z);heading=0;player.rotation.y=heading;poseCharacter(0,0);syncTowerFeet();
   tower.setCab(player.position.y,1);yaw=Math.PI;pitch=.24;
+  if(adminWorld&&tower.rideFrame){tower.setRideFrame(tower.rideFrame(0,down));void tower.rideAudio.begin(!!parkAudio?.enabled);towerArrivalAge=99;}
   if(scene.fog){scene.fog.near=215;scene.fog.far=335;}
  }
  function updateTowerRide(dt){
@@ -1900,16 +1902,20 @@ function followCamera(dt,instant=false){
    if(n>.001){const d=screenMove(u/n,v/n,viewYaw),p=tower.constrain(player.position.x+d.x*RUN_SPEED*dt,player.position.z+d.z*RUN_SPEED*dt);
     towerWalkSpeed=Math.hypot(p.x-player.position.x,p.z-player.position.z)/Math.max(dt,.001);player.position.set(p.x,s.height,p.z);const aim=Math.atan2(d.x,d.z);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));player.rotation.y=heading;
    }
-   status.textContent='오로라 전망대 · '+s.height+'m';poseCharacter(dt,towerWalkSpeed);syncTowerFeet();return;
+   towerArrivalAge+=dt;status.textContent=adminWorld&&towerArrivalAge<3.5?'오로라 전망대 도착 · 50m · 하늘을 감상해 보세요':'오로라 전망대 · '+s.height+'m';poseCharacter(dt,towerWalkSpeed);syncTowerFeet();return;
   }
   const down=towerMode==='descending';towerAge+=dt;
-  const travel=Math.max(0,Math.min(1,(towerAge-.65)/s.rideSeconds)),height=tower.rideHeight(travel,down);
-  const open=towerAge<.65?1-towerAge/.65:travel>=1?Math.min(1,(towerAge-.65-s.rideSeconds)/.65):0;
-  tower.setCab(height,open);player.position.set(s.x,height,s.z);
-  status.textContent=(down?'하강 중 · ':'상승 중 · ')+Math.round(height)+'m';poseCharacter(dt,0);syncTowerFeet();
-  if(towerAge>=s.rideSeconds+1.3){
+  const travel=Math.max(0,Math.min(1,(towerAge-.65)/s.rideSeconds));
+  const frame=adminWorld&&tower.rideFrame?tower.rideFrame(towerAge,down):null;
+  const height=frame?frame.height:tower.rideHeight(travel,down);
+  const open=frame?frame.open:towerAge<.65?1-towerAge/.65:travel>=1?Math.min(1,(towerAge-.65-s.rideSeconds)/.65):0;
+  if(frame){tower.setRideFrame(frame);tower.rideAudio.update(frame,!!parkAudio?.enabled&&!document.hidden&&worldAccess());}else tower.setCab(height,open);
+  player.position.set(s.x,height,s.z);
+  const label=frame?.phase==='closing'?'자동문 닫히는 중':frame?.phase==='opening'?'도착 · 자동문 열리는 중':(down?'하강 중':'상승 중');
+  status.textContent=label+' · '+Math.round(height)+'m';poseCharacter(dt,0);syncTowerFeet();
+  if(frame?frame.done:towerAge>=s.rideSeconds+1.3){
    clear();towerMode=down?'ground':'top';player.position.set(s.x,down?0:s.height,down?s.entryZ:s.z+3.8);
-   tower.setCab(down?0:s.height,1);poseCharacter(0,0);if(down)articulatedRig.sync();else syncTowerFeet();if(down&&towerFog&&scene.fog){scene.fog.near=towerFog.near;scene.fog.far=towerFog.far;}if(down){towerFog=null;saveCheckpoint();}
+   tower.setCab(down?0:s.height,1);if(frame&&!down){tower.celebrateArrival();towerArrivalAge=0;}poseCharacter(0,0);if(down)articulatedRig.sync();else syncTowerFeet();if(down&&towerFog&&scene.fog){scene.fog.near=towerFog.near;scene.fog.far=towerFog.far;}if(down){towerFog=null;saveCheckpoint();}
   }
  }
 
@@ -1922,7 +1928,7 @@ function followCamera(dt,instant=false){
  // Winter Land rides: active only in the administrator's outdoor winter map.
  let parkRideButton=null,parkViewButton=null;
  if(parkAudio){
-  const sound=document.createElement('button');sound.type='button';sound.textContent='♪ 소리 OFF';sound.setAttribute('aria-pressed','false');sound.title='겨울 놀이공원 오르골 및 종소리';sound.style.cssText='min-height:38px;padding:6px 8px;font-size:12px;white-space:nowrap';
+  const sound=document.createElement('button');sound.type='button';sound.textContent='♪ 소리 OFF';sound.setAttribute('aria-pressed','false');sound.title=adminWorld?'겨울 놀이공원 및 오로라 전망대 효과음':'겨울 놀이공원 오르골 및 종소리';sound.style.cssText='min-height:38px;padding:6px 8px;font-size:12px;white-space:nowrap';
   document.getElementById('worldMenuButtons').append(sound);
   sound.addEventListener('click',async()=>{if(!worldAccess())return;sound.disabled=true;const on=await parkAudio.setEnabled(!parkAudio.enabled);sound.disabled=false;sound.textContent=on?'♪ 소리 ON':'♪ 소리 OFF';sound.setAttribute('aria-pressed',String(on));if(document.hidden)parkAudio.pause();canvas.focus({preventScroll:true});});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)parkAudio.pause();else if(worldAccess())void parkAudio.resume();});window.addEventListener('pagehide',e=>{if(e.persisted)parkAudio.pause();else parkAudio.dispose();});window.addEventListener('pageshow',e=>{if(e.persisted&&worldAccess())void parkAudio.resume();});

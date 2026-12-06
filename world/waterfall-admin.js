@@ -62,19 +62,19 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
  const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d'),gradient=ctx.createRadialGradient(32,32,1,32,32,32);
  gradient.addColorStop(0,'rgba(255,255,255,.60)');gradient.addColorStop(.45,'rgba(255,255,255,.25)');gradient.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const mistPos=new Float32Array(mistN*3),mg=new T.BufferGeometry();mg.setAttribute('position',new T.BufferAttribute(mistPos,3));
- const mist=new T.Points(mg,new T.PointsMaterial({color:0xf1fbff,map:tex,size:compact?2.9:3.7,transparent:true,opacity:.48,depthWrite:false,sizeAttenuation:true}));mist.name='Soft rising waterfall mist';mist.frustumCulled=false;root.add(mist);
+ const mist=new T.Points(mg,new T.PointsMaterial({color:0xf1fbff,map:tex,size:compact?2.9:3.7,transparent:true,opacity:.48,depthWrite:false,sizeAttenuation:true}));mist.name='Soft rising waterfall mist';mist.frustumCulled=false;mist.renderOrder=3;root.add(mist);
  const foamSeeds=Array.from({length:foamN},()=>({phase:rand(),z:(rand()-.5)*12.2,x:rand()*4.8,s:.16+rand()*.31}));
  const spraySeeds=Array.from({length:sprayN},()=>({phase:rand(),z:(rand()-.5)*12.8,vx:1.0+rand()*3.1,vy:2.4+rand()*4.1,vz:(rand()-.5)*2.8,s:.025+rand()*.065,life:.65+rand()*.6}));
  const mistSeeds=Array.from({length:mistN},()=>({phase:rand(),x:rand()*4,z:(rand()-.5)*13,s:rand()}));
  // Three expanding elongated wavefronts within the verified water boundary.
  const rings=[],ringGeo=new T.RingGeometry(.93,1,compact?48:80);
- for(let i=0;i<3;i++){const m=new T.MeshBasicMaterial({color:0xc1eef3,transparent:true,opacity:.30,depthWrite:false,side:T.DoubleSide});const o=new T.Mesh(ringGeo,m);o.rotation.x=-Math.PI/2;o.position.set(impact.x+2.8,.083+i*.004,impact.z);root.add(o);rings.push(o);}
+ for(let i=0;i<3;i++){const m=new T.MeshBasicMaterial({color:0xc1eef3,transparent:true,opacity:.30,depthWrite:false,side:T.DoubleSide});const o=new T.Mesh(ringGeo,m);o.rotation.x=-Math.PI/2;o.position.set(impact.x+2.8,.083+i*.004,impact.z);o.renderOrder=2;root.add(o);rings.push(o);}
  // Small rainbow ribbon on the lake side of the mist, with angle-dependent visibility.
  const rv=[],rc=[],ri=[],rainColors=[0xf7a3a6,0xffc28a,0xffe49a,0xbde5ad,0xa7d9f5,0xc9b6e9].map(v=>new T.Color(v));
  for(let i=0;i<=48;i++){const a=Math.PI*i/48;for(let j=0;j<rainColors.length;j++){const r=4.5+j*.16;rv.push(impact.x+3.0, .2+Math.sin(a)*r,impact.z+Math.cos(a)*r);const co=rainColors[j];rc.push(co.r,co.g,co.b);}}
  for(let i=0;i<48;i++)for(let j=0;j<rainColors.length-1;j++){const a=i*rainColors.length+j,b=a+rainColors.length;ri.push(a,b,a+1,b,b+1,a+1);}
  const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(rv,3));rg.setAttribute('color',new T.Float32BufferAttribute(rc,3));rg.setIndex(ri);
- const rainbow=new T.Mesh(rg,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.18,depthWrite:false}));rainbow.name='Subtle mist rainbow';root.add(rainbow);
+ const rainbow=new T.Mesh(rg,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.18,depthWrite:false}));rainbow.name='Subtle mist rainbow';rainbow.renderOrder=4;root.add(rainbow);
  let last=-Infinity;function put(m,i,x,y,z,sx,sy,sz){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);}
  function update(camera,t){
   const dx=camera.position.x-impact.x,dz=camera.position.z-impact.z,d=Math.hypot(dx,dz);root.visible=d<(compact?155:215);if(!root.visible)return;

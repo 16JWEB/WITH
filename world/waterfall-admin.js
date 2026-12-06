@@ -9,7 +9,7 @@ export function waterfallProfile(L,u,v){
  let r=.69;for(let i=1;i<levels.length;i++)if(y<=levels[i][0]){const a=levels[i-1],b=levels[i],t=Math.max(0,(y-a[0])/(b[0]-a[0]));r=a[1]+(b[1]-a[1])*t;break;}
  const surface=c.x+c.rx*Math.sqrt(Math.max(0,(r*1.075)**2-((z-c.z)/c.rz)**2));
  const crestX=c.x+c.rx*Math.sqrt(Math.max(0,(.69*1.075)**2-((z-c.z)/c.rz)**2))+.22;
- const x=v<=crest?c.x+2.0+(crestX-c.x-2.0)*(v/crest):Math.max(crestX,surface+.34)+.68*q*q+.13*Math.sin(u*35)*Math.sin(Math.PI*q);
+ const x=v<=crest?c.x+2.0+(crestX-c.x-2.0)*(v/crest):Math.max(crestX,surface+.34) +2.15*q*q+.13*Math.sin(u*35)*Math.sin(Math.PI*q);
  return {x,y,z,thickness:.13+.22*q+.11*(1-edge),fallTime:Math.sqrt(2*(c.lipY-.10)/9.81)};
 }
 export function waterfallImpact(L){return {x:waterfallProfile(L,.5,1).x+.6,z:L.cliff.z,y:.075};}
@@ -45,7 +45,7 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
    positions.push(p.x+(side===0?1:-1)*p.thickness*.5+.09*bend*Math.sin(v*22+u*18),p.y+(side===0?.028:-.028),p.z);uv.push(u,v);
   }
   for(let side=0;side<2;side++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-   const a=side*count+j*(nx+1)+i,b=a+1,d=a+nx+1,e=d+1;if(side===0)idx.push(a,d,b,b,d,e);else idx.push(a,b,d,b,e,d);
+   const a=side*count+j*(nx+1)+i,b=a+1,d=a+nx+1,e=d+1;if(side===0)idx.push(a,b,d,b,e,d);else idx.push(a,d,b,b,d,e);
   }
   for(let j=0;j<ny;j++)for(const i of [0,nx]){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+count,b,b+count,a+count);}
   for(const j of [0,ny])for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1;idx.push(a,b,a+count,b,b+count,a+count);}
@@ -66,7 +66,7 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
  const foamSeeds=Array.from({length:foamN},()=>({phase:rand(),z:(rand()-.5)*12.2,x:rand()*4.8,s:.16+rand()*.31}));
  const spraySeeds=Array.from({length:sprayN},()=>({phase:rand(),z:(rand()-.5)*12.8,vx:1.0+rand()*3.1,vy:2.4+rand()*4.1,vz:(rand()-.5)*2.8,s:.025+rand()*.065,life:.65+rand()*.6}));
  const mistSeeds=Array.from({length:mistN},()=>({phase:rand(),x:rand()*4,z:(rand()-.5)*13,s:rand()}));
- // Three expanding elongated wavefronts, clipped at the water boundary.
+ // Three expanding elongated wavefronts within the verified water boundary.
  const rings=[],ringGeo=new T.RingGeometry(.93,1,compact?48:80);
  for(let i=0;i<3;i++){const m=new T.MeshBasicMaterial({color:0xc1eef3,transparent:true,opacity:.30,depthWrite:false,side:T.DoubleSide});const o=new T.Mesh(ringGeo,m);o.rotation.x=-Math.PI/2;o.position.set(impact.x+2.8,.083+i*.004,impact.z);root.add(o);rings.push(o);}
  // Small rainbow ribbon on the lake side of the mist, with angle-dependent visibility.

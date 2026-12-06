@@ -968,11 +968,13 @@ export function buildWinterLandPreview(T){
  floor(wg,33,12,stone);
  const wheelCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
  const wheel=buildGoldenFerrisWheel(T,wg,w,{compact:wheelCompact});
+ const wheelObstacleStart=obstacles.length;
  for(let z=-12.5;z<=12.5;z+=2.5)solid(w.x,w.z+z,2.75,4);
  for(const x of [-2.5,2.5])for(const z of [-8.3,8.3])solid(w.x+x,w.z+z,.85,w.hub);
+ for(let i=wheelObstacleStart;i<obstacles.length;i++)obstacles[i].parkRideId='wheel';
  const ca=WINTER_LAND.carousel,cg=group(ca.x,ca.z,'Winter carousel');
  const carousel=buildGoldenCarousel(T,cg,ca,{compact:wheelCompact});
- solid(ca.x,ca.z,6.45,6.8);
+ solid(ca.x,ca.z,6.45,6.8);obstacles[obstacles.length-1].parkRideId='carousel';
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();

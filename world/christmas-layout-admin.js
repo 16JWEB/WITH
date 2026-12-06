@@ -814,7 +814,7 @@ export function buildExpansion(T,winter){
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day'){park.update(t,night,pos);tower.updateLighting(t,phase);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day'){park.update(t,night,pos);tower.updateLighting(t,'night');aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
@@ -828,14 +828,59 @@ export function constrainTowerWalk(x,z){
 }
 // Stage 4 lighting targets in linear intensity; dusk stays warm and night stays restrained.
 export function towerLightingTarget(time){
- return ({morning:.46,day:.34,sunset:.70,night:.94})[time]??.34;
+ return .94; // Christmas map is night-only; no time-of-day control.
 }
 export function towerLightPulse(height,open,lastHeight,maxHeight=50){
  const y=Math.max(0,Math.min(maxHeight,Number.isFinite(height)?height:0)),d=Number.isFinite(lastHeight)?y-lastHeight:0;
  return {height:y,direction:Math.abs(d)>.00001?Math.sign(d):0,active:Math.abs(d)>.00001&&open<.01};
 }
+// Stage 5: night-only tower ride timeline, independent of the released world.
+export function towerRideFrame(age,down=false,spec=TOWER_SPEC){
+ const close=.65,travel=spec.rideSeconds,open=.65,t=Math.max(0,Number.isFinite(age)?age:0);
+ const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x);
+ const p=clamp((t-close)/travel),q=clamp((t-close-travel)/open);
+ const phase=t<close?'closing':t<close+travel?'moving':t<close+travel+open?'opening':'arrived';
+ return {height:spec.height*(down?1-ease(p):ease(p)),open:t<close?1-ease(clamp(t/close)):ease(q),phase,direction:down?-1:1,speed:spec.height*6*p*(1-p)/travel,done:phase==='arrived'};
+}
+// Local, opt-in procedural effects. No external downloads, looping audio files,
+// or sound outside the active lift. A single context is created on a gesture.
+export function createTowerRideAudio(){
+ let ctx=null,bus=null,motor=null,motorGain=null,phase='',generation=0,ready=false;
+ function silence(){if(motor){try{motor.stop();}catch{}try{motor.disconnect();motorGain.disconnect();}catch{}motor=null;motorGain=null;}}
+ function pause(){generation++;ready=false;phase='';silence();if(ctx&&bus){try{bus.gain.cancelScheduledValues(ctx.currentTime);bus.gain.setValueAtTime(0,ctx.currentTime);}catch{}}}
+ async function begin(enabled){
+  pause();if(!enabled)return false;
+  const token=generation;
+  try{
+   if(!ctx){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return false;ctx=new A();bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);}
+   await ctx.resume();if(token!==generation||ctx.state!=='running')return false;
+   bus.gain.setValueAtTime(.30,ctx.currentTime);ready=true;return true;
+  }catch{return false;}
+ }
+ function tone(hz,delay,length,volume=.09,type='sine'){
+  if(!ready||!ctx||ctx.state!=='running')return;
+  const start=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz;
+  g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(volume,start+.035);g.gain.exponentialRampToValueAtTime(.0001,start+length);
+  o.connect(g);g.connect(bus);o.onended=()=>{o.disconnect();g.disconnect();};o.start(start);o.stop(start+length+.02);
+ }
+ function update(frame,enabled){
+  if(!enabled){if(ready)pause();return;}if(!ready||!ctx||ctx.state!=='running')return;
+  if(phase!==frame.phase){
+   phase=frame.phase;
+   if(phase==='closing'){tone(440,0,.16,.065);tone(660,.12,.23,.07);}
+   if(phase==='moving'){
+    silence();tone(frame.direction>0?523.25:392,0,.28,.065);
+    motor=ctx.createOscillator();motor.type='sine';motor.frequency.value=48;motorGain=ctx.createGain();motorGain.gain.value=.0001;motor.connect(motorGain);motorGain.connect(bus);motor.start();
+   }
+   if(phase==='opening'||phase==='arrived'){silence();if(phase==='opening'){tone(659.25,0,.52,.12);tone(880,.16,.55,.10);}}
+  }
+  if(motor&&frame.phase==='moving'){const speed=Math.max(0,Math.min(1,frame.speed/9));motor.frequency.setTargetAtTime(45+speed*22,ctx.currentTime,.12);motorGain.gain.setTargetAtTime(.004+speed*.045,ctx.currentTime,.12);}
+ }
+ function dispose(){pause();if(ctx){try{void ctx.close().catch(()=>{});}catch{}ctx=null;bus=null;}}
+ return {begin,update,pause,dispose};
+}
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 4';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 5';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -852,7 +897,7 @@ export function buildCrystalTower(T){
  const warm=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),cool=new T.MeshBasicMaterial({color:0xd0f1ff,toneMapped:false});
  // Reuse the four original instanced vertical strips. The glow travels along
  // their true height in the shader; no moving mesh, per-frame texture or light.
- const lineUniforms={brightness:{value:.34},liftHeight:{value:0},liftDirection:{value:1},liftActive:{value:0},shaftHeight:{value:H},warmColor:{value:new T.Color(0xffd397)}};
+ const lineUniforms={brightness:{value:.94},liftHeight:{value:0},liftDirection:{value:1},liftActive:{value:0},shaftHeight:{value:H},warmColor:{value:new T.Color(0xffd397)}};
  const shaftLine=new T.ShaderMaterial({uniforms:lineUniforms,toneMapped:false,
   vertexShader:`
    varying float vHeight;
@@ -869,8 +914,9 @@ export function buildCrystalTower(T){
    uniform vec3 warmColor;varying float vHeight;
    void main(){
     float d=vHeight-liftHeight;
-    float core=exp(-pow(d/1.45,2.0));
-    float trail=exp(-pow((d+liftDirection*2.0)/2.25,2.0));
+    float q=d/1.45,tr=(d+liftDirection*2.0)/2.25;
+    float core=exp(-q*q);
+    float trail=exp(-tr*tr);
     float endFade=smoothstep(0.0,0.8,vHeight)*smoothstep(0.0,0.8,shaftHeight-vHeight);
     float intensity=clamp(brightness*(.79+.11*endFade)+liftActive*(.36*core+.17*trail),0.0,1.0);
     gl_FragColor=vec4(warmColor*intensity,1.0);
@@ -1073,12 +1119,12 @@ export function buildCrystalTower(T){
  const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.minFilter=T.LinearFilter;screenTex.magFilter=T.LinearFilter;screenTex.generateMipmaps=false;
  const screenMat=new T.MeshBasicMaterial({map:screenTex,toneMapped:false});
  for(const side of [-1,1]){const screen=cabinMesh('Live elevation display',new T.PlaneGeometry(1.10,.40),screenMat,0,3.01,-2.32+side*.076);screen.rotation.y=side<0?Math.PI:0;}
- let lastHeight=-1;
+ let lastHeight=-1,lastDisplayMode='',displayMode='READY';
  function updateHeight(height){
-  const metres=Math.round(height);if(metres===lastHeight)return;lastHeight=metres;
+  const metres=Math.round(height);if(metres===lastHeight&&displayMode===lastDisplayMode)return;lastHeight=metres;lastDisplayMode=displayMode;
   if(!ctx)return;
   ctx.fillStyle='#14283d';ctx.fillRect(0,0,256,128);ctx.strokeStyle='#d8bc83';ctx.lineWidth=3;ctx.strokeRect(3,3,250,122);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#b9dbe8';ctx.font='bold 18px sans-serif';ctx.fillText('AURORA  ·  HEIGHT',128,22);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#b9dbe8';ctx.font='bold 18px sans-serif';ctx.fillText('AURORA  ·  '+displayMode,128,22);
   ctx.fillStyle='#fff0cc';ctx.font='bold 54px sans-serif';ctx.fillText(String(metres).padStart(2,'0')+' m',128,72);
   ctx.fillStyle='#385166';ctx.fillRect(23,108,210,5);ctx.fillStyle='#e8c990';ctx.fillRect(23,108,210*metres/H,5);screenTex.needsUpdate=true;
  }
@@ -1097,10 +1143,11 @@ export function buildCrystalTower(T){
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  // Smooth time-of-day transitions. Glass optics remain restrained at every time.
  const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
- let lightLevel=.34,lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null;
- function updateLighting(time,phase='day'){
+ let lightLevel=.94,lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10;
+ const rideAudio=createTowerRideAudio();
+ function updateLighting(time,phase='night'){
   const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;
-  const target=towerLightingTarget(phase);
+  const target=towerLightingTarget('night');arrivalAge+=dt;
   lightLevel+=(target-lightLevel)*(1-Math.exp(-dt*4));
   if(Math.abs(target-lightLevel)<.0005)lightLevel=target;
   // setCab is only called during rides; extinguish the trailing highlight if
@@ -1108,7 +1155,7 @@ export function buildCrystalTower(T){
   if(pulseClock===null||t-pulseClock>.15)pulseTarget=0;
   pulseLevel+=(pulseTarget-pulseLevel)*(1-Math.exp(-dt*10));
   lineUniforms.brightness.value=lightLevel;lineUniforms.liftActive.value=pulseLevel;lineUniforms.liftDirection.value=pulseDirection;
-  for(const {mat,gain,base} of lightingMats)mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain));
+  for(const {mat,gain,base} of lightingMats){const accent=(mat===deckWarm||mat===deckCool)? .12*Math.sin(Math.PI*Math.min(1,arrivalAge/3)):0;mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain+accent));}
   poolMat.opacity=.22*lightLevel*lightLevel;
  }
  function setCab(height,open){
@@ -1119,7 +1166,12 @@ export function buildCrystalTower(T){
   if(pulse.direction)pulseDirection=pulse.direction;
   pulseTarget=pulse.active?1:0;if(pulse.active)pulseClock=lastLightTime;
  }
- setCab(0,1);updateLighting(0,'day');return {root,obstacles,spec,setCab,updateLighting,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
+ function setRideFrame(frame){
+  displayMode=frame.phase==='closing'?'DOORS CLOSING':frame.phase==='moving'?(frame.direction>0?'ASCENDING':'DESCENDING'):frame.phase==='opening'?'DOORS OPENING':frame.height>0?'OBSERVATORY':'GROUND';
+  setCab(frame.height,frame.open);
+ }
+ function celebrateArrival(){arrivalAge=0;}
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
 }
 
 

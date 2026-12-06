@@ -1000,7 +1000,7 @@ export function buildNorthPreview(T){
   aurora.add(buildExtraAurora(T,uniforms,compact));
   root.add(aurora);aurora.visible=false;
   return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day',lighting=null){
-   park.update(t,night,pos);tower.updateLighting(t,'night');aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
+   park.update(t,night,pos);tower.updateLighting(t,'night',pos);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
    if(lighting){
     const {hemisphere,sun,sky}=lighting;
     if(sky?.uniforms?.auroraClock){sky.uniforms.auroraClock.value=t;sky.uniforms.auroraStrength.value=night?1:0;}
@@ -1450,20 +1450,20 @@ export function buildCrystalTower(T){
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  // Smooth time-of-day transitions. Glass optics remain restrained at every time.
  // Continuous soft gold halos, based on the same view-facing ribbon as the tree tinsel.
- const haloMat=new T.ShaderMaterial({uniforms:{strength:{value:.48},tint:{value:new T.Color(0xffcf91)}},
+ const haloMat=new T.ShaderMaterial({uniforms:{strength:{value:1},tint:{value:new T.Color(0xffb840)}},
   vertexShader:`
    attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.0);
     vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
     vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
-    p.xyz+=normalize(across)*stripUV.x*stripUV.y+viewDir*.012;
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y+viewDir*.018;
     vStrip=stripUV;gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
    uniform float strength;uniform vec3 tint;varying vec2 vStrip;
-   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.65,1.0,x)),core=exp(-52.0*x*x);
-    gl_FragColor=vec4(mix(tint,vec3(1.0,.86,.65),core*.25),strength*(.55*halo+.19*core));
+   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
     #include <colorspace_fragment>
    }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});
  function haloBatch(name,parent,curves){
@@ -1484,20 +1484,21 @@ export function buildCrystalTower(T){
  const shaftCurves=[];
  for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
   const r=Math.hypot(x,z),xx=x+x/r*.265,zz=z+z/r*.265;
-  shaftCurves.push({closed:false,width:.18,points:[[xx,.43,zz],[xx,H-.43,zz]]});
+  shaftCurves.push({closed:false,width:.26,points:[[xx,.43,zz],[xx,H-.43,zz]]});
  }
  for(const y of [H*.25,H*.5,H*.75,H-1])shaftCurves.push(haloRing(railR,y-.125,.13));
  shaftCurves.push(haloRing(4.25,4.175,.18),haloRing(3.92,.048,.13));
  haloBatch('Continuous tower shaft gold light haze',root,shaftCurves);
- haloBatch('Continuous deck gold light haze',deckGroup,[haloRing(11.76,H+.033,.15),haloRing(11.91,H-.155,.13)]);
+ haloBatch('Continuous deck gold light haze',deckGroup,[haloRing(11.76,H+.033,.23),haloRing(11.91,H-.155,.19)]);
+ haloBatch('Gift-style upper terrace golden halo',upper,[haloRing(terraceR-.028,terraceY-.245,.22)]);
  haloBatch('Continuous cabin ring light haze',cab,[haloRing(2.18,3.405,.13),haloRing(1.79,3.388,.10),haloRing(2.49,.045,.10)]);
  function localLight(name,parent,color,power,range,x,y,z){
   const l=new T.PointLight(color,power,range,2);l.name=name;l.position.set(x,y,z);l.castShadow=false;parent.add(l);return l;
  }
  // Fixed budget: two unshadowed lights on mobile, three on desktop.
- localLight('Aurora warm cabin ceiling light',cab,0xffdcaa,18,6.5,0,3.14,0);
- localLight('Aurora warm landing light',root,0xffc17c,31,9.5,0,3.75,3.5);
- if(!compact)localLight('Aurora warm deck light',root,0xffdfad,27,10.5,0,H+2.75,0);
+ const cabinLamp=localLight('Aurora warm cabin ceiling light',cab,0xffdcaa,18,6.5,0,3.14,0);
+ const landingLamp=localLight('Aurora gift-gold landing light',root,0xffbd63,38,11,0,3.75,3.5);
+ const deckLamp=compact?landingLamp:localLight('Aurora gift-gold deck light',root,0xffbd63,35,12,0,H+2.75,0);
  const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
  const lightLevel=towerLightingTarget('night');let lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null,arrivalAge=10,previousAccent=-1;
  const rideAudio=createTowerRideAudio();
@@ -1505,7 +1506,7 @@ export function buildCrystalTower(T){
  const queue=buildBoardingCord(T,{x:0,z:spec.entryZ-spec.z-1.15,yaw:Math.PI/2});root.add(queue.root);
  for(const o of [...kiosk.obstacles,...queue.obstacles])obstacles.push({...o,x:o.x+spec.x,z:o.z+spec.z,cameraSpheres:o.cameraSpheres.map(p=>({...p,x:p.x+spec.x,z:p.z+spec.z}))});
  let queueOpen=false;
- function updateLighting(time,phase='night'){
+ function updateLighting(time,phase='night',viewer=null){
   const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;queue.update(t,queueOpen);
   arrivalAge=Math.min(3,arrivalAge+dt);
   // setCab is only called during rides; extinguish the trailing highlight if
@@ -1515,7 +1516,14 @@ export function buildCrystalTower(T){
   lineUniforms.brightness.value=lightLevel;lineUniforms.liftActive.value=pulseLevel;lineUniforms.liftDirection.value=pulseDirection;
   const accent=arrivalAge>=3?0:.12*Math.sin(Math.PI*arrivalAge/3);
   if(accent!==previousAccent){for(const {mat,gain,base} of lightingMats){if(previousAccent>=0&&mat!==deckWarm&&mat!==deckCool)continue;mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain+((mat===deckWarm||mat===deckCool)?accent:0)));}previousAccent=accent;}
-  poolMat.opacity=.22*lightLevel*lightLevel;
+  // Gift chest's soft pulse and continuous gold edge glow; no additional point lights or shadow maps.
+  const shimmer=.5+.5*Math.sin(t*2.1),near=viewer&&Number.isFinite(viewer.x)&&Number.isFinite(viewer.z)?Math.hypot(viewer.x-spec.x,viewer.z-spec.z):0,fade=Math.max(0,Math.min(1,(44-near)/18));
+  haloMat.uniforms.strength.value=(.85+.12*shimmer+.30*accent)*(.55+.45*fade);
+  poolMat.opacity=(.28+.07*shimmer)*lightLevel*lightLevel*fade;
+  const y=Number.isFinite(viewer?.y)?viewer.y:0,atTop=y>H-4,upperFloor=y>H+2.8;
+  cabinLamp.intensity=18+1.4*shimmer;
+  if(!compact||!atTop){landingLamp.position.set(0,3.75,3.5);landingLamp.distance=11;landingLamp.intensity=(38+3*shimmer)*fade;}
+  if(!compact||atTop){deckLamp.position.set(0,(upperFloor?terraceY:H)+2.75,0);deckLamp.distance=12;deckLamp.intensity=(35+3*shimmer+10*accent)*fade;}
  }
  function setCab(height,open){
   const y=Math.max(0,Math.min(H,Number.isFinite(height)?height:0)),p=Math.max(0,Math.min(1,Number.isFinite(open)?open:0));

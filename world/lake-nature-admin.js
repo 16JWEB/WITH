@@ -45,7 +45,7 @@ export function willowWoodObstacles(tree){
  const cameraSpheres=[];
  // Sample only the tapered wood; never use a broad canopy sphere.
  for(let i=0;i<=32;i++){const t=i/32,c=at(trunk,t),r=.50*Math.pow(1-t,.80)+.016*t+.035;cameraSpheres.push({x:x+c[0],y:c[1],z:z+c[2],r});}
- const result=[{x,z,r:.55,h,cameraSpheres}];
+ const result=[{x,z,r:.55,h,cameraSpheres,cameraProtectInside:true}];
  for(const p of willowRootPaths(tree)){
   for(const t of [.52,.82]){
    const c=at(p,t),r=.22*Math.pow(1-t,.85)+.012*t;
@@ -161,6 +161,26 @@ export function willowSprayWind(x,y,z,tree,t,local,scaleY){
  const a=willowWindAt(x,y,z,tree,t),q=Math.min(1,Math.hypot(local[0],local[1],local[2])/2.55),bend=q*q,amp=Math.min(1.45,Math.max(.42,scaleY*.66)),phase=x*.19+z*.13;
  return {x:a.x+bend*amp*(.14*Math.sin(t*.94+phase-local[1]*.48)+.035*Math.sin(t*2.1+phase)),z:a.z+bend*amp*(.085*Math.cos(t*.81+phase-local[1]*.37))};
 }
+// Stage 6: cross every hysteresis boundary, even after a long teleport.
+export function willowLod(distance,previous=-1,compact=false){
+ const t=compact?[24,58,125]:[42,83,180];
+ if(previous<0||previous>3)return distance<t[0]?0:distance<t[1]?1:distance<t[2]?2:3;
+ let lod=previous;
+ while(lod<3&&distance>=t[lod]+3)lod++;
+ while(lod>0&&distance<t[lod-1]-3)lod--;
+ return lod;
+}
+// CPU reference for regression-testing the leaf coverage shader.
+export function willowLeafCoverage(eye,focus,leaf,tree){
+ const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
+ const e=[leaf.x-eye.x,leaf.y-eye.y,leaf.z-eye.z],f=[focus.x-eye.x,focus.y-eye.y,focus.z-eye.z],ed=Math.hypot(...e);
+ if(ed>=11)return 1;
+ const fd=Math.hypot(...f),along=e.reduce((n,v,i)=>n+v*f[i],0)/Math.max(fd,.001);
+ const k=Math.max(0,Math.min(1,along/Math.max(fd,.001))),lateral=Math.hypot(...e.map((v,i)=>v-f[i]*k));
+ const under=1-smooth(4.6,5.5,Math.hypot(focus.x-tree.x,focus.z-tree.z));
+ const corridor=under*(1-smooth(.65,1.45,lateral))*smooth(-.15,.55,along)*(1-smooth(fd+.05,fd+.65,along))*(1-smooth(8,11,ed));
+ return Math.min(smooth(.20,1.35,ed),1-.80*corridor);
+}
 // Stage 5: reuse the existing sun and shadow map. No light objects, decals or render targets.
 export function willowLightWeights(key){
  const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};
@@ -194,7 +214,7 @@ export function installWillowGroundLight(T,material,trees,light,compact=false){
      if(dot(wp,wp)<49.0){
       vec2 projected=wp+withWillowSun*min(1.3,withWillowCenters[wi].z*.16);
       float falloff=1.0-smoothstep(2.8,5.65,length(projected));
-      if(falloff>.001){
+      if(falloff>.001 && withWillowDay>.001){
        vec2 drift=vec2(sin(withWillowTime*.71),cos(withWillowTime*.57))*.12;
        float holes=withWillowNoise(projected*1.65+drift+withWillowCenters[wi].xy*.14);
        ${compact?'':'holes=holes*.72+withWillowNoise(projected*3.4-drift*.5)*.28;'}
@@ -203,15 +223,14 @@ export function installWillowGroundLight(T,material,trees,light,compact=false){
        diffuseColor.rgb*=1.0-.16*shade*(1.0-patches);
        diffuseColor.rgb+=withWillowTint*(.10*shade*patches)*diffuseColor.rgb;
       }
-      float pool=(1.0-smoothstep(.7,4.7,length(wp)))*withWillowNight;
-      willowNightPool=max(willowNightPool,pool);
+      if(withWillowNight>.001){float pool=(1.0-smoothstep(.7,4.7,length(wp)))*withWillowNight;willowNightPool=max(willowNightPool,pool);}
      }
     }
    }`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
    totalEmissiveRadiance+=vec3(.043,.033,.014)*willowNightPool;`);
  };
- material.customProgramCacheKey=()=>cache+'|admin-willow-ground-v5-'+trees.length+'-'+Number(compact);
+ material.customProgramCacheKey=()=>cache+'|admin-willow-ground-v6-'+trees.length+'-'+Number(compact);
  material.needsUpdate=true;
 }
 export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact=false,groundMaterial=null}){
@@ -255,6 +274,10 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  // Stage 3: synchronized branch and spray deformation in world axes.
  // Reuse the same wind equation for the visible meshes and their shadow passes.
  const canopies=[],willowFocus={value:new T.Vector3()};
+ // Shared shadow-only material: skip color rasterization, retain custom depth pass.
+ const proxyMat=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide});
+ proxyMat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n gl_Position=vec4(2.0,2.0,2.0,1.0);');};
+ proxyMat.customProgramCacheKey=()=> 'admin-willow-shadow-proxy-v6';
  const willowLight={day:{value:1},night:{value:0},tint:{value:new T.Color(0xfff5e6)},sun:{value:new T.Vector2(.65,.57)},time:clock};
  installWillowGroundLight(T,groundMaterial,layout.trees,willowLight,compact);
  const foliageGeos=Array.from({length:3},(_,detail)=>Array.from({length:3},(_,kind)=>{const d=willowLeafSprigData(kind,detail);return geom(d.positions,d.indices,d.colors);}));
@@ -302,8 +325,10 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
      // Ordered coverage fade, not alpha blending: keep normal opaque depth and batching.
      vec3 eyeToLeaf=vWillowWorld-cameraPosition;
+     float eyeDist=length(eyeToLeaf);
+     if(eyeDist<11.0){
      vec3 eyeToFocus=willowFocus-cameraPosition;
-     float eyeDist=length(eyeToLeaf),focusDist=length(eyeToFocus);
+     float focusDist=length(eyeToFocus);
      float along=dot(eyeToLeaf,eyeToFocus)/max(focusDist,.001);
      float lateral=length(eyeToLeaf-eyeToFocus*clamp(along/max(focusDist,.001),0.0,1.0));
      float under=1.0-smoothstep(4.6,5.5,length(willowFocus.xz-willowTree));
@@ -312,14 +337,15 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
      if(coverage<.999){
       float noise=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
       if(noise>=coverage)discard;
+     }
      }`);
    }
-  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v5-'+kind+(withBark?'-bark':'')+(fade?'-near-fade':'');return mat;
+  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v6-'+kind+(withBark?'-bark':'')+(fade?'-near-fade':'');return mat;
  }
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),bark=windMaterial(std(0xffffff,{vertexColors:true,roughness:.96}),tree,'wood',true);
+  bark.emissive.setRGB(.055,.042,.018);bark.emissiveIntensity=0;
   const frondMat=windMaterial(std(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.87}),tree,'spray');
-  const proxyMat=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide});
   const woodDepth=windMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),tree,'wood');
   const leafDepth=windMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}),tree,'spray');
   const willowGeo=geom(data.positions,data.indices,data.colors);willowGeo.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));
@@ -358,14 +384,13 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    willowLight.sun.value.set(dx/n,dz/n);
   }const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
   for(const a of canopies){
-   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),near=compact?24:42,mid=compact?58:83,far=compact?125:180,thresholds=[near,mid,far];
-   let lod=dd<near?0:dd<mid?1:dd<far?2:3;
-   if(a.lod>=0){if(lod>a.lod&&dd<thresholds[a.lod]+3)lod=a.lod;if(lod<a.lod&&dd>thresholds[lod]-3)lod=a.lod;}
-   const shadow=dd<(compact?16:26)+(a.shadow?2:0)&&lod<2;
+   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),lod=willowLod(dd,a.lod,compact);
+   const shadow=dd<(compact?16:26)+(a.shadow?2:-2)&&lod<2;
    if(lod!==a.lod||shadow!==a.shadow){a.lod=lod;a.shadow=shadow;a.wood.visible=lod<3;a.wood.castShadow=dd<(compact?40:65);
     for(const g of a.groups){g.near.visible=lod===0;g.mid.visible=lod===1;g.far.visible=lod===2||shadow;g.far.material=shadow?a.proxyMat:a.frondMat;g.far.castShadow=shadow;}
    }
-   a.wood.castShadow=lod<3&&dd<(compact?40:65);a.wood.material.emissive.setRGB(.055,.042,.018);a.wood.material.emissiveIntensity=willowLight.night.value*.52;
+   a.wood.castShadow=lod<3&&dd<(compact?40:65);
+   const glow=willowLight.night.value*.52;if(a.wood.material.emissiveIntensity!==glow)a.wood.material.emissiveIntensity=glow;
   }
   if(t-last<(compact?1/20:1/30)&&t>=last)return;last=t;
   if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;

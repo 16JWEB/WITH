@@ -6,7 +6,7 @@ import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,lakeCliffC
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-admin.js?v=4';
 import {buildWaterfall} from './waterfall-admin.js?v=2';
 import {buildLakeWater} from './lake-water-admin.js?v=3';
-import {buildLakeNature} from './lake-nature-admin.js?v=7';
+import {buildLakeNature} from './lake-nature-admin.js?v=8';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;

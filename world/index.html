@@ -324,7 +324,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=30')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=31')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=4')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
  // Administrator-only garden selector. Persist independently of world checkpoints.
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
@@ -1886,19 +1886,19 @@ function rayCanopy(origin,dx,dy,dz,b){
 }
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
  const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||(Math.hypot(origin.x+96,origin.z-51)<30||(origin.x>-90&&origin.x<-9&&Math.abs(origin.z-78)<12)));
- let nearest=wanted;
+ let nearest=wanted,willowInside=false;
  for(const o of obs){
   if(rideState&&rideState.phase!=='waiting'&&o.parkRideId===rideState.id)continue;
   if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+(o.cameraRadius??o.r)+4)continue;
   if(o.cameraEllipsoids){for(const b of o.cameraEllipsoids){const t=rayCanopy(origin,dx,dy,dz,b);if(t<nearest)nearest=t-.18;}}
-  if(o.cameraSpheres){for(const b of o.cameraSpheres){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12,hill);if(t<nearest)nearest=t-.18;}continue;}
+  if(o.cameraSpheres){for(const b of o.cameraSpheres){const protect=hill||o.cameraProtectInside===true,t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12,protect);if(t<nearest){nearest=t-.18;if(o.cameraProtectInside===true&&t<=.18)willowInside=true;}}continue;}
   // Match the three existing tree crowns; trunk is approximated by short overlapping spheres.
   for(const [x,y,z,r] of [[o.x,o.h,o.z,1.43],[o.x-.65,o.h-.3,o.z+.12,.94],[o.x+.6,o.h+.05,o.z-.12,1.0]]){
    const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,x,y,z,r+.12);if(t<nearest)nearest=t-.18;
   }
   for(let y=.3;y<o.h;y+=.55){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,o.x,y,o.z,.43);if(t<nearest)nearest=t-.18;}
  }
- return Math.max(hill?.12:.65,nearest);
+ return Math.max((hill||willowInside)?.12:.65,nearest);
 }
 let towerScenic=false,towerScenicSaved=null,towerScenicButton=null;
 let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true,parkSavedFov=54;

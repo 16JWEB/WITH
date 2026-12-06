@@ -1,10 +1,12 @@
-// WITH SQUARE stage 1: Christmas administrator world only. No transactions or storage.
+// WITH SQUARE shared admin-only exterior; branch-specific palette and placement.
 export const SQUARE_SPEC=Object.freeze({x:72,z:72,half:22.5,shop:Object.freeze({x:59.8,z:60.9,w:13,d:10,h:7.8}),fountain:Object.freeze({x:72,z:76,r:4.3}),gate:Object.freeze({x:72,z:50})});
-export function buildWithSquare(T,{compact=false}={}){
+export const MEADOW_SQUARE_SPEC=Object.freeze({x:65,z:65,half:22.5,shop:Object.freeze({...SQUARE_SPEC.shop,x:SQUARE_SPEC.shop.x-7,z:SQUARE_SPEC.shop.z-7}),fountain:Object.freeze({...SQUARE_SPEC.fountain,x:65,z:69}),gate:Object.freeze({x:65,z:43})});
+export const squareSpec=winter=>winter?SQUARE_SPEC:MEADOW_SQUARE_SPEC;
+export function buildWithSquare(T,{compact=false,winter=true}={}){
  const root=new T.Group(),obstacles=[],benches=[],benchTargets=[],S=SQUARE_SPEC;
- root.name='WITH SQUARE · fashion district stage 1';
+ root.name='WITH SQUARE · '+(winter?'Christmas':'Meadow')+' fashion district';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
- const m={stone:mat(0xd9d5ca),paver:mat(0xd7cfc1),rim:mat(0xb4a38a),wall:mat(0xf5e5d5),plinth:mat(0xc9b6a6),pink:mat(0xb87c8e),roof:mat(0xa66c81),snow:mat(0xf2f7ff),gold:mat(0xc8a05e,{metalness:.48,roughness:.36}),dark:mat(0x304b46),wood:mat(0x91684f),iron:mat(0x3c4b4d),glass:mat(0xffda9d,{emissive:0xe6a257,emissiveIntensity:.65,roughness:.42}),inside:mat(0x755b56),water:mat(0x8ac6dc,{metalness:.12,roughness:.22}),waterGlow:mat(0xc1e9fa,{emissive:0x559cbf,emissiveIntensity:.26}),green:mat(0x48735e),dress:mat(0xb4c9ed),dress2:mat(0xe5a4bc),dress3:mat(0xc9b2df)};
+ const m={stone:mat(winter?0xd9d5ca:0xe8d9b8),paver:mat(winter?0xd7cfc1:0xd7c49e),rim:mat(winter?0xb4a38a:0xb49b73),wall:mat(winter?0xf5e5d5:0xffefce),plinth:mat(winter?0xc9b6a6:0xc6aa88),pink:mat(winter?0xb87c8e:0x91ae89),roof:mat(winter?0xa66c81:0x426b54),snow:mat(winter?0xf2f7ff:0x547c62),gold:mat(0xc8a05e,{metalness:.48,roughness:.36}),dark:mat(0x304b46),wood:mat(0x91684f),iron:mat(0x3c4b4d),glass:mat(0xffda9d,{emissive:0xe6a257,emissiveIntensity:winter?.65:.28,roughness:.42}),inside:mat(0x755b56),water:mat(0x8ac6dc,{metalness:.12,roughness:.22}),waterGlow:mat(0xc1e9fa,{emissive:0x559cbf,emissiveIntensity:.26}),green:mat(winter?0x48735e:0x61944b),flowerPink:mat(0xf6a7be),flowerCream:mat(0xffefb4),flowerLav:mat(0xc5a7e1),flowerCenter:mat(0xe5b84e),dress:mat(0xb4c9ed),dress2:mat(0xe5a4bc),dress3:mat(0xc9b2df)};
  const boxGeo=new T.BoxGeometry(1,1,1),cylGeo=new T.CylinderGeometry(1,1,1,compact?16:28),sphereGeo=new T.SphereGeometry(1,compact?10:16,8),coneGeo=new T.ConeGeometry(1,1,compact?12:20);
  const batches=new Map(),dummy=new T.Object3D();
  function item(g,k,x,y,z,sx,sy,sz,ry=0,rz=0,shadow=true){const key=g.uuid+':'+k+':'+shadow;if(!batches.has(key))batches.set(key,{g,k,shadow,rows:[]});batches.get(key).rows.push([x,y,z,sx,sy,sz,ry,rz]);}
@@ -110,19 +112,28 @@ export function buildWithSquare(T,{compact=false}={}){
  }
  // Small winter planters and lanterns. Future shop quadrants remain unobstructed.
  for(const [x,z] of [[51.5,68.5],[66.4,68.5],[77.8,52.6],[77.8,89.8],[66.2,89.8]]){
-  cyl('plinth',x,.32,z,.77,.64);cyl('dark',x,.67,z,.83,.16);item(coneGeo,'green',x,1.45,z,.65,1.55,.65);item(coneGeo,'snow',x,1.79,z,.45,.95,.45);solid(x,z,.79,2.25);
+  cyl('plinth',x,.32,z,.77,.64);cyl('dark',x,.67,z,.83,.16);
+  if(winter){item(coneGeo,'green',x,1.45,z,.65,1.55,.65);item(coneGeo,'snow',x,1.79,z,.45,.95,.45);}
+  else{item(sphereGeo,'green',x,1.0,z,.65,.47,.65);for(let j=0;j<9;j++){const a=j*Math.PI*2/9,xx=x+.49*Math.cos(a),zz=z+.49*Math.sin(a),y=1.27+.12*Math.sin(j*2);item(sphereGeo,'green',xx,y-.13,zz,.14,.23,.14);for(let k=0;k<5;k++){const b=k*Math.PI*2/5;ball(['flowerPink','flowerCream','flowerLav'][j%3],xx+Math.cos(b)*.115,y,zz+Math.sin(b)*.115,.083);}ball('flowerCenter',xx,y+.035,zz,.055);}}
+  solid(x,z,.79,winter?2.25:1.5);
  }
  for(const [x,z] of [[66,51.8],[78,51.8],[62.8,72],[81.2,72],[66,91.5],[78,91.5]]){
   cyl('iron',x,.16,z,.38,.32);cyl('iron',x,1.75,z,.11,3.2);box('gold',x,3.3,z,.62,.13,.62);box('glass',x,3.6,z,.43,.52,.43);box('iron',x,3.94,z,.68,.15,.68);ball('gold',x,4.08,z,.13);solid(x,z,.39,4.2);
  }
  // Two bounded, non-shadow casting local lights; emissive windows provide the rest.
  for(const [x,y,z,intensity,distance] of [[cx,3.1,front+1.0,18,10],[72,3.0,76,10,8]]){
-  const l=new T.PointLight(0xffce89,intensity,distance,2);l.position.set(x,y,z);l.castShadow=false;root.add(l);
+  const l=new T.PointLight(0xffce89,winter?intensity:intensity*.48,distance,2);l.position.set(x,y,z);l.castShadow=false;root.add(l);
  }
  for(const {g,k,shadow,rows} of batches.values()){
   const b=new T.InstancedMesh(g,m[k],rows.length);b.castShadow=shadow;b.receiveShadow=true;
   rows.forEach(([x,y,z,sx,sy,sz,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});
   b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);
  }
- return {root,obstacles,benches,benchTargets,stats:{batches:batches.size,instances:[...batches.values()].reduce((n,b)=>n+b.rows.length,0)}};
+ // Translate the entire model and all navigation data consistently for the meadow branch.
+ if(!winter){const dx=MEADOW_SQUARE_SPEC.x-S.x,dz=MEADOW_SQUARE_SPEC.z-S.z;root.position.set(dx,0,dz);
+  for(const o of obstacles){o.x+=dx;o.z+=dz;for(const q of o.cameraSpheres||[]){q.x+=dx;q.z+=dz;}}
+  for(const b of benches){b.x+=dx;b.z+=dz;b.front.x+=dx;b.front.z+=dz;}
+ }
+ root.updateMatrixWorld(true);
+ return {root,obstacles,benches,benchTargets,spec:squareSpec(winter),stats:{batches:batches.size,instances:[...batches.values()].reduce((n,b)=>n+b.rows.length,0)}};
 }

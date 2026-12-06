@@ -1,7 +1,7 @@
 // Stage 6 · original procedural nature audio, manual distance attenuation and camera-relative stereo panning. Admin meadow only.
 export function lakeAudioMix(x,y,z,yaw){
  const sources=[{id:'fall',x:-84,y:5,z:51,range:82,near:12,gain:.48},{id:'shoreEast',x:-12,y:.1,z:59,range:37,near:4,gain:.20},{id:'shoreSouth',x:-49,y:.1,z:90,range:38,near:5,gain:.20},{id:'wind',x:-40,y:4,z:91,range:72,near:16,gain:.14},{id:'birdsNorth',x:-79,y:6,z:30,range:50,near:8,gain:.18},{id:'birdsSouth',x:-67,y:6,z:94,range:45,near:8,gain:.15}];
- return sources.map(s=>{const dx=s.x-x,dz=s.z-z,d=Math.hypot(dx,s.y-y,dz),q=Math.max(0,Math.min(1,(s.range-d)/(s.range-s.near))),gain=s.gain*q*q*(3-2*q),pan=Math.max(-.92,Math.min(.92,(-Math.cos(yaw)*dx+Math.sin(yaw)*dz)/Math.max(5,Math.hypot(dx,dz))));return {...s,gain,pan};});
+ return sources.map(s=>{const dx=s.x-x,dz=s.z-z,d=Math.hypot(dx,s.y-y,dz),q=Math.max(0,Math.min(1,(s.range-d)/(s.range-s.near))),gain=s.gain*q*q*(3-2*q),pan=Math.max(-.92,Math.min(.92,(Math.cos(yaw)*dx-Math.sin(yaw)*dz)/Math.max(5,Math.hypot(dx,dz))));return {...s,gain,pan};});
 }
 export function synthLakeAudio(kind,rate=24000){
  const seconds={fall:9,shore:12,wind:14,birds:24}[kind],n=Math.round(rate*seconds),fade=Math.round(rate*.30),raw=new Float32Array(n+fade);
@@ -15,6 +15,7 @@ export function synthLakeAudio(kind,rate=24000){
   else{let a=0;const tt=t%seconds;for(const [start,d,f0,f1] of chirps){const v=(tt-start)/d;if(v<0||v>1)continue;const u=tt-start,phase=6.2831853*(f0*u+(f1-f0)*u*u/(2*d)+9*Math.sin(v*22)),env=Math.sin(Math.PI*v)**2;a+=env*(.20*Math.sin(phase)+.035*Math.sin(phase*2));}raw[i]=a;}
  }
  const out=new Float32Array(n);for(let i=0;i<n;i++){const w=i<fade?.5-.5*Math.cos(Math.PI*i/fade):1;out[i]=i<fade?raw[n+i]*(1-w)+raw[i]*w:raw[i];}
+ let peak=0,sum=0;for(const x of out){peak=Math.max(peak,Math.abs(x));sum+=x*x;}const rms=Math.sqrt(sum/n),target={fall:.22,shore:.13,wind:.10,birds:.045}[kind],scale=Math.min(target/Math.max(rms,.00001),.86/Math.max(peak,.00001));for(let i=0;i<n;i++)out[i]*=scale;
  return out;
 }
 export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,AudioCtor=()=>globalThis.AudioContext||globalThis.webkitAudioContext}={}){
@@ -33,7 +34,7 @@ export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,Audio
  async function resume(){
   if(disposed||!enabled||!canPlay())return false;
   if(pending)return false;pending=true;const token=++request;
-  try{if(!ctx)build();if(ctx.state!=='running')await ctx.resume();if(token!==request||disposed)return false;pending=false;
+  try{if(!ctx)build();if(ctx.state!=='running'){let timer;try{const started=await Promise.race([ctx.resume().then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),2500);})]);if(!started){if(token===request)pause();return false;}}finally{clearTimeout(timer);}}if(token!==request||disposed)return false;pending=false;
    if(!enabled||!canPlay()){pause();return false;}if(ctx.state!=='running'){paused=true;silence();return false;}paused=false;gain(master.gain,volume,.12);if(lastMix)apply(lastMix);return true;
   }catch(e){if(token===request){pending=false;enabled=false;paused=true;silence();if(ctx){try{await ctx.close();}catch{}ctx=null;master=null;channels=[];}}return false;}
  }
@@ -57,19 +58,21 @@ export function mountLakeAudioControls(audio,{container,onOpen=()=>{},onClose=()
  const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','호수 환경음 설정');dialog.style.cssText='width:min(310px,calc(100vw - 32px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;border:1px solid #a7bca7;border-radius:15px;color:#edf5ef;background:#233b35;box-sizing:border-box;z-index:30';
  const title=document.createElement('h3');title.textContent='호수 환경음';title.style.cssText='margin:0 0 14px;font-size:17px';
  const toggle=document.createElement('button');toggle.type='button';toggle.style.cssText='width:100%;min-height:44px;margin-bottom:12px;border-radius:8px';
+ const retry=document.createElement('button');retry.type='button';retry.textContent='재생 다시 시작';retry.style.cssText='width:100%;min-height:38px;margin-bottom:10px;border-radius:8px';retry.hidden=true;
  const label=document.createElement('label');label.style.cssText='display:block;font-size:14px;margin:6px 0';const value=document.createElement('span');label.append('환경음 볼륨 ',value);
  const range=document.createElement('input');range.type='range';range.min='0';range.max='100';range.step='1';range.value=String(Math.round(audio.volume*100));range.setAttribute('aria-label','환경음 볼륨');range.style.cssText='width:100%;height:36px;accent-color:#93c7a1;touch-action:pan-y';label.append(range);
  const status=document.createElement('p');status.setAttribute('aria-live','polite');status.style.cssText='font-size:12px;line-height:1.55;min-height:32px;margin:10px 0;color:#c6dbd0';
  const close=document.createElement('button');close.type='button';close.textContent='닫기';close.style.cssText='width:100%;min-height:40px;border-radius:8px';
- dialog.append(title,toggle,label,status,close);document.body.append(dialog);container.append(button);
+ dialog.append(title,toggle,retry,label,status,close);document.body.append(dialog);container.append(button);
  let busy=false,failed=false;
  function refresh(){const on=audio.playing&&audio.volume>0,waiting=audio.enabled&&!audio.playing;const next=on?'환경음 ON':waiting?'환경음 대기':'환경음 OFF';if(button.textContent!==next)button.textContent=next;
-  const toggleText=audio.playing?'환경음 끄기':audio.enabled?'환경음 다시 시작':'환경음 켜기';if(toggle.textContent!==toggleText)toggle.textContent=toggleText;toggle.setAttribute('aria-pressed',String(audio.playing));toggle.disabled=busy;
+  const toggleText=audio.enabled?'환경음 끄기':'환경음 켜기';if(toggle.textContent!==toggleText)toggle.textContent=toggleText;toggle.setAttribute('aria-pressed',String(audio.enabled));toggle.disabled=busy;retry.hidden=!waiting;retry.disabled=busy;
   const v=Math.round(audio.volume*100)+'%';if(value.textContent!==v)value.textContent=v;
   const msg=failed?'오디오를 시작하지 못했어요. 다시 켜기를 눌러 주세요.':waiting?'재생이 대기 중이에요. 다시 시작할 수 있어요.':'폭포·물결·바람·새소리가 위치에 따라 달라져요.';if(status.textContent!==msg)status.textContent=msg;
  }
  button.addEventListener('click',()=>{onOpen();refresh();if(!dialog.open)dialog.showModal();},{signal});
- toggle.addEventListener('click',async()=>{if(busy)return;busy=true;failed=false;const wanted=!audio.playing;refresh();try{if(wanted&&audio.enabled)failed=!(await audio.resume());else{const ok=await audio.setEnabled(wanted);failed=wanted&&!ok;}}finally{busy=false;refresh();}},{signal});
+ toggle.addEventListener('click',async()=>{if(busy)return;busy=true;failed=false;const wanted=!audio.enabled;refresh();try{const ok=await audio.setEnabled(wanted);failed=wanted&&!ok;}finally{busy=false;refresh();}},{signal});
+ retry.addEventListener('click',async()=>{if(busy)return;busy=true;failed=false;refresh();try{failed=!(await audio.resume());}finally{busy=false;refresh();}},{signal});
  range.addEventListener('input',()=>{audio.setVolume(Number(range.value)/100);refresh();},{signal});
  close.addEventListener('click',()=>dialog.close(),{signal});dialog.addEventListener('close',onClose,{signal});
  for(const type of ['keydown','keyup'])dialog.addEventListener(type,e=>e.stopPropagation(),{signal});

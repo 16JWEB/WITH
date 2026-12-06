@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.04':'1.59';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.05':'1.59';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -323,12 +323,12 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=10')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;}
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=11')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;}
 }
 if(!(adminWorld&&!winter)){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=15':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=adminWorld?480:220;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,adminWorld?245:155,adminWorld?340:220);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
-const {upgradeScenery}=await import(adminWorld?'./visual-upgrade.js?v=13':'./visual-upgrade.js?v=8');
+const {upgradeScenery}=await import(adminWorld?'./visual-upgrade.js?v=14':'./visual-upgrade.js?v=8');
 const gameHouseModule=adminWorld&&winter?await import('./game-house-admin.js?v=7'):null;
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
 if(adminWorld&&winter){const {buildNorthPreview}=await import('./christmas-layout-admin.js?v=15');const north=buildNorthPreview(T);tower=north.tower;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night');};}
@@ -347,7 +347,7 @@ for(const target of doorTargets){const d=doors.find(x=>x.id===target.userData.ho
 if(mapParams.has('fromHouse')){const clean=new URL(location.href);clean.searchParams.delete('fromHouse');try{history.replaceState(null,'',clean.href);}catch(e){console.warn(e);}}
 // Keep the original shadow density by moving the same-sized light frustum with the player.
 const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity,shadowY=Infinity;
-function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;const hillShadow=!!terrainMesh&&Math.hypot(x+57,z+57)<64,scale=hillShadow?1.8:1;if(terrainMesh&&sun.shadow.camera.far!==(hillShadow?80:45)){sun.shadow.camera.far=hillShadow?80:45;sun.shadow.camera.updateProjectionMatrix();}if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x*scale,y+shadowOffset.y*scale,z+shadowOffset.z*scale);}}
+function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;const cliffShadow=!!terrainMesh&&Math.hypot(x+96,z-51)<45,hillShadow=!!terrainMesh&&Math.hypot(x+57,z+57)<64,scale=cliffShadow?2.4:hillShadow?1.8:1,shadowFar=cliffShadow?100:hillShadow?80:45;if(terrainMesh&&sun.shadow.camera.far!==shadowFar){sun.shadow.camera.far=shadowFar;sun.shadow.camera.updateProjectionMatrix();}if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x*scale,y+shadowOffset.y*scale,z+shadowOffset.z*scale);}}
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
 const FUR='#ffeab5',FUR_HEX=0xffeab5;
@@ -956,7 +956,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.04':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.05':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1011,7 +1011,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.04':'1.59');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.05':'1.59');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1636,7 +1636,7 @@ function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r,protectInside=false){
  if(c<=0)return protectInside&&b<0?.18:Infinity;if(disc<0)return Infinity;const t=-b-Math.sqrt(disc);return t>0?t:Infinity;
 }
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
- const hill=!!terrainMesh&&Math.hypot(origin.x+57,origin.z+57)<54;
+ const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||Math.hypot(origin.x+96,origin.z-51)<30);
  let nearest=wanted;
  for(const o of obs){
   if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+o.r+4)continue;

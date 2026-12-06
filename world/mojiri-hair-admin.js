@@ -50,3 +50,37 @@ export function createMojiriHair(T,sample,compact=false){
  const hair=new T.Mesh(g,m);hair.name='Mojiri · sculpted bowl cut';hair.castShadow=false;hair.receiveShadow=false;
  const root=new T.Group();root.name='Avatar · mojiri-hair';root.add(hair);return root;
 }
+
+// Stage 2: separate face-slot marker. No modification to painted facial expressions.
+export const MOJIRI_MARKER=Object.freeze({id:'mojiri-marker',slot:'face',name:'모지리 마커 분장',shortName:'모지리 마커',icon:'⭕',description:'관리자 테스트 · 입과 떨어진 둥근 검은색 마커 분장. 원래 입모양과 표정 유지.'});
+export function mojiriMarkerSpec(refined=false){
+ return {centerY:refined?1.16:1.15,radius:refined?.235:.242,width:.034};
+}
+export function mojiriMarkerData(sample,compact=false,refined=false){
+ const {centerY,radius,width}=mojiriMarkerSpec(refined),segments=compact?96:144,positions=[],indices=[];
+ // Flat ink in front projection, lifted just enough to avoid depth fighting.
+ // Original mouth and animated face textures are never replaced.
+ for(let j=0;j<segments;j++){
+  const a=j*Math.PI*2/segments;
+  for(const side of [-1,1]){
+   const r=radius+side*width/2+.002*Math.sin(3*a+.4)+.001*Math.cos(7*a);
+   const x=r*Math.cos(a),y=centerY+r*Math.sin(a);
+   const rx=sample(y,Math.PI/2)[0];
+   if(!(rx>Math.abs(x)))throw Error('Mojiri marker outside face');
+   const p=sample(y,Math.asin(x/rx));
+   positions.push(p[0],p[1],p[2]+.0045);
+  }
+ }
+ for(let j=0;j<segments;j++){
+  const a=j*2,b=a+1,c=((j+1)%segments)*2,d=c+1;
+  indices.push(a,b,c,b,d,c);
+ }
+ return {positions,indices,segments};
+}
+export function createMojiriMarker(T,sample,compact=false,refined=false){
+ const data=mojiriMarkerData(sample,compact,refined),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));g.setIndex(data.indices);g.computeVertexNormals();g.computeBoundingSphere();
+ const material=new T.MeshStandardMaterial({color:0x211b1b,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const mesh=new T.Mesh(g,material);mesh.name='Mojiri · flat circular face ink';mesh.castShadow=false;mesh.receiveShadow=false;
+ const root=new T.Group();root.name='Avatar · mojiri-marker';root.add(mesh);return root;
+}

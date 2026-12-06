@@ -1,9 +1,9 @@
-// FIRESTARTER v9 · independent head and torso channels of the stored 16.033 s reference retarget.
+// FIRESTARTER v10 · reference frames 0–169, independent head and torso channels of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'existing manual visual keyframes + authored multi-axis refinement'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–169 visually reviewed at 30 fps; first segment manually retargeted; remaining sections provisional'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -228,7 +228,7 @@ function sample(i,f,j){const a=keys[i][j],b=keys[i+1][j],dt=rows[i+1][0]-rows[i]
  const m1=i+2<keys.length?slope(d,(keys[i+2][j]-b)/(rows[i+2][0]-rows[i+1][0])):0;
  const u=f*f,v=u*f;return (2*v-3*u+1)*a+(v-2*u+f)*dt*m0+(-2*v+3*u)*b+(v-u)*dt*m1;
 }
-export function firestarterDancePose(seconds){
+function legacyFirestarterPose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  let i=0;while(i<rows.length-2&&t>rows[i+1][0])i++;
  const f=clamp((t-rows[i][0])/(rows[i+1][0]-rows[i][0]),0,1);
@@ -267,4 +267,140 @@ export function firestarterDancePose(seconds){
  const headRoll=clamp(-c[3]*.85,-6,6)*ground;
  const roll=k[0]+c[3]*ground,tilt=k[1]+c[4]*ground+prepare*2+landing*3;
  return {roll:roll*rad,tilt:tilt*rad,yaw:bodyYaw*rad,neck:[headPitch,headYaw,headRoll],torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
+}
+
+// Stage 7: visual review of the original 30 fps video (frames 0–169).
+// Angles are artist retarget estimates, not measured 3D motion capture.
+// Each arm uses independently timed [spread,pitch,elbow,wrist,yaw,upper twist,
+// forearm roll,wrist side,wrist twist]. Frame numbers refer to the original file.
+// Where the wrist is occluded or blurred, preserve the adjacent motion direction.
+const segmentOneArms=[
+ [
+ [0,32,-12,76,0,0,-12,18,-10,5],
+ [10,36,-15,82,4,8,-10,18,-8,4],
+ [17,38,-12,78,4,7,-10,20,-8,4],
+ [26,30,-12,65,0,6,-8,14,-4,0],
+ [34,18,-10,32,-4,3,-4,8,0,0],
+ [41,10,-4,10,0,0,0,0,0,0],
+ [50,12,2,9,2,0,0,3,0,0],
+ [57,13,5,12,0,0,0,0,0,0],
+ [65,9,3,10,0,0,0,0,0,0],
+ [74,10,15,10,0,-4,6,-5,0,0],
+ [80,12,0,12,0,0,0,0,0,0],
+ [83,38,-5,68,0,0,-8,15,0,0],
+ [86,57,-12,35,-8,8,-4,18,10,-4],
+ [89,76,-14,12,-6,5,3,12,6,-3],
+ [91,71,-22,13,0,15,0,8,0,0],
+ [93,40,-70,23,5,35,-10,20,12,-6],
+ [95,-16,-89,30,10,50,-16,28,18,-8],
+ [99,-21,-82,88,20,39,-30,40,19,-10],
+ [102,5,-88,104,12,28,-24,36,12,-6],
+ [104,48,-103,92,-8,12,-16,20,0,0],
+ [106,122,-68,60,-6,3,5,-8,-6,0],
+ [108,145,-20,15,-4,0,10,-10,-7,2],
+ [112,151,-12,12,-3,0,12,-10,-6,0],
+ [118,150,-14,14,-3,0,12,-10,-6,0],
+ [124,148,-16,15,-3,0,10,-10,-6,0],
+ [126,123,-13,14,-4,0,8,-8,-6,0],
+ [128,87,-9,12,-3,0,6,-6,-5,0],
+ [131,50,-5,13,0,0,3,-4,-3,0],
+ [134,17,8,10,0,-2,0,0,0,0],
+ [140,10,5,12,0,0,0,0,0,0],
+ [149,12,1,10,0,0,0,0,0,0],
+ [153,25,-29,38,4,8,-5,15,4,0],
+ [155,20,-72,68,12,27,-20,32,14,-6],
+ [158,102,-88,32,3,23,-8,20,6,-4],
+ [160,126,-64,20,0,15,5,0,-4,0],
+ [162,45,-83,92,15,25,-15,22,14,-6],
+ [165,32,-62,68,5,18,-10,20,8,-4],
+ [169,33,-61,58,5,15,-10,16,5,0]
+ ],
+ [
+ [0,32,-10,76,0,0,-12,18,-8,5],
+ [12,36,-12,80,0,0,-12,18,-8,5],
+ [20,35,-10,77,2,2,-12,20,-8,4],
+ [30,30,-9,64,0,2,-10,12,-4,0],
+ [36,16,17,14,0,-6,6,-6,0,0],
+ [42,16,21,22,0,-8,8,-8,0,0],
+ [45,16,-20,65,10,8,-12,25,10,-6],
+ [48,28,-60,105,18,15,-25,45,18,-10],
+ [51,8,-65,112,14,29,-30,50,20,-12],
+ [54,-14,-83,58,-8,42,-15,28,-12,5],
+ [56,-18,-85,35,-20,46,-12,12,-25,10],
+ [59,-13,-80,42,22,42,-15,35,24,-12],
+ [62,-8,-71,55,-17,35,-18,-10,-22,10],
+ [65,5,-41,47,5,22,-10,10,5,-3],
+ [69,11,-11,15,0,5,0,0,0,0],
+ [73,34,14,12,10,-7,10,-12,-8,4],
+ [77,28,10,10,5,-5,6,-8,-4,0],
+ [81,10,-2,10,0,0,0,0,0,0],
+ [87,13,15,16,0,-5,5,-6,0,0],
+ [96,13,18,18,0,-7,8,-8,0,0],
+ [105,15,20,18,0,-7,8,-8,0,0],
+ [118,13,22,18,0,-7,8,-8,0,0],
+ [126,15,15,28,0,-4,4,-5,0,0],
+ [130,18,-34,88,12,12,-17,30,10,-5],
+ [133,22,-48,90,12,15,-20,32,12,-6],
+ [136,36,0,25,8,-5,4,-8,-4,0],
+ [140,48,13,12,18,-8,12,-15,-12,5],
+ [146,50,10,12,16,-8,12,-15,-12,5],
+ [151,45,5,14,9,-5,8,-9,-6,3],
+ [156,34,7,14,15,-6,10,-12,-10,5],
+ [160,37,10,16,16,-7,12,-12,-10,5],
+ [162,28,-24,56,6,5,-8,10,0,0],
+ [165,34,-68,105,18,18,-20,35,15,-8],
+ [169,30,-67,102,14,17,-18,30,12,-6]
+ ]
+].map(track=>track.map(([f,...v])=>[f/30,...v]));
+// [frame, body roll,pitch,yaw, bob, neck pitch,yaw,roll, shoulder yaw,pelvis yaw, x/z shift, left support]
+// Screen-left/right convention matches the existing rig. The exact depth of an
+// occluded joint is inferred; the original image positions guide the visible path.
+const segmentOneBody=[
+ [0,0,0,-12,0,0,12,0,0,5,-.012,0,.65],
+ [10,-2,0,-5,0,0,5,1,0,2,-.015,0,.75],
+ [18,3,0,0,.008,0,0,-1,0,-4,-.025,0,.92],
+ [25,2,0,0,0,0,0,-1,0,-3,-.018,0,.8],
+ [32,-3,0,0,0,0,2,2,0,4,.012,0,.5],
+ [40,-5,1,0,.006,0,2,3,-2,5,.023,0,.15],
+ [47,-4,0,-2,.005,0,-2,2,-3,5,.022,0,.12],
+ [52,-2,0,-5,0,1,-10,1,-4,5,.01,0,.5],
+ [56,-2,0,-13,0,2,-22,0,-4,7,.008,0,.55],
+ [60,-1,0,-22,0,3,-17,0,-4,5,.006,0,.55],
+ [65,1,1,-20,0,2,-12,0,0,4,-.008,0,.75],
+ [72,4,0,-3,.005,0,-3,-2,2,-4,-.022,0,.93],
+ [79,0,0,0,0,0,0,0,0,0,-.008,0,.65],
+ [84,1,0,0,0,0,4,0,0,0,0,0,.5],
+ [89,0,0,0,0,0,-9,0,0,0,0,0,.5],
+ [94,-1,0,9,.005,0,12,0,4,-3,0,0,.5],
+ [99,-4,-1,20,.006,1,12,3,5,-6,.017,0,.6],
+ [104,-3,-1,8,.007,0,-12,2,4,-5,.01,0,.6],
+ [109,5,0,-13,.004,0,-19,-3,-4,6,-.014,0,.65],
+ [116,5,1,-23,0,6,-15,-2,-3,6,-.016,0,.65],
+ [124,5,1,-24,0,7,-16,-2,-3,6,-.016,0,.65],
+ [130,3,2,-18,0,5,-10,0,-2,4,-.008,0,.55],
+ [135,-3,3,8,0,0,16,2,3,-5,.012,-.012,.45],
+ [140,-5,4,20,0,6,13,3,4,-7,.018,-.02,.4],
+ [146,-4,4,19,0,4,5,2,3,-6,.014,-.02,.4],
+ [151,-3,3,13,0,1,-6,1,2,-4,.01,-.015,.45],
+ [156,-3,2,8,0,0,5,2,3,-3,.016,-.01,.3],
+ [160,-2,0,3,.005,-3,14,1,4,-3,.017,0,.2],
+ [165,2,0,0,.003,0,5,-1,0,0,-.005,0,.6],
+ [169,2,0,0,0,0,0,-1,0,0,-.008,0,.6]
+].map(([f,...v])=>[f/30,...v]);
+const segmentOneLegs=[
+ [[0,'cross'],[12,'stand'],[17,'stand'],[25,'stand'],[32,'cross'],[38,'soft'],[43,'back'],[48,'back'],[52,'stand'],[65,'stand'],[72,'stand'],[79,'stand'],[84,'stand'],[99,'stand'],[124,'stand'],[135,'soft'],[140,'bend'],[148,'bend'],[153,'soft'],[160,'back'],[164,'stand'],[169,'stand']],
+ [[0,'stand'],[12,'soft'],[17,'back'],[21,'back'],[25,'soft'],[30,'stand'],[38,'stand'],[48,'stand'],[55,'stand'],[65,'soft'],[70,'back'],[75,'back'],[80,'stand'],[84,'stand'],[99,'stand'],[124,'stand'],[135,'soft'],[140,'bend'],[148,'bend'],[153,'soft'],[160,'stand'],[164,'soft'],[169,'soft']]
+].map(track=>track.map(([f,k])=>[f/30,...L[k],...LX[k]]));
+function segmentOnePose(t,old){
+ const a=trackAt(segmentOneArms[0],t),b=trackAt(segmentOneArms[1],t),l=trackAt(segmentOneLegs[0],t),r=trackAt(segmentOneLegs[1],t),c=trackAt(segmentOneBody,t);
+ const next={...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,bob:c[3],neck:c.slice(4,7),torsoYaw:c[7],pelvisYaw:c[8],weightShift:c.slice(9,11),shift:[0,0],support:[c[11],1-c[11]],ear:c[0]*rad*.3,earPitch:clamp(-c[4]*.25,-4,4),earFollow:clamp(c[5]*.12,-4,4),arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
+ // Stage 8 will replace the temporary overlap. Do not alter the remaining clip.
+ const w=1-ease01((t-160/30)/(9/30));
+ const blend=(x,y)=>Array.isArray(x)?x.map((v,i)=>blend(v,y[i])):typeof x==='number'?lerp(x,y,w):y;
+ for(const key of Object.keys(next))next[key]=blend(old[key],next[key]);
+ return next;
+}
+export function firestarterDancePose(seconds){
+ const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
+ return t<169/30?segmentOnePose(t,old):old;
 }

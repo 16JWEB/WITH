@@ -6,6 +6,12 @@ export function lakePoint(a,L=lakeSpec()){const r=lakeRad(a);return {x:L.x+Math.
 export function lakeBanks(z,L=lakeSpec()){function find(sign){let a=0,b=L.rx*1.05;for(let i=0;i<30;i++){const m=(a+b)/2;if(lakeNorm(L.x+sign*m,z,L)<1)a=m;else b=m;}return L.x+sign*(a+b)/2;}return {west:find(-1),east:find(1)};}
 export function lakeBedHeight(x,z,L=lakeSpec()){const t=Math.max(0,Math.min(1,(1-lakeNorm(x,z,L))/.20));return -3.4*t*t*(3-2*t);}
 export function cliffNorm(x,z,L=lakeSpec()){const c=L.cliff;return Math.hypot((x-c.x)/c.rx,(z-c.z)/c.rz);}
+// Conservative camera envelope of the layered rock mesh, including its maximum radial and height noise.
+export function lakeCliffCameraClearance(x,y,z,L=lakeSpec()){
+ const c=L.cliff,levels=[[0,1.04],[2,1.02],[5,.98],[8,.96],[11,.91],[14,.88],[17,.84],[20,.79],[23,.75],[24.5,.71],[25,.69]],h=Math.max(0,y-.65);let r=.69;
+ for(let i=1;i<levels.length;i++)if(h<=levels[i][0]){const a=levels[i-1],b=levels[i],t=(h-a[0])/(b[0]-a[0]);r=a[1]+(b[1]-a[1])*t;break;}
+ return Math.max(y-25.28,-y-.28,(cliffNorm(x,z,L)-r*1.067)*Math.min(c.rx,c.rz)-.28);
+}
 export function lakeClear(x,z,margin=0,L=lakeSpec()){return lakeNorm(x,z,L)<1+margin/Math.min(L.rx,L.rz)||cliffNorm(x,z,L)<1.12+margin/L.cliff.rx;}
 export function lakeObstacles(L=lakeSpec(),{customBridge=false}={}){
  const out=[],add=(x,z,r,h,cameraSpheres=[])=>out.push({x,z,r,h,cameraSpheres}),B=L.bridgeZ,bank=lakeBanks(B,L),c=L.cliff;

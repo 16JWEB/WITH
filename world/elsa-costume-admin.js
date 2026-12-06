@@ -396,11 +396,12 @@ function elsaBraidMotionState(root){
  }
  s={yaw:null,air:false,landing:false,kick:0,run:0,turn:0,phase:0,lift:0,sway:0,limit:1,meshes,samples};elsaBraidMotionStates.set(root,s);return s;
 }
-export function stepElsaHairMotion(root,dt,speed,yaw,vy,dash,air,landing,calm,arms){
+export function stepElsaHairMotion(root,dt,speed,yaw,vy,dash,air,landing,calm,arms,danceGain=1){
  if(!root)return;
  if(!root.visible){const prev=elsaBraidMotionStates.get(root);if(prev)for(const m of prev.meshes)m.morphTargetInfluences.fill(0);elsaBraidMotionStates.delete(root);return;}
  const s=elsaBraidMotionState(root),weights=elsaBraidDrive(s,dt,speed,yaw,vy,dash,air,landing,calm);
- const limit=elsaBraidArmLimit(s.samples,weights,arms);s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3);
+ if(danceGain!==1)for(let i=0;i<3;i++)weights[i]*=clamp(danceGain,0,1);
+ const limit=weights[0]+weights[1]+weights[2]<.0001?1:elsaBraidArmLimit(s.samples,weights,arms);s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3);
  for(const m of s.meshes)for(let i=0;i<3;i++)m.morphTargetInfluences[i]=weights[i]*s.limit;
 }
 export function elsaCorsetPoint(sample,u,v,extra=0){
@@ -826,17 +827,28 @@ export function stepElsaSparkle(root,dt,speed){
   s.time.value=(s.time.value+d*(1+.65*s.motion.value))%4096;
  }
 }
-export function stepElsaClothMotion(dress,cape,dt,speed,yaw,vy,dash,air,landing,calm,limbs){
+export function stepElsaClothMotion(dress,cape,dt,speed,yaw,vy,dash,air,landing,calm,limbs,danceGain=1){
  stepElsaSparkle(dress,dt,calm?0:speed);stepElsaSparkle(cape,dt,calm?0:speed);
  // Drive both garments from the same state to avoid asynchronous layer or train motion.
  const active=dress?.visible?dress:cape?.visible?cape:null;
  for(const root of [dress,cape])if(root&&!root.visible){const s=elsaClothStates.get(root);if(s){for(const m of s.meshes)m.morphTargetInfluences.fill(0);elsaClothStates.delete(root);}}
  if(!active)return;
  const s=elsaClothState(active),weights=elsaClothDrive(s,dt,speed,yaw,vy,dash,air,landing,calm);
+ if(danceGain!==1)for(let i=0;i<3;i++)weights[i]*=clamp(danceGain,0,1);
  let limit=1;
  for(const root of [dress,cape])if(root?.visible){const g=elsaClothState(root);limit=Math.min(limit,elsaClothCapsuleLimit(g.samples,weights,limbs));}
  s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3.2);
  for(const root of [dress,cape])if(root?.visible){const g=elsaClothState(root);for(const m of g.meshes)for(let i=0;i<3;i++)m.morphTargetInfluences[i]=weights[i]*s.limit;}
+}
+// FIRESTARTER session boundary: reset existing state without discarding geometry
+// or rebuilding the cached collision samples. Normal locomotion never calls this.
+export function resetElsaDanceMotion(dress,cape,hair){
+ for(const [root,states] of [[dress,elsaClothStates],[cape,elsaClothStates],[hair,elsaBraidMotionStates]]){
+  if(!root)continue;const s=states.get(root);if(!s)continue;
+  Object.assign(s,{yaw:null,air:false,landing:false,kick:0,run:0,turn:0,phase:0,lift:0,sway:0,limit:1});
+  if(s.weights)s.weights.fill(0);
+  for(const m of s.meshes)m.morphTargetInfluences.fill(0);
+ }
 }
 export function createElsaItem(T,id,sample,compact=false,model=null){
  const root=new T.Group();root.name='Avatar · '+id;root.userData.elsa=true;

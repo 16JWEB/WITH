@@ -1047,7 +1047,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=6':'./abc-arcade-ui.js?v=9');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(catchArcade&&adminWorld&&hasAdminAccess()){
-  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=13'),import('./word-catch-avatar.js?v=3')]);if(hasAdminAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:hasAdminAccess}),canAccess:()=>adminWorld&&hasAdminAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
+  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=14'),import('./word-catch-avatar.js?v=3')]);if(hasAdminAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:hasAdminAccess}),canAccess:()=>adminWorld&&hasAdminAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
  function uiFor(c){return c===catchArcade?catchUI:c===arcade?abcUI:null;}
  function activeArcadeUI(){return catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}

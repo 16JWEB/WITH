@@ -1,4 +1,4 @@
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=2';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts} from './with-fashion-products.js?v=3';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);
@@ -22,6 +22,18 @@ export function fashionPurchasePlan(w,old,id,now=Date.now()){
  if(old!==undefined){if(!validFashionReceipt(old,id))return fail('corrupt');return {ok:true,duplicate:true,balance:w.balance,revision:w.revision,productId:id};}
  const r=applyOperation(w,undefined,'spend',{source:'shop',id:'fashion-v1:'+id,amount:PAID_FASHION_PRICES[id]},now);
  return r.ok?{...r,receipt:{...r.receipt,productId:id},productId:id}:r;
+}
+// A set is one transaction containing individual immutable ownership receipts.
+export function fashionBatchPlan(w,old,id,expected=null,now=Date.now()){
+ const parts=fashionPurchaseParts(id);if(!parts||!validWallet(w)||!Array.isArray(old)||old.length!==parts.length)return fail('invalid');
+ for(let i=0;i<parts.length;i++)if(old[i]!==undefined&&!validFashionReceipt(old[i],parts[i]))return fail('corrupt');
+ const remaining=parts.filter((p,i)=>old[i]===undefined),amount=remaining.reduce((n,p)=>n+PAID_FASHION_PRICES[p],0);
+ if(!remaining.length)return {ok:true,duplicate:true,balance:w.balance,revision:w.revision,amount:0,receipts:[]};
+ if(expected!==null&&expected!==amount)return fail('price-changed');
+ if(amount>w.balance)return fail('insufficient');
+ let next=w;const receipts=[];
+ for(const p of remaining){const r=fashionPurchasePlan(next,undefined,p,now);if(!r.ok)return r;next=r.next;receipts.push(r.receipt);}
+ return {ok:true,duplicate:false,balance:next.balance,revision:next.revision,amount,receipts,next};
 }
 export function createAdminWallet(options={}){return createWallet(ADMIN_WALLET_DB,options);}
 export function createWorldWallet(options={}){return createWallet(PUBLIC_WALLET_DB,options);}
@@ -126,7 +138,7 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  }
  // The immutable spend receipt IS ownership, in the same atomic transaction as the balance.
  async function readFashionOwnership(){
-  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
+  if(disposed||!access())return fail('denied');
   try{const d=await getDB(),r=await transaction(d,'readonly',(tx,run,done)=>{
    const ids=Object.keys(PAID_FASHION_PRICES),owned=[],w=tx.objectStore('wallet').get('wallet'),store=tx.objectStore('receipts');let remaining=ids.length+1;
    const finish=()=>{if(--remaining===0){if(!validWallet(w.result))throw Error('corrupt');done({ok:true,ids:owned,balance:w.result.balance,revision:w.result.revision});}};
@@ -134,14 +146,14 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
    for(const id of ids){const q=store.get('shop:fashion-v1:'+id);q.onsuccess=run(()=>{if(q.result!==undefined){if(!validFashionReceipt(q.result,id))throw Error('corrupt');owned.push(id);}finish();});}
   });return access()&&!disposed?r:fail('denied');}catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
- async function purchaseFashion(id){
-  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');if(!FASHION_PURCHASES_ENABLED)return fail('preview-only');if(!paidFashion(id))return fail('invalid');
+ async function purchaseFashion(id,expected=null){
+  if(disposed||!access())return fail('denied');if(!FASHION_PURCHASES_ENABLED)return fail('preview-only');const parts=fashionPurchaseParts(id);if(!parts)return fail('invalid');
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{
-    const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get('shop:fashion-v1:'+id);let n=0;
-    const proceed=run(()=>{if(++n!==2)return;if(disposed||!access()){done(fail('denied'));return;}
-     const p=fashionPurchasePlan(a.result,b.result,id);if(p.ok&&!p.duplicate){wallets.put(p.next);receipts.add(p.receipt);delete p.next;}done(p);
-    });a.onsuccess=proceed;b.onsuccess=proceed;
+    const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),qs=parts.map(p=>receipts.get('shop:fashion-v1:'+p));let n=0;
+    const proceed=run(()=>{if(++n!==qs.length+1)return;if(disposed||!access()){done(fail('denied'));return;}
+     const p=fashionBatchPlan(a.result,qs.map(q=>q.result),id,expected);if(p.ok&&!p.duplicate){wallets.put(p.next);for(const receipt of p.receipts)receipts.add(receipt);delete p.next;}done(p);
+    });a.onsuccess=proceed;for(const q of qs)q.onsuccess=proceed;
    });
    if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});if(!r.duplicate)try{channel?.postMessage({type:'changed'});}catch{}}
    return r;

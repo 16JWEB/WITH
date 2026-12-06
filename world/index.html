@@ -2311,7 +2311,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{elsaCostume=await import('./elsa-costume-admin.js?v=17');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
+   try{elsaCostume=await import('./elsa-costume-admin.js?v=18');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
    catch(error){console.warn('Elsa costume test unavailable',error);}
   }
   let mojiriCostume=null;

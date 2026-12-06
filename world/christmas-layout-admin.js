@@ -1251,7 +1251,7 @@ export function buildWinterLandPreview(T){
    block(kiosk,gold,0,1.87,0,1.06,.14,.77);
    const screen=sign(kiosk,'탑승하기',0,1.55,.37,.84);screen.userData.parkRideId=id;boardingTargets.push(screen);
    block(kiosk,blue,0,1.14,.36,.66,.40,.065);
-   sign(kiosk,'WITH LAND',0,2.12,.06,1.38);
+   sign(kiosk,'탑승하기',0,2.16,.08,1.75);
    mesh(ball,lamp,kiosk,0,1.12,.42,.085,.085,.045);
    solid(side.x,side.z,.58,2.25);
   }
@@ -1264,6 +1264,8 @@ export function buildWinterLandPreview(T){
   cyl(gate,gold,0,.08,z,.28,.16);cyl(gate,wood,0,.72,z,.105,1.35);
   mesh(ball,gold,gate,0,1.42,z,.15,.15,.15);solid(e.x+1.45,e.z+z,.23,1.58);
  }
+ // Ground navigation stops at the cord; reserved boarding motion uses its own path.
+ for(let z=-1.15;z<=1.16;z+=.38)solid(e.x+1.45,e.z+z,.19,1.32);
  const cord=new T.Group();gate.add(cord);
  const cordPoints=[new T.Vector3(0,1.27,-1.48),new T.Vector3(0,1.05,0),new T.Vector3(0,1.27,1.48)];
  const rope=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cordPoints),20,.065,8,false),red);cord.add(rope);

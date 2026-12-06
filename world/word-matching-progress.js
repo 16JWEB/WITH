@@ -13,3 +13,16 @@ export function createMatchingHistory({canAccess,idb=globalThis.indexedDB}){
  async function read(){const d=await db();if(!canAccess())throw Error('denied');return new Promise((resolve,reject)=>{const t=d.transaction('words','readonly'),q=t.objectStore('words').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error||Error('read'));});}
  return {record,read};
 }
+
+// Write-ahead reward outbox. Each completed run gets its own durable key.
+// Wallet receipts remain the authority for exactly-once credit, including crash after credit.
+export const REWARD_PREFIX='WITH.admin.word-matching.reward.v1:';
+const validReceipt=p=>!!p&&typeof p.id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(p.id)&&Number.isSafeInteger(p.amount)&&p.amount>0&&p.amount<=1000000;
+export function createMatchingRewards({canAccess,wallet,storage=()=>globalThis.localStorage}){
+ function guard(){if(!canAccess())throw Error('denied');return storage();}
+ function stage(p){if(!validReceipt(p))throw Error('invalid reward');const st=guard(),key=REWARD_PREFIX+p.id,old=st.getItem(key);if(old!==null){const value=JSON.parse(old);if(!validReceipt(value)||value.id!==p.id||value.amount!==p.amount)throw Error('reward conflict');return;}st.setItem(key,JSON.stringify({id:p.id,amount:p.amount}));}
+ function list(){const st=guard(),items=[];for(let i=0;i<st.length;i++){const key=st.key(i);if(!key?.startsWith(REWARD_PREFIX))continue;const raw=st.getItem(key);if(raw===null)continue;const p=JSON.parse(raw);if(!validReceipt(p)||key!==REWARD_PREFIX+p.id)throw Error('invalid outbox');items.push(p);}return items;}
+ async function pay(p){if(!validReceipt(p))throw Error('invalid reward');stage(p);if(!canAccess())throw Error('denied');const receipt=await wallet?.earn({source:'test',id:'word-matching:'+p.id,amount:p.amount});if(!receipt?.ok)throw Error('wallet');guard().removeItem(REWARD_PREFIX+p.id);return receipt;}
+ async function recover(){let amount=0;for(const p of list()){await pay(p);amount+=p.amount;}return amount;}
+ return {stage,list,pay,recover};
+}

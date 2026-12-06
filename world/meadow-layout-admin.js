@@ -1,6 +1,6 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
-import {buildDutchWindmill} from './dutch-windmill-admin.js?v=2';
-import {buildTulipGarden} from './tulip-garden-admin.js?v=2';
+import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
+import {buildTulipGarden} from './tulip-garden-admin.js?v=3';
 import {buildSummitView} from './windmill-view-admin.js?v=1';
 export function hillHeight(x,z){
  const r=Math.hypot(x+72,z+72);

@@ -5,7 +5,8 @@ const states=new WeakMap();
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
 const GOLD=0xffdb00;
-const pikachuLight={value:0};
+const pikachuLight={value:0},pikachuFaceWidth={value:.745};
+export function setPikachuFaceFit(refined=true){pikachuFaceWidth.value=refined?.745:.815;}
 export function setPikachuLighting(ambient,key){
  const a=Number.isFinite(ambient)?ambient:2.1,k=Number.isFinite(key)?key:2.4;
  pikachuLight.value=clamp(((2.1-a)*.55+(2.4-k)*.45)/.96);
@@ -21,12 +22,14 @@ function installCostumeShader(material,kind,source=null){
   if(source&&typeof previous==='function')previous.call(source,shader,renderer);
   if(!shader.fragmentShader.includes(marker)||positioned&&!shader.vertexShader.includes(vertexMarker))return;
   shader.uniforms.withPikaNight=pikachuLight;
+  if(kind==='body')shader.uniforms.withPikaFaceWidth=pikachuFaceWidth;
   if(positioned){
    shader.vertexShader='varying vec3 vPikaRest;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace(vertexMarker,vertexMarker+'\nvPikaRest = position;\n');
   }
   shader.fragmentShader='uniform float withPikaNight;\n'+(positioned?'varying vec3 vPikaRest;\n':'')+
    (kind==='body'?`
+   uniform float withPikaFaceWidth;
    float pikaOval(vec2 p, vec2 center, vec2 radius){
     float d=length((p-center)/radius);
     return 1.0-smoothstep(0.91,1.0,d);
@@ -46,28 +49,24 @@ function installCostumeShader(material,kind,source=null){
    vec2 p = vPikaRest.xy;
    float front = smoothstep(0.015,0.10,vPikaRest.z);
    float back = 1.0-smoothstep(-0.10,-0.015,vPikaRest.z);
-   // Narrower front-facing opening; retain the original painted brows, eyes and cheeks.
-   // Keep the side of the hood yellow rather than wrapping the cream opening around the head.
-   // Wrap the oval around the curved cheek rather than cutting it off with a depth plane.
-   // The widest part curves gently toward the ear-side; top and chin retain their height.
-   float faceAngle = atan(abs(vPikaRest.x),vPikaRest.z);
-   float aperture = length(vec2(faceAngle/1.22,(p.y-1.375)/0.515));
-   float originalFace = 1.0-smoothstep(0.985,1.015,aperture);
-   // Fine edge follows the same continuous angular curve, with no secondary depth cutoff.
-   float seam = 1.0-smoothstep(0.004,0.014,abs(aperture-1.020));
+   // Front-view nearly circular aperture, measured in the original model XY plane.
+   // 0.745 / 0.62 = 1.20 aspect ratio for refined Usagi, wider only for legacy face artwork.
+   float aperture = length(vec2(p.x/withPikaFaceWidth,(p.y-1.33)/0.62));
+   float originalFace = front*(1.0-smoothstep(0.985,1.015,aperture));
+   float seam = front*(1.0-smoothstep(0.004,0.014,abs(aperture-1.020)));
    vec3 outfit = pikaGold*(1.0-0.025*seam);
    // Reference hood artwork, projected onto the original curved forehead.
    vec2 f = vec2(abs(p.x),p.y);
-   float eye = pikaOval(f,vec2(0.245,1.975),vec2(0.078,0.046));
+   float eye = pikaOval(f,vec2(0.245,2.000),vec2(0.078,0.040));
    outfit = mix(outfit,pikaInk,front*eye);
-   float glint = pikaOval(p,vec2(-0.265,1.990),vec2(0.022,0.014))
-       +pikaOval(p,vec2(0.225,1.990),vec2(0.022,0.014));
+   float glint = pikaOval(p,vec2(-0.265,2.015),vec2(0.022,0.014))
+       +pikaOval(p,vec2(0.225,2.015),vec2(0.022,0.014));
    outfit = mix(outfit,vec3(0.98),front*clamp(glint,0.0,1.0));
    float cheek = pikaOval(f,vec2(0.465,1.875),vec2(0.098,0.052));
    outfit = mix(outfit,vec3(0.82,0.025,0.016)*pikaShade,front*cheek);
-   float nose = pikaOval(p,vec2(0.0,1.950),vec2(0.026,0.012));
+   float nose = pikaOval(p,vec2(0.0,1.992),vec2(0.026,0.010));
    float m = abs(p.x);
-   float smileY = 1.913 + 0.022*pow(abs(m-0.066)/0.066,2.0);
+   float smileY = 1.956 + 0.018*pow(abs(m-0.066)/0.066,2.0);
    float smile = (1.0-smoothstep(0.006,0.012,abs(p.y-smileY)))*(1.0-smoothstep(0.125,0.139,m));
    outfit = mix(outfit,pikaInk,front*max(nose,smile));
    // Two brown stripes follow the original back exactly, rather than hovering over a new shell.
@@ -92,7 +91,7 @@ function installCostumeShader(material,kind,source=null){
   `:'gl_FragColor.rgb = pikaGold;';
   shader.fragmentShader=shader.fragmentShader.replace(marker,marker+'\n{\n'+common+(kind==='body'?body:kind==='ear'?ear:plain)+'\n}\n');
  };
- material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v4:'+kind+':'+(sourceKey?sourceKey.call(source):'');
+ material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v5:'+kind+':'+(sourceKey?sourceKey.call(source):'');
  material.needsUpdate=true;return material;
 }
 function fabric(T,kind){

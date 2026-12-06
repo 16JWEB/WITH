@@ -1050,7 +1050,7 @@ const portalLearned=()=>!adminWorld||portalBook?.unlocked===true;
 function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':'보유 스킬 없음';if(!learned)destinationPanel.hidden=true;}
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
-const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'목적지를 누르면 마법을 시전합니다. 벤치에서는 자동으로 일어납니다.';
+const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'현재 마을을 선택하면 시작 위치로 이동합니다. 벤치에서는 자동으로 일어납니다.';
 let selectedDestination=null;
 // Physical shortcuts work during Shift-dash and with Korean keyboard input enabled.
 function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF'||c==='KeyJ')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
@@ -1063,8 +1063,8 @@ function openDestinations(){
  destinationList.replaceChildren();
  for(const map of MAPS){const b=document.createElement('button');b.type='button';b.className='destination-item';const icon=document.createElement('span');icon.className='destination-icon';icon.textContent=map.icon;icon.setAttribute('aria-hidden','true');
  const copy=document.createElement('span');copy.className='destination-copy';const title=document.createElement('strong');title.textContent=map.name;const desc=document.createElement('small');desc.textContent=map.description;copy.append(title,desc);b.append(icon,copy);
- const current=map.id===activeMap&&!indoors;if(indoors&&map.id===activeMap)desc.textContent='현재 맵의 야외 시작 지점';b.disabled=current||!map.available;if(b.disabled){const note=document.createElement('span');note.className='destination-current';note.textContent=current?'현재 위치':'준비 중';b.append(note);}
- else b.addEventListener('click',()=>startMagic(map.id));
+ const current=map.id===activeMap;if(current)desc.textContent='현재 마을의 야외 시작 지점으로 이동';b.disabled=!map.available;if(current||b.disabled){const note=document.createElement('span');note.className='destination-current';note.textContent=b.disabled?'준비 중':'시작 위치';b.append(note);}
+ if(!b.disabled)b.addEventListener('click',()=>startMagic(map.id));
  destinationList.append(b);}
  skillPanel.hidden=true;destinationPanel.hidden=false;destinationHint.textContent=defaultDestinationHint;skillToggle.setAttribute('aria-expanded','true');
 }
@@ -1083,7 +1083,7 @@ function startMagic(mapId){
  if(towerMode!=='ground'){setSkillHint('전망대에서는 엘리베이터로 내려가 주세요.');return;}
  if(doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
- const chosen=destinationMap(mapId,activeMap,indoors);if(!chosen){setSkillHint('이동 가능한 다른 맵을 선택해 주세요.');return;}
+ const chosen=findMap(mapId);if(!chosen){setSkillHint('이동 가능한 맵을 선택해 주세요.');return;}
  if(groundDash||axelLanding){setSkillHint('활주와 착지가 끝난 다음 마법을 사용해 주세요.');return;}
  if(benchSupport||benchExit){setSkillHint('벤치에서 내려온 다음 마법을 사용해 주세요.');return;}
  if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
@@ -1107,8 +1107,8 @@ function updateMagic(dt){
  const mode=castClock.tick(dt),elapsed=castClock.elapsed;
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
-  const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.79':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.79':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}

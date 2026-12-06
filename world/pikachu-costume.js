@@ -37,37 +37,59 @@ export function createPikachuSuit(T,sample,compact=false){
  const root=new T.Group();root.name='Usagi wearing reference Pikachu costume';
  const yellow=fabric(T,GOLD,{side:T.DoubleSide}),black=fabric(T,INK,{roughness:.32,side:T.DoubleSide}),red=fabric(T,RED,{side:T.DoubleSide}),white=fabric(T,0xfffdf4,{roughness:.45,side:T.DoubleSide}),brown=fabric(T,BROWN,{side:T.DoubleSide});
  const vertexMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:0,emissive:0x403000,emissiveIntensity:.10});
- // A real open hood: original face, expressions and blink textures remain visible.
- const low=.105,high=2.12,center=1.385,ry=.465,rx=.985,seg=compact?48:72,rows=compact?56:84;
+ // Stage 1: independent rounded torso and fitted hood, not an enlarged Usagi body.
+ // Keep the original face as an exact UV-mapped surface inside a real fabric opening.
+ const low=.20,high=2.12,faceLow=.105,center=1.40,ry=.43,rx=.90,seg=compact?48:72,rows=compact?60:88;
  const bottom=center-ry,top=center+ry;
  const ease=(y,a,b)=>smooth((y-a)/(b-a));
  const cut=y=>{
   if(y<=bottom||y>=top)return 0;
   const w=rx*Math.sqrt(Math.max(0,1-((y-center)/ry)**2));
-  return Math.asin(Math.min(.985,w/Math.max(.001,sample(y,Math.PI/2)[0])));
+  return Math.asin(Math.min(.94,w/Math.max(.001,sample(y,Math.PI/2)[0])));
  };
  const outer=(y,a)=>{
   const v=sample(y,a),sin=Math.sin(a),cos=Math.cos(a);
-  const belly=.12*ease(y,.13,.36)*(1-ease(y,.62,.98));
-  const pad=.062*ease(y,low,.25)*(1-ease(y,2.04,high));
-  const crown=.105*ease(y,1.70,high);
-  return [v[0]+(pad+belly)*sin,y+crown,v[2]+(pad+belly*.8)*cos];
+  const q=clamp((y-low)/.87),cap=Math.sqrt(Math.max(0,1-Math.pow(2*q-1,2)));
+  const bodyX=.635*cap*(1-.06*q),bodyZ=.59*cap;
+  const join=ease(y,.68,1.055);
+  const pad=.048*(1-ease(y,2.045,high));
+  const x=bodyX*sin*(1-join)+(v[0]+pad*sin)*join;
+  const z=bodyZ*cos*(1-join)+(v[2]+pad*cos)*join;
+  // Crown lifts above the hood opening; its front is more upright, not a flat forehead.
+  const crown=.12*ease(y,top,high);
+  const brow=.15*ease(y,top,1.945)*(1-ease(y,2.025,high))*Math.pow(Math.max(0,cos),2);
+  return [x,y+crown,z+brow];
  };
  const heights=Array.from({length:rows-1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*(i+1)/rows))).concat([bottom,top]).sort((x,y)=>x-y).filter((v,i,z)=>i===0||v-z[i-1]>1e-6);
  const pos=[],idx=[],rings=[];
- pos.push(0,low-.008,0);
+ pos.push(0,low,0);
  for(const y of heights){const c=cut(y),at=pos.length/3;rings.push({at,closed:c===0});for(let j=0;j<=seg;j++)pos.push(...outer(y,c+(2*Math.PI-2*c)*j/seg));}
- const end=pos.length/3;pos.push(0,high+.105,0);
+ const end=pos.length/3;pos.push(0,high+.12,0);
  for(let j=0;j<seg;j++)idx.push(0,rings[0].at+j+1,rings[0].at+j);
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){const a=rings[i].at+j,b=a+1,c=rings[i+1].at+j,d=c+1;idx.push(a,b,c,b,d,c);}
  for(let j=0;j<seg;j++)idx.push(rings.at(-1).at+j,rings.at(-1).at+j+1,end);
  const shell=geo(T,pos,idx),normal=shell.getAttribute('normal');
  for(const r of rings)if(r.closed){const a=r.at,b=a+seg,x=normal.getX(a)+normal.getX(b),y=normal.getY(a)+normal.getY(b),z=normal.getZ(a)+normal.getZ(b),l=Math.hypot(x,y,z)||1;normal.setXYZ(a,x/l,y/l,z/l);normal.setXYZ(b,x/l,y/l,z/l);}
  normal.needsUpdate=true;
- mesh(T,root,shell,yellow,'Open-face golden padded costume');
+ mesh(T,root,shell,yellow,'Stage 1 rounded torso and fitted hood');
  function tube(points,r,mat,name,closed=false){return mesh(T,root,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'centripetal'),compact?44:72,r,compact?6:9,closed),mat,name);}
- const rim=[];for(let i=0;i<seg;i++){const a=2*Math.PI*i/seg,y=center+ry*Math.cos(a);rim.push(outer(y,Math.sign(Math.sin(a))*cut(y)));}
- tube(rim,.022,yellow,'Thin rounded hood opening',true);
+ // The face insert uses the same analytic positions and UV mapping as the original body.
+ const fp=[],fu=[],fi=[],faceRows=compact?32:48,faceSeg=compact?40:64;
+ function addFace(y,a){fp.push(...sample(y,a));fu.push(.5+a/(2*Math.PI),(y-faceLow)/(high-faceLow));}
+ addFace(bottom,0);
+ for(let i=1;i<faceRows;i++){const y=bottom+(top-bottom)*(.5-.5*Math.cos(Math.PI*i/faceRows)),c=cut(y);for(let j=0;j<=faceSeg;j++)addFace(y,-c+2*c*j/faceSeg);}
+ const last=fp.length/3;addFace(top,0);const stride=faceSeg+1;
+ for(let j=0;j<faceSeg;j++)fi.push(0,1+j+1,1+j);
+ for(let i=0;i<faceRows-2;i++)for(let j=0;j<faceSeg;j++){const a=1+i*stride+j,b=a+1;fi.push(a,b,a+stride,b,b+stride,a+stride);}
+ for(let j=0;j<faceSeg;j++){const a=1+(faceRows-2)*stride+j;fi.push(a,a+1,last);}
+ const fg=geo(T,fp,fi);fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));
+ mesh(T,root,fg,new T.MeshStandardMaterial({color:0xfff6df,roughness:.8}),'Original Usagi face insert');
+ // Real inner fabric thickness joins both surfaces without exposing the hidden body.
+ const rp=[],ri=[],rim=[];
+ for(let i=0;i<=seg;i++){const a=2*Math.PI*i/seg,y=center+ry*Math.cos(a),c=Math.sign(Math.sin(a))*cut(y),o=outer(y,c),v=sample(y,c);rp.push(...o,...v);if(i<seg)rim.push(o);}
+ for(let i=0;i<seg;i++){const a=2*i;ri.push(a,a+1,a+2,a+1,a+3,a+2);}
+ mesh(T,root,geo(T,rp,ri),yellow,'Soft inner hood lining');
+ tube(rim,.014,yellow,'Fine fitted opening edge',true);
  // Project the tiny Pikachu face on the crown ABOVE the separate Usagi face.
  // All patches follow the actual fitted fabric, including its curved sides.
  function point(x,y,lift=.012,back=false){
@@ -113,12 +135,18 @@ export function syncPikachuSuit(T,model,suit,on){
  if(state.active!==on){
   if(on&&!state.wear)state.wear=fabric(T,GOLD);
   for(const entry of state.parts)entry.p.material=on?state.wear:entry.material;
-  if(state.body)state.body.visible=on?true:state.bodyVisible;
+  if(state.body)state.body.visible=on?false:state.bodyVisible;
   if(state.tail)state.tail.visible=on?false:state.tailVisible;
   for(const ear of state.ears)if(ear)ear.visible=!on;
   state.active=on;
  }
  if(!on)return;
+ const face=suit.getObjectByName('Original Usagi face insert'),source=state.body?.material;
+ if(face&&source){
+  const mat=face.material;
+  if(!mat.userData.pikachuFace){mat.copy(source);mat.userData={...mat.userData,pikachuFace:true};mat.needsUpdate=true;}
+  if(mat.map!==source.map||mat.roughnessMap!==source.roughnessMap){const changed=!!mat.map!==!!source.map||!!mat.roughnessMap!==!!source.roughnessMap;mat.map=source.map;mat.roughnessMap=source.roughnessMap;if(changed)mat.needsUpdate=true;}
+ }
  let covers=anchors.get(suit);
  if(!covers){covers=[0,1].map(i=>suit.getObjectByName('Pikachu ear anchor '+i));anchors.set(suit,covers);}
  for(let i=0;i<2;i++){const a=state.ears[i]?.parent,c=covers[i],side=i===0?-1:1;if(!a||!c)continue;

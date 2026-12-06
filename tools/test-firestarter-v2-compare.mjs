@@ -1,0 +1,1 @@
+import * as T from 'three';import {createV2FirestarterComparison} from '../world/firestarter-v2-comparison-admin.js';console.log(JSON.stringify(createV2FirestarterComparison(T).verify(),null,2));

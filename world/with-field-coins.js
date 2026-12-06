@@ -50,7 +50,7 @@ export function createPickupState({items,wallet,canAccess,onCollect=()=>{},onCha
  function recover(){if(!dead&&!hydrated&&!reading&&clock()>=nextRefresh)void refresh();}
  return {entries,refresh,recover,touch,dispose(){dead=true;unsub?.();},get hydrated(){return hydrated;}};
 }
-export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAccess,map,spawn,limit,clear,compact=false,getPlayer=null}){
+export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAccess,map,spawn,limit,clear,compact=false,getPlayer=null,heightAt=null}){
  const layout=fieldLayout({map,spawn,limit,clear}),root=new T.Group();root.name='Admin field WITH COIN v1';
  const mats=[],geos=[],textures=[],visuals=new Map();
  const geo=g=>(geos.push(g),g),mat=m=>(mats.push(m),m);
@@ -79,7 +79,7 @@ export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAc
  const auraMat=mat(new T.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide}));
  const starMat=mat(new T.SpriteMaterial({map:starTex,transparent:true,depthWrite:false,toneMapped:false}));
  for(const e of layout){
-  const g=new T.Group();g.position.set(e.x,0,e.z);root.add(g);g.visible=false;
+  const g=new T.Group();g.position.set(e.x,heightAt?.(e.x,e.z)??0,e.z);root.add(g);g.visible=false;
   const body=new T.Group();g.add(body);const rare=coinTier(e.amount)==='rare';
   if(e.amount===1)coin(body,0,0,0);
   else if(e.amount<10){coin(body,-.19,-.07,-.14,-.23,.91);coin(body,.19,.04,-.05,.25,.91);coin(body,0,0,.16,0,1);}

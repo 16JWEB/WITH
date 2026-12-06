@@ -1521,7 +1521,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  const plinth=new T.Mesh(new T.CircleGeometry(2.8,compact?32:64),mats.stone2);plinth.rotation.x=-Math.PI/2;plinth.position.set(px,.048,pz);root.add(plinth);
  const star=[];for(let i=0;i<=10;i++){const a=Math.PI/2-i*Math.PI/5,r=i%2?1.25:2.25;star.push([px+r*Math.cos(a),2.58+r*Math.sin(a),pz-1.75]);}
  tube('gold',star,.10);tube('light',star.map(([x,y,z])=>[x,y,z+.12]),.036);
- for(const s of [-1,1]){const x=px+s*1.95;box('wood',x,.18,pz-1.75,.55,.36,.55);rod('gold',[x,.28,pz-1.75],[x,1.38,pz-1.75],.07);solid(x,pz-1.75,.34,1.4);}
+ for(const s of [-1,1]){const x=px+s*1.95;box('wood',x,.18,pz-1.75,.55,.36,.55);rod('gold',[x,.28,pz-1.75],[px+s*2.25*Math.sin(Math.PI/5),2.58-2.25*Math.cos(Math.PI/5),pz-1.75],.09);solid(x,pz-1.75,.34,1.4);}
  bow(px,4.78,pz-1.57,.63);
  // Low boundary ring on the snow, with an open walkable photo surface.
  const ring=[];for(let i=0;i<=48;i++){const a=i*Math.PI/24;ring.push([px+2.67*Math.cos(a),.065,pz+2.67*Math.sin(a)]);}tube('light',ring,.023);

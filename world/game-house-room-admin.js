@@ -3,10 +3,10 @@
 import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
 export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
 export const GAME_HALL_SLOTS=Object.freeze([
- Object.freeze({id:'abc',x:11.6,z:-7,active:true}),
- Object.freeze({id:'word-catch',x:11.6,z:7,active:true}),
- Object.freeze({id:'word-matching',active:false,reserved:true}),
- Object.freeze({id:'word-alchemist',x:11.6,z:0,active:false})
+ Object.freeze({id:'abc',x:11.6,z:-10.5,active:true}),
+ Object.freeze({id:'word-catch',x:11.6,z:3.5,active:true}),
+ Object.freeze({id:'word-matching',x:11.6,z:10.5,active:true}),
+ Object.freeze({id:'word-alchemist',x:11.6,z:-3.5,active:true})
 ]);
 export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){

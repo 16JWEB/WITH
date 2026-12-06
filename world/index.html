@@ -347,7 +347,7 @@ for(const target of doorTargets){const d=doors.find(x=>x.id===target.userData.ho
 if(mapParams.has('fromHouse')){const clean=new URL(location.href);clean.searchParams.delete('fromHouse');try{history.replaceState(null,'',clean.href);}catch(e){console.warn(e);}}
 // Keep the original shadow density by moving the same-sized light frustum with the player.
 const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity,shadowY=Infinity;
-function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x,y+shadowOffset.y,z+shadowOffset.z);}}
+function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;const hillShadow=!!terrainMesh&&Math.hypot(x+72,z+72)<43,scale=hillShadow?1.8:1;if(terrainMesh&&sun.shadow.camera.far!==(hillShadow?80:45)){sun.shadow.camera.far=hillShadow?80:45;sun.shadow.camera.updateProjectionMatrix();}if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x*scale,y+shadowOffset.y*scale,z+shadowOffset.z*scale);}}
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
 const FUR='#ffeab5',FUR_HEX=0xffeab5;
@@ -1631,22 +1631,23 @@ function poseCharacter(dt,actualSpeed){
 }
 const focus=new T.Vector3(0,1.25,0),goal=new T.Vector3();let oldStatus='',firstFrame=true;
 // Analytic camera obstruction against the tree canopy and trunk approximations.
-function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r){
+function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r,protectInside=false){
  const x=ox-cx,y=oy-cy,z=oz-cz,b=x*dx+y*dy+z*dz,c=x*x+y*y+z*z-r*r,disc=b*b-c;
- if(c<=0||disc<0)return Infinity;const t=-b-Math.sqrt(disc);return t>0?t:Infinity;
+ if(c<=0)return protectInside&&b<0?.18:Infinity;if(disc<0)return Infinity;const t=-b-Math.sqrt(disc);return t>0?t:Infinity;
 }
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
+ const hill=!!terrainMesh&&Math.hypot(origin.x+72,origin.z+72)<31;
  let nearest=wanted;
  for(const o of obs){
   if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+o.r+4)continue;
-  if(o.cameraSpheres){for(const b of o.cameraSpheres){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12);if(t<nearest)nearest=t-.18;}continue;}
+  if(o.cameraSpheres){for(const b of o.cameraSpheres){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12,hill);if(t<nearest)nearest=t-.18;}continue;}
   // Match the three existing tree crowns; trunk is approximated by short overlapping spheres.
   for(const [x,y,z,r] of [[o.x,o.h,o.z,1.43],[o.x-.65,o.h-.3,o.z+.12,.94],[o.x+.6,o.h+.05,o.z-.12,1.0]]){
    const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,x,y,z,r+.12);if(t<nearest)nearest=t-.18;
   }
   for(let y=.3;y<o.h;y+=.55){const t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,o.x,y,o.z,.43);if(t<nearest)nearest=t-.18;}
  }
- return Math.max(.65,nearest);
+ return Math.max(hill?.12:.65,nearest);
 }
 let actualCameraDistance=defaultView.distance;
 function followCamera(dt,instant=false){
@@ -3204,7 +3205,7 @@ function makeScarf(){
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
 initCheckpoint();
-if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=3');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
+if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
 </script></body></html>

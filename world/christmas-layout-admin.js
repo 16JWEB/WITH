@@ -1684,7 +1684,7 @@ export function buildWinterLandPreview(T){
   clock.update(t,night);
   rides.advance(t);updateCord(t);
   wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
-  carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
+  carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'),pos);
   decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);festivalNetwork.update(t,night);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
@@ -2018,7 +2018,55 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  for(const {key,mesh} of horseMeshes)if(key==='horse'){
   for(let i=0;i<CAROUSEL_MOTION.count;i++)mesh.setColorAt(i,new T.Color(colors[i%colors.length]));mesh.instanceColor.needsUpdate=true;
  }
- // No realtime lights or postprocess; a single additive point batch for soft glints.
+
+ // Continuous golden edge halos, using the same additive ribbon profile as the welcome chest.
+ const trimGlow=new T.ShaderMaterial({
+  uniforms:{strength:{value:.82},tint:{value:new T.Color(0xffb840)}},
+  vertexShader:`
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.0);
+    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
+    float s=length(modelViewMatrix[0].xyz);
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s+viewDir*.025*s;
+    vStrip=stripUV;gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
+   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
+    #include <colorspace_fragment>
+   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+ });
+ function glowRing(r,y,width){const n=compact?64:112;return {closed:true,width,points:Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2;return [r*Math.cos(a),y,r*Math.sin(a)];})};}
+ function glowBatch(parent,curves,name){
+  const pos=[],dir=[],uv=[],indices=[];
+  for(const {points,width,closed=false} of curves){
+   const offset=pos.length/3,n=points.length;
+   for(let i=0;i<n;i++){
+    const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
+    for(const side of [-1,1]){pos.push(...p);dir.push(dx/l,dy/l,dz/l);uv.push(side,width);}
+    if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dir,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.6;
+  const mesh=new T.Mesh(g,trimGlow);mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
+ }
+ glowBatch(root,[glowRing(R+.36,.33,.28)],'Carousel · fixed base golden halo');
+ const glowCurves=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34),glowRing(R+.065,.57,.33)];
+ for(const [y,r,h] of [[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0,.70,.18],[4.23,.98,.28]])glowCurves.push(glowRing(r+.025,y+h*.45,.12));
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,points=[];
+  for(let j=0;j<=16;j++){const r=.28+(R-.28)*j/16;points.push([r*Math.cos(a),carouselCanopyHeight(r,R)+.145,r*Math.sin(a)]);}
+  glowCurves.push({points,width:.23});
+ }
+ glowBatch(ride,glowCurves,'Carousel · rotating canopy and deck golden halos');
+ // One unshadowed light near the center, scaled with the ride and attenuated by distance.
+ const lightScale=spec.scale||1,carouselLight=new T.PointLight(0xffc47b,0,9.8*lightScale,2);
+ carouselLight.name='Carousel · warm interior illumination';carouselLight.position.set(0,3.05,0);carouselLight.castShadow=false;root.add(carouselLight);
+ // Existing soft glints complement continuous gold trim.
  const sparks=[];for(let i=0;i<(compact?16:32);i++){const a=i*Math.PI*2/(compact?16:32);sparks.push((R+.15)*Math.cos(a),4.32,(R+.15)*Math.sin(a));}
  const sparkGeo=new T.BufferGeometry();sparkGeo.setAttribute('position',new T.Float32BufferAttribute(sparks,3));sparkGeo.computeBoundingSphere();
  const uniforms={night:{value:0},clock:{value:0}};
@@ -2027,7 +2075,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   fragmentShader:`varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float v=exp(-r*r*7.)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(1.,.76,.33,v*a);}`});
  const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';ride.add(sparkMesh);
  let last=-Infinity,lastNight=null;
- function update(t,night,force=false){
+ function update(t,night,force=false,viewer=null){
   if(!Number.isFinite(t))return;
   ride.rotation.y=t*CAROUSEL_MOTION.angularSpeed;
   if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
@@ -2039,10 +2087,14 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
    for(const {mesh} of horseMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
+  const distance=viewer&&Number.isFinite(viewer.x)&&Number.isFinite(viewer.z)?Math.hypot(viewer.x-spec.x,viewer.z-spec.z):0;
+  const fade=Math.max(0,Math.min(1,(38*lightScale-distance)/(14*lightScale)));
+  trimGlow.uniforms.strength.value=night?1.12:.76;
+  carouselLight.intensity=(night?49:15)*lightScale*lightScale*fade;
   if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2cb:0xffe3a8);}
  }
  update(0,false);
- return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+2,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:0,compact}};
+ return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+4,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
 }
 
 

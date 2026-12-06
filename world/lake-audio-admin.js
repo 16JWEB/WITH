@@ -34,7 +34,7 @@ export function createLakeAudio({canPlay=()=>true,storage=()=>localStorage,Audio
  async function resume(){
   if(disposed||!enabled||!canPlay())return false;
   if(pending)return false;pending=true;const token=++request;
-  try{if(!ctx)build();if(ctx.state!=='running'){let timer;try{const started=await Promise.race([ctx.resume().then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),2500);})]);if(!started){if(token===request)pause();return false;}}finally{clearTimeout(timer);}}if(token!==request||disposed)return false;pending=false;
+  try{if(!ctx)build();if(ctx.state!=='running'){let timer;try{const active=ctx;const started=await Promise.race([active.resume().then(()=>{if(token!==request&&ctx===active&&!disposed&&(!enabled||!canPlay()||(paused&&!pending))){silence();if(active.state==='running')void active.suspend().catch(()=>{});}return true;}),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),2500);})]);if(!started){if(token===request)pause();return false;}}finally{clearTimeout(timer);}}if(token!==request||disposed)return false;pending=false;
    if(!enabled||!canPlay()){pause();return false;}if(ctx.state!=='running'){paused=true;silence();return false;}paused=false;gain(master.gain,volume,.12);if(lastMix)apply(lastMix);return true;
   }catch(e){if(token===request){pending=false;enabled=false;paused=true;silence();if(ctx){try{await ctx.close();}catch{}ctx=null;master=null;channels=[];}}return false;}
  }

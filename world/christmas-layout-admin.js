@@ -695,7 +695,7 @@ export function expansionLayout(winter){
   roads.length=0;
   const H=(x,z,w)=>roads.push({x,z,w,d:4.2,axis:'x'}),V=(x,z,d)=>roads.push({x,z,w:4.2,d,axis:'z'});
   // Keep the 3x3 district topology while extending links to the relocated facilities.
-  H(-66,0,84);H(66,0,84);
+  H(-66,0,84);H(49.5,0,51); // east promenade ends at the clock forecourt
   V(0,-57.5,67); // core to tower entrance at -90.5
   H(0,-36.5,144);H(0,44,74);H(0,94,74);
   V(0,34.25,19.5);V(0,101,14); // south core approach and spawn
@@ -721,7 +721,7 @@ export function expansionLayout(winter){
   if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
  }
  // Filter after deterministic generation so all retained scenery stays in place.
- const clearWinter=o=>!(o.x>43&&o.x<103&&o.z> -88&&o.z< -3)&&!(o.z< -40&&((o.x< -40)||(Math.abs(o.x)<33)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ const clearWinter=o=>!(o.x>WINTER_LAND.bounds.minX&&o.x<WINTER_LAND.bounds.maxX&&o.z>WINTER_LAND.bounds.minZ&&o.z<WINTER_LAND.bounds.maxZ)&&!(o.z< -40&&((o.x< -40)||(Math.abs(o.x)<33)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
  return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
 }
 export function buildExpansion(T,winter){
@@ -885,7 +885,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:-10,z:-10},wheel:{x:87,z:-19,r:14,hub:17.5,seconds:80},carousel:{x:54,z:-19,r:6},bounds:{minX:43,maxX:103,minZ:-88,maxZ:-3}});
+export const WINTER_LAND=Object.freeze({clock:{x:82,z:0},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:54,z:-19,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH Winter Land';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
@@ -901,7 +901,7 @@ export function buildWinterLandPreview(T){
  function ring(p,m,r,t,y=0,z=0){return mesh(new T.TorusGeometry(r,t,8,96),m,p,0,y,z);}
  function lights(p,positions,size=.09){const o=new T.InstancedMesh(ball,lamp,positions.length),dummy=new T.Object3D();positions.forEach(([x,y,z],i)=>{dummy.position.set(x,y,z);dummy.scale.setScalar(size);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();p.add(o);}
  function sign(p,title,x,y,z,w=7){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#67422f';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#e9bf72';ctx.lineWidth=8;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#fff1cd';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,256,64);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return mesh(new T.PlaneGeometry(w,w/4),new T.MeshBasicMaterial({map,side:T.DoubleSide}),p,x,y,z);}
- // Central plaza shoulder, preserving the hero tree and cross roads.
+ // Clock tower on the west-facing forecourt of the Ferris wheel.
  const cl=WINTER_LAND.clock,ct=group(cl.x,cl.z,'Snowy European clock tower');
  const apron=mesh(new T.CircleGeometry(4.4,48),stone,ct,0,.041,0);apron.rotation.x=-Math.PI/2;
  block(ct,stone,0,.32,0,5.5,.64,5.5);block(ct,cream,0,5.1,0,4.2,9.6,4.2);
@@ -940,11 +940,7 @@ export function buildWinterLandPreview(T){
  }
  for(let i=0;i<96;i++){const a=i*Math.PI/48;canopyLights.push([ca.r*Math.cos(a),4.37,ca.r*Math.sin(a)]);}
  lights(ride,canopyLights,.10);mesh(ball,gold,ride,0,6.8,0,.25,.4,.25);solid(ca.x,ca.z,6.45,6.8);
- for(const [x,z,title,roofMat] of [[51,-54,'WORD GAMES',red],[94,-54,'WINTER SHOP',blue]]){
-  const g=group(x,z,title);block(g,wood,0,1.4,0,4.7,2.8,3.1);block(g,glass,0,1.8,1.58,3.6,1.15,.08);
-  block(g,gold,0,.98,1.62,4.5,.19,.65);block(g,roofMat,0,3,0,5.2,.22,3.7);block(g,snow,0,3.18,0,5.3,.20,3.8);
-  sign(g,title,0,3.55,1.92,4.5);solid(x,z,2.9,4);
- }
+ // Redundant word-game booth and winter shop removed; the main game house is retained.
  const entry=group(72,-3.9,'Winter Land entrance');
  for(const x of [-3.6,3.6]){block(entry,wood,x,2,0,.48,4,.48);block(entry,gold,x,3.9,0,.64,.24,.64);solid(72+x,-3.9,.42,4);}
  block(entry,wood,0,4.03,0,7.8,.36,.45);sign(entry,'WINTER LAND',0,4.03,.27,7.2);

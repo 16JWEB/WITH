@@ -13,7 +13,7 @@ export function mojiriDancePose(seconds){
  });
  return {roll:.13*sway,tilt:-.045+.035*beat,yaw:.10*sway,bob:.028*pulse,arms,legs,ear:.045*beat};
 }
-export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[]}){
+export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]),nodes=[rig,...bones,...ears];
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
  let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0;
@@ -22,7 +22,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[]})
  function joint(node,x,y,z,w,order='XYZ'){
   e.set(x*rad,y*rad,z*rad,order);q.setFromEuler(e);node.quaternion.slerp(q,w);
  }
- function contact(){
+ function contact(air=0){
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
   let low=Infinity;
   const skins=limbs.map(l=>l.leg.skin).concat(footMeshes());
@@ -37,7 +37,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[]})
    skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);
    low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
   }
-  if(Number.isFinite(low)){rig.position.y+=clamp(.012-low,-.32,.32);rig.updateMatrixWorld(true);}
+  if(Number.isFinite(low)){rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-.32,.32);rig.updateMatrixWorld(true);}
  }
  function start(){if(rest)return false;rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;return true;}
  function stop(immediate=false){
@@ -51,7 +51,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[]})
   dt=clamp(Number.isFinite(dt)?dt:0,0,.04);entry+=dt;
   if(stopping){exit+=dt;if(exit>=.24){stop(true);return false;}}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
-  time=(time+dt)%DURATION;const p=mojiriDancePose(time);
+  time=(time+dt)%duration;const p=pose(time);
   restore();
   e.set(p.tilt,p.yaw,p.roll);q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
   for(let i=0;i<2;i++){
@@ -61,7 +61,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[]})
    joint(l.leg.bones[0],hip,0,side*3.15,w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
   }
-  contact();return true;
+  contact((p.air||0)*w);return true;
  }
  return {get active(){return !!rest;},get stopping(){return stopping;},start,stop,tick};
 }

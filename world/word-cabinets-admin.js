@@ -1,14 +1,14 @@
-// Administrator preview only. Static cabinets, no gameplay, rewards or word-data loading.
+// Administrator word cabinets; WORD CATCH is playable, the other two remain previews.
 export const WORD_CABINETS=Object.freeze([
  Object.freeze({id:'word-matching',title:'WORD MATCHING',subtitle:'Match the words',color:0x367c6c,accent:'#82e3c4',z:-5.5}),
  Object.freeze({id:'word-defense',title:'WORD DEFENSE',subtitle:'Protect the village',color:0x9f5044,accent:'#ffbe83',z:0}),
- Object.freeze({id:'word-rain',title:'WORD RAIN',subtitle:'Catch falling words',color:0x426c9e,accent:'#a6d8ff',z:5.5})
+ Object.freeze({id:'word-catch',title:'WORD CATCH',subtitle:'Catch words with magic',color:0x426c9e,accent:'#a6d8ff',z:5.5})
 ]);
 const X=10.78,WIDTH=2.76,HEIGHT=3.70,FRONT=1.10,BACK=.77;
 export function wordCabinetBounds(c){return {min:[X-FRONT,0,c.z-WIDTH/2],max:[X+BACK,HEIGHT,c.z+WIDTH/2]};}
 export function buildWordCabinets(T,{compact=false}={}){
  const root=new T.Group();root.name='Admin word game cabinet previews';
- const obstacles=[],bounds=[];
+ const obstacles=[],bounds=[];let catchArcade=null;
  const material=(color,roughness=.73)=>new T.MeshStandardMaterial({color,roughness});
  const oak=material(0xb8793d),honey=material(0xd9a361),dark=material(0x69412b),cream=material(0xffdf9e),key=material(0xffecd0,.55);
  const box=new T.BoxGeometry(1,1,1);
@@ -44,9 +44,9 @@ export function buildWordCabinets(T,{compact=false}={}){
     ['snow','light','gift'].forEach((s,i)=>{const x=48+i*156,y=32+i*18;pill(g,x,y,110,42,'#8f514b');label(g,s,x+55,y+21,24);});
     g.fillStyle='#e6b879';g.fillRect(180,132,152,70);for(let i=0;i<5;i++)g.fillRect(180+i*34,115,17,25);g.fillStyle='#754f3b';g.fillRect(236,162,40,40);label(g,'TYPE TO DEFEND',256,218,20,c.accent);
    }else{
-    ['cloud','winter','happy','star'].forEach((s,i)=>{const x=22+i*122,y=22+(i%3)*52;pill(g,x,y,110,40,'#4279a6');label(g,s,x+55,y+20,22);g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();g.moveTo(x+55,y-14);g.lineTo(x+55,y-2);g.stroke();});pill(g,139,190,234,42,'#172c44');label(g,'winter_',256,211,25,c.accent);
+    ['cloud','winter','happy','star'].forEach((s,i)=>{const x=22+i*122,y=22+(i%3)*52;pill(g,x,y,110,40,'#524779');label(g,s,x+55,y+12,20);label(g,['구름','겨울','행복한','별'][i],x+55,y+30,14,'#e2d5ff');g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();g.moveTo(x+55,y-14);g.lineTo(x+55,y-2);g.stroke();});pill(g,139,190,234,42,'#172c44');label(g,'winter_',256,211,25,c.accent);
    }
-   g.fillStyle='#10202e';g.fillRect(0,236,w,20);label(g,'COMING SOON',256,246,15,c.accent);
+   g.fillStyle='#10202e';g.fillRect(0,236,w,20);label(g,c.id==='word-catch'?'PLAY NOW · MAGIC LASSO':'COMING SOON',256,246,15,c.accent);
   });part(display,screenGeo,screen,0,0,.171);
   const deck=new T.Group();deck.position.set(0,1.57,.62);deck.rotation.x=.25;cabinet.add(deck);
   const slab=part(deck,deckGeo,cream,0,0,0);slab.rotation.x=-Math.PI/2;
@@ -57,8 +57,8 @@ export function buildWordCabinets(T,{compact=false}={}){
   part(cabinet,crownGeo,honey,0,3.31,.38);part(cabinet,crownInset,accent,0,3.31,.53);
   const marquee=texture(512,104,(g)=>{label(g,c.title,256,32,39);label(g,c.subtitle,256,76,23,'#ffebca');});part(cabinet,marqueeGeo,marquee,0,3.31,.579);
   const badge=texture(512,150,(g)=>{label(g,'WITH',256,50,51,'#70432b');label(g,'GAME HOUSE',256,111,26,'#70432b');});part(cabinet,badgeGeo,badge,0,.76,.847);
-  bounds.push(wordCabinetBounds(c));
+  const bound=wordCabinetBounds(c);bounds.push(bound);if(c.id==='word-catch')catchArcade={kind:'catch',root:cabinet,target:cabinet,bounds:bound,label:{x:X-.52,y:HEIGHT+.15,z:c.z},front:{x:X-2.65,z:c.z,heading:Math.PI/2}};
   for(const dz of [-.87,0,.87])obstacles.push({x:X-.16,z:c.z+dz,r:1.17,h:HEIGHT});
  }
- return {root,obstacles,bounds};
+ return {root,obstacles,bounds,catchArcade};
 }

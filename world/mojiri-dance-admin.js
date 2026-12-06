@@ -61,11 +61,12 @@ export function createFirestarterGarmentFloor(T,heightAt,guard=null){
   for(const i of ids){
    mesh.getVertexPosition(i,v);world.copy(v).applyMatrix4(mesh.matrixWorld);
    const gap=heightAt(world.x,world.z)+.012-world.y;
-   if(!(gap>0)||!Number.isFinite(gap))continue;
+   if(!Number.isFinite(gap))continue;
+   target.copy(world);if(gap>0)target.y+=gap;
+   if(guardLoose)guard(world,target);
+   if(target.distanceToSquared(world)<1e-12)continue;
    if(!s){const live=g.clone();s={source:g,live,culled:mesh.frustumCulled,next:new Float32Array(source.array.length)};states.set(mesh,s);}
    if(!changed)s.next.set(source.array);
-   target.copy(world);target.y+=gap;
-   if(guardLoose)guard(world,target);
    // A displacement vector uses the inverse linear transform only; no
    // repeated homogeneous point transform for a pure world-height offset.
    const m=matrix.elements,dx=target.x-world.x,dy=target.y-world.y,dz=target.z-world.z,k=i*3;
@@ -96,15 +97,25 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  // Only consider new overlap caused by a floor correction on loose cloth;
  // leave the fitted neckline, skin weights and intended contact seams alone.
  function guardGarmentFloor(original,target){
+  // Ignore the fitted seams and sub-.02 intersections. Only loose cloth
+  // reaches this guard. A small radial correction never scales bones.
   const penetration=v=>{clothP.copy(v).applyMatrix4(clothInv);if(headRig?.active)headRig.unpose(clothP);return Math.max(0,bodyClearance(clothP.x,clothP.y,clothP.z,0));};
-  const allowed=penetration(original)+.012;let best=penetration(target);if(best<=allowed)return;
-  clothDirection.copy(target).sub(clothCenter);clothDirection.y=0;if(clothDirection.lengthSq()<1e-8)clothDirection.set(1,0,0);else clothDirection.normalize();
+  let best=penetration(target);if(best<=.02)return;
   clothBest.copy(target);
-  // Horizontal displacement stays bounded; re-evaluate terrain at the new
-  // position. Never choose a worse intersection or lower a floor vertex.
-  for(const distance of [.06,.12,.18]){
-   clothTry.copy(target).addScaledVector(clothDirection,distance);clothTry.y=Math.max(target.y,heightAt(clothTry.x,clothTry.z)+.012);
-   const p=penetration(clothTry);if(p<best-1e-5){best=p;clothBest.copy(clothTry);}if(best<=allowed)break;
+  const radius=Math.hypot(clothP.x,clothP.z);
+  if(radius>1e-5){
+   const push=Math.min(.06,best+.003);
+   clothTry.copy(clothP);clothTry.x+=clothP.x/radius*push;clothTry.z+=clothP.z/radius*push;
+   if(headRig?.active)headRig.point(clothTry);clothTry.applyMatrix4(rig.matrixWorld);
+   clothTry.y=Math.max(clothTry.y,heightAt(clothTry.x,clothTry.z)+.012);
+   const p=penetration(clothTry);if(p<best-1e-5){best=p;clothBest.copy(clothTry);}
+  }
+  if(best>.02&&target.y>original.y+1e-5){
+   clothDirection.copy(target).sub(clothCenter);clothDirection.y=0;if(clothDirection.lengthSq()<1e-8)clothDirection.set(1,0,0);else clothDirection.normalize();
+   for(const distance of [.06,.12,.18]){
+    clothTry.copy(target).addScaledVector(clothDirection,distance);clothTry.y=Math.max(target.y,heightAt(clothTry.x,clothTry.z)+.012);
+    const p=penetration(clothTry);if(p<best-1e-5){best=p;clothBest.copy(clothTry);}if(best<=.02)break;
+   }
   }
   target.copy(clothBest);
  }

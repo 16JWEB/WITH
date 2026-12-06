@@ -2,7 +2,8 @@
 export const FASHION_ID='with-fashion';
 export const FASHION_ROOM=Object.freeze({half:12,height:7.8,limit:11.15,spawn:{x:0,z:9.35,heading:Math.PI},door:{id:FASHION_ID,x:0,z:11.91,front:{x:0,z:10.65},side:-1,heading:0,pickWidth:3.4,pickHeight:3.65,pickBase:0}});
 export function fashionDoor(shop){return {id:FASHION_ID,x:shop.x,z:shop.z+shop.d/2+.27,front:{x:shop.x,z:shop.z+shop.d/2+2.45},side:1,heading:Math.PI,pickWidth:3.5,pickHeight:3.8,pickBase:0};}
-export const FASHION_NPC=Object.freeze({x:0,z:2.8,radius:3.15,label:Object.freeze({x:0,y:3.38,z:2.8})});
+// Back third of the 24-unit room, centered on the main aisle.
+export const FASHION_NPC=Object.freeze({x:0,z:-4,radius:3.15,label:Object.freeze({x:0,y:3.38,z:-4})});
 export function nearFashionClerk(position){return !!position&&Number.isFinite(position.x)&&Number.isFinite(position.z)&&(position.x-FASHION_NPC.x)**2+(position.z-FASHION_NPC.z)**2<=FASHION_NPC.radius**2;}
 export const FIXTURES=Object.freeze([
  {id:'fashion-clerk',x:FASHION_NPC.x,z:FASHION_NPC.z,w:1.70,d:1.38,h:2.96},

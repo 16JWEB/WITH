@@ -48,11 +48,13 @@ function installCostumeShader(material,kind,source=null){
    float back = 1.0-smoothstep(-0.10,-0.015,vPikaRest.z);
    // Narrower front-facing opening; retain the original painted brows, eyes and cheeks.
    // Keep the side of the hood yellow rather than wrapping the cream opening around the head.
-   float aperture = length(vec2(p.x/0.83,(p.y-1.375)/0.515));
-   float faceFront = smoothstep(0.20,0.28,vPikaRest.z);
-   float originalFace = faceFront*(1.0-smoothstep(0.985,1.015,aperture));
-   // A shallow fabric edge, not a dark recessed groove.
-   float seam = faceFront*(1.0-smoothstep(0.004,0.014,abs(aperture-1.020)));
+   // Wrap the oval around the curved cheek rather than cutting it off with a depth plane.
+   // The widest part curves gently toward the ear-side; top and chin retain their height.
+   float faceAngle = atan(abs(vPikaRest.x),vPikaRest.z);
+   float aperture = length(vec2(faceAngle/1.22,(p.y-1.375)/0.515));
+   float originalFace = 1.0-smoothstep(0.985,1.015,aperture);
+   // Fine edge follows the same continuous angular curve, with no secondary depth cutoff.
+   float seam = 1.0-smoothstep(0.004,0.014,abs(aperture-1.020));
    vec3 outfit = pikaGold*(1.0-0.025*seam);
    // Reference hood artwork, projected onto the original curved forehead.
    vec2 f = vec2(abs(p.x),p.y);
@@ -90,7 +92,7 @@ function installCostumeShader(material,kind,source=null){
   `:'gl_FragColor.rgb = pikaGold;';
   shader.fragmentShader=shader.fragmentShader.replace(marker,marker+'\n{\n'+common+(kind==='body'?body:kind==='ear'?ear:plain)+'\n}\n');
  };
- material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v3:'+kind+':'+(sourceKey?sourceKey.call(source):'');
+ material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v4:'+kind+':'+(sourceKey?sourceKey.call(source):'');
  material.needsUpdate=true;return material;
 }
 function fabric(T,kind){

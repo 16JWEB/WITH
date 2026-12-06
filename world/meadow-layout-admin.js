@@ -1,4 +1,5 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
+import {MEADOW_SQUARE_SPEC} from './with-square-admin.js?v=2';
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
 import {buildSummitView} from './windmill-view-admin.js?v=3';
@@ -32,7 +33,7 @@ export function hillAirOffset(jump,previousGround,nextGround){return jump+previo
 export function meadowGroundAxis(n=100){const a=Array.from({length:n+1},(_,i)=>-170+340*i/n);for(const v of [-107,-94,-7,-4,26,94])a[Math.round((v+170)*n/340)]=v;return a;}
 export function meadowGroundColor(x,z){return Math.max(0,Math.min(1,.5+.2*Math.sin(x*.25-z*.15)+.15*Math.cos(z*.4)));}
 export function meadowPreviewLayout(){
- const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-49,z:60,half:45},{id:'plaza-reserve',x:0,z:0,half:9.65},{id:'windmill-hill',x:-57,z:-57,half:51},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
+ const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'legacy-shop-clearing',x:34,z:54,half:7},{id:'with-square',name:'위드스퀘어',x:MEADOW_SQUARE_SPEC.x,z:MEADOW_SQUARE_SPEC.z,half:MEADOW_SQUARE_SPEC.half,reserved:true},{id:'lake-reserve',x:-49,z:60,half:45},{id:'plaza-reserve',x:0,z:0,half:9.65},{id:'windmill-hill',x:-57,z:-57,half:51},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
  const lake=lakeSpec(),detourZ=24;
  const road=(x,z,w,d,axis)=>roads.push({x,z,w,d,axis});
  road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
@@ -44,7 +45,10 @@ export function meadowPreviewLayout(){
  // Preserve all existing districts and add a connected outer circuit for future content.
  const outerLoop=90;
  road(outerLoop,0,4.2,outerLoop*2+4.2,'z');road(outerLoop/2,outerLoop,outerLoop,4.2,'x');road(-105,12,4.2,24+4.2,'z');road(-104,89.5,4.2,23+4.2,'z');road(-52,101,104+4.2,4.2,'x');road(outerLoop/2,-outerLoop,outerLoop,4.2,'x');road(-105,-52.5,4.2,105,'z');road(-52.5,-105,105+4.2,4.2,'x');
- return {limit,loop,outerLoop,oldLimit,roads,plots,lake,lakeClear:(x,z)=>lakeClear(x,z,1),heightAt:meadowSurfaceHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
+ const originalRoadCount=roads.length;
+ // Link the plaza gate to both east circuits; connect the south and east edges, outside the building footprint.
+ road((loop+outerLoop)/2,39.8,outerLoop-loop,4.2,'x');road(65,41.4,4.2,3.2,'z');road(65,88.5,4.2,3,'z');road(88.5,65,3,4.2,'x');
+ return {limit,loop,outerLoop,oldLimit,roads,originalRoadCount,plots,lake,lakeClear:(x,z)=>lakeClear(x,z,1),heightAt:meadowSurfaceHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
 export function buildMeadowPreview(T,{compact=false}={}){
  const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[];
@@ -99,20 +103,17 @@ export function buildMeadowPreview(T,{compact=false}={}){
  const wx=-57,wz=-57,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
  outer.add(mill.root);obstacles.push(...mill.obstacles);
  const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);const view=buildSummitView(T,{heightAt:hillHeight,flowers:garden.flowers,compact});outer.add(view.root);benches.push(...view.benches);benchTargets.push(...view.benchTargets);obstacles.push(...view.obstacles);layout.gardenClear=(x,z)=>garden.clearGrass(x,z)||view.clearGrass(x,z)||lakeArea.clearGrass(x,z)||bridge.clearGrass(x,z)||lakeNature.clearGrass(x,z);let gardenTime=0,bedLinked=false;
- // Picnic clearing, flower garden and a closed future shop (no new transactions).
+ // Preserve the picnic clearing; the closed placeholder shop is replaced by WITH SQUARE.
  flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
  const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
  mesh(box,wood,-25,.28,17,.9,.55,.65);block(-25,17,.55,.55,[]);
- const shop=new T.Group();shop.position.set(34,0,54);outer.add(shop);shop.name='Future WITH shop (closed)';
- mesh(box,cream,0,1.8,0,7,3.6,5,shop);const r=mesh(new T.CylinderGeometry(3.6,3.6,7.6,3),green,0,4.15,0,1,1,.78,shop);r.rotation.z=Math.PI/2;
- mesh(box,wood,0,1,2.53,1.25,2,.13,shop);for(const x of [-2.2,2.2])mesh(box,mat(0x82b8c7),x,2.05,2.54,1.45,1.1,.12,shop);
- for(const x of [31.5,34,36.5])for(const z of [52.4,54,55.6])block(x,z,1.55,4.8);
  let seed=3127;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const oldBanks=lakeBanks(layout.lake.bridgeZ,layout.lake),oldWest=oldBanks.west-1.1,oldEast=oldBanks.east+1.1;
- const treeRoads=layout.roads.map(r=>r.z===layout.lake.bridgeZ&&r.axis==='x'?(r.x< -49?{...r,x:(-104+oldWest)/2,w:oldWest+104}:{...r,x:oldEast/2,w:-oldEast}):r);
- const open=(x,z)=>!lakeClear(x,z,3)&&!treeRoads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!layout.plots.some(p=>p.id!=='lake-reserve'&&Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
+ const treeRoads=layout.roads.slice(0,layout.originalRoadCount).map(r=>r.z===layout.lake.bridgeZ&&r.axis==='x'?(r.x< -49?{...r,x:(-104+oldWest)/2,w:oldWest+104}:{...r,x:oldEast/2,w:-oldEast}):r);
+ const open=(x,z)=>!lakeClear(x,z,3)&&!treeRoads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!layout.plots.some(p=>p.id!=='lake-reserve'&&p.id!=='with-square'&&Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
+ const plaza=MEADOW_SQUARE_SPEC;const newClear=(x,z)=>Math.abs(x-plaza.x)<plaza.half+2&&Math.abs(z-plaza.z)<plaza.half+2||layout.roads.slice(layout.originalRoadCount).some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2);
  const trunks=[],crowns=[];
- for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx>0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;if(lakePathDistance(xx,zz,bridge.paths)<=3.5||bridge.clearGrass(xx,zz)||lakeNature.clearTrees(xx,zz))continue;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
+ for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx>0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;if(lakePathDistance(xx,zz,bridge.paths)<=3.5||bridge.clearGrass(xx,zz)||lakeNature.clearTrees(xx,zz)||newClear(xx,zz))continue;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);

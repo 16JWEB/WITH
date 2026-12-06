@@ -175,6 +175,8 @@ if(window===window.top&&touch.matches&&new URLSearchParams(location.search).get(
  const worldUrl=()=>{try{const u=new URL(frame.contentWindow.location.href);if(u.origin===location.origin&&u.pathname===location.pathname){u.searchParams.delete('arrival');u.searchParams.delete('fromHouse');return u.href;}}catch{}return location.href;};
  const armBack=installWorldBackGuard(()=>true,worldUrl,()=>{try{frame.contentWindow.withWorldHardwareBack?.();}catch{}},'world');
  window.withWorldBackArm=child=>{if(child===frame.contentWindow)armBack();};
+ // Module startup can resolve a saved map after the iframe load event.
+ window.withWorldSyncLocation=child=>{if(child!==frame.contentWindow)return;try{history.replaceState(history.state,'',worldUrl());document.title=frame.contentDocument.title||'WITH · WORLD';}catch{}};
  window.withWorldExitToHome=child=>{if(child===frame.contentWindow)armBack.exitToHome();};
  frame.src=location.href;shell.append(frame);document.body.append(shell);fit();armBack();return;
 }
@@ -227,12 +229,17 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
- const savedCheckpoint=checkpoint.read(),resumeRequested=mapParams.get('resume')==='1';
+ const savedCheckpoint=checkpoint.read();
  const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
- if(resumeRequested&&!arrivalRequested&&!mapParams.has('fromHouse')&&!mapParams.has('map')&&savedCheckpoint){
-  mapParams.set('map',savedCheckpoint.map);if(savedCheckpoint.house&&validHouse(savedCheckpoint.house,savedCheckpoint.map==='christmas'))mapParams.set('house',savedCheckpoint.house);
+ // Bare world URLs and app updates resume the latest checkpoint by default.
+ // Explicit destinations and portal/door transitions still take precedence.
+ if(!arrivalRequested&&!mapParams.has('fromHouse')&&!findMap(mapParams.get('map'))&&savedCheckpoint){
+  mapParams.set('map',savedCheckpoint.map);
+  if(!mapParams.has('house')&&savedCheckpoint.house&&validHouse(savedCheckpoint.house,savedCheckpoint.map==='christmas'))mapParams.set('house',savedCheckpoint.house);
  }
- if(resumeRequested){mapParams.delete('resume');try{const u=new URL(location.href);u.search=mapParams.toString();history.replaceState(history.state,'',u.href);}catch{}}
+ mapParams.delete('resume');
+ if(!findMap(mapParams.get('map')))mapParams.set('map',MAPS[0].id);
+ try{const u=new URL(location.href);u.search=mapParams.toString();if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch{}
  const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
  const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
  // The plaza-side cottage is the game house on both maps; the southeast winter cottage stays empty.
@@ -1252,6 +1259,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
   if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,4.5,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
+  try{window.parent.withWorldSyncLocation?.(window);}catch{}
   document.getElementById('worldBack').addEventListener('click',saveCheckpoint,{capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCheckpoint();},{capture:true});
   window.addEventListener('pagehide',saveCheckpoint);

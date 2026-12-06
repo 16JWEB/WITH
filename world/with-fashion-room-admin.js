@@ -12,7 +12,6 @@ export const FIXTURES=Object.freeze([
  {id:'accessories',x:9.3,z:-4.2,w:3,d:5.7,h:3.3},
  {id:'shoes',x:9.3,z:2.5,w:3,d:4.5,h:2.8},
  {id:'cashier',x:-8.2,z:7.9,w:4.4,d:1.75,h:1.3},
- {id:'feature',x:0,z:-.9,w:3.1,d:3.1,h:2.9},
  {id:'fitting-back',x:6.7,z:-10.65,w:5.4,d:.5,h:3.9},
  {id:'fitting-left',x:4.2,z:-8.8,w:.35,d:3.5,h:3.9},
  {id:'fitting-right',x:9.2,z:-8.8,w:.35,d:3.5,h:3.9},
@@ -62,10 +61,9 @@ export function buildFashionRoom(T,{compact=false}={}){
  plaque('WITH FASHION','FASHION  ·  ACCESSORIES  ·  LIFESTYLE',0,5.1,-11.81,9.8,1.3);
  // Side-wall decorative warm windows and brass insets.
  for(const s of [-1,1])for(const z of [-6,5]){box('glass',s*11.76,4.3,z,.05,2.5,3.1);for(const d of [-1.58,0,1.58])box('gold',s*11.70,4.3,z+d,.08,2.65,.08);for(const y of [3.0,5.6])box('gold',s*11.70,y,z,.09,.08,3.25);}
- // Low central runway carpet and display podium. No floor coplanarity.
+ // Keep the central runway carpet; leave the clerk approach open.
  box('rug',0,.021,4.6,4.8,.042,10.1);
  for(const x of [-2.24,2.24])box('gold',x,.049,4.6,.045,.012,9.8);
- cyl('ivory',0,.17,-.9,1.51,.34);cyl('gold',0,.35,-.9,1.46,.10);cyl('blush',0,.43,-.9,1.39,.06);
  function dress(x,z,y,k,scale=1,ry=0){const g=new T.Group();g.position.set(x,y,z);g.rotation.y=ry;g.scale.setScalar(scale);root.add(g);
   const shape=new T.Shape();shape.moveTo(-.27,.64);shape.quadraticCurveTo(0,.48,.27,.64);shape.lineTo(.36,.33);shape.lineTo(.25,.04);shape.quadraticCurveTo(.59,-.46,.71,-.89);shape.quadraticCurveTo(0,-1.05,-.71,-.89);shape.quadraticCurveTo(-.59,-.46,-.25,.04);shape.lineTo(-.36,.33);shape.closePath();
   const obj=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.055,bevelSize:.05,bevelSegments:compact?1:2,steps:1}),m[k]);obj.position.z=-.12;g.add(obj);
@@ -73,9 +71,8 @@ export function buildFashionRoom(T,{compact=false}={}){
   const stand=new T.Mesh(cylinder,m.gold);stand.scale.set(.065,.95,.065);stand.position.y=-1.14;g.add(stand);
   const foot=new T.Mesh(cylinder,m.gold);foot.scale.set(.35,.08,.35);foot.position.y=-1.60;g.add(foot);
  }
- dress(0,-.9,2.2,'blue',1.02,0);
  // Independent boutique clerk: a cream rabbit with lavender uniform, gold brooch and name tag.
- // The existing display podium stays behind the NPC; its collision does not overlap the clerk.
+ // Open aisle in front of the NPC.
  const clerk=new T.Group();clerk.name='WITH FASHION · 점원 NPC';clerk.position.set(FASHION_NPC.x,.05,FASHION_NPC.z);root.add(clerk);
  const plush=new T.Group();clerk.add(plush);
  const npcM={fur:mat(0xffe6b5),ear:mat(0xf1b6b4),jacket:mat(0x9c84bc),lapel:mat(0xe4d4f2),skirt:mat(0x685479),dark:mat(0x453438),cheek:mat(0xf3afaa),gold:m.gold,cream:m.cream};

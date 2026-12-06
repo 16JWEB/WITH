@@ -839,7 +839,7 @@ export function constrainTowerWalk(x,z){
  if(r>s.walkRadius)return {x:s.x+dx*s.walkRadius/r,z:s.z+dz*s.walkRadius/r};return {x,z};
 }
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 2';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 3';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -910,24 +910,67 @@ export function buildCrystalTower(T){
   items.forEach(([x,y,z,sx,sy,sz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,0);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
   o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();root.add(o);
  }
- // Clear glass floor, no opaque underside or real-time transmission pass.
- const deckGlass=new T.MeshBasicMaterial({color:0xc9edff,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide});
- const deck=mesh(new T.RingGeometry(2.55,12,72),deckGlass,0,H,0);deck.name='Transparent panoramic glass floor';deck.rotation.x=-Math.PI/2;deck.receiveShadow=false;
- for(let i=0;i<12;i++){
-  const a=i*Math.PI/6,r=(2.55+11.8)/2,len=11.8-2.55;
-  const bar=block(Math.cos(a)*r,H-.035,Math.sin(a)*r,len,.07,.055,gold);bar.rotation.y=-a;
+ // Stage 3: premium panoramic deck. All walkable glass remains at y=H.
+ // One transparent surface, no transmission target or reflected-scene pass.
+ const deckGroup=new T.Group();deckGroup.name='Premium crystal observation deck';root.add(deckGroup);
+ const deckGlass=new T.MeshPhysicalMaterial({color:0xd8f1ff,transparent:true,opacity:.115,depthWrite:false,roughness:.19,metalness:.035,clearcoat:.48,clearcoatRoughness:.17,side:T.DoubleSide,forceSinglePass:true});
+ const railGlass=new T.MeshPhysicalMaterial({color:0xc9e8f5,transparent:true,opacity:.105,depthWrite:false,roughness:.17,metalness:.025,clearcoat:.36,clearcoatRoughness:.18,side:T.FrontSide});
+ const deckWarm=new T.MeshBasicMaterial({color:0xffdfaa,toneMapped:false});
+ const deckCool=new T.MeshBasicMaterial({color:0xd1f1ff,toneMapped:false});
+ const deckSegments=compact?96:160,panels=16,panelAngle=Math.PI*2/panels;
+ function deckMesh(name,g,mat,x,y,z){const a=mesh(g,mat,x,y,z,deckGroup);a.name=name;return a;}
+ function deckBand(name,r,t,y,mat){const a=deckMesh(name,new T.TorusGeometry(r,t,compact?6:10,deckSegments),mat,0,y,0);a.rotation.x=Math.PI/2;return a;}
+ function deckTurn(name,profile,mat){return deckMesh(name,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),deckSegments),mat,0,H,0);}
+ const deck=deckMesh('Transparent polished crystal floor',new T.RingGeometry(2.55,11.80,deckSegments,1),deckGlass,0,H,0);deck.rotation.x=-Math.PI/2;deck.receiveShadow=false;
+ // Low, bevelled structural edges cover the floor perimeter and cabin seam;
+ // outer radius is exactly 12m, no opaque backing beneath the glass.
+ deckTurn('Rounded silver deck perimeter',[[11.74,-.21],[11.88,-.23],[11.97,-.18],[12,-.11],[12,-.035],[11.96,.006],[11.80,.006],[11.74,-.04],[11.74,-.21]],silver);
+ deckTurn('Gold edge cap',[[11.79,-.033],[11.96,-.033],[11.97,-.012],[11.94,.010],[11.81,.010],[11.79,-.033]],champagne);
+ deckTurn('Flush cabin threshold ring',[[2.55,-.08],[2.63,-.08],[2.67,-.04],[2.65,.005],[2.55,.005],[2.55,-.08]],champagne);
+ // Sixteen radial inlays, aligned to the curved railing panel seams.
+ // Their upper surface remains flush with the existing player floor.
+ const inset=new T.InstancedMesh(box,champagne,panels);inset.name='Champagne radial floor inlays';
+ for(let i=0;i<panels;i++){const a=i*panelAngle,r=(2.65+11.78)/2;dummy.position.set(Math.sin(a)*r,H-.024,Math.cos(a)*r);dummy.scale.set(.062,.048,11.78-2.65);dummy.rotation.set(0,a,0);dummy.updateMatrix();inset.setMatrixAt(i,dummy.matrix);}
+ inset.instanceMatrix.needsUpdate=true;inset.computeBoundingSphere();deckGroup.add(inset);
+ deckBand('Fine intermediate structural ring',7.2,.023,H-.021,champagne);
+ // Twin luminous inlays sit close to the deck edge, not across the viewing area.
+ deckBand('Outer warm recessed light ring',11.76,.020,H+.003,deckWarm);
+ deckBand('Inner cool recessed light ring',11.48,.016,H+.002,deckCool);
+ deckBand('Subtle underside warm accent',11.91,.024,H-.155,deckWarm);
+ // Curved laminated panels: real radial thickness and closed ends.
+ // Separate strips keep smooth curved normals and crisp bevelled edges.
+ const railRim=11.77,railInner=11.732,railOuter=11.78,railBottom=.055,railTop=1.00,gap=.004;
+ const arcStart=gap/2,arcLength=panelAngle-gap,steps=compact?12:20;
+ function railPanelGeometry(){
+  const p=[],idx=[];
+  const pos=(r,y,a)=>[r*Math.sin(a),y,r*Math.cos(a)];
+  // Surface strips share vertices along the curve but not across the sharp corners.
+  function strip(r0,y0,r1,y1,reverse=false){
+   const k=p.length/3;
+   for(let i=0;i<=steps;i++){const a=arcStart+arcLength*i/steps;p.push(...pos(r0,y0,a),...pos(r1,y1,a));}
+   for(let i=0;i<steps;i++){const a=k+i*2,b=a+1,c=a+2,d=a+3;if(reverse)idx.push(a,b,c,b,d,c);else idx.push(a,c,b,b,c,d);}
+  }
+  strip(railOuter,railBottom,railOuter,railTop); // outer face
+  strip(railInner,railBottom,railInner,railTop,true); // inner face
+  strip(railOuter,railTop,railInner,railTop); // upper glass edge, no metal bar
+  strip(railInner,railBottom,railOuter,railBottom); // bottom edge
+  for(const [angle,reverse] of [[arcStart,true],[arcStart+arcLength,false]]){
+   const k=p.length/3;
+   p.push(...pos(railInner,railBottom,angle),...pos(railOuter,railBottom,angle),...pos(railInner,railTop,angle),...pos(railOuter,railTop,angle));
+   if(reverse)idx.push(k,k+2,k+1,k+1,k+2,k+3);else idx.push(k,k+1,k+2,k+1,k+3,k+2);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
  }
- ring(7.2,.045,H-.025,gold);
- ring(11.95,.28,H-.15,metal);ring(11.8,.09,H+.08,glow);ring(2.55,.08,H+.04,gold);
- for(let i=0;i<24;i++){
-  const a=i*Math.PI*2/24,b=(i+.5)*Math.PI*2/24;
-  block(Math.cos(a)*11.8,H+.55,Math.sin(a)*11.8,.085,1.1,.085,metal);
-  const panel=block(Math.cos(b)*11.78,H+.525,Math.sin(b)*11.78,3.04,.95,.055,glass);panel.rotation.y=Math.PI/2-b;
+ const railGeo=railPanelGeometry();
+ const mounts=new T.InstancedMesh(box,champagne,panels),seamPosts=new T.InstancedMesh(cylinder,silver,panels);
+ mounts.name='Low champagne glass anchors';seamPosts.name='Slim silver seam supports';
+ for(let i=0;i<panels;i++){
+  const a=i*panelAngle,glassPanel=deckMesh('Curved laminated glass railing',railGeo,railGlass,0,H,0);glassPanel.rotation.y=a;glassPanel.receiveShadow=false;
+  dummy.position.set(Math.sin(a)*railRim,H+.105,Math.cos(a)*railRim);dummy.scale.set(.16,.21,.19);dummy.rotation.set(0,a,0);dummy.updateMatrix();mounts.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(Math.sin(a)*railRim,H+.36,Math.cos(a)*railRim);dummy.scale.set(.025,.66,.025);dummy.rotation.set(0,0,0);dummy.updateMatrix();seamPosts.setMatrixAt(i,dummy.matrix);
  }
- for(let i=0;i<4;i++){
-  const a=(i+.5)*Math.PI/2;
-  mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,H+1.15,Math.sin(a)*11.4);
- }
+ for(const batch of [mounts,seamPosts]){batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();deckGroup.add(batch);}
+ // No top handrail or eye-height lamps. Keep the 10.7m walking limit intact.
  // Stage 2: circular panoramic cabin. Curved doors park inside the fixed
  // glass radius, so neither door can extend outside the moving cabin envelope.
  const cab=new T.Group();cab.name='Premium panoramic crystal lift cabin';root.add(cab);

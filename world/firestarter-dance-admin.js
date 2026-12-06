@@ -1,9 +1,9 @@
-// FIRESTARTER v12 · reference frames 0–329, independent head and torso channels of the stored 16.033 s reference retarget.
+// FIRESTARTER v13 · reference frames 0–423, independent head and torso channels of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–329 visually reviewed at 30 fps; first and second segments manually retargeted; final segment provisional'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–423 visually reviewed at 30 fps; standing finale retargeted; floor finale provisional'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -412,7 +412,7 @@ const segmentOneTravel=[
 export function firestarterRootTravel(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  // Until segments 2/3 are reviewed, hold the endpoint; never rewind to the start.
- return trackAt(combinedTravel,Math.min(t,329/30));
+ return t<=329/30?trackAt(combinedTravel,t):trackAt(standingTravel,Math.min(t,408/30));
 }
 export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
@@ -423,6 +423,9 @@ export function firestarterDancePose(seconds){
   if(t<169/30)p=blendPose(segmentOnePose(t,old,true),next,ease01((t-160/30)/(9/30)));
   else p=blendPose(old,next,1-ease01((t-320/30)/(9/30)));
  }
+ // Keep the original calculation through frame 320, then replace only the overlap.
+ if(t>320/30&&t<329/30)p=blendPose(segmentTwoPose(t,old),standingFinale(t,old),ease01((t-320/30)/(9/30)));
+ else if(t>=329/30&&t<408/30)p=blendPose(standingFinale(t,old),old,ease01((t-400/30)/(8/30)));
  return {...p,rootTravel:firestarterRootTravel(t)};
 }
 
@@ -464,4 +467,28 @@ function segmentTwoPose(t,old){
  const u=clamp((t-310/30)/(13/30),0,1),air=.065*4*u*(1-u);
  const landing=turnFade(t,323/30,326/30),support=(1-ease01(air/.012));
  return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),torsoYaw:c[6],pelvisYaw:c[7],bob:c[8],weightShift:[clamp((1-2*c[9])*.025,-.025,.025),0],shift:[0,0],support:[c[9]*support,(1-c[9])*support],ear:c[0]*rad*.3,earPitch:clamp(-c[3]*.25,-4,4),earFollow:clamp(c[4]*.12,-4,4),air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
+}
+
+// Stage 9-1: reference frames 311–423 inspected individually. Visible
+// poses drive the anchors; hidden joint depth and distances are estimates.
+// [frame, spread,pitch,elbow,wrist,yaw,upper twist,forearm roll,wrist side,twist]
+const standingArms=[
+ [[320,149,-20,16,0,4,8,0,0,0],[324,138,-22,16,0,4,8,0,0,0],[328,78,-8,14,0,4,8,0,0,0],[332,44,-65,24,5,24,-6,12,5,0],[335,34,-77,28,5,26,-8,16,6,-4],[338,65,-86,48,6,20,-12,24,8,-5],[341,124,-45,48,8,12,-10,22,8,-5],[345,151,-19,24,5,4,6,16,8,-4],[349,166,-14,21,7,8,6,18,8,-4],[353,168,-12,22,8,9,6,20,10,-5],[359,169,-10,20,8,9,6,20,10,-5],[365,168,-10,18,6,8,6,16,8,-4],[367,85,-65,25,2,12,-5,12,0,0],[369,18,-12,12,0,0,0,0,0,0],[375,12,-5,12,0,0,0,0,0,0],[377,17,-15,20,0,5,-4,8,0,0],[380,105,-70,95,10,13,-15,25,12,-5],[383,145,-22,83,7,7,-8,22,10,-4],[387,143,-18,83,7,7,-8,22,10,-4],[391,130,-22,78,7,9,-8,20,8,-4],[394,118,-40,86,8,12,-10,24,10,-5],[397,100,-35,88,5,10,-8,20,6,-3],[400,80,-10,45,0,3,4,8,0,0],[404,83,-2,20,0,0,3,0,0,0],[408,83,0,12,0,0,0,0,0,0]],
+ [[320,149,-20,16,0,4,8,0,0,0],[324,138,-20,16,0,4,8,0,0,0],[328,86,9,12,0,-4,8,-6,0,0],[332,92,10,14,0,-5,8,-6,0,0],[335,80,4,15,0,-4,6,-4,0,0],[338,60,-70,46,6,14,-10,20,8,-5],[341,120,-42,45,8,11,-10,20,8,-5],[345,150,-18,23,5,4,6,16,8,-4],[349,167,-14,21,7,8,6,18,8,-4],[353,168,-12,22,8,9,6,20,10,-5],[359,169,-10,20,8,9,6,20,10,-5],[365,168,-10,18,6,8,6,16,8,-4],[367,85,-65,25,2,12,-5,12,0,0],[369,18,-12,12,0,0,0,0,0,0],[375,12,-5,12,0,0,0,0,0,0],[377,20,-18,30,0,5,-6,12,0,0],[380,25,-62,100,12,19,-22,32,14,-7],[383,27,-65,104,15,18,-22,34,15,-7],[387,25,-63,105,15,18,-22,34,15,-7],[391,30,-65,98,12,18,-20,30,12,-6],[394,35,-69,95,10,15,-18,28,10,-5],[397,65,-48,82,6,10,-10,20,6,-3],[400,84,-10,45,0,3,4,8,0,0],[404,83,-2,20,0,0,3,0,0,0],[408,83,0,12,0,0,0,0,0,0]]
+].map(tr=>tr.map(([f,...v])=>[f/30,...v]));
+// [frame, hip,knee,ankle,spread,yaw,twist,ankle yaw,roll]
+const standingLegs=[
+ [[320,-9,22,-8,4,3,0,2,0],[324,-18,33,-12,4,3,0,2,0],[329,-32,43,-13,6,5,0,3,0],[332,-30,40,-13,8,6,0,3,0],[336,-19,32,-10,6,4,0,3,0],[340,5,27,-8,5,5,0,3,0],[344,-18,35,-11,5,3,0,3,0],[348,7,26,-8,4,2,0,2,0],[352,-8,18,-8,3,0,0,0,0],[358,0,10,-5,3,0,0,0,0],[365,-12,35,-12,4,4,0,2,0],[367,-75,60,-6,8,8,-4,2,0],[370,-119,8,3,15,10,-6,0,0],[374,-119,8,3,15,10,-6,0,0],[377,-85,37,-7,10,6,-4,2,0],[380,-64,85,-15,6,5,0,3,0],[383,-16,32,-12,4,2,0,2,0],[388,0,10,-5,3,0,0,0,0],[394,-12,26,-10,5,4,0,3,0],[398,-19,41,-13,5,4,0,3,0],[401,-28,55,-18,6,4,1,3,-2],[405,-45,84,-26,8,5,3,4,-3],[408,-65,104,-34,9,5,4,5,-4]],
+ [[320,42,119,-21,8,8,5,5,-4],[324,28,90,-18,7,6,4,4,-3],[329,-12,28,-10,4,2,0,2,0],[332,13,45,-15,6,5,2,3,-3],[336,4,25,-9,4,2,0,2,0],[340,-18,35,-12,4,3,0,3,0],[344,7,27,-9,4,3,0,2,0],[348,-18,35,-12,5,3,0,3,0],[352,-8,18,-8,3,0,0,0,0],[358,0,10,-5,3,0,0,0,0],[365,0,10,-5,3,0,0,0,0],[367,0,9,-5,3,0,0,0,0],[374,0,9,-5,3,0,0,0,0],[380,-4,15,-7,3,0,0,0,0],[383,-8,20,-9,4,2,0,2,0],[388,0,10,-5,3,0,0,0,0],[394,5,20,-8,4,3,0,2,0],[398,-12,34,-12,5,4,0,3,0],[401,-28,55,-18,6,4,1,3,-2],[405,-45,84,-26,8,5,3,4,-3],[408,-65,104,-34,9,5,4,5,-4]]
+].map(tr=>tr.map(([f,...v])=>[f/30,...v]));
+// [frame, roll,pitch,unwrapped yaw, head pitch/yaw/roll, shoulder yaw,
+// pelvis yaw,bob,left support,pivot lock gain].
+// Reduce fixed-foot lock during deliberate pivots, retain vertical contact.
+const standingBody=[
+ [320,-3,-7,57,-4,-22,2,4,-4,.012,.95,1],[324,-2,-3,42,-3,-18,1,3,-3,.005,.85,1],[329,0,0,12,0,-6,0,0,0,0,.50,1],[332,-2,0,3,0,-3,1,0,0,0,.90,1],[335,-2,0,0,0,0,1,-3,3,0,.90,.85],[337,-1,0,-18,0,15,1,-5,4,0,.65,.40],[339,0,0,-70,-1,26,0,-6,5,.002,.30,.12],[341,0,-1,-138,0,-20,0,-5,4,.004,.30,.10],[343,0,-1,-180,0,-23,0,-5,4,.004,.40,.10],[345,1,-1,-226,0,-26,-1,-4,3,.005,.65,.10],[347,1,0,-285,0,-25,-1,-3,2,.003,.65,.12],[349,0,0,-336,0,-20,0,-2,2,.002,.35,.25],[351,0,0,-359,0,-1,0,0,0,0,.42,.65],[355,0,0,-360,0,0,0,0,0,0,.50,1],[365,0,0,-360,0,0,0,0,0,0,.30,1],[367,3,-3,-360,-2,0,-1,0,-3,.004,.05,1],[370,4,-4,-360,-3,0,-2,0,-4,.008,.02,1],[374,3,-4,-360,-2,0,-1,0,-4,.008,.02,1],[377,2,-2,-360,0,0,-1,0,-2,.004,.05,1],[380,1,0,-360,-1,0,0,0,0,0,.15,1],[384,0,0,-360,0,0,0,0,0,0,.5,1],[390,0,0,-360,0,0,0,0,0,0,.5,1],[393,0,0,-382,-1,-12,0,-3,3,0,.45,.4],[396,0,2,-439,-2,-22,0,-5,4,0,.55,.12],[399,0,4,-510,0,-20,0,-4,3,-.01,.5,.1],[402,0,8,-540,0,0,0,0,0,-.025,.5,.6],[408,0,15,-540,0,0,0,0,0,-.04,.5,1]
+].map(([f,...v])=>[f/30,...v]);
+const standingTravel=[[329,-.065,.86],[331,-.065,.86],[335,-.11,.86],[340,-.16,.85],[344,-.19,.84],[350,-.15,.84],[355,-.11,.84],[365,-.11,.84],[372,-.08,.85],[378,-.055,.86],[384,-.045,.86],[390,-.045,.86],[396,-.035,.85],[402,-.025,.84],[408,-.025,.84]].map(([f,x,z])=>[f/30,x,z]);
+function standingFinale(t,old){
+ const a=trackAt(standingArms[0],t),b=trackAt(standingArms[1],t),l=trackAt(standingLegs[0],t),r=trackAt(standingLegs[1],t),c=trackAt(standingBody,t),freedom=c[10];
+ return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),torsoYaw:c[6],pelvisYaw:c[7],bob:c[8],weightShift:[(1-2*c[9])*.022*freedom,0],shift:[0,0],support:[c[9]*freedom,(1-c[9])*freedom],ear:c[0]*rad*.3,earPitch:clamp(-c[3]*.25,-4,4),earFollow:clamp(c[4]*.12,-4,4),air:0,landing:turnFade(t,324/30,329/30),floor:0,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
 }

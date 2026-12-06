@@ -2051,6 +2051,50 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');
  ctx.fillStyle='#68432c';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#f5ce83';ctx.lineWidth=5;ctx.strokeRect(6,6,500,84);ctx.font='bold 42px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffedbc';ctx.fillText('WITH LAND',256,50);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;const sign=new T.Mesh(new T.PlaneGeometry(4.5,.53),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));sign.position.set(gx,5.26,gz+.14);root.add(sign);
+
+ // Reuse the welcome-chest additive ribbon shader already used by carousel trim.
+ const gateGlow=new T.ShaderMaterial({
+  uniforms:{strength:{value:.65},tint:{value:new T.Color(0xffb840)}},
+  vertexShader:`
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.0);
+    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
+    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
+    float s=length(modelViewMatrix[0].xyz);
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s+viewDir*.025*s;
+    vStrip=stripUV;gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
+   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
+    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
+    #include <colorspace_fragment>
+   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
+ });
+ function gateGlowBatch(parent,curves,name){
+  const pos=[],dir=[],uv=[],indices=[];
+  for(const {points,width,closed=false} of curves){
+   const offset=pos.length/3,n=points.length;
+   for(let i=0;i<n;i++){
+    const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
+    for(const side of [-1,1]){pos.push(...p);dir.push(dx/l,dy/l,dz/l);uv.push(side,width);}
+    if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dir,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.6;
+  const mesh=new T.Mesh(g,gateGlow);mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
+ }
+
+ const gateCurves=[];
+ for(const side of [-1,1]){
+  for(const dx of [-.20,.20])gateCurves.push({points:[[gx+side*half+dx,.54,gz+.32],[gx+side*half+dx,3.45,gz+.32]],width:.15});
+ }
+ gateCurves.push({points:litArch,width:.23},{points:gar.map(([x,y,z])=>[x,y,z+.09]),width:.16});
+ for(const y of [5.015,5.505])gateCurves.push({points:[[gx-2.22,y,gz+.17],[gx+2.22,y,gz+.17]],width:.14});
+ for(const x of [gx-2.22,gx+2.22])gateCurves.push({points:[[x,5.015,gz+.17],[x,5.505,gz+.17]],width:.14});
+ gateGlowBatch(root,gateCurves,'WITH LAND · golden entrance light ribbons');
  // Decorative paving laid only inside the existing roads, with a flat photo spur.
  // Grid-cell union prevents overlapping meshes at intersections and leaves all paths unchanged.
  const roads=expansionLayout(true).roads.filter(p=>p.x+p.w/2>43&&p.z-p.d/2<19&&p.z+p.d/2>-88);
@@ -2095,8 +2139,8 @@ export function buildWinterLandDecor(T,{compact=false}={}){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.computeBoundingSphere();
   const m=new T.Mesh(g,mats[k]);m.name='Winter decor · '+k;m.receiveShadow=k!=='light';root.add(m);meshes.push(m);
  }
- let prev=null;function update(t,night){if(night!==prev){prev=night;mats.light.color.setHex(night?0xffe7ae:0xe5b777);}}
- update(0,false);return {root,obstacles,update,stats:{batches:meshes.length+2,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
+ let prev=null;function update(t,night){if(night!==prev){prev=night;mats.light.color.setHex(night?0xffe7ae:0xe5b777);gateGlow.uniforms.strength.value=night?1.0:.65;}}
+ update(0,false);return {root,obstacles,update,stats:{batches:meshes.length+3,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
 }
 
 /** Ride clocks are shared by models and riders. Docking never reverses a ride. */

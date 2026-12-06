@@ -1753,6 +1753,7 @@ export function createWinterRideController(){
  }
  return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
+  cabinView(index,yaw,pitch,distance){return winterCabinView(sample('wheel',index),yaw,pitch,distance);},
   release(id){state[id].target=null;},setOccupied(id,v){if(state[id])state[id].occupied=!!v;},occupied:id=>!!state[id]?.occupied,sample};
 }
 
@@ -1838,4 +1839,12 @@ export function createWinterLandAudio(){
  async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=hourKey(new Date());lastTick=-Infinity;}}catch{}}}
  function dispose(){disposed=true;enabled=false;activation++;bellRemaining=0;stopVoices();ctx?.close().catch(()=>{});}
  return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
+}
+
+export function winterCabinView(p,yaw,pitch,distance){
+ // The public wheel still has its original small gondola. Use its actual window height.
+ const x=p.x-.80,y=p.y+.30,z=p.z+.12;
+ // Drag controls direction independently of eye position: all 360 degrees are available.
+ const cp=Math.cos(pitch),dx=-Math.sin(yaw)*cp,dy=-Math.sin(pitch),dz=-Math.cos(yaw)*cp;
+ return {x,y,z,target:{x:x+8*dx,y:y+8*dy,z:z+8*dz}};
 }

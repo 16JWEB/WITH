@@ -4200,14 +4200,42 @@ function canMojiriDance(){
   const x=p.x-ox,z=p.z-oz;
   return {x:x*c-z*s,z:x*s+z*c};
  }
+// The reclining character occupies more space than its normal movement circle.
+// Test the whole projected body/ear corridor before entering the floor phase.
+function firestarterFloorSpace(){
+ if(!adminWorld||!hasAdminAccess()||!worldAccess())return false;
+ const p=player.position,c=Math.cos(heading),s=Math.sin(heading),margin=.68,extent=PLAYER_RADIUS+margin;
+ const a={x:p.x-.55*s,z:p.z-.55*c},b={x:p.x+3.18*s,z:p.z+3.18*c};
+ if([a,b].some(v=>Math.abs(v.x)>WORLD_LIMIT-extent||Math.abs(v.z)>WORLD_LIMIT-extent))return false;
+ if(!segmentClear(a,b,obstacles,margin))return false;
+ if(!indoors){
+  const h=groundHeightAt(p.x,p.z);
+  for(let i=0;i<=6;i++){
+   const u=i/6,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u;
+   if(Math.abs(groundHeightAt(x,z)-h)>.26)return false;
+  }
+ }
+ return true;
+}
+// Actual visible body and accessory mesh vertices, including morph targets.
+// Preview/export and other dances never use this floor-only sampling path.
+function firestarterFloorMeshes(){
+ const out=[bodyMesh];
+ for(const root of rig.children){
+  if(!root.visible||root===bodyMesh)continue;
+  if(!ears.includes(root)&&!root.name.startsWith('Avatar · ')&&root.name!=='Pikachu · original Usagi shape')continue;
+  root.traverseVisible(o=>{if(o.isMesh&&o.geometry?.attributes?.position)out.push(o);});
+ }
+ return out;
+}
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=15');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=16');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;
-  let firestarter=null;try{const [{firestarterDancePose,FIRESTARTER_DURATION},{createFirestarterNeck}]=await Promise.all([import('./firestarter-dance-admin.js?v=13'),import('./firestarter-neck-admin.js?v=1')]);if(hasAdminAccess())firestarterHeadRig=createFirestarterNeck(T,{rig,body:bodyMesh,ears});if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,headRig:firestarterHeadRig,moveRoot:moveFirestarterRoot,pose:firestarterDancePose,duration:FIRESTARTER_DURATION,advancedContact:true,oneShot:true,bodyGroundPoints:(()=>{let cacheMode=-1,points=[];return ()=>{if(cacheMode===appearanceMode)return points;cacheMode=appearanceMode;points=[];const mode=appearanceMode;for(let i=0;i<=16;i++){const y=low+(high-low)*i/16,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);for(let j=0;j<20;j++)points.push(bodySurface(y,j*Math.PI/10,rx,rz,mode>=2,mode>=4&&mode<7));}return points;};})(),heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),bodyClearance:(x,y,z,r)=>{if(y<=low||y>=high)return 0;const mode=appearanceMode,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);if(rx<.001||rz<.001)return 0;const a=Math.atan2(x/rx,z/rz),p=bodySurface(y,a,rx,rz,mode>=2,mode>=4&&mode<7);return Math.hypot(p[0],p[2])+r-Math.hypot(x,z);},footMeshes:()=>{const result=danceOptions.footMeshes();const shoes=rig.getObjectByName('Avatar · elsa-shoes');if(shoes?.visible)shoes.traverse(o=>{if(o.isSkinnedMesh&&o.visible)result.push(o);});return result;}});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
+  let firestarter=null;try{const [{firestarterDancePose,FIRESTARTER_DURATION},{createFirestarterNeck}]=await Promise.all([import('./firestarter-dance-admin.js?v=14'),import('./firestarter-neck-admin.js?v=1')]);if(hasAdminAccess())firestarterHeadRig=createFirestarterNeck(T,{rig,body:bodyMesh,ears});if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,headRig:firestarterHeadRig,moveRoot:moveFirestarterRoot,floorMeshes:firestarterFloorMeshes,canFloor:firestarterFloorSpace,onFloorBlocked:()=>{firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');},pose:firestarterDancePose,duration:FIRESTARTER_DURATION,advancedContact:true,oneShot:true,bodyGroundPoints:(()=>{let cacheMode=-1,points=[];return ()=>{if(cacheMode===appearanceMode)return points;cacheMode=appearanceMode;points=[];const mode=appearanceMode;for(let i=0;i<=16;i++){const y=low+(high-low)*i/16,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);for(let j=0;j<20;j++)points.push(bodySurface(y,j*Math.PI/10,rx,rz,mode>=2,mode>=4&&mode<7));}return points;};})(),heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),bodyClearance:(x,y,z,r)=>{if(y<=low||y>=high)return 0;const mode=appearanceMode,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);if(rx<.001||rz<.001)return 0;const a=Math.atan2(x/rx,z/rz),p=bodySurface(y,a,rx,rz,mode>=2,mode>=4&&mode<7);return Math.hypot(p[0],p[2])+r-Math.hypot(x,z);},footMeshes:()=>{const result=danceOptions.footMeshes();const shoes=rig.getObjectByName('Avatar · elsa-shoes');if(shoes?.visible)shoes.traverse(o=>{if(o.isSkinnedMesh&&o.visible)result.push(o);});return result;}});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
   if(!hasAdminAccess())return;
   const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
   function toggleDance(id='mojiri'){

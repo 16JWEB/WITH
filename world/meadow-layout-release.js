@@ -1,7 +1,7 @@
 // Released meadow snapshot: windmill hill, tulip garden and park. Lake and waterfall remain experimental.
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
 import {buildTulipGarden} from './tulip-garden-release.js?v=1';
-import {buildSummitView} from './windmill-view-release.js?v=1';
+import {buildSummitView} from './windmill-view-release.js?v=2';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;

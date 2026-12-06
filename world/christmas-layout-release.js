@@ -797,7 +797,6 @@ export function buildExpansion(T,winter){
   for(let x=-85;x<=-59;x+=3.3)for(let z=-87;z<=-63;z+=3.3)solid(x,z,2.45,8.5);
   for(const x of [-88,-56])for(let z=-89;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
-  label(-8,-83,'오로라 전망대','유리 엘리베이터');
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.
   // High curved aurora curtains; three GPU-animated meshes, no extra lights.

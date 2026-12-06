@@ -98,24 +98,27 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  // Keep core source glosses; parenthetical grammar notes remain available in the collection.
  function gloss(meaning){let depth=0,out='';for(const ch of meaning){if(ch==='('||ch==='（'){depth++;continue;}if(ch===')'||ch==='）'){depth=Math.max(0,depth-1);continue;}if(!depth)out+=ch;}return out.replace(/\s*\/[^/]+\/\s*/g,' ').replace(/\s+/g,' ').replace(/\s+([,;])/g,'$1').trim()||meaning;}
  function wrapText(text,maxWidth){const lines=[];let line='';for(const word of text.split(/\s+/)){const test=line?line+' '+word:word;if(ctx.measureText(test).width<=maxWidth){line=test;continue;}if(line){lines.push(line);line='';}for(const ch of word){if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line='';}line+=ch;}}if(line)lines.push(line);return lines;}
- function cardText(word,cw,compact,packed=false){const key=word.id+'|'+cw+'|'+compact+'|'+packed;if(textCache.has(key))return textCache.get(key);
-  const width=cw-18,english=packed?16:compact?18:24,korean=packed?14:compact?16:21;let e=english;ctx.font='800 '+e+'px system-ui';while(ctx.measureText(word.word).width>width&&e>14){e--;ctx.font='800 '+e+'px system-ui';}
+ function cardText(word,cw,compact,packed=false,shortField=false){const key=word.id+'|'+cw+'|'+compact+'|'+packed+'|'+shortField;if(textCache.has(key))return textCache.get(key);
+  const english=packed?16:compact?18:24,korean=packed?14:compact?16:21;
+  // On landscape phones, fit short words instead of filling the entire lane.
+  if(shortField){ctx.font='800 '+english+'px system-ui';const ew=ctx.measureText(word.word).width;ctx.font='800 '+korean+'px system-ui';const kw=ctx.measureText(gloss(word.meaning)).width;cw=Math.min(cw,Math.max(100,Math.min(185,Math.ceil(Math.max(ew+14,kw+20)))));}
+  const width=cw-(shortField?14:18);let e=english;ctx.font='800 '+e+'px system-ui';while(ctx.measureText(word.word).width>width&&e>14){e--;ctx.font='800 '+e+'px system-ui';}
   let en=wrapText(word.word,width);
   ctx.font='800 '+korean+'px system-ui';const core=gloss(word.meaning),clauses=core.split(';').map(a=>a.trim()).filter(Boolean);let shown=clauses[0]||core,lines=wrapText(shown,width-6);
   // A cramped keyboard viewport can show the first complete comma-delimited sense.
   // Never replace it with an invented gloss or cut the last syllable.
   if(packed&&lines.length>2){const first=shown.split(/[,，]/)[0].trim();if(first&&first!==shown){shown=first;lines=wrapText(shown,width-6);}}
   if(!packed&&lines.length<=2)for(const clause of clauses.slice(1)){const candidate=shown+'; '+clause,l=wrapText(candidate,width-6);if(l.length>2)break;shown=candidate;lines=l;}
-  const ch=12+en.length*(e+2)+lines.length*(korean+2)+15;
-  const value={en,e,korean,lines,ch,more:shown!==core};if(textCache.size>=512)textCache.clear();textCache.set(key,value);return value;
+  const ch=(shortField?19:27)+en.length*(e+2)+lines.length*(korean+2);
+  const value={en,e,korean,lines,ch,cw,shortField,more:shown!==core};if(textCache.size>=512)textCache.clear();textCache.set(key,value);return value;
  }
- function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90){layoutOverflow=!!n;return [];}const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
+ function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90){layoutOverflow=!!n;return [];}const shortField=touchKeyboard&&window.matchMedia('(orientation: landscape) and (max-height:550px)').matches,compact=shortField||h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
   let best=null;
   // Try persistent randomized lanes first. On a crowded keyboard viewport, use a
   // balanced layout and only then the compact card format. Keep both languages.
   search:for(const packed of [false,true])for(const cols of [...new Set([baseCols,baseCols+1,baseCols+2])].filter(c=>w/c>=100)){
    const cw=Math.floor(Math.min(245,w/cols-9)),groups=Array.from({length:cols},()=>[]),heights=Array(cols).fill(0);
-   for(const c of old){const t=cardText(c.word,cw,compact,packed),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));const preferred=lanePicker.pick(c.seq,cols);
+   for(const c of old){const t=cardText(c.word,cw,compact,packed,shortField),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));const preferred=lanePicker.pick(c.seq,cols);
     let lane=preferred;if(heights[lane]+t.ch+gap>h-8){lane=heights.indexOf(Math.min(...heights));}
     groups[lane].push({c,p,cw,...t});heights[lane]+=t.ch+gap;
    }
@@ -131,11 +134,12 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
    result.push(...g);
   }return result;
  }
- function paintCard(p,typed){const {c,x,y,cw,ch,en,e,korean,lines}=p,near=p.p>.8,selected=typed&&c.word.answer.startsWith(typed),left=x-cw/2,top=y-ch/2;
+ function paintCard(p,typed){const {c,x,y,cw,ch,en,e,korean,lines,shortField}=p,near=p.p>.8,selected=typed&&c.word.answer.startsWith(typed),left=x-cw/2,top=y-ch/2;
   const colors=['#dbf1ff','#f2dcff','#e1f5e3','#fff0cc'];ctx.save();ctx.shadowColor=selected?'#b3ffd1':near?'#ff9aa9':'#cdbbff';ctx.shadowBlur=selected?12:5;ctx.beginPath();ctx.roundRect(left,top,cw,ch,Math.min(16,ch*.20));ctx.fillStyle=colors[(c.seq-1)%colors.length];ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle=selected?'#4dc58a':near?'#e77791':'#e9e2ff';ctx.lineWidth=selected?3:1.5;ctx.stroke();
-  let yy=top+7+e/2;ctx.font='800 '+e+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#25214b';for(const line of en){ctx.fillText(line,x,yy);yy+=e+2;}
-  const labelTop=top+7+en.length*(e+2),labelHeight=lines.length*(korean+2)+4;ctx.beginPath();ctx.roundRect(left+6,labelTop,cw-12,labelHeight,8);ctx.fillStyle='#fff5cf';ctx.fill();ctx.font='800 '+korean+'px system-ui';ctx.fillStyle='#35253a';yy=labelTop+2+korean/2;for(const line of lines){ctx.fillText(line,x,yy);yy+=korean+2;}
-  ctx.fillStyle='#80799a65';ctx.beginPath();ctx.roundRect(left+10,top+ch-8,cw-20,4,2);ctx.fill();ctx.fillStyle=near?'#e36a87':'#31ad81';ctx.beginPath();ctx.roundRect(left+10,top+ch-8,Math.max(.5,(cw-20)*(1-p.p)),4,2);ctx.fill();ctx.restore();
+  const pad=shortField?4:7,labelPad=shortField?1:2,barInset=shortField?6:8,barHeight=shortField?3:4;
+  let yy=top+pad+e/2;ctx.font='800 '+e+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#25214b';for(const line of en){ctx.fillText(line,x,yy);yy+=e+2;}
+  const labelTop=top+pad+en.length*(e+2),labelHeight=lines.length*(korean+2)+labelPad*2;ctx.beginPath();ctx.roundRect(left+6,labelTop,cw-12,labelHeight,8);ctx.fillStyle='#fff5cf';ctx.fill();ctx.font='800 '+korean+'px system-ui';ctx.fillStyle='#35253a';yy=labelTop+labelPad+korean/2;for(const line of lines){ctx.fillText(line,x,yy);yy+=korean+2;}
+  ctx.fillStyle='#80799a65';ctx.beginPath();ctx.roundRect(left+10,top+ch-barInset,cw-20,barHeight,2);ctx.fill();ctx.fillStyle=near?'#e36a87':'#31ad81';ctx.beginPath();ctx.roundRect(left+10,top+ch-barInset,Math.max(.5,(cw-20)*(1-p.p)),barHeight,2);ctx.fill();ctx.restore();
  }
  // Capture choreography is independent of the scoring clock and storage.
  const CATCH_FX_MS=820;

@@ -666,7 +666,7 @@ export const ADMIN_WINTER_DISTRICTS=Object.freeze([
  // Retain the legacy room ID for existing interior checkpoints.
  Object.freeze({number:4,id:'east-south',name:'빈집터',x:-72,z:-18,half:15}),
  Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:15}),
- Object.freeze({number:6,id:'clock-tower',name:'시계탑',x:72,z:-18,half:15,reserved:true}),
+ Object.freeze({number:6,id:'winter-land',name:'겨울 놀이공원',x:72,z:-18,half:15,reserved:true}),
  Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-72,z:72,half:22.5,reserved:true}),
  Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:69.75,half:28.5}),
  Object.freeze({number:9,id:'market',name:'크리스마스 마켓',x:72,z:72,half:22.5,reserved:true})
@@ -702,6 +702,7 @@ export function expansionLayout(winter){
   for(const x of [-37,37])V(x,28.75,130.5);
   V(72,-52,31.6);V(-72,-46.25,19.5); // game house and sled
   for(const x of [-72,72])V(x,-7,14);
+  V(72,-27.25,18.5);H(67,-18,10);H(76,-18,8);H(72,-55,38);
   for(const x of [-72,72])V(x,35,70);
   H(72,44,70);H(-72,44,70);H(72,94,70);H(-72,94,70);
  }
@@ -720,7 +721,7 @@ export function expansionLayout(winter){
   if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
  }
  // Filter after deterministic generation so all retained scenery stays in place.
- const clearWinter=o=>!(o.z< -40&&((o.x< -40)||(Math.abs(o.x)<33)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ const clearWinter=o=>!(o.x>43&&o.x<103&&o.z> -88&&o.z< -3)&&!(o.z< -40&&((o.x< -40)||(Math.abs(o.x)<33)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
  return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
 }
 export function buildExpansion(T,winter){
@@ -776,11 +777,11 @@ export function buildExpansion(T,winter){
   label(-72,-56,'눈썰매장','코스 배치 테스트');
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
   label(-8,-83,'오로라 전망대','유리 엘리베이터');
-  label(79,-67,'학습게임집','기존 ABC 게임');
+  const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   label(-80,-12,'빈집터','하우징 시스템 예정');
   // Temporary signs and flush corner markers; no new gameplay or plot barriers.
   const markerMat=new T.MeshStandardMaterial({color:0xc7b69d,roughness:.95});
-  for(const p of ADMIN_WINTER_DISTRICTS.filter(p=>p.reserved)){
+  for(const p of ADMIN_WINTER_DISTRICTS.filter(p=>p.reserved&&p.id!=='winter-land')){
    const signZ=p.id==='clock-tower'?p.z+7:p.z-18;
    label(p.x+7,signZ,p.name,'개발 예정 부지');
    for(const dx of [-1,1])for(const dz of [-1,1]){
@@ -824,7 +825,7 @@ export function buildExpansion(T,winter){
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,update(t,night){aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,update(t,night){park.update(t,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
@@ -880,4 +881,97 @@ export function buildCrystalTower(T){
  const doors=[block(-1.04,1.75,1.72,2.02,3.4,.075,glass,cab),block(1.04,1.75,1.72,2.02,3.4,.075,glass,cab)];
  function setCab(height,open){cab.position.y=height;doors[0].position.x=-1.04-open*1.55;doors[1].position.x=1.04+open*1.55;}
  setCab(0,1);return {root,obstacles,spec,setCab,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
+}
+
+
+/** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
+export const WINTER_LAND=Object.freeze({clock:{x:-10,z:-10},wheel:{x:87,z:-19,r:14,hub:17.5,seconds:80},carousel:{x:54,z:-19,r:6},bounds:{minX:43,maxX:103,minZ:-88,maxZ:-3}});
+export function buildWinterLandPreview(T){
+ const root=new T.Group(),obstacles=[];root.name='WITH Winter Land';
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
+ const gold=std(0xc99c55,{metalness:.42,roughness:.34}),cream=std(0xffe1b2),red=std(0x9e303e),blue=std(0x304c76),wood=std(0x8e5a3c),snow=std(0xf2f7ff),stone=std(0xb3a08a),glass=std(0xffca77,{emissive:0xffab43,emissiveIntensity:1.3}),lamp=new T.MeshBasicMaterial({color:0xffd88d,toneMapped:false});
+ const box=new T.BoxGeometry(1,1,1),unitCylinder=new T.CylinderGeometry(1,1,1,16),ball=new T.SphereGeometry(1,12,8);
+ function mesh(g,m,p,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.receiveShadow=true;p.add(o);return o;}
+ const block=(p,m,x,y,z,w,h,d)=>mesh(box,m,p,x,y,z,w,h,d);
+ const cyl=(p,m,x,y,z,r,h)=>mesh(unitCylinder,m,p,x,y,z,r,h,r);
+ function group(x,z,name){const g=new T.Group();g.position.set(x,0,z);g.name=name;root.add(g);return g;}
+ function beam(p,m,a,b,r){const va=new T.Vector3(...a),vb=new T.Vector3(...b),v=vb.clone().sub(va),o=mesh(unitCylinder,m,p,0,0,0,r,v.length(),r);o.position.copy(va.add(vb).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return o;}
+ function solid(x,z,r,h){const cameraSpheres=[];for(let y=r*.65;y<h;y+=Math.max(1,r))cameraSpheres.push({x,y,z,r:Math.min(r,Math.max(.6,h-y+r*.35))});obstacles.push({x,z,r,h,cameraSpheres});}
+ function floor(p,w,d,m,y=.039){const o=mesh(new T.PlaneGeometry(w,d),m,p,0,y,0);o.rotation.x=-Math.PI/2;return o;}
+ function ring(p,m,r,t,y=0,z=0){return mesh(new T.TorusGeometry(r,t,8,96),m,p,0,y,z);}
+ function lights(p,positions,size=.09){const o=new T.InstancedMesh(ball,lamp,positions.length),dummy=new T.Object3D();positions.forEach(([x,y,z],i)=>{dummy.position.set(x,y,z);dummy.scale.setScalar(size);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();p.add(o);}
+ function sign(p,title,x,y,z,w=7){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#67422f';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#e9bf72';ctx.lineWidth=8;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#fff1cd';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,256,64);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return mesh(new T.PlaneGeometry(w,w/4),new T.MeshBasicMaterial({map,side:T.DoubleSide}),p,x,y,z);}
+ // Central plaza shoulder, preserving the hero tree and cross roads.
+ const cl=WINTER_LAND.clock,ct=group(cl.x,cl.z,'Snowy European clock tower');
+ const apron=mesh(new T.CircleGeometry(4.4,48),stone,ct,0,.041,0);apron.rotation.x=-Math.PI/2;
+ block(ct,stone,0,.32,0,5.5,.64,5.5);block(ct,cream,0,5.1,0,4.2,9.6,4.2);
+ for(const x of [-2.03,2.03])for(const z of [-2.03,2.03])block(ct,wood,x,5.1,z,.28,9.6,.28);
+ for(const y of [3.3,6.5,9.9])block(ct,gold,0,y,0,4.6,.22,4.6);
+ block(ct,wood,0,11.15,0,4.7,2.5,4.7);block(ct,snow,0,12.45,0,5.1,.26,5.1);
+ const roof=mesh(new T.ConeGeometry(3.65,6,4),blue,ct,0,15.5,0);roof.rotation.y=Math.PI/4;
+ const cap=mesh(new T.ConeGeometry(3.72,6.15,4),snow,ct,0,15.63,0);cap.rotation.y=Math.PI/4;
+ mesh(ball,gold,ct,0,18.85,0,.24,.35,.24);
+ const clockHands=[];
+ for(let i=0;i<4;i++){const face=new T.Group();face.rotation.y=i*Math.PI/2;ct.add(face);
+  block(face,glass,0,5.1,2.14,1.3,2.4,.07);block(face,gold,0,5.1,2.2,.13,2.45,.07);
+  mesh(new T.CircleGeometry(.94,40),glass,face,0,11.1,2.39);ring(face,gold,1,.105,11.1,2.43);
+  const marks=[];for(let j=0;j<12;j++){const a=j*Math.PI/6;marks.push([.78*Math.sin(a),11.1+.78*Math.cos(a),2.47]);}lights(face,marks,.055);
+  const dial=new T.Group();dial.position.set(0,11.1,2.49);face.add(dial);
+  const h=new T.Group(),m=new T.Group();dial.add(h,m);block(h,wood,0,.23,0,.10,.46,.05);block(m,wood,0,.33,0,.065,.66,.045);clockHands.push({h,m});
+ }
+ solid(cl.x,cl.z,3.1,19.2);
+ // Local +Z faces west; local +X points south (right when viewed from the plaza).
+ const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
+ floor(wg,33,12,stone);
+ for(const side of [-1,1])for(const foot of [-1,1])beam(wg,red,[foot*8.3,.55,side*2.5],[0,w.hub,side*1.05],.43);
+ beam(wg,gold,[0,w.hub,-3],[0,w.hub,3],.45);
+ const rotor=new T.Group();rotor.position.y=w.hub;wg.add(rotor);
+ const bulbs=[];for(const side of [-1,1]){
+  ring(rotor,gold,w.r,.18,0,side*.83);ring(rotor,lamp,w.r-.25,.055,0,side*.97);
+  for(let j=0;j<96;j++){const a=j*Math.PI/48;bulbs.push([w.r*Math.cos(a),w.r*Math.sin(a),side*.98]);}
+  for(let j=0;j<12;j++){const a=j*Math.PI/6;beam(rotor,gold,[0,0,side*.83],[w.r*Math.cos(a),w.r*Math.sin(a),side*.83],.095);}
+ }
+ lights(rotor,bulbs,.12);mesh(ball,gold,rotor,0,0,0,.92,.92,1.3);
+ const cabins=[];
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,p=new T.Group();p.position.set(w.r*Math.cos(a),w.r*Math.sin(a),0);rotor.add(p);
+  const cab=new T.Group();p.add(cab);cabins.push(cab);
+  beam(cab,gold,[0,0,0],[0,-.49,0],.10);
+  cyl(cab,i%2?red:blue,0,-1.73,0,.93,.45);cyl(cab,gold,0,-.62,0,1,.14);
+  for(let k=0;k<8;k++){const q=k*Math.PI/4;block(cab,gold,Math.cos(q)*.87,-1.15,Math.sin(q)*.87,.095,1.05,.095);}
+  mesh(new T.CylinderGeometry(.85,.85,.86,8,1,true),new T.MeshBasicMaterial({color:0xffdca0,transparent:true,opacity:.28,side:T.DoubleSide,depthWrite:false}),cab,0,-1.14,0);
+  mesh(ball,gold,cab,0,-.59,0,1.02,.38,1.02);mesh(ball,snow,cab,0,-.47,0,.92,.25,.92);
+ }
+ for(let z=-12.5;z<=12.5;z+=2.5)solid(w.x,w.z+z,2.75,4);
+ for(const x of [-2.5,2.5])for(const z of [-8.3,8.3])solid(w.x+x,w.z+z,.85,w.hub);
+ const ca=WINTER_LAND.carousel,cg=group(ca.x,ca.z,'Winter carousel');cyl(cg,stone,0,.18,0,ca.r+.5,.36);
+ const ride=new T.Group();cg.add(ride);cyl(ride,red,0,.42,0,ca.r,.28);cyl(ride,gold,0,.58,0,ca.r,.08);
+ cyl(ride,cream,0,2.9,0,.6,4.7);
+ mesh(new T.ConeGeometry(ca.r,2.4,32),blue,ride,0,5.5,0);
+ const rim=mesh(new T.TorusGeometry(ca.r,.19,8,64),gold,ride,0,4.37,0);rim.rotation.x=-Math.PI/2;
+ const canopyLights=[],seatGroups=[];
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,x=4.2*Math.cos(a),z=4.2*Math.sin(a);beam(ride,gold,[x,.62,z],[x,4.43,z],.065);
+  const s=new T.Group();s.position.set(x,1.3,z);s.rotation.y=-a;ride.add(s);seatGroups.push(s);
+  mesh(ball,i%2?cream:red,s,0,0,0,.75,.38,.34);mesh(ball,cream,s,.5,.38,0,.29,.38,.28);block(s,blue,-.12,.34,0,.48,.12,.45);
+ }
+ for(let i=0;i<96;i++){const a=i*Math.PI/48;canopyLights.push([ca.r*Math.cos(a),4.37,ca.r*Math.sin(a)]);}
+ lights(ride,canopyLights,.10);mesh(ball,gold,ride,0,6.8,0,.25,.4,.25);solid(ca.x,ca.z,6.45,6.8);
+ for(const [x,z,title,roofMat] of [[51,-54,'WORD GAMES',red],[94,-54,'WINTER SHOP',blue]]){
+  const g=group(x,z,title);block(g,wood,0,1.4,0,4.7,2.8,3.1);block(g,glass,0,1.8,1.58,3.6,1.15,.08);
+  block(g,gold,0,.98,1.62,4.5,.19,.65);block(g,roofMat,0,3,0,5.2,.22,3.7);block(g,snow,0,3.18,0,5.3,.20,3.8);
+  sign(g,title,0,3.55,1.92,4.5);solid(x,z,2.9,4);
+ }
+ const entry=group(72,-3.9,'Winter Land entrance');
+ for(const x of [-3.6,3.6]){block(entry,wood,x,2,0,.48,4,.48);block(entry,gold,x,3.9,0,.64,.24,.64);solid(72+x,-3.9,.42,4);}
+ block(entry,wood,0,4.03,0,7.8,.36,.45);sign(entry,'WINTER LAND',0,4.03,.27,7.2);
+ const entryLights=[];for(let i=0;i<=38;i++)entryLights.push([-3.8+i*.2,4.25,.26]);lights(entry,entryLights,.075);
+ let lastMinute=-1;
+ function update(t,night){
+  const a=-t*Math.PI*2/w.seconds;rotor.rotation.z=a;for(const cab of cabins)cab.rotation.z=-a;
+  ride.rotation.y=t*.16;seatGroups.forEach((s,i)=>s.position.y=1.35+.20*Math.sin(t*1.4+i*Math.PI/4));
+  const d=new Date(),minute=d.getHours()*60+d.getMinutes();if(minute!==lastMinute){lastMinute=minute;for(const {h,m} of clockHands){h.rotation.z=-minute*Math.PI/360;m.rotation.z=-d.getMinutes()*Math.PI/30;}}
+  glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
+ }
+ update(0,false);return {root,obstacles,update};
 }

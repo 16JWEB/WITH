@@ -1,4 +1,4 @@
-// FIRESTARTER · stage 1 · manual reference-video keyframes, not mocap.
+// FIRESTARTER · stage 2 · manual reference-video keyframes, not mocap.
 // Source interval 14.75–28.50 s, sampled every .25 s (56 reference poses).
 // No video or audio distributed. Final .75 s is an authored return to the start.
 export const FIRESTARTER_DURATION=14.5;
@@ -7,15 +7,15 @@ const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b
 // Arms: [spread, shoulder pitch, elbow bend, wrist pitch] in degrees.
 // Legs: [hip pitch, knee bend, ankle pitch]. Root: [roll, tilt, yaw, bob, hop].
 const A={
- hip:[29,-18,66,7],low:[12,-8,12,0],back:[25,22,17,-8],
- out:[86,-7,14,0],reach:[83,-52,20,0],cross:[15,-74,85,12],
- face:[48,-63,91,8],up:[137,-12,25,0],diag:[119,-22,28,0],
- high:[151,-8,22,0],swing:[65,19,34,0],chest:[35,-47,72,7]
+ hip:[38,-12,77,5],low:[16,-5,9,0],back:[27,38,14,-8],
+ out:[86,-7,14,0],reach:[66,-67,15,0],cross:[-7,-66,76,10],
+ face:[47,-57,86,8],up:[139,-19,26,0],diag:[119,-22,28,0],
+ high:[151,-13,18,0],swing:[65,19,34,0],chest:[35,-47,72,7]
 };
 const L={
  stand:[0,8,-5],soft:[-10,25,-12],bend:[-28,54,-23],
- step:[-24,43,-15],back:[20,58,-12],knee:[-60,78,-20],
- kick:[-80,13,4],kickUp:[-88,12,2],land:[-24,47,-20]
+ step:[-24,43,-15],back:[16,86,-21],knee:[-60,78,-20],
+ kick:[-73,15,3],kickUp:[-96,12,0],land:[-24,47,-20]
 };
 // One row per sampled reference time. Screen-left is mapped to avatar right.
 // [root, left arm, right arm, left leg, right leg]; all poses retargeted to short limbs.
@@ -80,10 +80,54 @@ const rows=[
 // Smooth loop recovery; yaw stays continuous until the equivalent full-turn orientation.
 rows.push([[0,0,-630,0,0],'low','low','soft','soft'],[[0,0,-700,0,0],'hip','hip','stand','soft'],[[0,0,-720,0,0],'hip','hip','stand','soft']);
 function unpack(row){const [r,a,b,l,m]=row;return [...r,...A[a],...A[b],...L[l],...L[m]];}
+// Secondary channels are intentionally bounded: the avatar has no independent human pelvis.
 const keys=rows.map(unpack);
+const sourceTime=i=>14.75+i*.25;
+// Frame-specific shoulder yaw, hip abduction and weight transfer, based on visible silhouettes.
+// [frame, left shoulder yaw, right shoulder yaw, left hip spread, right hip spread, lateral shift, fore/aft shift]
+const accents=[
+ [0,4,-4,3,3,0,0],[1,4,-4,1,5,-.032,0],[2,6,-5,-7,2,.031,.014],[3,4,-4,2,-6,-.031,.012],
+ [4,6,-5,5,0,-.045,0],[5,5,-6,-5,3,.035,.012],[6,0,-4,3,5,-.025,0],[7,0,0,4,2,.027,0],
+ [8,16,-4,3,2,-.018,0],[9,24,-12,4,3,-.032,.012],[10,6,-21,3,4,.015,0],[11,-8,0,4,3,.035,0],
+ [12,5,-5,3,3,0,0],[13,0,-11,4,4,.032,0],[14,20,-14,3,4,-.029,0],[15,14,-17,4,3,-.018,0],
+ [16,13,-12,3,5,-.039,0],[17,0,-13,4,3,-.031,0],[18,0,-8,4,5,-.023,0],[19,0,0,3,3,0,0],
+ [20,-9,0,5,3,.043,-.021],[21,-11,0,4,4,.027,-.016],[22,0,-15,3,3,.015,0],[23,0,-16,4,3,0,.012],
+ [24,14,-16,3,3,-.008,.015],[25,8,-8,3,4,.014,0],[26,8,-8,4,7,-.035,0],[27,0,0,5,8,-.045,-.025],
+ [28,0,0,4,7,-.038,-.014],[29,4,-10,3,5,-.012,0],[30,-10,-13,5,4,-.018,0],[31,14,5,5,5,.029,-.016],
+ [32,0,0,5,4,.035,-.023],[33,-7,7,5,4,.025,-.027],[34,14,0,4,5,.036,-.02],[35,0,0,8,4,.041,-.017],
+ [36,-9,-14,5,5,.028,-.023],[37,17,-13,8,4,.041,-.015],[38,-8,0,5,5,.032,-.02],[39,8,-8,5,5,.022,-.017],
+ [40,9,-9,5,5,.02,-.015],[41,-7,7,5,5,.026,-.03],[42,0,0,5,5,.014,-.023],[43,8,-8,3,5,-.015,.008],
+ [44,8,-8,3,5,-.024,.016],[45,-8,8,5,6,-.023,0],[46,-12,-18,5,3,.008,.008],[47,8,-8,4,5,0,0],
+ [48,12,-12,4,4,0,0],[49,8,-8,3,3,0,0],[50,0,-14,4,7,-.029,0],[51,0,0,5,8,-.044,-.025],
+ [52,15,-9,4,5,-.015,0],[53,15,-9,3,3,-.014,0],[54,13,8,5,4,0,0],[55,-8,5,5,5,0,-.018],
+ [56,0,0,4,4,0,0],[57,4,-4,3,3,0,0],[58,4,-4,3,3,0,0]
+];
+const extra=accents.map(a=>a.slice(1));
+// Tighten the preparation and peak of both kicks; bend the supporting knee slightly.
+// 21.25 / 21.50 / 21.75 and 27.25 / 27.50 / 27.75 from the original video.
+for(const n of [26,50]){keys[n][16]=-58;keys[n][17]=80;keys[n][18]=-19;}
+for(const n of [27,51]){keys[n][13]=-7;keys[n][14]=16;keys[n][15]=-9;keys[n][16]=-96;keys[n][17]=12;keys[n][18]=0;keys[n][4]=0;}
+keys[28][16]=-68;keys[28][17]=39;keys[28][18]=-10;
+// The visible hop is a backward heel flick, not a high forward jump.
+keys[42][13]=-20;keys[42][14]=48;keys[42][16]=-22;keys[42][17]=48;
+keys[43][4]=.075;keys[44][4]=.052;keys[45][4]=0;
+keys[50][4]=0;
+// Turn angles stay unwrapped. Keep the real turn within the observed 26.25–26.75 s span.
+keys[46][2]=-43;keys[47][2]=-185;keys[48][2]=-345;
+// Preserve continuous direction through the authored recovery (last .75 s).
+// Monotone cubic Hermite interpolation: no artificial pauses at every sample, no overshoot.
+function tangent(a,b){return a*b<=0?0:2*a*b/(a+b);}
+function sample(track,i,f,j,wrapYaw=false){
+ const n=track.length-1,a=track[i][j],b=track[i+1][j],d=b-a;
+ let prev=i?track[i-1][j]:track[n-1][j]+(wrapYaw?720:0);
+ let next=i+2<=n?track[i+2][j]:track[1][j]-(wrapYaw?720:0);
+ const m0=tangent(a-prev,d),m1=tangent(d,next-b),u=f*f,v=u*f;
+ return (2*v-3*u+1)*a+(v-2*u+f)*m0+(-2*v+3*u)*b+(v-u)*m1;
+}
 export function firestarterDancePose(seconds){
  const t=((Number.isFinite(seconds)?seconds:0)%FIRESTARTER_DURATION+FIRESTARTER_DURATION)%FIRESTARTER_DURATION;
- const i=Math.min(keys.length-2,Math.floor(t*4)),f=t*4-i,u=f*f*(3-2*f);
- const k=keys[i].map((v,j)=>mix(v,keys[i+1][j],u));
- return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air:k[4],arms:[k.slice(5,9),k.slice(9,13)],legs:[k.slice(13,16),k.slice(16,19)],ear:k[0]*rad*.45};
+ const i=Math.min(keys.length-2,Math.floor(t*4)),f=t*4-i;
+ const k=keys[i].map((_,j)=>sample(keys,i,f,j,j===2));
+ const e=extra[i].map((_,j)=>sample(extra,i,f,j));
+ return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air:clamp(k[4],0,.10),arms:[k.slice(5,9),k.slice(9,13)],legs:[k.slice(13,16),k.slice(16,19)],ear:k[0]*rad*.45,armYaw:e.slice(0,2),hipSpread:e.slice(2,4),shift:e.slice(4,6),retarget:true};
 }

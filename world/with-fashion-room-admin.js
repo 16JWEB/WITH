@@ -2,7 +2,10 @@
 export const FASHION_ID='with-fashion';
 export const FASHION_ROOM=Object.freeze({half:12,height:7.8,limit:11.15,spawn:{x:0,z:9.35,heading:Math.PI},door:{id:FASHION_ID,x:0,z:11.91,front:{x:0,z:10.65},side:-1,heading:0,pickWidth:3.4,pickHeight:3.65,pickBase:0}});
 export function fashionDoor(shop){return {id:FASHION_ID,x:shop.x,z:shop.z+shop.d/2+.27,front:{x:shop.x,z:shop.z+shop.d/2+2.45},side:1,heading:Math.PI,pickWidth:3.5,pickHeight:3.8,pickBase:0};}
+export const FASHION_NPC=Object.freeze({x:0,z:2.8,radius:3.15,label:Object.freeze({x:0,y:3.38,z:2.8})});
+export function nearFashionClerk(position){return !!position&&Number.isFinite(position.x)&&Number.isFinite(position.z)&&(position.x-FASHION_NPC.x)**2+(position.z-FASHION_NPC.z)**2<=FASHION_NPC.radius**2;}
 export const FIXTURES=Object.freeze([
+ {id:'fashion-clerk',x:FASHION_NPC.x,z:FASHION_NPC.z,w:1.70,d:1.38,h:2.96},
  {id:'dress-left-a',x:-9.1,z:-4.8,w:3.3,d:4.3,h:3.4},
  {id:'dress-left-b',x:-9.1,z:1.0,w:3.3,d:4.3,h:3.4},
  {id:'accessories',x:9.3,z:-4.2,w:3,d:5.7,h:3.3},
@@ -70,6 +73,42 @@ export function buildFashionRoom(T,{compact=false}={}){
   const foot=new T.Mesh(cylinder,m.gold);foot.scale.set(.35,.08,.35);foot.position.y=-1.60;g.add(foot);
  }
  dress(0,-.9,2.2,'blue',1.02,0);
+ // Independent boutique clerk: a cream rabbit with lavender uniform, gold brooch and name tag.
+ // The existing display podium stays behind the NPC; its collision does not overlap the clerk.
+ const clerk=new T.Group();clerk.name='WITH FASHION · 점원 NPC';clerk.position.set(FASHION_NPC.x,.05,FASHION_NPC.z);root.add(clerk);
+ const plush=new T.Group();clerk.add(plush);
+ const npcM={fur:mat(0xffe6b5),ear:mat(0xf1b6b4),jacket:mat(0x9c84bc),lapel:mat(0xe4d4f2),skirt:mat(0x685479),dark:mat(0x453438),cheek:mat(0xf3afaa),gold:m.gold,cream:m.cream};
+ function oval(parent,k,x,y,z,sx,sy,sz,rz=0){const o=new T.Mesh(sphere,npcM[k]);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.z=rz;parent.add(o);return o;}
+ function detail(parent,k,x,y,z,w,h,d,rz=0){const o=new T.Mesh(boxGeo,npcM[k]);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=rz;parent.add(o);return o;}
+ oval(plush,'fur',0,.75,0,.66,.69,.47);
+ oval(plush,'jacket',0,.86,.015,.665,.55,.48);
+ oval(plush,'skirt',0,.38,0,.69,.28,.49);
+ for(const side of [-1,1]){
+  oval(plush,'fur',side*.33,.17,.15,.28,.16,.36);
+  oval(plush,'jacket',side*.64,.86,.015,.18,.36,.21,side*.22);
+  oval(plush,'fur',side*.67,.62,.08,.18,.18,.19);
+  detail(plush,'lapel',side*.18,1.15,.451,.15,.34,.055,-side*.44);
+ }
+ oval(plush,'gold',0,.94,.5,.075,.075,.045);
+ oval(plush,'gold',0,.72,.49,.055,.055,.035);
+ detail(plush,'gold',.30,1.02,.454,.24,.12,.04);detail(plush,'cream',.30,1.02,.478,.17,.063,.009);
+ const face=new T.Group();face.position.y=1.60;plush.add(face);
+ oval(face,'fur',0,0,0,.78,.63,.60);
+ for(const side of [-1,1]){
+  const ear=new T.Group();ear.position.set(side*.34,.44,-.015);ear.rotation.z=-side*.15;face.add(ear);
+  oval(ear,'fur',0,.39,0,.205,.60,.20);
+  oval(ear,'ear',0,.41,.157,.106,.43,.05);
+  oval(face,'dark',side*.29,.035,.552,.069,.100,.037);
+  oval(face,'cheek',side*.46,-.14,.478,.128,.066,.043);
+ }
+ oval(face,'dark',0,-.095,.599,.051,.036,.026);
+ const smile=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(-.115,-.18,.586),new T.Vector3(0,-.26,.622),new T.Vector3(.115,-.18,.586)),compact?8:14,.018,6,false),npcM.dark);face.add(smile);
+ // Small beret tilted beside one ear.
+ oval(face,'jacket',-.40,.48,.06,.36,.13,.29,.21);oval(face,'gold',-.43,.59,.065,.052,.055,.05);
+ const clerkName=document.createElement('canvas');clerkName.width=512;clerkName.height=128;const nc=clerkName.getContext('2d');
+ if(nc){nc.fillStyle='#314940';nc.fillRect(12,12,488,104);nc.strokeStyle='#dcb779';nc.lineWidth=4;nc.strokeRect(14,14,484,100);nc.fillStyle='#fff2d7';nc.font='bold 48px sans-serif';nc.textAlign='center';nc.textBaseline='middle';nc.fillText('위드패션 점원',256,65);const tex=new T.CanvasTexture(clerkName);tex.colorSpace=T.SRGBColorSpace;const sign=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));sign.position.set(0,3.04,0);sign.scale.set(1.95,.49,1);clerk.add(sign);}
+ function updateClerk(t,player){if(!Number.isFinite(t))return;plush.scale.y=1+.012*Math.sin(t*2.2);if(player&&nearFashionClerk(player)){const desired=Math.atan2(player.x-FASHION_NPC.x,player.z-FASHION_NPC.z);face.rotation.y=Math.max(-.45,Math.min(.45,desired))*.65;}else face.rotation.y=0;}
+
  // Two freestanding dress racks along left side, open circulation on the center side.
  for(const [z,colors] of [[-4.8,['blush','lav','blue']],[1,['red','white','green']]]){
   box('ivory',-9.1,.19,z,3.25,.38,4.25);box('gold',-9.1,.39,z,3.15,.07,4.15);
@@ -110,5 +149,5 @@ export function buildFashionRoom(T,{compact=false}={}){
   const light=new T.PointLight(0xffd6a5,compact?28:38,17,2);light.position.set(0,5.6,z);light.castShadow=false;root.add(light);
  }
  for(const {g,k,rows} of batches.values()){const b=new T.InstancedMesh(g,m[k],rows.length);b.receiveShadow=true;rows.forEach(([x,y,z,sx,sy,sz,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);}
- return {root,obstacles,benches,benchTargets,limit:FASHION_ROOM.limit,spawn:{...FASHION_ROOM.spawn},door:{...FASHION_ROOM.door,front:{...FASHION_ROOM.door.front}},cameraLimit:fashionCameraLimit,update(){}};
+ return {root,obstacles,benches,benchTargets,limit:FASHION_ROOM.limit,spawn:{...FASHION_ROOM.spawn},door:{...FASHION_ROOM.door,front:{...FASHION_ROOM.door.front}},cameraLimit:fashionCameraLimit,npc:FASHION_NPC,nearNPC:nearFashionClerk,update:updateClerk};
 }

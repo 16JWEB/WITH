@@ -2102,10 +2102,13 @@ export function createWinterLandAudio(){
 
 /** Close third-person cabin orbit, kept in the open front half of the gondola. */
 export function winterCabinView(p,yaw,pitch,distance){
- const a=Math.max(-1.12,Math.min(1.12,Math.atan2(Math.sin(yaw+Math.PI/2),Math.cos(yaw+Math.PI/2))));
- const r=1.64+Math.max(0,Math.min(1,(distance-.25)/.60))*.14;
- const cx=p.x-.53,cy=p.y+1.55,cz=p.z;
- return {x:cx-r*Math.cos(a),y:cy+.22+Math.max(-.30,Math.min(.55,Math.sin(pitch)*.75)),z:cz+r*Math.sin(a),target:{x:p.x,y:cy,z:cz}};
+ const cx=p.x-.53,cz=p.z;
+ // Keep a stable viewpoint inside the cabin, away from the passenger.
+ const r=1.32+Math.max(0,Math.min(1,(distance-.25)/.60))*.14;
+ const x=cx-r,y=p.y+1.77,z=cz+.22;
+ // Drag controls direction independently of eye position: all 360 degrees are available.
+ const cp=Math.cos(pitch),dx=-Math.sin(yaw)*cp,dy=-Math.sin(pitch),dz=-Math.cos(yaw)*cp;
+ return {x,y,z,target:{x:x+8*dx,y:y+8*dy,z:z+8*dz}};
 }
 
 /** Shared replaceable attendant kiosk for all three attractions. */

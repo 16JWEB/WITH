@@ -1,0 +1,114 @@
+// WITH FASHION stage 2 · independent admin-only boutique interior.
+export const FASHION_ID='with-fashion';
+export const FASHION_ROOM=Object.freeze({half:12,height:7.8,limit:11.15,spawn:{x:0,z:9.35,heading:Math.PI},door:{id:FASHION_ID,x:0,z:11.91,front:{x:0,z:10.65},side:-1,heading:0,pickWidth:3.4,pickHeight:3.65,pickBase:0}});
+export function fashionDoor(shop){return {id:FASHION_ID,x:shop.x,z:shop.z+shop.d/2+.27,front:{x:shop.x,z:shop.z+shop.d/2+2.45},side:1,heading:Math.PI,pickWidth:3.5,pickHeight:3.8,pickBase:0};}
+export const FIXTURES=Object.freeze([
+ {id:'dress-left-a',x:-9.1,z:-4.8,w:3.3,d:4.3,h:3.4},
+ {id:'dress-left-b',x:-9.1,z:1.0,w:3.3,d:4.3,h:3.4},
+ {id:'accessories',x:9.3,z:-4.2,w:3,d:5.7,h:3.3},
+ {id:'shoes',x:9.3,z:2.5,w:3,d:4.5,h:2.8},
+ {id:'cashier',x:-8.2,z:7.9,w:4.4,d:1.75,h:1.3},
+ {id:'feature',x:0,z:-.9,w:3.1,d:3.1,h:2.9},
+ {id:'fitting-back',x:6.7,z:-10.65,w:5.4,d:.5,h:3.9},
+ {id:'fitting-left',x:4.2,z:-8.8,w:.35,d:3.5,h:3.9},
+ {id:'fitting-right',x:9.2,z:-8.8,w:.35,d:3.5,h:3.9},
+ {id:'lounge',x:-6.9,z:-9.9,w:4.4,d:1.55,h:1.35}
+]);
+export function fixtureObstacles(f){
+ const rows=[],nx=Math.max(1,Math.ceil(f.w/1.0)),nz=Math.max(1,Math.ceil(f.d/1.0));
+ for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const dx=f.w/nx,dz=f.d/nz;rows.push({x:f.x-f.w/2+dx*(i+.5),z:f.z-f.d/2+dz*(j+.5),r:Math.hypot(dx,dz)/2,h:f.h});}
+ return rows;
+}
+export function fashionCameraLimit(o,dx,dy,dz,wanted){
+ let max=wanted;const h=11.85,ceiling=7.60;
+ for(const [p,d] of [[o.x,dx],[o.z,dz]]){if(d>1e-6)max=Math.min(max,(h-p)/d);else if(d< -1e-6)max=Math.min(max,(-h-p)/d);}
+ if(dy>1e-6)max=Math.min(max,(ceiling-o.y)/dy);
+ for(const f of FIXTURES){let lo=0,hi=max;const bounds=[[o.x,dx,f.x-f.w/2-.15,f.x+f.w/2+.15],[o.y,dy,-.1,f.h+.15],[o.z,dz,f.z-f.d/2-.15,f.z+f.d/2+.15]];
+  for(const [p,d,a,b] of bounds){if(Math.abs(d)<1e-7){if(p<a||p>b){hi=-1;break;}}else{const t0=(a-p)/d,t1=(b-p)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}
+  if(hi>=lo&&hi>0&&lo>0)max=Math.min(max,Math.max(.18,lo-.12));
+ }return Math.max(.18,max);
+}
+export function buildFashionRoom(T,{compact=false}={}){
+ const root=new T.Group();root.name='WITH FASHION · Parisian boutique';
+ const obstacles=FIXTURES.flatMap(fixtureObstacles),benches=[],benchTargets=[];
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.78,...extra});
+ const m={ivory:mat(0xf5e7dd),cream:mat(0xfff1df),rose:mat(0xca8da3),blush:mat(0xe6bfc8),roseDark:mat(0x9f627c),gold:mat(0xc7a05e,{metalness:.55,roughness:.32}),wood:mat(0xb98965),wood2:mat(0xcfa884),wood3:mat(0xbd9777),dark:mat(0x314c44),glass:mat(0xf9dbaf,{emissive:0xe6a65d,emissiveIntensity:.4}),mirror:mat(0xc3dce3,{metalness:.65,roughness:.18}),rug:mat(0xd9b3bb),white:mat(0xfff8eb),blue:mat(0x9abfe6),lav:mat(0xb6a1dc),green:mat(0x6e9f91),red:mat(0xb75a79),black:mat(0x4a4249)};
+ const boxGeo=new T.BoxGeometry(1,1,1),sphere=new T.SphereGeometry(1,compact?12:20,12),cylinder=new T.CylinderGeometry(1,1,1,compact?16:28),torus=new T.TorusGeometry(1,.075,8,compact?24:40),dummy=new T.Object3D(),batches=new Map();
+ function put(g,k,x,y,z,sx,sy,sz,ry=0,rz=0){const key=g.uuid+k;if(!batches.has(key))batches.set(key,{g,k,rows:[]});batches.get(key).rows.push([x,y,z,sx,sy,sz,ry,rz]);}
+ const box=(k,x,y,z,w,h,d,ry=0,rz=0)=>put(boxGeo,k,x,y,z,w,h,d,ry,rz),ball=(k,x,y,z,r)=>put(sphere,k,x,y,z,r,r,r),cyl=(k,x,y,z,r,h)=>put(cylinder,k,x,y,z,r,h,r);
+ function plaque(label,sub,x,y,z,w=5,h=.85,ry=0){const c=document.createElement('canvas');c.width=1024;c.height=256;const a=c.getContext('2d');if(!a)return;a.fillStyle='#314940';a.fillRect(0,0,1024,256);a.strokeStyle='#dcb779';a.lineWidth=7;a.strokeRect(12,12,1000,232);a.fillStyle='#ffe7bd';a.textAlign='center';a.textBaseline='middle';a.font='bold 82px Georgia,serif';a.fillText(label,512,sub?94:128,935);if(sub){a.font='35px sans-serif';a.fillText(sub,512,182,920);}const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));p.position.set(x,y,z);p.rotation.y=ry;root.add(p);}
+ // Single plank surface; subfloor never overlaps board top. Herringbone-inspired alternating oak.
+ box('wood',0,-.15,0,24.4,.20,24.4);
+ for(let j=0;j<48;j++)for(let i=0;i<8;i++){const shift=j%2?.32:0,x=-10.5+i*3;box(['wood','wood2','wood3'][(j+2*i)%3],x,-.025,-11.75+j*.5,2.985,.05,.486);}
+ for(const s of [-1,1]){
+  box('ivory',s*12.1,3.9,0,.2,7.8,24);box('ivory',0,3.9,s*12.1,24.4,7.8,.2);
+  box('rose',s*11.94,.48,0,.11,.96,23.8);box('rose',0,.48,s*11.94,23.8,.96,.11);
+  for(const y of [.12,1.02,5.6,7.32]){box('gold',s*11.86,y,0,.09,.065,23.8);box('gold',0,y,s*11.86,23.8,.065,.09);}
+  for(const z of [-9,-3,3,9]){box('cream',s*11.83,3.68,z,.24,5.1,.26);box('gold',s*11.76,1.14,z,.33,.12,.36);}
+  for(const x of [-9,-3,3,9])box('cream',x,3.68,s*11.83,.26,5.1,.24);
+ }
+ box('cream',0,7.9,0,24.4,.2,24.4);
+ for(const x of [-8,0,8])box('blush',x,7.65,0,.28,.23,23.8);
+ // Inward-facing entry and decorative illuminated transom.
+ box('dark',0,1.92,11.89,3.5,3.84,.11);
+ for(const x of [-.83,.83]){box('glass',x,2.02,11.80,1.46,2.83,.06);box('gold',x,2.02,11.75,.07,2.86,.07);}
+ for(const x of [-.19,.19])box('gold',x,1.55,11.70,.08,.34,.13);
+ for(const x of [-1.78,1.78])box('gold',x,1.94,11.73,.14,3.88,.16);
+ box('gold',0,3.89,11.73,3.72,.14,.16);plaque('EXIT','위드스퀘어',0,4.55,11.76,3.7,.85,Math.PI);
+ plaque('WITH FASHION','FASHION  ·  ACCESSORIES  ·  LIFESTYLE',0,5.1,-11.81,9.8,1.3);
+ // Side-wall decorative warm windows and brass insets.
+ for(const s of [-1,1])for(const z of [-6,5]){box('glass',s*11.76,4.3,z,.05,2.5,3.1);for(const d of [-1.58,0,1.58])box('gold',s*11.70,4.3,z+d,.08,2.65,.08);for(const y of [3.0,5.6])box('gold',s*11.70,y,z,.09,.08,3.25);}
+ // Low central runway carpet and display podium. No floor coplanarity.
+ box('rug',0,.021,4.6,4.8,.042,10.1);
+ for(const x of [-2.24,2.24])box('gold',x,.049,4.6,.045,.012,9.8);
+ cyl('ivory',0,.17,-.9,1.51,.34);cyl('gold',0,.35,-.9,1.46,.10);cyl('blush',0,.43,-.9,1.39,.06);
+ function dress(x,z,y,k,scale=1,ry=0){const g=new T.Group();g.position.set(x,y,z);g.rotation.y=ry;g.scale.setScalar(scale);root.add(g);
+  const shape=new T.Shape();shape.moveTo(-.27,.64);shape.quadraticCurveTo(0,.48,.27,.64);shape.lineTo(.36,.33);shape.lineTo(.25,.04);shape.quadraticCurveTo(.59,-.46,.71,-.89);shape.quadraticCurveTo(0,-1.05,-.71,-.89);shape.quadraticCurveTo(-.59,-.46,-.25,.04);shape.lineTo(-.36,.33);shape.closePath();
+  const obj=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.055,bevelSize:.05,bevelSegments:compact?1:2,steps:1}),m[k]);obj.position.z=-.12;g.add(obj);
+  const belt=new T.Mesh(boxGeo,m.gold);belt.scale.set(.55,.085,.36);belt.position.y=.05;g.add(belt);
+  const stand=new T.Mesh(cylinder,m.gold);stand.scale.set(.065,.95,.065);stand.position.y=-1.14;g.add(stand);
+  const foot=new T.Mesh(cylinder,m.gold);foot.scale.set(.35,.08,.35);foot.position.y=-1.60;g.add(foot);
+ }
+ dress(0,-.9,2.2,'blue',1.02,0);
+ // Two freestanding dress racks along left side, open circulation on the center side.
+ for(const [z,colors] of [[-4.8,['blush','lav','blue']],[1,['red','white','green']]]){
+  box('ivory',-9.1,.19,z,3.25,.38,4.25);box('gold',-9.1,.39,z,3.15,.07,4.15);
+  for(const zz of [z-1.75,z+1.75]){box('gold',-9.1,1.65,zz,.13,2.6,.13);ball('gold',-9.1,3.0,zz,.13);}
+  box('gold',-9.1,2.96,z,.12,.12,3.6);
+  colors.forEach((k,i)=>dress(-9.1,z-1.25+i*1.25,1.93,k,.84,Math.PI/2));
+ }
+ plaque('DRESSES','의상 · 코스튬',-11.68,6.3,-2,5,.9,Math.PI/2);
+ // Right display shelves with physical hat and shoe models.
+ for(const [z,depth,levels] of [[-4.2,5.7,3],[2.5,4.5,2]]){
+  box('ivory',9.8,1.55,z,.28,3.1,depth);
+  for(let i=0;i<levels;i++){const y=.50+i*.91;box('cream',9.25,y,z,2.9,.15,depth);box('gold',7.8,y+.02,z,.08,.12,depth);
+   for(let j=0;j<3;j++){const zz=z+(j-1)*1.35,k=['rose','lav','blue'][(i+j)%3];
+    if(levels===3){cyl(k,9.0,y+.14,zz,.40,.10);put(sphere,k,9.0,y+.36,zz,.29,.27,.29);}
+    else{for(const d of [-.18,.18]){put(sphere,k,9.0,y+.24,zz+d,.35,.16,.14);box('gold',9.19,y+.13,zz+d,.12,.12,.18);}}
+   }
+  }
+  for(const zz of [z-depth/2+.08,z+depth/2-.08])box('gold',9.25,1.58,zz,.12,3.1,.12);
+ }
+ plaque('ACCESSORIES','모자 · 신발 · 장신구',11.68,6.3,-1,6,.9,-Math.PI/2);
+ // Checkout counter is a display prop until the purchasing stage.
+ box('roseDark',-8.2,.57,7.9,4.3,1.14,1.62);box('cream',-8.2,1.19,7.9,4.55,.17,1.84);box('gold',-8.2,.18,8.75,4.25,.07,.07);
+ box('dark',-7.35,1.45,7.9,.85,.36,.48);box('glass',-7.35,1.68,7.9,.78,.18,.10);
+ plaque('CASHIER','상품 판매 준비 중',-8.2,2.62,8.82,3.7,.77);
+ // Fitting alcove open toward the main aisle; stylized mirror (not a live reflection).
+ for(const x of [4.2,9.2]){box('blush',x,1.95,-8.8,.35,3.9,3.5);box('gold',x,3.94,-8.8,.42,.12,3.55);}
+ box('rose',6.7,1.95,-10.65,5.4,3.9,.5);box('gold',6.7,2.03,-10.32,2.25,3.6,.12);box('mirror',6.7,2.03,-10.23,2.06,3.42,.07);
+ box('rug',6.7,.018,-8.7,3.6,.036,2.7);
+ plaque('FITTING ROOM','미리보기 준비 중',6.7,4.55,-10.30,4.6,.85);
+ // Rear lounge, decorative upholstered bench and cushions.
+ box('roseDark',-6.9,.31,-9.9,4.4,.62,1.48);box('blush',-6.9,.79,-9.9,4.05,.35,1.35);box('rose',-6.9,1.12,-10.49,4.4,.75,.36);
+ for(const x of [-8.87,-4.93])box('rose',x,.95,-9.9,.3,.65,1.5);
+ // Three chandeliers; bounded lights and emissive strips, no mirrors/render passes.
+ for(const z of [-7,0,7]){
+  cyl('gold',0,6.86,z,.07,1.5);cyl('gold',0,6.05,z,.27,.21);
+  const ring=new T.Mesh(new T.TorusGeometry(1.06,.07,8,compact?24:48),m.gold);ring.rotation.x=-Math.PI/2;ring.position.set(0,5.83,z);root.add(ring);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.cos(a)*1.05,zz=z+Math.sin(a)*1.05;cyl('gold',x,5.98,zz,.08,.33);ball('glass',x,6.24,zz,.14);}
+  const light=new T.PointLight(0xffd6a5,compact?28:38,17,2);light.position.set(0,5.6,z);light.castShadow=false;root.add(light);
+ }
+ for(const {g,k,rows} of batches.values()){const b=new T.InstancedMesh(g,m[k],rows.length);b.receiveShadow=true;rows.forEach(([x,y,z,sx,sy,sz,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);}
+ return {root,obstacles,benches,benchTargets,limit:FASHION_ROOM.limit,spawn:{...FASHION_ROOM.spawn},door:{...FASHION_ROOM.door,front:{...FASHION_ROOM.door.front}},cameraLimit:fashionCameraLimit,update(){}};
+}

@@ -284,7 +284,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
- const {validHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
+ const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
+ const validHouse=(id,winter=true)=>id==='with-fashion'?(adminWorld&&winter&&hasAdminAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
  if(!arrivalRequested&&!mapParams.has('fromHouse')&&!findMap(mapParams.get('map'))&&savedCheckpoint){
@@ -297,9 +298,9 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
  const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
  // The plaza-side cottage is the game house on both maps; the southeast winter cottage stays empty.
- const isGameHouse=indoors&&houseId==='east-north';
+ const isGameHouse=indoors&&houseId==='east-north',isFashion=indoors&&houseId==='with-fashion';
  const restoreCheckpoint=!arrivalRequested&&!mapParams.has('fromHouse')&&savedCheckpoint?.map===activeMap&&savedCheckpoint?.house===(houseId||null)?savedCheckpoint:null;
- if(indoors||winter){const title=indoors?(isGameHouse?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):'목조 주택 내부'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}else{document.title='WITH · '+findMap(activeMap).name;}
+ if(indoors||winter){const title=indoors?(isGameHouse?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):isFashion?'위드패션':'목조 주택 내부'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}else{document.title='WITH · '+findMap(activeMap).name;}
  let withCoinWallet=null,adminCoinCounter=null;
  if(adminWorld&&hasAdminAccess())try{({createBalanceCounter:adminCoinCounter}=await import('./with-coin-effects.js?v=2'));}catch(e){console.warn('Coin counter unavailable',e);}
  // Read-only HUD uses the same administrator wallet as the inventory; no new grants or storage.
@@ -340,6 +341,7 @@ let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atm
 let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
+ if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=1');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}
  if(winter&&isGameHouse&&worldAccess())try{
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=4');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
@@ -383,7 +385,7 @@ if(indoors){
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  }
- scene.background.setHex(0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
+ scene.background.setHex(isFashion?0xf2dfd4:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
@@ -425,7 +427,7 @@ if(winter&&adminWorld){
  const square=buildWithSquare(T,{compact:compactGraphics});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
 }
 fieldSpawn={...spawn};
-doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
+doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(winter&&adminWorld&&hasAdminAccess()){const [{SQUARE_SPEC},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=1'),import('./with-fashion-room-admin.js?v=1')]);doors.push(fashionDoor(SQUARE_SPEC.shop));}const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
  startupStep='시간과 날씨';
@@ -1134,7 +1136,7 @@ function canUseDoor(){return !rideState&&towerMode==='ground'&&!benchSupport&&!b
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
 function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
- doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
+ doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):d.id==='with-fashion'?'위드패션으로 들어가는 중…':'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
  if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.54':'1.72');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
@@ -3768,7 +3770,8 @@ function makeScarf(){
    point('대관람차',89,0,Math.PI/2),
    point('회전목마',50,-8,Math.PI),
    point('산책로',-72,72,Math.PI),
-   point('크리스마스 마켓',72,72,Math.PI),
+   point('위드스퀘어',72,57,Math.PI),
+   point('위드패션 입구',59.8,68.35,Math.PI),
    point('빈집터',-72,-18,0),
    point('4번 · 하우징 예정 구역',-45,0,-Math.PI/2)
   ]:[

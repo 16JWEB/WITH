@@ -37,17 +37,19 @@ export function winterLayout(){
  // Open plaza: remove all peripheral evergreens; keep the separate hero tree.
  const trees=[],lamps=[];
  // One orb above the center of each plaza approach, not two along its sides.
- for(const z of [-14,14])lamps.push({x:0,z,festival:true});
- for(const x of [-14,14])lamps.push({x,z:0,festival:true});
+ for(const z of [-20,20])lamps.push({x:0,z,festival:true});
+ for(const x of [-20,20])lamps.push({x,z:0,festival:true});
  // Two distinct bypass roads flank the central rink; each gets only one centerline.
  for(const x of [-37,37])for(const z of [48,64,80,94])lamps.push({x,z,festival:false});
  for(const z of [28,44,94])lamps.push({x:0,z,festival:false});
  for(const z of [-30,-50,-70,-85])lamps.push({x:0,z,festival:false});
  for(const x of [-55,55])lamps.push({x,z:0,festival:false});
- const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:106,heading:Math.PI},limit:ADMIN_MAP_LIMIT};
+ const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=14.2+(i%3)*.54,w=(.67+(i%4)*.17)*1.5,d=(.64+((i+2)%3)*.19)*1.5,h=(.57+(i%5)*.17)*1.5;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
+ return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05*HERO_TREE_SCALE,height:13.48*HERO_TREE_SCALE},spawn:{x:0,z:106,heading:Math.PI},limit:ADMIN_MAP_LIMIT};
 }
 const TAU=Math.PI*2;
+export const HERO_TREE_SCALE=3;
+const HERO_PLAZA_SCALE=2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
 function profile(y){for(let i=1;i<PROFILE.length;i++)if(y<=PROFILE[i][0]){const [a,r]=PROFILE[i-1],[b,s]=PROFILE[i];return r+(s-r)*((y-a)/(b-a));}return .022;}
 function ruffle(a,y){return 1+(.075*Math.cos(a*9)+.035*Math.sin(a*17+.6))*(1-y);}
@@ -312,10 +314,10 @@ export function buildChristmas(T){
  flat(new T.PlaneGeometry(49,5.6),path,0,0,.013);
  // Pedestrian spur from the east plaza road to the relocated northeast cottage's south-facing door.
  // Test cottage access is supplied by the district roads.
- flat(new T.CircleGeometry(9.05,112),border,0,0,.019);
- flat(new T.CircleGeometry(8.72,112),plaza,0,0,.024);
- flat(new T.RingGeometry(8.40,8.56,112),std(0xc8c1b7),0,0,.030);
- flat(new T.RingGeometry(5.38,5.54,112),std(0xa3998e),0,0,.030);
+ flat(new T.CircleGeometry(9.05*HERO_PLAZA_SCALE,112),border,0,0,.019);
+ flat(new T.CircleGeometry(8.72*HERO_PLAZA_SCALE,112),plaza,0,0,.024);
+ flat(new T.RingGeometry(8.40*HERO_PLAZA_SCALE,8.56*HERO_PLAZA_SCALE,112),std(0xc8c1b7),0,0,.030);
+ flat(new T.RingGeometry(5.38*HERO_PLAZA_SCALE,5.54*HERO_PLAZA_SCALE,112),std(0xa3998e),0,0,.030);
  const dummy=new T.Object3D(),box=new T.BoxGeometry(1,1,1),sphere=new T.SphereGeometry(1,16,10);
  function put(batch,i,x,y,z,sx,sy,sz,ry=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);}
  function batch(geo,mat,count,shadow=false){const b=new T.InstancedMesh(geo,mat,count);b.castShadow=shadow;b.receiveShadow=true;root.add(b);return b;}
@@ -323,7 +325,7 @@ export function buildChristmas(T){
  const tiles=[];let originalTileCount=0;
  for(let p=-24;p<=24;p+=.78){
   for(let i=0;i<6;i++)if(Math.hypot((i-2.5)*.77,p)>9.2)originalTileCount+=2;
-  for(let i=0;i<7;i++){const q=(i-3)*.77;if(Math.hypot(q,p)>9.2)tiles.push([q,p,.732,.732,0],[p,q,.732,.732,0]);}
+  for(let i=0;i<7;i++){const q=(i-3)*.77;if(Math.hypot(q,p)>9.2*HERO_PLAZA_SCALE)tiles.push([q,p,.732,.732,0],[p,q,.732,.732,0]);}
  }
  const pavement=batch(box,std(0xffffff),tiles.length);
  const beforeTileSeed=seed;
@@ -332,13 +334,13 @@ export function buildChristmas(T){
  // Concentric cut-stone plaza pavers in a single indexed mesh, with genuine grout gaps.
  const pp=[],pc=[],pi=[];
  for(let r0=.68;r0<8.30;r0+=.70){const r1=Math.min(r0+.65,8.34),n=Math.max(8,Math.round(TAU*(r0+r1)*.5/.82));
-  for(let i=0;i<n;i++){const a=TAU*(i+(Math.round(r0/.7)%2)*.5)/n+.013,b=a+TAU/n-.026,k=pp.length/3,c=stoneColors[Math.floor(rand()*stoneColors.length)];for(const [r,t] of [[r0,a],[r1,a],[r1,b],[r0,b]]){pp.push(Math.cos(t)*r,.033+rand()*.002,Math.sin(t)*r);pc.push(c.r,c.g,c.b);}pi.push(k,k+2,k+1,k,k+3,k+2);}
+  for(let i=0;i<n;i++){const a=TAU*(i+(Math.round(r0/.7)%2)*.5)/n+.013,b=a+TAU/n-.026,k=pp.length/3,c=stoneColors[Math.floor(rand()*stoneColors.length)];for(const [r,t] of [[r0,a],[r1,a],[r1,b],[r0,b]]){pp.push(Math.cos(t)*r*HERO_PLAZA_SCALE,.033+rand()*.002,Math.sin(t)*r*HERO_PLAZA_SCALE);pc.push(c.r,c.g,c.b);}pi.push(k,k+2,k+1,k,k+3,k+2);}
  }
  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pp,3));pg.setAttribute('color',new T.Float32BufferAttribute(pc,3));pg.setIndex(pi);pg.computeVertexNormals();add(pg,std(0xffffff,{vertexColors:true}),0,0,0,false);
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
  const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=162+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
  for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(4.05+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
- const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
+ const clearBanks=banks.filter(([x,z,sx,sy,sz])=>Math.hypot(x,z)-Math.max(sx,sz)>9.05*HERO_PLAZA_SCALE&&!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
  clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
  // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
  const heroTiers=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
@@ -347,12 +349,14 @@ export function buildChristmas(T){
   for(let j=0;j<4;j++){const y=h*(.15+j*.19),r=h*(.257-j*.047),height=h*.43,a=i*.71+j*.42;layers.push({x,y,z,r,h:height,a,hero:false});spheres.push({x,y:y+height*.43,z,r:Math.hypot(r*1.10,height*.42)});}
   obstacles.push({x,z,r:h*.29,h,cameraSpheres:[{x,y:.65,z,r:.47},...spheres]});
  });
- put(trunk,trees.length,0,1.0,0,2.3,2,2.3);const heroSpheres=[];
- heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:l.y+l.h*.43,z:0,r:Math.hypot(l.r*1.11,l.h*.42)});});
+ put(trunk,trees.length,0,1.0*HERO_TREE_SCALE,0,2.3*HERO_TREE_SCALE,2*HERO_TREE_SCALE,2.3*HERO_TREE_SCALE);const heroSpheres=[];
+ heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroSpheres.push({x:0,y:(l.y+l.h*.43)*HERO_TREE_SCALE,z:0,r:Math.hypot(l.r*1.11,l.h*.42)*HERO_TREE_SCALE});});
  obstacles.push({x:0,z:0,r:tree.r,h:tree.height,cameraSpheres:heroSpheres});
  const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
- for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;if(!ls.length)continue;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});}
+ for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;if(!ls.length)continue;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});if(hero){foliage.scale.setScalar(HERO_TREE_SCALE);caps.scale.setScalar(HERO_TREE_SCALE);}}
  // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.
+ // Keep the detailed ornaments and tinsel in original local coordinates.
+ const heroDecorationStart=root.children.length;
  const clumps=[];
  heroTiers.forEach((l,j)=>{const n=12-j;for(let i=0;i<n;i++){const a=i*TAU/n+j*.39+.18,y=.34+.12*rand(),r=branchRadius(a-j*.39,y)*l.r;clumps.push([Math.cos(a)*r,l.y+y*l.h+.08,Math.sin(a)*r,.33*l.r/3.58+.08,.095+.055*rand(),.24*l.r/3.58+.07,a]);}});
  const snowPuffs=batch(sphere,snowCap,clumps.length,true);clumps.forEach((q,i)=>put(snowPuffs,i,...q));
@@ -469,6 +473,9 @@ export function buildChristmas(T){
  const starMat=std(0xffd375,{metalness:.36,roughness:.32,emissive:0xffaa32,emissiveIntensity:.8});
  add(starGeo,starMat,0,12.48,0);const starSide=add(starGeo,starMat,0,12.48,0);starSide.rotation.y=Math.PI/2;
  add(new T.CylinderGeometry(.065,.085,.88,12),gold,0,11.88,0);
+ const heroDecorations=new T.Group();heroDecorations.name='Giant Christmas tree decorations';
+ for(const child of root.children.slice(heroDecorationStart))heroDecorations.add(child);
+ heroDecorations.scale.setScalar(HERO_TREE_SCALE);root.add(heroDecorations);
  // Wrapped gifts with two crossing ribbons, lids, and little folded bows.
  const giftColors=[0xb9344b,0x447e68,0x536fae,0xd7b160,0x97658d],ribbonColors=[0xffd786,0xf8e9cc,0xf7d0d4,0xa54348,0xe1e8fa];
  const parcels=batch(box,std(0xffffff),gifts.length,true),lids=batch(box,std(0xffffff),gifts.length,true),ribbons=batch(box,std(0xffffff,{metalness:.12,roughness:.45}),gifts.length*4),bows=batch(sphere,std(0xffffff,{roughness:.42}),gifts.length*2);
@@ -483,25 +490,26 @@ export function buildChristmas(T){
  const mobile=typeof matchMedia==='function'&&(matchMedia('(any-pointer:coarse)').matches||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4));
  const lampTop=STREET_ORB_HEIGHT,lampY=STREET_ORB_HEIGHT;
  const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
- function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
+ function cablePoint(x,z,t){const top=12.48*HERO_TREE_SCALE,sag=Math.min(1.8,Math.hypot(x,z)*.085);return {x:x*t,y:top+(lampTop-top)*t-4*sag*t*(1-t),z:z*t};}
  lamps.forEach(({x,z,festival},i)=>{
   if(!festival)return;
   const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
-  const n=Math.ceil(Math.hypot(x,z)/.55);
+  const n=Math.ceil(Math.hypot(x,z,12.48*HERO_TREE_SCALE-lampTop)/1.1);
   for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
  });
  const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
  const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
  const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
  festivalMesh.instanceMatrix.setUsage(T.StaticDrawUsage);
- festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.065,.095,.065);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
+ festivalBulbs.forEach((o,i)=>{put(festivalMesh,i,o.x,o.y,o.z,.10,.145,.10);festivalMesh.setColorAt(i,festivalBaseColors[i]);});
  festivalMesh.instanceColor.setUsage(T.DynamicDrawUsage);
  const festivalGlowStart=lightPoints.length;festivalBulbs.forEach((o,i)=>lightPoints.push({...o,color:festivalBaseColors[i]}));
  // Every lantern has a ground pool; only a small fixed set of real lights follows the player.
  // Keep a fixed light count to prevent shader recompilation during walking.
  const lampController=createLampController(T,root,lamps,mobile?3:4,lampY-.25,mobile);
  lampController.update(0,spawn);
- const centralLight=new T.PointLight(0xffc27c,38,11,2);centralLight.position.set(0,2.1,0);root.add(centralLight);
+ const centralPower=38*HERO_TREE_SCALE**2;
+ const centralLight=new T.PointLight(0xffc27c,centralPower,11*HERO_TREE_SCALE,2);centralLight.position.set(0,2.1*HERO_TREE_SCALE,0);root.add(centralLight);
  // Soft glow texture for additive point sprites: no post-processing pass.
  const glowData=new Uint8Array(64*64*4);for(let j=0;j<64;j++)for(let i=0;i<64;i++){const r=Math.hypot((i-31.5)/31.5,(j-31.5)/31.5),a=Math.max(0,1-r);glowData.set([255,255,255,Math.round(255*a*a*a)],(j*64+i)*4);}
  const glowTex=new T.DataTexture(glowData,64,64,T.RGBAFormat);glowTex.needsUpdate=true;glowTex.magFilter=T.LinearFilter;
@@ -528,7 +536,7 @@ export function buildChristmas(T){
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
  const glowColor=glowGeo.getAttribute('color');glowColor.setUsage(T.DynamicDrawUsage);
  // Two soft additive layers: a bright tight halo and a much broader faint aura.
- const tightGlow=new T.Points(glowGeo,new T.PointsMaterial({map:glowTex,size:.68,vertexColors:true,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+ const tightGlow=new T.Points(glowGeo,new T.PointsMaterial({map:glowTex,size:1.02,vertexColors:true,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
  root.add(tightGlow);
  // A continuous camera-facing light ribbon with a smooth transverse falloff.
  // No point sprites along the garland: the whole curve emits evenly.
@@ -562,8 +570,8 @@ export function buildChristmas(T){
     vec3 across=cross(t,viewDir);
     if(dot(across,across)<.00001)across=vec3(1.,0.,0.);
     across=normalize(across);
-    p.xyz+=across*ribbonUV.x*mix(.55,.43,ribbonUV.y);
-    p.xyz+=viewDir*.025;
+    p.xyz+=across*ribbonUV.x*mix(.55,.43,ribbonUV.y)*length(modelViewMatrix[0].xyz);
+    p.xyz+=viewDir*.025*length(modelViewMatrix[0].xyz);
     vRibbon=ribbonUV;
     gl_Position=projectionMatrix*p;
    }`,
@@ -582,12 +590,12 @@ export function buildChristmas(T){
    }`,
   transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
  });
- const silverLineGlow=new T.Mesh(ribbonGeo,ribbonMaterial);silverLineGlow.name='Continuous silver tinsel line glow';root.add(silverLineGlow);
+ const silverLineGlow=new T.Mesh(ribbonGeo,ribbonMaterial);silverLineGlow.name='Continuous silver tinsel line glow';silverLineGlow.scale.setScalar(HERO_TREE_SCALE);root.add(silverLineGlow);
  // A few representative local lights illuminate physical surfaces; never one light per bulb.
  const treeLights=[];
  const specs=[{t:.12,color:0xd6eaff,power:37,range:7.2},{t:.47,color:0xbadfff,power:31,range:6.4},{t:.82,color:0xe4f4ff,power:22,range:5.3}];
  for(const spec of specs){const p=ropePath.getPointAt(spec.t),r=Math.hypot(p.x,p.z)||1;spec.x=p.x+p.x/r*.40;spec.y=p.y;spec.z=p.z+p.z/r*.40;}
- for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
+ for(const spec of specs.slice(0,mobile?2:3)){const power=spec.power*HERO_TREE_SCALE**2;const l=new T.PointLight(spec.color,power,spec.range*HERO_TREE_SCALE,2);l.position.set(spec.x*HERO_TREE_SCALE,spec.y*HERO_TREE_SCALE,spec.z*HERO_TREE_SCALE);l.castShadow=false;root.add(l);treeLights.push({light:l,power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
   const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel,p);
@@ -598,7 +606,7 @@ export function buildChristmas(T){
   for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=festivalLevel*power;}
   starMat.emissiveIntensity=festivalLevel*(.85+.18*Math.sin(time*1.6));starGlow.material.opacity=festivalLevel*(.68+.10*Math.sin(time*1.6));
  }
- const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48,0);starGlow.scale.set(3.7,3.7,1);root.add(starGlow);updateTreeLights(0);
+ const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48*HERO_TREE_SCALE,0);starGlow.scale.set(3.7*HERO_TREE_SCALE,3.7*HERO_TREE_SCALE,1);root.add(starGlow);updateTreeLights(0);
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
  for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
@@ -635,7 +643,7 @@ export function buildChristmas(T){
   finally{source.dispose();}
  },undefined,()=>{ /* Keep the existing soft fallback if the local asset cannot load. */ });
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
- function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.015+.055*a;fibreMaterial.color.setScalar(.70+.30*a);centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;ribbonMaterial.uniforms.strength.value=.68*a;}
+ function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.015+.055*a;fibreMaterial.color.setScalar(.70+.30*a);centralLight.intensity=centralPower*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;ribbonMaterial.uniforms.strength.value=.68*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.
  const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});
@@ -665,7 +673,7 @@ export const ADMIN_WINTER_DISTRICTS=Object.freeze([
  Object.freeze({number:3,id:'east-north',name:'학습게임집',x:72,z:-72,half:12}),
  // Retain the legacy room ID for existing interior checkpoints.
  Object.freeze({number:4,id:'east-south',name:'빈집터',x:-72,z:-18,half:15}),
- Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:15}),
+ Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:19}),
  Object.freeze({number:6,id:'winter-land',name:'겨울 놀이공원',x:72,z:-18,half:15,reserved:true}),
  Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-72,z:72,half:22.5,reserved:true}),
  Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:69.75,half:28.5}),

@@ -713,9 +713,15 @@ export function elsaShoePlan(positions,indices){
  for(const i of used){
   const k=i*3,x=p[k],y=p[k+1],z=p[k+2],t=clamp((cut-y)/(cut+.43),0,1);
   const q=clamp((-y/.43-.58)/.42,0,1),toe=.036*q*q*(3-2*q),dz=z-toe;
-  // Fitted rounded toe with a narrow cuff, not a large human-shaped heel.
-  p[k]=x*(1.075+.035*Math.sin(Math.PI*t));p[k+2]=toe+dz*1.09+.016*t*t;
-  p[k+1]=y; // same sole height as underlying paw
+  // Expand around the actual paw center, not forward of it: the heel and
+  // the closed bottom fan must cover the original skin on every side.
+  const radial=Math.hypot(x,dz),thickness=.006+.006*Math.sin(Math.PI*t);
+  const scale=radial>1e-7?1.08+thickness/radial:1;
+  p[k]=x*scale;p[k+2]=toe+dz*scale;
+  // The original sole pole was coplanar with bare skin. Keep the ankle cuff
+  // in place and give the entire lower surface a tiny outward sole thickness.
+  const bottom=clamp((t-.40)/.60,0,1);
+  p[k+1]=y-.006*bottom*bottom*(3-2*bottom);
   const rim=t<.13,sole=t>.79,front=dz>.025&&Math.abs(x)<.045&&t>.20&&t<.63;
   rings.push({i,rim,sole,front,t});
  }
@@ -731,7 +737,11 @@ export function createElsaShoes(T,model){
   if(!plan.indices.length)throw Error('Elsa shoe foot rings missing');
   pos.array.set(plan.positions);pos.needsUpdate=true;geometry.setIndex(plan.indices);
   for(const {i,rim,sole:isSole,front,t} of plan.rings){const c=rim||front?silver:isSole?sole:blue.clone().lerp(pale,.32+.32*(1-t));c.toArray(plan.colors,i*3);}
-  geometry.setAttribute('color',new T.Float32BufferAttribute(plan.colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  geometry.setAttribute('color',new T.Float32BufferAttribute(plan.colors,3));geometry.computeVertexNormals();
+  // Weld lighting normals along the duplicated circular seam (same positions/weights).
+  const normal=geometry.getAttribute('normal'),used=new Set(plan.indices);
+  if(pos.count===777)for(let ring=1;ring<32;ring++){const a=1+(ring-1)*25,b=a+24;if(!used.has(a)||!used.has(b))continue;const x=normal.getX(a)+normal.getX(b),y=normal.getY(a)+normal.getY(b),z=normal.getZ(a)+normal.getZ(b),n=Math.hypot(x,y,z)||1;normal.setXYZ(a,x/n,y/n,z/n);normal.setXYZ(b,x/n,y/n,z/n);}
+  normal.needsUpdate=true;geometry.computeBoundingSphere();
   const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.31,metalness:.17,side:T.DoubleSide});
   const shoe=new T.SkinnedMesh(geometry,material);shoe.name='Elsa ice shoe '+name[0];shoe.position.copy(source.parent.position);shoe.quaternion.copy(source.parent.quaternion);shoe.scale.copy(source.parent.scale);
   shoe.bind(source.skeleton,source.bindMatrix);shoe.bindMode=source.bindMode;shoe.frustumCulled=false;shoe.castShadow=false;shoe.receiveShadow=false;root.add(shoe);

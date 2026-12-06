@@ -1,4 +1,4 @@
-// Admin-only premium arcade collection. Reference-inspired real 3D cabinets, no external art or extra lights.
+// Admin-only premium arcade collection. Baked additive neon halos, animated LED accents and no extra render passes.
 import {arcadeCameraLimit} from './abc-arcade-stage2.js?v=3';
 const SCALE=1.25;
 const designs=[
@@ -9,7 +9,7 @@ const designs=[
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.04*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
 export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
- const root=new T.Group(),obstacles=[],bounds=[],cabinetResults=[];root.name='Admin premium arcade collection';
+ const root=new T.Group(),obstacles=[],bounds=[],cabinetResults=[],neonUpdates=[];root.name='Admin premium arcade collection';
  const mat=(color,roughness=.4,metalness=.12)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const gold=mat(0xf5bb50,.29,.55),cream=mat(0xffe9cf,.32,.08),black=mat(0x1b1730,.42),key=mat(0xfff4e9,.35),speaker=mat(0x30253c,.63);
  const warm=new T.MeshBasicMaterial({color:0xffe6a4,toneMapped:false});
@@ -26,22 +26,55 @@ export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
  function gradient(g,w,h,a,b){const gr=g.createLinearGradient(0,0,w*.2,h);gr.addColorStop(0,a);gr.addColorStop(1,b);g.fillStyle=gr;g.fillRect(0,0,w,h);}
  function star(g,x,y,r,color){g.fillStyle=color;g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,k=i%2?r*.44:r;g.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k);}g.closePath();g.fill();}
  function batch(p,geo,m,items){const a=new T.InstancedMesh(geo,m,items.length);items.forEach(([x,y,z,sx,sy,sz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();p.add(a);return a;}
+ // Shared neutral glow maps; color is supplied by each cabinet material.
+ // Soft falloff is baked once, not calculated with per-frame canvas blur or bloom.
+ const glowMaps=new Map();
+ function glowMap(kind,aspect=1){
+  const k=kind+'/'+aspect;if(glowMaps.has(k))return glowMaps.get(k);
+  const canvas=document.createElement('canvas');canvas.width=compact?256:512;canvas.height=Math.max(48,Math.round(canvas.width/aspect));const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  if(kind==='floor'){
+   const r=Math.min(w,h)*.49,gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,r);
+   for(const [a,b] of [[0,.64],[.27,.45],[.57,.18],[.82,.045],[1,0]])gr.addColorStop(a,'rgba(255,255,255,'+b+')');
+   g.fillStyle=gr;g.fillRect(0,0,w,h);
+  }else{
+   const d=Math.min(w,h),pad=d*.115,radius=d*.19;
+   g.lineJoin='round';g.lineCap='round';
+   for(const [width,alpha] of [[.19,.035],[.13,.07],[.085,.13],[.048,.23],[.021,.72],[.009,.97]]){
+    g.strokeStyle='rgba(255,255,255,'+alpha+')';g.lineWidth=d*width;g.beginPath();g.roundRect(pad,pad,w-2*pad,h-2*pad,radius);g.stroke();
+   }
+  }
+  const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:2;glowMaps.set(k,t);return t;
+ }
+ function neonPanel(p,w,h,x,y,z,material,kind='frame'){
+  const m=new T.MeshBasicMaterial({map:glowMap(kind,Math.round(w/h*10)/10),color:material.color,transparent:true,opacity:material.opacity,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const a=add(p,new T.PlaneGeometry(w,h),m,x,y,z);a.renderOrder=kind==='floor'?1:5;return a;
+ }
+ let lastNeon=-Infinity;
+ function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
  for(const c of designs){
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);
   const body=mat(c.body,.30,.18),accent=mat(c.accent,.29,.15),glow=new T.MeshBasicMaterial({color:c.accent,toneMapped:false});
+  const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-defense'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
+  function frame(parent,w,h,x,y,z,color=neonColor,opacity=.92){const n=neonPanel(parent,w,h,x,y,z,{color,opacity});animated.push({mat:n.material,opacity});return n;}
   add(p,shellGeo,body);
+  // Project a faint soft color wash on the timber immediately around the cabinet, not a rug.
+  const floor=neonPanel(p,3.7,3.7,0,.009,.78,{color:neonColor,opacity:.22},'floor');floor.rotation.x=-Math.PI/2;
+  animated.push({mat:floor.material,opacity:.22});
   plate(p,gold,0,.13,.02,2.94,.26,1.48,.12);plate(p,body,0,.32,.03,2.82,.28,1.42,.10);
   for(const side of [-1,1]){
    const sidePanel=plate(p,gold,side*1.40,.91,.02,1.23,1.44,.12,.24);sidePanel.rotation.y=side*Math.PI/2;
    const panel=plate(p,body,side*1.48,.91,.02,1.10,1.30,.06,.22);panel.rotation.y=side*Math.PI/2;
    const art=artwork(p,.83,.86,side*1.515,.91,.02,(g,w,h)=>{star(g,w*.5,h*.31,h*.16,c.light);text(g,c.icon,w*.5,h*.62,h*.34,'#fff0b4',c.ink);},256);art.rotation.y=side*Math.PI/2;
+   const sideNeon=frame(p,1.20,1.43,side*1.543,.91,.02,neonColor,.9);sideNeon.rotation.y=side*Math.PI/2;
   }
   plate(p,gold,0,.79,.84,2.75,1.02,.14,.18);plate(p,body,0,.79,.94,2.57,.85,.10,.16);
   // Speaker rings, bright center badge and a single texture with grille holes.
-  artwork(p,2.44,.72,0,.79,1.001,(g,w,h)=>{for(const x of [w*.15,w*.85]){g.fillStyle='#e9ba70';g.beginPath();g.arc(x,h*.48,h*.41,0,Math.PI*2);g.fill();g.fillStyle='#241b32';g.beginPath();g.arc(x,h*.48,h*.35,0,Math.PI*2);g.fill();for(let iy=-5;iy<=5;iy++)for(let ix=-5;ix<=5;ix++)if(ix*ix+iy*iy<=25){g.fillStyle='#d6b1c966';g.beginPath();g.arc(x+ix*h*.059,h*.48+iy*h*.059,h*.016,0,Math.PI*2);g.fill();}text(g,c.icon,x,h*.48,h*.32,c.light,'#35264b');}star(g,w*.5,h*.35,h*.25,'#ffe18c');text(g,'WITH',w*.5,h*.76,h*.20,'#fff3ca',c.ink);},512);
+  artwork(p,2.44,.72,0,.79,1.001,(g,w,h)=>{for(const x of [w*.15,w*.85]){g.fillStyle='#e9ba70';g.beginPath();g.arc(x,h*.48,h*.41,0,Math.PI*2);g.fill();g.strokeStyle=c.light;g.lineWidth=h*.045;g.shadowColor=c.light;g.shadowBlur=h*.095;g.stroke();g.shadowBlur=0;g.fillStyle='#241b32';g.beginPath();g.arc(x,h*.48,h*.35,0,Math.PI*2);g.fill();for(let iy=-5;iy<=5;iy++)for(let ix=-5;ix<=5;ix++)if(ix*ix+iy*iy<=25){g.fillStyle='#d6b1c966';g.beginPath();g.arc(x+ix*h*.059,h*.48+iy*h*.059,h*.016,0,Math.PI*2);g.fill();}text(g,c.icon,x,h*.48,h*.32,c.light,'#35264b');}star(g,w*.5,h*.35,h*.25,'#ffe18c');text(g,'WITH',w*.5,h*.76,h*.20,'#fff3ca',c.ink);},512);
+  frame(p,2.76,1.02,0,.79,1.015,neonColor,.88);
   plate(p,glow,0,.28,.78,1.9,.046,.04,.018);
+  frame(p,2.18,.22,0,.28,.815,neonColor,.9);
   const display=group(p,0,2.31,.62,-.16);
   plate(display,gold,0,0,0,2.78,1.58,.22,.22);plate(display,cream,0,0,.14,2.60,1.43,.11,.19);plate(display,black,0,0,.22,2.45,1.29,.08,.15);
   artwork(display,2.30,1.16,0,0,.267,(g,w,h)=>{
@@ -65,8 +98,10 @@ export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
     g.fillStyle='#ffcf89';g.fillRect(w*.33,h*.57,w*.34,h*.25);for(let i=0;i<5;i++)g.fillRect(w*(.33+i*.075),h*.51,w*.04,h*.09);g.fillStyle=c.ink;g.fillRect(w*.47,h*.7,w*.06,h*.12);text(g,'COMING SOON',w*.5,h*.92,h*.07,'#fff5ce',c.ink);
    }
   });
+  frame(display,2.80,1.57,0,0,.283,goldColor,.87);frame(display,2.48,1.30,0,0,.289,neonColor,.66);
   const bulbs=[];for(const side of [-1,1])for(let i=0;i<5;i++)bulbs.push([side*1.31,-.52+i*.26,.153,.036,.036,.027]);batch(display,sphere,warm,bulbs);
   const deck=group(p,0,1.58,.71,.26);const slab=plate(deck,gold,0,0,0,2.92,.91,.24,.18);slab.rotation.x=-Math.PI/2;const inset=plate(deck,body,0,.132,0,2.71,.76,.08,.13);inset.rotation.x=-Math.PI/2;
+  const deckNeon=frame(deck,2.91,.90,0,.181,0,neonColor,.85);deckNeon.rotation.x=-Math.PI/2;
   const letters=[];['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,j)=>[...row].forEach((ch,i)=>letters.push({ch,x:(i-(row.length-1)/2)*.193,z:-.235+j*.175})));
   const kg=rounded(.168,.143,.082,.032);kg.rotateX(-Math.PI/2);const keys=batch(deck,kg,key,letters.map(v=>[v.x,.205,v.z,1,1,1]));
   const palette=[0xffc1df,0xffe5a2,0xb4eaff,0xd8c5ff];letters.forEach((v,i)=>keys.setColorAt(i,new T.Color(palette[Math.floor(i/4)%4])));keys.instanceColor.needsUpdate=true;
@@ -76,13 +111,24 @@ export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
   for(const x of [-1.15,1.15]){const ring=add(deck,cylinder,gold,x,.169,.16);ring.scale.set(.128,.09,.128);const cap=add(deck,cylinder,glow,x,.226,.16);cap.scale.set(.095,.06,.095);}
   const crown=group(p,0,3.40,.41);plate(crown,gold,0,0,0,2.91,.77,.28,.29);plate(crown,body,0,0,.16,2.70,.62,.11,.23);
   artwork(crown,2.52,.55,0,0,.219,(g,w,h)=>{gradient(g,w,h,c.ink,'#80508c');text(g,c.title,w*.5,h*.44,h*.40,'#fff4d2',c.ink,w*.90);text(g,c.sub,w*.5,h*.79,h*.18,c.light,c.ink,w*.83);},1024);
+  frame(crown,2.91,.76,0,0,.238,goldColor,.96);frame(crown,2.70,.64,0,0,.245,neonColor,.81);
   const dots=[];for(let i=0;i<11;i++)dots.push([-1.25+i*.25,.326,.18,.036,.036,.03]);for(const side of [-1,1])dots.push([side*1.38,0,.16,.044,.044,.035]);batch(crown,sphere,warm,dots);
   const topper=plate(p,gold,0,3.94,.38,.56,.43,.18,.18);plate(p,body,0,3.94,.49,.46,.33,.08,.13);artwork(p,.40,.30,0,3.94,.535,(g,w,h)=>text(g,c.icon,w/2,h/2,h*.77,'#ffe4a3',c.ink),256);
+  // Low-cost animated rainbow equalizer, on the beat cabinet's lower plinth.
+  const beatBars=c.id==='abc'?batch(p,new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),Array.from({length:12},(_,i)=>[(i-5.5)*.137,.40,.80,.082,.08,.025])):null;
+  if(beatBars){const rgb=[0xff6cda,0xffad60,0xffe080,0x77e6ff,0xb78aff];for(let i=0;i<12;i++)beatBars.setColorAt(i,new T.Color(rgb[i%rgb.length]));beatBars.instanceColor.needsUpdate=true;beatBars.frustumCulled=false;}
+  const phase=designs.indexOf(c)*1.39;
+  neonUpdates.push(time=>{
+   const pulse=.86+.14*Math.sin(time*2.1+phase);
+   for(const x of animated)x.mat.opacity=x.opacity*pulse;
+   if(beatBars){for(let i=0;i<12;i++){const amp=.045+.09*(.5+.5*Math.sin(time*6.8+i*.87))*(.65+.35*Math.sin(time*2.4-i*.25));dummy.position.set((i-5.5)*.137,.355+amp/2,.82);dummy.rotation.set(0,0,0);dummy.scale.set(.082,amp,.025);dummy.updateMatrix();beatBars.setMatrixAt(i,dummy.matrix);}beatBars.instanceMatrix.needsUpdate=true;}
+  });
   const bound=boundsFor(c),target=add(p,new T.BoxGeometry(3.04,4.18,2.01),new T.MeshBasicMaterial({visible:false}),0,2.09,.225);
   const side=c.heading<0?-1:1,front={x:c.x+side*3.28,z:c.z,heading:-c.heading},label={x:c.x+side*.65,y:bound.max[1]+.18,z:c.z};
   const obs=[-1.08,0,1.08].map(d=>({x:c.x+side*.22,z:c.z+d,r:1.42,h:bound.max[1],cameraSpheres:[.7,1.8,3,4.1].map(y=>({x:c.x,y,z:c.z+d,r:1.0}))}));
   const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
  }
  root.updateMatrixWorld(true);
- return {root,arcade:cabinetResults[0],catchArcade:cabinetResults[3],bounds,obstacles,cabinetResults};
+ update(0);
+ return {root,arcade:cabinetResults[0],catchArcade:cabinetResults[3],bounds,obstacles,cabinetResults,update};
 }

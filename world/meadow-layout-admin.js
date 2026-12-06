@@ -1,5 +1,6 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=2';
+import {buildTulipGarden} from './tulip-garden-admin.js?v=1';
 export function hillHeight(x,z){
  const r=Math.hypot(x+72,z+72);
  if(r>=27.5)return 0;
@@ -25,7 +26,7 @@ export function meadowPreviewLayout(){
  road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
  road(-loop,(detourZ-loop)/2,4.2,detourZ+loop,'z');road(loop,0,4.2,2*loop+4.2,'z');
  road(0,-loop,2*loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-loop/2,detourZ,loop,4.2,'x');
- road(14,-5.3,2.8,10.6,'z');road(-72,-54,3.6,20,'z');road(34,49,3,9,'z');
+ road(14,-5.3,2.8,10.6,'z');road(34,49,3,9,'z');
  const west=lake.x-lake.rx-1.2,east=lake.x+lake.rx+1.2;
  road(east/2,lake.z,-east,3.4,'x');road((west-limit)/2,lake.z,west+limit,3.4,'x');
  // Preserve all existing districts and add a connected outer circuit for future content.
@@ -83,6 +84,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
  // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
  const wx=-72,wz=-72,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
  outer.add(mill.root);obstacles.push(...mill.obstacles);
+ const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);layout.gardenClear=garden.clearGrass;let gardenTime=0;
  // Picnic clearing, flower garden and a closed future shop (no new transactions).
  flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
  const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
@@ -98,5 +100,5 @@ export function buildMeadowPreview(T,{compact=false}={}){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles,benches,benchTargets,heightAt:hillHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(){}},update(t){mill.update(t);}};
+ return {root,obstacles,benches,benchTargets,heightAt:hillHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera){garden.update(camera,gardenTime);}},update(t){mill.update(t);gardenTime=t;}};
 }

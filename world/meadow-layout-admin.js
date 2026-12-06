@@ -20,6 +20,9 @@ export function hillCameraLimit(origin,dx,dy,dz,wanted){
  return wanted;
 }
 export function hillAirOffset(jump,previousGround,nextGround){return jump+previousGround-nextGround;}
+// Align the base grid with the hill's 56m square and omit the covered triangles.
+export function meadowGroundAxis(n=100){const a=Array.from({length:n+1},(_,i)=>-170+340*i/n);for(const v of [-100,-44,44,100])a[Math.round((v+170)*n/340)]=v;return a;}
+export function meadowGroundColor(x,z){return Math.max(0,Math.min(1,.5+.2*Math.sin(x*.25-z*.15)+.15*Math.cos(z*.4)));}
 export function meadowPreviewLayout(){
  const limit=108,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-hill',x:-72,z:-72,half:36},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
  const lake={x:-36.6,z:48,rx:27.8,rz:19},detourZ=24;
@@ -45,15 +48,17 @@ export function buildMeadowPreview(T,{compact=false}={}){
  function flat(g,m,x,z,y,sx=1,sy=1,parent=outer){const o=mesh(g,m,x,y,z,sx,sy,1,parent,false);o.rotation.x=-Math.PI/2;return o;}
  function batch(g,m,items,shadow=false,parent=outer){if(!items.length)return;const b=new T.InstancedMesh(g,m,items.length);b.castShadow=shadow;b.receiveShadow=true;items.forEach(([x,y,z,sx,sy,sz,ry=0,color],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(color!==undefined)b.setColorAt(i,new T.Color(color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();parent.add(b);return b;}
  function block(x,z,r,h=2,cameraSpheres){obstacles.push({x,z,r,h,...(cameraSpheres?{cameraSpheres}:{})});}
- const terrain=new T.PlaneGeometry(340,340,100,100),p=terrain.attributes.position,colors=[];
- for(let i=0;i<p.count;i++){const k=.5+.2*Math.sin(p.getX(i)*.25+p.getY(i)*.15)+.15*Math.cos(p.getY(i)*.4);const c=new T.Color(0x87b865).lerp(new T.Color(0xb9d78b),k);colors.push(c.r,c.g,c.b);}
- terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));flat(terrain,grass,0,0,0,1,1,root);
+ const terrain=new T.PlaneGeometry(340,340,100,100),p=terrain.attributes.position,uv=terrain.attributes.uv,colors=[],axis=meadowGroundAxis(),indices=[];
+ const darkGrass=new T.Color(0x87b865),lightGrass=new T.Color(0xb9d78b),shade=new T.Color();
+ for(let row=0;row<=100;row++)for(let col=0;col<=100;col++){const i=row*101+col,x=axis[col],z=axis[row];p.setXYZ(i,x,-z,0);uv.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z));colors.push(shade.r,shade.g,shade.b);}
+ for(let row=0;row<100;row++)for(let col=0;col<100;col++){if(axis[col]>=-100&&axis[col+1]<=-44&&axis[row]>=-100&&axis[row+1]<=-44)continue;const a=row*101+col,b=a+101;indices.push(a,b,a+1,b,b+1,a+1);}
+ terrain.setIndex(indices);terrain.computeVertexNormals();terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));flat(terrain,grass,0,0,0,1,1,root);
  // A local smooth heightfield keeps the large surrounding plane unchanged.
- const hg=new T.PlaneGeometry(56,56,112,112),hp=hg.attributes.position,hc=[];
- for(let i=0;i<hp.count;i++){const x=-72+hp.getX(i),z=-72-hp.getY(i),h=hillHeight(x,z);hp.setZ(i,h+.003);const c=new T.Color(0x87b865).lerp(new T.Color(0xb9d78b),.5+.2*Math.sin(x*.25-z*.15)+.15*Math.cos(z*.4));hc.push(c.r,c.g,c.b);}
+ const hillSegments=compact?80:112,hg=new T.PlaneGeometry(56,56,hillSegments,hillSegments),hp=hg.attributes.position,hu=hg.attributes.uv,hc=[];
+ for(let i=0;i<hp.count;i++){const x=-72+hp.getX(i),z=-72-hp.getY(i),h=hillHeight(x,z);hp.setZ(i,h);hu.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z));hc.push(shade.r,shade.g,shade.b);}
  hg.setAttribute('color',new T.Float32BufferAttribute(hc,3));hg.computeVertexNormals();
  const hill=flat(hg,grass,-72,-72,0,1,1,root);hill.name='Walkable windmill hill';
- function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+72)<=w/2+28&&Math.abs(z+72)<=d/2+28;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/.65)):1,near?Math.max(1,Math.ceil(d/.65)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
+ function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+72)<=w/2+28&&Math.abs(z+72)<=d/2+28;const step=compact?.7:.5;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/step)):1,near?Math.max(1,Math.ceil(d/step)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
  for(const [i,r] of layout.roads.entries()){roadSurface(r.w+.42,r.d+.42,edge,r.x,r.z,.006+i*.0001);roadSurface(r.w,r.d,sand,r.x,r.z,.015+i*.0001);}
  flat(new T.CircleGeometry(7.7,64),edge,0,0,.024);flat(new T.CircleGeometry(7.4,64),sand,0,0,.027);
  flat(new T.CircleGeometry(3,40),green,0,0,.034);

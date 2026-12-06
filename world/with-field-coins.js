@@ -1,5 +1,17 @@
 // Admin field demo v1: fixed, one-time pickups per map. No automatic respawn or public changes.
 import {COIN_ICON,coinTier,createCoinEffects} from './with-coin-effects.js?v=2';
+// Rasterize the same SVG into fixed-size RGBA backing storage before GPU upload.
+// Do not upload an SVG HTMLImageElement directly (intrinsic-size/immutable-storage errors).
+export function createFieldCoinFaceTexture(T,url,{makeCanvas=()=>document.createElement('canvas'),makeImage=()=>new Image(),onError=()=>{}}={}){
+ const canvas=makeCanvas();canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');
+ if(!ctx)throw Error('field coin canvas unavailable');
+ const texture=new T.CanvasTexture(canvas);texture.name='WITH COIN rasterized SVG';texture.colorSpace=T.SRGBColorSpace;
+ const image=makeImage();let disposed=false,ready=false;
+ image.onload=()=>{if(disposed)return;try{ctx.clearRect(0,0,256,256);ctx.drawImage(image,0,0,256,256);texture.needsUpdate=true;ready=true;}catch(error){onError(error);}};
+ image.onerror=()=>{if(!disposed)onError(Error('WITH COIN SVG load failed'));};
+ image.src=url;
+ return {texture,get ready(){return ready;},dispose(){if(disposed)return;disposed=true;image.onload=image.onerror=null;texture.dispose();}};
+}
 export const FIELD_VALUES=Object.freeze([1,5,25,100]);
 export function fieldLayout({map,spawn,limit,clear}){
  const out=[];
@@ -58,7 +70,7 @@ export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAc
  const rim=mat(new T.MeshStandardMaterial({color:0xffd66d,roughness:.46,metalness:.2}));
  const cloth=mat(new T.MeshStandardMaterial({color:0xc8944c,roughness:.92}));
  const tie=mat(new T.MeshStandardMaterial({color:0x994c30,roughness:.8}));
- const faceTex=new T.TextureLoader().load(COIN_ICON);faceTex.colorSpace=T.SRGBColorSpace;textures.push(faceTex);
+ const faceAsset=createFieldCoinFaceTexture(T,COIN_ICON,{onError:error=>console.warn('Admin field coin texture',error)}),faceTex=faceAsset.texture;
  const face=mat(new T.MeshBasicMaterial({map:faceTex,transparent:true,depthWrite:false,toneMapped:false,side:T.FrontSide}));
  const disk=geo(new T.CylinderGeometry(.36,.36,.115,compact?24:40));disk.rotateX(Math.PI/2);
  const ring=geo(new T.TorusGeometry(.334,.026,compact?6:8,compact?24:40));
@@ -123,7 +135,7 @@ export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAc
    for(const [i,s] of v.stars.entries()){const a=t*.95+i*Math.PI*2/v.stars.length;s.position.set(Math.cos(a)*.68,v.body.position.y+.36*Math.sin(a*1.7),Math.sin(a)*.68);s.scale.setScalar(.12+.085*(.5+.5*Math.sin(t*4+i)));}
   }
  }
- function dispose(){if(disposed)return;disposed=true;state.dispose();if(feedbackTimer!==null)clearTimeout(feedbackTimer);queued=[];window.removeEventListener('focus',refreshVisible);window.removeEventListener('pageshow',refreshVisible);document.removeEventListener('visibilitychange',refreshVisible);document.removeEventListener('visibilitychange',suspendEffects);fx.cancel();popupAnimation?.cancel();popup?.remove();layer.remove();scene.remove(root);window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);try{ctx?.close().catch(()=>{});}catch{}for(const v of [...geos,...mats,...textures])v.dispose();}
+ function dispose(){if(disposed)return;disposed=true;state.dispose();if(feedbackTimer!==null)clearTimeout(feedbackTimer);queued=[];window.removeEventListener('focus',refreshVisible);window.removeEventListener('pageshow',refreshVisible);document.removeEventListener('visibilitychange',refreshVisible);document.removeEventListener('visibilitychange',suspendEffects);fx.cancel();popupAnimation?.cancel();popup?.remove();layer.remove();scene.remove(root);window.removeEventListener('pointerdown',unlock);window.removeEventListener('keydown',unlock);try{ctx?.close().catch(()=>{});}catch{}faceAsset.dispose();for(const v of [...geos,...mats,...textures])v.dispose();}
  window.addEventListener('pagehide',e=>{if(!e.persisted)dispose();});
  return {update,touch:state.touch,dispose,layout};
 }

@@ -15,6 +15,7 @@ if(adminWorld&&hasAdminAccess()){
  window.__firestarterQABegin=()=>{qaRest={values:snapshot(),body:bodyMesh.geometry};qaRecovery=null;qaClock=null;samples.length=0;captures.length=0;lastDraw=0;};
  window.__firestarterQATick=(dt,elapsed)=>{const fire=danceMode==='firestarter';const t=fire?firestarterPlayback?.time():null;qaClock=Number.isFinite(t)?t:null;const result=mojiriDance.tick(dt,elapsed,t);if(fire&&!result&&qaRest){const values=snapshot();qaRecovery={maxTransformError:Math.max(...values.map((v,i)=>Math.abs(v-qaRest.values[i]))),bodyGeometryRestored:bodyMesh.geometry===qaRest.body};}return result;};
  const originalRender=renderer.render.bind(renderer);
+ const sceneCosts=()=>{const objects=[];scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry)return;const g=o.geometry,range=g.drawRange,available=g.index?.count??g.attributes.position?.count??0,count=Math.max(0,Math.min(available-range.start,range.count)),instances=o.isInstancedMesh?o.count:1;let root=o;while(root.parent&&root.parent!==scene)root=root.parent;objects.push({name:o.name||o.type,root:root.name||root.type,triangles:Math.floor(count/3)*instances,instances,shadow:o.castShadow});});objects.sort((a,b)=>b.triangles-a.triangles);return objects.slice(0,25);};
  renderer.render=(...args)=>{
   const active=mojiriDance?.active&&danceMode==='firestarter';
   const before=performance.now();originalRender(...args);const after=performance.now();
@@ -38,6 +39,7 @@ if(adminWorld&&hasAdminAccess()){
    shots.push(capture(481,0));syncMojiriDanceButton();return {results,shots,recovery};
   },
   ready:()=>loading.hidden&&!!firestarterAudio?.ready&&!!firestarterPlayback,
+  sceneCosts,
   state:(full=false)=>({active:!!mojiriDance?.active&&danceMode==='firestarter',stopping:!!mojiriDance?.stopping,ready:!!firestarterAudio?.ready,t:qaClock,hint:skillHint.textContent,loading:loading.textContent,draws:renderer.info.render.calls,glError:full?renderer.getContext().getError():null,rigFinite:rig.matrixWorld.elements.every(Number.isFinite),costumes:rig.children.filter(n=>n.visible&&(n.name.startsWith('Avatar · ')||n.name==='Pikachu · original Usagi shape')).map(n=>n.name),pikaBody:bodyMesh.material?.userData?.withPikachu===true||bodyMesh.material?.name?.includes('Pikachu')===true,recovery:qaRecovery,samples:full?samples.slice():undefined,captures:full?captures.slice():undefined}),
   prepare:()=>{if(firestarterFloorSpace())return true;const old=player.position.clone();for(let z=-8;z<=8;z+=2)for(let x=-8;x<=8;x+=2){const pos={x:old.x+x,z:old.z+z};if(Math.abs(pos.x)>WORLD_LIMIT-4||Math.abs(pos.z)>WORLD_LIMIT-4||!segmentClear(pos,pos,obstacles,1))continue;player.position.set(pos.x,groundHeightAt(pos.x,pos.z),pos.z);if(firestarterFloorSpace())return true;}player.position.copy(old);return false;}
  };
@@ -73,6 +75,7 @@ try{
    await page.goto(origin+'/qa-parent',{waitUntil:'domcontentloaded',timeout:60000});const frame=page.frames().find(f=>f!==page.mainFrame())||await page.waitForEvent('frameattached');
    await frame.waitForFunction(()=>window.__firestarterQA?.ready(),{},{timeout:180000});
    assert.ok(await frame.evaluate(()=>window.__firestarterQA.prepare()),'no clear test floor');
+   await writeFile(resolve(out,name+'-scene-costs.json'),JSON.stringify(await frame.evaluate(()=>window.__firestarterQA.sceneCosts()),null,2));
    if(fixed){
     const equipped=await frame.evaluate(()=>window.__firestarterQA.state().costumes);
     for(const item of Object.values(outfit).filter(id=>!id.startsWith('pikachu-')))assert.ok(equipped.includes('Avatar · '+item),'missing equipped mesh '+item);
@@ -82,7 +85,7 @@ try{
     const result={name,mode:'fixed-pose-not-realtime',samples:data.results,shots,recovery:data.recovery,costumes:equipped,diagnostics};await writeFile(resolve(out,name+'-fixed.json'),JSON.stringify(result,null,2));
     assert.ok(data.results.every(r=>r.finite&&Number.isFinite(r.lowest)),'invalid vertex/transform');assert.equal(data.results.length,20);assert.ok(data.results.every(r=>r.lowest>=-.02),'visible mesh floor penetration > .02');assert.ok(!data.recovery.active&&data.recovery.bodyGeometryRestored&&data.recovery.maxTransformError<1e-7,'recovery failed');assert.equal(errors.length,0);reports.push({name,ok:true,mode:result.mode,recovery:data.recovery,frames:data.results.length,shots:shots.length});continue;
    }
-   await frame.locator('#skillToggle').click();await frame.locator('#firestarterDanceSkill').click();
+   if(trace){await frame.evaluate(()=>{document.getElementById('skillToggle').click();document.getElementById('firestarterDanceSkill').click();});}else{await frame.locator('#skillToggle').click();await frame.locator('#firestarterDanceSkill').click();}
    await frame.waitForFunction(()=>window.__firestarterQA.state().active,{}, {timeout:20000});
    const equipped=await frame.evaluate(()=>window.__firestarterQA.state().costumes);
    for(const item of Object.values(outfit).filter(id=>!id.startsWith('pikachu-')))assert.ok(equipped.includes('Avatar · '+item),'missing equipped mesh '+item);
@@ -90,9 +93,13 @@ try{
    await frame.waitForFunction(()=>!window.__firestarterQA.state().active,{}, {timeout:45000});const state=await frame.evaluate(()=>window.__firestarterQA.state(true));
    const captures=state.captures; // no synchronous GPU readback during timed playback
    await writeFile(resolve(out,name+'-clock.json'),JSON.stringify(state.samples));
+   const timedSamples=state.samples.filter(s=>Number.isFinite(s.t)&&!s.stopping),times=[0,...timedSamples.map(s=>s.t),16],gaps=times.slice(1).map((t,i)=>Math.max(0,t-times[i]));
+   const metrics={renderSamples:timedSamples.length,uniqueSourceFrames:new Set(timedSamples.map(s=>s.sourceFrame)).size,maxClockGap:Math.max(...gaps),meanTriangles:timedSamples.reduce((n,s)=>n+s.triangles,0)/Math.max(1,timedSamples.length),recovery:state.recovery,captures,diagnostics};
+   await writeFile(resolve(out,name+'-metrics.json'),JSON.stringify(metrics,null,2));
+   console.log('QA_REALTIME_METRICS '+JSON.stringify(metrics));
    assert.equal(captures.length,3,'missing exact render captures');
    assert.ok(captures.every(c=>c.t-c.target<=.5),'render sample too late for reference checkpoint');
-   const timed=state.samples.filter(s=>s.t!==null&&!s.stopping);assert.ok(timed.length>10,'not enough real rendered samples');assert.ok(Math.max(...state.samples.map(s=>s.t??0))>=15.9,'audio not played to end');assert.ok(state.samples.some(s=>s.draws>0));assert.ok(!diagnostics.some(s=>/WebGL: INVALID_|GL_INVALID_|QA_TEXTURE_TRACE/.test(s)),'WebGL texture/graphics warning');assert.ok(state.rigFinite);assert.equal(state.glError,0);assert.ok(state.recovery?.bodyGeometryRestored,'body geometry not restored');assert.ok(state.recovery.maxTransformError<1e-7,'rest transforms not restored');assert.equal(errors.length,0);
+   const timed=state.samples.filter(s=>s.t!==null&&!s.stopping);assert.ok(timed.length>10,'not enough real rendered samples');assert.ok(metrics.maxClockGap<=.5,'audio-clock render gap exceeds .5 seconds');assert.ok(Math.max(...state.samples.map(s=>s.t??0))>=15.9,'audio not played to end');assert.ok(state.samples.some(s=>s.draws>0));assert.ok(!diagnostics.some(s=>/WebGL: INVALID_|GL_INVALID_|QA_TEXTURE_TRACE/.test(s)),'WebGL texture/graphics warning');assert.ok(state.rigFinite);assert.equal(state.glError,0);assert.ok(state.recovery?.bodyGeometryRestored,'body geometry not restored');assert.ok(state.recovery.maxTransformError<1e-7,'rest transforms not restored');assert.equal(errors.length,0);
    const sorted=timed.map(s=>s.dt).filter(t=>t>0).sort((a,b)=>a-b);reports.push({name,ok:true,rendered:state.samples.length,intervalP95:sorted[Math.floor(sorted.length*.95)],costumes:equipped,captures,recovery:state.recovery,softwareWebGL:true});await writeFile(resolve(out,name+'-clock.json'),JSON.stringify(state.samples));
    await page.screenshot({path:resolve(out,name+'-recovered.png')});
   }catch(e){reports.push({name,ok:false,error:String(e),pageErrors:errors,diagnostics:diagnostics.slice(-50)});await page.screenshot({path:resolve(out,name+'-failure.png')}).catch(()=>{});}

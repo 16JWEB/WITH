@@ -104,17 +104,56 @@ function fittedLimb(source,arm){
  g.computeBoundingBox();g.computeBoundingSphere();cache[key]=g;return g;
 }
 function setLimbGeometry(p,g){if(p.geometry===g)return;p.geometry=g;p.boundingBox=null;p.boundingSphere=null;}
+// Pose-dependent shoulder clearance: retain original bone rotations and leg contact.
 function fitLimb(entry,on){
- const p=entry.p;
+ const p=entry.p,root=entry.root;
  if(on){
   const shapeChanged=p.geometry!==entry.fitted;
   if(shapeChanged){entry.originalGeometry=p.geometry;entry.fitted=fittedLimb(p.geometry,entry.arm);setLimbGeometry(p,entry.fitted);}
-  if(entry.arm&&entry.root){const x=entry.root.position.x;if(shapeChanged||entry.fittedX===undefined||Math.abs(x-entry.fittedX)>1e-6){entry.originalX=x;entry.fittedX=x+(x<0?-1:1)*.065;}entry.root.position.x=entry.fittedX;}
+  if(entry.arm&&root){
+   const x=root.position.x,z=root.position.z,side=x<0?-1:1;
+   if(shapeChanged||entry.appliedX===undefined||Math.abs(x-entry.appliedX)>1e-6)entry.originalX=x;
+   if(entry.appliedZ===undefined||Math.abs(z-entry.appliedZ)>1e-6)entry.originalZ=z;
+   const spread=side*(entry.shoulder?.rotation.z||0),pitch=entry.shoulder?.rotation.x||0;
+   const tucked=1-smooth((spread+.12)/.65);
+   const inward=.045*tucked;
+   const forward=.055*tucked*smooth((.30-pitch)/.75);
+   entry.appliedX=entry.originalX+side*(.065+inward);entry.appliedZ=entry.originalZ+forward;
+   root.position.x=entry.appliedX;root.position.z=entry.appliedZ;
+  }
  }else{
   if(entry.fitted&&p.geometry===entry.fitted)setLimbGeometry(p,entry.originalGeometry);
-  if(entry.arm&&entry.root&&entry.fittedX!==undefined&&Math.abs(entry.root.position.x-entry.fittedX)<1e-6)entry.root.position.x=entry.originalX;
-  entry.fitted=null;entry.fittedX=undefined;
+  if(entry.arm&&root){
+   if(entry.appliedX!==undefined&&Math.abs(root.position.x-entry.appliedX)<1e-6)root.position.x=entry.originalX;
+   if(entry.appliedZ!==undefined&&Math.abs(root.position.z-entry.appliedZ)<1e-6)root.position.z=entry.originalZ;
+  }
+  entry.fitted=null;entry.appliedX=entry.appliedZ=undefined;
  }
+}
+// Lightweight damped motion, no mesh rebuilds or per-frame allocations.
+const motionStates=new WeakMap();
+function motionState(suit){
+ let m=motionStates.get(suit);if(!m){m={tail:suit.getObjectByName('Pikachu lightning tail'),yaw:null,phase:0,sway:0,lift:0};motionStates.set(suit,m);}return m;
+}
+export function stepPikachuMotion(suit,dt,speed,yaw,vertical,dash,spin,landing,calm=false){
+ if(!suit?.visible)return;
+ const m=motionState(suit);if(!m.tail)return;
+ dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
+ const heading=Number.isFinite(yaw)?yaw:0;
+ const turn=m.yaw===null||dt<=0?0:Math.atan2(Math.sin(heading-m.yaw),Math.cos(heading-m.yaw))/Math.max(dt,.008);
+ m.yaw=heading;
+ const run=calm?0:clamp(Number.isFinite(speed)?speed:0),v=Number.isFinite(vertical)?vertical:0;
+ const k=1-Math.exp(-dt*10);
+ const targetSway=calm?0:Math.max(-.12,Math.min(.12,-turn*.018))*(spin?.7:1);
+ const targetLift=calm?0:Math.max(-.08,Math.min(.10,-v*.013+(dash?.035:0)-(landing?.055:0)));
+ m.sway+=(targetSway-m.sway)*k;m.lift+=(targetLift-m.lift)*k;
+ m.phase=(m.phase+dt*(3+6*run))%(Math.PI*2);
+ const swing=Math.sin(m.phase)*(.012+.033*run),bounce=Math.cos(m.phase*2)*.022*run;
+ // The positive Y angle bends the broad tip rearward, never into the torso.
+ m.tail.rotation.set(-.13+m.lift+bounce,Math.max(.19,Math.min(.48,.33+m.sway+swing)),.12+m.lift*.45+swing*.55);
+}
+export function resetPikachuMotion(suit){
+ if(!suit)return;const m=motionState(suit);m.yaw=null;m.phase=m.sway=m.lift=0;m.tail?.rotation.set(-.13,.33,.12);
 }
 export function createPikachuSuit(T,sample,compact=false){
  const root=new T.Group();root.name='Usagi wearing reference Pikachu costume';
@@ -223,7 +262,7 @@ export function createPikachuSuit(T,sample,compact=false){
   return mesh(T,root,geo(T,p,ix),brown,'Fitted brown back stripe');
  }
  stripe(.73,.43,.054,.018);stripe(.49,.40,.062,.026);
- const tail=new T.Group();tail.name='Pikachu lightning tail';tail.position.set(.13,.56,outer(.56,Math.PI)[2]+.055);tail.rotation.set(-.13,-.27,.12);root.add(tail);
+ const tail=new T.Group();tail.name='Pikachu lightning tail';tail.position.set(.13,.56,outer(.56,Math.PI)[2]+.035);tail.rotation.set(-.13,.33,.12);root.add(tail);
  mesh(T,tail,tailGeometry(T,compact),vertexMat,'Reference broad lightning tail with brown root');
  return root;
 }
@@ -231,7 +270,7 @@ function getState(T,model){
  let state=states.get(model);if(state)return state;
  const parts=['L arm skin','R arm skin','L leg skin','R leg skin'].map(n=>model.getObjectByName(n)).filter(Boolean);
  const body=model.getObjectByName('Sculpted seamless head and body'),tail=model.getObjectByName('Tail');
- state={parts:parts.map(p=>({p,material:p.material,visible:p.visible,arm:p.name.includes('arm'),root:p.parent,originalGeometry:p.geometry,fitted:null})),body,bodyVisible:body?.visible,tail,tailVisible:tail?.visible,ears:['Ear L','Ear R'].map(n=>model.getObjectByName(n)),wear:null,active:false};
+ state={parts:parts.map(p=>({p,material:p.material,visible:p.visible,arm:p.name.includes('arm'),root:p.parent,shoulder:p.name.includes('arm')?p.getObjectByName('Shoulder'):null,originalGeometry:p.geometry,fitted:null})),body,bodyVisible:body?.visible,tail,tailVisible:tail?.visible,ears:['Ear L','Ear R'].map(n=>model.getObjectByName(n)),wear:null,active:false};
  states.set(model,state);return state;
 }
 export function syncPikachuSuit(T,model,suit,on){
@@ -246,7 +285,9 @@ export function syncPikachuSuit(T,model,suit,on){
  }
  if(!on)return;
  for(const entry of state.parts)fitLimb(entry,true);
- const face=suit.getObjectByName('Original Usagi face insert'),source=state.body?.material;
+ let parts=anchors.get(suit);
+ if(!parts){parts={face:suit.getObjectByName('Original Usagi face insert'),ears:[0,1].map(i=>suit.getObjectByName('Pikachu ear anchor '+i))};anchors.set(suit,parts);}
+ const face=parts.face,source=state.body?.material;
  if(face&&source){
   const mat=face.material;
   if(!mat.userData.pikachuFace){
@@ -258,8 +299,7 @@ export function syncPikachuSuit(T,model,suit,on){
   }
   if(mat.map!==source.map||mat.roughnessMap!==source.roughnessMap){const changed=!!mat.map!==!!source.map||!!mat.roughnessMap!==!!source.roughnessMap;mat.map=source.map;mat.roughnessMap=source.roughnessMap;if(changed)mat.needsUpdate=true;}
  }
- let covers=anchors.get(suit);
- if(!covers){covers=[0,1].map(i=>suit.getObjectByName('Pikachu ear anchor '+i));anchors.set(suit,covers);}
+ const covers=parts.ears;
  for(let i=0;i<2;i++){const a=state.ears[i]?.parent,c=covers[i],side=i===0?-1:1;if(!a||!c)continue;
   c.position.copy(a.position);c.position.x+=side*.105;c.position.y+=.065;c.position.z+=.015;
   c.quaternion.copy(a.quaternion);c.rotateZ(-side*.19);c.scale.copy(a.scale);

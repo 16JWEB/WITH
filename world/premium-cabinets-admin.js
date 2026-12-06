@@ -5,7 +5,7 @@ const SCALE=1.875, GROWTH=SCALE/1.25;
 const designs=[
  {id:'abc',title:'DROP THE BEAT',sub:'ABC SONG',x:-10.88,z:-9.15,heading:Math.PI/2,body:0x6536a2,accent:0xf695ed,light:'#fa87e5',ink:'#372051',icon:'♫'},
  {id:'word-matching',title:'WORD MATCHING',sub:'MATCH THE WORDS',x:10.78,z:-6.55,heading:-Math.PI/2,body:0x3063bc,accent:0x78deff,light:'#8eeaff',ink:'#172a61',icon:'★'},
- {id:'word-alchemist',title:'WORD ALCHEMIST',sub:'워드 연금술사',x:10.78,z:0,heading:-Math.PI/2,body:0x165c49,accent:0xda86ff,light:'#f3a2ff',ink:'#391b59',icon:'✧'},
+ {id:'word-alchemist',title:'WORD ALCHEMIST',sub:'워드 연금술사',x:10.78,z:0,heading:-Math.PI/2,body:0x18364c,accent:0x78e4ee,light:'#b3f5fa',ink:'#142a3b',icon:'✧'},
  {id:'word-catch',title:'CATCH CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
@@ -50,6 +50,66 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const m=new T.MeshBasicMaterial({map:glowMap(kind,Math.round(w/h*10)/10),color:material.color,transparent:true,opacity:material.opacity,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const a=add(p,new T.PlaneGeometry(w,h),m,x,y,z);a.renderOrder=kind==='floor'?1:5;return a;
  }
+ // Independent alchemy laboratory cabinet, NOT a recolored rhythm cabinet.
+ // All opaque parts fit the existing collision/selection envelope (x ±1.575, z -.78…1.23, y 0…4.18).
+ function buildAlchemy(p){
+  const navy=mat(0x173343,.40,.18),wood=mat(0x66432c,.48,.12),brass=mat(0xc68d47,.32,.56),dark=mat(0x19232b,.46,.16),porcelain=mat(0xf3d7a0,.39,.08);
+  const cyan=new T.MeshStandardMaterial({color:0x63e4e6,emissive:0x27c4c9,emissiveIntensity:.75,roughness:.23,metalness:.08});
+  const amber=new T.MeshStandardMaterial({color:0xffbc50,emissive:0xf09629,emissiveIntensity:.65,roughness:.28});
+  const crystalMat=new T.MeshStandardMaterial({color:0xa6f8f6,emissive:0x30c9d6,emissiveIntensity:.8,roughness:.18,flatShading:true});
+  const lightC=new T.Color(0x70e4e6),lightA=new T.Color(0xffc56c),glows=[];
+  function orb(m,x,y,z,sx,sy,sz){const a=add(p,sphere,m,x,y,z);a.scale.set(sx,sy,sz);return a;}
+  function rod(m,x,y,z,r,l,rz=0){const a=add(p,cylinder,m,x,y,z);a.scale.set(r,l,r);a.rotation.z=rz;return a;}
+  function ring(m,x,y,z,r,t,rx=0){const a=add(p,new T.TorusGeometry(r,t,compact?6:9,compact?20:36),m,x,y,z);a.rotation.x=rx;return a;}
+  function halo(w,h,x,y,z,col,op=.38){const a=neonPanel(p,w,h,x,y,z,{color:col,opacity:op},'floor');glows.push([a.material,op]);return a;}
+  function arch(w,h,d,x,y,z,m){const q=new T.Shape(),r=w/2,top=h-r;q.moveTo(-r,0);q.lineTo(r,0);q.lineTo(r,top);q.quadraticCurveTo(r,h,0,h);q.quadraticCurveTo(-r,h,-r,top);q.closePath();const g=new T.ExtrudeGeometry(q,{depth:d-.06,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:compact?1:3,curveSegments:compact?8:16,steps:1});g.translate(0,0,-(d-.06)/2);return add(p,g,m,x,y,z);}
+  // Tapered plinth and tall domed laboratory frame; no rectangular marquee or speakers.
+  plate(p,brass,0,.12,.03,2.95,.24,1.43,.15);plate(p,wood,0,.32,.02,2.67,.27,1.30,.13);
+  arch(2.55,3.27,.60,0,.44,-.29,wood);arch(2.38,3.16,.21,0,.47,.075,brass);arch(2.21,3.02,.15,0,.52,.235,navy);
+  for(const side of [-1,1]){
+   rod(brass,side*1.24,1.78,.03,.105,2.40);rod(wood,side*1.24,1.78,.03,.072,2.18);
+   for(const y of [.62,1.47,2.92]){rod(brass,side*1.24,y,.03,.15,.09);}
+   // Tall illuminated elixir columns with metal caps and visible bubbles.
+   const x=side*1.23,z=.36,fluid=side<0?cyan:amber,col=side<0?lightC:lightA;
+   rod(dark,x,2.22,z,.20,1.28);rod(fluid,x,2.22,z+.08,.145,1.03);
+   for(const y of [1.66,2.78]){rod(brass,x,y,z,.22,.10);rod(porcelain,x,y+.045,z,.155,.055);}
+   for(let i=0;i<4;i++)orb(warm,x+((i%2)*2-1)*.045,1.87+i*.205,z+.214,.025,.025,.018);
+   halo(.52,1.34,x,2.22,.57,col,.30);
+   const tube=new T.CatmullRomCurve3([new T.Vector3(x,2.83,z),new T.Vector3(x,3.12,z),new T.Vector3(side*.86,3.29,z),new T.Vector3(side*.61,3.37,z)]);
+   add(p,new T.TubeGeometry(tube,compact?8:16,.055,compact?6:9,false),brass);
+   // Copper bands and ornamental side panel.
+   const sideArt=artwork(p,.90,1.08,side*1.285,1.0,-.02,(g,w,h)=>{g.strokeStyle='#dfb56f';g.lineWidth=3;const x=w/2,y=h/2;for(const r of [w*.37,w*.31]){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();}g.beginPath();for(let i=0;i<=6;i++){const a=i*Math.PI/3-Math.PI/2;g.lineTo(x+Math.cos(a)*w*.29,y+Math.sin(a)*w*.29);}g.stroke();star(g,x,y,w*.18,'#bdf7e9');},256);sideArt.rotation.y=side*Math.PI/2;
+  }
+  // Recessed arched display with parchment title integrated into the frame.
+  arch(1.94,1.91,.14,0,1.51,.36,brass);arch(1.79,1.76,.10,0,1.56,.455,dark);
+  artwork(p,1.74,1.70,0,2.41,.514,(g,w,h)=>{
+   g.save();g.beginPath();g.moveTo(0,h);g.lineTo(w,h);g.lineTo(w,h*.49);g.quadraticCurveTo(w,0,w/2,0);g.quadraticCurveTo(0,0,0,h*.49);g.closePath();g.clip();
+   gradient(g,w,h,'#102b3b','#245b64');for(let i=0;i<16;i++)star(g,(i*107+18)%w,(i*83+21)%h,3+(i%3)*2,'#ffdd9288');
+   text(g,'WORD',w*.5,h*.19,h*.109,'#fff0c5','#132b3a');text(g,'ALCHEMIST',w*.5,h*.30,h*.117,'#ffcb74','#132b3a',w*.91);
+   text(g,'워드 연금술사',w*.5,h*.40,h*.067,'#e4ffff','#132b3a',w*.89);
+   pill(g,w*.08,h*.49,w*.84,h*.13,h*.03,'#f7e7bd');text(g,'나는 음악을 좋아한다.',w*.5,h*.555,h*.062,'#29434a',null,w*.78);
+   for(let i=0;i<3;i++){const x=w*(.09+i*.29);pill(g,x,h*.66,w*.25,h*.12,h*.02,'#f4d7a0');text(g,['music','I','love'][i],x+w*.125,h*.72,h*.06,'#173344');}
+   text(g,'✦  SENTENCE ALCHEMY  ✦',w*.5,h*.89,h*.056,'#baf6f5',null,w*.92);g.restore();
+  },768);
+  // Physical cauldron console: curved bowl, glowing liquid, forged rim and handles.
+  const vessel=orb(navy,0,.87,.65,1.04,.60,.49);orb(brass,0,.41,.60,.75,.13,.37);
+  const rim=ring(brass,0,1.28,.65,.87,.072,Math.PI/2);rim.scale.y=.52;
+  orb(cyan,0,1.272,.65,.80,.052,.40);
+  const inner=ring(amber,0,1.30,.65,.69,.022,Math.PI/2);inner.scale.y=.48;
+  for(const side of [-1,1]){const handle=ring(brass,side*1.02,.91,.69,.18,.045);handle.scale.y=1.35;}
+  artwork(p,.78,.62,0,.82,1.144,(g,w,h)=>{const x=w/2,y=h/2;g.strokeStyle='#e8bf75';g.lineWidth=5;for(const r of [h*.44,h*.34]){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();}star(g,x,y,h*.25,'#b9f8e8');},256);
+  // A small spellbook control console with word tiles instead of a QWERTY keyboard.
+  const book=group(p,0,1.39,.70,.26);
+  for(const side of [-1,1]){const pg=plate(book,brass,side*.36,0,0,.73,.43,.10,.06);pg.rotation.x=-Math.PI/2;const leaf=plate(book,porcelain,side*.36,.061,0,.66,.37,.055,.04);leaf.rotation.x=-Math.PI/2;}
+  const lettering=artwork(book,1.25,.34,0,.093,0,(g,w,h)=>{text(g,'WORD',w*.25,h*.36,h*.26,'#233c42');text(g,'ALCHEMY',w*.75,h*.36,h*.22,'#233c42');for(let i=0;i<4;i++){g.fillStyle='#ad835a';g.fillRect(w*(.10+i*.24),h*.68,w*.18,2);}},512);lettering.rotation.x=-Math.PI/2;
+  // Large faceted crystal in an astrolabe crown; distinctive circular silhouette.
+  const gemGeo=new T.OctahedronGeometry(1,0),gem=add(p,gemGeo,crystalMat,0,3.72,.30);gem.scale.set(.25,.37,.19);
+  ring(brass,0,3.72,.30,.42,.045);const orbit=ring(brass,0,3.72,.30,.48,.022);orbit.rotation.y=.52;
+  const crownHalo=halo(1.10,1.00,0,3.72,.56,lightC,.45);
+  for(const side of [-1,1]){const g=add(p,gemGeo,crystalMat,side*1.06,.36,.60);g.scale.set(.13,.22,.13);g.rotation.z=side*.23;}
+  const floor=halo(3.6,3.6,0,.009,.78,lightC,.15);floor.rotation.x=-Math.PI/2;
+  neonUpdates.push(time=>{const pulse=.82+.18*Math.sin(time*1.8);for(const [m,a] of glows)m.opacity=a*pulse;gem.rotation.y=time*.45;});
+ }
  let lastNeon=-Infinity;
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
@@ -63,6 +123,7 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const liquidA=alchemy?new T.MeshStandardMaterial({color:0x66e6f8,emissive:0x39cbed,emissiveIntensity:.8,roughness:.24}):null,liquidB=alchemy?new T.MeshStandardMaterial({color:0xeb79fd,emissive:0xc546ed,emissiveIntensity:.85,roughness:.24}):null;
   const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-alchemist'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
   function frame(parent,w,h,x,y,z,color=neonColor,opacity=.92){const n=neonPanel(parent,w,h,x,y,z,{color,opacity});animated.push({mat:n.material,opacity});return n;}
+  if(alchemy){buildAlchemy(p);}else{
   add(p,shellGeo,body);
   // Project a faint soft color wash on the timber immediately around the cabinet, not a rug.
   const floor=neonPanel(p,3.7,3.7,0,.009,.78,{color:neonColor,opacity:.22},'floor');floor.rotation.x=-Math.PI/2;
@@ -155,10 +216,11 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
    for(const x of animated)x.mat.opacity=x.opacity*pulse;
    if(beatBars){for(let i=0;i<12;i++){const amp=.045+.09*(.5+.5*Math.sin(time*6.8+i*.87))*(.65+.35*Math.sin(time*2.4-i*.25));dummy.position.set((i-5.5)*.137,.355+amp/2,.82);dummy.rotation.set(0,0,0);dummy.scale.set(.082,amp,.025);dummy.updateMatrix();beatBars.setMatrixAt(i,dummy.matrix);}beatBars.instanceMatrix.needsUpdate=true;}
   });
+  }
   const bound=boundsFor(c),target=add(p,new T.BoxGeometry(3.15,4.18,2.01),new T.MeshBasicMaterial({visible:false}),0,2.09,.225);
   const side=c.heading<0?-1:1,front={x:c.x+side*4.30,z:c.z,heading:-c.heading},label={x:c.x+side*.65*GROWTH,y:bound.max[1]+.18,z:c.z};
   const obs=[-1.08,0,1.08].map(d=>({x:c.x+side*.22*GROWTH,z:c.z+d*GROWTH,r:1.42*GROWTH,h:bound.max[1],cameraSpheres:[.7,1.8,3,4.1].map(y=>({x:c.x,y:y*GROWTH,z:c.z+d*GROWTH,r:1.0*GROWTH}))}));
-  const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
+  const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:alchemy?0:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
  }
  root.updateMatrixWorld(true);
  update(0);

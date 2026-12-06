@@ -344,18 +344,22 @@ let interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashi
 if(indoors){
  let room=null;
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=2');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
+ if(!winter&&isGameHouse&&adminWorld&&hasAdminAccess())try{
+  const {buildMeadowGameRoom}=await import('./meadow-game-room-admin.js?v=1');
+  if(hasAdminAccess())room=buildMeadowGameRoom(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
+ }catch(e){console.warn('Garden game room unavailable; using original room',e);}
  if(winter&&isGameHouse&&worldAccess())try{
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=5');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
- const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
+ const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
   const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=7':'./premium-cabinets-release.js?v=2');
   if(worldAccess()){
-   premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:winter&&premiumRoom,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+   premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
    if(worldAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
@@ -387,9 +391,9 @@ if(indoors){
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  }
- scene.background.setHex(isFashion?0xf2dfd4:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
- hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;
- sun.color.setHex(0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
+ scene.background.setHex(isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
+ hemisphere.color.setHex(!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
+ sun.color.setHex(!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){

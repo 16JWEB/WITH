@@ -4265,7 +4265,7 @@ async function mountMojiriDance(){
   if(!hasAdminAccess())return;
   const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
   if(firestarter&&adminWorld&&hasAdminAccess()&&worldAccess())try{
-   const {createWorldBackdancers}=await import('./backdancer-preview-world.js?v=13');
+   const {createWorldBackdancers}=await import('./backdancer-preview-world.js?v=14');
    if(adminWorld&&hasAdminAccess()&&worldAccess()){
     worldBackdancers=createWorldBackdancers(T,{scene,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),limit:WORLD_LIMIT,
      heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),
@@ -4331,7 +4331,7 @@ await mountMojiriDance();
  }catch(e){console.warn('Master motion lab unavailable',e);}
  if(adminWorld&&hasAdminAccess())try{
   const b=document.createElement('button');b.type='button';b.id='masterMotionFirestarter';b.textContent='MASTER MOTION · FIRESTARTER 인간형 초안';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
-  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createHumanFirestarter}=await import('./backdancer-preview-motion.js?v=13');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createHumanFirestarter(T).preview({canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),audio:firestarterAudio});}catch(e){console.warn('Human FIRESTARTER',e);setSkillHint('인간형 안무 테스트 실패: '+e.message);}finally{b.disabled=false;}};
+  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createHumanFirestarter}=await import('./backdancer-preview-motion.js?v=14');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createHumanFirestarter(T).preview({canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),audio:firestarterAudio});}catch(e){console.warn('Human FIRESTARTER',e);setSkillHint('인간형 안무 테스트 실패: '+e.message);}finally{b.disabled=false;}};
  }catch(e){console.warn('Human FIRESTARTER unavailable',e);}
 
 

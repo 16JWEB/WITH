@@ -29,7 +29,7 @@ export function createWorldBackdancers(T,{scene,canAccess,limit,heightAt,canTrav
  function prepare(anchor,heading){
   stop();if(!canAccess())return false;if(count===0)return true;
   plan=reserveDanceSpace({count,anchor,heading,limit,heightAt,canTraverse});if(!plan){onBlocked('백댄서에게 충분한 평평한 공간이 필요합니다.');return false;}
-  try{clip??=human.createClip();active=human.createFormation({count,canAccess,clip,spacing:SPACING,anchor,heading});
+  try{clip??=human.createClip();active=human.createFormation({count,canAccess,clip,spacing:SPACING,anchor,heading,sharedSolve:true});
    for(const e of active.entries)scene.add(e.rig.group);active.seek(0);lastFrame=0;lastTime=0;return true;
   }catch(e){stop();onBlocked('백댄서 초기화 실패');console.warn('Backdancers',e);return false;}
  }

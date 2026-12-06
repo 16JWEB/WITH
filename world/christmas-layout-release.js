@@ -108,6 +108,12 @@ function createLampController(T,root,lamps,count,height,compact){
  }
  return {update};
 }
+// Warm ivory highlands, cool slate maria; preserve luminance detail and a little native color.
+export function moonSurfaceColor(l,r=l,g=l,b=l){
+ const q=Math.max(0,Math.min(255,l)),t=Math.max(0,Math.min(1,(q-65)/155)),s=t*t*(3-2*t);
+ const light=108+.58*q,clamp=v=>Math.round(Math.max(0,Math.min(255,v)));
+ return [clamp(light-9+20*s+.20*(r-q)),clamp(light-4+9*s+.20*(g-q)),clamp(light+10-17*s+.20*(b-q))];
+}
 function moonSurfacePixels(){
  const w=256,h=128,data=new Uint8Array(w*h*4),tau=Math.PI*2;
  // Project the near-side maria and impact craters onto the sphere facing the village.
@@ -137,7 +143,7 @@ function moonSurfacePixels(){
   }
   v-=7*(1-Math.max(0,facing));
   const k=(j*w+i)*4,q=Math.round(Math.max(155,Math.min(245,v)));
-  data[k]=q;data[k+1]=q;data[k+2]=Math.max(0,q-3);data[k+3]=255;
+  const [r,g,b]=moonSurfaceColor((q-155)*2.7+35);data[k]=r;data[k+1]=g;data[k+2]=b;data[k+3]=255;
  }
  return {w,h,data};
 }
@@ -620,7 +626,7 @@ export function buildChristmas(T){
  // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
  const moonPixels=moonSurfacePixels(),moonMap=new T.DataTexture(moonPixels.data,moonPixels.w,moonPixels.h,T.RGBAFormat);
  moonMap.colorSpace=T.SRGBColorSpace;moonMap.wrapS=T.RepeatWrapping;moonMap.magFilter=T.LinearFilter;moonMap.minFilter=T.LinearMipmapLinearFilter;moonMap.generateMipmaps=true;moonMap.needsUpdate=true;
- const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xfffbf2,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
+ const moon=add(new T.SphereGeometry(6.3,24,16),new T.MeshBasicMaterial({color:0xffffff,map:moonMap,fog:false,toneMapped:false}),-65,94,-180,false);moon.receiveShadow=false;moon.material.transparent=true;moon.material.depthWrite=false;
  // NASA's Scientific Visualization Studio, CGI Moon Kit (2019), LROC WAC natural color mosaic.
  // Source: https://svs.gsfc.nasa.gov/4720/ — bundled locally; no external network dependency.
  // The original is centered at lunar longitude 0; orient that near side toward the village.
@@ -634,7 +640,7 @@ export function buildChristmas(T){
    // Lift the albedo for a luminous full moon, retaining actual maria and crater detail.
    for(let i=0;i<data.length;i+=4){
     const l=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
-    const q=Math.round(112+.59*l);data[i]=q;data[i+1]=q;data[i+2]=Math.max(0,q-2);
+    const [r,g,b]=moonSurfaceColor(l,data[i],data[i+1],data[i+2]);data[i]=r;data[i+1]=g;data[i+2]=b;
    }
    ctx.putImageData(pixels,0,0);const tex=new T.CanvasTexture(canvas);
    tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;
@@ -646,7 +652,10 @@ export function buildChristmas(T){
   }catch(err){console.warn('Moon image processing failed; keeping pale fallback',err);}
   finally{source.dispose();}
  },undefined,()=>{ /* Keep the existing soft fallback if the local asset cannot load. */ });
- function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
+ // Subtle silver-blue atmospheric glow, behind the moon. Reuse the existing sprite texture.
+ const moonHalo=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xdde8ff,transparent:true,opacity:0,depthWrite:false,fog:false,blending:T.AdditiveBlending,toneMapped:false}));
+ moonHalo.position.copy(moon.position).multiplyScalar(1.06);moonHalo.scale.set(27,27,1);moonHalo.visible=false;root.add(moonHalo);
+ function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;moonHalo.material.opacity=.24*a;moonHalo.visible=a>.002;}
  function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.015+.055*a;fibreMaterial.color.setScalar(.70+.30*a);centralLight.intensity=centralPower*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;ribbonMaterial.uniforms.strength.value=.68*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.

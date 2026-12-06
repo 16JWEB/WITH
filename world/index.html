@@ -321,7 +321,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=7');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=8');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -2302,7 +2302,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=()=>false,paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
-  if(adminWorld&&hasAdminAccess())try{const products=await import('./with-fashion-products.js?v=1');paidFashion=products.paidFashion;paidItems=products.PAID_FASHION_ITEMS;items.push(...paidItems);}catch(error){console.warn('Fashion products unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{const products=await import('./with-fashion-products.js?v=2');paidFashion=products.paidFashion;paidItems=products.PAID_FASHION_ITEMS;items.push(...paidItems);}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>!paidFashion(id)||ownedPaid.has(id);
   const isHat=item=>item.id==='santa-hat'||paidFashion(item.id);
   async function readOwnership(){
@@ -3800,7 +3800,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!hasAdminAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(adminWorld&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&adminWorld&&hasAdminAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=3');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=4');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&!doorTransition&&loading.hidden&&canUseDoor(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='드래그: 360° 회전 · 휠/핀치: 확대·축소';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    document.getElementById('hud').append(fashionShop.toggle);
   }catch(error){console.warn('Fashion shop preview unavailable',error);}

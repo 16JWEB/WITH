@@ -100,11 +100,11 @@ export async function createFieldCoins(T,{scene,camera,canvas,stage,wallet,canAc
  function flushFeedback(){
   feedbackTimer=null;if(disposed||!canAccess()||!queued.length){queued=[];return;}
   const batch=queued;queued=[];const e={...batch.at(-1),amount:batch.reduce((sum,v)=>sum+v.amount,0)};
-  const p=screen(e.x,1.0,e.z),dest=document.querySelector('#worldCoinBalance img')?.getBoundingClientRect(),r=layer.getBoundingClientRect();
+  const p=screen(e.x,(heightAt?.(e.x,e.z)??0)+1.0,e.z),dest=document.querySelector('#worldCoinBalance img')?.getBoundingClientRect(),r=layer.getBoundingClientRect();
   const from=p.visible?p:{x:r.left+r.width*.5,y:r.top+r.height*.55};
   const to=dest?{x:dest.left+dest.width/2,y:dest.top+dest.height/2}:from;
   fx.play({amount:e.amount,from,to,audioContext:ctx});
-  const player=getPlayer?.(),head=player?screen(player.x,(player.y||0)+2.4,player.z):null;
+  const player=getPlayer?.(),head=player?screen(player.x,(heightAt?.(player.x,player.z)??0)+(player.y||0)+2.4,player.z):null;
   const popupAt=head?.visible?head:from;
   popupAnimation?.cancel();popup?.remove();popup=null;popupAnimation=null;
   if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

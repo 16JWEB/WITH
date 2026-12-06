@@ -28,7 +28,7 @@ export function buildWordCabinets(T,{compact=false,publicRelease=false}={}){
  function pill(g,x,y,w,h,fill){g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,12);g.fill();}
  const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],letters=[];rows.forEach((r,j)=>[...r].forEach((ch,i)=>letters.push({ch,x:(i-(r.length-1)/2)*.183,z:-.18+j*.177})));
  const legends=texture(512,150,(g,w,h)=>{for(const a of letters)label(g,a.ch,w*(a.x/2.08+.5),h*(a.z/.61+.5),28,'#664126');});
- for(const design of WORD_CABINETS.filter(c=>!publicRelease||c.id==='word-catch'||c.id==='word-alchemist')){
+ for(const design of WORD_CABINETS.filter(c=>!publicRelease||c.id==='word-catch'||c.id==='word-alchemist'||c.id==='word-matching')){
   const c=!publicRelease&&design.id==='word-catch'?{...design,title:'CATCH CATCH'}:design;
   const cabinet=new T.Group();cabinet.name=c.title;cabinet.position.set(X,0,c.z);cabinet.rotation.y=-Math.PI/2;root.add(cabinet);
   const accent=material(c.color,.60);
@@ -47,7 +47,7 @@ export function buildWordCabinets(T,{compact=false,publicRelease=false}={}){
    }else{
     ['cloud','winter','happy','star'].forEach((s,i)=>{const x=22+i*122,y=22+(i%3)*52;pill(g,x,y,110,40,'#524779');label(g,s,x+55,y+12,20);label(g,['구름','겨울','행복한','별'][i],x+55,y+30,14,'#e2d5ff');g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();g.moveTo(x+55,y-14);g.lineTo(x+55,y-2);g.stroke();});pill(g,139,190,234,42,'#172c44');label(g,'winter_',256,211,25,c.accent);
    }
-   g.fillStyle='#10202e';g.fillRect(0,236,w,20);label(g,c.id==='word-catch'?'PLAY NOW · MAGIC LASSO':c.id==='word-alchemist'?'PLAY NOW · SENTENCE ALCHEMY':'COMING SOON',256,246,15,c.accent);
+   g.fillStyle='#10202e';g.fillRect(0,236,w,20);label(g,c.id==='word-catch'?'PLAY NOW · MAGIC LASSO':c.id==='word-alchemist'?'PLAY NOW · SENTENCE ALCHEMY':c.id==='word-matching'?'PLAY NOW · MAGIC LIBRARY':'COMING SOON',256,246,15,c.accent);
   });part(display,screenGeo,screen,0,0,.171);
   const deck=new T.Group();deck.position.set(0,1.57,.62);deck.rotation.x=.25;cabinet.add(deck);
   const slab=part(deck,deckGeo,cream,0,0,0);slab.rotation.x=-Math.PI/2;

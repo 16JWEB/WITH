@@ -1,4 +1,4 @@
-// FIRESTARTER v8 · timing, contact and landing refinement of the stored 16.033 s reference retarget.
+// FIRESTARTER v9 · independent head and torso channels of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
@@ -257,7 +257,14 @@ export function firestarterDancePose(seconds){
  // Weight shift is in the facing coordinate system, before foot-lock correction.
  const weightX=clamp(c[5]+(1-2*left)*.018,-.05,.05)*freedom;
  const weightZ=c[6]*freedom;
- const faceYaw=k[2]+c[0]*ground,torsoYaw=c[1]*ground,pelvisYaw=c[2]*ground;
+ // Stage 6: the previous facial offset now belongs to the independent neck.
+ // Preserve the main body spin angles and timed limb keys. These are provisional
+ // head accents from the prior authored track, pending the reference-frame pass.
+ const bodyYaw=k[2],torsoYaw=c[1]*ground,pelvisYaw=c[2]*ground;
+ const anticipation=trackAt(coordination,Math.min(FIRESTARTER_DURATION,t+.08));
+ const headYaw=clamp((c[0]*.72+anticipation[0]*.28)*1.3,-30,30)*ground;
+ const headPitch=clamp(-c[4]*1.6+prepare*2+landing*2,-8,8)*ground;
+ const headRoll=clamp(-c[3]*.85,-6,6)*ground;
  const roll=k[0]+c[3]*ground,tilt=k[1]+c[4]*ground+prepare*2+landing*3;
- return {roll:roll*rad,tilt:tilt*rad,yaw:faceYaw*rad,torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
+ return {roll:roll*rad,tilt:tilt*rad,yaw:bodyYaw*rad,neck:[headPitch,headYaw,headRoll],torsoYaw,pelvisYaw,weightShift:[weightX,weightZ],earPitch:clamp(-c[4]*.35,-4,4),earFollow:clamp(c[0]*.16,-4,4),bob:k[3],air,landing,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],ear:k[0]*rad*.3,armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],shift:k.slice(22,24),support:[left*freedom,(1-left)*freedom],floor,retarget:true,contactV3:true};
 }

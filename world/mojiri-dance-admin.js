@@ -116,13 +116,13 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    footLocation(planted,anchor);
    anchor.x+=correctionX*release;anchor.z+=correctionZ*release;
   }
-  const target=planted>=0?clamp((weights[planted]-.55)/.45,0,1)*w:0;
+  const target=planted>=0?smooth((weights[planted]-.55)/.45)*w:0;
   lockWeight+=(target-lockWeight)*(1-Math.exp(-dt*16));
   let x=0,z=0;
   if(planted>=0){
    footLocation(planted,footPoint);
    x=anchor.x-footPoint.x;z=anchor.z-footPoint.z;
-   const len=Math.hypot(x,z),gain=len>.075?.075/len:1;x*=gain*lockWeight;z*=gain*lockWeight;
+   const len=Math.hypot(x,z),gain=len>1e-8?.075*Math.tanh(len/.075)/len:1;x*=gain*lockWeight;z*=gain*lockWeight;
   }
   const blend=1-Math.exp(-dt*(planted>=0?22:12));
   correctionX=mix(correctionX,x,blend);correctionZ=mix(correctionZ,z,blend);
@@ -241,10 +241,12 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  function advanceRoot(p,dt,at){
   rootSpeed=0;if(!moveRoot||!p.rootTravel?.every(Number.isFinite))return;
   if(at<=travelTime||dt<=0)return;
-  travelTime=at;const next=p.rootTravel,prev=previousTravel;previousTravel=next.slice();
+  const mediaStep=at-travelTime;travelTime=at;const next=p.rootTravel,prev=previousTravel;previousTravel=next.slice();
   if(!prev)return;
   let x=next[0]-prev[0],z=next[1]-prev[1],len=Math.hypot(x,z);
-  const cap=.75*Math.min(dt,.12);
+  // Allow ordinary quantized media-clock steps without discarding valid travel.
+  // A seek or long stall still has a strict .09-unit displacement cap.
+  const cap=.75*Math.min(Math.max(dt,mediaStep),.12);
   if(len>cap&&len>0){x*=cap/len;z*=cap/len;}
   if(Math.hypot(x,z)<1e-8)return;
   const moved=moveRoot(x,z);
@@ -267,7 +269,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  function tick(dt,elapsed=dt,audioTime=null){
   if(!rest)return false;
   dt=clamp(Number.isFinite(dt)?dt:0,0,.04);
-  const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
+  const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;
   if(advancedContact&&elapsed>.20)clearLock();
   const exitDuration=oneShot&&lastFloor>.01?1.05:.24;if(stopping){exit+=clock;if(exit>=exitDuration){stop(true);return false;}}
   if(advancedContact&&stopping&&exitPose){rootSpeed=0;const u=smooth(exit/exitDuration);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});if(exitHead)headRig.apply(exitHead,1-u,false);
@@ -280,12 +282,15 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
     else rig.quaternion.copy(recoveryQ).slerp(rest[0].q,smooth((phase-.72)/.28));
    }
    contact(0,lastFloor*(1-u),0,floorApproved);driveMotion(null,clock);motion.floor=lastFloor*(1-u);return true;}
-  const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
   const oldTime=time;const mediaClock=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0;
   // Follow the registered media clock exactly. Silent preview is frame-independent
   // even after a slow frame; smoothing/contact dt stays separately bounded.
   const elapsedClock=advancedContact?Math.max(0,Number.isFinite(elapsed)?elapsed:dt):dt;
-  const nextTime=mediaClock?audioTime:time+elapsedClock;time=oneShot?clamp(nextTime,0,duration):nextTime%duration;const p=pose(time);
+  const nextTime=mediaClock?audioTime:time+elapsedClock;time=oneShot?clamp(nextTime,0,duration):nextTime%duration;
+  // During media startup/buffering, the entry blend follows the same source clock.
+  // Silent preview retains the original elapsed-time entry and legacy Mojiri is unchanged.
+  entry=mediaClock?Math.max(entry,Math.min(time,.25)):entry+clock;
+  const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25),p=pose(time);
   if(advancedContact&&p.handPlant!==undefined&&(p.floor||0)>.025&&!floorApproved){
    if(canFloor&&!canFloor()){onFloorBlocked?.();stop(false);return true;}
    floorApproved=true;

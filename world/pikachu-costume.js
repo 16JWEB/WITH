@@ -80,13 +80,13 @@ function installCostumeShader(material,kind,source=null){
    float goldMask=smoothstep(0.48,0.78,base.r)*smoothstep(0.30,0.52,base.g)*(1.0-smoothstep(0.06,0.18,base.b));
    gl_FragColor.rgb=mix(gl_FragColor.rgb,pikaGold,goldMask);
   `:'gl_FragColor.rgb = pikaGold;';
-  shader.fragmentShader=shader.fragmentShader.replace(marker,marker+'\n'+common+(kind==='body'?body:kind==='ear'?ear:plain));
+  shader.fragmentShader=shader.fragmentShader.replace(marker,marker+'\n{\n'+common+(kind==='body'?body:kind==='ear'?ear:plain)+'\n}\n');
  };
  material.customProgramCacheKey=()=> 'with-pikachu-original-shape-v1:'+kind+':'+(sourceKey?sourceKey.call(source):'');
  material.needsUpdate=true;return material;
 }
 function fabric(T,kind){
- return installCostumeShader(new T.MeshStandardMaterial({color:GOLD,roughness:.86,metalness:0,vertexColors:kind==='tail'}),kind);
+ return installCostumeShader(new T.MeshStandardMaterial({color:kind==='tail'?0xffffff:GOLD,roughness:.86,metalness:0,vertexColors:kind==='tail'}),kind);
 }
 function tailGeometry(T,compact){
  const pts=[[-.075,-.075],[.20,-.075],[.22,.16],[.46,.16],[.46,.38],[.76,.38],[.76,.68],[1.65,.50],[1.38,.12],[1.03,.20],[1.03,-.015],[.69,-.015],[.69,-.20],[.17,-.20]];

@@ -13,14 +13,45 @@ export function mojiriDancePose(seconds){
  });
  return {roll:.13*sway,tilt:-.045+.035*beat,yaw:.10*sway,bob:.028*pulse,arms,legs,ear:.045*beat};
 }
-export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION}){
+export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]),nodes=[rig,...bones,...ears];
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
- let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0;
+ let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null;
+ const anchor=new T.Vector3(),footPoint=new T.Vector3();let planted=-1,lockWeight=0,correctionX=0,correctionZ=0;
+ function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;}
  const snapshot=()=>nodes.map(n=>({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()}));
  const restore=()=>{if(rest)nodes.forEach((n,i)=>{n.position.copy(rest[i].p);n.quaternion.copy(rest[i].q);n.scale.copy(rest[i].s);});};
  function joint(node,x,y,z,w,order='XYZ'){
   e.set(x*rad,y*rad,z*rad,order);q.setFromEuler(e);node.quaternion.slerp(q,w);
+ }
+ // Approximate horizontal sole locking on one supporting leg, bounded to avoid body teleportation.
+ // Work in the player's local coordinate system so a rotated player still dances in place.
+ function supportContact(p,w,dt){
+  const weights=p.support||[0,0],candidate=weights[0]>=weights[1]?0:1;
+  if(planted>=0&&(weights[planted]<.55||p.air>.009||w<.7))planted=-1;
+  if(planted<0&&weights[candidate]>.78&&p.air<=.009&&w>.85){
+   planted=candidate;lockWeight=0;
+   footLocation(planted,anchor);
+   anchor.x+=correctionX;anchor.z+=correctionZ;
+  }
+  const target=planted>=0?clamp((weights[planted]-.55)/.45,0,1)*w:0;
+  lockWeight+=(target-lockWeight)*(1-Math.exp(-dt*16));
+  let x=0,z=0;
+  if(planted>=0){
+   footLocation(planted,footPoint);
+   x=anchor.x-footPoint.x;z=anchor.z-footPoint.z;
+   const len=Math.hypot(x,z),gain=len>.075?.075/len:1;x*=gain*lockWeight;z*=gain*lockWeight;
+  }
+  const blend=1-Math.exp(-dt*(planted>=0?22:12));
+  correctionX=mix(correctionX,x,blend);correctionZ=mix(correctionZ,z,blend);
+  rig.position.x+=correctionX;rig.position.z+=correctionZ;
+ }
+ function footLocation(i,out){
+  rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
+  const bone=limbs[i].leg.bones[2];
+  out.set(0,-.075,.036).applyMatrix4(bone.matrixWorld);
+  if(rig.parent?.worldToLocal)rig.parent.worldToLocal(out);
+  return out;
  }
  function contact(air=0){
   rig.parent?.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);
@@ -39,19 +70,23 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   }
   if(Number.isFinite(low)){rig.position.y+=clamp(.012+clamp(air,0,.10)-low,-.32,.32);rig.updateMatrixWorld(true);}
  }
- function start(){if(rest)return false;rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;return true;}
+ function start(){if(rest)return false;rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=null;clearLock();return true;}
  function stop(immediate=false){
   if(!rest)return false;
-  if(immediate){restore();rest=null;stopping=false;rig.updateMatrixWorld(true);}
-  else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);}
+  if(immediate){restore();rest=null;stopping=false;exitPose=null;clearLock();rig.updateMatrixWorld(true);}
+  else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);if(advancedContact){exitPose=snapshot();clearLock();}}
   return true;
  }
- function tick(dt){
+ function tick(dt,elapsed=dt){
   if(!rest)return false;
-  dt=clamp(Number.isFinite(dt)?dt:0,0,.04);entry+=dt;
-  if(stopping){exit+=dt;if(exit>=.24){stop(true);return false;}}
+  dt=clamp(Number.isFinite(dt)?dt:0,0,.04);
+  const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
+  if(advancedContact&&elapsed>.20)clearLock();
+  if(stopping){exit+=clock;if(exit>=.24){stop(true);return false;}}
+  if(advancedContact&&stopping&&exitPose){const u=smooth(exit/.24);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0);return true;}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
-  time=(time+dt)%duration;const p=pose(time);
+  const oldTime=time;time=(time+clock)%duration;const p=pose(time);
+  if(advancedContact&&time<oldTime)clearLock();
   restore();
   e.set(p.tilt,p.yaw,p.roll);q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
   // Optional retarget channels belong to the FIRESTARTER track only. Legacy dance is unchanged.
@@ -63,6 +98,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    joint(l.leg.bones[0],hip,0,side*(p.retarget?clamp(p.hipSpread?.[i]??3.15,-8,9):3.15),w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
   }
+  if(advancedContact&&p.contactV3)supportContact(p,w,clock);
   contact((p.air||0)*w);return true;
  }
  return {get active(){return !!rest;},get stopping(){return stopping;},start,stop,tick};

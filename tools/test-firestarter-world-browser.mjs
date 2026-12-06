@@ -9,18 +9,19 @@ const marker='last=performance.now();requestAnimationFrame(frame);';
 assert.equal(world.split(marker).length,2);
 const hook=`
 if(adminWorld&&hasAdminAccess()){
- const samples=[],captures=[];const targets=[['arm',3],['turn',10],['floor',15]];let lastDraw=0,qaClock=null,qaRest=null,qaRecovery=null;
+ const samples=[],captures=[];const targets=[['arm',3],['turn',10],['floor',15]];let lastDraw=0,qaClock=null,qaRest=null,qaRecovery=null,qaFrameStart=0,qaTickMs=0;
  const nodes=[rig,...articulatedRig.limbs.flatMap(l=>[l.arm.group,l.leg.group,...l.arm.bones,...l.leg.bones]),...ears];
  const snapshot=()=>nodes.flatMap(n=>[...n.position.toArray(),...n.quaternion.toArray(),...n.scale.toArray()]);
  window.__firestarterQABegin=()=>{qaRest={values:snapshot(),body:bodyMesh.geometry};qaRecovery=null;qaClock=null;samples.length=0;captures.length=0;lastDraw=0;};
- window.__firestarterQATick=(dt,elapsed)=>{const fire=danceMode==='firestarter';const t=fire?firestarterPlayback?.time():null;qaClock=Number.isFinite(t)?t:null;const result=mojiriDance.tick(dt,elapsed,t);if(fire&&!result&&qaRest){const values=snapshot();qaRecovery={maxTransformError:Math.max(...values.map((v,i)=>Math.abs(v-qaRest.values[i]))),bodyGeometryRestored:bodyMesh.geometry===qaRest.body};}return result;};
+ window.__firestarterQATick=(dt,elapsed)=>{const fire=danceMode==='firestarter';const t=fire?firestarterPlayback?.time():null;qaClock=Number.isFinite(t)?t:null;const tickStart=performance.now(),result=mojiriDance.tick(dt,elapsed,t);qaTickMs=performance.now()-tickStart;if(fire&&!result&&qaRest){const values=snapshot();qaRecovery={maxTransformError:Math.max(...values.map((v,i)=>Math.abs(v-qaRest.values[i]))),bodyGeometryRestored:bodyMesh.geometry===qaRest.body};}return result;};
  const originalRender=renderer.render.bind(renderer);
+ window.__firestarterQAFrameStart=()=>{qaFrameStart=performance.now();qaTickMs=0;};
  const sceneCosts=()=>{const objects=[];scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry)return;const g=o.geometry,range=g.drawRange,available=g.index?.count??g.attributes.position?.count??0,count=Math.max(0,Math.min(available-range.start,range.count)),instances=o.isInstancedMesh?o.count:1;let root=o;while(root.parent&&root.parent!==scene)root=root.parent;objects.push({name:o.name||o.type,root:root.name||root.type,triangles:Math.floor(count/3)*instances,instances,shadow:o.castShadow});});objects.sort((a,b)=>b.triangles-a.triangles);return objects.slice(0,25);};
  renderer.render=(...args)=>{
   const active=mojiriDance?.active&&danceMode==='firestarter';
   const before=performance.now();originalRender(...args);const after=performance.now();
   if(args[0]!==scene||args[1]!==camera)return;
-  if(active){samples.push({t:qaClock,sourceFrame:qaClock===null?null:Math.floor(qaClock*30+1e-7),dt:lastDraw?after-lastDraw:0,renderMs:after-before,draws:renderer.info.render.calls,pixelRatio:renderer.getPixelRatio(),triangles:renderer.info.render.triangles,stopping:mojiriDance.stopping});lastDraw=after;
+  if(active){samples.push({t:qaClock,sourceFrame:qaClock===null?null:Math.floor(qaClock*30+1e-7),dt:lastDraw?after-lastDraw:0,renderMs:after-before,poseMs:qaTickMs,preRenderMs:qaFrameStart?before-qaFrameStart:null,draws:renderer.info.render.calls,pixelRatio:renderer.getPixelRatio(),triangles:renderer.info.render.triangles,stopping:mojiriDance.stopping});lastDraw=after;
    if(qaClock!==null&&!mojiriDance.stopping){const target=targets[captures.length];if(target&&qaClock>=target[1])captures.push({name:target[0],target:target[1],t:qaClock,sourceFrame:Math.floor(qaClock*30+1e-7)});}
   }else lastDraw=0;
  };
@@ -50,7 +51,8 @@ const beginMarker="if(!mojiriDance.start()){syncMojiriDanceButton();";
 assert.equal(world.split(tickMarker).length,2);assert.equal(world.split(beginMarker).length,2);
 const cdn='https://cdn.jsdelivr.net/npm/three@0.170.0/';
 assert.equal(world.split(cdn).length,3);
-const instrumented=world.replaceAll(cdn,'/node_modules/three/').replace(tickMarker,"(window.__firestarterQATick?window.__firestarterQATick(dt,rawDt):"+tickMarker+")").replace(beginMarker,"if(id==='firestarter')window.__firestarterQABegin?.();"+beginMarker).replace(marker,hook+marker);
+const frameMarker='function runFrame(now){';assert.equal(world.split(frameMarker).length,2);
+const instrumented=world.replace(frameMarker,frameMarker+'window.__firestarterQAFrameStart?.();').replaceAll(cdn,'/node_modules/three/').replace(tickMarker,"(window.__firestarterQATick?window.__firestarterQATick(dt,rawDt):"+tickMarker+")").replace(beginMarker,"if(id==='firestarter')window.__firestarterQABegin?.();"+beginMarker).replace(marker,hook+marker);
 const parent='<!doctype html><meta charset=utf-8><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style><script>window.withWorldAccess=child=>document.querySelector("iframe")?.contentWindow===child;<\/script><iframe src="/world/?admin=1&ui=2&map=meadow&scarfTest=overlap9straight&pikachuTest=16"></iframe>';
 const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.m4a':'audio/mp4','.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1');if(u.pathname==='/qa-parent'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(parent);}if(u.pathname==='/world/'||u.pathname==='/world/index.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(instrumented);}const p=resolve(root,'.'+decodeURIComponent(u.pathname));if(!p.startsWith(root+sep))throw Error('path');const data=await readFile(p);res.writeHead(200,{'Content-Type':types[extname(p)]||'application/octet-stream'});res.end(data);}catch{res.writeHead(404);res.end();}});
@@ -94,7 +96,7 @@ try{
    const captures=state.captures; // no synchronous GPU readback during timed playback
    await writeFile(resolve(out,name+'-clock.json'),JSON.stringify(state.samples));
    const timedSamples=state.samples.filter(s=>Number.isFinite(s.t)&&!s.stopping),times=[0,...timedSamples.map(s=>s.t),16],gaps=times.slice(1).map((t,i)=>Math.max(0,t-times[i]));
-   const metrics={renderSamples:timedSamples.length,uniqueSourceFrames:new Set(timedSamples.map(s=>s.sourceFrame)).size,maxClockGap:Math.max(...gaps),meanTriangles:timedSamples.reduce((n,s)=>n+s.triangles,0)/Math.max(1,timedSamples.length),recovery:state.recovery,captures,diagnostics};
+   const metrics={renderSamples:timedSamples.length,uniqueSourceFrames:new Set(timedSamples.map(s=>s.sourceFrame)).size,maxClockGap:Math.max(...gaps),meanTriangles:timedSamples.reduce((n,s)=>n+s.triangles,0)/Math.max(1,timedSamples.length),meanPoseMs:timedSamples.reduce((n,s)=>n+s.poseMs,0)/Math.max(1,timedSamples.length),meanPreRenderMs:timedSamples.reduce((n,s)=>n+(s.preRenderMs??0),0)/Math.max(1,timedSamples.length),meanRenderSubmissionMs:timedSamples.reduce((n,s)=>n+s.renderMs,0)/Math.max(1,timedSamples.length),recovery:state.recovery,captures,diagnostics};
    await writeFile(resolve(out,name+'-metrics.json'),JSON.stringify(metrics,null,2));
    console.log('QA_REALTIME_METRICS '+JSON.stringify(metrics));
    assert.equal(captures.length,3,'missing exact render captures');

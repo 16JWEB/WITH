@@ -1,9 +1,9 @@
-// FIRESTARTER v14 · full reference frames 0–480, independent head and torso channels of the stored 16.033 s reference retarget.
-// Intermediate gestures are authored from the existing reference keys and user feedback;
-// they are not newly measured video frames.
+// FIRESTARTER v15 · source-clock unified tracks, reference frames 0–480, independent head and torso channels of the stored 16.033 s reference retarget.
+// Manual visual retarget, not 3D motion capture. Stage 10 uses decoded source video
+// PTS and spectral onsets of the losslessly extracted AAC clip; no global BPM warp.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–480 visually reviewed at 30 fps; floor phase manually retargeted; depth and angles estimated'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'481 source frames decoded at 30 fps; manual retarget with source-audio onset and continuous track refinement; depth and angles estimated'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -411,10 +411,10 @@ const segmentOneTravel=[
 ].map(([f,x,z])=>[f/30,x,z]);
 export function firestarterRootTravel(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
- // Until segments 2/3 are reviewed, hold the endpoint; never rewind to the start.
- return t<=329/30?trackAt(combinedTravel,t):t<=408/30?trackAt(standingTravel,t):trackAt(floorTravel,t);
+ // Preserve every cumulative travel anchor; one continuous interpolation.
+ return trackAt(unifiedTravel,t);
 }
-export function firestarterDancePose(seconds){
+function segmentedFirestarterPose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
  let p=old;
  if(t<160/30)p=segmentOnePose(t,old,true);
@@ -552,4 +552,51 @@ const floorTravel=[[408,-.025,.84],[414,-.025,.84],[417,-.025,.85],[421,-.025,.8
 function floorFinale(t,old){
  const c=trackAt(floorBody,t),a=trackAt(floorArmLeft,t),b=trackAt(floorArmRight,t),l=trackAt(floorLegs[0],t),r=trackAt(floorLegs[1],t),support=1-ease01(c[7]/.45);
  return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),bob:c[6],floor:c[7],handPlant:c[8],torsoYaw:0,pelvisYaw:0,weightShift:[0,0],shift:[0,0],support:[.5*support,.5*support],ear:0,earPitch:0,earFollow:0,air:0,landing:0,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
+}
+
+// Stage 10: original AAC PCM matches the extracted 16-second reference at
+// zero offset. These are selected spectral onsets (seconds), not a claim
+// that each is a musical beat. Frame 480 maps to media time 16.000.
+export const FIRESTARTER_SYNC=Object.freeze({
+ fps:30,frames:481,videoDuration:16.0333,audioDuration:16,offset:0,
+ measuredOnsets:Object.freeze([1.60,3.31,5.30,7.36,7.82,8.27,8.50,8.73,8.96,9.19,9.42,9.65,9.89,10.11,10.35,10.57,10.79,11.02,11.25,11.48,11.72,11.94,12.18,12.40,12.64,12.85,13.08,13.31,13.54,13.77,13.98,14.23,14.46,14.69,15.15,15.37,15.60,15.83])
+});
+// Keep actual video pose times unless a reviewed accent lies within one
+// source frame. The small offsets are deliberate estimates, not automatic
+// beat snapping; no changes to root, foot plants, holds or floor timing.
+// [original frame, target frame (fractional frame from audio onset)]
+const armAccentTimes=new Map([[160,159.4],[222,221.4],[247,247.7],[260,260.8],[277,276.3],[304,303.4]]);
+const joinTracks=(parts,cuts)=>{
+ const out=[];
+ for(let i=0;i<parts.length;i++)for(const row of parts[i]){
+  const frame=Math.round(row[0]*30);
+  if((i===0||frame>cuts[i-1])&&(i===parts.length-1||frame<=cuts[i]))out.push(row.slice());
+ }
+ return out;
+};
+const unifiedArms=[0,1].map(i=>joinTracks([segmentOneArms[i],seg2A[i],standingArms[i],i===0?floorArmLeft:floorArmRight],[160,322,399]).map(row=>{
+ const f=Math.round(row[0]*30),target=armAccentTimes.get(f);
+ return target===undefined?row:[target/30,...row.slice(1)];
+}));
+const unifiedLegs=[0,1].map(i=>joinTracks([segmentOneLegs[i],seg2L[i],standingLegs[i],floorLegs[i]],[160,323,399]));
+const unifiedTravel=joinTracks([combinedTravel,standingTravel,floorTravel],[329,408]);
+// Use a C2 overlap for body/head/weight channels. Limb tracks themselves
+// are already joined and are never cross-faded against unrelated poses.
+const seamEase=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(-15+6*x));};
+function unifiedBodyPose(t,old){
+ if(t<160/30)return segmentOnePose(t,old,true);
+ if(t<169/30)return blendPose(segmentOnePose(t,old,true),segmentTwoPose(t,old),seamEase((t-160/30)/(9/30)));
+ if(t<=320/30)return segmentTwoPose(t,old);
+ if(t<329/30)return blendPose(segmentTwoPose(t,old),standingFinale(t,old),seamEase((t-320/30)/(9/30)));
+ if(t<=400/30)return standingFinale(t,old);
+ if(t<408/30){
+  const w=seamEase((t-400/30)/(8/30)),next=floorFinale(t,old);
+  return {...blendPose(standingFinale(t,old),next,w),handPlant:next.handPlant*w};
+ }
+ return floorFinale(t,old);
+}
+export function firestarterDancePose(seconds){
+ const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t),p=unifiedBodyPose(t,old);
+ const a=trackAt(unifiedArms[0],t),b=trackAt(unifiedArms[1],t),l=trackAt(unifiedLegs[0],t),r=trackAt(unifiedLegs[1],t);
+ return {...p,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]],rootTravel:firestarterRootTravel(t)};
 }

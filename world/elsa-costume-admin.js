@@ -350,18 +350,27 @@ function elsaAddSleeves(T,root,model){
   sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
  }
 }
+function elsaSkirtPoint(sample,u,v,outer=false){
+ // A true open front, not a raised hem pretending to be a slit.
+ // Both layers begin underneath the corset and spread into distinct, softly folded hems.
+ const s=v*v*(3-2*v),open=lerp(outer?.014:.006,outer?.57:.31,s);
+ const a=lerp(open,TAU-open,u),front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a));
+ const waist=.417-.041*Math.exp(-((Math.atan2(Math.sin(a),Math.cos(a))/.36)**2))+(outer?.042:.065);
+ const hem=(outer?.066:.034)+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25);
+ const y=lerp(waist,hem,v);
+ const anchor=sample(waist,a),p=sample(y,a),flare=Math.pow(v,.92);
+ const dr=(outer?.043:.026)+.025*s;
+ const rx=outer?1.02:.935,rz=(outer?.91:.83)+.055*back;
+ const fold=(outer?.047:.024)*s*(.68*Math.cos(7*a+.46*v)+.32*Math.cos(11*a-.40*v));
+ const x=lerp(anchor[0]+dr*Math.sin(a),(rx+fold)*Math.sin(a),flare);
+ const z=lerp(anchor[2]+dr*Math.cos(a),(rz+fold)*Math.cos(a),flare);
+ // Keep fabric outside the fitted torso even in alternative appearance modes.
+ const rr=Math.hypot(x,z),body=Math.hypot(p[0],p[2]),push=Math.max(0,body+(outer?.039:.021)-rr);
+ return [x+Math.sin(a)*push,y,z+Math.cos(a)*push];
+}
 export function elsaDressPoint(sample,u,v,part){
- const a=u*TAU;
- if(part==='bodice'){
-  return elsaCorsetPoint(sample,u,v);
- }
- // Floor-length appearance for the short body, with a shallow front slit
- // and a body-conforming inside edge. Keep the original feet unobstructed.
- const a0=Math.atan2(Math.sin(a),Math.cos(a)),slit=.14*Math.exp(-Math.pow(a0/.23,2));
- const hem=.105+slit,y=lerp(.44,hem,v),p=sample(y,a);
- const rx=.66+.21*v,rz=.61+.19*v,fold=.024*Math.sin(9*a+v*.9)*v;
- const x=Math.sin(a)*(rx+fold),z=Math.cos(a)*(rz+fold);
- return [lerp(p[0]+.033*Math.sin(a),x,v),y,lerp(p[2]+.033*Math.cos(a),z,v)];
+ if(part==='bodice')return elsaCorsetPoint(sample,u,v);
+ return elsaSkirtPoint(sample,u,v,part!=='skirt-inner');
 }
 export function elsaCapePoint(sample,u,v,wind=0){
  const a=Math.PI+(u-.5)*lerp(2.0,2.65,v),y=lerp(.73,.105,v);
@@ -375,7 +384,9 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  if(id==='elsa-dress'){
   const spark=clothTexture(T,false),top=mat(0xffffff,{map:spark,roughness:.48,metalness:.08}),skirt=mat(0x45c1db,{roughness:.58});
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
-  add(T,root,surface(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt')),skirt);
+  const lining=mat(0x269fc4,{roughness:.65,metalness:.025});
+  const inner=add(T,root,surface(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner')),lining);inner.name='Elsa dress · long inner skirt with open front';
+  const outer=add(T,root,surface(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt')),skirt);outer.name='Elsa dress · layered flowing outer skirt';
   const edge=mat(0xb9f4ff,{roughness:.44,metalness:.12});
   const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>{const p=elsaCorsetPoint(sample,u,1,.008+.006*Math.sin(Math.PI*v));p[1]+=-.020+v*.026;return p;}),edge);neckline.name='Elsa dress · curved ice neckline';
   elsaAddSleeves(T,root,model);

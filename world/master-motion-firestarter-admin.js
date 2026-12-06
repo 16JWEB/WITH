@@ -1,6 +1,14 @@
 import * as M from './master-motion-admin.js?v=1';
 import {createHandEngine} from './master-motion-hands-admin.js?v=1';
 import {createMasterMotionLab} from './master-motion-lab-admin.js?v=2';
+// Stage 2-3 candidate: reconstruct contact history on a manual seek.
+ // Both locks are released below .45 by the shared retargeter.
+ function contactReplayStart(clip,frame){
+  for(let i=frame-1;i>=0;i--){
+   if(clip.sample(i/30).contact.every(w=>w<.45))return i;
+  }
+  return 0;
+ }
 function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
  const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),S=['R','L'],F=['thumb','index','middle','ring','pinky'];
  const reference={filename:'화면 녹화 중 2026-12-06 221645.mp4',fps:30,frames:481,duration:16,source:'human-estimate',review:'visual samples every six frames including frame 480; extra selected full-height crops; no direct 3D measurement',audio:'FIRESTARTER_16s.m4a; decoded 8 kHz mono sample correlation 1.0, no measured offset'};
@@ -44,14 +52,73 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
    const airborne=(frame>=310&&frame<=314)?.055*Math.sin((frame-310)/4*Math.PI):frame>=340&&frame<=344?.04*Math.sin((frame-340)/4*Math.PI):0;
    rig.group.position.y+=airborne-low;rig.group.updateMatrixWorld(true);rig.skeleton.update();
    return {frame,correction:airborne-low,lowestSample:airborne};}
-  return {apply,reset(){last=-1;ctl.reset();}};
+  function seek(seconds){
+   const time=clamp(seconds,0,16),frame=Math.floor(time*30+1e-8);
+   ctl.reset();last=-1;
+   // Rebuild only the current continuous contact interval; prior disjoint
+   // locks cannot influence this interval. The skin correction is visual
+   // and the retargeter reassigns the authored root on every application.
+   for(let f=contactReplayStart(clip,frame);f<frame;f++){
+    ctl.apply(clip.sample(f/30));last=f/30;
+   }
+   return apply(time);
+  }
+  return {apply,seek,reset(){last=-1;ctl.reset();}};
  }
  function verify(){const clip=createClip(),rig=lab.character(),ctl=createPlayer(rig,clip),checks=[];const check=(ok,n)=>{if(!ok)throw Error(n);checks.push(n);};try{check(clip.frameCount===481&&clip.duration===16,'481 frames / 16 seconds');let finite=true,maxCorrection=0,maxFloorPenetration=0,highKick=-Infinity,finalHead=0,finalFoot=0,finalHand=0;const v=new T.Vector3(),at=n=>rig.bones[n].getWorldPosition(new T.Vector3()),attr=rig.mesh.geometry.attributes.position;for(let f=0;f<=480;f++){const a=ctl.apply(f/30);maxCorrection=Math.max(maxCorrection,Math.abs(a.correction));finite&&=rig.skeleton.boneMatrices.every(Number.isFinite)&&rig.group.position.toArray().every(Number.isFinite);if(f>=190&&f<=200)highKick=Math.max(highKick,at('footR').y-at('pelvis').y);if(f>=408&&f%6===0){let y=Infinity;for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);y=Math.min(y,v.y);}maxFloorPenetration=Math.max(maxFloorPenetration,-y);}if(f===480){finalHead=at('head').y;finalFoot=at('footL').y;finalHand=Math.max(at('handL').y,at('handR').y);}}
    check(finite,'finite skinned transforms across 481 frames');check(highKick>.25,'high kick rises above pelvis');check(finalHead<.45&&finalFoot>finalHead+.35,'supine raised-leg finish');check(finalHand<.4,'final arms near floor');check(maxFloorPenetration<.045,'sampled floor frames mesh clearance');check(clip.sample(16).root[2]!==clip.sample(0).root[2],'nonlooping stage travel');ctl.reset();check(rig.group.position.length()<1e-8,'reset');return {checks,anchorCount:rows.length,frames:481,maxCorrection,maxFloorPenetration,highKick,finalHead,finalFoot,finalHand};}finally{rig.dispose();}}
+ // Independent offline rig audit. These are measured model-space values,
+ // not motion-capture error against the unavailable original video.
+ function audit(){
+  const clip=createClip(),rig=lab.character(),ctl=createPlayer(rig,clip);
+  const at=n=>rig.bones[n].getWorldPosition(new T.Vector3());
+  const pos=rig.mesh.geometry.attributes.position,v=new T.Vector3();
+  const maxima={},supportFrames=[0,0];let previous=null,finite=true,seekMax=0;
+  function record(key,value,frame){if(!Number.isFinite(value)){finite=false;return;}if(!maxima[key]||value>maxima[key].value)maxima[key]={value,frame};}
+  try{
+   for(let frame=0;frame<=480;frame++){
+    const t=frame/30,pose=clip.sample(t),a=ctl.apply(t);
+    let lowest=Infinity;
+    for(let i=0;i<pos.count;i++){
+     v.fromBufferAttribute(pos,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);
+     lowest=Math.min(lowest,v.y);
+    }
+    record('meshPenetration',Math.max(0,-lowest),frame);
+    record('verticalCorrection',Math.abs(a.correction),frame);
+    finite=finite&&Number.isFinite(lowest)&&rig.skeleton.boneMatrices.every(Number.isFinite);
+    const feet=['L','R'].map(s=>at('foot'+s)),pelvis=at('pelvis');
+    if(previous){
+     record('pelvisTravelPerFrame',pelvis.distanceTo(previous.pelvis),frame);
+     for(let i=0;i<2;i++)if(pose.contact[i]>=.8&&previous.contact[i]>=.8){
+      supportFrames[i]++;
+      record('plantedFootDrift',Math.hypot(feet[i].x-previous.feet[i].x,feet[i].z-previous.feet[i].z),frame);
+     }
+     for(const n of M.names){
+      const q=pose.joints[n],old=previous.joints[n],dot=Math.abs(q.reduce((sum,x,i)=>sum+x*old[i],0));
+      record('authoredJointAnglePerFrame',2*Math.acos(clamp(dot,0,1))/rad,frame);
+     }
+    }
+    previous={feet,pelvis,contact:pose.contact,joints:pose.joints};
+   }
+   // Compare frame-by-frame sequential playback to isolated deterministic
+   // seeks at landmark frames. This is deliberately run outside the RAF loop.
+   const marks=new Set([0,60,120,198,240,323,372,408,438,480]),expected=new Map();
+   ctl.reset();
+   for(let f=0;f<=480;f++){
+    ctl.apply(f/30);
+    if(marks.has(f))expected.set(f,M.names.map(n=>at(n)));
+   }
+   for(const f of marks){
+    ctl.seek(f/30);
+    M.names.forEach((n,i)=>{seekMax=Math.max(seekMax,at(n).distanceTo(expected.get(f)[i]));});
+   }
+   return {frames:481,finite,maxima,supportFrames,seekMax,sourceSimilarity:'not measured',audioPlayback:'not measured',devicePerformance:'not measured'};
+  }finally{rig.dispose();}
+ }
  function preview({canAccess,audio}){if(!canAccess())throw Error('Admin required');const dialog=document.createElement('dialog'),wrap=document.createElement('div'),info=document.createElement('p'),bar=document.createElement('div'),play=document.createElement('button'),close=document.createElement('button'),seek=document.createElement('input'),angle=document.createElement('select');dialog.style.cssText='width:min(800px,95vw);max-height:92dvh;background:#132536;color:#eaf7ff;border:1px solid #52748e;border-radius:12px;padding:12px';wrap.style.cssText='width:100%;height:min(53dvh,460px)';play.textContent='▶ 처음부터 재생';close.textContent='닫기';seek.type='range';seek.min='0';seek.max='480';seek.step='1';seek.value='0';seek.style.width='100%';for(const [v,label] of [['front','정면'],['side','측면'],['hands','손 확대']])angle.add(new Option(label,v));bar.append(play,angle,close);dialog.append('FIRESTARTER · 인간형 안무 복원 초안',wrap,info,seek,bar);document.body.append(dialog);let renderer,rig,grid,raf=0,observer,done=false;
   function dispose(){if(done)return;done=true;cancelAnimationFrame(raf);observer?.disconnect();audio?.stop();rig?.dispose();grid?.geometry.dispose();grid?.material.dispose();renderer?.dispose();renderer?.forceContextLoss();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',dispose);dialog.remove();}function hidden(){if(document.hidden)dispose();}
-  try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));wrap.append(renderer.domElement);const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,40);scene.background=new T.Color(0x142637);scene.add(new T.HemisphereLight(0xe9f7ff,0x506478,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3,5,4);scene.add(sun);grid=new T.GridHelper(7,28);scene.add(grid);rig=lab.character();scene.add(rig.group);const clip=createClip(),ctl=createPlayer(rig,clip);let current=0,start=0,playing=false,media=false;const resize=()=>{const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};observer=new ResizeObserver(resize);observer.observe(wrap);dialog.showModal();resize();close.onclick=()=>dialog.close();dialog.addEventListener('close',dispose);dialog.addEventListener('cancel',dispose);document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',dispose);play.onclick=()=>{ctl.reset();audio?.stop();current=0;start=performance.now();media=!!audio?.start();playing=true;};seek.oninput=()=>{audio?.stop();playing=false;media=false;ctl.reset();current=Number(seek.value)/30;};
+  try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));wrap.append(renderer.domElement);const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,40);scene.background=new T.Color(0x142637);scene.add(new T.HemisphereLight(0xe9f7ff,0x506478,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3,5,4);scene.add(sun);grid=new T.GridHelper(7,28);scene.add(grid);rig=lab.character();scene.add(rig.group);const clip=createClip(),ctl=createPlayer(rig,clip);let current=0,start=0,playing=false,media=false;const resize=()=>{const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};observer=new ResizeObserver(resize);observer.observe(wrap);dialog.showModal();resize();close.onclick=()=>dialog.close();dialog.addEventListener('close',dispose);dialog.addEventListener('cancel',dispose);document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',dispose);play.onclick=()=>{ctl.reset();audio?.stop();current=0;start=performance.now();media=!!audio?.start();playing=true;};seek.oninput=()=>{audio?.stop();playing=false;media=false;current=Number(seek.value)/30;ctl.seek(current);};
    function tick(now){if(!canAccess()||!dialog.open){dispose();return;}if(playing){const a=media?audio.time():null;if(media&&a===null){media=false;start=now-current*1000;}current=Math.min(16,media?a:(now-start)/1000);if(current>=16)playing=false;}ctl.apply(current);seek.value=String(Math.round(current*30));info.textContent='프레임 '+seek.value+' / 480 · '+current.toFixed(2)+'초 · '+(media?'기기 음원 시계':audio?.ready?'음원 등록됨 / 수동 재생':'무음 · 기존 FIRESTARTER 음원 등록 가능')+' · 인간형 추정 데이터';const center=rig.bones.pelvis.getWorldPosition(new T.Vector3());if(angle.value==='hands'){const b=rig.bones.handR,p=b.getWorldPosition(new T.Vector3());camera.position.copy(p).add(new T.Vector3(.35,.23,.40));camera.lookAt(p);}else if(angle.value==='side'){camera.position.set(4,1.65,center.z+.4);camera.lookAt(0,.95,center.z);}else{camera.position.set(2.3,1.7,4.6);camera.lookAt(0,.95,.75);}renderer.render(scene,camera);raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);return {dispose};}catch(e){dispose();throw e;}}
- return {reference,createClip,createPlayer,verify,preview};
+ return {reference,createClip,createPlayer,verify,audit,preview};
 }
 export function createHumanFirestarter(T){return humanFirestarter(T,M,createHandEngine,createMasterMotionLab);}

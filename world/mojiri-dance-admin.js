@@ -24,6 +24,8 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const contactSamples=new WeakMap(),contactSkins=[],floorSamples=new WeakMap();
  const handAxis=new T.Vector3(1,0,0),handBase=new T.Quaternion(),handQ=new T.Quaternion(),recoveryQ=new T.Quaternion();
  const handOffsets=[-24,-12,12,24];
+ const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardIdentity=new T.Quaternion(),guardInverse=new T.Quaternion();
+ const palmSamples=new WeakMap();
  const guardAxes=[[new T.Vector3(0,0,1),1],[new T.Vector3(0,0,1),-1],[new T.Vector3(0,1,0),1],[new T.Vector3(0,1,0),-1]];
  const armOffsets=[8,16,24,32],legOffsets=[6,12,18];
  const axis=new T.Vector3(),delta=new T.Vector3(),rotation=new T.Quaternion(),baseJoint=new T.Quaternion(),bestJoint=new T.Quaternion(),candidateJoint=new T.Quaternion();
@@ -84,22 +86,33 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    for(let j=0;j<3;j++){const u=j===0?.15:j===1?.55:1,r=k===1?(isArm?.095:.100):(j===2?.025:.085);delta.set(0,-length*u,!isArm&&k===2?.028:0).applyQuaternion(rotation).add(axis);if(headRig?.active)headRig.unpose(delta);const d=bodyClearance(delta.x,delta.y,delta.z,r);score+=Math.max(0,d)**2;}
   }return score;
  }
- function guardLimb(l,isArm,p,i,w){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);if(score<.0016)return;
+ function guardLimb(l,isArm,p,i,w,dt){const limb=isArm?l.arm:l.leg,node=limb.bones[0];let score=clearanceScore(limb,isArm);
+  let previous=guardHistory.get(node);if(!previous){previous=new T.Quaternion();guardHistory.set(node,previous);}
   baseJoint.copy(node.quaternion);bestJoint.copy(baseJoint);
   // Preserve the authored gesture: search bounded parent-space offsets around the current joint.
   // Do not replace the arm with an unrelated fixed shoulder pose when it crosses the chest.
   const strength=w*smooth((score-.0016)/.008),originalScore=score;
   let bestCost=score;
   const offsets=isArm?armOffsets:legOffsets;
-  for(const deg of offsets)for(const [ax,sign] of guardAxes){
+  if(strength>0)for(const deg of offsets)for(const [ax,sign] of guardAxes){
    candidateJoint.setFromAxisAngle(ax,sign*deg*rad*strength).multiply(baseJoint);
    node.quaternion.copy(candidateJoint);
    const penetration=clearanceScore(limb,isArm),cost=penetration+originalScore*.08*(deg/32)**2;
    if(cost+1e-7<bestCost){bestCost=cost;bestJoint.copy(node.quaternion);}
   }
-  node.quaternion.copy(bestJoint);
+  // Smooth the correction relative to the authored joint, not the motion itself.
+  // Reject a smoothed correction if it worsens penetration. Severe collisions
+  // may use the bounded instantaneous fallback rather than pass through skin.
+  guardInverse.copy(baseJoint).invert();
+  guardTarget.copy(bestJoint).multiply(guardInverse).normalize();
+  previous.slerp(guardTarget,1-Math.exp(-Math.max(0,dt)*24));
+  node.quaternion.copy(previous).multiply(baseJoint).normalize();
+  const corrected=clearanceScore(limb,isArm);
+  if(corrected>originalScore+1e-7||(originalScore>.025&&corrected>bestCost+.004)){
+   node.quaternion.copy(bestJoint);previous.copy(guardTarget);
+  }
  }let planted=-1,lockWeight=0,correctionX=0,correctionZ=0;
- function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;}
+ function clearLock(){planted=-1;lockWeight=correctionX=correctionZ=0;guardHistory.clear();}
  const snapshot=()=>nodes.map(n=>({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()}));
  const restore=()=>{if(rest)nodes.forEach((n,i)=>{n.position.copy(rest[i].p);n.quaternion.copy(rest[i].q);n.scale.copy(rest[i].s);});};
  function joint(node,x,y,z,w,order='XYZ'){
@@ -172,15 +185,22 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  // Limited continuous shoulder correction to reach the support plane without
  // forcing a short Usagi hand through its belly or lifting the whole body.
  // The hand tip proxy is approximate; final contact still uses skin vertices.
+ // Actual distal skin sample points: the arm ends at y=-.50; select the
+ // last rings, including the tip, and exclude unused index-buffer vertices.
+ function palmIndices(geometry){
+  let list=palmSamples.get(geometry);if(list)return list;
+  const p=geometry.attributes.position;list=indicesFor(geometry).filter(i=>p.getY(i)<=-.405);
+  palmSamples.set(geometry,list);return list;
+ }
  function assistHands(low,amount){
   if(!Number.isFinite(low)||amount<=.001)return;
   const strength=smooth(amount);
   for(const l of limbs){
    const limb=l.arm,node=limb.bones[0],wrist=limb.bones[2];
    const score=()=>{
-    node.updateMatrixWorld(true);
-    temp.set(0,-.075,0).applyMatrix4(wrist.matrixWorld);
-    const gap=temp.y-heightAt(temp.x,temp.z)-.045-low;
+    limb.skin.updateMatrixWorld(true);
+    const surface=meshLow(limb.skin,palmIndices(limb.skin.geometry),Infinity);
+    const gap=surface-low;
     const penetration=clearanceScore(limb,true);
     return gap*gap*(gap<0?2.5:1)+penetration*2.5;
    };
@@ -222,9 +242,9 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
     skin.getVertexPosition(count-1,temp);temp.applyMatrix4(skin.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));
    }
   }
-  if(floorContact&&bodyGroundPoints){for(const point of bodyGroundPoints()){temp.set(...point);if(headRig?.active)headRig.point(temp);temp.applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}}
+  if(floorContact&&bodyGroundPoints&&!preciseFloor){for(const point of bodyGroundPoints()){temp.set(...point);if(headRig?.active)headRig.point(temp);temp.applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}}
   if(floorContact&&preciseFloor){
-   for(const mesh of floorMeshes()){
+   for(const mesh of new Set(floorMeshes())){
     if(!mesh?.geometry?.attributes?.position||!mesh.getVertexPosition||skins.includes(mesh)||limbs.some(l=>l.arm.skin===mesh))continue;
     low=meshLow(mesh,floorIndices(mesh.geometry),low);
    }
@@ -329,7 +349,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    for(const ear of ears)ear.rotateX(fold);
   }
   if(headRig?.active)headRig.apply(p.neck,w);
-  if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w);guardLimb(limbs[i],false,p,i,w);}}
+  if(advancedContact&&bodyClearance&&p.retarget){for(let i=0;i<2;i++){guardLimb(limbs[i],true,p,i,w,clock);guardLimb(limbs[i],false,p,i,w,clock);}}
   if(advancedContact&&p.contactV3) supportContact(p,w,clock);
   contact((p.air||0)*w,lastFloor,(p.handPlant||0)*w,floorApproved);driveMotion(p,clock);if(oneShot&&time>=duration&&!stopping)stop(false);return true;
  }

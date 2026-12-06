@@ -2331,7 +2331,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   let mojiriFeet=null;
   if(adminWorld&&hasAdminAccess()){
-   try{mojiriFeet=await import('./mojiri-feet-admin.js?v=1');items.push(mojiriFeet.MOJIRI_FEET);}
+   try{mojiriFeet=await import('./mojiri-feet-admin.js?v=2');items.push(mojiriFeet.MOJIRI_FEET);}
    catch(error){console.warn('Mojiri shoes test unavailable',error);}
   }
   // Paid variants are additive: never revoke the existing free inventory.

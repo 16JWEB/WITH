@@ -108,7 +108,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);if(advancedContact){exitPose=snapshot();clearLock();}}
   return true;
  }
- function tick(dt,elapsed=dt){
+ function tick(dt,elapsed=dt,audioTime=null){
   if(!rest)return false;
   dt=clamp(Number.isFinite(dt)?dt:0,0,.04);
   const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;entry+=clock;
@@ -116,7 +116,8 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(stopping){exit+=clock;if(exit>=.24){stop(true);return false;}}
   if(advancedContact&&stopping&&exitPose){const u=smooth(exit/.24);nodes.forEach((n,i)=>{n.position.copy(exitPose[i].p).lerp(rest[i].p,u);n.quaternion.copy(exitPose[i].q).slerp(rest[i].q,u);n.scale.copy(exitPose[i].s).lerp(rest[i].s,u);});contact(0);driveMotion(null,clock);return true;}
   const w=stopping?exitWeight*(1-smooth(exit/.24)):smooth(entry/.25);
-  const oldTime=time;time=(time+clock)%duration;const p=pose(time);
+  const oldTime=time;time=advancedContact&&Number.isFinite(audioTime)&&audioTime>=0?audioTime%duration:(time+clock)%duration;const p=pose(time);
+  if(advancedContact&&Number.isFinite(audioTime)&&Math.abs(time-oldTime-clock)>.25)clearLock();
   if(advancedContact&&time<oldTime)clearLock();
   restore();
   e.set(p.tilt,p.yaw,p.roll);q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;

@@ -51,19 +51,23 @@
 #worldCoinBalance span{min-width:0;overflow-wrap:anywhere}
 #worldCoinBalance[hidden]{display:none}
 /* Admin-only presentation switch: leave canvas, recovery control and loading/errors intact. */
-#adminUiToggle{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;min-height:30px;margin:5px 0 0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#f0f6ff;background:#17283be8;border:1px solid #8babc8;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+#adminLocationStack{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 100px);pointer-events:none}
+#stage.has-avatar-menu #adminLocationStack{max-width:max(55px,calc(100% - 220px))}
+#stage #adminLocationStack>#worldLocationHud,#stage #adminLocationStack>#hud{position:static;max-width:100%;min-width:0}
+#adminUiToggle{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;min-height:30px;margin:0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#f0f6ff;background:#17283be8;border:1px solid #8babc8;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
 #adminUiToggle svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #adminUiToggle .ui-eye-slash{display:block}
 #adminUiToggle[aria-pressed="true"] .ui-eye-slash{display:none}
-#stage.admin-ui-hidden>#worldLocationHud,#stage.admin-ui-hidden>#hud{z-index:5}
-#stage.admin-ui-hidden #hud{background:transparent!important;border-color:transparent!important;box-shadow:none!important;pointer-events:none}
-#stage.admin-ui-hidden #hud>*:not(#adminUiToggle){visibility:hidden!important;pointer-events:none!important}
-#stage.admin-ui-hidden #worldCoinBalance{display:none!important}
+#stage.admin-ui-hidden>#adminLocationStack{z-index:5}
+#stage.admin-ui-hidden #adminLocationStack>#worldLocationHud,#stage.admin-ui-hidden #adminLocationStack>#hud{visibility:hidden!important;pointer-events:none!important}
+#stage.admin-ui-hidden #adminLocationStack #hud *{visibility:hidden!important;pointer-events:none!important}
+#stage.admin-ui-hidden #worldCoinBalance{visibility:hidden!important;pointer-events:none!important}
 #stage.admin-ui-hidden #adminUiToggle{background:#17283bb8;opacity:.82;visibility:visible;pointer-events:auto}
-#stage.admin-ui-hidden>:not(canvas):not(#worldLocationHud):not(#hud):not(#loading):not(#touchControls){display:none!important}
+#stage.admin-ui-hidden>:not(canvas):not(#adminLocationStack):not(#worldLocationHud):not(#hud):not(#loading):not(#touchControls){display:none!important}
 #stage.admin-ui-hidden #touchControls{opacity:0}
 #stage.admin-ui-hidden #touchInteract{display:none!important}
 @media(any-pointer:coarse){#adminUiToggle{min-height:36px;padding:6px 8px}}
+@media(max-width:650px){#adminLocationStack{left:8px;top:8px;gap:5px}#stage.has-avatar-menu #adminLocationStack{max-width:max(50px,calc(100% - 190px))}}
 
 @media(max-width:650px){#worldLocationHud{left:8px;top:8px;gap:6px}#stage.has-avatar-menu #worldLocationHud{max-width:max(50px,calc(100% - 190px))}#stage #worldLocationHud #hud{padding:6px 7px}#worldCoinBalance{gap:3px;font-size:12px}#worldCoinBalance img{width:18px;height:18px}}
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
@@ -3784,7 +3788,11 @@ function mountAdminUiToggle(){
  const toggle=document.createElement('button');toggle.id='adminUiToggle';toggle.type='button';
  toggle.setAttribute('aria-pressed','false');
  toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ui-eye-slash" d="M3 3l18 18"/></svg><span>UI 숨기기</span>';
- mapName.after(toggle);
+ // Keep the location and coin row intact; the toggle is a separate sibling below it.
+ const locationHud=document.getElementById('worldLocationHud')||document.getElementById('hud');
+ if(!locationHud)return;
+ const stack=document.createElement('div');stack.id='adminLocationStack';
+ locationHud.before(stack);stack.append(locationHud,toggle);
  let hidden=false;
  function setHidden(next){
   if(next&&(!hasAdminAccess()||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;

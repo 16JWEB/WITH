@@ -775,22 +775,10 @@ export function buildExpansion(T,winter){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;root.add(hill);
   for(let x=-85;x<=-59;x+=3.3)for(let z=-87;z<=-63;z+=3.3)solid(x,z,2.45,8.5);
   for(const x of [-88,-56])for(let z=-89;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
-  label(-72,-56,'눈썰매장','코스 배치 테스트');
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
   label(-8,-83,'오로라 전망대','유리 엘리베이터');
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
-  label(-80,-12,'빈집터','하우징 시스템 예정');
-  // Temporary signs and flush corner markers; no new gameplay or plot barriers.
-  const markerMat=new T.MeshStandardMaterial({color:0xc7b69d,roughness:.95});
-  for(const p of ADMIN_WINTER_DISTRICTS.filter(p=>p.reserved&&p.id!=='winter-land')){
-   const signZ=p.id==='clock-tower'?p.z+7:p.z-18;
-   label(p.x+7,signZ,p.name,'개발 예정 부지');
-   for(const dx of [-1,1])for(const dz of [-1,1]){
-    const x=p.x+dx*(p.half-.6),z=p.z+dz*(p.half-.6);
-    block(x,.025,z,1.4,.05,.25,markerMat);
-    block(x,.025,z,.25,.05,1.4,markerMat);
-   }
-  }
+  // Reserved plots remain clear without development signs or temporary markers.
   // High curved aurora curtains; three GPU-animated meshes, no extra lights.
   const uniforms={clock:{value:0},strength:{value:0}};
   const aurora=new T.Group();aurora.name='High sky aurora curtains';

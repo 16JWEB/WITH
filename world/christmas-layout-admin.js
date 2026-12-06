@@ -795,21 +795,26 @@ export const AURORA_EXTRA=Object.freeze([
  Object.freeze({name:'Grand flowing veil',x:-10,z:-78,angle:-.16,length:236,b:103,h:105,p:1.3,gain:.86,w:1.24,style:0,tint:.12}),
  Object.freeze({name:'Layered emerald curtain',x:-4,z:-99,angle:.10,length:188,b:120,h:89,p:3.1,gain:.68,w:1.08,style:1,tint:.20}),
  Object.freeze({name:'Layered violet curtain',x:8,z:-115,angle:.24,length:152,b:133,h:79,p:5.2,gain:.59,w:.93,style:1,tint:.84}),
- Object.freeze({name:'Multicolour southern silk',x:39,z:73,angle:-.42,length:208,b:108,h:92,p:7.1,gain:.80,w:1.17,style:2,tint:.66})
+ Object.freeze({name:'Multicolour southern silk',x:39,z:73,angle:-.42,length:208,b:108,h:92,p:7.1,gain:.80,w:1.17,style:2,tint:.66}),
+ // Above the central village: slanted, open curtains visible from ground level.
+ Object.freeze({name:'Village crown emerald veil',x:-12,z:-18,angle:.33,length:186,b:99,h:88,p:9.1,gain:.91,w:1.06,style:3,tint:.15}),
+ Object.freeze({name:'Plaza overlapping turquoise silk',x:16,z:9,angle:-.35,length:155,b:114,h:75,p:11.3,gain:.71,w:.93,style:3,tint:.42}),
+ Object.freeze({name:'Village violet rose cascade',x:39,z:-19,angle:1.05,length:128,b:106,h:83,p:13.5,gain:.78,w:1.11,style:4,tint:.88}),
+ Object.freeze({name:'Southern village pastel fan',x:-31,z:43,angle:-.83,length:144,b:119,h:67,p:15.6,gain:.66,w:.90,style:4,tint:.54})
 ]);
 export function extraAuroraPoint(c,u,v,time){
  const t=time*.038+c.p,f=u*Math.PI*2,q=u-.5;
  const wave=f*(1.06+.16*c.style)+t+.70*Math.sin(f*.72-t*.32);
- const n=c.w*(22*Math.sin(wave)+9*Math.sin(f*2.45-t*.61)+3*Math.sin(f*4.1+t*.32))+v*(10*Math.sin(f*1.72+t*.51)+4*Math.sin(f*3.35-t*.29));
+ const n=c.w*(22*Math.sin(wave)+9*Math.sin(f*2.45-t*.61)+3*Math.sin(f*4.1+t*.32))+v*(10*Math.sin(f*1.72+t*.51)+4*Math.sin(f*3.35-t*.29))+(c.style>2.5?v*(36+8*Math.sin(f+t*.25)):0);
  const edge=c.b+12*Math.sin(f*.78+t)+5*Math.sin(f*2.35-t*.41)+9*q;
  const y=edge+c.h*v*(.79+.21*Math.sin(f*1.24+t*.44));
  const cs=Math.cos(c.angle),sn=Math.sin(c.angle);
  return {x:c.x+cs*q*c.length-sn*n,y,z:c.z+sn*q*c.length+cs*n};
 }
 export function extraAuroraGeometry(compact=false){
- const nx=compact?64:108,ny=compact?10:16;
  const positions=[],uv=[],layout=[],shape=[],style=[],indices=[];
  for(const c of AURORA_EXTRA){
+  const overhead=c.style>2.5,nx=overhead?(compact?52:88):(compact?64:108),ny=overhead?(compact?8:14):(compact?10:16);
   const start=positions.length/3;
   for(let y=0;y<=ny;y++)for(let x=0;x<=nx;x++){
    positions.push(0,0,0);uv.push(x/nx,y/ny);
@@ -836,6 +841,7 @@ function buildExtraAurora(T,uniforms,compact){
    float t=clock*.038+ribbonShape.z,kind=ribbonStyle.y;
    float wave=f*(1.06+.16*kind)+t+.70*sin(f*.72-t*.32);
    float n=ribbonStyle.x*(22.*sin(wave)+9.*sin(f*2.45-t*.61)+3.*sin(f*4.1+t*.32))+v*(10.*sin(f*1.72+t*.51)+4.*sin(f*3.35-t*.29));
+   if(kind>2.5)n+=v*(36.+8.*sin(f+t*.25));
    vec2 axis=vec2(cos(ribbonLayout.z),sin(ribbonLayout.z));
    vec2 xz=ribbonLayout.xy+axis*q*ribbonLayout.w+vec2(-axis.y,axis.x)*n;
    float edge=ribbonShape.x+12.*sin(f*.78+t)+5.*sin(f*2.35-t*.41)+9.*q;

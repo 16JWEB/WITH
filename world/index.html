@@ -345,7 +345,7 @@ if(indoors){
  let room=null;
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=2');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&adminWorld&&hasAdminAccess())try{
-  const {buildMeadowGameRoom}=await import('./meadow-game-room-admin.js?v=1');
+  const {buildMeadowGameRoom}=await import('./meadow-game-room-admin.js?v=2');
   if(hasAdminAccess())room=buildMeadowGameRoom(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Garden game room unavailable; using original room',e);}
  if(winter&&isGameHouse&&worldAccess())try{
@@ -357,9 +357,9 @@ if(indoors){
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
-  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=7':'./premium-cabinets-release.js?v=2');
+  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=8':'./premium-cabinets-release.js?v=2');
   if(worldAccess()){
-   premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+   premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,gardenLayout:!winter&&premiumRoom&&adminWorld&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
    if(worldAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};

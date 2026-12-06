@@ -2291,7 +2291,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{elsaCostume=await import('./elsa-costume-admin.js?v=7');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
+   try{elsaCostume=await import('./elsa-costume-admin.js?v=8');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
    catch(error){console.warn('Elsa costume test unavailable',error);}
   }
   let mojiriCostume=null;
@@ -3331,14 +3331,7 @@ function makeScarf(){
   const motionEightState=scarfMotionEight?.makeScarfMotionState(),motionEightSamples=new WeakMap();
   const motionArmPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
   const motionArmTemp=new T.Vector3(),motionArmInverse=new T.Matrix4();
-  function updateMotionEight(dt,speed){
-   if(!motionEightState)return;
-   const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
-   if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
-   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||(adminWorld&&!hasAdminAccess());
-   const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,speed,jumpCount>0,vy,!!(groundDash||dashing||axel),calm);
-   if(!m.left&&!m.right){weights[0]=weights[1]=0;return;}
-   let samples=motionEightSamples.get(mesh.geometry);if(!samples){samples=scarfMotionEight.scarfMotionSamples(mesh.geometry);motionEightSamples.set(mesh.geometry,samples);}
+  function sampleCosmeticArms(){
    rig.updateWorldMatrix(true,false);motionArmInverse.copy(rig.matrixWorld).invert();
    for(let i=0;i<2;i++){
     const bones=articulatedRig.limbs[i].arm.bones;
@@ -3348,6 +3341,16 @@ function makeScarf(){
      const p=motionArmPoints[i][j];p[0]=motionArmTemp.x;p[1]=motionArmTemp.y;p[2]=motionArmTemp.z;
     }
    }
+  }
+  function updateMotionEight(dt,speed){
+   if(!motionEightState)return;
+   const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
+   if(!group?.visible||!weights){scarfMotionEight.stepScarfMotion(motionEightState,dt,0,false,0,false,true);if(weights)weights.fill(0);return;}
+   const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||(adminWorld&&!hasAdminAccess());
+   const m=scarfMotionEight.stepScarfMotion(motionEightState,dt,speed,jumpCount>0,vy,!!(groundDash||dashing||axel),calm);
+   if(!m.left&&!m.right){weights[0]=weights[1]=0;return;}
+   let samples=motionEightSamples.get(mesh.geometry);if(!samples){samples=scarfMotionEight.scarfMotionSamples(mesh.geometry);motionEightSamples.set(mesh.geometry,samples);}
+   sampleCosmeticArms();
    // Reduce immediately for clearance; restore gradually to avoid a pop when the arm moves away.
    const recover=4*Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
    weights[0]=Math.min(scarfMotionEight.scarfArmLimit(samples[0],m.left,motionArmPoints),weights[0]+recover);
@@ -3362,6 +3365,8 @@ function makeScarf(){
    }
    if(elsaCostume){const calm=!!seat||!!rideState||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!hasAdminAccess();
     elsaCostume.stepElsaMotion(cache.get('elsa-cape'),dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),!!(groundDash||dashing||axel),jumpCount>0,calm);
+    const hair=cache.get('elsa-hair');if(hair?.visible)sampleCosmeticArms();
+    elsaCostume.stepElsaHairMotion(hair,dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing||axel),jumpCount>0,!!axelLanding,calm,hair?.visible?motionArmPoints:null);
    }
    const hat=cache.get('santa-hat'),scarf=cache.get('winter-scarf');
    if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}

@@ -28,6 +28,32 @@ function strand(T,root,points,r0,r1,mat,compact){
  const g=surface(T,steps,cols,(u,v)=>{const i=Math.round(v*steps),p=curve.getPointAt(v),a=u*TAU,r=lerp(r0,r1,v)*( .90+.10*Math.cos(a*3));return p.addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r).toArray();});
  return add(T,root,g,mat);
 }
+function elsaHairline(a){
+ const front=Math.max(0,Math.cos(a));
+ return 1.52+.43*Math.pow(front,1.4)+.045*Math.sin(a)*front;
+}
+function elsaHairBasePoint(sample,a,t){
+ const theta=t*Math.PI/2,s=Math.sin(theta),c=Math.cos(theta);
+ const y=2.12-(2.12-elsaHairline(a))*(1-c);
+ const p=sample(y,a),x=p[0],z=p[2];
+ // Broad continuous crown; asymmetric lift is base volume, not separate locks.
+ const sweep=.035*s*Math.sin(a+.45);
+ const earRelief=.045*Math.exp(-((Math.abs(x)-.32)**2/.033+(z+.035)**2/.045));
+ const edge=clamp((1-t)/.36,0,1),blend=edge*edge*(3-2*edge);
+ const thickness=-.009+blend*(.205+.038*s+sweep-earRelief);
+ return [x+thickness*s*Math.sin(a),y+.196*c*blend,z+thickness*s*Math.cos(a)];
+}
+function elsaHairBaseGeometry(T,sample,compact){
+ const rows=compact?24:36,cols=compact?64:96,pos=elsaHairBasePoint(sample,0,0),idx=[];
+ // One pole and shared seam vertices for uninterrupted normals, no stacked strips.
+ for(let i=1;i<=rows;i++)for(let j=0;j<cols;j++)pos.push(...elsaHairBasePoint(sample,j*TAU/cols,i/rows));
+ for(let j=0;j<cols;j++)idx.push(0,1+j,1+(j+1)%cols);
+ for(let i=0;i<rows-1;i++)for(let j=0;j<cols;j++){
+  const a=1+i*cols+j,b=1+i*cols+(j+1)%cols,c=a+cols,d=b+cols;
+  idx.push(a,c,b,b,c,d);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 export function elsaDressPoint(sample,u,v,part){
  const a=u*TAU;
  if(part==='bodice'){
@@ -64,19 +90,12 @@ export function createElsaItem(T,id,sample,compact=false){
   const mesh=add(T,root,g,mat(0xffffff,{map:clothTexture(T,true),transparent:true,opacity:.58,depthWrite:false,roughness:.68,metalness:0}));mesh.renderOrder=3;mesh.userData.elsaMotion=true;
  }else if(id==='elsa-hair'){
   const gold=mat(0xffebc2,{roughness:.57}),light=mat(0xfff4dc),shade=mat(0xe4cc9f),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
-  function hairPoint(a,y,extra=.065){const p=sample(y,a);return [p[0]+extra*Math.sin(a),y+.025,p[2]+extra*Math.cos(a)];}
-  // An asymmetric swept hairline above the eyebrows; rear extends lower.
-  const low=a=>1.47+.45*Math.max(0,Math.cos(a))+.075*Math.sin(a*2+.5)*Math.max(0,Math.cos(a));
-  add(T,root,surface(T,rows,cols,(u,v)=>{const a=u*TAU,y=lerp(low(a),2.12,v),p=hairPoint(a,y,(.055+.025*Math.sin(a*9+v*4))*Math.sin(Math.PI*(.15+.85*v)));return p;}),gold);
-  for(let i=0;i<12;i++){
-   const a=-1.46+i*.245,points=[];for(let k=0;k<7;k++){const t=k/6,b=a+.48*t,y=lerp(low(a)+.035,2.075,t);points.push(hairPoint(b,y,.065+.028*Math.sin(Math.PI*t)));}
-   strand(T,root,points,.052,.020,i%3===0?light:gold,compact);
-  }
+  const base=add(T,root,elsaHairBaseGeometry(T,sample,compact),gold);base.name='Elsa hair · continuous stage 1 base';
   // Braid on the right shoulder, outside the face and body. Three interwoven strands.
   const center=[[.74,1.66,-.47],[.91,1.46,-.17],[.97,1.22,.22],[.85,.98,.43],[.68,.74,.56],[.59,.56,.57]],curve=new T.CatmullRomCurve3(center.map(p=>new T.Vector3(...p)));
   for(let i=0;i<3;i++){const points=[];for(let j=0;j<=24;j++){const t=j/24,p=curve.getPointAt(t),a=t*TAU*4+i*TAU/3,r=lerp(.085,.027,t);points.push([p.x+Math.cos(a)*r,p.y,p.z+Math.sin(a)*r]);}strand(T,root,points,.078,.028,[gold,light,shade][i],compact);}
   const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(.59,.57,.57);tie.scale.set(1,.55,1);
-  const pin=hairPoint(.86,1.92,.12);for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
+  const pinAngle=.86,pinT=2/Math.PI*Math.acos(1-clamp((2.12-1.92)/(2.12-elsaHairline(pinAngle)),0,1)),pin=elsaHairBasePoint(sample,pinAngle,pinT);pin[2]+=.028;for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
  }else throw Error('Unknown Elsa item '+id);
  return root;
 }

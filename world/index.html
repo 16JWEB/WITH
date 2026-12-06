@@ -2309,6 +2309,11 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
    try{mojiriBottom=await import('./mojiri-bottom-admin.js?v=1');items.push(mojiriBottom.MOJIRI_BOTTOM);}
    catch(error){console.warn('Mojiri shorts test unavailable',error);}
   }
+  let mojiriFeet=null;
+  if(adminWorld&&hasAdminAccess()){
+   try{mojiriFeet=await import('./mojiri-feet-admin.js?v=1');items.push(mojiriFeet.MOJIRI_FEET);}
+   catch(error){console.warn('Mojiri shoes test unavailable',error);}
+  }
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=()=>false,paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3236,9 +3241,9 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const suitOn=()=>equipped.costume==='pikachu-outfit';
   const tailOn=()=>equipped.back==='pikachu-tail';
   const isElsa=item=>item.id.startsWith('elsa-');
-  const isMojiri=item=>['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom'].includes(item.id);
-  const mojiriModule=item=>item.id==='mojiri-bottom'?mojiriBottom:item.id==='mojiri-top'?mojiriTop:mojiriCostume;
-  function buildMojiri(parent,item){if(['mojiri-top','mojiri-bottom'].includes(item.id)&&parent!==rig)syncCharacterShape(parent);const root=item.id==='mojiri-bottom'?mojiriBottom.createMojiriBottom(T,parent,pikachuSample,compact):item.id==='mojiri-top'?mojiriTop.createMojiriTop(T,parent,pikachuSample,compact):item.id==='mojiri-marker'?mojiriCostume.createMojiriMarker(T,pikachuSample,compact,appearanceMode>=3):mojiriCostume.createMojiriHair(T,pikachuSample,compact);root.userData.mojiriFitKey=pikachuFitKey();parent.add(root);return root;}
+  const isMojiri=item=>['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet'].includes(item.id);
+  const mojiriModule=item=>item.id==='mojiri-feet'?mojiriFeet:item.id==='mojiri-bottom'?mojiriBottom:item.id==='mojiri-top'?mojiriTop:mojiriCostume;
+  function buildMojiri(parent,item){if(['mojiri-top','mojiri-bottom','mojiri-feet'].includes(item.id)&&parent!==rig)syncCharacterShape(parent);const root=item.id==='mojiri-feet'?mojiriFeet.createMojiriFeet(T,parent,compact):item.id==='mojiri-bottom'?mojiriBottom.createMojiriBottom(T,parent,pikachuSample,compact):item.id==='mojiri-top'?mojiriTop.createMojiriTop(T,parent,pikachuSample,compact):item.id==='mojiri-marker'?mojiriCostume.createMojiriMarker(T,pikachuSample,compact,appearanceMode>=3):mojiriCostume.createMojiriHair(T,pikachuSample,compact);root.userData.mojiriFitKey=pikachuFitKey();parent.add(root);return root;}
   const dressOn=()=>equipped.costume==='elsa-dress';
   const itemOn=item=>isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
   function buildElsa(item,parent=rig){if(item.id==='elsa-dress'&&parent!==rig)syncCharacterShape(parent);const root=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,parent):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact,parent);root.userData.elsaFitKey=pikachuFitKey();parent.add(root);return root;}

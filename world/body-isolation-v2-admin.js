@@ -34,14 +34,13 @@ export function createBodyIsolation(T){
   const neck=p.clone().addScaledVector(up,total+l[4]-.030);
   const shift=right.clone().multiplyScalar(side*.038).addScaledVector(front,forward*.038);if(shift.length()>.045)shift.setLength(.045);
   const target=neck.clone().add(shift).addScaledVector(up,-Math.sqrt(l[4]*l[4]-shift.lengthSq()));
-  const ratio=(l[0]+l[1])/total,mid=p.clone().lerp(target,ratio).addScaledVector(front,wave*.012);
-  const bend1=front.clone().multiplyScalar(1).addScaledVector(right,wave*.75),bend2=front.clone().multiplyScalar(-1).addScaledVector(right,wave*-.75);
-  const a=elbow(p,mid,l[0],l[1],bend1),c=elbow(mid,target,l[2],l[3],bend2);
-  // Pelvis orientation is a shared parent of hips. Preserve its orientation
-  // for the legs by compensating their local rotations after solving the first link.
-  const legQ=Object.fromEntries(S.map(s=>[s,wq(b['thigh'+s])]));
-  for(const [i,t] of [a,mid,c,target,neck].entries())align(b[names[i]],b[names[i+1]],t);
-  for(const s of S)setWorldQ(b['thigh'+s],legQ[s]);
+  // Keep the pelvis and the first spine link unchanged so the hips and feet
+  // cannot drift when the thorax is isolated. Solve the remaining three links.
+  const start=world(b.spine),dir=target.clone().sub(start).normalize(),bend=front.clone().addScaledVector(right,wave*.7);
+  bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+  const mid=start.clone().addScaledVector(dir,l[1]*Math.cos(.12*wave)).addScaledVector(bend,l[1]*Math.sin(.12*wave));
+  const c=elbow(mid,target,l[2],l[3],front.clone().multiplyScalar(-1).addScaledVector(right,wave*.8));
+  for(const [i,t] of [mid,c,target,neck].entries())align(b[names[i+1]],b[names[i+2]],t);
   setWorldQ(b.neck,neckQ);setWorldQ(b.head,headQ);
   return neck;
  }
@@ -72,8 +71,8 @@ export function createBodyIsolation(T){
   apply(r,{body:{L:{elevation:1},R:{elevation:1}}});const both=S.map(s=>world(b['upperArm'+s]).y-rest[s].y);check(both.every(x=>x>.045),'bilateral shoulder rise >45mm');check(world(b.neck).distanceTo(rest.neck)<1e-8&&world(b.head).distanceTo(rest.head)<1e-8,'neck/head locked during shrug');
   apply(r,{body:{L:{elevation:1}}});check(world(b.upperArmL).y-rest.L.y>.045&&world(b.upperArmR).distanceTo(rest.R)<1e-8,'one shoulder independent');
   apply(r,{body:{L:{forward:1},R:{forward:1}}});check(S.every(s=>world(b['upperArm'+s]).z-rest[s].z>.035),'bilateral protraction >35mm');
-  apply(r,{body:{torso:true}});const relaxedHead=world(b.head),relaxedNeck=world(b.neck),relaxedChest=world(b.upperChest),relaxedQ=wq(b.head);
-  apply(r,{body:{torso:true,chestX:1,chestZ:.5,wave:1}});check(world(b.upperChest).distanceTo(relaxedChest)>.035,'independent chest translation >35mm');check(world(b.head).distanceTo(relaxedHead)<1e-7&&world(b.neck).distanceTo(relaxedNeck)<1e-7&&wq(b.head).angleTo(relaxedQ)<1e-6,'torso counter-motion head lock');
+  apply(r,{body:{torso:true}});const relaxedHead=world(b.head),relaxedNeck=world(b.neck),relaxedChest=world(b.upperChest),relaxedQ=wq(b.head),pelvisQ=wq(b.pelvis),hips=S.map(s=>world(b['thigh'+s])),feet=S.map(s=>world(b['foot'+s]));
+  apply(r,{body:{torso:true,chestX:1,chestZ:.5,wave:1}});check(world(b.upperChest).distanceTo(relaxedChest)>.035,'independent chest translation >35mm');check(world(b.head).distanceTo(relaxedHead)<1e-7&&world(b.neck).distanceTo(relaxedNeck)<1e-7&&wq(b.head).angleTo(relaxedQ)<1e-6,'torso counter-motion head lock');check(wq(b.pelvis).angleTo(pelvisQ)<1e-6&&S.every((s,i)=>world(b['thigh'+s]).distanceTo(hips[i])<1e-8&&world(b['foot'+s]).distanceTo(feet[i])<1e-8),'pelvis hips and feet remain fixed');
   apply(r,{body:{L:{elevation:1},breath:1}});let morphMove=0;for(let i=0;i<p.count;i++){r.mesh.getVertexPosition(i,V);const before=V.clone(),saved=r.mesh.morphTargetInfluences.slice();r.mesh.morphTargetInfluences.fill(0);r.mesh.getVertexPosition(i,V);r.mesh.morphTargetInfluences.splice(0,saved.length,...saved);morphMove=Math.max(morphMove,before.distanceTo(V));}check(morphMove>.003,'corrective morph changes actual skinned vertices');
   for(const mode of Object.keys(PRESETS).filter(n=>n!=='manual'))for(let f=0;f<32;f++){const input=preset(mode,f*Math.PI/32),result=apply(r,input);poses++;maxNeckError=Math.max(maxNeckError,world(b.neck).distanceTo(result.neckTarget));maxHeadError=Math.max(maxHeadError,world(b.head).distanceTo(input.body.torso?relaxedHead:rest.head));
    for(const bone of r.skeleton.bones){const n=bone.name;if(n==='root')continue;maxLengthError=Math.max(maxLengthError,Math.abs(bone.position.length()-r.rest[n].length()));}

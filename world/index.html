@@ -321,6 +321,20 @@ if(indoors){
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;
+ // Premium cabinets are administrator-only. If construction fails, retain the original functional cabinets.
+ let premiumArcades=null;
+ if(isGameHouse&&adminWorld&&hasAdminAccess())try{
+  const {buildPremiumCabinets}=await import('./premium-cabinets-admin.js?v=1');
+  if(hasAdminAccess()){
+   premiumArcades=buildPremiumCabinets(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+   const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
+   if(hasAdminAccess()){
+    arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
+    scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
+   }else premiumArcades=null;
+  }
+ }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}
+ if(!premiumArcades){
  // Only the designated game cottage loads the arcade and its collision geometry.
  if(isGameHouse&&worldAccess()){
   try{
@@ -341,6 +355,7 @@ if(indoors){
     scene.add(preview.root);obstacles.push(...preview.obstacles);
    }
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
+ }
  }
  scene.background.setHex(0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;

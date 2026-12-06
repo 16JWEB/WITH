@@ -38,6 +38,24 @@ export function createPrecisionHandsV2(T){
   r.group.updateMatrixWorld(true);r.skeleton.update();return result;
  }
  // Adversarial converging finger poses, separate from ordinary presets.
+ function adaptDance(r,s,weight){
+  if(!S.includes(s)||!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid dance hand channel');
+  const d=s==='L'?1:-1,names=F.flatMap(f=>[0,1,2].map(k=>key(f,k,s))),saved=Object.fromEntries(names.map(n=>[n,r.bones[n].quaternion.clone()]));
+  const decode=q=>{const e=new T.Euler().setFromQuaternion(q,'ZYX');return [d*e.z/D,d*e.y/D,d*e.x/D];};
+  const encode=a=>Q().setFromEuler(new T.Euler(d*a[2]*D,d*a[1]*D,d*a[0]*D,'ZYX'));
+  const angles=Object.fromEntries(names.map(n=>[n,decode(saved[n])])),measure=a=>legacy.metrics(legacy.geometry(r.bones,s,a),null).penetration;
+  const before=measure(angles),desired=Object.fromEntries(names.map(n=>[n,angles[n].slice()]));
+  let curl=0;
+  for(const f of F.slice(1)){const pip=desired[key(f,1,s)][0],dip=desired[key(f,2,s)];curl+=clamp(pip/100,0,1)/4;dip[0]+=.35*(clamp(pip*.72,0,75)-dip[0]);}
+  // Small opposition derived from authored grip strength, not an invented gesture track.
+  const thumb=desired[key('thumb',0,s)];thumb[1]-=curl*5;thumb[2]+=curl*6;
+  const solved=legacy.solve(r.bones,s,{angles:desired,wrist:null,contact:null},{collision:true,iterations:3});
+  let delta=0;for(const n of names){const q=encode(solved.angles[n]),angle=saved[n].angleTo(q);r.bones[n].quaternion.copy(saved[n]).slerp(q,weight*Math.min(1,8*D/Math.max(angle,1e-9))).normalize();delta=Math.max(delta,r.bones[n].quaternion.angleTo(saved[n]));}
+  let after=measure(Object.fromEntries(names.map(n=>[n,decode(r.bones[n].quaternion)])));
+  if(after>before+1e-10){for(const n of names)r.bones[n].quaternion.copy(saved[n]);after=before;delta=0;}
+  const cup=weight*curl*.55;r.mesh.morphTargetInfluences[r.mesh.morphTargetDictionary['palmCup'+s]]=cup;
+  r.group.updateMatrixWorld(true);r.skeleton.update();return {before,after,delta,cup};
+ }
  function verifyStress(r){
   let cases=0,overlapCases=0,before=0,after=0,worstIncrease=0;
   for(const s of S)for(const flex of [0,25,55,80])for(const spread of [15,25,30]){
@@ -80,5 +98,5 @@ export function createPrecisionHandsV2(T){
    raf=requestAnimationFrame(tick);
   }catch(e){dispose();throw e;}return {close:dispose};
  }
- return {character,inputPose,preset,apply,verify,preview};
+ return {character,inputPose,preset,apply,verify,preview,adaptDance};
 }

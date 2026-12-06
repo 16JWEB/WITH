@@ -36,12 +36,13 @@ export function buildIceRink(T){
 export function winterLayout(){
  // Open plaza: remove all peripheral evergreens; keep the separate hero tree.
  const trees=[],lamps=[];
- for(const z of [-14,14])for(const x of [-3.55,3.55])lamps.push({x,z,festival:true});
- for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
- // Entrance road shares the festival lantern model, without long tree cables.
- for(const z of [30,42,54,66])for(const x of [-28.3,28.3])lamps.push({x,z,festival:false});
- // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
- lamps.push(...rinkLanterns());
+ // One orb above the center of each plaza approach, not two along its sides.
+ for(const z of [-14,14])lamps.push({x:0,z,festival:true});
+ for(const x of [-14,14])lamps.push({x,z:0,festival:true});
+ // Two distinct bypass roads flank the central rink; each gets only one centerline.
+ for(const x of [-25,25])for(const z of [34,46,58])lamps.push({x,z,festival:false});
+ for(const x of [-12,12])lamps.push({x,z:23,festival:false});
+ lamps.push({x:0,z:69,festival:false});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
  return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }

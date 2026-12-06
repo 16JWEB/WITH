@@ -46,7 +46,7 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
    return M.compileClip({id:'firestarter-human-reference-estimate-v1',source:'human-estimate',frames});
   }finally{rig.dispose();}
  }
- function createPlayer(rig,clip){const ctl=M.createRetargeter(T,{...rig,footIK:true}),v=new T.Vector3(),g=rig.mesh.geometry.attributes.position;let last=-1;
+ function createPlayer(rig,clip,{groundY=0}={}){if(!Number.isFinite(groundY))throw Error('Invalid ground');const ctl=M.createRetargeter(T,{...rig,footIK:true,groundAt:()=>groundY}),v=new T.Vector3(),g=rig.mesh.geometry.attributes.position;let last=-1;
   // Inferred floor support window, not an observation of every hidden joint.
   // Use the actual skinned palm surface, keep elbow flexion on its local
   // hinge, and rotate the shoulder in world space to lower the palm.
@@ -85,14 +85,14 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
      const angle=wristAuthored.angleTo(flat);
      wrist.quaternion.copy(wristAuthored).slerp(flat,Math.min(1,70*rad/Math.max(angle,1e-8))*rollWeight);
      rig.group.updateMatrixWorld(true);rig.skeleton.update();
-     const y=palmLow(s,palm);if(y<=.008)break;
+     const y=palmLow(s,palm);if(y<=groundY+.008)break;
      upper.getWorldPosition(shoulder);arm.copy(palm).sub(shoulder);
      if(arm.lengthSq()<1e-8)break;
-     if(shoulder.y-.008>arm.length()*.94){
+     if(shoulder.y-groundY-.008>arm.length()*.94){
       elbow.quaternion.slerp(new T.Quaternion(),weight*.35);
       rig.group.updateMatrixWorld(true);palmLow(s,palm);arm.copy(palm).sub(shoulder);
      }
-     const length=arm.length(),down=clamp(.008-shoulder.y,-length*.999,length*.999);
+     const length=arm.length(),down=clamp(groundY+.008-shoulder.y,-length*.999,length*.999);
      horizontal.set(arm.x,0,arm.z);
      if(horizontal.lengthSq()<1e-8)horizontal.copy(outward);
      horizontal.normalize();
@@ -110,15 +110,15 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   // Grounding uses sampled actual skinned vertices, including head, hands and knees; no mesh collider claimed.
   function apply(seconds){const time=clamp(seconds,0,16),frame=Math.round(time*30),pose=clip.sample(time);if(time<last||time-last>.3)ctl.clearContacts();last=time;ctl.apply(pose);rig.group.updateMatrixWorld(true);rig.skeleton.update();let low=Infinity;for(let i=0;i<g.count;i+=12){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);low=Math.min(low,v.y);}
    const airborne=(frame>=310&&frame<=314)?.055*Math.sin((frame-310)/4*Math.PI):frame>=340&&frame<=344?.04*Math.sin((frame-340)/4*Math.PI):0;
-   rig.group.position.y+=airborne-low;rig.group.updateMatrixWorld(true);rig.skeleton.update();
+   rig.group.position.y+=groundY+airborne-low;rig.group.updateMatrixWorld(true);rig.skeleton.update();
    floorPalms(time*30);
    let extra=0;
    if(frame>=408){
     let floorLow=Infinity;
     for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i);rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(rig.mesh.matrixWorld);floorLow=Math.min(floorLow,v.y);}
-    extra=Math.max(0,-floorLow);rig.group.position.y+=extra;rig.group.updateMatrixWorld(true);rig.skeleton.update();
+    extra=Math.max(0,groundY-floorLow);rig.group.position.y+=extra;rig.group.updateMatrixWorld(true);rig.skeleton.update();
    }
-   return {frame,correction:airborne-low+extra,lowestSample:airborne};}
+   return {frame,correction:groundY+airborne-low+extra,lowestSample:groundY+airborne};}
   function seek(seconds){
    const time=clamp(seconds,0,16),frame=Math.floor(time*30+1e-8);
    ctl.reset();last=-1;
@@ -183,15 +183,16 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   }finally{rig.dispose();}
  }
  // Independent contact histories, one authored clip, shared caller clock.
- function createFormation({count,canAccess,clip=createClip(),spacing=2}){
+ function createFormation({count,canAccess,clip=createClip(),spacing=2,anchor=null,heading=0}){
   if(!canAccess()||!Number.isInteger(count)||count<1||count>M.MAX_DANCERS)throw Error('Admin formation required');
-  const slots=count===1?[[0,0,0]]:M.formation(count,{spacing});
+  const slots=count===1&&!anchor?[[0,0,0]]:M.formation(count,{spacing});
+  if(anchor&&(![anchor.x,anchor.y,anchor.z,heading].every(Number.isFinite)))throw Error('Invalid world origin');
   const entries=[];let disposed=false;
   function dispose(){if(disposed)return;disposed=true;for(const e of entries)e.rig.dispose();}
   try{for(const slot of slots){
    const rig=lab.character();const e={rig,slot,ctl:null};entries.push(e);
-   rig.group.position.fromArray(slot);rig.group.updateMatrixWorld(true);
-   e.ctl=createPlayer(rig,clip);
+   rig.group.position.fromArray(slot);if(anchor){rig.group.position.applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(anchor.x,anchor.y,anchor.z));rig.group.rotation.y=heading;}rig.group.updateMatrixWorld(true);
+   e.ctl=createPlayer(rig,clip,{groundY:anchor?.y??0});
   }}catch(e){dispose();throw e;}
   function run(method,t){if(disposed||!canAccess()){dispose();return false;}for(const e of entries)e.ctl[method](t);return true;}
   return {entries,slots,apply:t=>run('apply',t),seek:t=>run('seek',t),reset:()=>run('reset'),dispose,get disposed(){return disposed;}};

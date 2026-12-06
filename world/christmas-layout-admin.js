@@ -1278,7 +1278,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
 
 
 /** Winter Land stage 3: smooth canopy and sculpted moving horses. Visual ride only. */
-export const CAROUSEL_MOTION=Object.freeze({count:8,seatRadius:4.2,angularSpeed:.16,baseY:1.72,amplitude:.24,frequency:1.4});
+export const CAROUSEL_MOTION=Object.freeze({count:8,seatRadius:4.2,angularSpeed:-.16,baseY:1.72,amplitude:.24,frequency:1.4});
 export function carouselHorsePose(t,i){
  const s=CAROUSEL_MOTION,a=i*Math.PI*2/s.count;
  return {x:s.seatRadius*Math.cos(a),z:s.seatRadius*Math.sin(a),y:s.baseY+s.amplitude*Math.sin(t*s.frequency+a),yaw:-a-Math.PI/2,rotation:t*s.angularSpeed};
@@ -1736,12 +1736,12 @@ export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
  const specs={
   wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-5.6,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
-  carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/CAROUSEL_MOTION.angularSpeed}
+  carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};
  let last=null;
  function dockTime(id,index){
-  const s=specs[id],p=state[id],phase=id==='wheel'?mod(index/s.count+.25,1):mod(index/s.count-.25,1);
+  const s=specs[id],p=state[id],phase=id==='wheel'?mod(index/s.count+.25,1):mod(.25-index/s.count,1);
   return p.time+mod(phase*s.period-p.time,s.period);
  }
  function requestDock(id,index=null){

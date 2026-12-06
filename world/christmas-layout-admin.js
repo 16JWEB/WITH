@@ -896,6 +896,53 @@ export function createTowerRideAudio(){
  function finish(){generation++;pending=false;ready=false;phase='';silence();if(ctx&&bus){try{const t=ctx.currentTime;bus.gain.cancelScheduledValues(t);bus.gain.setTargetAtTime(0,t+.12,.025);}catch{}}}
  return {begin,update,finish,pause,dispose};
 }
+// Open-air terrace above the lift, with a separate curved walkable stair.
+export const AURORA_TERRACE=Object.freeze({height:55.6,radius:8.45,walkRadius:7.75,stairRadius:9.5,angle:1.8,steps:32,width:2.10});
+export function terraceStairPoint(s,spec=TOWER_SPEC){
+ const a=AURORA_TERRACE,arc=a.stairRadius*a.angle,total=arc+a.stairRadius-a.walkRadius;
+ s=Math.max(0,Math.min(total,s));
+ const theta=Math.min(a.angle,s/a.stairRadius),r=s<=arc?a.stairRadius:a.stairRadius-(s-arc);
+ const k=s<=0?0:Math.min(a.steps,Math.floor(s/arc*a.steps)+1);
+ return {x:spec.x+Math.sin(theta)*r,y:spec.height+(a.height-spec.height)*k/a.steps,z:spec.z+Math.cos(theta)*r,tx:s<arc?Math.cos(theta):-Math.sin(theta),tz:s<arc?-Math.sin(theta):-Math.cos(theta),s,total};
+}
+export function terraceDeckMove(state,dx,dz,spec=TOWER_SPEC){
+ const a=AURORA_TERRACE,arc=a.stairRadius*a.angle,total=arc+a.stairRadius-a.walkRadius;
+ const level=state.level||'lower',x=state.x,z=state.z;
+ if(level==='stair'){
+  const p=terraceStairPoint(state.progress,spec),delta=dx*p.tx+dz*p.tz;
+  let q=p.s+delta;
+  // Accept the inward bridge direction at the bend, but never reverse a descent.
+  if(p.s>=arc-.25&&p.s<arc){const inward=-dx*Math.sin(a.angle)-dz*Math.cos(a.angle);if(inward>Math.max(.001,Math.abs(delta)*2))q=Math.max(q,p.s+inward);}
+  if(q<0)return {level:'lower',x:spec.x-.20,y:spec.height,z:spec.z+a.stairRadius,progress:0};
+  if(q>=total){const r=a.walkRadius-.08;return {level:'upper',x:spec.x+Math.sin(a.angle)*r,y:a.height,z:spec.z+Math.cos(a.angle)*r,progress:total};}
+  const v=terraceStairPoint(q,spec);return {...v,level:'stair',progress:q};
+ }
+ const rx=x+dx-spec.x,rz=z+dz-spec.z;
+ if(level==='upper'){
+  const end=terraceStairPoint(total,spec),out=dx*Math.sin(a.angle)+dz*Math.cos(a.angle);
+  if(out>0&&Math.hypot(x-end.x,z-end.z)<.95&&Math.hypot(rx,rz)>=a.walkRadius-.18){
+   const q=total-Math.min(.35,out),v=terraceStairPoint(q,spec);return {...v,level:'stair',progress:q};
+  }
+  const r=Math.hypot(rx,rz),k=r>a.walkRadius?a.walkRadius/r:1;
+  return {level:'upper',x:spec.x+rx*k,y:a.height,z:spec.z+rz*k,progress:total};
+ }
+ const begin=terraceStairPoint(0,spec);
+ if(dx>0&&Math.hypot(x-begin.x,z-begin.z)<.95&&Math.abs(z-begin.z)<.85&&x+dx>=begin.x-.12){
+  const q=Math.max(0,Math.min(.35,x+dx-begin.x)),v=terraceStairPoint(q,spec);return {...v,level:'stair',progress:q};
+ }
+ let p=constrainTowerWalk(x+dx,z+dz);
+ for(const px of [-2.45,2.45])for(const pz of [-2.45,2.45]){
+  const ox=spec.x+px,oz=spec.z+pz,vx=p.x-ox,vz=p.z-oz,d=Math.hypot(vx,vz);
+  if(d<.83){const ux=d>1e-6?vx/d:px/Math.hypot(px,pz),uz=d>1e-6?vz/d:pz/Math.hypot(px,pz);p={x:ox+ux*.83,z:oz+uz*.83};}
+ }
+ p=constrainTowerWalk(p.x,p.z);
+ const lx=p.x-spec.x,lz=p.z-spec.z,rad=Math.hypot(lx,lz),theta=Math.atan2(lx,lz);
+ if(theta>.065&&theta<.96&&rad>8.05&&rad<10.7){
+  const oldRad=Math.hypot(x-spec.x,z-spec.z),safe=oldRad>10.62?10.7:8.05;
+  p={x:spec.x+lx*safe/rad,z:spec.z+lz*safe/rad};
+ }
+ return {...p,level:'lower',y:spec.height,progress:0};
+}
 export function buildCrystalTower(T){
  const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 6';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
@@ -1059,6 +1106,35 @@ export function buildCrystalTower(T){
  }
  for(const batch of [mounts,seamPosts]){batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();deckGroup.add(batch);}
  // No top handrail or eye-height lamps. Keep the 10.7m walking limit intact.
+ // Open-air upper terrace: no roof, posts or handrail above the walking surface.
+ const terrace=AURORA_TERRACE,upper=new T.Group();upper.name='Open-air Aurora viewing terrace';root.add(upper);
+ const terraceY=terrace.height,terraceR=terrace.radius,terraceRise=terraceY-H;
+ const topStone=new T.MeshStandardMaterial({color:0xdbe4ec,roughness:.64,metalness:.10});
+ function upperMesh(name,g,mat,x,y,z){const o=mesh(g,mat,x,y,z,upper);o.name=name;return o;}
+ const topFloor=upperMesh('Single open upper terrace floor',new T.CylinderGeometry(terraceR,terraceR,.20,deckSegments),topStone,0,terraceY-.10,0);topFloor.receiveShadow=false;
+ upperMesh('Bevelled upper terrace edge',new T.LatheGeometry([[terraceR-.20,-.23],[terraceR-.05,-.21],[terraceR,-.14],[terraceR,-.03],[terraceR-.06,0],[terraceR-.20,0],[terraceR-.20,-.23]].map(([r,y])=>new T.Vector2(r,y)),deckSegments),champagne,0,terraceY,0);
+ const rimGlow=upperMesh('Recessed upper terrace gold edge',new T.TorusGeometry(terraceR-.07,.023,tubeSeg,deckSegments),warm,0,terraceY-.075,0);rimGlow.rotation.x=Math.PI/2;
+ for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
+  upperMesh('Under-deck silver support',new T.CylinderGeometry(.205,.205,terraceRise-.20,compact?12:20),silver,x,H+(terraceRise-.20)/2,z);
+ }
+ const stairTreads=new T.InstancedMesh(box,topStone,terrace.steps),stairTrim=new T.InstancedMesh(box,champagne,terrace.steps);
+ stairTreads.name='Walkable curved staircase treads';stairTrim.name='Champagne stair nosings';
+ const stairDa=terrace.angle/terrace.steps,stairRise=terraceRise/terrace.steps;
+ for(let i=0;i<terrace.steps;i++){
+  const a=(i+.5)*stairDa,r=terrace.stairRadius,y=H+(i+1)*stairRise;
+  dummy.position.set(Math.sin(a)*r,y-.10,Math.cos(a)*r);dummy.rotation.set(0,a,0);
+  dummy.scale.set(2*(r+terrace.width/2)*Math.sin(stairDa/2)+.025,.20,terrace.width);dummy.updateMatrix();stairTreads.setMatrixAt(i,dummy.matrix);
+  const edgeA=i*stairDa;
+  dummy.position.set(Math.sin(edgeA)*r,y-.035,Math.cos(edgeA)*r);dummy.rotation.set(0,edgeA,0);dummy.scale.set(.046,.065,terrace.width);dummy.updateMatrix();stairTrim.setMatrixAt(i,dummy.matrix);
+ }
+ for(const o of [stairTreads,stairTrim]){o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();upper.add(o);}
+ const stairTheta=terrace.angle,bridgeIn=terrace.walkRadius-.08,bridgeOut=terrace.stairRadius+.19,bridgeMid=(bridgeIn+bridgeOut)/2;
+ const bridge=block(Math.sin(stairTheta)*bridgeMid,terraceY-.115,Math.cos(stairTheta)*bridgeMid,terrace.width,.20,bridgeOut-bridgeIn,topStone,upper);bridge.rotation.y=stairTheta;bridge.name='Upper terrace stair landing';
+ for(const side of [-1,1]){
+  const r=terrace.stairRadius+side*(terrace.width/2-.055),pts=[];
+  for(let i=0;i<=terrace.steps;i++){const a=i*stairDa;pts.push(new T.Vector3(Math.sin(a)*r,H+i*stairRise-.16,Math.cos(a)*r));}
+  upperMesh('Curved stair underside stringer',new T.TubeGeometry(new T.CatmullRomCurve3(pts),compact?48:80,.065,tubeSeg,false),silver,0,0,0);
+ }
  // Stage 2: circular panoramic cabin. Curved doors park inside the fixed
  // glass radius, so neither door can extend outside the moving cabin envelope.
  const cab=new T.Group();cab.name='Premium panoramic crystal lift cabin';root.add(cab);
@@ -1250,7 +1326,7 @@ export function buildCrystalTower(T){
   setCab(frame.height,frame.open);
  }
  function celebrateArrival(){arrivalAge=0;}
- setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit,cabinFloorY};
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit,cabinFloorY,terrace:AURORA_TERRACE,moveTerrace:terraceDeckMove};
 }
 
 

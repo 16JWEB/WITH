@@ -1,4 +1,5 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
+import {buildDutchWindmill} from './dutch-windmill-admin.js?v=1';
 export function hillHeight(x,z){
  const r=Math.hypot(x+72,z+72);
  if(r>=27.5)return 0;
@@ -32,8 +33,8 @@ export function meadowPreviewLayout(){
  for(const sign of [-1,1]){road(sign*outerLoop,0,4.2,outerLoop*2+4.2,'z');road(0,sign*outerLoop,outerLoop*2,4.2,'x');}
  return {limit,loop,outerLoop,oldLimit,roads,plots,lake,heightAt:hillHeight,spawn:{x:0,z:limit-2,heading:Math.PI}};
 }
-export function buildMeadowPreview(T){
- const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[],rotors=[];
+export function buildMeadowPreview(T,{compact=false}={}){
+ const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[];
  root.name='Meadow park';outer.name='Meadow preview districts';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.85,...extra});
  const grass=mat(0xffffff,{vertexColors:true}),sand=mat(0xe1cda3),edge=mat(0xbba77d),wood=mat(0xa47748),lightWood=mat(0xd2a778),bark=mat(0x88603d),white=mat(0xffffff),stone=mat(0xb0b7a2),green=mat(0x80af60),cream=mat(0xf6e4b9),roof=mat(0x98704e);
@@ -79,14 +80,9 @@ export function buildMeadowPreview(T){
  const planks=[],plankCount=Math.ceil(bridgeLength/.6),step=bridgeLength/plankCount;for(let i=0;i<plankCount;i++)planks.push([bridgeWest+(i+.5)*step,.06,L.z,step-.025,.11,3.45,0]);batch(box,lightWood,planks,false);
  for(const side of [-1,1]){const z=L.z+side*1.92;mesh(box,wood,L.x,.65,z,bridgeLength,.13,.12);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=3)mesh(box,bark,x,.4,z,.14,.8,.14);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=.95)block(x,z,.23,.85,[]);block(bridgeEast-.25,z,.23,.85,[]);}
  const ripples=[];for(let i=0;i<18;i++){const a=i*2.399,r=.64*Math.sqrt((i+1)/18),x=L.x+Math.cos(a)*L.rx*r,z=L.z+Math.sin(a)*L.rz*r;if(Math.abs(z-L.z)>3)ripples.push([x,.049,z,1.2+(i%3)*.45,.005,.05,0,0xa6dbe0]);}batch(box,white,ripples);
- // North landmark: decorative gentle hill outside the road, with a turning windmill.
- // Existing windmill is a temporary summit landmark until the stage-2 model.
- const wx=-72,wz=-72,wy=hillHeight(wx,wz);block(wx,wz,2.1,6,[{x:wx,y:wy+2.5,z:wz,r:2.3},{x:wx,y:wy+5,z:wz,r:1.5},{x:wx,y:wy+7,z:wz,r:1.5}]);
- mesh(new T.CylinderGeometry(1.1,1.8,5.5,12),cream,wx,wy+2.75,wz);
- mesh(new T.ConeGeometry(1.65,2.1,12),roof,wx,wy+6.55,wz);
- const rotor=new T.Group();rotor.position.set(wx,wy+4.5,wz+1.38);outer.add(rotor);rotors.push(rotor);
- for(let i=0;i<4;i++){const arm=new T.Group();arm.rotation.z=i*Math.PI/2;rotor.add(arm);mesh(box,bark,0,1.4,0,.17,3,.18,arm);mesh(box,cream,.32,1.86,.02,.65,1.8,.12,arm);}
- mesh(ball,bark,0,0,.12,.26,.26,.22,rotor);
+ // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
+ const wx=-72,wz=-72,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
+ outer.add(mill.root);obstacles.push(...mill.obstacles);
  // Picnic clearing, flower garden and a closed future shop (no new transactions).
  flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
  const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
@@ -102,5 +98,5 @@ export function buildMeadowPreview(T){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles,benches,benchTargets,heightAt:hillHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(){}},update(t){for(const r of rotors)r.rotation.z=t*.32;}};
+ return {root,obstacles,benches,benchTargets,heightAt:hillHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(){}},update(t){mill.update(t);}};
 }

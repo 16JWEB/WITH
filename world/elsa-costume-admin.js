@@ -300,11 +300,60 @@ export function stepElsaHairMotion(root,dt,speed,yaw,vy,dash,air,landing,calm,ar
  const limit=elsaBraidArmLimit(s.samples,weights,arms);s.limit=Math.min(limit,s.limit+clamp(Number.isFinite(dt)?dt:0,0,.04)*3);
  for(const m of s.meshes)for(let i=0;i<3;i++)m.morphTargetInfluences[i]=weights[i]*s.limit;
 }
+function elsaCorsetPoint(sample,u,v,extra=0){
+ const a=u*TAU,angle=Math.atan2(Math.sin(a),Math.cos(a)),abs=Math.abs(angle),front=Math.max(0,Math.cos(a));
+ // The two rounded cup peaks blend into a dipped central sweetheart neckline.
+ const cup=Math.exp(-(((abs-.40)/.32)**2)),dip=Math.exp(-((angle/.18)**2));
+ const top=.718+.112*cup*front+.043*front-.028*dip;
+ const bottom=.417-.041*Math.exp(-((angle/.36)**2));
+ const y=lerp(bottom,top,v);
+ // Fitted waist and broad soft shaping, not a cylindrical ring.
+ const panel=.010*Math.cos(a*6)*Math.sin(Math.PI*v)**2;
+ const fullness=.041+.016*(1-v)+.023*Math.sin(Math.PI*v)+.028*front*cup*Math.sin(Math.PI*v*.80)+panel+extra;
+ const p=sample(y,a);
+ return [p[0]+fullness*Math.sin(a),y,p[2]+fullness*Math.cos(a)];
+}
+function elsaCorsetGeometry(T,rows,cols,point){
+ const g=surface(T,rows,cols,point),ix=g.index.array;
+ for(let i=0;i<ix.length;i+=3){const b=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=b;}
+ g.index.needsUpdate=true;g.computeVertexNormals();
+ // Weld shading across the duplicated UV seam, without welding texture coordinates.
+ const n=g.getAttribute('normal');
+ for(let i=0;i<=rows;i++){const a=i*(cols+1),b=a+cols,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}
+ n.needsUpdate=true;return g;
+}
+function elsaSleevePlan(positions,indices){
+ const p=Array.from(positions),colors=new Float32Array(p.length),faces=[],cut=.50*25/32;
+ for(let i=0;i<p.length;i+=3){
+  const x=p[i],y=p[i+1],z=p[i+2],t=clamp(-y/.50,0,1),r=Math.hypot(x,z/.88);
+  const cuff=clamp((t-.70)/.075,0,1),extra=.013+.012*Math.sin(Math.PI*t)+.008*cuff;
+  if(r>1e-8){p[i]=x*(1+extra/r);p[i+2]=z*(1+extra/r);}
+  colors[i]=lerp(.72,.94,cuff);colors[i+1]=lerp(.89,.97,cuff);colors[i+2]=1;
+ }
+ for(let k=0;k<indices.length;k+=3){const a=indices[k],b=indices[k+1],c=indices[k+2];if([a,b,c].every(i=>-p[i*3+1]<=cut+1e-6))faces.push(a,b,c);}
+ return {positions:p,colors,indices:faces,cut};
+}
+function elsaAddSleeves(T,root,model){
+ if(!model)return;
+ const material=new T.MeshStandardMaterial({color:0xa8e4ff,vertexColors:true,transparent:true,opacity:.62,depthWrite:false,side:T.FrontSide,roughness:.66,metalness:0});
+ for(const name of ['L arm skin','R arm skin']){
+  const source=model.getObjectByName(name);
+  if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Elsa sleeves require original articulated arms');
+  const g=source.geometry.clone(),p=g.getAttribute('position'),plan=elsaSleevePlan(p.array,g.index.array);
+  if(!plan.indices.length)throw Error('Elsa sleeve rings missing');
+  p.array.set(plan.positions);p.needsUpdate=true;g.setAttribute('color',new T.Float32BufferAttribute(plan.colors,3));g.setIndex(plan.indices);g.clearGroups();g.computeVertexNormals();g.computeBoundingSphere();
+  // The original limb has duplicated seam vertices; retain smooth seam normals.
+  const n=g.getAttribute('normal');
+  if(n.count===777){for(let i=0;i<25;i++){const a=1+i*25,b=a+24,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l);}n.needsUpdate=true;}
+  const sleeve=new T.SkinnedMesh(g,material);sleeve.name='Elsa sheer ice sleeve '+name[0];
+  sleeve.position.copy(source.parent.position);sleeve.quaternion.copy(source.parent.quaternion);sleeve.scale.copy(source.parent.scale);
+  sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
+ }
+}
 export function elsaDressPoint(sample,u,v,part){
  const a=u*TAU;
  if(part==='bodice'){
-  const y=lerp(.36,.735-.025*Math.abs(Math.sin(a)),v),p=sample(y,a),d=.028+.012*Math.sin(Math.PI*v);
-  return [p[0]+d*Math.sin(a),y,p[2]+d*Math.cos(a)];
+  return elsaCorsetPoint(sample,u,v);
  }
  // Floor-length appearance for the short body, with a shallow front slit
  // and a body-conforming inside edge. Keep the original feet unobstructed.
@@ -319,16 +368,17 @@ export function elsaCapePoint(sample,u,v,wind=0){
  const p=sample(.70,a),wave=.045*Math.sin(u*TAU*3+.7)*v*v;
  return [lerp(p[0]*1.06,Math.sin(a)*(.87+wave),v),y+wind*.26*v*v,lerp(p[2]-.035,Math.cos(a)*.89-.43+wave,v)-wind*.62*v*v];
 }
-export function createElsaItem(T,id,sample,compact=false){
+export function createElsaItem(T,id,sample,compact=false,model=null){
  const root=new T.Group();root.name='Avatar · '+id;root.userData.elsa=true;
  const cols=compact?40:64,rows=compact?18:28;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
  if(id==='elsa-dress'){
-  const spark=clothTexture(T,false),top=mat(0xffffff,{map:spark,roughness:.36,metalness:.18}),skirt=mat(0x45c1db,{roughness:.58});
-  add(T,root,surface(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);
+  const spark=clothTexture(T,false),top=mat(0xffffff,{map:spark,roughness:.48,metalness:.08}),skirt=mat(0x45c1db,{roughness:.58});
+  const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
   add(T,root,surface(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt')),skirt);
-  const edge=mat(0xb9f4ff,{roughness:.34,metalness:.18});
-  add(T,root,surface(T,5,cols,(u,v)=>{const p=elsaDressPoint(sample,u,1,'bodice'),a=u*TAU;return [p[0]+.012*Math.sin(a),p[1]-.018+v*.022,p[2]+.012*Math.cos(a)];}),edge);
+  const edge=mat(0xb9f4ff,{roughness:.44,metalness:.12});
+  const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>{const p=elsaCorsetPoint(sample,u,1,.008+.006*Math.sin(Math.PI*v));p[1]+=-.020+v*.026;return p;}),edge);neckline.name='Elsa dress · curved ice neckline';
+  elsaAddSleeves(T,root,model);
  }else if(id==='elsa-cape'){
   const g=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,0)),p=g.getAttribute('position'),delta=new Float32Array(p.array.length);
   for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const k=(i*(cols+1)+j)*3,q=elsaCapePoint(sample,j/cols,i/rows,1);for(let a=0;a<3;a++)delta[k+a]=q[a]-p.array[k+a];}

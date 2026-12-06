@@ -3647,7 +3647,91 @@ function makeScarf(){
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
+ // Developer-only fast travel. Mount only in the authenticated admin outdoor world.
+ function mountAdminFastTravel(){
+  if(!adminWorld||!hasAdminAccess()||indoors)return;
+  const point=(name,x,z,heading=0)=>({name,x,z,heading});
+  const home=fieldSpawn??spawn,gameDoor=doors.find(d=>d.id==='east-north');
+  const entries=winter?[
+   point('시작 지점',home.x,home.z,home.heading),
+   point('중앙광장 · 크리스마스 트리',0,8,Math.PI),
+   point('눈썰매장',-72,-55,Math.PI),
+   point('아이스링크',0,69.75,Math.PI),
+   point('겨울 놀이공원',72,-5,Math.PI),
+   point('대관람차',89,0,Math.PI/2),
+   point('회전목마',50,-8,Math.PI),
+   point('산책로',-72,72,Math.PI),
+   point('크리스마스 마켓',72,72,Math.PI),
+   point('빈집터',-72,-18,0)
+  ]:[
+   point('시작 지점',home.x,home.z,home.heading),
+   point('중앙정원',0,8,Math.PI),
+   point('풍차 언덕',-57,-43,Math.PI),
+   point('피크닉 정원',-26.5,15,0),
+   point('꽃 정원',30,15,0),
+   point('호수 입구',0,60,-Math.PI/2),
+   point('호수 다리',-49,78,Math.PI/2),
+   point('폭포 전망',-86,78,Math.PI),
+   point('동쪽 산책로',90,0,Math.PI)
+  ];
+  if(gameDoor?.front)entries.push(point('학습게임집 입구',gameDoor.front.x,gameDoor.front.z,Math.PI));
+  if(tower){
+   const a=tower.spec;entries.push(point('오로라 전망대 입구',a.x,a.entryZ,Math.PI));
+   entries.push({...point('오로라 전망대 · 도착층',a.x,a.z+3.8,0),level:'lower'});
+   if(tower.terrace)entries.push({...point('오로라 전망대 · 최상층',a.x,a.z,0),level:'upper'});
+  }
+  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='구역 이동';toggle.title='관리자 전용 빠른 이동';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-expanded','false');
+  toggle.style.cssText='display:block;margin-top:5px;padding:5px 8px;min-height:30px;font-size:11px;background:#32234fee;color:#f6e6ff;border:1px solid #bba3e8;border-radius:8px;pointer-events:auto;touch-action:manipulation;white-space:nowrap';
+  document.getElementById('hud').append(toggle);
+  const dialog=document.createElement('dialog');dialog.id='adminFastTravel';dialog.setAttribute('aria-label','관리자 구역 이동');
+  dialog.style.cssText='width:min(440px,92vw);max-height:82vh;max-height:82dvh;overflow:auto;background:#18263a;color:#f4edff;border:1px solid #9e88c5;border-radius:16px;padding:16px;box-shadow:0 12px 48px #0008;touch-action:pan-y';
+  const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px';
+  const title=document.createElement('strong');title.textContent='관리자 · 구역 이동';
+  const close=document.createElement('button');close.type='button';close.textContent='닫기';header.append(title,close);
+  const note=document.createElement('p');note.textContent=(winter?'크리스마스':'초원')+' 테스트 월드 · 즉시 이동';note.style.cssText='font-size:12px;color:#c8c6df;margin:5px 0 12px';
+  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px';
+  const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='font-size:12px;color:#f2d69c;min-height:18px;margin:10px 0 0';
+  dialog.append(header,note,grid,feedback);document.body.append(dialog);
+  function ready(){return hasAdminAccess()&&worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!rideState&&(towerMode==='ground'||towerMode==='top')&&!seat&&!benchSupport&&!benchExit&&!jumpCount&&!groundDash&&!axel&&!axelLanding&&!dashing&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';}
+  function safeDestination(entry){
+   if(entry.level)return tower&&(!entry.level||entry.level!=='upper'||tower.terrace)?entry:null;
+   const valid=p=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<WORLD_LIMIT-.65&&Math.abs(p.z)<WORLD_LIMIT-.65&&segmentClear(p,p,obstacles,.24)&&Number.isFinite(groundHeightAt(p.x,p.z));
+   if(valid(entry))return entry;
+   for(let r=.5;r<=5;r+=.5)for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,p={...entry,x:entry.x+r*Math.cos(a),z:entry.z+r*Math.sin(a)};if(valid(p))return p;
+   }
+   return null;
+  }
+  function travel(entry){
+   if(!ready()){feedback.textContent='탑승·점프·착지·마법을 마친 뒤 다시 시도해 주세요.';return;}
+   const p=safeDestination(entry);if(!p){feedback.textContent='안전한 이동 지점이 없습니다.';return;}
+   dialog.close();if(towerScenic)setTowerScenic(false);
+   if(towerMode==='ground'&&p.level){saveCheckpoint();towerFog=scene.fog?{near:scene.fog.near,far:scene.fog.far}:null;}
+   clear();menu(false);jump=vy=jumpCount=0;dashUsed=false;dashing=false;axel=axelLanding=null;groundDashCooldown=0;marker.visible=false;
+   if(p.level){
+    towerMode='top';towerDeckLevel=p.level;towerStairProgress=0;towerArrivalAge=0;towerWalkSpeed=0;
+    tower.setCab(tower.spec.height,1);tower.rideAudio?.pause();status.hidden=false;
+    player.position.set(p.x,p.level==='upper'?tower.terrace.height:tower.spec.height,p.z);
+    if(scene.fog){scene.fog.near=215;scene.fog.far=335;}
+   }else{
+    if(towerMode==='top'){tower.setCab(0,1);tower.rideAudio?.pause();if(towerFog&&scene.fog){scene.fog.near=towerFog.near;scene.fog.far=towerFog.far;}towerFog=null;}
+    towerMode='ground';towerDeckLevel='lower';towerStairProgress=0;towerWalkSpeed=0;status.hidden=true;
+    player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);
+   }
+   heading=p.heading;player.rotation.y=heading;yaw=viewYaw=heading+Math.PI;pitch=viewPitch=defaultView.pitch;distance=viewDistance=defaultView.distance;actualCameraDistance=distance;
+   poseCharacter(0,0);if(p.level)syncTowerFeet();else articulatedRig.sync();
+   focus.set(player.position.x,player.position.y+1.20*player.scale.y,player.position.z);followCamera(0,true);refreshBenchAction();
+   if(!p.level)saveCheckpoint();canvas.focus({preventScroll:true});
+  }
+  for(const p of entries){const b=document.createElement('button');b.type='button';b.textContent=p.name;b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #6f6497;background:#302b48;color:#f8f1ff;border-radius:9px;touch-action:manipulation';b.addEventListener('click',()=>travel(p));grid.append(b);}
+  function open(){if(!hasAdminAccess()||!worldAccess()||!loading.hidden||document.querySelector('dialog[open]')||doorTransition||arcadeUI?.isOpen)return;feedback.textContent='';menu(false);if(ready())clear();dialog.showModal();toggle.setAttribute('aria-expanded','true');}
+  toggle.addEventListener('click',open);close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});
+  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+  dialog.addEventListener('keydown',e=>{if(allowed.has(key(e))||['KeyK','KeyI','KeyF'].includes(e.code)){e.stopPropagation();if(e.code!=='Space'||e.target?.tagName!=='BUTTON')e.preventDefault();}});
+ }
+
 initCheckpoint();
+mountAdminFastTravel();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();if(adminWorld)tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

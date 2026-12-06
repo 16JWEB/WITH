@@ -316,15 +316,18 @@ fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
- const {createAtmosphere}=await import('./weather-time.js?v=1');
+ const {createAtmosphere}=await import('./weather-time.js?v=2');
  atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:'with-world-atmosphere-'+activeMap});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
- toggle.hidden=false;weatherRow.hidden=!winter;
+ // Christmas has a fixed atmosphere; only meadow exposes the time picker.
+ toggle.hidden=winter;panel.hidden=true;weatherRow.hidden=true;
+ if(!winter){
  const timeNames={morning:'아침',day:'낮',sunset:'노을',night:'밤'},weatherNames={clear:'맑음',light:'약한 눈',snow:'눈',heavy:'강한 눈'};
  function updateAtmosphereUI(){const s=atmosphere.settings;const current=timeNames[s.time]+(winter?' / '+weatherNames[s.weather]:'');toggle.querySelector('.atmosphereFull').textContent='☀ 시간·날씨 · '+current;toggle.querySelector('.atmosphereCompact').textContent='☀ '+current;toggle.setAttribute('aria-label','시간·날씨 설정 · '+current);toggle.title='시간·날씨 설정 · '+current;for(const b of panel.querySelectorAll('[data-time],[data-weather]'))b.setAttribute('aria-pressed',String(b.dataset.time===s.time||b.dataset.weather===s.weather));}
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
  for(const b of panel.querySelectorAll('[data-time],[data-weather]'))b.addEventListener('click',()=>{atmosphere.set(b.dataset.time?{time:b.dataset.time}:{weather:b.dataset.weather});updateAtmosphereUI();});
  updateAtmosphereUI();
+ }
 }
 const doorTargets=buildDoorTargets(T,scene,doors);
 if(mapParams.has('fromHouse')){const clean=new URL(location.href);clean.searchParams.delete('fromHouse');try{history.replaceState(null,'',clean.href);}catch(e){console.warn(e);}}

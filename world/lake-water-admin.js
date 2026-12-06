@@ -41,8 +41,7 @@ export function buildLakeWater(T,{spec:L,point,impact,basin,compact=false}){
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   float bd=lakeDepth(vBedXZ);
   float mask=smoothstep(.025,.22,bd)*exp(-bd*.57);
-  float ca=causticPattern(vBedXZ,lakeClock);
-  diffuseColor.rgb*=1.0+mask*ca*.56*lakeDetail;
+  if(lakeDetail>.5&&mask>.005){float ca=causticPattern(vBedXZ,lakeClock);diffuseColor.rgb*=1.0+mask*ca*.56;}
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.69,.90,.87),smoothstep(.3,3.4,bd)*.62);`);
  };bed.customProgramCacheKey=()=> 'with-lake-floor-stage3';bed.needsUpdate=true;
  const n=compact?96:144,rings=compact?10:18,verts=[L.x,.043,L.z],indices=[];

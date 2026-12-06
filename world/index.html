@@ -50,6 +50,21 @@
 #worldCoinBalance img{width:22px;height:22px;flex:none;display:block;filter:drop-shadow(0 1px 1px #0005)}
 #worldCoinBalance span{min-width:0;overflow-wrap:anywhere}
 #worldCoinBalance[hidden]{display:none}
+/* Admin-only presentation switch: leave canvas, recovery control and loading/errors intact. */
+#adminUiToggle{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;min-height:30px;margin:5px 0 0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#f0f6ff;background:#17283be8;border:1px solid #8babc8;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+#adminUiToggle svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#adminUiToggle .ui-eye-slash{display:block}
+#adminUiToggle[aria-pressed="true"] .ui-eye-slash{display:none}
+#stage.admin-ui-hidden>#worldLocationHud,#stage.admin-ui-hidden>#hud{z-index:5}
+#stage.admin-ui-hidden #hud{background:transparent!important;border-color:transparent!important;box-shadow:none!important;pointer-events:none}
+#stage.admin-ui-hidden #hud>*:not(#adminUiToggle){visibility:hidden!important;pointer-events:none!important}
+#stage.admin-ui-hidden #worldCoinBalance{display:none!important}
+#stage.admin-ui-hidden #adminUiToggle{background:#17283bb8;opacity:.82;visibility:visible;pointer-events:auto}
+#stage.admin-ui-hidden>:not(canvas):not(#worldLocationHud):not(#hud):not(#loading):not(#touchControls){display:none!important}
+#stage.admin-ui-hidden #touchControls{opacity:0}
+#stage.admin-ui-hidden #touchInteract{display:none!important}
+@media(any-pointer:coarse){#adminUiToggle{min-height:36px;padding:6px 8px}}
+
 @media(max-width:650px){#worldLocationHud{left:8px;top:8px;gap:6px}#stage.has-avatar-menu #worldLocationHud{max-width:max(50px,calc(100% - 190px))}#stage #worldLocationHud #hud{padding:6px 7px}#worldCoinBalance{gap:3px;font-size:12px}#worldCoinBalance img{width:18px;height:18px}}
 @media(max-width:650px){#skillMenu{top:8px;right:8px}#skillToggle{padding:7px 10px}#hud{left:8px;top:8px;font-size:11px;padding:8px 10px}} 
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}#houseAction{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#263c34ed;color:white;border:1px solid #c5e6d4;border-radius:9px;padding:7px 12px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#houseAction[hidden]{display:none}#arcadeAction{position:absolute;z-index:3;transform:translate(-50%,-100%);min-height:42px;padding:7px 14px;background:#6f4227f5;color:#fff5df;border:1px solid #ffdc96;border-radius:10px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#arcadeAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
@@ -3730,8 +3745,42 @@ function makeScarf(){
   dialog.addEventListener('keydown',e=>{if(allowed.has(key(e))||['KeyK','KeyI','KeyF'].includes(e.code)){e.stopPropagation();if(e.code!=='Space'||e.target?.tagName!=='BUTTON')e.preventDefault();}});
  }
 
+// UI hiding is purely presentational: do not pause the scene or alter the wallet/checkpoint.
+function mountAdminUiToggle(){
+ if(!adminWorld||!hasAdminAccess())return;
+ const mapName=document.getElementById('mapName');
+ if(!mapName)return;
+ const toggle=document.createElement('button');toggle.id='adminUiToggle';toggle.type='button';
+ toggle.setAttribute('aria-pressed','false');
+ toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ui-eye-slash" d="M3 3l18 18"/></svg><span>UI 숨기기</span>';
+ mapName.after(toggle);
+ let hidden=false;
+ function setHidden(next){
+  if(next&&(!hasAdminAccess()||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;
+  if(hidden===next)return;
+  hidden=next;
+  if(hidden)menu(false);
+  // Preserve mobile movement hit targets without showing their artwork.
+  // Only the dedicated interaction button is disabled by CSS while hidden.
+  stage.classList.toggle('admin-ui-hidden',hidden);
+  toggle.setAttribute('aria-pressed',String(hidden));
+  toggle.querySelector('span').textContent=hidden?'UI 표시':'UI 숨기기';
+  toggle.title=hidden?'게임 UI 다시 표시':'게임 UI 숨기기';
+  canvas.focus({preventScroll:true});
+ }
+ toggle.addEventListener('click',()=>{if(hasAdminAccess())setHidden(!hidden);});
+ window.addEventListener('keydown',e=>{
+  if(!hidden||!shortcutAllowed(e))return;
+  if(['k','i','f'].includes(worldShortcut(e))){e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ // Restore automatically on lost administrator access or WebGL failure, preserving recovery visibility.
+ const observer=new MutationObserver(()=>{if(hidden&&(!loading.hidden||!hasAdminAccess()))setHidden(false);});
+ observer.observe(loading,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('pagehide',()=>setHidden(false));
+}
 initCheckpoint();
 mountAdminFastTravel();
+mountAdminUiToggle();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();if(adminWorld)tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();

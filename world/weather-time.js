@@ -3,14 +3,14 @@ export const TIMES=Object.freeze(['morning','day','sunset','night']);
 export const WEATHERS=Object.freeze(['clear','light','snow','heavy']);
 const presets={
  morning:{sky:[0x759ed0,0xc4d8ed,0xffdfbe],hemi:0xfff1df,ground:0xd2c9ba,sun:0xffd3a5,ambient:1.8,key:2.05,festival:.46,stars:0},
- day:{sky:[0x5c9cd6,0xa6d2ee,0xe1ebee],hemi:0xfffaf3,ground:0xd9d3c9,sun:0xfff5e6,ambient:2.1,key:2.4,festival:.26,stars:0},
+ day:{sky:[0x398bd9,0x72b9ed,0xc2e4fa],hemi:0xfffaf3,ground:0xd9d3c9,sun:0xfff5e6,ambient:2.1,key:2.4,festival:.26,stars:0},
  sunset:{sky:[0x625c94,0xd897b4,0xffc28d],hemi:0xffdec3,ground:0xbfa6a4,sun:0xffb57d,ambient:1.48,key:1.75,festival:.80,stars:.12},
  night:{sky:[0x182b50,0x405a82,0x7b98bc],hemi:0xc3dbff,ground:0x9faabf,sun:0xc7d8ff,ambient:1.38,key:1.15,festival:1,stars:.85}
 };
 export function normalizeSettings(value,winter){
  // Christmas is a permanent winter night, regardless of saved or requested settings.
  if(winter)return {time:'night',weather:'light'};
- return {time:TIMES.includes(value?.time)?value.time:'day',weather:'clear'};
+ return {time:'day',weather:'clear'};
 }
 export function snowBudget(compact,weather){return (compact?{clear:0,light:64,snow:128,heavy:200}:{clear:0,light:150,snow:320,heavy:520})[weather]||0;}
 const fogFactor={clear:1,light:.96,snow:.85,heavy:.61};
@@ -46,7 +46,7 @@ export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,fest
  const baseNear=scene.fog?.near??32,baseFar=scene.fog?.far??75;
  // Reuse Christmas sky; meadow gets only a lightweight single sky sphere.
  if(!sky){
-  const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color()},middle:{value:new T.Color()},lower:{value:new T.Color()}},vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir;uniform vec3 upper;uniform vec3 middle;uniform vec3 lower;void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-.08,.33,h));c=mix(c,upper,smoothstep(.25,.92,h));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+  const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,toneMapped:false,uniforms:{upper:{value:new T.Color()},middle:{value:new T.Color()},lower:{value:new T.Color()}},vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir;uniform vec3 upper;uniform vec3 middle;uniform vec3 lower;void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-.08,.33,h));c=mix(c,upper,smoothstep(.25,.92,h));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
   const mesh=new T.Mesh(new T.SphereGeometry(145,24,16),material);mesh.name='Meadow atmospheric sky';mesh.renderOrder=-100;scene.add(mesh);sky={uniforms:material.uniforms};
  }
  const state={colors:[new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color()],ambient:0,key:0,festival:0,stars:0,count:0,speed:0,fog:1};

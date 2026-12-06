@@ -28,7 +28,8 @@ export function buildWordCabinets(T,{compact=false,publicRelease=false}={}){
  function pill(g,x,y,w,h,fill){g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,12);g.fill();}
  const rows=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],letters=[];rows.forEach((r,j)=>[...r].forEach((ch,i)=>letters.push({ch,x:(i-(r.length-1)/2)*.183,z:-.18+j*.177})));
  const legends=texture(512,150,(g,w,h)=>{for(const a of letters)label(g,a.ch,w*(a.x/2.08+.5),h*(a.z/.61+.5),28,'#664126');});
- for(const c of WORD_CABINETS.filter(c=>!publicRelease||c.id==='word-catch')){
+ for(const design of WORD_CABINETS.filter(c=>!publicRelease||c.id==='word-catch')){
+  const c=!publicRelease&&design.id==='word-catch'?{...design,title:'CATCH CATCH'}:design;
   const cabinet=new T.Group();cabinet.name=c.title;cabinet.position.set(X,0,c.z);cabinet.rotation.y=-Math.PI/2;root.add(cabinet);
   const accent=material(c.color,.60);
   part(cabinet,shellGeo,oak,0,0,0);part(cabinet,baseGeo,dark,0,.11,0);

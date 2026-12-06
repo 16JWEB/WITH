@@ -265,7 +265,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.46':'1.70';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.47':'1.70';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -335,7 +335,7 @@ if(indoors){
  // Premium cabinets are administrator-only. If construction fails, retain the original functional cabinets.
  let premiumArcades=null;
  if(isGameHouse&&adminWorld&&hasAdminAccess())try{
-  const {buildPremiumCabinets}=await import('./premium-cabinets-admin.js?v=4');
+  const {buildPremiumCabinets}=await import('./premium-cabinets-admin.js?v=5');
   if(hasAdminAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:winter&&premiumRoom,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
@@ -360,7 +360,7 @@ if(indoors){
  // Public rooms get only the completed WORD CATCH cabinet; unfinished games remain admin previews.
  if(isGameHouse&&worldAccess()){
   try{
-   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=3'),import('./abc-arcade-stage2.js?v=3')]);
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=4'),import('./abc-arcade-stage2.js?v=3')]);
    if(worldAccess()){
     const preview=buildWordCabinets(T,{publicRelease:!adminWorld,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
@@ -1054,7 +1054,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.46':'1.70');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.47':'1.70');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1074,7 +1074,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=6':'./abc-arcade-ui.js?v=9');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(catchArcade&&worldAccess()){
-  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=19'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
+  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=20'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
  function uiFor(c){return c===catchArcade?catchUI:c===arcade?abcUI:null;}
  function activeArcadeUI(){return catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
@@ -1107,7 +1107,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   arcadeLabelPoint.set(c.label.x,c.label.y,c.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
-  const label=pendingArcade?'이동 취소':c===catchArcade?'워드 캐치 게임하기':'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
+  const label=pendingArcade?'이동 취소':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
  }
 function canUseDoor(){return !rideState&&towerMode==='ground'&&!benchSupport&&!benchExit&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
@@ -1115,7 +1115,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.46':'1.70');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.47':'1.70');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1224,7 +1224,7 @@ function refreshBenchAction(){
   if(!canUseDoor())return null;
   let best=null,bestDistance=Infinity;
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
-  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===catchArcade?'워드 캐치':'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
+  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
   const bench=closestBench();if(bench)consider('앉기',bench.front,()=>requestBench(bench));
   return best;

@@ -6,7 +6,7 @@ const designs=[
  {id:'abc',title:'DROP THE BEAT',sub:'ABC SONG',x:-10.88,z:-9.15,heading:Math.PI/2,body:0x6536a2,accent:0xf695ed,light:'#fa87e5',ink:'#372051',icon:'♫'},
  {id:'word-matching',title:'WORD MATCHING',sub:'MATCH THE WORDS',x:10.78,z:-6.55,heading:-Math.PI/2,body:0x3063bc,accent:0x78deff,light:'#8eeaff',ink:'#172a61',icon:'★'},
  {id:'word-defense',title:'WORD DEFENSE',sub:'PROTECT THE VILLAGE',x:10.78,z:0,heading:-Math.PI/2,body:0xa13a86,accent:0xffa4d6,light:'#ff95d2',ink:'#56204f',icon:'◆'},
- {id:'word-catch',title:'WORD CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
+ {id:'word-catch',title:'CATCH CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
 export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,loungeLayout=false}={}){

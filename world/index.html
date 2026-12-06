@@ -4243,6 +4243,13 @@ initCheckpoint();
 mountAdminFastTravel();
 mountWorldUiToggle();
 await mountMojiriDance();
+ // Stage 1 diagnostic only; no dancer rendering, production loading, save changes or legacy dance rewrites.
+ if(adminWorld&&hasAdminAccess())try{
+  const check=document.createElement('button');check.type='button';check.id='masterMotionStage1';check.textContent='MASTER MOTION · 관절 엔진 검증';check.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';
+  skillHint.before(check);
+  check.onclick=async()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;check.disabled=true;try{const m=await import('./master-motion-admin.js?v=1');if(!hasAdminAccess()||!worldAccess())return;const result=m.selfTest(T);setSkillHint('MASTER MOTION · '+result.joints+' 관절 / '+result.checks+'개 검증 통과');}catch(e){console.warn('Master motion diagnostic',e);setSkillHint('MASTER MOTION 검증 실패: '+e.message);}finally{check.disabled=false;}};
+ }catch(e){console.warn('Master motion diagnostic unavailable',e);}
+
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();

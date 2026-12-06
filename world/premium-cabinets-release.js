@@ -56,11 +56,14 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const cyan=new T.MeshStandardMaterial({color:0x63e4e6,emissive:0x27c4c9,emissiveIntensity:.75,roughness:.23,metalness:.08});
   const amber=new T.MeshStandardMaterial({color:0xffbc50,emissive:0xf09629,emissiveIntensity:.65,roughness:.28});
   const crystalMat=new T.MeshStandardMaterial({color:0xa6f8f6,emissive:0x30c9d6,emissiveIntensity:.8,roughness:.18,flatShading:true});
-  const lightC=new T.Color(0x70e4e6),lightA=new T.Color(0xffc56c),glows=[];
+  const lightC=new T.Color(0x79fff5),lightA=new T.Color(0xffcf80),lightV=new T.Color(0xd896ff),glows=[];
+  const neonCore=new T.MeshBasicMaterial({color:0xcafff9,toneMapped:false}),neonViolet=new T.MeshBasicMaterial({color:0xe6baff,toneMapped:false}),neonGold=new T.MeshBasicMaterial({color:0xffdfa0,toneMapped:false});
   function orb(m,x,y,z,sx,sy,sz){const a=add(p,sphere,m,x,y,z);a.scale.set(sx,sy,sz);return a;}
   function rod(m,x,y,z,r,l,rz=0){const a=add(p,cylinder,m,x,y,z);a.scale.set(r,l,r);a.rotation.z=rz;return a;}
   function ring(m,x,y,z,r,t,rx=0){const a=add(p,new T.TorusGeometry(r,t,compact?6:9,compact?20:36),m,x,y,z);a.rotation.x=rx;return a;}
   function halo(w,h,x,y,z,col,op=.38){const a=neonPanel(p,w,h,x,y,z,{color:col,opacity:op},'floor');glows.push([a.material,op]);return a;}
+  function neonLine(points,core,color,r=.018){const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)),false,'centripetal');const segments=compact?Math.max(8,points.length*2):Math.max(16,points.length*3);add(p,new T.TubeGeometry(curve,segments,r,compact?5:8,false),core);const m=new T.MeshBasicMaterial({color,transparent:true,opacity:.20,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});const a=add(p,new T.TubeGeometry(curve,segments,r*2.6,compact?5:8,false),m);a.renderOrder=4;glows.push([m,.20]);}
+  function archLine(w,h,y,z,core,color,r){const x=w/2,top=y+h-x,pts=[[-x,y,z],[-x,top,z]];for(let j=1;j<=8;j++){const a=j*Math.PI/16;pts.push([-x*Math.cos(a),top+x*Math.sin(a),z]);}for(let j=1;j<=8;j++){const a=j*Math.PI/16;pts.push([x*Math.sin(a),top+x*Math.cos(a),z]);}pts.push([x,y,z]);neonLine(pts,core,color,r);}
   function arch(w,h,d,x,y,z,m){const q=new T.Shape(),r=w/2,top=h-r;q.moveTo(-r,0);q.lineTo(r,0);q.lineTo(r,top);q.quadraticCurveTo(r,h,0,h);q.quadraticCurveTo(-r,h,-r,top);q.closePath();const g=new T.ExtrudeGeometry(q,{depth:d-.06,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:compact?1:3,curveSegments:compact?8:16,steps:1});g.translate(0,0,-(d-.06)/2);return add(p,g,m,x,y,z);}
   // Tapered plinth and tall domed laboratory frame; no rectangular marquee or speakers.
   plate(p,brass,0,.12,.03,2.95,.24,1.43,.15);plate(p,wood,0,.32,.02,2.67,.27,1.30,.13);
@@ -73,7 +76,9 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
    rod(dark,x,2.22,z,.20,1.28);rod(fluid,x,2.22,z+.08,.145,1.03);
    for(const y of [1.66,2.78]){rod(brass,x,y,z,.22,.10);rod(porcelain,x,y+.045,z,.155,.055);}
    for(let i=0;i<4;i++)orb(warm,x+((i%2)*2-1)*.045,1.87+i*.205,z+.214,.025,.025,.018);
-   halo(.52,1.34,x,2.22,.57,col,.30);
+   halo(.70,1.56,x,2.22,.60,col,.69);
+   neonLine([[x-.16,1.75,.56],[x-.16,2.22,.56],[x-.16,2.70,.56]],side<0?neonCore:neonGold,col,.016);
+   neonLine([[x+.16,1.75,.56],[x+.16,2.22,.56],[x+.16,2.70,.56]],side<0?neonCore:neonGold,col,.016);
    const tube=new T.CatmullRomCurve3([new T.Vector3(x,2.83,z),new T.Vector3(x,3.12,z),new T.Vector3(side*.86,3.29,z),new T.Vector3(side*.61,3.37,z)]);
    add(p,new T.TubeGeometry(tube,compact?8:16,.055,compact?6:9,false),brass);
    // Copper bands and ornamental side panel.
@@ -81,6 +86,10 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   }
   // Recessed arched display with parchment title integrated into the frame.
   arch(1.94,1.91,.14,0,1.51,.36,brass);arch(1.79,1.76,.10,0,1.56,.455,dark);
+  // Thin luminous tubes follow the arched display and outer cabinet, not a rectangular overlay.
+  archLine(1.86,1.84,1.53,.535,neonCore,lightC,.021);
+  archLine(2.13,2.96,.53,.325,neonViolet,lightV,.019);
+  neonLine([[-.89,1.53,.535],[0,1.53,.535],[.89,1.53,.535]],neonGold,lightA,.017);
   artwork(p,1.74,1.70,0,2.41,.514,(g,w,h)=>{
    g.save();g.beginPath();g.moveTo(0,h);g.lineTo(w,h);g.lineTo(w,h*.49);g.quadraticCurveTo(w,0,w/2,0);g.quadraticCurveTo(0,0,0,h*.49);g.closePath();g.clip();
    gradient(g,w,h,'#102b3b','#245b64');for(let i=0;i<16;i++)star(g,(i*107+18)%w,(i*83+21)%h,3+(i%3)*2,'#ffdd9288');
@@ -104,10 +113,15 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   // Large faceted crystal in an astrolabe crown; distinctive circular silhouette.
   const gemGeo=new T.OctahedronGeometry(1,0),gem=add(p,gemGeo,crystalMat,0,3.72,.30);gem.scale.set(.25,.37,.19);
   ring(brass,0,3.72,.30,.42,.045);const orbit=ring(brass,0,3.72,.30,.48,.022);orbit.rotation.y=.52;
-  const crownHalo=halo(1.10,1.00,0,3.72,.56,lightC,.45);
+  const crownHalo=halo(1.32,1.30,0,3.72,.56,lightC,.76);
+  ring(neonCore,0,3.72,.355,.416,.013);
+  const potGlow=halo(1.50,.93,0,.82,1.17,lightV,.35);ring(neonViolet,0,.82,1.165,.29,.014);
+  neonLine([[-1.14,.33,.69],[0,.33,.69],[1.14,.33,.69]],neonCore,lightC,.025);
+  halo(2.70,.40,0,.33,.72,lightC,.45);
   for(const side of [-1,1]){const g=add(p,gemGeo,crystalMat,side*1.06,.36,.60);g.scale.set(.13,.22,.13);g.rotation.z=side*.23;}
-  const floor=halo(3.6,3.6,0,.009,.78,lightC,.15);floor.rotation.x=-Math.PI/2;
-  neonUpdates.push(time=>{const pulse=.82+.18*Math.sin(time*1.8);for(const [m,a] of glows)m.opacity=a*pulse;gem.rotation.y=time*.45;});
+  const floor=halo(4.2,4.2,0,.045,.78,lightC,.36);floor.rotation.x=-Math.PI/2;
+  const violetFloor=halo(3.1,3.1,0,.046,.92,lightV,.19);violetFloor.rotation.x=-Math.PI/2;
+  neonUpdates.push(time=>{const pulse=.88+.12*Math.sin(time*1.8);for(const [m,a] of glows)m.opacity=a*pulse;cyan.emissiveIntensity=1.25+.20*Math.sin(time*1.8);amber.emissiveIntensity=1.05+.15*Math.sin(time*1.8+.7);crystalMat.emissiveIntensity=1.2+.2*Math.sin(time*1.8);gem.rotation.y=time*.45;});
  }
  let lastNeon=-Infinity;
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}

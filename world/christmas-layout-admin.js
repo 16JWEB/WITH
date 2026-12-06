@@ -1070,7 +1070,7 @@ export function buildCrystalTower(T){
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
 export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:50,z:-27,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function buildWinterLandPreview(T){
- const root=new T.Group(),obstacles=[];root.name='WITH Winter Land';
+ const root=new T.Group(),obstacles=[];root.name='WITH LAND';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
  const gold=std(0xc99c55,{metalness:.42,roughness:.34}),cream=std(0xffe1b2),red=std(0x9e303e),blue=std(0x304c76),wood=std(0x8e5a3c),snow=std(0xf2f7ff),stone=std(0xb3a08a),glass=std(0xffca77,{emissive:0xffab43,emissiveIntensity:1.3}),lamp=new T.MeshBasicMaterial({color:0xffd88d,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1),unitCylinder=new T.CylinderGeometry(1,1,1,16),ball=new T.SphereGeometry(1,12,8);
@@ -1610,10 +1610,10 @@ export function buildEuropeanClockTower(T,root,{compact=false}={}){
 
 /** Stage 5: open winter promenade, festive timber details and a walk-in photo spot. */
 export const WINTER_LAND_DECOR=Object.freeze({
- gate:{x:72,z:-3.9,half:3.6},photo:{x:88,z:-44},
- fences:[[46,17,65,17],[79,17,91,17],[45,-83,61,-83],[83,-83,102,-83],[44,-64,44,-43],[104,-67,104,-23]],
+ gate:{x:72,z:17,half:3.6},photo:{x:88,z:-44},
+ fences:[[46,17,68,17],[76,17,91,17],[45,-83,61,-83],[83,-83,102,-83],[44,-64,44,-43],[104,-67,104,-23]],
  trees:[[57,-58],[86,-64],[95,-31],[47,8],[85,11],[59,-80]],
- gifts:[[68,-5.8],[76,-5.8],[86,-47],[90,-47]]
+ gifts:[[67,15.1],[77,15.1],[86,-47],[90,-47]]
 });
 export function winterLandDecorPlan(){
  const roads=expansionLayout(true).roads;
@@ -1681,7 +1681,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  // Small sign sits above the arch, leaving the passage unobstructed.
  box('dark',gx,5.26,gz,4.7,.60,.19);box('gold',gx,5.26,gz+.11,4.58,.54,.035);
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');
- ctx.fillStyle='#68432c';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#f5ce83';ctx.lineWidth=5;ctx.strokeRect(6,6,500,84);ctx.font='bold 42px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffedbc';ctx.fillText('WINTER LAND',256,50);
+ ctx.fillStyle='#68432c';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#f5ce83';ctx.lineWidth=5;ctx.strokeRect(6,6,500,84);ctx.font='bold 42px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffedbc';ctx.fillText('WITH LAND',256,50);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;const sign=new T.Mesh(new T.PlaneGeometry(4.5,.53),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));sign.position.set(gx,5.26,gz+.14);root.add(sign);
  // Decorative paving laid only inside the existing roads, with a flat photo spur.
  // Grid-cell union prevents overlapping meshes at intersections and leaves all paths unchanged.
@@ -1773,7 +1773,7 @@ export function buildWinterLandNight(T,{compact=false}={}){
  const root=new T.Group();root.name='Winter Land golden night ambience';
  const w=WINTER_LAND.wheel,cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
  const spots=[[cl.x,cl.z,5.5,.72],[ca.x,ca.z,7.3,.65],[w.x,w.z,7,.65],
-  [w.x-3,w.z-10,5,.55],[w.x-3,w.z+10,5,.55],[72,-3.9,4.2,.66],[88,-44,4.4,.65],[72,-65,4.2,.5],
+  [w.x-3,w.z-10,5,.55],[w.x-3,w.z+10,5,.55],[WINTER_LAND_DECOR.gate.x,WINTER_LAND_DECOR.gate.z,4.2,.66],[88,-44,4.4,.65],[72,-65,4.2,.5],
   [72,-36,3.8,.4],[72,-49,3.8,.42],[63,-18,3.4,.42],[81,-18,3.4,.42],[54,0,4.2,.36],[86,0,4.5,.5]];
  const p=[],uv=[],power=[];
  for(const [x,z,r,v] of spots){

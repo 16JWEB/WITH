@@ -4277,7 +4277,7 @@ async function mountMojiriDance(){
   if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;skillHint.before(c);firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});
   if(firestarter&&hasAdminAccess())try{
-   const {createFirestarterAudio}=await import('./firestarter-audio-admin.js?v=5');
+   const {createFirestarterAudio}=await import('./firestarter-audio-admin.js?v=6');
    if(hasAdminAccess()){
     const label=document.createElement('button');label.type='button';label.id='firestarterSoundtrack';label.style.cssText=b.style.cssText;label.textContent='♪ FIRESTARTER 음원 등록 (16초)';
     const file=document.createElement('input');file.type='file';file.accept='audio/*,.m4a,.mp3,.wav';file.hidden=true;

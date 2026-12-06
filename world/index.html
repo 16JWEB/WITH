@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.33':'1.68';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.34':'1.69';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -970,7 +970,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.33':'1.68');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.34':'1.69');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1025,7 +1025,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.33':'1.68');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.34':'1.69');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1164,7 +1164,7 @@ function tryBenchTap(e){
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
 window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(arcade&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
-function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState)return;standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k)}
+function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState)return;standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k);if(k==='Shift'&&!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
 document.querySelectorAll('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(b.dataset.key)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>release(b.dataset.key));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(b.dataset.key)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release(b.dataset.key)})});
 // Joystick, jump and camera each own a separate pointer id; no global single-touch lock.
@@ -1189,7 +1189,7 @@ function dashGestureZone(dx,dy,diameter,previous='center'){
  return up>=threshold&&up>=Math.abs(dx)*(active?.72:1)?'up':'center';
 }
 function setDashGestureZone(zone){if(zone!==dashGesture.zone){dashGesture.zone=zone;dashGesture.cooldown=0;}dashGestureHint.classList.toggle('active',dashId!==null&&zone==='up');}
-function resetDashTouch(){const id=dashId;dashId=null;setDashGestureZone('center');dashGestureHint.hidden=true;dashGesture.cooldown=0;dashEl.classList.remove('active');if(id!==null&&dashEl.hasPointerCapture(id))dashEl.releasePointerCapture(id)}
+function resetDashTouch(){const id=dashId;dashId=null;if(!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;setDashGestureZone('center');dashGestureHint.hidden=true;dashGesture.cooldown=0;dashEl.classList.remove('active');if(id!==null&&dashEl.hasPointerCapture(id))dashEl.releasePointerCapture(id)}
 dashEl.addEventListener('pointerdown',e=>{if(rideState||dashId!==null||e.button!==0)return;e.preventDefault();e.stopPropagation();dashId=e.pointerId;dashGesture.x=e.clientX;dashGesture.y=e.clientY;dashGesture.diameter=dashEl.getBoundingClientRect().width||62;dashGestureHint.hidden=false;setDashGestureZone('center');dashGesture.cooldown=0;dashEl.setPointerCapture(dashId);dashEl.classList.add('active');standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();queuedDash=true});
 dashEl.addEventListener('pointermove',e=>{if(e.pointerId!==dashId)return;e.preventDefault();e.stopPropagation();setDashGestureZone(dashGestureZone(e.clientX-dashGesture.x,e.clientY-dashGesture.y,dashGesture.diameter,dashGesture.zone));});
 // Held gestures are sampled each frame, not from pointermove or OS key repeat.
@@ -1589,14 +1589,52 @@ const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCA
  function landingFacing(a){const age=a.age/AXEL_RECOVERY_SCALE;return a.spin*Math.PI*(1+smooth01((age-.18)/(AXEL_RECOVERY_BASE-.18)));}
  // Steering uses the same camera-relative input as walking, preserving the dash when no direction is held.
  function steerGroundDash(d,u,v,dt){if(Math.hypot(u,v)<=.001)return;const dir=screenMove(u,v,viewYaw),aim=Math.atan2(dir.x,dir.z),delta=Math.atan2(Math.sin(aim-d.heading),Math.cos(aim-d.heading));d.heading+=delta*(1-Math.exp(-dt*GROUND_DASH_TURN_RATE));}
- function applyAirInput(){
+ function updateDashRecovery(dt){
+  groundDashCooldown=Math.max(0,groundDashCooldown-dt);
+  const held=groundDashHeld();
+  if(!held)resumeGroundDashSpeed=null;
+  if(!axelLanding)return;
+  if(!held)axelLanding.nextJump=false;
+  axelLanding.age+=dt;
+  if(axelLanding.age<AXEL_RECOVERY)return;
+  const speed=axelLanding.speed,nextJump=axelLanding.nextJump;
+  axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;
+  if(nextJump&&held)queuedJump=true;
+  // Keep the established gradual coast after release; applyAirInput only
+  // permits a spin if the dash control is actually held.
+  if(!held){
+   if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}
+   else resumeGroundDashSpeed=null;
+  }
+ }
+function applyAirInput(){
   // A committed skating jump finishes its four-and-a-half rotations before other air actions.
-  if(axelLanding){if(queuedJump&&groundDashHeld())axelLanding.nextJump=true;queuedJump=queuedDash=false;return;}
+  if(axelLanding){
+   const held=groundDashHeld();
+   if(!held)axelLanding.nextJump=false;
+   if(queuedJump&&!held){
+    // A fresh ordinary jump may interrupt the post-landing skating pose.
+    // Never promote the deceleration/recovery state to another Axel.
+    axelLanding=null;groundDash=null;resumeGroundDashSpeed=null;groundDashCooldown=0;
+    queuedDash=false;dashUsed=dashing=false;
+   }else{
+    if(queuedJump&&held)axelLanding.nextJump=true;
+    queuedJump=queuedDash=false;return;
+   }
+  }
   if(axel||groundDash?.prep){queuedJump=queuedDash=false;return;}
   // Keyboard hold repeats only on the ground; never triggers an extra aerial jump.
   if(jumpCount===0&&keys.has('Shift')&&keys.has('Space')&&(groundDash||groundDashCooldown<=0))queuedJump=true;
   if(queuedJump){
-    if(jumpCount===0){if(!groundDash&&(queuedDash||groundDashHeld()))startGroundDash();if(groundDash){beginAxelPrep(groundDash);queuedJump=queuedDash=false;return;}groundDash=null;axelLanding=null;jumpCount=1;vy=JUMP_SPEED;windFX?.burst('jump',player.position,0,heading);}
+    if(jumpCount===0){
+     const held=groundDashHeld();
+     if(held&&!groundDash)startGroundDash();
+     if(held&&groundDash){beginAxelPrep(groundDash);queuedJump=queuedDash=false;return;}
+     // A residual release glide is only momentum, not a held dash command.
+     groundDash=null;axelLanding=null;resumeGroundDashSpeed=null;
+     if(!held)queuedDash=false;
+     jumpCount=1;vy=JUMP_SPEED;windFX?.burst('jump',player.position,0,heading);
+    }
     else if(jumpCount===1){jumpCount=2;vy=DOUBLE_SPEED;dashing=false;windFX?.burst('double',player.position,jump,heading,.90);}
   }
   if(queuedDash&&jumpCount>0&&!dashUsed){dashUsed=true;dashing=true;dashHeading=heading;vy=DASH_UP;windFX?.burst('airDash',player.position,jump,dashHeading,1.1);cancelRoute();}
@@ -2096,7 +2134,7 @@ function followCamera(dt,instant=false){
   if(oldStatus!==label){status.textContent=label;oldStatus=label;}
  }
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null,lakeAudioRefresh=-Infinity;
-function frame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}groundDashCooldown=Math.max(0,groundDashCooldown-dt);if(!groundDashHeld())resumeGroundDashSpeed=null;if(axelLanding){axelLanding.age+=dt;if(axelLanding.age>=AXEL_RECOVERY){const speed=axelLanding.speed,nextJump=axelLanding.nextJump;axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;if(nextJump&&groundDashHeld())queuedJump=true;if(!groundDashHeld()){if(!queuedJump&&startGroundDash()){groundDash.age=.10;groundDash.releaseAge=0;groundDash.releaseSpeed=speed;}else resumeGroundDashSpeed=null;}}}updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
+function frame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
 const {u,v}=readMoveInput();let dx=0,dz=0,speed=RUN_SPEED;
 if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){steerGroundDash(axelLanding,u,v,dt);dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingRide||pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;

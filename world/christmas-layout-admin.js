@@ -920,28 +920,11 @@ export function buildWinterLandPreview(T){
   const h=new T.Group(),m=new T.Group();dial.add(h,m);block(h,wood,0,.23,0,.10,.46,.05);block(m,wood,0,.33,0,.065,.66,.045);clockHands.push({h,m});
  }
  solid(cl.x,cl.z,3.1,19.2);
- // Local +Z faces west; local +X points south (right when viewed from the plaza).
+ // Stage 2: retain the original position, west-facing axis and collision envelope.
  const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
  floor(wg,33,12,stone);
- for(const side of [-1,1])for(const foot of [-1,1])beam(wg,red,[foot*8.3,.55,side*2.5],[0,w.hub,side*1.05],.43);
- beam(wg,gold,[0,w.hub,-3],[0,w.hub,3],.45);
- const rotor=new T.Group();rotor.position.y=w.hub;wg.add(rotor);
- const bulbs=[];for(const side of [-1,1]){
-  ring(rotor,gold,w.r,.18,0,side*.83);ring(rotor,lamp,w.r-.25,.055,0,side*.97);
-  for(let j=0;j<96;j++){const a=j*Math.PI/48;bulbs.push([w.r*Math.cos(a),w.r*Math.sin(a),side*.98]);}
-  for(let j=0;j<12;j++){const a=j*Math.PI/6;beam(rotor,gold,[0,0,side*.83],[w.r*Math.cos(a),w.r*Math.sin(a),side*.83],.095);}
- }
- lights(rotor,bulbs,.12);mesh(ball,gold,rotor,0,0,0,.92,.92,1.3);
- const cabins=[];
- for(let i=0;i<12;i++){
-  const a=i*Math.PI/6,p=new T.Group();p.position.set(w.r*Math.cos(a),w.r*Math.sin(a),0);rotor.add(p);
-  const cab=new T.Group();p.add(cab);cabins.push(cab);
-  beam(cab,gold,[0,0,0],[0,-.49,0],.10);
-  cyl(cab,i%2?red:blue,0,-1.73,0,.93,.45);cyl(cab,gold,0,-.62,0,1,.14);
-  for(let k=0;k<8;k++){const q=k*Math.PI/4;block(cab,gold,Math.cos(q)*.87,-1.15,Math.sin(q)*.87,.095,1.05,.095);}
-  mesh(new T.CylinderGeometry(.85,.85,.86,8,1,true),new T.MeshBasicMaterial({color:0xffdca0,transparent:true,opacity:.28,side:T.DoubleSide,depthWrite:false}),cab,0,-1.14,0);
-  mesh(ball,gold,cab,0,-.59,0,1.02,.38,1.02);mesh(ball,snow,cab,0,-.47,0,.92,.25,.92);
- }
+ const wheelCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
+ const wheel=buildGoldenFerrisWheel(T,wg,w,{compact:wheelCompact});
  for(let z=-12.5;z<=12.5;z+=2.5)solid(w.x,w.z+z,2.75,4);
  for(const x of [-2.5,2.5])for(const z of [-8.3,8.3])solid(w.x+x,w.z+z,.85,w.hub);
  const ca=WINTER_LAND.carousel,cg=group(ca.x,ca.z,'Winter carousel');cyl(cg,stone,0,.18,0,ca.r+.5,.36);
@@ -968,10 +951,162 @@ export function buildWinterLandPreview(T){
  const entryLights=[];for(let i=0;i<=38;i++)entryLights.push([-3.8+i*.2,4.25,.26]);lights(entry,entryLights,.075);
  let lastMinute=-1;
  function update(t,night){
-  const a=-t*Math.PI*2/w.seconds;rotor.rotation.z=a;for(const cab of cabins)cab.rotation.z=-a;
+  wheel.update(t,night);
   ride.rotation.y=t*.16;seatGroups.forEach((s,i)=>s.position.y=1.35+.20*Math.sin(t*1.4+i*Math.PI/4));
   const d=new Date(),minute=d.getHours()*60+d.getMinutes();if(minute!==lastMinute){lastMinute=minute;for(const {h,m} of clockHands){h.rotation.z=-minute*Math.PI/360;m.rotation.z=-d.getMinutes()*Math.PI/30;}}
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update};
+}
+
+
+/** Rotation sign is relative to the west-facing wheel face, not world Y. */
+export function ferrisWheelPose(spec,t,i=0){
+ const angle=-t*Math.PI*2/spec.seconds,phase=i*Math.PI/6+angle;
+ return {angle,x:spec.r*Math.cos(phase),y:spec.hub+spec.r*Math.sin(phase),z:0};
+}
+/** Golden winter wheel: batched static geometry, twelve upright instanced cabins,
+ * continuous physical light strips, additive joint-star shader, zero real-time lights. */
+export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
+ const seg=compact?64:112,radial=compact?8:12,detail=compact?16:28;
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.42,...extra});
+ const mats={
+  frame:std(0xc49345,{metalness:.56,roughness:.30}),
+  trim:std(0xf7cc79,{metalness:.36,roughness:.27}),
+  enamel:std(0x87333c,{metalness:.15,roughness:.44}),
+  ivory:std(0xffe3ac,{roughness:.46}),
+  snow:std(0xeaf3fc,{roughness:.88}),
+  glass:std(0xffce85,{emissive:0xf39a39,emissiveIntensity:.85,roughness:.22,metalness:.08}),
+  light:new T.MeshBasicMaterial({color:0xffe5a8,toneMapped:false})
+ };
+ const dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
+ // Merge geometry once per material. All pieces are authored in their parent's local coordinates.
+ function batch(){
+  const bins={};
+  function add(key,g,x=0,y=0,z=0,sx=1,sy=1,sz=1,q=null){
+   dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.quaternion.identity();if(q)dummy.quaternion.copy(q);dummy.updateMatrix();
+   g.applyMatrix4(dummy.matrix);const h=g.index?g.toNonIndexed():g;
+   const p=h.getAttribute('position'),n=h.getAttribute('normal'),b=bins[key]||(bins[key]={p:[],n:[]});
+   for(let i=0;i<p.count;i++){b.p.push(p.getX(i),p.getY(i),p.getZ(i));b.n.push(n.getX(i),n.getY(i),n.getZ(i));}
+   if(h!==g)h.dispose();g.dispose();
+  }
+  function box(k,x,y,z,a,b,d){add(k,new T.BoxGeometry(1,1,1),x,y,z,a,b,d);}
+  function sphere(k,x,y,z,a,b,d){add(k,new T.SphereGeometry(1,detail,compact?8:14),x,y,z,a,b,d);}
+  function lathe(k,profile,x=0,y=0,z=0){add(k,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),detail),x,y,z);}
+  function rod(k,a,b,r){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),len=v.length();if(len<1e-5)return;const q=new T.Quaternion().setFromUnitVectors(up,v.normalize());A.add(B).multiplyScalar(.5);add(k,new T.CylinderGeometry(r,r,len,radial),A.x,A.y,A.z,1,1,1,q);}
+  function ring(k,r,t,x=0,y=0,z=0,horizontal=false,segments=seg){const q=horizontal?new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2):null;add(k,new T.TorusGeometry(r,t,radial,segments),x,y,z,1,1,1,q);}
+  function finish(parent,instances=0){return Object.entries(bins).map(([k,b])=>{
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.computeBoundingSphere();
+   const m=instances?new T.InstancedMesh(g,mats[k],instances):new T.Mesh(g,mats[k]);m.name='Ferris · '+k;m.castShadow=false;m.receiveShadow=k!=='light';parent.add(m);
+   if(instances){m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;}return m;
+  });}
+  return {add,box,sphere,lathe,rod,ring,finish};
+ }
+ const R=w.r,H=w.hub,stand=batch();
+ // Sculpted double A-frame with layered plinths, gold edges and luminous front ribs.
+ for(const side of [-1,1])for(const foot of [-1,1]){
+  const x=foot*8.3,z=side*2.5,top=[0,H,side*1.05],base=[x,.65,z];
+  stand.box('frame',x,.31,z,1.75,.62,1.65);stand.box('trim',x,.66,z,1.46,.13,1.38);
+  stand.rod('enamel',base,top,.46);stand.rod('frame',[x-.27,.7,z],[ -.18,H-.12,side*1.05],.12);
+  stand.rod('trim',[x+.27,.7,z],[.18,H-.12,side*1.05],.12);
+  for(const offset of [-.24,.24])stand.rod('light',[x+offset,.83,z+side*.39],[offset*.45,H-.3,side*1.44],.055);
+ }
+ stand.rod('frame',[0,H,-3],[0,H,3],.53);
+ for(const side of [-1,1]){
+  stand.sphere('trim',0,H,side*2.75,.85,.85,.32);
+  stand.ring('light',.61,.045,0,H,side*3.0);
+  stand.rod('frame',[-6.4,4,side*2.2],[6.4,4,side*2.2],.16);
+ }
+ const standMeshes=stand.finish(root);
+ const rotor=new T.Group();rotor.name='Golden truss rotor';rotor.position.y=H;root.add(rotor);
+ const frame=batch(),stars=[];
+ const point=(r,a,z)=>[r*Math.cos(a),r*Math.sin(a),z];
+ // Two full circular frames and two inner decorative rings, linked by a structural truss.
+ for(const side of [-1,1]){
+  const z=side*.88,face=side*1.11;
+  for(const [r,t] of [[R,.165],[R-.72,.10],[R*.64,.105],[R*.31,.075]]){
+   frame.ring('frame',r,t,0,0,z);
+   frame.ring('light',r,.048,0,0,face);
+  }
+  frame.ring('trim',R-.36,.065,0,0,z);
+  frame.ring('trim',1.16,.16,0,0,z);
+  frame.ring('light',.96,.06,0,0,side*1.19);
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,b=a+Math.PI/12;
+   frame.rod('frame',point(1.05,a,z),point(R,a,z),.115);
+   frame.rod('light',point(1.15,a,face),point(R-.12,a,face),.043);
+   frame.rod('trim',point(R*.31,b,z),point(R*.64,a,z),.055);
+   frame.rod('trim',point(R*.64,b,z),point(R-.72,a,z),.055);
+   for(const rr of [R,R*.64,R*.31]){
+    const [x,y]=point(rr,a,z);frame.sphere('trim',x,y,z,.22,.22,.15);
+    stars.push([x,y,face+side*.09,rr===R?1.15:rr===R*.64?.83:.60,i*.73+rr+side]);
+   }
+   if(side===1){
+    frame.rod('frame',point(R,a,-.88),point(R,a,.88),.13);
+    frame.rod('frame',point(R-.72,a,-.88),point(R,a+Math.PI/12,.88),.065);
+   }
+  }
+ }
+ frame.sphere('trim',0,0,0,.89,.89,1.25);
+ for(const side of [-1,1]){stars.push([0,0,side*1.34,2.05,0]);frame.ring('light',.53,.062,0,0,side*1.25);}
+ const rotorMeshes=frame.finish(rotor);
+ // Rounded enclosed gondola: domed cap, sculpted lower shell, amber panoramic windows,
+ // fine mullions, beaded bands and continuous luminous rims. Shared geometry for all 12.
+ const cab=batch();
+ cab.rod('frame',[0,0,0],[0,-.49,0],.11);
+ cab.rod('trim',[-.42,-.19,0],[.42,-.19,0],.075);
+ cab.lathe('trim',[[0,-.51],[.18,-.48],[.48,-.56],[.77,-.72],[.91,-.91],[.94,-1.02]]);
+ cab.lathe('snow',[[0,-.475],[.23,-.48],[.48,-.57],[.73,-.72],[.81,-.80]]);
+ cab.lathe('enamel',[[0,-2.05],[.34,-2.04],[.66,-1.96],[.86,-1.79],[.91,-1.58]]);
+ cab.lathe('glass',[[.91,-1.58],[.96,-1.44],[.97,-1.26],[.94,-1.08],[.91,-1.02]]);
+ cab.ring('trim',.92,.065,0,-1.02,0,true,detail);
+ cab.ring('light',.94,.037,0,-1.06,0,true,detail);
+ cab.ring('trim',.92,.061,0,-1.58,0,true,detail);
+ cab.ring('light',.91,.040,0,-1.63,0,true,detail);
+ cab.ring('trim',.71,.045,0,-1.90,0,true,detail);
+ for(let k=0;k<8;k++){
+  const a=k*Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
+  cab.rod('frame',[.91*cs,-1.58,.91*sn],[.95*cs,-1.32,.95*sn],.045);
+  cab.rod('trim',[.95*cs,-1.32,.95*sn],[.91*cs,-1.02,.91*sn],.042);
+  cab.sphere('light',.88*cs,-.91,.88*sn,.065,.065,.065);
+  cab.sphere('trim',.79*cs,-1.83,.79*sn,.10,.10,.10);
+ }
+ cab.sphere('trim',0,-2.025,0,.26,.065,.26);
+ const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
+ // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
+ const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(selected.flatMap(p=>p.slice(0,3)),3));
+ geometry.setAttribute('spark',new T.Float32BufferAttribute(selected.flatMap(p=>p.slice(3)),2));geometry.computeBoundingSphere();
+ const uniforms={clock:{value:0},night:{value:0},pixelScale:{value:compact?230:360}};
+ const glow=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+ vertexShader:`
+  attribute vec2 spark;uniform float clock,night,pixelScale;varying float vGlow;
+  void main(){vec4 p=modelViewMatrix*vec4(position,1.);float d=max(1.,-p.z);
+   float tw=.78+.22*sin(clock*1.9+spark.y);vGlow=tw*mix(.26,.92,night)*(1.-smoothstep(115.,210.,d));
+   gl_PointSize=clamp(pixelScale*spark.x/d,3.,${compact?'22.':'34.'});gl_Position=projectionMatrix*p;}
+ `,
+ fragmentShader:`
+  varying float vGlow;
+  void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
+   float halo=exp(-r*r*9.)*.55;float core=exp(-r*r*65.);
+   float rays=(exp(-abs(p.x)*30.)*exp(-abs(p.y)*4.)+exp(-abs(p.y)*30.)*exp(-abs(p.x)*4.))*.62;
+   float a=(halo+core+rays)*(1.-smoothstep(.76,1.,r))*vGlow;
+   if(a<.008)discard;gl_FragColor=vec4(mix(vec3(1.,.55,.12),vec3(1.,.96,.76),clamp(core+rays,0.,1.)),a);}
+ `});
+ const flares=new T.Points(geometry,glow);flares.name='Golden star joints';rotor.add(flares);
+ // Per-frame: one rotor angle, 12 translation matrices reused across instanced materials.
+ let last=-Infinity,lastNight=null;
+ function update(t,night){
+  if(!Number.isFinite(t))return;
+  const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
+  if(t<last||t-last>=(compact?1/30:1/60)||last===-Infinity){
+   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,p.z);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
+   for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
+  }
+  uniforms.clock.value=t;
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedbc:0xffcf82);mats.glass.emissiveIntensity=night?1.5:.48;}
+ }
+ update(0,false);
+ return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
 }

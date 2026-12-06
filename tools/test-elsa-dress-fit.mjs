@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {elsaYokePoint,elsaSkirtPoint,elsaDressFabricPixels,elsaCorsetPoint} from '../world/elsa-costume-admin.js';
+import {elsaYokePoint,elsaSkirtPoint,elsaDressFabricPixels,elsaCorsetPoint,elsaDressEmbroidery} from '../world/elsa-costume-admin.js';
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 function verify(check){
  const profile=[[.0,0,0],[.105,0,0],[.15,.30,.275],[.22,.485,.445],[.32,.595,.55],[.45,.665,.61],[.53,.68,.624],[.58,.671,.622],[.64,.642,.608],[.69,.632,.603],[.73,.65,.616],[.78,.718,.654],[.83,.803,.716],[.88,.866,.756],[.93,.914,.783]];
@@ -42,3 +42,16 @@ function verifyStraightDress(check){
  return {maxSeam,minHem,maxYoke,minYokeClearance,neckline:.715};
 }
 console.log(verifyStraightDress(assert.ok));
+
+function verifyDecoration(check){
+ const out=[];
+ for(const W of [256,512])for(const kind of ['corset','skirt','sleeve']){
+  const data=new Uint8Array(W*W*4);for(let i=0;i<data.length;i+=4){data[i]=111;data[i+1]=190;data[i+2]=222;data[i+3]=255;}
+  const count=elsaDressEmbroidery(data,W,W,kind);
+  let changed=0;for(let i=0;i<data.length;i+=4){if(data[i]!==111)changed++;check(data[i+3]===255,'no transparent skin gaps');}
+  check(changed>W*W*.008&&changed<W*W*.24,'sparse readable embroidery');
+  for(let i=(W-1)*W*4;i<data.length;i+=4)check(data[i]===111&&data[i+1]===190,'waist gradient preserved');
+  out.push({W,kind,coverage:changed/(W*W),count});
+ }return out;
+}
+console.log(verifyDecoration(assert.ok));

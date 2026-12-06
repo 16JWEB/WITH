@@ -411,7 +411,7 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=55':'./christmas-layout-release.js?v=9');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=56':'./christmas-layout-release.js?v=10');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
@@ -433,14 +433,14 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=35')).buildMeadow
  }
 
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=55':'./christmas-layout-release.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=56':'./christmas-layout-release.js?v=10');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 startupStep='게임 하우스 및 배경';
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=55':'./christmas-layout-release.js?v=9');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=56':'./christmas-layout-release.js?v=10');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
 if(worldAccess()){
  startupStep='위드스퀘어 광장';
  const {buildWithSquare}=await import('./with-square-admin.js?v=2');
@@ -899,7 +899,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 startupStep='이동 효과';
 const {createDashTrail}=await import('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=55':'./christmas-layout-release.js?v=9')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=56':'./christmas-layout-release.js?v=10')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.

@@ -117,7 +117,7 @@ export function meadowGrassAllowed(x,z,layout,obstacles){
  if(Math.abs(x)>layout.limit-.6||Math.abs(z)>layout.limit-.6)return false;
  if(Math.abs(x)<2.75&&Math.abs(z)<20.1||Math.abs(z)<1.95&&Math.abs(x)<14.6||Math.hypot(x,z)<3.85)return false;
  if(layout.roads.some(p=>Math.abs(x-p.x)<p.w/2+.42&&Math.abs(z-p.z)<p.d/2+.42))return false;
- if(layout.plots.some(p=>p.id!=='windmill-hill'&&Math.abs(x-p.x)<p.half+.15&&Math.abs(z-p.z)<p.half+.15))return false;
+ if(layout.plots.some(p=>p.id!=='windmill-hill'&&!(p.id==='lake-reserve'&&layout.lakeClear)&&Math.abs(x-p.x)<p.half+.15&&Math.abs(z-p.z)<p.half+.15))return false;
  return !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.45);
 }
 function meadowDetails(T,scene,layout,obstacles,compact){

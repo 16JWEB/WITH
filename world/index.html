@@ -321,7 +321,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=8');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=9');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -352,7 +352,7 @@ if(indoors){
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
-  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=7':'./premium-cabinets-release.js?v=1');
+  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=7':'./premium-cabinets-release.js?v=2');
   if(worldAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:winter&&premiumRoom,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
@@ -374,10 +374,10 @@ if(indoors){
    }
   }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
  }
- // Public rooms get only the completed WORD CATCH cabinet; unfinished games remain admin previews.
+ // Public rooms get completed WORD CATCH and WORD ALCHEMIST cabinets; unfinished games remain admin previews.
  if(isGameHouse&&worldAccess()){
   try{
-   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=5'),import('./abc-arcade-stage2.js?v=3')]);
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=6'),import('./abc-arcade-stage2.js?v=3')]);
    if(worldAccess()){
     const preview=buildWordCabinets(T,{publicRelease:!adminWorld,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
@@ -1089,7 +1089,7 @@ let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=fal
 const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction'),touchInteract=document.getElementById('touchInteract');
  const touchInteractionMedia=matchMedia('(any-pointer:coarse)');
  // Arcade controls exist only in interiors containing the cabinet.
- const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=adminWorld?wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null:null;
+ const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null;
  const allArcades=[arcade,catchArcade,alchemyArcade];
  const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null;
  window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled)shop.close();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
@@ -1099,7 +1099,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  if(catchArcade&&worldAccess()){
   try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=28'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
- if(alchemyArcade&&hasAdminAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=8'),import('./word-catch-avatar.js?v=3')]);if(hasAdminAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>hasAdminAccess()&&isGameHouse}),canAccess:()=>hasAdminAccess()&&worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
+ if(alchemyArcade&&worldAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=9'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
  function uiFor(c){return c&&c===alchemyArcade?alchemyUI:c&&c===catchArcade?catchUI:c&&c===arcade?abcUI:null;}
  function activeArcadeUI(){return alchemyUI?.isOpen?alchemyUI:catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
  arcadeUI={get isOpen(){return !!activeArcadeUI();},get isPlaying(){return !!activeArcadeUI()?.isPlaying;},open(c){try{return uiFor(c)?.open()??false;}catch(error){console.error('WITH arcade open failed',error);try{uiFor(c)?.close();}catch{}clear();if(arcadeAction){arcadeAction.textContent='게임 열기 실패 · 다시 시도';arcadeAction.hidden=false;}return false;}},close(){return activeArcadeUI()?.close();},hardwareBack(){return activeArcadeUI()?.hardwareBack()??false;}};

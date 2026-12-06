@@ -105,40 +105,39 @@ function elsaHairBaseGeometry(T,sample,compact,point=elsaHairBasePoint){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 function elsaBraidLane(id,t){
- // Alternate the outer left and right locks over the middle lock.
- // A six-crossing plait is not a helix: the unpaired lock remains in its lane.
- const swaps=6,s=clamp(t,0,1)*swaps,k=Math.min(swaps-1,Math.floor(s)),f=s-k,lanes=[0,1,2];
- for(let i=0;i<k;i++){const a=i%2===0?0:2,b=1;[lanes[a],lanes[b]]=[lanes[b],lanes[a]];}
- const outer=k%2===0?0:2,at=lanes.indexOf(id),moving=at===outer||at===1;
- const to=at===outer?1:at===1?outer:at,e=elsaBangEase(f),cross=moving?Math.sin(Math.PI*f)**2:0;
+ const swaps=4,s=clamp((t-.06)/.82,0,1)*swaps,k=Math.min(swaps-1,Math.floor(s)),f=s-k,lanes=[0,1,2];
+ for(let i=0;i<k;i++){const a=i%2===0?0:2;[lanes[a],lanes[1]]=[lanes[1],lanes[a]];}
+ const outer=k%2===0?0:2,at=lanes.indexOf(id),moving=at===outer||at===1,to=at===outer?1:at===1?outer:at;
+ const e=elsaBangEase(f),cross=moving?Math.sin(Math.PI*f)**2:0;
  return [lerp(at-1,to-1,e),cross*(at===outer?1:at===1?-1:0),cross];
 }
 function elsaBraidRoute(t){
- // +X shoulder, +Z front; turn in front only below the broad cheek.
- const y=lerp(1.77,.48,t),knots=[[0,2.27],[.20,1.98],[.42,1.48],[.65,.99],[.85,.72],[1,.64]];
- let i=0;while(i<knots.length-2&&t>knots[i+1][0])i++;
- const a=lerp(knots[i][1],knots[i+1][1],elsaBangEase((t-knots[i][0])/(knots[i+1][0]-knots[i][0])));
- const taper=1-.60*elsaBangEase((t-.18)/.82);
- const root=elsaBangEase(t/.16),tip=elsaBangEase((t-.88)/.12);
- const scale=taper*(1-.66*tip);
+ const y=lerp(1.77,.48,t),a=2.25-1.62*(.45*t+.55*elsaBangEase(t));
+ const root=elsaBangEase(t/.20),tip=elsaBangEase((t-.88)/.12);
+ const scale=(1-.40*elsaBangEase((t-.30)/.65))*(1-.70*tip);
  return {y,a,scale,root,tip};
 }
+function elsaBraidRadius(t,id){
+ const {scale}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
+ const cap=Math.sqrt(Math.max(0,1-(1-clamp(t/.09,0,1))**2))*Math.sqrt(Math.max(0,1-(1-clamp((1-t)/.045,0,1))**2));
+ // The upper lock swells at the crossover, producing distinct rounded lobes.
+ return .126*scale*cap*(.91+.09*lane[2]+.07*Math.max(0,lane[1]));
+}
+function elsaBraidAxis(sample,t){
+ const {y,a,scale,root}=elsaBraidRoute(t),p=sample(y,a),lift=lerp(.048,.275,root)*scale+.035*(1-scale);
+ return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];
+}
+function elsaBraidCenter(sample,id,t){
+ const {y,a,scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t),p=sample(y,a);
+ const spacing=.145*scale*(.20+.80*root)*(1-.92*tip),ang=a+spacing*lane[0]/Math.max(.38,Math.hypot(p[0],p[2])),q=sample(y,ang);
+ const lift=lerp(.048,.275,root)*scale+.035*(1-scale)+.112*scale*lane[1]*root*(1-tip);
+ return {p:[q[0]+lift*Math.sin(ang),y,q[2]+lift*Math.cos(ang)],a:ang};
+}
 function elsaBraidPoint(sample,id,t,phi){
- const {y,a,scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
- // Surface coordinates follow the live body profile, including its different appearance modes.
- // Broad oval locks, with over/under depth separation, converge at both buried root and tip.
- const cap=Math.sqrt(Math.max(0,1-(1-clamp(t/.045,0,1))**2))*Math.sqrt(Math.max(0,1-(1-clamp((1-t)/.045,0,1))**2));
- const spacing=.136*scale*(.32+.68*root)*(1-.72*tip);
- const width=.116*scale*cap*(.90+.10*lane[2]);
- const depth=.091*scale*cap;
- const pa=sample(y,a),radius=Math.max(.37,Math.hypot(pa[0],pa[2]));
- const ang=a+(spacing*lane[0]+width*Math.cos(phi))/radius;
- const p=sample(y,ang);
- const cross=.097*scale*lane[1]*root*(1-tip);
- // Keep the rear side of every lock outside the skin; buried at root under the crown.
- const lift=lerp(.115,.218,root)*scale+.025*(1-scale);
- const offset=Math.max(.026,lift+cross+depth*Math.sin(phi));
- return [p[0]+offset*Math.sin(ang),y,p[2]+offset*Math.cos(ang)];
+ // Solid round cross sections around each lock's center, not a surface strip wrapped around the body.
+ // The three centers weave over and under while the soft oval section stays stable.
+ const {p,a}=elsaBraidCenter(sample,id,t),r=elsaBraidRadius(t,id),c=Math.cos(phi),s=Math.sin(phi);
+ return [p[0]+r*(Math.cos(a)*c+Math.sin(a)*s*.96),p[1],p[2]+r*(-Math.sin(a)*c+Math.cos(a)*s*.96)];
 }
 function elsaBraidGeometry(T,sample,id,compact){
  const rows=compact?42:66,cols=compact?12:16,pos=elsaBraidPoint(sample,id,0,0),idx=[];
@@ -340,10 +339,10 @@ export function createElsaItem(T,id,sample,compact=false){
   const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
   const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});
   const base=add(T,root,elsaHairFlowGeometry(T,elsaHairBaseGeometry(T,sample,compact,elsaNapePoint),compact),silk);base.name='Elsa hair · extended fitted nape';
-  // Stage 4: alternating left/right locks, not the former spiral cords.
+  // Rounded plait: four generous crossings with full-volume, softly swollen locks.
   for(let i=0;i<3;i++){const lock=add(T,root,elsaHairFlowGeometry(T,elsaBraidGeometry(T,sample,i,compact),compact,i),silk);lock.name='Elsa hair · plait lock '+(i+1);installElsaBraidMotion(T,lock);}
-  const tieT=(1.77-.57)/(1.77-.48),tieRoute=elsaBraidRoute(tieT),tieP=sample(tieRoute.y,tieRoute.a),tieLift=lerp(.115,.218,tieRoute.root)*tieRoute.scale+.025*(1-tieRoute.scale);
-  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(tieP[0]+tieLift*Math.sin(tieRoute.a),tieRoute.y,tieP[2]+tieLift*Math.cos(tieRoute.a));tie.scale.set(1,.55,1);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
+  const tieT=(1.77-.57)/(1.77-.48),tieP=elsaBraidAxis(sample,tieT);
+  const tie=add(T,root,new T.SphereGeometry(.085,10,7),ice);tie.position.set(...tieP);tie.scale.set(1,.45,1);tie.name='Elsa hair · moving braid tie';installElsaBraidMotion(T,tie,tieT);
   elsaCrystalCluster(T,root,sample,crystal);
  }else throw Error('Unknown Elsa item '+id);
  return root;

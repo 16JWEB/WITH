@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'1.89':'1.59';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'1.90':'1.59';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -282,8 +282,15 @@ function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
 let groundHeightAt=()=>0,terrainMesh=null,terrainCameraLimit=null,terrainAirOffset=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0;
+let interiorCameraLimit=roomCameraLimit;
 if(indoors){
- const room=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;
+ let room=null;
+ if(adminWorld&&winter&&isGameHouse&&hasAdminAccess())try{
+  const {buildGameHall}=await import('./game-house-room-admin.js?v=1');
+  if(hasAdminAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
+ }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
+ const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
+ interiorCameraLimit=room.cameraLimit||roomCameraLimit;
  // Only the designated game cottage loads the arcade and its collision geometry.
  if(isGameHouse&&worldAccess()){
   try{
@@ -305,10 +312,10 @@ if(indoors){
    }
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
- scene.background.setHex(0x9a785b);scene.fog=null;camera.far=55;camera.fov=58;camera.updateProjectionMatrix();
+ scene.background.setHex(0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
- expansion={update(){}};sceneryDetail={update(){}};doors=[roomDoor(houseId)];
+ expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
  const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=9':'./christmas.js?v=30');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
@@ -949,7 +956,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.89':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.90':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1004,7 +1011,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.89':'1.59');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.90':'1.59');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1651,7 +1658,7 @@ function followCamera(dt,instant=false){
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-(towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y))/-dy)):viewDistance;
-  const obstacleClear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+  const obstacleClear=indoors?Math.min(interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const clear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;

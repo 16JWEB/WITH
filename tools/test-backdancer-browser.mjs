@@ -21,10 +21,10 @@ const server=createServer(async(req,res)=>{
  }catch{res.writeHead(404);res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
-const results={mode:'Chromium software WebGL; mobile is emulated, not physical hardware',worlds:[],public:null,errors:[]};
+const results={mode:'Google Chrome software WebGL; mobile is emulated, not physical hardware',worlds:[],public:null,errors:[]};
 let browser;
 try{
- browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--enable-precise-memory-info']});
+ browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--enable-precise-memory-info']});
  for(const [name,options] of [['desktop',{viewport:{width:1280,height:720},deviceScaleFactor:1}],['mobile-landscape',{...devices['Pixel 7'],viewport:{width:915,height:412},screen:{width:915,height:412},deviceScaleFactor:1}]]){
   const context=await browser.newContext({...options,serviceWorkers:'block'});
   await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{
@@ -46,7 +46,7 @@ try{
    assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.89');
    await frame.locator('#skillToggle').click();
    await frame.locator('#firestarterBackdancerCount').waitFor({state:'visible',timeout:30000});
-   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);await child.waitForFunction(()=>document.getElementById('firestarterSoundtrack')?.textContent.includes('음원 변경'),{},{timeout:30000});
+   const child=page.frames().find(f=>f.url().includes('/world/'));assert.ok(child);w.audioSupport=await child.evaluate(()=>new Audio().canPlayType('audio/mp4; codecs="mp4a.40.2"'));assert.ok(w.audioSupport,'browser requires AAC-LC support');try{await child.waitForFunction(()=>document.getElementById('firestarterSoundtrack')?.textContent.includes('음원 변경'),{},{timeout:30000});}catch(e){w.audioState=await child.evaluate(()=>({label:document.getElementById('firestarterSoundtrack')?.textContent,note:document.getElementById('firestarterSoundtrack')?.parentElement?.innerText,media:window.__motionMedia.map(r=>({duration:Number.isFinite(r.audio.duration)?r.audio.duration:null,readyState:r.audio.readyState,networkState:r.audio.networkState,error:r.audio.error?{code:r.audio.error.code,message:r.audio.error.message}:null}))}));throw e;}
    assert.ok(w.audioAsset,'bundled source soundtrack must load');
    // Confirm the world has rendered WebGL rather than treating a DOM-only page as success.
    const canvas=frame.locator('#stage > canvas').first();

@@ -1569,6 +1569,50 @@ export function buildWinterLandLights(T,{compact=false,sites=winterLandLightPlan
  }
  return {root,update,stats:{realLights:count,sites:sites.length}};
 }
+function festivalLightPlan(roads,w,ca,cl,fences,compact=false){
+ const points=[],seen=new Set(),strips=[];
+ const add=(x,y,z,silver=false,size=1)=>{if(![x,y,z,size].every(Number.isFinite)||Math.abs(x)>107||Math.abs(z)>107)return;const key=[x,y,z].map(v=>Math.round(v*2)).join(':');if(seen.has(key))return;seen.add(key);points.push({x,y,z,silver,size});};
+ const ring=(x,z,rx,rz,y,n,offset=0)=>{for(let i=0;i<n;i++){const a=offset+i*Math.PI*2/n;add(x+rx*Math.cos(a),y,z+rz*Math.sin(a),i%3===1,1.35);}};
+ for(const [k,r] of roads.entries()){
+  const vertical=r.axis==='z',length=vertical?r.d:r.w,step=compact?5:3.8,n=Math.max(1,Math.floor(length/step));
+  for(const side of [-1,1])for(let i=0;i<n;i++){
+   const d=(i+.5)*length/n-length/2;
+   const x=r.x+(vertical?side*(r.w/2-.30):d),z=r.z+(vertical?d:side*(r.d/2-.30));
+   if(roads.some((q,j)=>j!==k&&Math.abs(x-q.x)<q.w/2-.28&&Math.abs(z-q.z)<q.d/2-.28))continue;
+   add(x,.115,z,(i+k+(side>0?1:0))%3===1,1);
+   const half=Math.min(1.1,length/n*.30);
+   strips.push({x,z,vertical,half,silver:(i+k+(side>0?1:0))%3===1});
+  }
+ }
+ ring(ca.x,ca.z,ca.r*ca.scale+1.1,ca.r*ca.scale+1.1,.13,compact?24:40);
+ ring(w.x-1.8,w.z,7.8,21.5,.13,compact?24:40);
+ ring(cl.x,cl.z,4.5,4.5,.13,compact?12:20);
+ ring(0,0,22,22,.14,compact?28:48);
+ for(const [x1,z1,x2,z2] of fences){const n=Math.max(1,Math.ceil(Math.hypot(x2-x1,z2-z1)/(compact?2.8:1.9)));for(let i=0;i<=n;i++)add(x1+(x2-x1)*i/n,1.12,z1+(z2-z1)*i/n,i%2===1,1.15);}
+ return {points,strips};
+}
+export function buildFestivalLightNetwork(T,{compact=false}={}){
+ const root=new T.Group();root.name='Christmas gold and silver festival lights';
+ const plan=festivalLightPlan(expansionLayout(true).roads,WINTER_LAND.wheel,WINTER_LAND.carousel,WINTER_LAND.clock,WINTER_LAND_DECOR.fences,compact);
+ const uniforms={clock:{value:0},night:{value:0}};
+ // Two low-cost draw batches; no point lights, collisions or extra render passes.
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(plan.points.flatMap(p=>[p.x,p.y,p.z]),3));
+ geo.setAttribute('spark',new T.Float32BufferAttribute(plan.points.flatMap((p,i)=>[p.silver?1:0,p.size,i*.618]),3));geo.computeBoundingSphere();
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,toneMapped:false,
+ vertexShader:`attribute vec3 spark;uniform float clock,night;varying vec3 vColor;varying float vA;void main(){vec4 p=modelViewMatrix*vec4(position,1.);float d=max(1.,-p.z);vColor=mix(vec3(1.,.72,.24),vec3(.77,.91,1.),spark.x);vA=(.84+.16*sin(clock*1.4+spark.z))*mix(.77,1.,night);gl_PointSize=clamp(440.*spark.y/d,4.2,${compact?'15.':'23.'});gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying vec3 vColor;varying float vA;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float core=exp(-r*r*12.);float halo=exp(-r*r*3.);float alpha=(.88*core+.46*halo)*(1.-smoothstep(.7,1.,r))*vA;gl_FragColor=vec4(mix(vColor,vec3(1.,.99,.92),core*.72),alpha);}`});
+ const lights=new T.Points(geo,mat);lights.name='Gold and silver distant-visible bulbs';root.add(lights);
+ const p=[],uv=[],colors=[];
+ for(const s of plan.strips){const c=s.silver?[.62,.83,1]:[1,.65,.20];for(const [a,b] of [[-1,-1],[-1,1],[1,-1],[1,-1],[-1,1],[1,1]]){p.push(s.x+(s.vertical?a*.27:b*s.half),.077,s.z+(s.vertical?b*s.half:a*.27));uv.push(a,b);colors.push(...c);}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('lightUV',new T.Float32BufferAttribute(uv,2));g.setAttribute('tint',new T.Float32BufferAttribute(colors,3));g.computeBoundingSphere();
+ const m=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,
+ vertexShader:`attribute vec2 lightUV;attribute vec3 tint;varying vec2 vUV;varying vec3 vTint;void main(){vUV=lightUV;vTint=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float night;varying vec2 vUV;varying vec3 vTint;void main(){float a=(1.-smoothstep(.28,1.,abs(vUV.x)))*(1.-smoothstep(.65,1.,abs(vUV.y)));gl_FragColor=vec4(vTint,a*mix(.76,1.,night));}`});
+ const strips=new T.Mesh(g,m);strips.renderOrder=3;strips.name='Golden and silver promenade inlays';root.add(strips);
+ return {root,update(t,night){uniforms.clock.value=t;uniforms.night.value=night?1:0;},stats:{bulbs:plan.points.length,inlays:plan.strips.length,batches:2,realLights:0}};
+}
+
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH LAND';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
@@ -1629,6 +1673,7 @@ export function buildWinterLandPreview(T){
  function updateCord(t){for(const {id,g} of queueGates)g.update(t,rides.occupied(id)&&rides.docked(id));}
 
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);const parkLights=buildWinterLandLights(T,{compact:wheelCompact});root.add(parkLights.root);
+ const festivalNetwork=buildFestivalLightNetwork(T,{compact:wheelCompact});root.add(festivalNetwork.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
  const platformY=w.hub-w.r-5.15;
@@ -1640,7 +1685,7 @@ export function buildWinterLandPreview(T){
   rides.advance(t);updateCord(t);
   wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
   carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
-  decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);audio.update(t,pos);
+  decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);festivalNetwork.update(t,night);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update,rides,audio};
@@ -2340,7 +2385,7 @@ export function buildWinterLandNight(T,{compact=false}={}){
  vertexShader:`attribute float sparkSize,phase;uniform float night,clock;varying float v;void main(){vec3 p=position;p.y+=.14*sin(clock*.6+phase);vec4 mv=modelViewMatrix*vec4(p,1.);float d=max(1.,-mv.z);v=night*(.58+.42*sin(clock*1.7+phase))*(1.-smoothstep(75.,135.,d));gl_PointSize=clamp(260.*sparkSize/d,2.,${compact?'18.':'28.'});gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`varying float v;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float a=(exp(-r*r*10.)*.35+exp(-r*r*70.)+.55*(exp(-abs(p.x)*25.-abs(p.y)*4.)+exp(-abs(p.y)*25.-abs(p.x)*4.)))*(1.-smoothstep(.75,1.,r))*v;gl_FragColor=vec4(1.,.85,.48,a);}`});
  const points=new T.Points(sg,sm);points.name='Floating golden star glints';root.add(points);
- let previous=null;function update(t,night,pos){if(previous!==night){previous=night;uniforms.night.value=night?1:0;root.visible=!!night;}if(night){su.clock.value=t;if(pos)root.visible=Math.hypot(pos.x-72,pos.z+21)<150;}}
+ let previous=null;function update(t,night,pos){if(previous!==night){previous=night;uniforms.night.value=night?1:0;root.visible=!!night;}if(night){su.clock.value=t;if(pos)root.visible=Math.hypot(pos.x-72,pos.z+21)<250;}}
  update(0,false);return {root,update,stats:{groundPools:spots.length,stars:sizes.length,realLights:0,batches:2}};
 }
 /** Distance attenuation is bounded and reaches silence outside the audible radius. */

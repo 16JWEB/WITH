@@ -8,7 +8,9 @@ const presets={
  night:{sky:[0x182b50,0x405a82,0x7b98bc],hemi:0xc3dbff,ground:0x9faabf,sun:0xc7d8ff,ambient:1.38,key:1.15,festival:1,stars:.85}
 };
 export function normalizeSettings(value,winter){
- return {time:TIMES.includes(value?.time)?value.time:winter?'night':'day',weather:winter?(WEATHERS.includes(value?.weather)?value.weather:'light'):'clear'};
+ // Christmas is a permanent winter night, regardless of saved or requested settings.
+ if(winter)return {time:'night',weather:'light'};
+ return {time:TIMES.includes(value?.time)?value.time:'day',weather:'clear'};
 }
 export function snowBudget(compact,weather){return (compact?{clear:0,light:64,snow:128,heavy:200}:{clear:0,light:150,snow:320,heavy:520})[weather]||0;}
 const fogFactor={clear:1,light:.96,snow:.85,heavy:.61};

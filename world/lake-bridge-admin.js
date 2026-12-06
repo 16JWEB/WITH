@@ -8,9 +8,12 @@ export function lakeWalkPaths(){
  const sets=[[[-11,78],[-9,87],[-18,94],[-36,98],[-55,99],[-75,97],[-88,92],[-94,85],[-88,78]],[[-11,78],[-2.8,69],[-2.4,55],[-6,43],[-19,32],[-39,24],[-60,23],[-79,24]]];
  return sets.map(anchors=>{const out=[];for(let i=0;i<anchors.length-1;i++){const a=anchors[Math.max(0,i-1)],b=anchors[i],c=anchors[i+1],d=anchors[Math.min(anchors.length-1,i+2)],n=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/.35);for(let j=0;j<n;j++){const t=j/n,v=k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(-a[k]+3*b[k]-3*c[k]+d[k])*t*t*t);out.push({x:v(0),z:v(1)});}}const end=anchors.at(-1);out.push({x:end[0],z:end[1]});return out;});
 }
+const lakePathCache=new WeakMap();
 export function lakePathDistance(x,z,paths){
  if(x<-100||x>6||z<17||z>105)return Infinity;
- let best=Infinity;for(const p of paths)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,(x-a.x-dx*t)**2+(z-a.z-dz*t)**2);}return Math.sqrt(best);
+ let groups=lakePathCache.get(paths);
+ if(!groups){groups=[];for(const p of paths)for(let k=1;k<p.length;k+=16){const group={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,segments:[]};for(let i=k;i<Math.min(k+16,p.length);i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z;group.minX=Math.min(group.minX,a.x,b.x);group.maxX=Math.max(group.maxX,a.x,b.x);group.minZ=Math.min(group.minZ,a.z,b.z);group.maxZ=Math.max(group.maxZ,a.z,b.z);group.segments.push({x:a.x,z:a.z,dx,dz,inv:1/(dx*dx+dz*dz||1)});}groups.push(group);}lakePathCache.set(paths,groups);}
+ let best=Infinity;for(const g of groups){const bx=Math.max(0,g.minX-x,x-g.maxX),bz=Math.max(0,g.minZ-z,z-g.maxZ);if(bx*bx+bz*bz>=best)continue;for(const a of g.segments){const px=x-a.x,pz=z-a.z,t=Math.max(0,Math.min(1,(px*a.dx+pz*a.dz)*a.inv));best=Math.min(best,(px-a.dx*t)**2+(pz-a.dz*t)**2);}}return Math.sqrt(best);
 }
 export function bridgeObstacles(B){
  const out=[];for(const s of [-1,1])for(let x=B.west+1.8;x<=B.east-1.8;x+=.5){const z=B.z+s*B.rail,y=bridgeHeight(x,B.z,B);out.push({x,z,r:.22,h:1.34,cameraSpheres:[{x,y:y+.48,z,r:.26},{x,y:y+1.1,z,r:.29}]});}return out;
@@ -31,6 +34,8 @@ export function buildLakeBridge(T,{spec:L,compact=false}){
  const len=B.east-B.west,n=Math.ceil(len/.25),pos=[],uv=[],idx=[];
  for(let i=0;i<=n;i++){const x=B.west+len*i/n,y=bridgeHeight(x,B.z,B);for(const side of [-1,1]){pos.push(x,y,B.z+side*B.half);uv.push(side===-1?0:1,(x-B.west)/2.4);}if(i){const a=(i-1)*2,b=a+2;idx.push(a,a+1,b,a+1,b+1,b);}}
  const surface=indexed(pos,idx,uv,deckMat,'Walkable arched bridge deck');surface.castShadow=true;
+ // Close the deck into a solid timber slab while keeping the exact original walkable surface.
+ const shell=[],shellIdx=[],shellUV=[];for(let i=0;i<=n;i++){const x=B.west+len*i/n,y=bridgeHeight(x,B.z,B);for(const [dy,z] of [[0,-B.half],[-.16,-B.half],[-.16,B.half],[0,B.half]]){shell.push(x,y+dy,B.z+z);shellUV.push(x/2.4,(z+B.half)/(B.half*2)+dy);}if(i){for(let j=0;j<3;j++){const a=(i-1)*4+j,b=a+4;shellIdx.push(a,b,a+1,a+1,b,b+1);}}}shellIdx.push(0,1,2,0,2,3,n*4,n*4+2,n*4+1,n*4,n*4+3,n*4+2);const slab=indexed(shell,shellIdx,shellUV,dark,'Solid timber deck sides and underside');slab.castShadow=true;
  const beams=[],rails=[],posts=[],caps=[],supports=[],bolts=[];
  for(let i=0;i<Math.ceil(len/.85);i++){const x=B.west+len*i/Math.ceil(len/.85),x2=B.west+len*(i+1)/Math.ceil(len/.85),a=bridgeHeight(x,B.z,B),b=bridgeHeight(x2,B.z,B),mx=(x+x2)/2,dy=b-a,ang=Math.atan2(dy,x2-x),sl=Math.hypot(dy,x2-x);
   for(const s of [-1,1]){beams.push([mx,(a+b)/2-.19,B.z+s*1.64,sl+.035,.32,.26,ang]);if(mx>B.west+1.8&&mx<B.east-1.8)for(const h of [.46,1.14])rails.push([mx,(a+b)/2+h,B.z+s*B.rail,sl+.055,.14,.16,ang]);}
@@ -38,6 +43,6 @@ export function buildLakeBridge(T,{spec:L,compact=false}){
  for(let x=B.west+2;x<B.east-1.6;x+=2.6){const y=bridgeHeight(x,B.z,B);for(const s of [-1,1]){posts.push([x,y+.64,B.z+s*B.rail,.19,1.28,.19]);caps.push([x,y+1.29,B.z+s*B.rail,.27,.12,.27]);bolts.push([x,y+.98,B.z+s*(B.rail-.10),.055,.055,.055]);}}
  for(let x=B.west+7;x<B.east-5;x+=10.5){const y=bridgeHeight(x,B.z,B),base=-3.6,h=y-base-.18;for(const s of [-1,1])supports.push([x,base+h/2,B.z+s*1.32,.45,h,.45]);supports.push([x,y-.40,B.z,.42,.30,3.45]);}
  batch(dark,beams);batch(wood,rails);batch(dark,posts);batch(wood,caps);batch(iron,bolts);batch(dark,supports);
- for(const p of paths)for(const [width,y,m] of [[3.6,.026,edge],[3.15,.036,pathMat]]){const v=[],ind=[],cross=4;for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(let j=0;j<=cross;j++){const q=(j/cross-.5)*width;v.push(p[i].x-dz/l*q,y,p[i].z+dx/l*q);}if(i)for(let j=0;j<cross;j++){const a=(i-1)*(cross+1)+j,b=a+cross+1;ind.push(a,a+1,b,a+1,b+1,b);}}indexed(v,ind,null,m,'Curved lakeside promenade');}
+ for(const p of paths)for(const [width,y,m] of [[3.6,.026,edge],[3.15,.036,pathMat]]){const v=[],ind=[],cross=1;for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(let j=0;j<=cross;j++){const q=(j/cross-.5)*width;v.push(p[i].x-dz/l*q,y,p[i].z+dx/l*q);}if(i)for(let j=0;j<cross;j++){const a=(i-1)*(cross+1)+j,b=a+cross+1;ind.push(a,a+1,b,a+1,b+1,b);}}indexed(v,ind,null,m,'Curved lakeside promenade');}
  return {root,surface,paths,spec:B,obstacles:bridgeObstacles(B),heightAt:(x,z)=>bridgeHeight(x,z,B),clearGrass:(x,z)=>Math.abs(z-B.z)<2.3&&x>=B.west&&x<=B.east||lakePathDistance(x,z,paths)<2.05};
 }

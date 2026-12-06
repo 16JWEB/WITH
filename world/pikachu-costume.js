@@ -71,8 +71,9 @@ function setLimbGeometry(p,g){if(p.geometry===g)return;p.geometry=g;p.boundingBo
 function fitLimb(entry,on){
  const p=entry.p;
  if(on){
-  if(p.geometry!==entry.fitted){entry.originalGeometry=p.geometry;entry.fitted=fittedLimb(p.geometry,entry.arm);setLimbGeometry(p,entry.fitted);}
-  if(entry.arm&&entry.root){const x=entry.root.position.x;if(entry.fittedX===undefined||Math.abs(x-entry.fittedX)>1e-6){entry.originalX=x;entry.fittedX=x+(x<0?-1:1)*.065;}entry.root.position.x=entry.fittedX;}
+  const shapeChanged=p.geometry!==entry.fitted;
+  if(shapeChanged){entry.originalGeometry=p.geometry;entry.fitted=fittedLimb(p.geometry,entry.arm);setLimbGeometry(p,entry.fitted);}
+  if(entry.arm&&entry.root){const x=entry.root.position.x;if(shapeChanged||entry.fittedX===undefined||Math.abs(x-entry.fittedX)>1e-6){entry.originalX=x;entry.fittedX=x+(x<0?-1:1)*.065;}entry.root.position.x=entry.fittedX;}
  }else{
   if(entry.fitted&&p.geometry===entry.fitted)setLimbGeometry(p,entry.originalGeometry);
   if(entry.arm&&entry.root&&entry.fittedX!==undefined&&Math.abs(entry.root.position.x-entry.fittedX)<1e-6)entry.root.position.x=entry.originalX;

@@ -39,7 +39,7 @@ function createSnow(T,scene,compact){
   attr.needsUpdate=true;
  }};
 }
-export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,festival,storageKey}){
+export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,festival,storageKey,skyRadius=145}){
  let saved;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
  let settings=normalizeSettings(saved,winter),target=presets[settings.time],progress=1;
  const ice=scene.getObjectByName('Ice surface')?.material?.userData?.withIceAtmosphere;
@@ -47,7 +47,7 @@ export function createAtmosphere(T,{scene,hemisphere,sun,winter,compact,sky,fest
  // Reuse Christmas sky; meadow gets only a lightweight single sky sphere.
  if(!sky){
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,toneMapped:false,uniforms:{upper:{value:new T.Color()},middle:{value:new T.Color()},lower:{value:new T.Color()}},vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir;uniform vec3 upper;uniform vec3 middle;uniform vec3 lower;void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-.08,.33,h));c=mix(c,upper,smoothstep(.25,.92,h));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
-  const mesh=new T.Mesh(new T.SphereGeometry(145,24,16),material);mesh.name='Meadow atmospheric sky';mesh.renderOrder=-100;scene.add(mesh);sky={uniforms:material.uniforms};
+  const mesh=new T.Mesh(new T.SphereGeometry(skyRadius,24,16),material);mesh.name='Meadow atmospheric sky';mesh.renderOrder=-100;scene.add(mesh);sky={uniforms:material.uniforms};
  }
  const state={colors:[new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color(),new T.Color()],ambient:0,key:0,festival:0,stars:0,count:0,speed:0,fog:1};
  const start={...state,colors:state.colors.map(c=>c.clone())},goal={...state,colors:state.colors.map(c=>c.clone())};

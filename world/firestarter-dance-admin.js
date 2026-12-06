@@ -1,9 +1,9 @@
-// FIRESTARTER v13 · reference frames 0–423, independent head and torso channels of the stored 16.033 s reference retarget.
+// FIRESTARTER v14 · full reference frames 0–480, independent head and torso channels of the stored 16.033 s reference retarget.
 // Intermediate gestures are authored from the existing reference keys and user feedback;
 // they are not newly measured video frames.
 // Time is relative to the new video; the last floor pose is preserved, not replaced by a loop.
 export const FIRESTARTER_DURATION=16;
-export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–423 visually reviewed at 30 fps; standing finale retargeted; floor finale provisional'});
+export const FIRESTARTER_REFERENCE=Object.freeze({start:0,end:16,source:'2026-12-06 221645',method:'frames 0–480 visually reviewed at 30 fps; floor phase manually retargeted; depth and angles estimated'});
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const A={
  hip:[32,-12,76,0,0],low:[22,-6,12,0,0],back:[35,38,12,0,0],out:[88,-8,15,0,0],
@@ -412,7 +412,7 @@ const segmentOneTravel=[
 export function firestarterRootTravel(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION);
  // Until segments 2/3 are reviewed, hold the endpoint; never rewind to the start.
- return t<=329/30?trackAt(combinedTravel,t):trackAt(standingTravel,Math.min(t,408/30));
+ return t<=329/30?trackAt(combinedTravel,t):t<=408/30?trackAt(standingTravel,t):trackAt(floorTravel,t);
 }
 export function firestarterDancePose(seconds){
  const t=clamp(Number.isFinite(seconds)?seconds:0,0,FIRESTARTER_DURATION),old=legacyFirestarterPose(t);
@@ -426,6 +426,12 @@ export function firestarterDancePose(seconds){
  // Keep the original calculation through frame 320, then replace only the overlap.
  if(t>320/30&&t<329/30)p=blendPose(segmentTwoPose(t,old),standingFinale(t,old),ease01((t-320/30)/(9/30)));
  else if(t>=329/30&&t<408/30)p=blendPose(standingFinale(t,old),old,ease01((t-400/30)/(8/30)));
+ if(t>400/30){
+  // Preserve the standing turn through frame 400. Replace its provisional
+  // floor blend with the observed descent; maintain continuous overlap.
+  const w=ease01((t-400/30)/(8/30)),next=floorFinale(t,p);
+  p=blendPose(p,next,w);p.handPlant=next.handPlant*w;
+ }
  return {...p,rootTravel:firestarterRootTravel(t)};
 }
 
@@ -491,4 +497,59 @@ const standingTravel=[[329,-.065,.86],[331,-.065,.86],[335,-.11,.86],[340,-.16,.
 function standingFinale(t,old){
  const a=trackAt(standingArms[0],t),b=trackAt(standingArms[1],t),l=trackAt(standingLegs[0],t),r=trackAt(standingLegs[1],t),c=trackAt(standingBody,t),freedom=c[10];
  return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),torsoYaw:c[6],pelvisYaw:c[7],bob:c[8],weightShift:[(1-2*c[9])*.022*freedom,0],shift:[0,0],support:[c[9]*freedom,(1-c[9])*freedom],ear:c[0]*rad*.3,earPitch:clamp(-c[3]*.25,-4,4),earFollow:clamp(c[4]*.12,-4,4),air:0,landing:turnFade(t,324/30,329/30),floor:0,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
+}
+
+// Stage 9-2: all 81 original frames 400–480 inspected (30fps).
+// Knees bend 408–414, hands reach floor 415–421, torso reclines
+// 422–430, left screen leg rises 435–439; hold, then head turns 466–480.
+// Angles and depth are manually retargeted for the much shorter Usagi limbs.
+// [frame, roll, pitch, yaw, head pitch/yaw/roll, bob, floor amount, hand plant]
+const floorBody=[
+ [400,0,5,-523,0,-8,0,-.005,0,0],
+ [404,0,5,-540,0,0,0,-.012,.05,0],
+ [408,0,8,-540,-2,0,0,-.027,.22,.05],
+ [411,0,7,-540,-3,0,0,-.048,.38,.20],
+ [414,0,1,-540,-4,0,0,-.065,.55,.65],
+ [417,0,-15,-540,-2,0,0,-.075,.70,1],
+ [420,0,-29,-540,1,0,0,-.065,.78,1],
+ [423,0,-52,-540,3,0,0,-.04,.88,1],
+ [425,0,-70,-540,4,0,0,-.015,.95,.85],
+ [427,0,-85,-540,3,0,0,0,1,.75],
+ [430,0,-90,-540,0,0,0,0,1,.72],
+ [434,0,-90,-540,0,0,0,0,1,.72],
+ [439,0,-90,-540,0,0,0,0,1,.72],
+ [465,0,-90,-540,0,0,0,0,1,.72],
+ [469,0,-90,-540,1,8,2,0,1,.72],
+ [474,0,-90,-540,1,18,5,0,1,.72],
+ [480,0,-90,-540,1,22,5,0,1,.72]
+].map(([f,...v])=>[f/30,...v]);
+// [frame, spread,pitch,elbow,wrist,yaw,upper twist,forearm roll,wrist side,twist]
+// Hands reach diagonally outward behind the hips. Once reclined they stay
+// open laterally, pitched toward the ground for the shortened arms.
+const floorArmLeft=[
+ [400,80,-10,45,0,3,4,8,0,0],
+ [404,65,4,24,0,0,3,0,0,0],
+ [408,46,16,16,-4,-8,8,-8,0,0],
+ [411,36,28,16,-8,-10,10,-12,4,0],
+ [414,42,38,12,-12,-8,8,-14,6,0],
+ [417,51,48,10,-14,-5,6,-14,8,0],
+ [420,58,52,10,-15,-3,6,-12,7,0],
+ [423,71,55,9,-12,0,6,-10,5,0],
+ [427,87,58,7,-8,0,5,-8,4,0],
+ [430,89,60,6,-5,0,5,-8,3,0],
+ [439,89,60,6,-5,0,5,-8,3,0],
+ [465,89,60,6,-5,0,5,-8,3,0],
+ [480,89,60,6,-5,0,5,-8,3,0]
+].map(([f,...v])=>[f/30,...v]);
+const floorArmRight=floorArmLeft.map(([t,...a],i)=>[t,a[0]+(i>2&&i<8?2:0),a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8]]);
+// [frame, hip,knee,ankle,spread,yaw,twist,ankle yaw,roll]
+const floorLegs=[
+ [[400,-25,50,-16,5,4,1,3,-2],[404,-38,70,-22,6,5,2,4,-3],[408,-58,99,-28,8,5,3,4,-4],[411,-72,116,-31,8,5,3,4,-4],[414,-88,131,-34,9,5,3,4,-4],[417,-92,132,-30,9,5,3,4,-4],[420,-92,126,-24,9,4,2,3,-3],[423,-82,109,-18,8,3,1,2,-2],[427,-74,101,-12,7,2,0,2,0],[430,-71,105,-12,7,2,0,2,0],[434,-71,105,-12,7,2,0,2,0],[435,-76,91,-9,7,2,0,2,0],[437,-88,42,-3,6,1,0,1,0],[439,-94,6,2,5,0,0,0,0],[446,-93,7,1,5,0,0,0,0],[460,-94,6,2,5,0,0,0,0],[480,-94,6,2,5,0,0,0,0]],
+ [[400,-25,50,-16,5,4,1,3,-2],[404,-38,70,-22,6,5,2,4,-3],[408,-58,99,-28,8,5,3,4,-4],[411,-72,116,-31,8,5,3,4,-4],[414,-88,131,-34,9,5,3,4,-4],[417,-92,132,-30,9,5,3,4,-4],[420,-92,126,-24,9,4,2,3,-3],[423,-82,109,-18,8,3,1,2,-2],[427,-74,101,-12,7,2,0,2,0],[430,-71,105,-12,7,2,0,2,0],[439,-72,106,-12,7,2,0,2,0],[460,-71,105,-12,7,2,0,2,0],[480,-71,105,-12,7,2,0,2,0]]
+].map(tr=>tr.map(([f,...v])=>[f/30,...v]));
+// Small pelvis travel while sitting down, not sliding the whole laid-out body.
+const floorTravel=[[408,-.025,.84],[414,-.025,.84],[417,-.025,.85],[421,-.025,.87],[425,-.025,.90],[430,-.025,.91],[480,-.025,.91]].map(([f,x,z])=>[f/30,x,z]);
+function floorFinale(t,old){
+ const c=trackAt(floorBody,t),a=trackAt(floorArmLeft,t),b=trackAt(floorArmRight,t),l=trackAt(floorLegs[0],t),r=trackAt(floorLegs[1],t),support=1-ease01(c[7]/.45);
+ return {...old,roll:c[0]*rad,tilt:c[1]*rad,yaw:c[2]*rad,neck:c.slice(3,6),bob:c[6],floor:c[7],handPlant:c[8],torsoYaw:0,pelvisYaw:0,weightShift:[0,0],shift:[0,0],support:[.5*support,.5*support],ear:0,earPitch:0,earFollow:0,air:0,landing:0,arms:[a.slice(0,4),b.slice(0,4)],legs:[l.slice(0,3),r.slice(0,3)],armYaw:[a[4],-b[4]],upperArmTwist:[-a[5],b[5]],forearmTwist:[-a[6],b[6]],wristSide:[-a[7],b[7]],wristTwist:[-a[8],b[8]],hipSpread:[l[3],r[3]],hipYaw:[-l[4],r[4]],thighTwist:[-l[5],r[5]],ankleYaw:[-l[6],r[6]],ankleRoll:[-l[7],r[7]]};
 }

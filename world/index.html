@@ -327,7 +327,7 @@ let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=9':'./game-house-room-release.js?v=4');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=10':'./game-house-room-release.js?v=4');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
@@ -342,7 +342,7 @@ if(indoors){
    if(hasAdminAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
-    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=9');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
+    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=10');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
    }else premiumArcades=null;
   }
  }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}
@@ -1146,7 +1146,7 @@ houseAction.addEventListener('click',()=>{if(pendingDoor)cancelRoute();else requ
 function seatEase(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
 function benchFrontEligible(p,b){
  const dx=p.x-b.x,dz=p.z-b.z,forward=dx*Math.sin(b.yaw)+dz*Math.cos(b.yaw),lateral=dx*Math.cos(b.yaw)-dz*Math.sin(b.yaw);
- return forward>=1.12&&forward<=3.0&&Math.abs(lateral)<=1.45&&dist2(p,b.front)<=1.7**2;
+ return forward>=1.12&&forward<=(b.frontRange??3.0)&&Math.abs(lateral)<=(b.kind==='sofa'?.95:1.45)&&dist2(p,b.front)<=1.7**2;
 }
 function canSit(b){
  return !rideState&&towerMode==='ground'&&!!b&&!benchSupport&&!benchExit&&!seat&&!groundDash&&!axelLanding&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&benchFrontEligible(player.position,b)&&segmentClear(player.position,b.front,obstacles)&&!blocked(b.front.x,b.front.z);
@@ -1193,7 +1193,7 @@ function standUp(){
 function updateSeat(dt){
  const st=seat,b=st.bench;st.time=Math.min(1,st.time+dt);
  const t=st.time,approach=seatEase(t/.32),sit=seatEase((t-.32)/.68),rise=Math.sin(Math.PI*sit)*.16;
- const finalX=b.x+Math.sin(b.yaw)*.23,finalZ=b.z+Math.cos(b.yaw)*.23;
+ const offset=b.seatOffset??.23,finalX=b.x+Math.sin(b.yaw)*offset,finalZ=b.z+Math.cos(b.yaw)*offset;
  player.position.x=t<.32?mix(st.fromX,b.front.x,approach):mix(b.front.x,finalX,sit);
  player.position.z=t<.32?mix(st.fromZ,b.front.z,approach):mix(b.front.z,finalZ,sit);
  if(terrainMesh)player.position.y=groundHeightAt(player.position.x,player.position.z);
@@ -1205,12 +1205,12 @@ function updateSeat(dt){
  rig.scale.set(1+.025*sit,1-.035*sit,1+.025*sit);
  for(let i=0;i<2;i++){feet[i].rotation.x=mix(feet[i].rotation.x,-.48,sit);feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+.36,sit);feet[i].position.y=mix(feet[i].position.y,restFeet[i].y-.055,sit);arms[i].rotation.x=mix(arms[i].rotation.x,-.20,sit);arms[i].rotation.z=mix(arms[i].rotation.z,(i===0?-1:1)*.07,sit);}
  articulatedRig.sync({seat:sit,ground:false});
- return t<1?'벤치에 앉는 중':'벤치에서 휴식 중';
+ return b.kind==='sofa'?(t<1?'소파에 앉는 중':'소파에서 휴식 중'):(t<1?'벤치에 앉는 중':'벤치에서 휴식 중');
 }
 function refreshBenchAction(){
  if(rideState||pendingRide){benchAction.hidden=true;return;}
  if(touchInteractionMedia.matches)return;
- const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?'벤치 이동 취소':'벤치에 앉기';
+ const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?(b.kind==='sofa'?'소파 이동 취소':'벤치 이동 취소'):(b?.kind==='sofa'?'소파에 앉기':'벤치에 앉기');
  if(benchAction.textContent!==label)benchAction.textContent=label;benchAction.hidden=!b;
 }
 
@@ -1226,7 +1226,7 @@ function refreshBenchAction(){
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
   const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
-  const bench=closestBench();if(bench)consider('앉기',bench.front,()=>requestBench(bench));
+  const bench=closestBench();if(bench)consider(bench.kind==='sofa'?'소파에 앉기':'앉기',bench.front,()=>requestBench(bench));
   return best;
  }
  function refreshTouchInteraction(){
@@ -1473,7 +1473,7 @@ function benchSeatContains(b,p){
  const q=benchLocal(b,p),flat=b.id.startsWith('rink-bench-'),half=b.id.startsWith('hill-view-')?1.10:1.45;
  return Math.abs(q.x)<=half&&q.z>=(flat?-.36:-.28)&&q.z<=.36;
 }
-function benchSeatAt(p){let best=null;for(const b of benches){if(Number.isFinite(b.seatY)&&benchSeatContains(b,p)&&(!best||benchSeatTop(b)>benchSeatTop(best)))best=b;}return best;}
+function benchSeatAt(p){let best=null;for(const b of benches){if(b.allowVault!==false&&Number.isFinite(b.seatY)&&benchSeatContains(b,p)&&(!best||benchSeatTop(b)>benchSeatTop(best)))best=b;}return best;}
 function overlapsBench(b,p){for(const o of nearbyObstacles(p,p,obstacles,0)){if(o.benchId===b.id&&dist2(o,p)<(o.r+PLAYER_RADIUS)**2)return true;}return false;}
 function benchPass(a,b){
  const seat=benchSupport||benchExit;if(!seat)return null;

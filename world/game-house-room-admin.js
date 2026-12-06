@@ -106,7 +106,7 @@ export function buildGameHall(T,compact=false){
 
  // Stage 1: furnished lounge and game-zone layout. Static geometry, no extra dynamic lights.
 export function buildGameHallLounge(T,compact=false){
- const root=new T.Group(),obstacles=[],bounds=[];root.name='WITH game hall · lounge';
+ const root=new T.Group(),obstacles=[],bounds=[],benches=[],benchTargets=[];root.name='WITH game hall · lounge';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
  const mats={oak:mat(0x92603a),dark:mat(0x593624),cream:mat(0xf2dfbd),linen:mat(0xe7cfaa),red:mat(0x9c343d),gold:mat(0xd6a454,{metalness:.35,roughness:.38}),green:mat(0x42704b),leaf:mat(0x609450),pot:mat(0xe7dfca),soil:mat(0x493c2a),light:new T.MeshBasicMaterial({color:0xffdfa0,toneMapped:false}),blue:mat(0x46718d),book:mat(0xb78246)};
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?10:16,compact?7:12),dummy=new T.Object3D(),batches=new Map();
@@ -118,24 +118,32 @@ export function buildGameHallLounge(T,compact=false){
  function put(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){const id=key+(geo===box?'b':geo===rounded?'r':'o');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);}
  const B=(key,...a)=>put(key,box,...a),O=(key,...a)=>put(key,orb,...a);
  function solid(x,z,w,d,h){bounds.push({min:[x-w/2,0,z-d/2],max:[x+w/2,h,z+d/2]});const n=Math.max(1,Math.ceil(Math.max(w,d)/Math.min(w,d)));for(let j=0;j<n;j++){const f=(j+.5)/n-.5;obstacles.push({x:x+(w>d?f*w:0),z:z+(d>=w?f*d:0),r:Math.hypot(Math.min(w,d)/2,Math.max(w,d)/n/2),h});}}
- function planeTexture(name,x,z,w,d,draw){const cv=document.createElement('canvas');cv.width=compact?512:768;cv.height=compact?512:768;const c=cv.getContext('2d');if(!c)return;draw(c,cv.width,cv.height);c.globalCompositeOperation='source-atop';let seed=91;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);for(let j=0;j<cv.height;j+=2){c.fillStyle=j%4?'rgba(40,18,12,.06)':'rgba(255,238,206,.09)';c.fillRect(0,j,cv.width,1);}for(let j=0;j<(compact?4000:10000);j++){c.fillStyle=j%2?'rgba(255,235,202,.12)':'rgba(37,13,12,.12)';c.fillRect(rand()*cv.width,rand()*cv.height,1+rand()*2,1);}c.globalCompositeOperation='source-over';const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:4;const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:t,transparent:true,alphaTest:.15,roughness:1,depthWrite:true}));m.name=name;m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);root.add(m);}
+ function planeTexture(name,x,z,w,d,draw){const cv=document.createElement('canvas');cv.width=compact?512:768;cv.height=compact?512:768;const c=cv.getContext('2d');if(!c)return;draw(c,cv.width,cv.height);c.globalCompositeOperation='source-atop';let seed=91;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);for(let j=0;j<cv.height;j+=2){c.fillStyle=j%4?'rgba(40,18,12,.06)':'rgba(255,238,206,.09)';c.fillRect(0,j,cv.width,1);}for(let j=0;j<(compact?4000:10000);j++){c.fillStyle=j%2?'rgba(255,235,202,.12)':'rgba(37,13,12,.12)';c.fillRect(rand()*cv.width,rand()*cv.height,1+rand()*2,1);}c.globalCompositeOperation='source-over';const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:4;const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:t,transparent:false,alphaTest:.15,roughness:1,depthWrite:true}));m.name=name;m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);root.add(m);}
  function star(c,x,y,r){c.beginPath();for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,k=j%2?r*.45:r;c.lineTo(x+k*Math.cos(a),y+k*Math.sin(a));}c.closePath();}
  planeTexture('Central WITH medallion rug',0,0,10.5,10.5,(c,w,h)=>{const x=w/2,y=h/2;c.fillStyle='#88333c';c.beginPath();c.arc(x,y,w*.47,0,Math.PI*2);c.fill();for(const k of [.45,.415]){c.strokeStyle='#e7c48a';c.lineWidth=w*.009;c.beginPath();c.arc(x,y,w*k,0,Math.PI*2);c.stroke();}star(c,x,y,w*.22);c.strokeStyle='#efd298';c.lineWidth=w*.012;c.stroke();c.fillStyle='#efd298';c.textAlign='center';c.textBaseline='middle';c.font='bold '+w*.19+'px sans-serif';c.fillText('W',x,y);for(let j=0;j<12;j++){const a=j*Math.PI/6;star(c,x+w*.36*Math.cos(a),y+w*.36*Math.sin(a),w*.018);c.fill();}});
  function rectangularRug(name,x,z,w,d,base){planeTexture(name,x,z,w,d,(c,W,H)=>{c.fillStyle=base;c.fillRect(0,0,W,H);c.strokeStyle='#e0b878';c.lineWidth=12;c.strokeRect(14,14,W-28,H-28);c.lineWidth=4;c.strokeRect(30,30,W-60,H-60);});}
- rectangularRug('Lounge woven carpet',-10.8,-1,6.4,8.5,'#b58b69');rectangularRug('Arcade runner',11.1,0,6.7,18.2,'#77303d');
+ rectangularRug('Lounge woven carpet',-10.1,-1,7.8,8.5,'#b58b69');rectangularRug('Arcade runner',11.1,0,6.7,18.2,'#77303d');
  // Cream upholstered sofa, facing into the room. Soft cushions, wooden legs and red accent pillows.
  R('oak',-12.75,.43,-1,2.4,.42,6.4);R('cream',-13.04,1.26,-1,.68,1.65,6.04);R('oak',-13.65,.98,-1,.42,1.5,6.4);
  for(const x of [-13.55,-11.85])for(const z of [-3.75,1.75])R('dark',x,.18,z,.23,.35,.24);
  for(const z of [-3.0,-1,1]){R('linen',-12.13,.84,z,1.89,.47,1.92);R('cream',-12.83,1.52,z,.67,1.38,1.92,0,0,-.10);for(const k of [-.48,.48])O('linen',-12.49,1.58,z+k,.055,.075,.075);}
  for(const z of [-4.04,2.04]){R('oak',-12.65,.78,z,2.33,.65,.45);R('cream',-12.65,1.18,z,2.17,.45,.63);}
- for(const [z,a] of [[-2.7,-.16],[.8,.16]]){R('red',-12.22,1.38,z,.48,.85,.86,a,0,.16);O('gold',-11.96,1.39,z,.045,.07,.07);}
+ for(const [z,a] of [[-3.72,-.16],[1.72,.16]]){R('red',-12.65,1.40,z,.40,.70,.66,a,0,.16);O('gold',-12.43,1.41,z,.045,.07,.07);}
  // Red upholstered ottoman, outside the main entrance path.
  R('red',-10.6,.47,3.8,1.45,.84,1.45);R('gold',-10.6,.12,3.8,1.33,.10,1.33);solid(-10.6,3.8,1.45,1.45,.94);
  solid(-12.7,-1,2.9,6.5,2.2);
+ bounds.pop();
+ const camBox=(x,y,z,w,h,d)=>bounds.push({min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2]});
+ camBox(-13.32,1.18,-1,1.03,2.26,6.4);for(const z of [-4.04,2.04])camBox(-12.65,.85,z,2.34,1.43,.64);
+ const pickMat=new T.MeshBasicMaterial({visible:false});
+ for(const [n,z] of [-3,-1,1].entries()){
+  const id='hall-sofa-'+n,seat={id,kind:'sofa',x:-12.13,z,y:0,yaw:Math.PI/2,seatY:1.075,front:{x:-10.15,z},frontRange:3.4,seatOffset:.18,allowVault:false};
+  benches.push(seat);const pick=new T.Mesh(new T.BoxGeometry(1.92,1.38,1.83),pickMat);pick.position.set(-12.17,1.16,z);pick.userData.benchId=id;root.add(pick);benchTargets.push(pick);
+ }
  // Low oval-style coffee table with lantern and books.
- R('oak',-9.15,.86,-1,1.75,.24,3.1);for(const x of [-9.8,-8.5])for(const z of [-2.15,.15])R('dark',x,.40,z,.18,.75,.18,0,0,(x<-9.15?.08:-.08));
- B('red',-9.55,1.03,-1.7,.58,.10,.82);B('cream',-9.55,1.09,-1.7,.48,.04,.72);B('gold',-8.82,1.04,-.32,.48,.15,.48);B('light',-8.82,1.38,-.32,.32,.52,.32);B('gold',-8.82,1.70,-.32,.48,.12,.48);
- solid(-9.15,-1,1.85,3.2,1.75);
+ R('oak',-7.55,.86,-1,1.75,.24,3.1);for(const x of [-8.2,-6.9])for(const z of [-2.15,.15])R('dark',x,.40,z,.18,.75,.18,0,0,(x<-7.55?.08:-.08));
+ B('red',-7.95,1.03,-1.7,.58,.10,.82);B('cream',-7.95,1.09,-1.7,.48,.04,.72);B('gold',-7.22,1.04,-.32,.48,.15,.48);B('light',-7.22,1.38,-.32,.32,.52,.32);B('gold',-7.22,1.70,-.32,.48,.12,.48);
+ solid(-7.55,-1,1.85,3.2,1.75);
  // Bookshelf along the left wall, no obstruction to the room entry or arcade approach.
  R('dark',-13.80,2.1,-9.5,.44,4.2,4.8);for(const z of [-11.83,-7.17])R('oak',-13.16,2.1,z,1.2,4.2,.25);R('oak',-13.15,4.23,-9.5,1.52,.26,5.0);R('oak',-13.15,.18,-9.5,1.52,.30,5.0);
  for(let j=0;j<5;j++){const y=.28+j*.89;B('oak',-13.16,y,-9.5,1.35,.15,4.8);for(let k=0;k<10;k++){if((j===3&&k>=5)||(j===1&&k<3))continue;const z=-11.51+k*.41,h=.42+.13*((k+j)%3);B(['red','blue','green','book','cream'][(k+j)%5],-13.18,y+.09+h/2,z,.62,h,.26);B('gold',-12.85,y+.18,z,.018,.045,.22);}}
@@ -160,7 +168,8 @@ export function buildGameHallLounge(T,compact=false){
  if(pennant){const pm=new T.MeshBasicMaterial({map:pennant,transparent:true,alphaTest:.2,toneMapped:false});for(const z of [-5.2,5.9]){const p=new T.Mesh(new T.PlaneGeometry(2.15,3.05),pm);p.rotation.y=Math.PI/2;p.position.set(-14.43,6.47,z);root.add(p);B('gold',-14.37,8.0,z,.15,.13,2.35);}}
  for(const z of [-11,-7,-3,1,5,9,13]){O('light',-14.36,8.25,z,.12,.12,.12);O('light',14.36,8.25,z,.12,.12,.12);}
  for(const {key,geo,items} of batches.values()){const mesh=new T.InstancedMesh(geo,mats[key],items.length);items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],j)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);}
- return {root,obstacles,bounds};
+ root.updateMatrixWorld(true);
+ return {root,obstacles,bounds,benches,benchTargets};
 }
 
 /** Stage 3: warm festival illumination. All decorations are static and collision-free. */
@@ -211,7 +220,7 @@ export function buildGameHallFestivalLighting(T,compact=false){
  if(c){const n=cv.width;function pool(x,z,rx,rz,opacity){c.save();c.translate((x+15)/30*n,(z+15)/30*n);c.scale(rx/30*n,rz/30*n);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,190,100,'+opacity+')');g.addColorStop(.38,'rgba(255,161,67,'+(opacity*.48)+')');g.addColorStop(1,'rgba(255,151,58,0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();}
  for(const v of starPositions)pool(v.x,v.z,2.9,4.0,.30);
  for(const x of [-10,-4,4,10]){pool(x,-11.5,2.5,5.4,.36);for(const dx of [-.74,.74])for(const dz of [-.7,.7]){c.save();c.translate((x+dx+15)/30*n,(-10.4+dz+15)/30*n);c.transform(1,0,.30,1,0,0);const w=n*.034,h=n*.057;const g=c.createLinearGradient(0,-h/2,0,h/2);g.addColorStop(0,'rgba(255,224,159,.03)');g.addColorStop(.36,'rgba(255,219,148,.18)');g.addColorStop(1,'rgba(255,187,90,.015)');c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h);c.restore();}}
- pool(-9.15,-1,2.0,2.8,.26);pool(11.6,-5,3.1,3.7,.24);pool(11.6,5,3.1,3.7,.24);
+ pool(-7.55,-1,2.0,2.8,.26);pool(11.6,-5,3.1,3.7,.24);pool(11.6,5,3.1,3.7,.24);
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;const reflection=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));reflection.rotation.x=-Math.PI/2;reflection.position.y=.015;reflection.name='Baked timber reflection and window light';root.add(reflection);}
  root.userData.lightingStats={bulbs:bulbs.length,stars:starPositions.length,extraPointLights:0,batches:root.children.length};return root;
 }

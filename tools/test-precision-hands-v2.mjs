@@ -1,0 +1,1 @@
+import * as T from 'three';import {createPrecisionHandsV2} from '../world/precision-hands-v2-admin.js';const a=createPrecisionHandsV2(T);console.log(JSON.stringify(a.verify(),null,2));let denied=false;try{a.preview(()=>false)}catch(e){denied=e.message==='Admin required'}if(!denied)throw Error('Admin gate');

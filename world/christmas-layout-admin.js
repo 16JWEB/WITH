@@ -797,7 +797,7 @@ export function buildExpansion(T,winter){
   const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1}];
   for(const c of curtains){
    const g=new T.PlaneGeometry(1,1,128,20);
-   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
     vertexShader:`
      uniform float clock,radius,base,height,arc,startAngle,phase;
      varying vec2 vUv;varying float fold;
@@ -1115,9 +1115,19 @@ export function buildCrystalTower(T){
  const terraceY=terrace.height,terraceR=terrace.radius,terraceRise=terraceY-H;
  const topStone=new T.MeshStandardMaterial({color:0xdbe4ec,roughness:.64,metalness:.10});
  function upperMesh(name,g,mat,x,y,z){const o=mesh(g,mat,x,y,z,upper);o.name=name;return o;}
- const topFloor=upperMesh('Single open upper terrace floor',new T.CylinderGeometry(terraceR,terraceR,.20,deckSegments),topStone,0,terraceY-.10,0);topFloor.receiveShadow=false;
- upperMesh('Bevelled upper terrace edge',new T.LatheGeometry([[terraceR-.20,-.23],[terraceR-.05,-.21],[terraceR,-.14],[terraceR,-.03],[terraceR-.06,0],[terraceR-.20,0],[terraceR-.20,-.23]].map(([r,y])=>new T.Vector2(r,y)),deckSegments),champagne,0,terraceY,0);
- const rimGlow=upperMesh('Recessed upper terrace gold edge',new T.TorusGeometry(terraceR-.07,.023,tubeSeg,deckSegments),warm,0,terraceY-.075,0);rimGlow.rotation.x=Math.PI/2;
+ // Single glass surface with separate metal perimeter; no overlapping caps.
+ const glassR=terraceR-.23;
+ const upperGlass=new T.MeshPhysicalMaterial({color:0xd9f3ff,transparent:true,opacity:.19,depthWrite:false,roughness:.12,metalness:.025,clearcoat:compact?.25:.55,clearcoatRoughness:.16,side:T.DoubleSide,forceSinglePass:true});
+ const topFloor=upperMesh('Single crystal glass upper terrace',new T.CircleGeometry(glassR,deckSegments),upperGlass,0,terraceY,0);topFloor.rotation.x=-Math.PI/2;topFloor.receiveShadow=false;
+ upperMesh('Non-overlapping champagne terrace perimeter',new T.LatheGeometry([[glassR,-.22],[terraceR-.06,-.22],[terraceR,-.15],[terraceR,-.035],[terraceR-.035,0],[glassR,0],[glassR,-.22]].map(([r,y])=>new T.Vector2(r,y)),deckSegments),champagne,0,terraceY,0);
+ const rimGlow=upperMesh('Warm underside terrace edge',new T.TorusGeometry(terraceR-.028,.018,tubeSeg,deckSegments),warm,0,terraceY-.245,0);rimGlow.rotation.x=Math.PI/2;
+ const ribs=new T.InstancedMesh(box,champagne,8);ribs.name='Slim champagne glass support ribs';
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,start=.36,end=glassR-.015,r=(start+end)/2;
+  dummy.position.set(Math.sin(a)*r,terraceY-.13,Math.cos(a)*r);dummy.rotation.set(0,a,0);dummy.scale.set(.075,.105,end-start);dummy.updateMatrix();ribs.setMatrixAt(i,dummy.matrix);
+ }
+ ribs.instanceMatrix.needsUpdate=true;ribs.computeBoundingSphere();upper.add(ribs);
+ upperMesh('Under-glass center medallion',new T.CylinderGeometry(.35,.35,.105,compact?24:48),champagne,0,terraceY-.13,0);
  for(const x of [-2.45,2.45])for(const z of [-2.45,2.45]){
   upperMesh('Under-deck silver support',new T.CylinderGeometry(.205,.205,terraceRise-.20,compact?12:20),silver,x,H+(terraceRise-.20)/2,z);
  }
@@ -1132,8 +1142,8 @@ export function buildCrystalTower(T){
   dummy.position.set(Math.sin(edgeA)*r,y-.035,Math.cos(edgeA)*r);dummy.rotation.set(0,edgeA,0);dummy.scale.set(.046,.065,terrace.width);dummy.updateMatrix();stairTrim.setMatrixAt(i,dummy.matrix);
  }
  for(const o of [stairTreads,stairTrim]){o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();upper.add(o);}
- const stairTheta=terrace.angle,bridgeIn=terrace.walkRadius-.08,bridgeOut=terrace.stairRadius+.19,bridgeMid=(bridgeIn+bridgeOut)/2;
- const bridge=block(Math.sin(stairTheta)*bridgeMid,terraceY-.115,Math.cos(stairTheta)*bridgeMid,terrace.width,.20,bridgeOut-bridgeIn,topStone,upper);bridge.rotation.y=stairTheta;bridge.name='Upper terrace stair landing';
+ const stairTheta=terrace.angle,bridgeIn=terraceR-.12,bridgeOut=terrace.stairRadius+.19,bridgeMid=(bridgeIn+bridgeOut)/2;
+ const bridge=block(Math.sin(stairTheta)*bridgeMid,terraceY-.145,Math.cos(stairTheta)*bridgeMid,terrace.width,.20,bridgeOut-bridgeIn,topStone,upper);bridge.rotation.y=stairTheta;bridge.name='Upper terrace stair landing';
  for(const side of [-1,1]){
   const r=terrace.stairRadius+side*(terrace.width/2-.055),pts=[];
   for(let i=0;i<=terrace.steps;i++){const a=i*stairDa;pts.push(new T.Vector3(Math.sin(a)*r,H+i*stairRise-.16,Math.cos(a)*r));}

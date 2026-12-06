@@ -797,7 +797,7 @@ export function buildExpansion(T,winter){
   const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1}];
   for(const c of curtains){
    const g=new T.PlaneGeometry(1,1,128,20);
-   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
     vertexShader:`
      uniform float clock,radius,base,height,arc,startAngle,phase;
      varying vec2 vUv;varying float fold;

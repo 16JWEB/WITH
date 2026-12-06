@@ -134,43 +134,50 @@ export function centralTreePlan(id,compact=false){
  const branch=(points,radii)=>branches.push({points,radii});
  branch([[0,.04,0],[-.18,2.1,.05],[.13,4.2,-.06],[.05,6.2,.10],[.08,s.height*.83,0]],[.96,.78,.58,.32,.09]);
  for(let i=0;i<7;i++){const a=i*2*Math.PI/7+.18;branch([[1.15*Math.cos(a),.08,1.15*Math.sin(a)],[.72*Math.cos(a),.32,.72*Math.sin(a)],[.26*Math.cos(a),1.06,.26*Math.sin(a)]],[.11,.30,.40]);}
- // Five scaffold limbs; secondary and tertiary shoots form the canopy,
- // not a fan of thick branches attached directly to the trunk.
+ // A broad blossom canopy with a continuous lower skirt, not exposed scaffold limbs.
  if(id==='cherry'){
-  const ring=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
-  const cluster=(p,r,vertical=.78)=>clusters.push({x:p[0],y:p[1],z:p[2],r,vertical});
-  const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
-  for(let i=0;i<5;i++){
-   const a=i*Math.PI*2/5+.17+(rand()-.5)*.20,reach=5.4+rand()*.38;
-   const start=[0,3.15+i*.17,0],shoulder=ring(a-.08,1.65,4.15+i*.09),fork=ring(a+.04,3.45,5.25+rand()*.38),tip=ring(a,reach,6.30+rand()*.48);
-   branch([start,shoulder,fork,tip],[.34,.27,.17,.028]);
-   cluster([tip[0],tip[1]+.40,tip[2]],1.25);
+  const TAU=Math.PI*2,ring=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r],mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+  const cluster=(p,r,vertical=.78,density=1)=>clusters.push({x:p[0],y:p[1],z:p[2],r,vertical,density});
+  // Four short primary limbs stay inside the dense canopy. The secondary limbs
+  // start partway along them, never as a bundle at the trunk.
+  for(let i=0;i<4;i++){
+   const a=i*TAU/4+.23+(rand()-.5)*.18;
+   const base=[0,3.20+i*.15,0],shoulder=ring(a-.06,1.38,4.02+i*.09),fork=ring(a+.04,2.70,5.00+rand()*.22),tip=ring(a,4.05,6.10+rand()*.25);
+   branch([base,shoulder,fork,tip],[.275,.19,.10,.022]);
    for(let j=0;j<4;j++){
-    const offset=[-.52,-.23,.24,.54][j],ang=a+offset;
-    const parent=j%2?mix(shoulder,fork,.83):mix(fork,tip,.24);
-    const joint=ring(ang,4.5+rand()*.47,5.86+rand()*.72);
-    const end=ring(ang,5.9+rand()*.48,6.55+rand()*.38);
-    branch([parent,joint,end],[.095,.047,.012]);
-    cluster(end,1.24+rand()*.13);
-    // Short hanging sprays fill the underside and soften the branch silhouette.
-    for(let k=0;k<2;k++){
-     const q=k?mix(joint,end,.74):mix(parent,joint,.83),theta=ang+(k?.13:-.12);
-     const rr=Math.hypot(q[0],q[2])+.28+rand()*.34;
-     const low=ring(theta,rr,Math.max(4.75,q[1]-.78-rand()*.25));
-     branch([q,mix(q,low,.56),low],[.032,.019,.007]);
-     cluster(low,.88+rand()*.14,.85);
-    }
-    const upper=ring(ang-.08,4.0+rand()*.65,7.65+rand()*.65);
-    branch([joint,mix(joint,upper,.55),upper],[.046,.024,.009]);cluster(upper,1.27);
+    const ang=a+(j-1.5)*.39,parent=mix(shoulder,fork,.68+j*.08),joint=ring(ang,4.25,5.50+rand()*.35),outer=ring(ang,5.90+rand()*.29,6.42+rand()*.30);
+    branch([parent,joint,outer],[.060,.033,.008]);
+    cluster(outer,1.34,.86,.90);
+    const upper=ring(ang,4.25+rand()*.34,7.65+rand()*.50);
+    branch([joint,mix(joint,upper,.56),upper],[.029,.017,.006]);cluster(upper,1.38,.76,.90);
+    // Hanging flower shoots are visibly finer than the structural branches.
+    const low=ring(ang+.10,4.9+rand()*.55,4.74+rand()*.40);
+    branch([mix(joint,outer,.50),low],[.015,.004]);cluster(low,1.20,.78,1.12);
    }
-   // Inner canopy grows off the same scaffold limb, rather than the main trunk.
-   const top=ring(a,2.25+rand()*.32,9.40+rand()*.43),mid=ring(a,2.4,7.18);
-   branch([mix(shoulder,fork,.58),mid,top],[.10,.045,.012]);
-   cluster(mid,1.20);cluster(top,1.25);
-   const fill=ring(a+.25,2.8,6.25+rand()*.30);
-   branch([mix(shoulder,fork,.68),fill],[.048,.010]);cluster(fill,1.12);
+   const inner=ring(a,2.10,8.75+rand()*.30),top=ring(a+.18,1.80,9.55+rand()*.22);
+   branch([fork,ring(a,2.55,6.8),inner,top],[.045,.025,.014,.005]);
+   cluster(inner,1.47,.83,.85);cluster(top,1.20,.75,.85);
   }
-  cluster([0,8.2,0],1.52);cluster([0,10.10,0],1.3);
+  // Fill the ENTIRE lower silhouette in every viewing direction, including the
+  // center and the gaps between limbs. These are blossom placement volumes,
+  // never opaque spheres. Their irregular overlap creates a scalloped edge.
+  for(let layer=0;layer<3;layer++){
+   const n=[9,14,18][layer],radius=[1.85,3.90,5.95][layer],height=[4.65,4.86,5.25][layer];
+   for(let i=0;i<n;i++){
+    const a=(i+.37*(layer+1))*TAU/n+(rand()-.5)*.09;
+    const p=ring(a,radius+(rand()-.5)*.36,height+(rand()-.5)*.50);
+    cluster(p,[1.18,1.25,1.22][layer]+rand()*.12,.78,1.12);
+   }
+  }
+  // Middle-to-upper transition prevents a flat cap above the new lower skirt.
+  for(let i=0;i<12;i++){
+   const a=(i+.2)*TAU/12,r=3.25+rand()*.48;
+   cluster(ring(a,r,6.88+rand()*.48),1.36,.83,.95);
+  }
+  cluster([0,5.25,0],1.32,.78,1.10);
+  cluster([0,7.08,0],1.58,.86,.95);
+  cluster([0,8.65,0],1.46,.80,.90);
+  cluster([0,10.12,0],1.29,.78,.90);
  }else{
  const count=id==='ginkgo'?10:8;
  for(let i=0;i<count;i++){
@@ -180,9 +187,9 @@ export function centralTreePlan(id,compact=false){
  }
  clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
  }
- for(const p of clusters)for(let j=0;j<(id==='cherry'?(compact?55:98):(compact?100:185));j++){
+ for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)):(compact?100:185));j++){
   const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
-  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.29:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.33:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
  }
  return {spec:s,branches,clusters,foliage};
 }

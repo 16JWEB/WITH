@@ -3,19 +3,34 @@ export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
 const clean=s=>norm(s).replace(/\([^)]*\)/g,'').replace(/\[[^\]]*\]/g,'').replace(/[^\p{L}\p{N}]/gu,'');
 function pieces(s){return String(s??'').replace(/\([^)]*\)/g,'').replace(/\[[^\]]*\]/g,'').split(/[,;·/|，；、]/).map(clean).filter(Boolean);}
+// Conservative groups of common interchangeable Korean glosses; only screen collisions, never change the source text.
+const synonymGroups=[
+ ['기쁨','즐거움','행복'],['슬픔','비애'],['두려움','공포','무서움'],['화','분노'],
+ ['시작','개시'],['끝','종료','마침'],['구매하다','사다','구입하다'],['판매하다','팔다'],
+ ['도움','지원','원조'],['도와주다','돕다','지원하다'],['고르다','선택하다','선정하다'],
+ ['크다','거대하다'],['작다','조그맣다'],['빠르다','신속하다'],['느리다','더디다'],
+ ['쉽다','용이하다'],['어렵다','힘들다'],['필요하다','요구되다'],['중요하다','중대하다'],
+ ['아름답다','예쁘다'],['아름다운','예쁜'],['자동차','승용차','차량'],['집','주택','가옥'],
+ ['책','서적','도서'],['선생님','교사'],['학생','학습자'],['나라','국가'],['세계','세상'],
+ ['일','직업','업무'],['돈','금전'],['의사','의료인'],['대답','답변','응답'],['문제','곤란','어려움'],
+ ['생각','사고','아이디어'],['능력','역량'],['장점','이점','강점'],['목표','목적'],['방법','방식','수단']
+];
+const synonymMap=new Map();for(const group of synonymGroups)for(const v of group){const k=clean(v);if(!synonymMap.has(k))synonymMap.set(k,new Set());for(const other of group)synonymMap.get(k).add(clean(other));}
+function related(a,b){return synonymMap.get(a)?.has(b)||false;}
+function parentheticalVariants(s){return [...String(s??'').matchAll(/\(([^)]*)\)/g)].flatMap(m=>{const v=m[1].trim();return /^(?:문맥에 따라|또는|혹은)\s+/.test(v)?pieces(v.replace(/^(?:문맥에 따라|또는|혹은)\s+/,'')):[];});}
 export function preparePool(rows,level){
  const seen=new Set(),out=[];
  for(const r of rows){if(typeof r?.word!=='string'||typeof r?.meaning!=='string')continue;const en=norm(r.word),meaning=r.meaning.trim();if(!en||!meaning||seen.has(en))continue;
   // Keep the original first meaning group on the card; all senses participate in ambiguity screening.
   const display=meaning.split(';')[0].trim();if(!display||display.length>72)continue;
-  const shown=pieces(display),senses=[...new Set([...pieces(meaning),...(Array.isArray(r.otherSenses)?r.otherSenses.flatMap(x=>pieces(x?.meaning)):[])])];if(!shown.length||!senses.length)continue;
+  const shown=pieces(display),senses=[...new Set([...pieces(meaning),...parentheticalVariants(meaning),...(Array.isArray(r.otherSenses)?r.otherSenses.flatMap(x=>[...pieces(x?.meaning),...parentheticalVariants(x?.meaning)]):[])])];if(!shown.length||!senses.length)continue;
   seen.add(en);out.push({id:level+':'+en,en,word:r.word.trim(),meaning:display,fullMeaning:meaning,shown,senses,level});
  }return out;
 }
 export function ambiguous(a,b){
  if(a.en===b.en||clean(a.meaning)===clean(b.meaning))return true;
  // Exclude shared glosses, parenthetical variants and contained multi-character glosses.
- const hits=(aa,bb)=>aa.some(x=>bb.some(y=>x===y||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)))));
+ const hits=(aa,bb)=>aa.some(x=>bb.some(y=>x===y||related(x,y)||(Math.min(x.length,y.length)>=2&&(x.includes(y)||y.includes(x)))));
  return hits(a.shown,b.senses)||hits(b.shown,a.senses);
 }
 export function shuffle(items,random=Math.random){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}

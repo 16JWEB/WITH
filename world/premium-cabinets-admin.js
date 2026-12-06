@@ -9,7 +9,7 @@ const designs=[
  {id:'word-catch',title:'WORD CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
-export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14}={}){
+export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,loungeLayout=false}={}){
  const root=new T.Group(),obstacles=[],bounds=[],cabinetResults=[],neonUpdates=[];root.name='Admin premium arcade collection';
  const mat=(color,roughness=.4,metalness=.12)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const gold=mat(0xf5bb50,.29,.55),cream=mat(0xffe9cf,.32,.08),black=mat(0x1b1730,.42),key=mat(0xfff4e9,.35),speaker=mat(0x30253c,.63);
@@ -54,7 +54,8 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14}=
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
- for(const design of designs){
+ for(const original of designs.filter(d=>!loungeLayout||d.id==='abc'||d.id==='word-catch')){
+  const design=loungeLayout?{...original,x:11.6,z:original.id==='abc'?-5.0:5.0,heading:-Math.PI/2}:original;
   // In the smaller meadow/fallback cottage, leave clearance to the timber walls.
   const c=roomLimit<13?{...design,x:Math.sign(design.x)*10,z:design.id==='abc'?-8.6:design.id==='word-catch'?-2.05:design.z}:design;
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);
@@ -133,5 +134,5 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14}=
  }
  root.updateMatrixWorld(true);
  update(0);
- return {root,arcade:cabinetResults[0],catchArcade:cabinetResults[3],bounds,obstacles,cabinetResults,update};
+ return {root,arcade:cabinetResults.find(c=>c.kind==='abc'),catchArcade:cabinetResults.find(c=>c.kind==='catch'),bounds,obstacles,cabinetResults,update};
 }

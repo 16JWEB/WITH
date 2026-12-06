@@ -3,12 +3,10 @@
 import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
 export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
 export const GAME_HALL_SLOTS=Object.freeze([
- Object.freeze({id:'abc',x:-10.88,z:-9.15,active:true}),
- Object.freeze({id:'word-matching',x:10.78,z:-6.55,active:false}),
- Object.freeze({id:'word-defense',x:10.78,z:0,active:false}),
- Object.freeze({id:'word-catch',x:-10.88,z:-2.6,active:true}),
- Object.freeze({id:'future-west-1',x:-10.88,z:4.0,reserved:true}),
- Object.freeze({id:'future-east-1',x:10.78,z:6.55,reserved:true})
+ Object.freeze({id:'abc',x:11.6,z:-5,active:true}),
+ Object.freeze({id:'word-catch',x:11.6,z:5,active:true}),
+ Object.freeze({id:'word-matching',active:false,reserved:true}),
+ Object.freeze({id:'word-defense',active:false,reserved:true})
 ]);
 export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){
@@ -98,4 +96,42 @@ export function buildGameHall(T,compact=false){
   a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);
  }
  return {root,obstacles:[],limit:s.limit,spawn:{x:0,z:s.spawnZ,heading:Math.PI},door:gameHallDoor('east-north'),cameraLimit:gameHallCameraLimit};
+}
+
+
+ // Stage 1: furnished lounge and game-zone layout. Static geometry, no extra dynamic lights.
+export function buildGameHallLounge(T,compact=false){
+ const root=new T.Group(),obstacles=[],bounds=[];root.name='WITH game hall · lounge';
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
+ const mats={oak:mat(0x92603a),dark:mat(0x593624),cream:mat(0xf2dfbd),linen:mat(0xe7cfaa),red:mat(0x9c343d),gold:mat(0xd6a454,{metalness:.35,roughness:.38}),green:mat(0x42704b),leaf:mat(0x609450),pot:mat(0xe7dfca),soil:mat(0x493c2a),light:new T.MeshBasicMaterial({color:0xffdfa0,toneMapped:false}),blue:mat(0x46718d),book:mat(0xb78246)};
+ const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?10:16,compact?7:12),dummy=new T.Object3D(),batches=new Map();
+ function put(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){const id=key+(geo===box?'b':'o');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);}
+ const B=(key,...a)=>put(key,box,...a),O=(key,...a)=>put(key,orb,...a);
+ function solid(x,z,w,d,h){bounds.push({min:[x-w/2,0,z-d/2],max:[x+w/2,h,z+d/2]});const n=Math.max(1,Math.ceil(Math.max(w,d)/Math.min(w,d)));for(let j=0;j<n;j++){const f=(j+.5)/n-.5;obstacles.push({x:x+(w>d?f*w:0),z:z+(d>=w?f*d:0),r:Math.hypot(Math.min(w,d)/2,Math.max(w,d)/n/2),h});}}
+ function planeTexture(name,x,z,w,d,draw){const cv=document.createElement('canvas');cv.width=compact?512:768;cv.height=compact?512:768;const c=cv.getContext('2d');if(!c)return;draw(c,cv.width,cv.height);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:4;const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:t,transparent:true,alphaTest:.15,roughness:1,depthWrite:true}));m.name=name;m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);root.add(m);}
+ function star(c,x,y,r){c.beginPath();for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,k=j%2?r*.45:r;c.lineTo(x+k*Math.cos(a),y+k*Math.sin(a));}c.closePath();}
+ planeTexture('Central WITH medallion rug',0,0,10.5,10.5,(c,w,h)=>{const x=w/2,y=h/2;c.fillStyle='#88333c';c.beginPath();c.arc(x,y,w*.47,0,Math.PI*2);c.fill();for(const k of [.45,.415]){c.strokeStyle='#e7c48a';c.lineWidth=w*.009;c.beginPath();c.arc(x,y,w*k,0,Math.PI*2);c.stroke();}star(c,x,y,w*.22);c.strokeStyle='#efd298';c.lineWidth=w*.012;c.stroke();c.fillStyle='#efd298';c.textAlign='center';c.textBaseline='middle';c.font='bold '+w*.19+'px sans-serif';c.fillText('W',x,y);for(let j=0;j<12;j++){const a=j*Math.PI/6;star(c,x+w*.36*Math.cos(a),y+w*.36*Math.sin(a),w*.018);c.fill();}});
+ function rectangularRug(name,x,z,w,d,base){planeTexture(name,x,z,w,d,(c,W,H)=>{c.fillStyle=base;c.fillRect(0,0,W,H);c.strokeStyle='#e0b878';c.lineWidth=12;c.strokeRect(14,14,W-28,H-28);c.lineWidth=4;c.strokeRect(30,30,W-60,H-60);});}
+ rectangularRug('Lounge woven carpet',-10.8,-1,6.4,8.5,'#b58b69');rectangularRug('Arcade runner',11.1,0,6.7,18.2,'#77303d');
+ // Cream upholstered sofa, facing into the room. Soft cushions, wooden legs and red accent pillows.
+ B('oak',-12.75,.43,-1,2.4,.55,6.4);B('cream',-12.70,1.23,-1,.52,1.68,6.15);B('oak',-13.65,1.05,-1,.43,1.65,6.4);
+ for(const z of [-3.0,-1,1]){O('linen',-12.12,.88,z,1.04,.30,.96);O('cream',-12.96,1.55,z,.43,.70,.94);}
+ for(const z of [-4.04,2.04]){B('oak',-12.65,.78,z,2.33,.65,.42);O('cream',-12.65,1.18,z,1.15,.24,.35);}
+ for(const z of [-2.7,.8])O('red',-12.47,1.65,z,.28,.54,.58,0,0,.12);
+ solid(-12.7,-1,2.9,6.5,2.2);
+ // Low oval-style coffee table with lantern and books.
+ B('oak',-9.15,.86,-1,1.75,.20,3.1);for(const x of [-9.8,-8.5])for(const z of [-2.15,.15])B('dark',x,.40,z,.16,.75,.16);
+ B('red',-9.55,1.03,-1.7,.58,.10,.82);B('cream',-9.55,1.09,-1.7,.48,.04,.72);B('gold',-8.82,1.04,-.32,.48,.15,.48);B('light',-8.82,1.38,-.32,.32,.52,.32);B('gold',-8.82,1.70,-.32,.48,.12,.48);
+ solid(-9.15,-1,1.85,3.2,1.75);
+ // Bookshelf along the left wall, no obstruction to the room entry or arcade approach.
+ B('dark',-13.80,2.1,-9.5,.44,4.2,4.8);for(const z of [-11.83,-7.17])B('oak',-13.16,2.1,z,1.2,4.2,.19);
+ for(let j=0;j<5;j++){const y=.28+j*.89;B('oak',-13.16,y,-9.5,1.35,.15,4.8);for(let k=0;k<10;k++){const z=-11.51+k*.41,h=.42+.13*((k+j)%3);B(['red','blue','green','book','cream'][(k+j)%5],-13.18,y+.09+h/2,z,.62,h,.26);B('gold',-12.85,y+.18,z,.018,.045,.22);}}
+ solid(-13.2,-9.5,1.5,4.9,4.3);
+ function plant(x,z){B('pot',x,.47,z,.89,.94,.89);B('soil',x,.96,z,.75,.05,.75);B('dark',x,1.52,z,.12,1.12,.12);for(let k=0;k<9;k++){const a=k*2.399963,rad=.44+(k%3)*.12;O(k%2?'leaf':'green',x+Math.cos(a)*rad,1.45+(k%4)*.24,z+Math.sin(a)*rad,.48,.21,.31,0,-a,.32);}solid(x,z,1.35,1.35,2.45);}
+ plant(-13.1,4.6);plant(-12.9,-6.2);
+ // Wall pennants and festive framed stars; no new floor obstacles.
+ for(const z of [-5.2,5.9]){B('red',-14.56,6.35,z,.10,2.65,1.65);B('gold',-14.46,7.73,z,.15,.13,1.94);B('gold',-14.46,5.08,z,.13,.09,1.65);O('light',-14.38,6.42,z,.12,.18,.18);}
+ for(const z of [-11,-7,-3,1,5,9,13]){O('light',-14.36,8.25,z,.12,.12,.12);O('light',14.36,8.25,z,.12,.12,.12);}
+ for(const {key,geo,items} of batches.values()){const mesh=new T.InstancedMesh(geo,mats[key],items.length);items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],j)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);}
+ return {root,obstacles,bounds};
 }

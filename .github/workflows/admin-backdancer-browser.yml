@@ -1,0 +1,31 @@
+name: Admin backdancer browser validation
+on:
+  push:
+    branches:
+      - admin/backdancer-stage-3-2-integration
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: admin-backdancer-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chromium:
+    if: github.ref == 'refs/heads/admin/backdancer-stage-3-2-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 three@0.170.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/test-backdancer-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-backdancer-browser-results
+          path: backdancer-browser-results/
+          if-no-files-found: warn
+          retention-days: 7

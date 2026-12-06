@@ -1,4 +1,4 @@
-import {PAID_FASHION_PRICES,paidFashion} from './with-fashion-products.js?v=1';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=2';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch']);
@@ -135,7 +135,7 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   });return access()&&!disposed?r:fail('denied');}catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
  async function purchaseFashion(id){
-  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');if(!paidFashion(id))return fail('invalid');
+  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');if(!FASHION_PURCHASES_ENABLED)return fail('preview-only');if(!paidFashion(id))return fail('invalid');
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{
     const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get('shop:fashion-v1:'+id);let n=0;

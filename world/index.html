@@ -4225,7 +4225,7 @@ function firestarterFloorMeshes(){
  const out=[bodyMesh];
  for(const root of rig.children){
   if(!root.visible||root===bodyMesh)continue;
-  if(!ears.includes(root)&&!root.name.startsWith('Avatar · ')&&root.name!=='Pikachu · original Usagi shape')continue;
+  if(!ears.includes(root)&&root.name!=='Tail'&&!root.name.startsWith('Avatar · ')&&root.name!=='Pikachu · original Usagi shape')continue;
   root.traverseVisible(o=>{if(o.isMesh&&o.geometry?.attributes?.position)out.push(o);});
  }
  return out;
@@ -4237,7 +4237,7 @@ function isFirestarterFloorCostume(mesh){
 async function mountMojiriDance(){
  if(!adminWorld||!hasAdminAccess())return;
  try{
-  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=19');
+  const {createMojiriDance}=await import('./mojiri-dance-admin.js?v=20');
   if(!hasAdminAccess())return;
   const danceOptions={rig,limbs:articulatedRig.limbs,ears,heightAt:(x,z)=>indoors?0:groundHeightAt(x,z),footMeshes:()=>{const root=rig.getObjectByName('Avatar · mojiri-feet');return root?.visible?root.children.filter(x=>x.isSkinnedMesh):[];}};
   const originalDance=createMojiriDance(T,danceOptions);mojiriDance=originalDance;

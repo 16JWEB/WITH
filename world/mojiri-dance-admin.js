@@ -33,6 +33,47 @@ export function settleFirestarterCostumes(meshes,sampleLow,clearance=.012){
  else low=neutral;
  return {low,gain,passes};
 }
+// Dance-only visual contact. Never move the character to support a long train.
+// Work on a reusable private geometry, retaining source geometry and morphs.
+// Ground projection is not a cloth physics simulation; it fixes the visible
+// below-ground vertices while the existing limb capsule guard handles motion.
+export function createFirestarterGarmentFloor(T,heightAt){
+ const states=new Map(),box=new T.Box3(),matrix=new T.Matrix4(),v=new T.Vector3(),local=new T.Vector3(),world=new T.Vector3(),delta=new T.Vector3();
+ const indexed=new WeakMap();
+ function indices(g){let a=indexed.get(g);if(a)return a;const p=g.attributes.position;if(g.index)a=Uint32Array.from(new Set(g.index.array));else a=Uint32Array.from({length:p.count},(_,i)=>i);indexed.set(g,a);return a;}
+ function restore(){for(const [mesh,s] of states)if(mesh.geometry===s.live){mesh.geometry=s.source;mesh.frustumCulled=s.culled;}}
+ function clear(){restore();for(const s of states.values())s.live.dispose();states.clear();}
+ function project(mesh,force=false){
+  if(!mesh?.geometry?.attributes?.position||mesh.isSkinnedMesh||!mesh.getVertexPosition)return {changed:0,visited:0};
+  let s=states.get(mesh);if(s&&mesh.geometry!==s.source){if(mesh.geometry===s.live){mesh.geometry=s.source;mesh.frustumCulled=s.culled;}else{s.live.dispose();states.delete(mesh);s=null;}}
+  const g=mesh.geometry,source=g.attributes.position;
+  // A conservative broad phase for normal upright movement. Floor phases
+  // scan every referenced vertex, including the seams, at either mesh LOD.
+  if(!force){
+   if(!g.boundingBox)g.computeBoundingBox();box.copy(g.boundingBox).applyMatrix4(mesh.matrixWorld);
+   let high=-Infinity;for(const x of [box.min.x,box.max.x,(box.min.x+box.max.x)/2])for(const z of [box.min.z,box.max.z,(box.min.z+box.max.z)/2])high=Math.max(high,heightAt(x,z));
+   if(box.min.y>high+.15)return {changed:0,visited:0};
+  }
+  const ids=indices(g);let changed=0;matrix.copy(mesh.matrixWorld).invert();
+  for(const i of ids){
+   mesh.getVertexPosition(i,v);world.copy(v).applyMatrix4(mesh.matrixWorld);
+   const gap=heightAt(world.x,world.z)+.012-world.y;
+   if(!(gap>0)||!Number.isFinite(gap))continue;
+   if(!s){const live=g.clone();s={source:g,live,culled:mesh.frustumCulled};states.set(mesh,s);}
+   if(!changed)s.live.attributes.position.array.set(source.array);
+   local.copy(world);local.y+=gap;local.applyMatrix4(matrix);delta.copy(local).sub(v);
+   // All animated WITH garments use relative morphs. For absolute morphs
+   // scale the base correction by its remaining contribution instead.
+   let base=1;
+   if(!g.morphTargetsRelative&&mesh.morphTargetInfluences)base-=mesh.morphTargetInfluences.reduce((a,b)=>a+b,0);
+   if(Math.abs(base)<1e-5)continue;
+   s.live.attributes.position.setXYZ(i,source.getX(i)+delta.x/base,source.getY(i)+delta.y/base,source.getZ(i)+delta.z/base);changed++;
+  }
+  if(changed){s.live.attributes.position.needsUpdate=true;s.live.computeVertexNormals();mesh.geometry=s.live;mesh.frustumCulled=false;}
+  return {changed,visited:ids.length};
+ }
+ return {project,restore,clear};
+}
 export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],pose=mojiriDancePose,duration=DURATION,advancedContact=false,bodyClearance=null,bodyGroundPoints=null,oneShot=false,headRig=null,moveRoot=null,floorMeshes=()=>[],canFloor=null,onFloorBlocked=null,isFloorCostume=null,updateFloorCostumes=null}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]);
  // Group transforms are saved only for the advanced dance; cancellation must restore attachment roots too.
@@ -42,6 +83,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
  const contactSamples=new WeakMap(),contactSkins=[],floorSamples=new WeakMap(),deferredFloorMeshes=[],floorSeen=new Set();let costumesUpdated=false;
+ const garmentFloor=advancedContact&&updateFloorCostumes?createFirestarterGarmentFloor(T,heightAt):null;
  const handAxis=new T.Vector3(1,0,0),handBase=new T.Quaternion(),handQ=new T.Quaternion(),recoveryQ=new T.Quaternion();
  const handOffsets=[-24,-12,12,24];
  const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardInverse=new T.Quaternion();
@@ -282,15 +324,15 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    }
   }
   if(floorContact&&bodyGroundPoints&&!preciseFloor){for(const point of bodyGroundPoints()){temp.set(...point);if(headRig?.active)headRig.point(temp);temp.applyMatrix4(rig.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}for(const ear of ears){for(const m of ear.children){const pos=m.geometry?.attributes?.position;if(!pos)continue;for(let j=0;j<pos.count;j+=12){temp.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);low=Math.min(low,temp.y-heightAt(temp.x,temp.z));}}}}
-  if(floorContact&&preciseFloor){
+  if((floorContact&&preciseFloor)||garmentFloor){
    for(const mesh of floorMeshes()){
     if(floorSeen.has(mesh))continue;floorSeen.add(mesh);
     if(!mesh?.geometry?.attributes?.position||!mesh.getVertexPosition||skins.includes(mesh)||limbs.some(l=>l.arm.skin===mesh))continue;
-    if(advancedContact&&updateFloorCostumes&&isFloorCostume?.(mesh)){deferredFloorMeshes.push(mesh);continue;}
-    low=meshLow(mesh,floorIndices(mesh.geometry),low);
+    if(garmentFloor&&!mesh.isSkinnedMesh&&isFloorCostume?.(mesh)){deferredFloorMeshes.push(mesh);continue;}
+    if(floorContact&&preciseFloor)low=meshLow(mesh,floorIndices(mesh.geometry),low);
    }
-   assistHands(low,handPlant);
-   for(const l of limbs)low=meshLow(l.arm.skin,indicesFor(l.arm.skin.geometry),low);
+   if(floorContact&&preciseFloor){assistHands(low,handPlant);
+   for(const l of limbs)low=meshLow(l.arm.skin,indicesFor(l.arm.skin.geometry),low);}
   }
   if(Number.isFinite(low)){const bound=floorContact?1.45:.32;
    // Apply one correction to the lowest sampled visible surface. Air is actual
@@ -300,14 +342,10 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  // After the rigid-body/palm solve, update garments exactly once and sample
  // their CURRENT pose, not last frame's morphs. Do not pull the body down.
  function finishFloorCostumes(dt,floor){
-  if(!advancedContact||!floorApproved||floor<=0||!updateFloorCostumes||!deferredFloorMeshes.length)return;
+  if(!garmentFloor||!deferredFloorMeshes.length)return;
   updateFloorCostumes(dt,motion);costumesUpdated=true;
   rig.updateMatrixWorld(true);
-  const sample=()=>{let low=Infinity;for(const mesh of deferredFloorMeshes)low=meshLow(mesh,floorIndices(mesh.geometry),low);return low;};
-  const {low}=settleFirestarterCostumes(deferredFloorMeshes,sample);
-  if(Number.isFinite(low)&&low<.012){rig.position.y+=clamp(.012-low,0,1.45);rig.updateMatrixWorld(true);}
-  // Cosmetic floor corrections must not be misread as next-frame jump velocity.
-  if(previousMotion)previousMotion.y=rig.position.y;
+  for(const mesh of deferredFloorMeshes)garmentFloor.project(mesh,floor>0);
  }
  // Root travel is an absolute authored track in the initial player's frame.
  // Consume only per-frame deltas; blocked displacement is discarded, not banked.
@@ -335,13 +373,13 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=exitHead=null;lastFloor=0;previousTravel=moveRoot?pose(0).rootTravel?.slice()??null:null;rootSpeed=travelTime=0;floorApproved=false;lastYaw=0;clearLock();resetMotion();return true;}
  function stop(immediate=false){
   if(!rest)return false;
-  if(immediate){restore();headRig?.stop();previousTravel=null;rootSpeed=0;rest=null;stopping=false;exitPose=exitHead=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
+  if(immediate){garmentFloor?.clear();restore();headRig?.stop();previousTravel=null;rootSpeed=0;rest=null;stopping=false;exitPose=exitHead=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
   else if(!stopping){stopping=true;exit=0;exitWeight=smooth(entry/.25);if(advancedContact){exitPose=snapshot();exitHead=headRig?.angles??null;clearLock();}}
   return true;
  }
  function tick(dt,elapsed=dt,audioTime=null){
   if(!rest)return false;
-  costumesUpdated=false;
+  costumesUpdated=false;garmentFloor?.restore();
   dt=clamp(Number.isFinite(dt)?dt:0,0,.04);
   const clock=advancedContact?clamp(Number.isFinite(elapsed)?elapsed:dt,0,.20):dt;
   if(advancedContact&&elapsed>.20){clearLock();resetMotion();}

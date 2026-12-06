@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {createFirestarterGarmentFloor} from '../world/mojiri-dance-admin.js';
+const g=new T.PlaneGeometry(2,2,8,8),p=g.attributes.position;
+g.morphTargetsRelative=true;
+const morph=new Float32Array(p.count*3);
+for(let i=0;i<p.count;i++)morph[i*3+1]=-.25;
+g.morphAttributes.position=[new T.Float32BufferAttribute(morph,3)];
+const mesh=new T.Mesh(g,new T.MeshBasicMaterial()),other=new T.Mesh(g);
+mesh.morphTargetInfluences[0]=.7;mesh.rotation.z=.6;mesh.position.y=.35;mesh.updateMatrixWorld(true);
+const original=Array.from(p.array),solver=createFirestarterGarmentFloor(T,()=>0),v=new T.Vector3();
+const r=solver.project(mesh,true);
+assert.ok(r.changed>0);assert.notEqual(mesh.geometry,g);assert.equal(other.geometry,g);
+for(let i=0;i<p.count;i++)assert.ok(mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y>=.011999);
+assert.deepEqual(Array.from(p.array),original);
+solver.restore();assert.equal(mesh.geometry,g);assert.equal(mesh.frustumCulled,true);
+solver.project(mesh,true);solver.clear();assert.equal(mesh.geometry,g);assert.equal(mesh.morphTargetInfluences[0],.7);
+console.log('Garment floor projection / shared geometry / cancellation passed');

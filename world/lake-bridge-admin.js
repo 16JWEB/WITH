@@ -2,13 +2,14 @@
 export function bridgeSpec(L){return {west:-88,east:-11,z:L.bridgeZ,half:1.87,peak:3.3,rail:1.98};}
 export function bridgeHeight(x,z,B){
  if(x<=B.west||x>=B.east||Math.abs(z-B.z)>B.half+.13)return 0;
- const t=(x-B.west)/(B.east-B.west);return B.peak*Math.sin(Math.PI*t)**2;
+ const t=(x-B.west)/(B.east-B.west),arch=Math.sin(Math.PI*t)**2,r=Math.min(1,Math.min(x-B.west,B.east-x)/1.4);return B.peak*arch+.12*r*r*(3-2*r)*(1-arch);
 }
 export function lakeWalkPaths(){
  const sets=[[[-11,78],[-9,87],[-18,94],[-36,98],[-55,99],[-75,97],[-88,92],[-94,85],[-88,78]],[[-11,78],[-2.8,69],[-2.4,55],[-6,43],[-19,32],[-39,24],[-60,23],[-79,24]]];
  return sets.map(anchors=>{const out=[];for(let i=0;i<anchors.length-1;i++){const a=anchors[Math.max(0,i-1)],b=anchors[i],c=anchors[i+1],d=anchors[Math.min(anchors.length-1,i+2)],n=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/.35);for(let j=0;j<n;j++){const t=j/n,v=k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(-a[k]+3*b[k]-3*c[k]+d[k])*t*t*t);out.push({x:v(0),z:v(1)});}}const end=anchors.at(-1);out.push({x:end[0],z:end[1]});return out;});
 }
 export function lakePathDistance(x,z,paths){
+ if(x<-100||x>6||z<17||z>105)return Infinity;
  let best=Infinity;for(const p of paths)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,(x-a.x-dx*t)**2+(z-a.z-dz*t)**2);}return Math.sqrt(best);
 }
 export function bridgeObstacles(B){
@@ -23,7 +24,7 @@ export function buildLakeBridge(T,{spec:L,compact=false}){
   for(let i=0;i<180;i++){const y=rand()*h,x=rand()*w;g.strokeStyle=i%3?'rgba(78,43,19,.13)':'rgba(255,232,178,.20)';g.lineWidth=.5+rand();g.beginPath();g.moveTo(x-w*.3,y);g.bezierCurveTo(x,y+4,x+w*.3,y-3,x+w*.7,y+2);g.stroke();}
   if(deck){for(let j=0;j<4;j++){const y=j*h/4;g.fillStyle='rgba(74,40,18,.42)';g.fillRect(0,y,w,Math.max(1,h*.009));g.fillStyle='rgba(255,232,179,.23)';g.fillRect(0,y+h*.009,w,Math.max(1,h*.008));}}
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=compact?2:4;return tex;}
- const grain=texture(false),deckTex=texture(true),wood=std(0xe3c5a0,{map:grain}),dark=std(0xc19c76,{map:grain}),deckMat=std(0xe1bc8d,{map:deckTex,...(!compact?{bumpMap:deckTex,bumpScale:.025}:{})}),stone=std(0xa6a294),iron=std(0x50463d,{metalness:.4}),pathMat=std(0xe6d4ac,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),edge=std(0xc3ad85,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const grain=texture(false),deckTex=texture(true),wood=std(0xe3c5a0,{map:grain}),dark=std(0xc19c76,{map:grain}),deckMat=std(0xe1bc8d,{map:deckTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,...(!compact?{bumpMap:deckTex,bumpScale:.025}:{})}),stone=std(0xa6a294),iron=std(0x50463d,{metalness:.4}),pathMat=std(0xe6d4ac,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),edge=std(0xc3ad85,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const box=new T.BoxGeometry(1,1,1);
  function batch(m,rows){if(!rows.length)return;const b=new T.InstancedMesh(box,m,rows.length);b.castShadow=true;b.receiveShadow=true;rows.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);}
  function indexed(pos,idx,uv,m,name){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;root.add(o);return o;}

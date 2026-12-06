@@ -44,7 +44,6 @@ export function buildDutchWindmill(T,{x,z,y,compact=false}){
  const sides=compact?12:16;
  for(let k=0;k<sides;k++){const a=k*tau/sides;for(let j=2;j<spec.profile.length-1;j++){const [r0,y0]=spec.profile[j],[r1,y1]=spec.profile[j+1];const mid=(r0+r1)/2+.025,delta=r1-r0;part(staticParts,mats.trim,Math.sin(a)*mid,(y0+y1)/2,Math.cos(a)*mid,.085,Math.hypot(delta,y1-y0),.11,Math.atan2(delta,y1-y0),a,0);}}
  function panel(a,y,r,w,h,door=false){
-  const g=new T.Group();g.position.set(Math.sin(a)*r,y,Math.cos(a)*r);g.rotation.y=a;root.add(g);
   const p=new Map();part(p,mats.trim,0,0,0,w+.24,h+.22,.14);
   part(p,door?mats.green:mats.glass,0,0,.095,w,h,.10);
   const f=door?mats.cream:mats.green;
@@ -52,7 +51,9 @@ export function buildDutchWindmill(T,{x,z,y,compact=false}){
   if(door){for(let i=-2;i<=2;i++)part(p,mats.trim,i*w/5,0,.153,.025,h*.93,.018);part(p,mats.cream,0,h*.24,.18,w,.10,.1);part(p,mats.cream,0,-h*.25,.18,w,.10,.1);part(p,mats.iron,w*.30,-.10,.25,.09,.09,.10);}
   else{part(p,mats.cream,0,0,.18,.085,h,.10);part(p,mats.cream,0,0,.18,w,.085,.10);part(p,mats.cream,0,-h*.55,.17,w+.30,.14,.33);
    for(const u of [-1,1]){part(p,mats.green,u*(w*.5+.27),0,.09,.40,h,.10);part(p,mats.cream,u*(w*.5+.27),h*.34,.16,.40,.06,.07);part(p,mats.cream,u*(w*.5+.27),-h*.34,.16,.40,.06,.07);}}
-  flush(p,g);
+  // Merge all window and door trim into the shared static material batches.
+  const sa=Math.sin(a),ca=Math.cos(a);
+  for(const [m,rows] of p)for(const [px,py,pz,sx,sy,sz,rx,ry,rz] of rows)part(staticParts,m,sa*(r+pz)+ca*px,y+py,ca*(r+pz)-sa*px,sx,sy,sz,rx,ry+a,rz);
  }
  panel(0,1.39,3.24,1.50,2.45,true);
  for(const a of [Math.PI/2,Math.PI,Math.PI*1.5])panel(a,1.75,3.24,.87,1.03);

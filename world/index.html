@@ -127,13 +127,13 @@ function dimensions(){
  const actual=type.startsWith('landscape')?'landscape':type.startsWith('portrait')?'portrait':w>h?'landscape':'portrait';
  return {w,h,actual};
 }
-function layout(w,h,actual,target){
+function layout(w,h,actual,target,side=90,portraitAngle=-90){
  const short=Math.min(w,h),long=Math.max(w,h);
  const physicalWidth=actual==='landscape'?long:short,physicalHeight=actual==='landscape'?short:long;
  const rotate=!!target&&target!==actual;
- return {rotate,width:rotate?physicalHeight:physicalWidth,height:rotate?physicalWidth:physicalHeight,angle:rotate?(actual==='portrait'?90:-90):0,shown:target||actual};
+ return {rotate,width:rotate?physicalHeight:physicalWidth,height:rotate?physicalWidth:physicalHeight,angle:rotate?(actual==='portrait'?side:portraitAngle):0,shown:target||actual};
 }
-function plan(target){const {w,h,actual}=dimensions();return layout(w,h,actual,valid(target)?target:null);}
+function plan(target,side=90,portraitAngle=-90){const {w,h,actual}=dimensions();return layout(w,h,actual,valid(target)?target:null,side,portraitAngle);}
 
 // Reuse a same-document history pair. Pushing on every popstate can make
 // Chromium skip the resulting entries when there is no new user gesture.
@@ -193,11 +193,22 @@ if(window===window.top&&touch.matches&&new URLSearchParams(location.search).get(
  frame.title='WITH 월드';frame.allowFullscreen=true;frame.setAttribute('allow','fullscreen');
  frame.style.cssText='position:absolute;left:50%;top:50%;border:0;display:block;transform-origin:center;background:#101b2b';
  let desired=readMode(),pending=false,lastLayout='';
- function fit(){const p=plan(desired),key=[p.width,p.height,p.angle].join('/');if(key===lastLayout)return;lastLayout=key;frame.style.width=p.width+'px';frame.style.height=p.height+'px';frame.style.transform='translate(-50%,-50%)'+(p.rotate?' rotate('+p.angle+'deg)':'');}
+ // Physical landscape side, including when Android auto-rotate is disabled.
+let landscapeSide=90;
+function nativePortraitAngle(){const a=Number(screen.orientation?.angle??window.orientation??0);return a===270||a===-90?90:-90;}
+function trackLandscapeSide(event){
+ const g=event.accelerationIncludingGravity;if(!g||!Number.isFinite(g.x)||!Number.isFinite(g.y))return;
+ if(Math.abs(g.x)<5||Math.abs(g.x)<Math.abs(g.y)*1.25)return;
+ const next=g.x>0?90:-90;if(next!==landscapeSide){landscapeSide=next;schedule();}
+}
+function enableSideSensor(){try{if(typeof window.DeviceMotionEvent?.requestPermission==='function')window.DeviceMotionEvent.requestPermission().catch(()=>{});}catch{}}
+window.addEventListener('devicemotion',trackLandscapeSide,{passive:true});
+
+ function fit(){const p=plan(desired,landscapeSide,nativePortraitAngle()),key=[p.width,p.height,p.angle].join('/');if(key===lastLayout)return;lastLayout=key;frame.style.width=p.width+'px';frame.style.height=p.height+'px';frame.style.transform='translate(-50%,-50%)'+(p.rotate?' rotate('+p.angle+'deg)':'');}
  function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});}
- window.withWorldOrientation=(child,target)=>{if(child!==frame.contentWindow||!valid(target))return false;desired=target;saveMode(target);fit();return true;};
+ window.withWorldOrientation=(child,target)=>{if(child!==frame.contentWindow||!valid(target))return false;enableSideSensor();if(target==='landscape'&&desired===target&&dimensions().actual==='portrait')landscapeSide=-landscapeSide;desired=target;saveMode(target);fit();return true;};
  window.withWorldDirection=child=>child===frame.contentWindow?plan(desired).shown:null;
- window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});screen.orientation?.addEventListener?.('change',schedule);document.addEventListener('fullscreenchange',schedule);
+ window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});screen.orientation?.addEventListener?.('change',schedule);window.addEventListener('orientationchange',schedule,{passive:true});document.addEventListener('fullscreenchange',schedule);
  frame.addEventListener('load',()=>{try{const u=new URL(frame.contentWindow.location.href);if(u.origin!==location.origin||u.pathname!==location.pathname)return;u.searchParams.delete('arrival');u.searchParams.delete('fromHouse');history.replaceState(history.state,'',u.href);document.title=frame.contentDocument.title||'WITH · WORLD';}catch{}fit();});
  const worldUrl=()=>{try{const u=new URL(frame.contentWindow.location.href);if(u.origin===location.origin&&u.pathname===location.pathname){u.searchParams.delete('arrival');u.searchParams.delete('fromHouse');return u.href;}}catch{}return location.href;};
  const armBack=installWorldBackGuard(()=>true,worldUrl,()=>{try{frame.contentWindow.withWorldHardwareBack?.();}catch{}},'world');
@@ -254,7 +265,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.45':'1.69';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.45':'1.70';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1042,7 +1053,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.45':'1.69');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.45':'1.70');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1062,7 +1073,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=6':'./abc-arcade-ui.js?v=9');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(catchArcade&&worldAccess()){
-  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=18'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
+  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=19'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
  function uiFor(c){return c===catchArcade?catchUI:c===arcade?abcUI:null;}
  function activeArcadeUI(){return catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
@@ -1103,7 +1114,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.45':'1.69');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.45':'1.70');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){

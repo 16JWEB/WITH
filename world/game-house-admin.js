@@ -1,4 +1,4 @@
-// High quality game house rebuild, stage 4. Admin winter only.
+// High quality game house rebuild, stage 5. Admin winter only.
 // Stage 2: deterministic multi-scale wood grain, knots, pores and matching height maps.
 // Generated once per material set; no downloads, extra render passes or frame updates.
 export function gameHouseWoodPixels(size=512,vertical=false){
@@ -82,11 +82,12 @@ export function gameHouseObstacles(p){
  return out;
 }
 export function buildGameHouse(T,p,compact=false){
- const s=GAME_HOUSE_SPEC,group=new T.Group();group.name='WITH Game House · stage 4';group.position.set(p.x,0,p.z);
+ const s=GAME_HOUSE_SPEC,group=new T.Group();group.name='WITH Game House · stage 5';group.position.set(p.x,0,p.z);
  const standard=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
  const wood=woodTextures(T,compact,false),logWood=woodTextures(T,compact,true);
  const timber=(color,tex=wood,amount=.027)=>standard(color,{...tex,bumpScale:amount,roughness:.58});
  const mats={wall:timber(0xa36a3d),log:timber(0xc38a53,logWood,.037),logAlt:timber(0xa96c3c,logWood,.034),beam:timber(0x825031,wood,.022),roof:timber(0x65402d,wood,.021),snow:standard(0xf8faff,{roughness:.83}),stone:standard(0x9298aa),brick:standard(0x94665b),door:timber(0xa34330,wood,.018),doorTrim:timber(0xc28b54,wood,.018),glass:standard(0xffd38a,{emissive:0xffb45c,emissiveIntensity:.70,roughness:.36}),dark:standard(0x623b24),seam:standard(0x60351f,{roughness:.91}),metal:standard(0xc49a53,{metalness:.5,roughness:.34})};
+ applyGameHouseSurfaceLight(T,mats,p);
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?12:18,compact?8:12),cyl=new T.CylinderGeometry(1,1,1,compact?10:16),dummy=new T.Object3D(),batches=new Map();
  function instance(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const id=key+(geo===box?'_box':geo===orb?'_orb':'_log');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
@@ -171,6 +172,7 @@ export function buildGameHouse(T,p,compact=false){
  // Stage 3 marquee is an independent 3D assembly; stage 2 materials remain unchanged.
  group.add(buildGameHouseMarquee(T,compact));
  group.add(buildGameHouseDecor(T,compact));
+ group.add(buildGameHouseLighting(T,compact));
  for(const {key,geo,items} of batches.values()){
   const o=new T.InstancedMesh(geo,mats[key],items.length);o.name='Game house '+key;o.castShadow=key!=='glass';o.receiveShadow=true;
   items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
@@ -418,5 +420,127 @@ export function buildGameHouseDecor(T,compact=false){
   items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
   o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();parent.add(o);
  }
+ return root;
+}
+
+// Stage 5: architectural illumination. All lights are emissive geometry, analytic
+// local surface lighting or static ground pools; no new PointLights or shadow passes.
+export function gameHouseLightLayout(spec=GAME_HOUSE_SPEC){
+ const roofY=x=>spec.ridge-2.60*Math.pow(Math.abs(x)/spec.roofHalfWidth,1.14),bulbs=[];
+ for(const face of [-1,1])for(let i=0;i<=20;i++){
+  const x=-5.12+i*10.24/20;
+  if(face===1&&Math.abs(x)<.83)continue; // leave the ridge ribbon unobscured
+  bulbs.push({x,y:roofY(x)-.31,z:face*4.79});
+ }
+ for(const side of [-1,1])for(let i=0;i<18;i++)bulbs.push({x:side*5.20,y:roofY(5.18)-.31,z:-4.42+i*8.84/17});
+ return {bulbs,lanterns:[-1.46,1.46].map(x=>({x,y:2.49,z:4.47})),windows:[-2.93,2.93],pools:[{x:-1.46,z:5.50,w:3.6,d:3.6},{x:1.46,z:5.50,w:3.6,d:3.6},{x:0,z:6.95,w:3.5,d:4.2},{x:-3.0,z:5.0,w:3.2,d:2.8},{x:3.0,z:5.0,w:3.2,d:2.8}]};
+}
+// Object-local house coordinates are recovered from the world transform, including
+// instanced logs. Add a restrained baked irradiance approximation in linear light.
+export function applyGameHouseSurfaceLight(T,materials,p){
+ const origin={value:new T.Vector3(p.x,0,p.z)};
+ for(const key of ['wall','log','logAlt','beam','roof','snow','stone','brick','door','doorTrim','dark','seam','glass']){
+  const mat=materials[key];if(!mat)continue;
+  const glass=key==='glass',snow=key==='snow'||key==='stone';
+  if(glass)mat.emissiveIntensity=1.05;
+  const previous=mat.onBeforeCompile;
+  mat.onBeforeCompile=function(shader,renderer){
+   if(typeof previous==='function')previous.call(this,shader,renderer);
+   const vm='#include <project_vertex>',fm='#include <opaque_fragment>';
+   if(!shader.vertexShader.includes(vm)||!shader.fragmentShader.includes(fm))return;
+   shader.uniforms.withHouseOrigin=origin;
+   shader.vertexShader='uniform vec3 withHouseOrigin; varying vec3 vWithHouseLocal;\n'+shader.vertexShader.replace(vm,vm+`
+    vec4 withHouseP=vec4(transformed,1.0);
+    #ifdef USE_INSTANCING
+     withHouseP=instanceMatrix*withHouseP;
+    #endif
+    vWithHouseLocal=(modelMatrix*withHouseP).xyz-withHouseOrigin;
+   `);
+   shader.fragmentShader='varying vec3 vWithHouseLocal;\n'+shader.fragmentShader.replace(fm,`
+    vec3 hp=vWithHouseLocal;
+    float front=1.0-smoothstep(.36,1.15,abs(hp.z-4.12));
+    float back=1.0-smoothstep(.36,1.15,abs(hp.z+4.12));
+    float side=1.0-smoothstep(.35,1.1,abs(abs(hp.x)-4.70));
+    vec2 dl=vec2((abs(hp.x)-1.46)/1.38,(hp.y-2.49)/1.60);
+    vec2 dw=vec2((abs(hp.x)-2.93)/1.85,(hp.y-2.20)/1.52);
+    float lamp=max(0.0,1.0-dot(dl,dl));lamp*=lamp;
+    float windowWash=max(0.0,1.0-dot(dw,dw));windowWash*=windowWash;
+    float eaveY=7.10-2.60*pow(abs(hp.x)/5.32,1.14);
+    float eave=max(0.0,1.0-abs(hp.y-(eaveY-.28))/1.13);
+    float endEave=(1.0-smoothstep(.3,1.45,abs(abs(hp.z)-4.76)))*eave*eave;
+    float sideEave=(1.0-smoothstep(.23,1.0,abs(hp.y-4.28)))*side;
+    float sideWin=max(0.0,1.0-abs(abs(hp.z)-1.75)/1.55)*max(0.0,1.0-abs(hp.y-2.18)/1.55);
+    vec2 dn=vec2(hp.x/3.85,(hp.y-4.52)/1.25);
+    float neon=max(0.0,1.0-dot(dn,dn));neon*=neon*front;
+    float porch=(1.0-smoothstep(.1,.7,hp.y))*front*max(0.0,1.0-abs(hp.x)/2.1);
+    float warm=min(1.0,.52*lamp*front+.25*windowWash*(front+back)+.19*endEave+.16*sideEave+.12*sideWin*side+.28*porch);
+    ${glass?`float pane=.84+.16*sin(clamp((hp.y-.8)/2.5,0.0,1.0)*3.14159);
+    outgoingLight*=pane;outgoingLight+=vec3(.12,.045,.009)*pane;`:`outgoingLight+=vec3(1.0,.49,.14)*warm*(${snow?'0.57':'0.42'}+.18*diffuseColor.rgb);
+    outgoingLight+=vec3(.47,.055,.70)*neon*${snow?'0.30':'0.23'};`}
+   `+fm);
+  };
+  mat.customProgramCacheKey=()=> 'with-gamehouse-static-light-v1-'+key;
+  mat.needsUpdate=true;
+ }
+}
+export function buildGameHouseLighting(T,compact=false){
+ const root=new T.Group();root.name='Game house · architectural lighting stage 5';
+ const l=gameHouseLightLayout(),seg=compact?10:16;
+ const lit=color=>new T.MeshBasicMaterial({color,toneMapped:false});
+ const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.43,metalness:.18,...extra});
+ const gold=std(0xb5833d,{metalness:.52}),iron=std(0x3d3029,{metalness:.44}),bulbMat=lit(0xffe3a5),coreMat=lit(0xfff0c9);
+ const paneMat=std(0xffd17e,{emissive:0xffa83c,emissiveIntensity:.90,roughness:.30,metalness:0});
+ const box=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,seg,compact?8:12),dummy=new T.Object3D();
+ function inst(name,geo,mat,parts,parent=root){
+  const a=new T.InstancedMesh(geo,mat,parts.length);a.name=name;
+  parts.forEach(([x,y,z,sx,sy,sz,rx=0,ry=0,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});
+  a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();parent.add(a);return a;
+ }
+ function mesh(name,geo,mat,x,y,z,parent=root){const a=new T.Mesh(geo,mat);a.name=name;a.position.set(x,y,z);parent.add(a);return a;}
+ // Warm bulbs and metal sockets are individually shaped but each type is one instanced draw.
+ inst('Golden eave bulbs',ball,bulbMat,l.bulbs.map(p=>[p.x,p.y,p.z,.091,.112,.091]));
+ inst('Brass eave sockets',new T.CylinderGeometry(1,1,1,seg),gold,l.bulbs.map(p=>[p.x,p.y+.105,p.z,.064,.085,.064]));
+ // A single soft-light point layer covers all eaves and the warm glass lanterns.
+ const n=64,data=new Uint8Array(n*n*4);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=(i+.5)/n*2-1,y=(j+.5)/n*2-1,r=Math.hypot(x,y),a=Math.max(0,1-r),k=(j*n+i)*4;
+  data[k]=data[k+1]=data[k+2]=255;data[k+3]=Math.round(255*a*a*a);
+ }
+ const map=new T.DataTexture(data,n,n,T.RGBAFormat);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+ const g=new T.BufferGeometry(),points=l.bulbs.flatMap(p=>[p.x,p.y,p.z]);
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ const glow=new T.Points(g,new T.PointsMaterial({map,color:0xffbe66,size:.66,transparent:true,opacity:.82,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));glow.name='Shared eave soft glow';root.add(glow);
+ const haloGeo=new T.PlaneGeometry(1,1);
+ const haloMat=(color,opacity)=>new T.MeshBasicMaterial({map,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const wallGlow=haloMat(0xffb45b,.42);
+ function halo(name,mat,x,y,z,sx,sy,rx=0,ry=0){const a=mesh(name,haloGeo,mat,x,y,z);a.scale.set(sx,sy,1);a.rotation.set(rx,ry,0);return a;}
+ // Two wall sconces: wall plate, curved arm, tapered luminous panes, dark frame and finial.
+ for(const p of l.lanterns){
+  const lamp=new T.Group();lamp.name='Antique brass wall lantern';lamp.position.set(p.x,p.y,p.z);root.add(lamp);
+  const b=(name,mat,x,y,z,sx,sy,sz)=>{const a=mesh(name,box,mat,x,y,z,lamp);a.scale.set(sx,sy,sz);return a;};
+  b('Wall mounting plate',iron,0,.30,-.32,.16,.33,.075);
+  const arm=new T.CatmullRomCurve3([new T.Vector3(0,.42,-.30),new T.Vector3(0,.60,-.21),new T.Vector3(0,.60,.04),new T.Vector3(0,.40,.08)]);
+  mesh('Curved sconce bracket',new T.TubeGeometry(arm,compact?12:20,.031,compact?6:8,false),iron,0,0,0,lamp);
+  const glass=mesh('Tapered golden glass panes',new T.CylinderGeometry(.185,.13,.43,4),paneMat,0,0,0,lamp);glass.rotation.y=Math.PI/4;
+  const cap=mesh('Bevelled lantern roof',new T.CylinderGeometry(.055,.235,.17,4),iron,0,.29,0,lamp);cap.rotation.y=Math.PI/4;
+  const foot=mesh('Lantern foot',new T.CylinderGeometry(.156,.085,.095,4),gold,0,-.265,0,lamp);foot.rotation.y=Math.PI/4;
+  const bars=[];for(const x of [-1,1])for(const z of [-1,1])bars.push([x*.112,0,z*.112,.026,.46,.026,z*.095,0,-x*.095]);
+  inst('Lantern metal corner bars',box,iron,bars,lamp);
+  const tip=mesh('Lantern crown',ball,gold,0,.39,0,lamp);tip.scale.set(.047,.061,.047);
+  const center=mesh('Warm luminous inner core',ball,coreMat,0,.03,.135,lamp);center.scale.set(.045,.12,.028);
+  halo('Sconce soft halo',wallGlow,p.x,p.y,p.z+.20,1.10,1.26);
+ }
+ // Warm window wash is baked into the material; the following small external halos
+ // provide a faint rim around the glass without covering its wooden mullions.
+ const windowGlow=haloMat(0xffbd70,.17);
+ for(const x of l.windows)halo('Front window soft halo',windowGlow,x,2.20,4.34,2.8,2.1);
+ // Low static pools on snow and the approach. No transparent surface intersects the porch.
+ const poolMat=haloMat(0xffbc66,.34);
+ for(const p of l.pools)halo('Warm ground light pool',poolMat,p.x,.058,p.z,p.w,p.d,-Math.PI/2);
+ // Narrow recessed light strips on the two existing shallow porch treads.
+ inst('Porch amber light strips',box,lit(0xffca74),[[0,.061,5.245,3.12,.023,.027],[0,.118,4.597,2.77,.025,.027]]);
+ // Soft sign edge spill across the nearby wood, plus subtle halos on the snow.
+ const violet=haloMat(0xca54ff,.18);
+ halo('Purple marquee snow reflection',violet,0,.059,5.7,6.2,3.2,-Math.PI/2);
  return root;
 }

@@ -1729,8 +1729,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{pikachuCostume=await import('./pikachu-costume.js?v=8');
-    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 품질 재제작 2단계: 정면 피카츄 얼굴, 둥근 검은 눈, 빨간 볼, 곡면 귀와 원본 우사기 표정.'});
+   try{pikachuCostume=await import('./pikachu-costume.js?v=9');
+    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 품질 재제작 3단계: 피카츄 얼굴과 귀, 도톰한 소매와 손발, 갈색 등 무늬 두 줄, 넓은 번개 꼬리.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
   // Only the final overlap scarf is offered in either inventory; retain shared construction helpers.

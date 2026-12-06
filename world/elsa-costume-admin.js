@@ -350,6 +350,64 @@ function elsaAddSleeves(T,root,model){
   sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;sleeve.castShadow=false;sleeve.receiveShadow=false;sleeve.renderOrder=2;root.add(sleeve);
  }
 }
+function elsaDressFabricPixels(compact,kind){
+ // Small deterministic colour atlases: zero image downloads, no animated texture updates.
+ const W=compact?128:256,H=compact?128:256,data=new Uint8Array(W*H*4),corset=kind==='corset';
+ let seed=corset?5381:9277;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const u=x/W,v=y/(H-1),a=u*TAU;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const noise=seed/4294967296-.5,thread=Math.sin(a*40+.12*Math.sin(v*TAU*2)),cross=Math.cos(v*TAU*41);
+  // UV V=0 is the corset neckline or skirt hem; V=1 is the waist.
+  const base=corset?[lerp(84,19,v),lerp(192,121,v),lerp(245,195,v)]:[lerp(122,37,v),lerp(215,164,v),lerp(242,211,v)];
+  const sheen=corset?1+.023*Math.cos(a*6)+.024*thread+.014*cross+.035*noise:1+.052*Math.cos(a*9+.35*v)+.020*thread+.011*cross+.026*noise;
+  const k=(y*W+x)*4;
+  for(let c=0;c<3;c++)data[k+c]=Math.round(clamp(base[c]*sheen,0,255));
+  // Sparse woven highlights, not luminous glitter or high contrast static noise.
+  if(!corset&&seed%211===0){data[k]=Math.min(255,data[k]+33);data[k+1]=Math.min(255,data[k+1]+22);data[k+2]=Math.min(255,data[k+2]+13);}
+  data[k+3]=255;
+ }
+ return {data,W,H};
+}
+function elsaDressFabric(T,compact,kind){
+ const {data,W,H}=elsaDressFabricPixels(compact,kind),tex=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
+ tex.name='Elsa dress · '+kind+' woven gradient';tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;
+ tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=compact?1:4;tex.needsUpdate=true;return tex;
+}
+function elsaCorsetSequinGeometry(T,sample,compact){
+ // One batched mesh of raised, staggered crystal facets. All corners follow the existing corset.
+ const cols=compact?38:54,rows=compact?8:11,pos=[],rgb=[],palette=[0x2479c6,0x49c9ed,0x318ed8,0x75d8ef,0xaddfff,0x438ecb].map(c=>new T.Color(c));
+ let seed=2107;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const u=(i+.5+.38*(j%2))/cols,v=.07+.84*(j+.5)/rows,a=u*TAU;
+  const front=Math.cos(a),pick=rnd();
+  // Dense front and side coverage; lighter coverage on the back under the cape.
+  if(pick<(front<-.3?.45:.08))continue;
+  // Leave a small mounting area for the central snowflake.
+  if(Math.min(u,1-u)<.024&&v>.71)continue;
+  const du=(.36+.10*rnd())/cols,dv=(.32+.11*rnd())*.84/rows;
+  const tone=Math.floor(rnd()*palette.length),lift=.006+.005*rnd();
+  const ring=[elsaCorsetPoint(sample,u-du,v,.0025),elsaCorsetPoint(sample,u,v-dv,.0025),elsaCorsetPoint(sample,u+du,v,.0025),elsaCorsetPoint(sample,u,v+dv,.0025)];
+  const peak=elsaCorsetPoint(sample,u,v,lift);
+  for(let k=0;k<4;k++){
+   const col=palette[(tone+(k===3?1:0))%palette.length],shade=[.80,.94,1.09,1.0][k];
+   pos.push(...ring[k],...ring[(k+1)%4],...peak);
+   for(let m=0;m<3;m++)rgb.push(clamp(col.r*shade,0,1),clamp(col.g*shade,0,1),clamp(col.b*shade,0,1));
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+function elsaDressJewel(T,sample){
+ // Reuse the faceted snowflake design, but project every vertex onto the curved corset.
+ const g=elsaCrystalGeometry(T,.058),p=g.getAttribute('position');
+ const a=elsaCorsetPoint(sample,0,.83),b=elsaCorsetPoint(sample,.002,.83),c=elsaCorsetPoint(sample,0,.832);
+ const du=Math.hypot(...b.map((x,k)=>x-a[k]))/.002,dv=Math.hypot(...c.map((x,k)=>x-a[k]))/.002;
+ for(let i=0;i<p.count;i++){
+  const u=p.getX(i)/Math.max(1,du),v=.83+p.getY(i)/Math.max(.28,dv),z=p.getZ(i);
+  p.setXYZ(i,...elsaCorsetPoint(sample,u,v,.015+z));
+ }
+ p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 function elsaSkirtPoint(sample,u,v,outer=false){
  // A true open front, not a raised hem pretending to be a slit.
  // Both layers begin underneath the corset and spread into distinct, softly folded hems.
@@ -382,13 +440,18 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
  const cols=compact?40:64,rows=compact?18:28;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.06,side:T.DoubleSide,...extra});
  if(id==='elsa-dress'){
-  const spark=clothTexture(T,false),top=mat(0xffffff,{map:spark,roughness:.48,metalness:.08}),skirt=mat(0x45c1db,{roughness:.58});
+  const corsetMap=elsaDressFabric(T,compact,'corset'),skirtMap=elsaDressFabric(T,compact,'skirt');
+  const top=mat(0xffffff,{map:corsetMap,roughness:.55,metalness:.045,...(!compact?{bumpMap:corsetMap,bumpScale:.0014}:{})});
+  const skirt=mat(0xffffff,{map:skirtMap,roughness:.68,metalness:0,...(!compact?{bumpMap:skirtMap,bumpScale:.0012}:{})});
   const bodice=add(T,root,elsaCorsetGeometry(T,rows,cols,(u,v)=>elsaDressPoint(sample,u,v,'bodice')),top);bodice.name='Elsa dress · sculpted sweetheart corset';
-  const lining=mat(0x269fc4,{roughness:.65,metalness:.025});
+  const lining=mat(0x9fc9df,{map:skirtMap,roughness:.76,metalness:0});
   const inner=add(T,root,surface(T,compact?16:24,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt-inner')),lining);inner.name='Elsa dress · long inner skirt with open front';
   const outer=add(T,root,surface(T,compact?22:34,cols,(u,v)=>elsaDressPoint(sample,u,v,'skirt')),skirt);outer.name='Elsa dress · layered flowing outer skirt';
   const edge=mat(0xb9f4ff,{roughness:.44,metalness:.12});
   const neckline=add(T,root,elsaCorsetGeometry(T,5,cols,(u,v)=>{const p=elsaCorsetPoint(sample,u,1,.008+.006*Math.sin(Math.PI*v));p[1]+=-.020+v*.026;return p;}),edge);neckline.name='Elsa dress · curved ice neckline';
+  const facets=mat(0xffffff,{vertexColors:true,roughness:.32,metalness:.16,side:T.FrontSide,emissive:0x000000});
+  const sequins=add(T,root,elsaCorsetSequinGeometry(T,sample,compact),facets);sequins.name='Elsa dress · raised crystal sequins';
+  const jewel=add(T,root,elsaDressJewel(T,sample),mat(0xffffff,{vertexColors:true,roughness:.29,metalness:.14,emissive:0x000000}));jewel.name='Elsa dress · central ice snowflake jewel';
   elsaAddSleeves(T,root,model);
  }else if(id==='elsa-cape'){
   const g=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,0)),p=g.getAttribute('position'),delta=new Float32Array(p.array.length);

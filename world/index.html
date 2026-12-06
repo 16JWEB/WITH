@@ -1157,7 +1157,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const matchingArcade=worldAccess()&&isGameHouse?wordCabinets?.cabinetResults?.find(c=>c.kind==='word-matching')??null:null;
  const allArcades=[arcade,catchArcade,alchemyArcade,matchingArcade];
  const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null,matchingUI=null;
- window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const gift=document.getElementById('christmasGiftDialog');if(gift?.open){gift.close();return true;}const wizard=document.getElementById('wizardDialog');if(wizard?.open){wizard.close();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled)shop.close();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
+ window.withWorldBackAction=()=>{if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const learned=document.getElementById('portalLearnedDialog');if(learned?.open){learned.close();return true;}const gift=document.getElementById('christmasGiftDialog');if(gift?.open){gift.close();return true;}const wizard=document.getElementById('wizardDialog');if(wizard?.open){wizard.close();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled)shop.close();return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=7':'./abc-arcade-ui.js?v=10');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
@@ -3675,10 +3675,20 @@ function makeScarf(){
    const read=document.createElement('button');read.type='button';read.textContent='마법서 읽고 스킬 습득';card.append(title,description,read);
    const desc=document.createElement('p');desc.className='spellbook-status';desc.setAttribute('role','status');desc.setAttribute('aria-live','polite');
    spell.append(heading,card,desc);layout.before(tabs,spell);let active='avatar';
+   const learnedDialog=document.createElement('dialog');learnedDialog.id='portalLearnedDialog';learnedDialog.setAttribute('aria-labelledby','portalLearnedTitle');learnedDialog.setAttribute('aria-describedby','portalLearnedDescription');
+   learnedDialog.style.cssText='position:fixed;inset:0;margin:auto;width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;padding:22px 18px 18px;border:1px solid #e7c889;border-radius:19px;background:radial-gradient(ellipse at top,#544079,#292044 70%);color:#fff2dc;text-align:center;box-shadow:0 0 30px #a18be855,0 14px 40px #0007';
+   learnedDialog.innerHTML='<div aria-hidden="true" style="font-size:44px;line-height:1.15;color:#ffdf98;text-shadow:0 0 18px #d6aaff">✦</div><h2 id="portalLearnedTitle" style="font-size:21px;margin:9px 0;color:#ffe2a5">순간이동 스킬 습득 완료!</h2><p id="portalLearnedDescription" style="font-size:14px;line-height:1.6;margin:8px 0">마법서를 읽어 순간이동 스킬을 영구 습득했어요.<br>마법서는 사용되었습니다.</p><p style="font-size:13px;line-height:1.6;color:#e4d5ff;margin:14px 0">스킬 메뉴 또는 K 키를 눌러<br>크리스마스 마을로 여행해 보세요.</p><button type="button" style="width:100%;min-height:44px;border:1px solid #f5dba6;border-radius:10px;background:#e5c88d;color:#372b43;font-weight:800;font-size:15px">확인</button>';
+   const learnedStyle=document.createElement('style');learnedStyle.textContent='#portalLearnedDialog::backdrop{background:#160e2bcc}';document.head.append(learnedStyle);document.body.append(learnedDialog);
+   learnedDialog.querySelector('button').onclick=()=>learnedDialog.close();
+   learnedDialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();learnedDialog.close();}});
+   learnedDialog.addEventListener('keyup',e=>e.stopPropagation());
+   learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+   function showLearned(){clear();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
+
    function selectTab(tab){active=tab==='general'?'general':'avatar';layout.hidden=active==='general';spell.hidden=active!=='general';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();}
-   refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='none'?'보유한 일반 아이템이 없습니다. 벚꽃나무 아래 산타에게 마법서를 받으세요.':state==='learned'?'순간이동 스킬 습득 완료! 마법서는 사용되었습니다. K 키로 크리스마스 마을을 선택하세요.':'마법서를 읽어 스킬을 습득하세요.';};
+   refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='none'?'보유한 일반 아이템이 없습니다. 시작 길목의 산타에게 마법서를 받으세요.':state==='learned'?'보유한 일반 아이템이 없습니다.':'마법서를 읽어 스킬을 습득하세요.';};
    avatarTab.onclick=()=>selectTab('avatar');generalTab.onclick=()=>selectTab('general');
-   read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
+   read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
    window.addEventListener('storage',e=>{if(e.key==='WITH.admin.portal-spellbook.v1'){refreshSpellbook();syncPortalSkill();}});
   }
@@ -3911,7 +3921,7 @@ function makeScarf(){
   function commit(message){apply();save();syncPreview();refresh(message);}
   dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});
+  dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();if(!document.getElementById('portalLearnedDialog')?.open)canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(fashionShop?.dialog.open)fashionShop.close();if(dialog.open){stopPreview();dialog.close();}});
   // This is a non-modal fitting window: movement keys remain gameplay keys even when a button has focus.
   // Enter/Tab remain available for keyboard selection of inventory controls.

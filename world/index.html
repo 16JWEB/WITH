@@ -1373,7 +1373,7 @@ function moveSegment(a,b,assist=false){
   // A normal jump peaks below a tall bench. Give one local upward assist
   // when an intentional jump meets a low obstacle, never on ground dash.
   if(assist&&!vaultAssistUsed&&!axel&&vy>=-1&&jump>.04&&Number.isFinite(hit.top)){
-   vy=Math.max(vy,Math.sqrt(2*GRAVITY*Math.max(0,hit.top+.65-foot)));
+   vy=Math.max(vy,Math.sqrt(2*GRAVITY*Math.max(0,hit.top+.95-foot)));
    vaultAssistUsed=true;
   }
   return false;

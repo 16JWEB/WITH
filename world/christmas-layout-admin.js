@@ -1629,10 +1629,10 @@ export function createWinterRideController(){
  function sample(id,index){
   const p=state[id];if(id==='wheel'){
    const w=WINTER_LAND.wheel,q=ferrisWheelPose(w,p.time,index);
-   return {x:w.x+.24,y:q.y-1.37,z:w.z+q.x,heading:-Math.PI/2,scale:.48};
+   return {x:w.x+.22,y:q.y-1.60,z:w.z+q.x,heading:-Math.PI/2,scale:.32};
   }
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
-  return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.48,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.88};
+  return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.36,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.57};
  }
  return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
@@ -1679,7 +1679,7 @@ export function winterLandAudioGain(distance,radius,max){
 // Original short winter waltz, synthesized locally. No external or copyrighted recordings.
 export const WINTER_LAND_MELODY=Object.freeze([72,76,79,81,79,76,74,77,81,84,81,77,76,79,83,84,83,79,77,76,74,72,74,76,69,72,76,79,76,72,71,74,77,76,74,71]);
 export function createWinterLandAudio(){
- let ctx=null,master=null,music=null,bell=null,enabled=false,disposed=false,lastTick=-Infinity,next=0,note=0,lastHour=null;
+ let ctx=null,master=null,music=null,bell=null,enabled=false,disposed=false,lastTick=-Infinity,next=0,note=0,lastHour=null,bellNext=0,bellRemaining=0,activation=0;
  const active=new Set(),cl=WINTER_LAND.clock,ca=WINTER_LAND.carousel;
  function stopVoices(){for(const o of active){try{o.stop();}catch{}}active.clear();}
  function tone(midi,time,duration,level,bus,partials=[1,2.01]){
@@ -1692,10 +1692,11 @@ export function createWinterLandAudio(){
  }
  async function setEnabled(on){
   if(disposed)return false;
-  if(!on){enabled=false;stopVoices();if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.05);return false;}
+  const token=++activation;
+  if(!on){enabled=false;bellRemaining=0;stopVoices();if(master&&ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.05);return false;}
   try{
    if(!ctx){const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return false;ctx=new A();master=ctx.createGain();music=ctx.createGain();bell=ctx.createGain();master.gain.value=0;music.gain.value=0;bell.gain.value=0;music.connect(master);bell.connect(master);master.connect(ctx.destination);}
-   await ctx.resume();if(disposed||ctx.state!=='running')return false;enabled=true;master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.06;lastTick=-Infinity;lastHour=Math.floor(Date.now()/3600000);return true;
+   await ctx.resume();if(disposed||token!==activation||ctx.state!=='running')return false;enabled=true;master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.06;lastTick=-Infinity;lastHour=Math.floor(Date.now()/3600000);return true;
   }catch{return false;}
  }
  function update(t,pos,date=new Date()){
@@ -1711,11 +1712,12 @@ export function createWinterLandAudio(){
    }}else next=now+.08;
   const hour=Math.floor(date.getTime()/3600000);
   if(lastHour!==null&&hour>lastHour&&hour-lastHour===1&&date.getMinutes()===0&&bg>.002){
-   const strikes=date.getHours()%12||12;for(let i=0;i<strikes;i++)tone(48,now+.05+i*1.4,1.25,.15,bell,[1,2.01,2.76,4.08]);
+   bellRemaining=date.getHours()%12||12;bellNext=now+.05;
   }lastHour=hour;
+  if(bellRemaining&&bellNext<now+.22){if(bg>.002)tone(48,Math.max(now+.015,bellNext),1.25,.15,bell,[1,2.01,2.76,4.08]);bellRemaining--;bellNext=Math.max(now,bellNext)+1.4;}
  }
- function pause(){if(!ctx)return;stopVoices();if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.03);ctx.suspend().catch(()=>{});}
+ function pause(){if(!ctx)return;bellRemaining=0;stopVoices();if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.03);ctx.suspend().catch(()=>{});}
  async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=Math.floor(Date.now()/3600000);lastTick=-Infinity;}}catch{}}}
- function dispose(){disposed=true;enabled=false;stopVoices();ctx?.close().catch(()=>{});}
+ function dispose(){disposed=true;enabled=false;activation++;bellRemaining=0;stopVoices();ctx?.close().catch(()=>{});}
  return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
 }

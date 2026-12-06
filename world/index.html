@@ -319,20 +319,20 @@ if(indoors){
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=18':'./christmas.js?v=30');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=19':'./christmas.js?v=30');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,adminWorld?52:38,adminWorld?154:103);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
 const map=adminWorld?(await import('./meadow-layout-admin.js?v=16')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
 }
-if(winter){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=18':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=19':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import(adminWorld||!winter?'./visual-upgrade.js?v=14':'./visual-upgrade.js?v=8');
 const gameHouseModule=adminWorld&&winter?await import('./game-house-admin.js?v=7'):null;
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
-if(adminWorld&&winter){const {buildNorthPreview}=await import('./christmas-layout-admin.js?v=18');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night');};}
+if(adminWorld&&winter){const {buildNorthPreview}=await import('./christmas-layout-admin.js?v=19');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night');};}
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
@@ -348,7 +348,7 @@ for(const target of doorTargets){const d=doors.find(x=>x.id===target.userData.ho
 if(mapParams.has('fromHouse')){const clean=new URL(location.href);clean.searchParams.delete('fromHouse');try{history.replaceState(null,'',clean.href);}catch(e){console.warn(e);}}
 // Keep the original shadow density by moving the same-sized light frustum with the player.
 const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity,shadowY=Infinity;
-function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;const cliffShadow=adminWorld&&!!terrainMesh&&Math.hypot(x+96,z-51)<45,hillShadow=!!terrainMesh&&Math.hypot(x+57,z+57)<64,scale=cliffShadow?2.4:hillShadow?1.8:1,shadowFar=cliffShadow?100:hillShadow?80:45;if(terrainMesh&&sun.shadow.camera.far!==shadowFar){sun.shadow.camera.far=shadowFar;sun.shadow.camera.updateProjectionMatrix();}if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x*scale,y+shadowOffset.y*scale,z+shadowOffset.z*scale);}}
+function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh&&!rideState?0:Math.round(player.position.y/4)*4;const cliffShadow=adminWorld&&!!terrainMesh&&Math.hypot(x+96,z-51)<45,hillShadow=!!terrainMesh&&Math.hypot(x+57,z+57)<64,scale=cliffShadow?2.4:hillShadow?1.8:1,shadowFar=cliffShadow?100:hillShadow?80:45;if(terrainMesh&&sun.shadow.camera.far!==shadowFar){sun.shadow.camera.far=shadowFar;sun.shadow.camera.updateProjectionMatrix();}if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x*scale,y+shadowOffset.y*scale,z+shadowOffset.z*scale);}}
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
 const FUR='#ffeab5',FUR_HEX=0xffeab5;
@@ -757,7 +757,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 }
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 const {createDashTrail}=await import('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=18':'./ice-rink.js?v=3')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=19':'./ice-rink.js?v=3')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -1910,9 +1910,9 @@ function followCamera(dt,instant=false){
  function parkRideAction(){
   if(!parkRides||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;
   if(rideState){
-   if(rideState.phase==='waiting')return {label:'탑승 취소',run:cancelParkRide};
+   if(rideState.phase==='waiting')return {label:'탑승 대기 · 취소',run:cancelParkRide};
    if(rideState.phase==='riding')return {label:'하차하기',run:requestParkExit};
-   if(rideState.phase==='exitWait')return {label:'하차 대기 취소',run:()=>{parkRides.release(rideState.id);rideState.phase='riding';}};
+   if(rideState.phase==='exitWait')return {label:'하차 대기 · 취소',run:()=>{parkRides.release(rideState.id);rideState.phase='riding';}};
    return null;
   }
   if(pendingRide)return {label:'이동 취소',run:cancelRoute};

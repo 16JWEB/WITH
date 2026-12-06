@@ -1,5 +1,5 @@
 import {LEVELS,preparePool,createMatching} from './word-matching-engine.js?v=1';
-import {createMatchingEffects} from './word-matching-effects.js?v=1';
+import {createMatchingEffects} from './word-matching-effects.js?v=2';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);
 export function createWordMatchingUI({canAccess,onOpen,onClose,avatar=null}){
  const d=document.createElement('dialog');d.id='wordMatchingDialog';d.setAttribute('aria-label','WORD MATCHING');

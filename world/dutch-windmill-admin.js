@@ -24,7 +24,7 @@ export function buildDutchWindmill(T,{x,z,y,compact=false}){
  }
  const woodMap=tex('wood'),brickMap=tex('brick'),roofMap=tex('roof');
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.85,...extra});
- const mats={brick:std(0xf3dfc8,{map:brickMap}),wood:std(0xd5b98d,{map:woodMap}),roof:std(0xa99b86,{map:roofMap}),trim:std(0x62492f),cream:std(0xffefd1),green:std(0x486c51),glass:std(0x598898,{roughness:.31,metalness:.12}),stone:std(0xb9afa0),iron:std(0x3e4140,{metalness:.45,roughness:.49}),cloth:std(0xe7d3a8,{side:T.DoubleSide,roughness:1}),black:std(0x382d24)};
+ const mats={brick:std(0xf3dfc8,{map:brickMap,...(!compact?{bumpMap:brickMap,bumpScale:.075}:{})}),wood:std(0xd5b98d,{map:woodMap,...(!compact?{bumpMap:woodMap,bumpScale:.032}:{})}),roof:std(0xa99b86,{map:roofMap,...(!compact?{bumpMap:roofMap,bumpScale:.048}:{})}),trim:std(0x62492f),cream:std(0xffefd1),green:std(0x486c51),glass:std(0x598898,{roughness:.31,metalness:.12}),stone:std(0xb9afa0),iron:std(0x3e4140,{metalness:.45,roughness:.49}),cloth:std(0xe7d3a8,{side:T.DoubleSide,roughness:1}),black:std(0x382d24)};
  const box=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,compact?12:20),ball=new T.SphereGeometry(1,compact?12:20,12),dummy=new T.Object3D();
  function mesh(g,m,x,y,z,parent=root,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
  function lathe(profile,m){const g=new T.LatheGeometry(profile.map(p=>new T.Vector2(p[0],p[1])),compact?40:64);return mesh(g,m,0,0,0);}

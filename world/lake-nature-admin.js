@@ -46,14 +46,15 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  for(let i=0;i<pn;i++)pi.push(0,2+i,1+i);
  for(let k=0;k<2;k++)for(let i=0;i<pn;i++){const a=1+k*(pn+1)+i,b=a+pn+1;pi.push(a,a+1,b,b,a+1,b+1);}
  const padGeo=geom(pv,pi,pc);
- function flowerGeo(lotus){const p=[],c=[],ix=[],rings=lotus?3:2,rows=compact?4:7,cols=compact?3:5;
-  for(let k=0;k<rings;k++){const count=lotus?8+k*2:9+k*2;for(let i=0;i<count;i++){const a=i*6.283/count+k*.29,base=p.length/3;
+ function flowerGeo(lotus,low=false){const p=[],c=[],ix=[],rings=lotus?3:2,rows=low?3:compact?4:7,cols=low?2:compact?3:5;
+  for(let k=0;k<rings;k++){const count=low?(lotus?6+k:6+k*2):(lotus?8+k*2:9+k*2);for(let i=0;i<count;i++){const a=i*6.283/count+k*.29,base=p.length/3;
    for(let j=0;j<=rows;j++)for(let l=0;l<=cols;l++){const t=j/rows,u=l/cols*2-1,r=.025+(.27-k*.052)*t,w=.11*Math.sin(Math.PI*t)*u,y=.035+(.08+k*.085)*t*t+.045*(1-u*u)*Math.sin(Math.PI*t);p.push(Math.cos(a)*r-Math.sin(a)*w,y,Math.sin(a)*r+Math.cos(a)*w);const shade=.65+.35*t;c.push(shade,shade,shade);}
    for(let j=0;j<rows;j++)for(let l=0;l<cols;l++){const a=base+j*(cols+1)+l,b=a+cols+1;ix.push(a,b,a+1,a+1,b,b+1);}
   }}return geom(p,ix,c);}
  const aquatic=new T.Group();root.add(aquatic);const pads=layout.pads,blossoms=pads.filter(p=>p.flower&&!p.lotus),lotuses=pads.filter(p=>p.flower&&p.lotus),allFlowers=blossoms.concat(lotuses);
  const padMesh=batch(padGeo,leaf,pads.map(p=>[p.x,.05,p.z,p.scale,p.scale,p.scale,0,p.angle,0]),aquatic,false,true);
- const makeBlooms=(arr,isLotus)=>batch(flowerGeo(isLotus),petal,arr.map(p=>[p.x,.12,p.z,p.scale,p.scale,p.scale,0,p.angle,0,p.color]),aquatic,false,true);
+ const flowerNear=flowerGeo(false),lotusNear=flowerGeo(true),flowerFar=flowerGeo(false,true),lotusFar=flowerGeo(true,true);
+ const makeBlooms=(arr,isLotus)=>batch(isLotus?lotusNear:flowerNear,petal,arr.map(p=>[p.x,.12,p.z,p.scale,p.scale,p.scale,0,p.angle,0,p.color]),aquatic,false,true);
  const blooms=makeBlooms(blossoms,false),lotusMesh=makeBlooms(lotuses,true),cores=batch(ball,gold,allFlowers.map(p=>[p.x,.15,p.z,.066,.047,.066]),aquatic,false,true);
  const lotusStems=batch(cyl,stem,lotuses.map(p=>[p.x,.17,p.z,.018,.28,.018]),aquatic,false,true);
  // Streamlined three-dimensional fish, including forked tails and paired fins.
@@ -77,7 +78,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  function branch(a,b,r){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz);branches.push({a,b,r,len});}
  for(const tree of layout.trees){const {x,z,h}=tree;const base=[x,0,z],mid=[x+.24,h*.46,z-.12],top=[x-.18,h*.77,z+.12];branch(base,mid,.37);branch(mid,top,.26);
   const rows=[];for(let k=0;k<9;k++){const a=k*6.283/9+tree.phase,spread=2.5+rand()*.85,b=[x+Math.cos(a)*spread,h*(.77+rand()*.16),z+Math.sin(a)*spread];branch(mid,b,.13);for(let j=0;j<9;j++){const ang=a+(j-4)*.16,r=spread*(.55+j*.057),s=.83+rand()*.37;rows.push([x+Math.cos(ang)*r,h*(.79+rand()*.14),z+Math.sin(ang)*r,s,s*(.85+rand()*.22),s,0,ang,0]);}}
-  const near=batch(nearG,frondMat,rows,root,false),far=batch(farG,frondMat,rows.filter((_,i)=>i%2===0),root,false);near.visible=false;canopies.push({tree,near,far});
+  const near=batch(nearG,frondMat,rows,root,false),far=batch(farG,frondMat,rows.filter((_,i)=>i%2===0),root,false);for(const canopy of [near,far])if(canopy.boundingSphere)canopy.boundingSphere.radius+=.35;near.visible=false;canopies.push({tree,near,far});
   obstacles.push({x,z,r:.55,h,cameraSpheres:[{x,y:1.1,z,r:.66},{x:x+.2,y:h*.46,z:z-.1,r:.56},{x,y:h*.77,z,r:2.7}]});
  }
  const branchMesh=new T.InstancedMesh(cyl,bark,branches.length);branches.forEach(({a,b,r,len},i)=>{dummy.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);dummy.scale.set(r,len,r);dummy.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize());dummy.updateMatrix();branchMesh.setMatrixAt(i,dummy.matrix);});branchMesh.instanceMatrix.needsUpdate=true;branchMesh.computeBoundingSphere();branchMesh.castShadow=true;branchMesh.receiveShadow=true;root.add(branchMesh);
@@ -85,7 +86,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  batch(new T.IcosahedronGeometry(1,1),rockMat,rocks.map((p,i)=>[p.x,p.s*.27,p.z,p.s,p.s*.72,p.s*.85,0,p.angle,0,[0x9a998b,0xb0aa98,0x858b7c][i%3]]),root,true);
  for(const p of rocks)obstacles.push({x:p.x,z:p.z,r:p.s*.83,h:p.s,cameraSpheres:[{x:p.x,y:p.s*.38,z:p.z,r:p.s*.8}]});
  const flowerRows=[],stemRows=[];for(const f of layout.flowers){stemRows.push([f.x,.15*f.s,f.z,.022,.30*f.s,.022]);flowerRows.push([f.x,.30*f.s,f.z,f.s*.62,f.s*.62,f.s*.62,0,rand()*6.28,0,f.color]);}
- batch(cyl,stem,stemRows);batch(flowerGeo(false),petal,flowerRows);
+ batch(cyl,stem,stemRows);const bankFlowers=batch(flowerNear,petal,flowerRows);
  // Flush timber viewing deck on existing dry ground; no new elevated collision platform.
  const V=layout.terrace,deck=new T.Group();deck.position.set(V.x,0,V.z);deck.rotation.y=V.yaw;root.add(deck);
  const cv=document.createElement('canvas');cv.width=compact?128:256;cv.height=compact?256:512;const ctx=cv.getContext('2d');ctx.fillStyle='#ba905f';ctx.fillRect(0,0,cv.width,cv.height);for(let i=0;i<160;i++){const x=rand()*cv.width,y=rand()*cv.height;ctx.strokeStyle=i%3?'rgba(77,48,26,.16)':'rgba(255,224,177,.18)';ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+2,y+50,x-3,y+100,x+1,y+150);ctx.stroke();}
@@ -97,10 +98,10 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.91,0,3.5,1.85,1.38,g);pick.castShadow=false;pick.receiveShadow=false;pick.userData.benchId=b.id;benchTargets.push(pick);
   for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
  }
- let last=-Infinity;function update(camera,t,waterTime=t){clock.value=t;const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);
+ let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t){clock.value=t;const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
   for(const a of canopies){const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z);a.near.visible=dd<(compact?29:50);a.far.visible=!a.near.visible&&dd<(compact?125:180);}
   if(t-last<(compact?1/20:1/30)&&t>=last)return;last=t;
-  if(aquatic.visible){for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;
+  if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;
    for(const [arr,m,offset] of [[blossoms,blooms,.075],[lotuses,lotusMesh,.32]]){for(let i=0;i<arr.length;i++){const p=arr[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L)+offset;set(m,i,p.x,y,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}m.instanceMatrix.needsUpdate=true;}
    for(let i=0;i<allFlowers.length;i++){const p=allFlowers[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L)+(p.lotus?.32:.075)+.075*p.scale;set(cores,i,p.x,y,p.z,.062*p.scale,.045*p.scale,.062*p.scale);}cores.instanceMatrix.needsUpdate=true;
    for(let i=0;i<lotuses.length;i++){const p=lotuses[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(lotusStems,i,p.x,y+.14,p.z,.018,.28,.018);}lotusStems.instanceMatrix.needsUpdate=true;}

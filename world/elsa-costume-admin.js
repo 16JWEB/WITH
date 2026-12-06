@@ -1,9 +1,10 @@
 // Administrator-only Elsa-inspired outfit. Local rig units, +Z front.
-// Three independent items; no body, ear, face, or save-schema changes.
+// Four independent items; no body, ear, face, or save-schema changes.
 export const ELSA_ITEMS=Object.freeze([
  {id:'elsa-hair',slot:'head',name:'엘사 헤어',shortName:'엘사 헤어',icon:'❄️',description:'백금색 옆가르마와 땋은 머리, 눈꽃 핀. 기존 귀 유지.'},
  {id:'elsa-dress',slot:'costume',name:'엘사 드레스',shortName:'엘사 드레스',icon:'👗',description:'청록색 크리스탈 상의와 매끄러운 슬릿 스커트.'},
- {id:'elsa-cape',slot:'back',name:'엘사 눈꽃 망토',shortName:'눈꽃 망토',icon:'❄️',description:'반투명 하늘색 눈꽃 망토. 이동에 따라 뒤로 흩날림.'}
+ {id:'elsa-cape',slot:'back',name:'엘사 눈꽃 망토',shortName:'눈꽃 망토',icon:'❄️',description:'반투명 하늘색 눈꽃 망토. 이동에 따라 뒤로 흩날림.'},
+ {id:'elsa-shoes',slot:'feet',name:'엘사 얼음 구두',shortName:'얼음 구두',icon:'🥿',description:'은빛 테두리와 얼음빛 광택의 낮은 굽 구두. 발의 뼈대와 함께 움직임.'}
 ].map(Object.freeze));
 const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t;
 function surface(T,rows,cols,point){
@@ -77,6 +78,40 @@ export function createElsaItem(T,id,sample,compact=false){
   const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(.59,.57,.57);tie.scale.set(1,.55,1);
   const pin=hairPoint(.86,1.92,.12);for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
  }else throw Error('Unknown Elsa item '+id);
+ return root;
+}
+// Preserve the source paw's skin weights and floor contact. Only the lower
+// rings are used, so shoes bend with all three leg bones rather than floating.
+export function elsaShoePlan(positions,indices){
+ const p=Array.from(positions),faces=[],cut=-.43*23/32;
+ for(let i=0;i<indices.length;i+=3){const a=indices[i],b=indices[i+1],c=indices[i+2];if([a,b,c].every(j=>p[j*3+1]<=cut+1e-6))faces.push(a,b,c);}
+ const used=new Set(faces),colors=new Float32Array(p.length),rings=[];
+ for(const i of used){
+  const k=i*3,x=p[k],y=p[k+1],z=p[k+2],t=clamp((cut-y)/(cut+.43),0,1);
+  const q=clamp((-y/.43-.58)/.42,0,1),toe=.036*q*q*(3-2*q),dz=z-toe;
+  // Fitted rounded toe with a narrow cuff, not a large human-shaped heel.
+  p[k]=x*(1.075+.035*Math.sin(Math.PI*t));p[k+2]=toe+dz*1.09+.016*t*t;
+  p[k+1]=y; // same sole height as underlying paw
+  const rim=t<.13,sole=t>.79,front=dz>.025&&Math.abs(x)<.045&&t>.20&&t<.63;
+  rings.push({i,rim,sole,front,t});
+ }
+ return {positions:p,indices:faces,colors,rings};
+}
+export function createElsaShoes(T,model){
+ const root=new T.Group();root.name='Avatar · elsa-shoes';root.userData.elsa=true;
+ const pale=new T.Color(0xc9f5ff),blue=new T.Color(0x71c9e7),sole=new T.Color(0x3688b3),silver=new T.Color(0xe7fbff);
+ for(const name of ['L leg skin','R leg skin']){
+  const source=model.getObjectByName(name);
+  if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Elsa shoes require articulated paws');
+  const geometry=source.geometry.clone(),pos=geometry.getAttribute('position'),plan=elsaShoePlan(pos.array,geometry.index.array);
+  if(!plan.indices.length)throw Error('Elsa shoe foot rings missing');
+  pos.array.set(plan.positions);pos.needsUpdate=true;geometry.setIndex(plan.indices);
+  for(const {i,rim,sole:isSole,front,t} of plan.rings){const c=rim||front?silver:isSole?sole:blue.clone().lerp(pale,.32+.32*(1-t));c.toArray(plan.colors,i*3);}
+  geometry.setAttribute('color',new T.Float32BufferAttribute(plan.colors,3));geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.31,metalness:.17,side:T.DoubleSide});
+  const shoe=new T.SkinnedMesh(geometry,material);shoe.name='Elsa ice shoe '+name[0];shoe.position.copy(source.parent.position);shoe.quaternion.copy(source.parent.quaternion);shoe.scale.copy(source.parent.scale);
+  shoe.bind(source.skeleton,source.bindMatrix);shoe.bindMode=source.bindMode;shoe.frustumCulled=false;shoe.castShadow=false;shoe.receiveShadow=false;root.add(shoe);
+ }
  return root;
 }
 export function stepElsaMotion(root,dt,speed,dash,air,calm){

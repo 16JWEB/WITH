@@ -1,4 +1,4 @@
-// FIRESTARTER · stage 2 · manual reference-video keyframes, not mocap.
+// FIRESTARTER · stage 3 · manual reference-video keyframes, not mocap.
 // Source interval 14.75–28.50 s, sampled every .25 s (56 reference poses).
 // No video or audio distributed. Final .75 s is an authored return to the start.
 export const FIRESTARTER_DURATION=14.5;
@@ -124,10 +124,41 @@ function sample(track,i,f,j,wrapYaw=false){
  const m0=tangent(a-prev,d),m1=tangent(d,next-b),u=f*f,v=u*f;
  return (2*v-3*u+1)*a+(v-2*u+f)*m0+(-2*v+3*u)*b+(v-u)*m1;
 }
+// Visual beat landmarks from 0.10 s reference-frame review; not an audio BPM fit.
+// [playback time, original stage-2 pose time]. Endpoints retain the 14.5 s loop.
+const timing=[[0,0],[6.35,6.25],[6.55,6.5],[6.75,6.75],[7.15,7.25],[7.50,7.5],[10.45,10.5],[10.65,10.75],[10.9,11],[11.16,11.25],[11.5,11.5],[11.75,11.75],[11.95,12],[12.35,12.25],[12.50,12.5],[12.65,12.75],[13.00,13],[13.25,13.25],[13.75,13.75],[14.5,14.5]];
+const smooth01=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+function retime(t){
+ let i=0;while(i<timing.length-2&&t>timing[i+1][0])i++;
+ const a=timing[i],b=timing[i+1],dt=b[0]-a[0],f=clamp((t-a[0])/dt,0,1),d=(b[1]-a[1])/dt;
+ const p=timing[i-1],n=timing[i+2];
+ const m0=p?tangent((a[1]-p[1])/(a[0]-p[0]),d):1;
+ const m1=n?tangent(d,(n[1]-b[1])/(n[0]-b[0])):1;
+ return (2*f*f*f-3*f*f+1)*a[1]+(f*f*f-2*f*f+f)*dt*m0+(-2*f*f*f+3*f*f)*b[1]+(f*f*f-f*f)*dt*m1;
+}
+// Support weights are a soft phase hint, not a claim of tracked ground contact.
+// Avoid locking two feet while turning; during the backward heel flick the lock releases.
+function supportAt(t,legs,air){
+ const activeKick=(t>=6.36&&t<=7.15)||(t>=12.35&&t<=13.02);
+ const turning=(t>=11.53&&t<=12.05)||(t>=13.48&&t<=14.42);
+ if(air>.009||turning)return [0,0];
+ if(activeKick){const fade=smooth01(Math.min((t-(t<8?6.36:12.35))/.12,((t<8?7.15:13.02)-t)/.12));return [.30+.70*fade,0];}
+ const [l,r]=legs.map(([hip,knee])=>Math.max(0,knee-12)+Math.max(0,-hip)*.75+Math.max(0,hip)*.5);
+ const left=smooth01((r-l+12)/24),right=1-left;
+ return [left,right];
+}
 export function firestarterDancePose(seconds){
  const t=((Number.isFinite(seconds)?seconds:0)%FIRESTARTER_DURATION+FIRESTARTER_DURATION)%FIRESTARTER_DURATION;
- const i=Math.min(keys.length-2,Math.floor(t*4)),f=t*4-i;
+ const u=retime(t),i=Math.min(keys.length-2,Math.floor(u*4)),f=u*4-i;
  const k=keys[i].map((_,j)=>sample(keys,i,f,j,j===2));
  const e=extra[i].map((_,j)=>sample(extra,i,f,j));
- return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3],air:clamp(k[4],0,.10),arms:[k.slice(5,9),k.slice(9,13)],legs:[k.slice(13,16),k.slice(16,19)],ear:k[0]*rad*.45,armYaw:e.slice(0,2),hipSpread:e.slice(2,4),shift:e.slice(4,6),retarget:true};
+ // A single smooth takeoff and landing envelope; do not manufacture a large jump.
+ const hop=t>=10.65&&t<=11.16?Math.sin(Math.PI*(t-10.65)/.51)**2*.065:0;
+ const impact=t>=11.16&&t<=11.38?Math.sin(Math.PI*(t-11.16)/.22)**2:0;
+ const legs=[k.slice(13,16),k.slice(16,19)];
+ for(const leg of legs){leg[0]-=5*impact;leg[1]+=10*impact;leg[2]-=5*impact;}
+ const support=supportAt(t,legs,hop);
+ // Ease lateral weight transfer towards the supporting side without drifting from the spawn.
+ const shift=[clamp(e[4]+(support[1]-support[0])*.010,-.055,.055),clamp(e[5],-.035,.035)];
+ return {roll:k[0]*rad,tilt:k[1]*rad,yaw:k[2]*rad,bob:k[3]-.012*impact,air:hop,arms:[k.slice(5,9),k.slice(9,13)],legs,ear:k[0]*rad*.45,armYaw:e.slice(0,2),hipSpread:e.slice(2,4),shift,support,retarget:true,contactV3:true};
 }

@@ -206,10 +206,10 @@ export function buildGameHouse(T,p,compact=false){
 // Stage 3: sculpted arcade marquee. All glyphs are solid rounded vector strokes,
 // not a billboard or a raster label. No font downloads or real-time lights.
 export const GAME_HOUSE_MARQUEE=Object.freeze({
- main:{x:0,y:4.48,z:4.16,w:6.24,h:1.17},
- sub:{x:0,y:3.90,z:4.39,w:3.85,h:.51},
+ main:{x:0,y:4.68,z:4.16,w:6.24,h:.94},
+ sub:{x:0,y:3.80,z:4.20,w:3.85,h:.42},
  pad:{x:0,y:5.73,z:4.22,w:2.80,h:1.29},
- upperStars:{x:1.91,y:5.44}, lowerStars:{x:1.66,y:3.90}
+ upperStars:{x:1.91,y:5.44}, lowerStars:{x:1.66,y:3.80}
 });
 const GLYPHS={
  '게':[[[.09,.79],[.45,.79],[.45,.19]],[[.64,.90],[.64,.10]],[[.47,.51],[.64,.51]],[[.86,.90],[.86,.10]]],
@@ -257,9 +257,9 @@ export function buildGameHouseMarquee(T,compact=false){
  }
  // Physical light channels set into the sign's thick rounded housing.
  const mountGeo=new T.BoxGeometry(1,1,1);
- for(const [x,y,z,sx,sy,sz] of [[-2.25,4.48,4.08,.14,.58,.27],[2.25,4.48,4.08,.14,.58,.27],[-.75,5.73,4.07,.17,.40,.32],[.75,5.73,4.07,.17,.40,.32],[0,3.90,4.17,.40,.28,.44]]){const a=add(mountGeo,mats.shell,x,y,z);a.scale.set(sx,sy,sz);}
- panel(s.main,.50);panel(s.sub,.22);
- tubeOutline(rounded(s.main.w-.15,s.main.h-.15,.43),mats.neon,0,s.main.y,s.main.z+.30,.038);
+ for(const [x,y,z,sx,sy,sz] of [[-2.25,s.main.y,4.08,.14,.58,.27],[2.25,s.main.y,4.08,.14,.58,.27],[-.75,5.73,4.07,.17,.40,.32],[.75,5.73,4.07,.17,.40,.32],[0,s.sub.y,4.08,.40,.28,.30]]){const a=add(mountGeo,mats.shell,x,y,z);a.scale.set(sx,sy,sz);}
+ panel(s.main,.43);panel(s.sub,.20);
+ tubeOutline(rounded(s.main.w-.15,s.main.h-.15,.35),mats.neon,0,s.main.y,s.main.z+.30,.038);
  tubeOutline(rounded(s.sub.w-.13,s.sub.h-.13,.16),mats.neon,0,s.sub.y,s.sub.z+.30,.025);
  // The gamepad silhouette uses hand-drawn cubic curves: shoulder bulges and two rounded grips.
  function padShape(scale=1){
@@ -291,7 +291,7 @@ export function buildGameHouseMarquee(T,compact=false){
  for(const x of [-.18,.18])solid(rounded(.15,.105,.05),mats.dark,x,s.pad.y-.045,s.pad.z+.397,.035,.012);
  function starShape(r){const q=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,k=i%2?r*.46:r,x=k*Math.cos(a),y=k*Math.sin(a);if(i===0)q.moveTo(x,y);else q.lineTo(x,y);}q.closePath();return q;}
  function star(x,y,z,r){solid(starShape(r),mats.goldBody,x,y,z,.09,.025);solid(starShape(r*.84),mats.gold,x,y,z+.10,.035,.016);}
- for(const side of [-1,1]){star(side*s.upperStars.x,s.upperStars.y,4.27,.34);star(side*s.lowerStars.x,s.lowerStars.y,4.71,.15);}
+ for(const side of [-1,1]){star(side*s.upperStars.x,s.upperStars.y,4.27,.34);star(side*s.lowerStars.x,s.lowerStars.y,s.sub.z+.32,.125);}
  // Batched round solid strokes: cylinders and caps are genuine 3D letter meshes.
  function letters(text,width,height,cx,cy,z,r,mat){
   const paths=gameHouseLetterLayout(text,width,height,cx,cy),segments=[],caps=[];
@@ -303,8 +303,8 @@ export function buildGameHouseMarquee(T,compact=false){
   caps.forEach(([x,y],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(r,r,r*.70);dummy.updateMatrix();ends.setMatrixAt(i,dummy.matrix);});
   for(const mesh of [shafts,ends]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);}
  }
- letters('게임 하우스',5.23,.79,0,s.main.y,s.main.z+.335,.067,mats.white);
- letters('GAME HOUSE',2.77,.245,0,s.sub.y,s.sub.z+.335,.021,mats.goldCore);
+ letters('게임 하우스',5.23,.70,0,s.main.y,s.main.z+.335,.067,mats.white);
+ letters('GAME HOUSE',2.77,.225,0,s.sub.y,s.sub.z+.335,.021,mats.goldCore);
  // Small additive halos around the physical neon only, one shared radial texture.
  const n=64,data=new Uint8Array(n*n*4);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const r=Math.hypot((i+.5)/n*2-1,(j+.5)/n*2-1),k=(j*n+i)*4;data[k]=data[k+1]=data[k+2]=255;data[k+3]=Math.round(255*Math.pow(Math.max(0,1-r),2.2));}

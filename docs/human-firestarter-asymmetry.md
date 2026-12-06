@@ -1,0 +1,3 @@
+# Human FIRESTARTER asymmetric arm review
+
+Read-only reference: current Usagi 481-frame track. Human-specific bounded shoulder, clavicle, elbow, forearm axial roll and wrist offsets in frames 30–84, 90–132 and 216–270; smooth six-frame fades. Existing human root, lower body, fingers, contact, floor and all outside-window channels unchanged within numeric tolerance. Original human clip remains available via createClip({refined:false}). No Usagi file changed. Actual Three.js r170 CPU tests passed; visual similarity and physical device performance not measured. Administrator backdancer preview only; independent V2 body-isolation branch unchanged.

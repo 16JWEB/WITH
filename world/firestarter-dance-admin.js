@@ -1,4 +1,4 @@
-// FIRESTARTER · stage 3 · manual reference-video keyframes, not mocap.
+// FIRESTARTER · stage 4 · manual reference-video keyframes, not mocap.
 // Source interval 14.75–28.50 s, sampled every .25 s (56 reference poses).
 // No video or audio distributed. Final .75 s is an authored return to the start.
 export const FIRESTARTER_DURATION=14.5;
@@ -139,13 +139,13 @@ function retime(t){
 // Support weights are a soft phase hint, not a claim of tracked ground contact.
 // Avoid locking two feet while turning; during the backward heel flick the lock releases.
 function supportAt(t,legs,air){
- const activeKick=(t>=6.36&&t<=7.15)||(t>=12.35&&t<=13.02);
- const turning=(t>=11.53&&t<=12.05)||(t>=13.48&&t<=14.42);
- if(air>.009||turning)return [0,0];
- if(activeKick){const fade=smooth01(Math.min((t-(t<8?6.36:12.35))/.12,((t<8?7.15:13.02)-t)/.12));return [.30+.70*fade,0];}
+ const window=(a,b,edge=.10)=>smooth01((t-a)/edge)*smooth01((b-t)/edge);
+ const kick=Math.max(window(6.26,7.25,.15),window(12.25,13.12,.15));
+ const turning=Math.max(window(11.43,12.15,.12),window(13.38,14.5,.14));
  const [l,r]=legs.map(([hip,knee])=>Math.max(0,knee-12)+Math.max(0,-hip)*.75+Math.max(0,hip)*.5);
  const left=smooth01((r-l+12)/24),right=1-left;
- return [left,right];
+ const freedom=(1-turning)*(1-smooth01(air/.014));
+ return [mix(left,1,kick)*freedom,right*(1-kick)*freedom];
 }
 export function firestarterDancePose(seconds){
  const t=((Number.isFinite(seconds)?seconds:0)%FIRESTARTER_DURATION+FIRESTARTER_DURATION)%FIRESTARTER_DURATION;

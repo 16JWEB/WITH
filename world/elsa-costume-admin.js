@@ -61,6 +61,27 @@ function elsaBangPoint(sample,a,t){
  const y=2.12-(2.12-elsaHairline(a))*(1-Math.cos(t*Math.PI/2)),from=sample(y,a),to=sample(y-drop,a),radial=relief*(.80+.20*t);
  return [p[0]+to[0]-from[0]+radial*Math.sin(a),p[1]-drop,p[2]+to[2]-from[2]+radial*Math.cos(a)];
 }
+function elsaSideBackPoint(sample,a,t){
+ // Retain all stage 2 front vertices; fade into a sculpted rear crown.
+ a=Math.atan2(Math.sin(a),Math.cos(a));
+ const p=elsaBangPoint(sample,a,t),mask=elsaBangEase((Math.abs(a)-1.55)/.44);
+ if(mask===0||t===0)return p;
+ const flow=elsaBangEase((t-.18)/.82),envelope=elsaBangEase((t-.18)/.32)*elsaBangEase((1-t)/.30);
+ // Five broad, rounded sweeps follow the crown toward the right-hand braid root.
+ const lobe=(start,end,width,height)=>{
+  const c=lerp(start,end,flow),d=Math.atan2(Math.sin(a-c),Math.cos(a-c)),q=Math.abs(d)/width;
+  return q>=1?0:height*Math.cos(q*Math.PI/2)**2;
+ };
+ const lobes=Math.hypot(lobe(1.62,2.10,.65,.145),lobe(2.24,2.32,.62,.185),lobe(2.98,2.63,.68,.19),lobe(3.72,3.02,.66,.16),lobe(4.48,3.87,.70,.14));
+ const root=Math.exp(-(((Math.atan2(Math.sin(a-2.12),Math.cos(a-2.12)))/.45)**2));
+ const rear=elsaBangEase((-Math.cos(a)-.05)/.65);
+ const drop=mask*t*t*(.055+.075*rear+.032*root);
+ const y=2.12-(2.12-elsaHairline(a))*(1-Math.cos(t*Math.PI/2)),from=sample(y,a),to=sample(y-drop,a);
+ // Keep the extra volume away from the moving ear bases, especially high on the crown.
+ const earClear=elsaBangEase((Math.hypot(Math.abs(p[0])-.32,p[2]+.035)-.15)/.32);
+ const radial=mask*envelope*(.055+lobes+.045*root)*earClear;
+ return [p[0]+to[0]-from[0]+radial*Math.sin(a),p[1]-drop,p[2]+to[2]-from[2]+radial*Math.cos(a)];
+}
 function elsaHairBaseGeometry(T,sample,compact,point=elsaHairBasePoint){
  const rows=compact?24:36,cols=compact?64:96,pos=point(sample,0,0),idx=[];
  // One pole and shared seam vertices for uninterrupted normals, no stacked strips.
@@ -108,7 +129,7 @@ export function createElsaItem(T,id,sample,compact=false){
   const mesh=add(T,root,g,mat(0xffffff,{map:clothTexture(T,true),transparent:true,opacity:.58,depthWrite:false,roughness:.68,metalness:0}));mesh.renderOrder=3;mesh.userData.elsaMotion=true;
  }else if(id==='elsa-hair'){
   const gold=mat(0xffebc2,{roughness:.57}),light=mat(0xfff4dc),shade=mat(0xe4cc9f),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
-  const base=add(T,root,elsaHairBaseGeometry(T,sample,compact,elsaBangPoint),gold);base.name='Elsa hair · continuous stage 2 swept bangs';
+  const base=add(T,root,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),gold);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
   // Braid on the right shoulder, outside the face and body. Three interwoven strands.
   const center=[[.74,1.66,-.47],[.91,1.46,-.17],[.97,1.22,.22],[.85,.98,.43],[.68,.74,.56],[.59,.56,.57]],curve=new T.CatmullRomCurve3(center.map(p=>new T.Vector3(...p)));
   for(let i=0;i<3;i++){const points=[];for(let j=0;j<=24;j++){const t=j/24,p=curve.getPointAt(t),a=t*TAU*4+i*TAU/3,r=lerp(.085,.027,t);points.push([p.x+Math.cos(a)*r,p.y,p.z+Math.sin(a)*r]);}strand(T,root,points,.078,.028,[gold,light,shade][i],compact);}

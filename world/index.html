@@ -836,7 +836,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,sur
  }
  let windFX=null;try{windFX=createWindEffects(T,scene,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,indoors});}catch(error){console.warn('Wind VFX unavailable',error);}
 
-const {createCastClock,createPortalEffects}=await import('./portal.js?v=8');
+const {createCastClock,createPortalEffects}=await import('./portal.js?v=9');
 const {createMeditationController,MEDITATION}=await import('./meditation-motion.js?v=2');
 const {createChargeController,createChargeEffects,CHARGE}=await import('./charge-motion.js?v=2');
 // Cache one face/roughness/ear palette per comparison mode. Other expressions remain lazy.
@@ -1748,8 +1748,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{pikachuCostume=await import('./pikachu-costume.js?v=14');
-    slots.unshift(['costume','전신']);items.push({id:'pikachu-suit',slot:'costume',name:'피카츄 코스튬',shortName:'피카츄 코스튬',icon:'⚡',description:'관리자 테스트 · 원본 우사기 체형 보존: 기존 머리·몸통·팔다리 메시 그대로, 밀착 후드와 노란 옷, 귀 끝·등 무늬와 번개 꼬리.'});
+   try{pikachuCostume=await import('./pikachu-costume.js?v=15');
+    slots.unshift(['costume','전신']);items.push({id:'pikachu-outfit',slot:'costume',name:'피카츄 옷',shortName:'피카츄 옷',icon:'👕',description:'관리자 테스트 · 원본 체형 유지, 노란 옷·후드·귀·등 무늬. 꼬리 별도 장착.'},{id:'pikachu-tail',slot:'back',name:'피카츄 꼬리',shortName:'피카츄 꼬리',icon:'⚡',description:'관리자 테스트 · 번개 모양 꼬리, 갈색 뿌리와 움직임. 옷과 독립 장착.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
   // Only the final overlap scarf is offered in either inventory; retain shared construction helpers.
@@ -2641,7 +2641,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
    for(const item of items)if(value[item.slot]===item.id)result[item.slot]=item.id;
    if(adminWorld&&typeof value.neck==='string'&&["winter-scarf-stage1","winter-scarf-stage2","winter-scarf-stage3","winter-scarf-stage4","winter-scarf-stage4-volume","winter-scarf-stage-double","winter-scarf-stage-reference","winter-scarf-stage-puffy","winter-scarf-stage-knit","winter-scarf-stage-soft-knit","winter-scarf-stage-balanced-knit","winter-scarf-stage-design-six","winter-scarf-stage-wool-seven","winter-scarf-stage-motion-eight","winter-scarf-stage-overlap-nine"].includes(value.neck))result.neck='winter-scarf';
-    if(pikachuCostume&&(value.head==='pikachu-hood'||value.face==='pikachu-cheeks'))result.costume='pikachu-suit';
+    if(pikachuCostume&&(value.costume==='pikachu-suit'||value.head==='pikachu-hood'||value.face==='pikachu-cheeks')){result.costume='pikachu-outfit';result.back='pikachu-tail';}
     return result;
   }
   const presetKey=adminWorld?'WITH.admin.world.avatar.presets.v1':'WITH.world.avatar.presets.v1',presetCount=5;
@@ -2660,11 +2660,12 @@ function straightenOverlapHems(T,mesh,compact,motion){
   // Match the current body profile including its mochi cheek contour.
   function pikachuSample(y,a){const mode=appearanceMode;return bodySurface(y,a,mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2),mode>=2,mode>=4&&mode<7);}
   const pikachuFitKey=()=>bodyShapeKey(appearanceMode)*2+Number(appearanceMode>=3);
-  const isPikachu=item=>item.id==='pikachu-suit';
-  const suitOn=()=>equipped.costume==='pikachu-suit';
-  const itemOn=item=>equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect');
-  function buildPikachu(item){const root=pikachuCostume.createPikachuSuit(T,pikachuSample,compact);root.userData.pikachuFitKey=pikachuFitKey();rig.add(root);return root;}
-  function syncPikachuLive(){if(pikachuCostume){pikachuCostume.setPikachuLighting(hemisphere.intensity,sun.intensity);pikachuCostume.syncPikachuSuit(T,rig,cache.get('pikachu-suit'),suitOn()&&!!cache.get('pikachu-suit')?.visible);}}
+  const isPikachu=item=>item.id==='pikachu-outfit'||item.id==='pikachu-tail';
+  const suitOn=()=>equipped.costume==='pikachu-outfit';
+  const tailOn=()=>equipped.back==='pikachu-tail';
+  const itemOn=item=>equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect'||item.slot==='back');
+  function buildPikachu(item){const root=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();root.userData.pikachuFitKey=pikachuFitKey();rig.add(root);return root;}
+  function syncPikachuLive(){if(pikachuCostume){pikachuCostume.setPikachuLighting(hemisphere.intensity,sun.intensity);if(portalEffects.isFading)return;const tail=cache.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,rig,tail,suitOn()&&!!cache.get('pikachu-outfit')?.visible,tailOn()&&!!tail?.visible);}}
   function disposePikachu(root){const geometries=new Set(),materials=new Set();root.traverse(m=>{if(m.isMesh){geometries.add(m.geometry);materials.add(m.material);}});root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
   // Closed, smooth rings without duplicate seam vertices. All geometry is built only on first equip.
   function ringMesh(rows,segs,sample,colors){
@@ -2801,10 +2802,10 @@ function makeScarf(){
   }
   function updateCloth(dt,speed){
    updateMotionEight(dt,speed);
-   if(pikachuCostume&&suitOn()){
+   if(pikachuCostume){
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
-    pikachuCostume.stepPikachuMotion(cache.get('pikachu-suit'),dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing),!!axel,!!axelLanding,calm);
+    pikachuCostume.stepPikachuMotion(cache.get('pikachu-tail'),dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing),!!axel,!!axelLanding,calm);
    }
    const hat=cache.get('santa-hat'),scarf=cache.get('winter-scarf');
    if(!hat?.visible&&!scarf?.visible){clothDrive=clothLift=clothTurn=0;return;}
@@ -2955,7 +2956,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 전신 코스튬 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><p class="preview-status" role="status">드래그 · 휠 / 두 손가락 확대·축소</p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3>보유 아이템 · '+items.length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button><button type="button" data-clear>모두 해제</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
@@ -3054,7 +3055,7 @@ function makeScarf(){
      if(on)obj.traverse(part=>{if(part.morphTargetInfluences)part.morphTargetInfluences.fill(0);});
     }
    }
-   if(pikachuCostume){const suit=previewItems.get('pikachu-suit');pikachuCostume.syncPikachuSuit(T,previewRig,suit,suitOn()&&!!suit?.visible);pikachuCostume.resetPikachuMotion(suit);}
+   if(pikachuCostume){const tail=previewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,suitOn()&&!!previewItems.get('pikachu-outfit')?.visible,tailOn()&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
    previewDirty=true;
   }
   function initPreview(){

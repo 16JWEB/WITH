@@ -30,6 +30,7 @@
 /* One proximity action beside the joystick, above the dash/jump row. */
 #touchInteract{display:none;position:absolute;left:calc(max(16px,env(safe-area-inset-left)) + clamp(100px,26vw,136px) + 8px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(80px,20vw,110px));min-width:80px;min-height:44px;max-width:110px;padding:8px 10px;border-radius:12px;background:#6f4227f5;color:#fff5df;border:1px solid #ffdc96;box-shadow:0 3px 12px #0005;font-size:13px;font-weight:800;line-height:1.2;text-align:center;z-index:3;touch-action:none}
 #touchInteract[hidden]{display:none!important}
+#fashionNpcAction{position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 17px;background:#49365ded;color:#fff3e2;border:1px solid #dfc08b;border-radius:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 12px #0005;touch-action:manipulation}#fashionNpcAction[hidden]{display:none!important}@media(any-pointer:coarse){#fashionNpcAction{display:none!important}}
 @media(any-pointer:coarse){#benchAction,#houseAction,#arcadeAction{display:none!important}#touchInteract:not([hidden]){display:block}}
 @media(any-pointer:coarse) and (max-width:360px){#touchInteract{left:calc(max(12px,env(safe-area-inset-left)) + 100px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 74px);max-width:96px;font-size:12px}}
 @media(any-pointer:coarse) and (orientation:landscape){#touchInteract{left:calc(max(16px,env(safe-area-inset-left)) + 110px);bottom:90px}}
@@ -339,10 +340,10 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,ben
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let interiorCameraLimit=roomCameraLimit;
+let interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null;
 if(indoors){
  let room=null;
- if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=1');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}
+ if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=2');if(!hasAdminAccess())throw new Error('Fashion preview requires admin access');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(winter&&isGameHouse&&worldAccess())try{
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=5');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
@@ -428,7 +429,7 @@ if(adminWorld&&hasAdminAccess()){
  const square=buildWithSquare(T,{compact:compactGraphics,winter});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
 }
 fieldSpawn={...spawn};
-doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(adminWorld&&hasAdminAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=2'),import('./with-fashion-room-admin.js?v=1')]);doors.push(fashionDoor(squareSpec(winter).shop));}const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
+doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(adminWorld&&hasAdminAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=2'),import('./with-fashion-room-admin.js?v=2')]);doors.push(fashionDoor(squareSpec(winter).shop));}const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
  startupStep='시간과 날씨';
@@ -1088,6 +1089,11 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&doorTransition){doorTrans
 let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=false,doorTransition=false;
 const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction'),touchInteract=document.getElementById('touchInteract');
  const touchInteractionMedia=matchMedia('(any-pointer:coarse)');
+ const fashionAction=isFashion&&fashionClerk&&adminWorld?document.createElement('button'):null,fashionLabelPoint=new T.Vector3();
+ if(fashionAction){fashionAction.id='fashionNpcAction';fashionAction.type='button';fashionAction.textContent='상점 [F]';fashionAction.setAttribute('aria-label','위드패션 상점 열기');fashionAction.hidden=true;stage.append(fashionAction);fashionAction.onclick=()=>requestFashion();}
+ function nearFashion(){return !!(fashionClerk&&fashionOpen&&adminWorld&&hasAdminAccess()&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
+ function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
+ function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  // Arcade controls exist only in interiors containing the cabinet.
  const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null;
  const allArcades=[arcade,catchArcade,alchemyArcade];
@@ -1251,6 +1257,7 @@ function refreshBenchAction(){
   if(!canUseDoor())return null;
   let best=null,bestDistance=Infinity;
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
+  if(nearFashion())consider('상점',fashionClerk,requestFashion);
   const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
   const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
@@ -1264,7 +1271,7 @@ function refreshBenchAction(){
  touchInteract.addEventListener('click',()=>{
   const action=getTouchInteraction();if(!action){touchInteract.hidden=true;return;}
   action.run();refreshTouchInteraction();
-  if(!arcadeUI?.isOpen&&!doorTransition)canvas.focus({preventScroll:true});
+  if(!arcadeUI?.isOpen&&!doorTransition&&!document.querySelector('dialog[open]'))canvas.focus({preventScroll:true});
  });
  touchInteract.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -1279,7 +1286,7 @@ function tryBenchTap(e){
  requestBench(b);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
+window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearFashion()){e.preventDefault();requestFashion();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
 function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState)return;standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k);if(k==='Shift'&&!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
@@ -2066,7 +2073,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshFashionAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 
@@ -3817,8 +3824,8 @@ function makeScarf(){
   if(adminWorld&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&adminWorld&&hasAdminAccess())try{
    const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=4');fashionFittingVisible=fittingVisible;
-   fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&!doorTransition&&loading.hidden&&canUseDoor(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='드래그: 360° 회전 · 휠/핀치: 확대·축소';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
-   document.getElementById('hud').append(fashionShop.toggle);
+   fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&hasAdminAccess()&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='드래그: 360° 회전 · 휠/핀치: 확대·축소';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
+   fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;
  }

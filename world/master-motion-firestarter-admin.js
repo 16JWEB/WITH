@@ -183,7 +183,7 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   }finally{rig.dispose();}
  }
  // Independent contact histories, one authored clip, shared caller clock.
- function createFormation({count,canAccess,clip=createClip(),spacing=2,anchor=null,heading=0}){
+ function createFormation({count,canAccess,clip=createClip(),spacing=2,anchor=null,heading=0,sharedSolve=false}){
   if(!canAccess()||!Number.isInteger(count)||count<1||count>M.MAX_DANCERS)throw Error('Admin formation required');
   const slots=count===1&&!anchor?[[0,0,0]]:M.formation(count,{spacing});
   if(anchor&&(![anchor.x,anchor.y,anchor.z,heading].every(Number.isFinite)))throw Error('Invalid world origin');
@@ -192,9 +192,23 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
   try{for(const slot of slots){
    const rig=lab.character();const e={rig,slot,ctl:null};entries.push(e);
    rig.group.position.fromArray(slot);if(anchor){rig.group.position.applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(anchor.x,anchor.y,anchor.z));rig.group.rotation.y=heading;}rig.group.updateMatrixWorld(true);
-   e.ctl=createPlayer(rig,clip,{groundY:anchor?.y??0});
+   e.origin=rig.group.position.clone();if(!sharedSolve||entries.length===1)e.ctl=createPlayer(rig,clip,{groundY:anchor?.y??0});
   }}catch(e){dispose();throw e;}
-  function run(method,t){if(disposed||!canAccess()){dispose();return false;}for(const e of entries)e.ctl[method](t);return true;}
+  function run(method,t){
+   if(disposed||!canAccess()){dispose();return false;}
+   if(!sharedSolve){for(const e of entries)e.ctl[method](t);return true;}
+   // Flat reserved formation: all dancers share ground height, heading and
+   // motion. One full contact solve is translation-equivalent for every slot.
+   // Keep a distinct skin/skeleton for each rendered dancer.
+   const leader=entries[0];leader.ctl[method](t);
+   for(let i=1;i<entries.length;i++){
+    const e=entries[i];e.rig.group.position.copy(leader.rig.group.position).add(e.origin).sub(leader.origin);
+    e.rig.group.quaternion.copy(leader.rig.group.quaternion);
+    for(const n of M.names)e.rig.bones[n].quaternion.copy(leader.rig.bones[n].quaternion);
+    e.rig.group.updateMatrixWorld(true);e.rig.skeleton.update();
+   }
+   return true;
+  }
   return {entries,slots,apply:t=>run('apply',t),seek:t=>run('seek',t),reset:()=>run('reset'),dispose,get disposed(){return disposed;}};
  }
  function verifyFormation({step=6}={}){

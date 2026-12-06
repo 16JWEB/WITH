@@ -31,7 +31,7 @@ export function lakeFishPose(f,t,bed,L){
 }
 export function lakeSurfaceY(x,z,t,bed,L){const q=Math.max(0,Math.min(1,(-bed(x,z,L)-.04)/.36)),s=q*q*(3-2*q);return .043+s*(.009*Math.sin(x*.65+z*.27+t*1.1)+.006*Math.sin(z*.91-x*.32-t*.83));}
 export function willowSkeletonData(tree,compact=false){
- const {x,z,h,phase}=tree,positions=[],colors=[],uv=[],indices=[],rows=[],curves=[];
+ const {x,z,h,phase}=tree,positions=[],colors=[],uv=[],indices=[],rows=[],curves=[],seams=[];
  const tau=Math.PI*2;let seed=(Math.floor((x+120)*977+(z+120)*1237+phase*10000)>>>0)||1;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const mix=(a,b,t)=>a+(b-a)*t,add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,t)=>a.map(v=>v*t),unit=a=>scale(a,1/(Math.hypot(...a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -51,6 +51,7 @@ export function willowSkeletonData(tree,compact=false){
     const shade=.84+.10*Math.sin(a*5+ph+t*.7)+.045*Math.cos(a*3-ph);
     colors.push(.46*shade,.335*shade,.215*shade);
    }
+   seams.push([base+j*(sides+1),base+j*(sides+1)+sides]);
    if(j)for(let i=0;i<sides;i++){const a=base+(j-1)*(sides+1)+i,b=a+sides+1;indices.push(a,a+1,b,a+1,b+1,b);}
   }
   // Tiny closed tips; no exposed large circular cuts.
@@ -74,8 +75,8 @@ export function willowSkeletonData(tree,compact=false){
    for(const q of [.50,.83,1]){const p=bezier(branch,q);leafAt(p,b+side*.22,.82+rand()*.30,1.02+rand()*.25);}
   }
  }
- for(let i=0;i<9;i++){const a=phase+i*tau/9,p=add(bezier(trunk,.82+i%3*.05),radial(a,.24+rand()*.48,-.10));leafAt(p,a,.78+rand()*.26,.90+rand()*.24);}
- return {positions,colors,uv,indices,rows,curves,mainCount};
+ for(let i=0;i<3;i++){const a=phase+i*tau/3,start=bezier(trunk,.79+i*.035),branch=[start,add(start,radial(a,.28,.45)),add(start,radial(a,.72,.40)),add(start,radial(a,1.05,-.24))];tube(branch,[.047,.007,.9],compact?6:9,compact?5:7,'crown');for(const t of [.40,.72,1])leafAt(bezier(branch,t),a,.78+rand()*.26,.90+rand()*.24);}
+ return {positions,colors,uv,indices,rows,curves,seams,mainCount};
 }
 export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact=false}){
  const layout=lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact}),root=new T.Group(),dummy=new T.Object3D(),obstacles=[],benchTargets=[],clock={value:0};
@@ -125,14 +126,14 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  float bend=clamp(-position.y/3.0,0.0,1.0);transformed.x+=sin(lakeNatureTime*1.55+instanceMatrix[3].x*.7+position.y*.8)*bend*.19;transformed.z+=cos(lakeNatureTime*1.17+instanceMatrix[3].z*.6)*bend*.13;`);};frondMat.customProgramCacheKey=()=> 'lake-willow-fronds-v1';
  function frondGeo(low){const p=[],c=[],ix=[],n=low?9:17;for(let i=0;i<n;i++){const t=(i+.45)/n,y=-3*t,x=.32*Math.sin(t*2.5),z=.13*t*t;for(const s of [-1,1]){const k=p.length/3,w=.18*(.45+.55*Math.sin(Math.PI*t)),l=.36*(1-.42*t);p.push(x,y,z,x+s*w*.65,y-l*.28,z+.035,x+s*w,y-l,z,x+s*w*.32,y-l*.55,z-.045);for(const v of [0.68,1,.83,.84])c.push(.29*v,.57*v,.17*v);ix.push(k,k+1,k+2,k,k+2,k+3);}}
   return geom(p,ix,c);}
- const canopies=[],nearG=frondGeo(false),farG=frondGeo(true),wp=[],wc=[],wi=[],wu=[];
+ const canopies=[],nearG=frondGeo(false),farG=frondGeo(true),wp=[],wc=[],wi=[],wu=[],ws=[];
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),base=wp.length/3;
-  for(const v of data.positions)wp.push(v);for(const v of data.colors)wc.push(v);for(const v of data.uv)wu.push(v);for(const v of data.indices)wi.push(base+v);
+  for(const v of data.positions)wp.push(v);for(const v of data.colors)wc.push(v);for(const v of data.uv)wu.push(v);for(const v of data.indices)wi.push(base+v);for(const [a,b] of data.seams)ws.push([base+a,base+b]);
   const rows=data.rows,near=batch(nearG,frondMat,rows,root,false),far=batch(farG,frondMat,rows.filter((_,i)=>i%2===0),root,false);for(const canopy of [near,far])if(canopy.boundingSphere)canopy.boundingSphere.radius+=.35;near.visible=false;canopies.push({tree,near,far});
   obstacles.push({x,z,r:.55,h,cameraSpheres:[{x,y:1.1,z,r:.66},{x:x+.2,y:h*.46,z:z-.1,r:.56},{x,y:h*.77,z,r:2.7}]});
  }
- const willowGeo=geom(wp,wi,wc);willowGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));willowGeo.computeBoundingSphere();
+ const willowGeo=geom(wp,wi,wc);willowGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));const wn=willowGeo.getAttribute('normal');for(const [a,b] of ws){const x=wn.getX(a)+wn.getX(b),y=wn.getY(a)+wn.getY(b),z=wn.getZ(a)+wn.getZ(b),l=Math.hypot(x,y,z)||1;wn.setXYZ(a,x/l,y/l,z/l);wn.setXYZ(b,x/l,y/l,z/l);}wn.needsUpdate=true;willowGeo.computeBoundingSphere();
  const willowWood=new T.Mesh(willowGeo,bark);willowWood.name='Four curved tapered willow skeletons';willowWood.castShadow=true;willowWood.receiveShadow=true;root.add(willowWood);
  const rockMat=std(0xffffff),rocks=layout.rocks;
  batch(new T.IcosahedronGeometry(1,1),rockMat,rocks.map((p,i)=>[p.x,p.s*.27,p.z,p.s,p.s*.72,p.s*.85,0,p.angle,0,[0x9a998b,0xb0aa98,0x858b7c][i%3]]),root,true);

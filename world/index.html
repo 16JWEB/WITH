@@ -59,6 +59,10 @@
 #stage #adminLocationStack>#worldLocationHud,#stage #adminLocationStack>#hud{position:static;max-width:100%;min-width:0}
 #adminUiToggle{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;min-height:30px;margin:0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#f0f6ff;background:#17283be8;border:1px solid #8babc8;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
 #towerScenicToggle{display:flex;align-items:center;justify-content:center;min-height:30px;width:max-content;max-width:100%;margin:0;padding:5px 8px;font-size:11px;line-height:1.25;font-weight:750;color:#fff4db;background:#37294fe8;border:1px solid #d9bdfb;border-radius:8px;white-space:nowrap;pointer-events:auto;touch-action:manipulation}
+#worldAudioControls{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%;pointer-events:none}
+#worldAudioControls>button{min-height:30px!important;padding:5px 8px!important;font-size:11px!important;font-weight:750;color:#fff4db;background:#37294f80;border:1px solid #d9bdfb;border-radius:8px;max-width:100%;pointer-events:auto;touch-action:manipulation}
+#stage.admin-ui-hidden #worldAudioControls{display:none!important}
+@media(any-pointer:coarse){#worldAudioControls>button{min-height:36px!important;padding:6px 8px!important}}
 #towerScenicToggle[hidden],#stage.admin-ui-hidden #towerScenicToggle{display:none!important}
 @media(any-pointer:coarse){#towerScenicToggle{min-height:36px;padding:6px 8px}}
 #adminUiToggle svg{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -287,7 +291,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.81':'1.87';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.82':'1.88';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1109,7 +1113,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.81':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.82':'1.88');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1206,7 +1210,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.81':'1.87');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.82':'1.88');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -2216,15 +2220,16 @@ function followCamera(dt,instant=false){
 
 
  // Lake ambience: both outdoor meadow variants; separate settings and no indoor audio.
+ const worldAudioControls=document.createElement('div');worldAudioControls.id='worldAudioControls';
  let lakeAudioLost=false;
  if(!winter&&!indoors&&worldAccess()){
-  try{const {createLakeAudio,mountLakeAudioControls}=await import(adminWorld?'./lake-audio-admin.js?v=3':'./lake-audio-release.js?v=1');const canPlay=()=>worldAccess()&&!document.hidden&&!doorTransition&&!arcadeUI?.isOpen&&castClock.mode!=='departed'&&!lakeAudioLost;lakeAudio=createLakeAudio({canPlay});lakeAudioUI=mountLakeAudioControls(lakeAudio,{container:document.getElementById('worldMenuButtons'),canPlay,onOpen:()=>{clear();menu(false);},onClose:()=>canvas.focus({preventScroll:true})});}catch(e){console.warn('Lake ambience unavailable',e);lakeAudio?.dispose();lakeAudio=null;}
+  try{const {createLakeAudio,mountLakeAudioControls}=await import(adminWorld?'./lake-audio-admin.js?v=3':'./lake-audio-release.js?v=1');const canPlay=()=>worldAccess()&&!document.hidden&&!doorTransition&&!arcadeUI?.isOpen&&castClock.mode!=='departed'&&!lakeAudioLost;lakeAudio=createLakeAudio({canPlay});lakeAudioUI=mountLakeAudioControls(lakeAudio,{container:worldAudioControls,canPlay,onOpen:()=>{clear();menu(false);},onClose:()=>canvas.focus({preventScroll:true})});}catch(e){console.warn('Lake ambience unavailable',e);lakeAudio?.dispose();lakeAudio=null;}
  }
  // Winter Land rides: active only in the administrator's outdoor winter map.
  let parkRideButton=null,parkViewButton=null;
  if(parkAudio){
   const sound=document.createElement('button');sound.type='button';sound.textContent='♪ 소리 OFF';sound.setAttribute('aria-pressed','false');sound.title=tower?.rideAudio?'겨울 놀이공원 및 오로라 전망대 효과음':'겨울 놀이공원 오르골 및 종소리';sound.style.cssText='min-height:38px;padding:6px 8px;font-size:12px;white-space:nowrap';
-  document.getElementById('worldMenuButtons').append(sound);
+  worldAudioControls.append(sound);
   sound.addEventListener('click',async()=>{if(!worldAccess())return;sound.disabled=true;const on=await parkAudio.setEnabled(!parkAudio.enabled);sound.disabled=false;sound.textContent=on?'♪ 소리 ON':'♪ 소리 OFF';sound.setAttribute('aria-pressed',String(on));if(document.hidden)parkAudio.pause();if(!on)tower?.rideAudio?.pause();canvas.focus({preventScroll:true});});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)parkAudio.pause();else if(worldAccess())void parkAudio.resume();});window.addEventListener('pagehide',e=>{if(e.persisted)parkAudio.pause();else parkAudio.dispose();});window.addEventListener('pageshow',e=>{if(e.persisted&&worldAccess())void parkAudio.resume();});
  }
@@ -4104,7 +4109,7 @@ function mountWorldUiToggle(){
  const locationHud=document.getElementById('worldLocationHud')||document.getElementById('hud');
  if(!locationHud)return;
  const stack=document.createElement('div');stack.id='adminLocationStack';
- locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);
+ locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);if(worldAudioControls.childElementCount)stack.append(worldAudioControls);
  let hidden=false;
  function setHidden(next){
   if(next&&(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;

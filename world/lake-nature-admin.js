@@ -29,7 +29,8 @@ export function lakeFishPose(f,t,bed,L){
  const a=t*f.speed+f.phase,x=f.x+f.rx*Math.cos(a),z=f.z+f.rz*Math.sin(a),depth=Math.max(.23*f.scale+.045,Math.min(.44+.075*Math.sin(a*2),-bed(x,z,L)-.15*f.scale-.075));
  return {x,z,y:.043-depth,yaw:Math.atan2(-f.rx*Math.sin(a),f.rz*Math.cos(a))};
 }
-export function lakeSurfaceY(x,z,t,bed,L){const q=Math.max(0,Math.min(1,(-bed(x,z,L)-.04)/.36)),s=q*q*(3-2*q);return .043+s*(.009*Math.sin(x*.65+z*.27+t*1.1)+.006*Math.sin(z*.91-x*.32-t*.83));}
+export function createLakeSurfaceSampler(x,z,bed,L){const q=Math.max(0,Math.min(1,(-bed(x,z,L)-.04)/.36)),s=q*q*(3-2*q),a=x*.65+z*.27,b=z*.91-x*.32;return t=>.043+s*(.009*Math.sin(a+t*1.1)+.006*Math.sin(b-t*.83));}
+export function lakeSurfaceY(x,z,t,bed,L){return createLakeSurfaceSampler(x,z,bed,L)(t);}
 // Stage 4: short exposed roots and wood-only collision; leaf curtains are walkable.
 export function willowRootPaths(tree){
  return Array.from({length:3},(_,i)=>{
@@ -260,6 +261,26 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  const makeBlooms=(arr,isLotus)=>batch(isLotus?lotusNear:flowerNear,petal,arr.map(p=>[p.x,.12,p.z,p.scale,p.scale,p.scale,0,p.angle,0,p.color]),aquatic,false,true);
  const blooms=makeBlooms(blossoms,false),lotusMesh=makeBlooms(lotuses,true),cores=batch(ball,gold,allFlowers.map(p=>[p.x,.15,p.z,.066,.047,.066]),aquatic,false,true);
  const lotusStems=batch(cyl,stem,lotuses.map(p=>[p.x,.17,p.z,.018,.28,.018]),aquatic,false,true);
+ // Each plant is fixed in X/Z; only its water-relative Y changes. Cache the
+ // static bed and phase once, and sample each plant once per water tick.
+ const waveSamples=new Map(pads.map(p=>[p,createLakeSurfaceSampler(p.x,p.z,bed,L)])),waveY=new Map();
+ function updatePlantMatrices(waterTime){
+  for(const p of pads)waveY.set(p,waveSamples.get(p)(waterTime));
+  for(let i=0;i<pads.length;i++){const p=pads[i];set(padMesh,i,p.x,waveY.get(p)+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;
+  for(const [arr,m,offset] of [[blossoms,blooms,.075],[lotuses,lotusMesh,.32]]){for(let i=0;i<arr.length;i++){const p=arr[i];set(m,i,p.x,waveY.get(p)+offset,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}m.instanceMatrix.needsUpdate=true;}
+  for(let i=0;i<allFlowers.length;i++){const p=allFlowers[i];set(cores,i,p.x,waveY.get(p)+(p.lotus?.32:.075)+.075*p.scale,p.z,.062*p.scale,.045*p.scale,.062*p.scale);}cores.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<lotuses.length;i++){const p=lotuses[i];set(lotusStems,i,p.x,waveY.get(p)+.14,p.z,.018,.28,.018);}lotusStems.instanceMatrix.needsUpdate=true;
+ }
+ // Conservative bounds include both LOD geometries and the complete wave
+ // excursion (amplitude <= .015, so any two samples differ by <= .030).
+ // Only the stationary plants qualify; keep moving fish on the original path.
+ updatePlantMatrices(0);
+ for(const [m,alternate] of [[padMesh,null],[blooms,flowerFar],[lotusMesh,lotusFar],[cores,null],[lotusStems,null]]){
+  if(!m.count)continue;
+  const original=m.geometry;m.computeBoundingSphere();const bound=m.boundingSphere.clone();
+  if(alternate){m.geometry=alternate;m.computeBoundingSphere();bound.union(m.boundingSphere);m.geometry=original;}
+  bound.radius+=.031;m.boundingSphere=bound;m.frustumCulled=true;
+ }
  // Streamlined three-dimensional fish, including forked tails and paired fins.
  function fishGeo(){const p=[],ix=[],co=[],segments=compact?8:12,profile=[[-.39,.025,.025],[-.28,.085,.09],[-.08,.13,.15],[.16,.11,.13],[.30,.062,.07],[.37,.018,.02]];
   for(const [z,w,h] of profile)for(let i=0;i<segments;i++){const a=i*6.283/segments;p.push(Math.cos(a)*w,Math.sin(a)*h,z);const s=.73+.25*Math.sin(a);co.push(1,s,.75+.19*Math.sin(a));}
@@ -393,10 +414,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    const glow=willowLight.night.value*.52;if(a.wood.material.emissiveIntensity!==glow)a.wood.material.emissiveIntensity=glow;
   }
   if(t-last<(compact?1/20:1/30)&&t>=last)return;last=t;
-  if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;
-   for(const [arr,m,offset] of [[blossoms,blooms,.075],[lotuses,lotusMesh,.32]]){for(let i=0;i<arr.length;i++){const p=arr[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L)+offset;set(m,i,p.x,y,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}m.instanceMatrix.needsUpdate=true;}
-   for(let i=0;i<allFlowers.length;i++){const p=allFlowers[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L)+(p.lotus?.32:.075)+.075*p.scale;set(cores,i,p.x,y,p.z,.062*p.scale,.045*p.scale,.062*p.scale);}cores.instanceMatrix.needsUpdate=true;
-   for(let i=0;i<lotuses.length;i++){const p=lotuses[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(lotusStems,i,p.x,y+.14,p.z,.018,.28,.018);}lotusStems.instanceMatrix.needsUpdate=true;}
+  if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;updatePlantMatrices(waterTime);}
   if(fish.visible){for(let i=0;i<swimmers.length;i++){const f=swimmers[i],p=lakeFishPose(f,t,bed,L);set(fish,i,p.x,p.y,p.z,f.scale,f.scale,f.scale,0,p.yaw,0);for(let j=0;j<2;j++){const s=j?1:-1,u=s*.083*f.scale,v=.235*f.scale;set(eyes,i*2+j,p.x+Math.cos(p.yaw)*u+Math.sin(p.yaw)*v,p.y+.035*f.scale,p.z-Math.sin(p.yaw)*u+Math.cos(p.yaw)*v,.019*f.scale,.019*f.scale,.019*f.scale);}}fish.instanceMatrix.needsUpdate=true;eyes.instanceMatrix.needsUpdate=true;}
  }
  function clearGrass(x,z){if(x<-108||x>5||z<19||z>106)return false;const dx=x-V.x,dz=z-V.z,c=Math.cos(V.yaw),s=Math.sin(V.yaw);return Math.abs(dx*c-dz*s)<V.w/2+.3&&Math.abs(dx*s+dz*c)<V.d/2+.3||layout.trees.some(p=>Math.hypot(x-p.x,z-p.z)<1.35)||rocks.some(p=>Math.hypot(x-p.x,z-p.z)<p.s);}

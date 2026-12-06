@@ -5,38 +5,39 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function mojiriHairline(a){
  a=Math.atan2(Math.sin(a),Math.cos(a));
- const front=ease((Math.cos(a)-.08)/.68),back=ease((-Math.cos(a)-.05)/.85);
- return 1.43+.49*front-.055*back+.012*Math.sin(a*5+.7)+.009*Math.sin(a*13-.4)+.009*Math.sin(a+.3);
+ // Broad straight-across fringe and long rounded side panels, not a cap brim.
+ const front=ease((Math.cos(a)-.22)/.48);
+ return 1.19+.535*front+.045*ease((-Math.cos(a)-.2)/.8)+.007*Math.sin(7*a+.5)+.005*Math.sin(19*a-.8);
 }
 export function mojiriHairData(sample,compact=false){
- const rows=compact?30:44,cols=compact?96:144,positions=[],colors=[],indices=[];
+ const rows=compact?36:50,cols=compact?112:160,positions=[],colors=[],indices=[];
  const push=(p,c)=>{positions.push(...p);colors.push(...c);};
  const point=(a,t)=>{
   const theta=t*Math.PI/2,s=Math.sin(theta),c=Math.cos(theta);
-  const line=mojiriHairline(a),y=2.12-(2.12-line)*(1-c),p=sample(y,a);
-  // Continuous sculpt with broad volume and curved vertical hair flow, not tubes.
-  const flow=a+.13*Math.sin(a+.6)*s+.045*Math.sin(3*a-.4)*s*s;
-  const wave=.022*Math.cos(24*flow+.65*Math.sin(5*flow))+.008*Math.cos(48*flow+.9);
-  const end=ease((1-t)/.21),root=ease(t/.24);
-  const relief=wave*root*(.22+.78*end);
-  const volume=(.031+.151*end+.018*Math.sin(Math.PI*t))*s+relief;
-  const lift=.102*c+.022*Math.sin(Math.PI*t)*Math.sin(a-.45);
-  const gloss=.5+.5*Math.cos(24*flow+.65*Math.sin(5*flow));
-  const tone=.78+.30*gloss+.09*Math.cos(5*flow-.7);
-  return {p:[p[0]+volume*Math.sin(a),y+lift,p[2]+volume*Math.cos(a)],color:[.027*tone,.023*tone,.021*tone]};
+  const y=2.12-(2.12-mojiriHairline(a))*(1-c),p=sample(y,a);
+  const flow=a+.052*Math.sin(a+.6)*s+.026*Math.sin(3*a-.4)*s*s;
+  const root=ease(t/.23),wave=root*(.0045*Math.cos(27*flow+.8*Math.sin(4*flow))+.0018*Math.cos(53*flow+.9));
+  // Full silhouette from crown through cheeks; lower edge curls inward gently.
+  const front=ease((Math.cos(a)-.25)/.55);
+  const swell=(.15+.085*Math.sin(Math.PI*t)+.045*(1-front))*s;
+  const curl=.075*ease((t-.83)/.17)*s;
+  const volume=swell-curl+wave;
+  const lift=.215*c+.008*Math.sin(Math.PI*t)*Math.sin(a-.45);
+  const tone=.88+root*(.13*Math.cos(27*flow+.8*Math.sin(4*flow))+.075*Math.cos(53*flow)+.035*Math.sin(9*flow));
+  return {p:[p[0]+volume*Math.sin(a),y+lift,p[2]+volume*Math.cos(a)],color:[.009*tone,.0085*tone,.009*tone]};
  };
- push([0,2.222,0],[.027,.023,.021]);
+ push([0,2.335,0],[.009,.0085,.009]);
  for(let i=1;i<=rows;i++)for(let j=0;j<cols;j++){const q=point(j*TAU/cols,i/rows);push(q.p,q.color);}
  for(let j=0;j<cols;j++)indices.push(0,1+j,1+(j+1)%cols);
  for(let i=0;i<rows-1;i++)for(let j=0;j<cols;j++){
   const a=1+i*cols+j,b=1+i*cols+(j+1)%cols,c=a+cols,d=b+cols;
   indices.push(a,c,b,b,c,d);
  }
- // Tucked hem follows real head surface.
+ // Rolled-in edge follows the head; there is no separate projecting brim.
  const last=1+(rows-1)*cols,inner=positions.length/3;
  for(let j=0;j<cols;j++){
-  const a=j*TAU/cols,p=sample(mojiriHairline(a),a);
-  push([p[0]-.018*Math.sin(a),p[1],p[2]-.018*Math.cos(a)],[.015,.013,.012]);
+  const a=j*TAU/cols,p=sample(mojiriHairline(a)+.035,a);
+  push([p[0]-.018*Math.sin(a),p[1],p[2]-.018*Math.cos(a)],[.005,.0048,.005]);
  }
  for(let j=0;j<cols;j++){const n=(j+1)%cols;indices.push(last+j,inner+j,last+n,last+n,inner+j,inner+n);}
  return {positions,colors,indices,rows,cols};
@@ -46,7 +47,7 @@ export function createMojiriHair(T,sample,compact=false){
  g.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));
  g.setAttribute('color',new T.Float32BufferAttribute(data.colors,3));
  g.setIndex(data.indices);g.computeVertexNormals();g.computeBoundingSphere();
- const m=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.57,metalness:0,side:T.DoubleSide});
+ const m=new T.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.84,metalness:0,specularIntensity:.28,side:T.DoubleSide});
  const hair=new T.Mesh(g,m);hair.name='Mojiri · sculpted bowl cut';hair.castShadow=false;hair.receiveShadow=false;
  const root=new T.Group();root.name='Avatar · mojiri-hair';root.add(hair);return root;
 }
@@ -54,20 +55,20 @@ export function createMojiriHair(T,sample,compact=false){
 // Stage 2: separate face-slot marker. No modification to painted facial expressions.
 export const MOJIRI_MARKER=Object.freeze({id:'mojiri-marker',slot:'face',name:'모지리 마커 분장',shortName:'모지리 마커',icon:'⭕',description:'관리자 테스트 · 입과 떨어진 둥근 검은색 마커 분장. 원래 입모양과 표정 유지.'});
 export function mojiriMarkerSpec(refined=false){
- return {centerY:refined?1.16:1.15,radius:refined?.235:.242,width:.034};
+ return {centerY:refined?1.195:1.18,rx:refined?.21:.218,ry:.18,width:.024,power:2.5};
 }
 export function mojiriMarkerData(sample,compact=false,refined=false){
- const {centerY,radius,width}=mojiriMarkerSpec(refined),segments=compact?96:144,positions=[],indices=[];
- // Flat ink in front projection, lifted just enough to avoid depth fighting.
- // Original mouth and animated face textures are never replaced.
+ const {centerY,rx,ry,width,power}=mojiriMarkerSpec(refined),segments=compact?96:144,positions=[],indices=[];
+ // Rounded oval-square ink outline, centered on the existing smile instead of the chin.
+ const signed=v=>Math.sign(v)*Math.abs(v)**(2/power);
  for(let j=0;j<segments;j++){
   const a=j*Math.PI*2/segments;
   for(const side of [-1,1]){
-   const r=radius+side*width/2+.002*Math.sin(3*a+.4)+.001*Math.cos(7*a);
-   const x=r*Math.cos(a),y=centerY+r*Math.sin(a);
-   const rx=sample(y,Math.PI/2)[0];
-   if(!(rx>Math.abs(x)))throw Error('Mojiri marker outside face');
-   const p=sample(y,Math.asin(x/rx));
+   const w=side*width/2+.0015*Math.sin(3*a+.4)+.0007*Math.cos(7*a);
+   const x=(rx+w)*signed(Math.cos(a)),y=centerY+(ry+w)*signed(Math.sin(a));
+   const r=sample(y,Math.PI/2)[0];
+   if(!(r>Math.abs(x)))throw Error('Mojiri marker outside face');
+   const p=sample(y,Math.asin(x/r));
    positions.push(p[0],p[1],p[2]+.0045);
   }
  }

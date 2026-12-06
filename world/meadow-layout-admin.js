@@ -1,4 +1,5 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
+import {partitionStaticInstances} from './meadow-static-batches-admin.js?v=1';
 import {MEADOW_SQUARE_SPEC} from './with-square-admin.js?v=2';
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
@@ -58,7 +59,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
  const box=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,16,12),cyl=new T.CylinderGeometry(1,1,1,20),dummy=new T.Object3D();
  function mesh(g,m,x,y,z,sx=1,sy=1,sz=1,parent=outer,shadow=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;}
  function flat(g,m,x,z,y,sx=1,sy=1,parent=outer){const o=mesh(g,m,x,y,z,sx,sy,1,parent,false);o.rotation.x=-Math.PI/2;return o;}
- function batch(g,m,items,shadow=false,parent=outer){if(!items.length)return;const b=new T.InstancedMesh(g,m,items.length);b.castShadow=shadow;b.receiveShadow=true;items.forEach(([x,y,z,sx,sy,sz,ry=0,color],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(color!==undefined)b.setColorAt(i,new T.Color(color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();parent.add(b);return b;}
+ function batch(g,m,items,shadow=false,parent=outer,name='',cell=0){if(!items.length)return;if(cell&&items.length>=128){const group=new T.Group();group.name=name+' spatial batches';parent.add(group);for(const part of partitionStaticInstances(items,cell,a=>a))batch(g,m,part,shadow,group,name);return group;}const b=new T.InstancedMesh(g,m,items.length);b.name=name;b.castShadow=shadow;b.receiveShadow=true;items.forEach(([x,y,z,sx,sy,sz,ry=0,color],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(color!==undefined)b.setColorAt(i,new T.Color(color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();parent.add(b);return b;}
  function block(x,z,r,h=2,cameraSpheres){obstacles.push({x,z,r,h,...(cameraSpheres?{cameraSpheres}:{})});}
  const terrain=new T.PlaneGeometry(340,340,100,100),p=terrain.attributes.position,uv=terrain.attributes.uv,colors=[],axis=meadowGroundAxis(),indices=[];
  const darkGrass=new T.Color(0x87b865),lightGrass=new T.Color(0xb9d78b),shade=new T.Color();
@@ -114,9 +115,9 @@ export function buildMeadowPreview(T,{compact=false}={}){
  const plaza=MEADOW_SQUARE_SPEC;const newClear=(x,z)=>Math.abs(x-plaza.x)<plaza.half+2&&Math.abs(z-plaza.z)<plaza.half+2||layout.roads.slice(layout.originalRoadCount).some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2);
  const trunks=[],crowns=[];
  for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx>0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;if(lakePathDistance(xx,zz,bridge.paths)<=3.5||bridge.clearGrass(xx,zz)||lakeNature.clearTrees(xx,zz)||newClear(xx,zz))continue;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
- batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
+ batch(cyl,bark,trunks,true,outer,'Meadow tree trunks',24);batch(ball,white,crowns,true,outer,'Meadow tree crowns',24);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
- batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
+ batch(cyl,green,stems,false,outer,'Meadow flower stems',4);batch(ball,white,petals,false,outer,'Meadow flower petals',4);batch(ball,mat(0xe9b743),centers,false,outer,'Meadow flower centers',4);
  return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
 }
 
@@ -258,9 +259,12 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  if(id==='cherry'){const n=compact?20:30;for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}}
  else if(id==='maple'){[[0,-.85],[-.18,-.4],[-.78,-.48],[-.58,-.06],[-1,.26],[-.42,.32],[-.5,.76],[-.14,.53],[0,1],[.14,.53],[.5,.76],[.42,.32],[1,.26],[.58,-.06],[.78,-.48],[.18,-.4]].forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));}
  else{shape.moveTo(0,-.82);shape.quadraticCurveTo(-1.06,-.04,-.91,.48);shape.quadraticCurveTo(-.65,1.05,-.08,.83);shape.lineTo(0,.68);shape.lineTo(.08,.83);shape.quadraticCurveTo(.65,1.05,.91,.48);shape.quadraticCurveTo(1.06,-.04,0,-.82);}
- shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),leaves=new T.InstancedMesh(geo,mat,p.foliage.length),dummy=new T.Object3D();
- for(const [i,l] of p.foliage.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
- leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+ shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),dummy=new T.Object3D();
+ for(const cell of partitionStaticInstances(p.foliage,4,l=>[l.x,l.y,l.z])){
+  const leaves=new T.InstancedMesh(geo,mat,cell.length);leaves.name='Central '+id+' foliage cell';
+  for(const [i,l] of cell.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
+  leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+ }
  // No opaque sphere cores: individual blossoms and leaf silhouettes form the entire crown.
  return root;
 }

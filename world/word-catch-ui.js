@@ -14,7 +14,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  dialog.innerHTML='<div class="wc-head" data-menuhead><h2>✦ WORD CATCH</h2><button data-close>나가기</button></div><section data-menu><p class="wc-note">하늘에서 떨어지는 영단어를 타이핑하고 우사기의 마법 올가미로 수집해요!</p><b>단어 범위</b><div class="wc-options" data-level><button data-value="all">전체<small>모든 단어</small></button><button data-value="elementary">초등</button><button data-value="middle">중등</button><button data-value="high">고등</button></div><b>난이도</b><div class="wc-options wc-modes" data-mode><button data-value="normal">NORMAL<small>20개 · ♥ 5</small></button><button data-value="hard">HARD<small>30개 · ♥ 5</small></button><button data-value="hell">HELL<small>40개 · ♥ 3</small></button></div><button class="wc-start" data-start>게임 시작 · 약 1분</button><div class="wc-actions"><button data-book>📖 단어 도감</button><span data-note class="wc-note" role="status"></span></div><p class="wc-note">영어와 한글 뜻을 함께 표시합니다. 시간 초과마다 목숨 1개 감소, 오타는 목숨을 차감하지 않습니다. 테스트 전용 기록 및 코인.</p></section><section class="wc-play" data-play hidden><div class="wc-stats"><b data-time>01:00</b><span data-progress>0/20</span><span data-combo>COMBO 0</span><span data-coins>✦ +0</span><span class="wc-heart" data-life></span></div><div class="wc-field"><canvas aria-label="떨어지는 단어와 마법 올가미"></canvas><div class="wc-count" data-count hidden></div><button data-ready hidden style="position:absolute;inset:0;margin:auto;width:min(220px,85%);height:54px;background:#f1d894;color:#39284e;z-index:2">터치하여 시작</button></div><div class="wc-input"><input data-type aria-label="영단어 입력" placeholder="영단어를 입력하세요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="done"><button data-quit>중단</button></div></section><section data-result hidden></section><section data-collection hidden><div class="wc-head"><h3>📖 나의 단어 도감</h3><button data-menu-back>메뉴</button></div><p data-summary class="wc-note"></p><input data-search placeholder="영어 또는 한글 뜻 검색"><div class="wc-actions"><button data-only>획득 단어만 보기</button><span data-page-label></span></div><div class="wc-scroll"><table class="wc-table"><thead><tr><th>단어</th><th>출현</th><th>성공</th><th>놓침</th><th>성공률</th><th>평균/최고</th></tr></thead><tbody data-rows></tbody></table></div><div class="wc-actions"><button data-prev>이전</button><button data-next>다음</button></div></section>';
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s),$$=s=>[...dialog.querySelectorAll(s)],menu=$('[data-menu]'),play=$('[data-play]'),result=$('[data-result]'),collection=$('[data-collection]'),input=$('[data-type]'),canvas=$('canvas'),ctx=canvas.getContext('2d'),note=$('[data-note]');
- let bookPool=[],page=0,only=false;const textCache=new Map();let latestMeaning='',cramped=false;
+ let bookPool=[],page=0,only=false;const textCache=new Map();let cramped=false;
  function show(p){if(p!=='playing')avatar?.dispose();phase=p;menu.hidden=p!=='menu';play.hidden=p!=='playing';result.hidden=p!=='result';collection.hidden=p!=='collection';$('[data-menuhead]').hidden=p==='playing';dialog.classList.toggle('wc-playing',p==='playing');if(p!=='playing'){dialog.style.height='';dialog.style.top='';}}
  function choose(){for(const [sel,value] of [['[data-level]',level],['[data-mode]',mode]])for(const b of $$(sel+' button'))b.setAttribute('aria-pressed',String(b.dataset.value===value));}
  choose();
@@ -26,7 +26,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   const lists=await Promise.all(levels.map(async k=>{if(cache.has(k))return cache.get(k);const info=manifest.files.find(f=>f.name===k+'.json');if(!info)throw Error('level');const response=await fetch(new URL(info.name+'?v='+encodeURIComponent(info.gitBlobSha),ROOT));if(!response.ok)throw Error('data');const rows=await response.json();if(!Array.isArray(rows)||rows.length!==info.count)throw Error('count');const list=wordPool(rows,k);if(list.length!==rows.length||new Set(list.map(w=>w.id)).size!==list.length)throw Error('invalid vocabulary');cache.set(k,list);return list;}));return lists.flat();
  }
  function save(e){history[e.word.id]=updateRecord(history[e.word.id],e);queue=queue.then(()=>storage.record(e)).catch(()=>{storageError=true;});}
- function reset(){avatar?.dispose();textCache.clear();latestMeaning='';cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();input.value='';previous='';receipt=null;}
+ function reset(){avatar?.dispose();textCache.clear();cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();input.value='';previous='';receipt=null;}
  function close(force=false){if(!dialog.open)return true;if(!force&&(phase==='playing'||busy))return false;if(round&&!round.state.done)round.abort();epoch++;reset();busy=false;dialog.close();onClose();return true;}
  function open(){if(dialog.open||!canAccess())return false;epoch++;reset();manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
  function hardwareBack(){if(!dialog.open)return false;if(phase==='playing'||busy)return true;if(phase!=='menu'){show('menu');return true;}close();return true;}
@@ -65,7 +65,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   const ch=12+en.length*(e+2)+lines.length*(korean+2)+15;
   const value={en,e,korean,lines,ch,more:shown!==core};textCache.set(key,value);return value;
  }
- function arrange(w,h){const active=round.state.active,n=active.length;if(!n)return [];const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
+ function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90)return [];const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
   let best=null;
   // Try the normal fixed lanes first. On a crowded keyboard viewport, use a
   // balanced layout and only then the compact card format. Keep both languages.
@@ -79,7 +79,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
    if(maxHeight<=h-8){best=candidate;break search;}
   }
   const {cols,groups}=best,laneWidth=w/cols,result=[];
-  for(let lane=0;lane<cols;lane++){const g=groups[lane].sort((a,b)=>a.p-b.p),needed=g.reduce((sum,v)=>sum+v.ch+gap,0),avatarSpace=Math.min(145,Math.max(42,h*.22));let cursor=3;
+  for(let lane=0;lane<cols;lane++){const g=groups[lane].sort((a,b)=>a.p-b.p),needed=g.reduce((sum,v)=>sum+v.ch+gap,0),avatarSpace=Math.min(165,Math.max(42,h*.25));let cursor=3;
    const bottom=Math.min(h-3,Math.max(h-avatarSpace,needed+3));
    for(const p of g){p.x=(lane+.5)*laneWidth;p.y=Math.max(cursor+p.ch/2,p.ch/2+3+p.p*Math.max(0,bottom-p.ch-6));cursor=p.y+p.ch/2+gap;}
    let edge=bottom;for(let i=g.length-1;i>=0;i--){const p=g[i];p.y=Math.max(p.ch/2+3,Math.min(p.y,edge-p.ch/2));edge=p.y-p.ch/2-gap;}
@@ -97,7 +97,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   if(winter){for(let j=0;j<3;j++){ctx.save();ctx.globalAlpha=.11;ctx.strokeStyle=['#7ae8c5','#bba4fa','#75d2ee'][j];ctx.lineWidth=24+j*9;ctx.beginPath();ctx.moveTo(-30,h*.08+j*9);ctx.bezierCurveTo(w*.28,h*.38+j*15,w*.63,-h*.05,w+25,h*.22+j*12);ctx.stroke();ctx.restore();}}
   for(let i=0;i<38;i++){const x=((i*97+17)%997)/997*w,y=((i*61+13)%997)/997*h;ellipse(x,y,i%5?1:1.6,i%5?1:1.6,'#ded9ff80');}
   ctx.fillStyle=winter?'#b6c4e1':'#4d786e';ctx.beginPath();ctx.moveTo(0,h);ctx.lineTo(0,h-23);ctx.quadraticCurveTo(w*.22,h-58,w*.45,h-18);ctx.quadraticCurveTo(w*.72,h-47,w,h-25);ctx.lineTo(w,h);ctx.fill();
-  const bx=w*.5,by=h-2,avatarSize=Math.max(48,Math.min(160,h*.34,w*.28)),cast=effects.length?Math.max(...effects.map(e=>Math.min(1,Math.max(0,(now-e.at)/70))*Math.max(0,1-(now-e.at-300)/290))):0;
+  const bx=w*.5,by=h-2,avatarSize=Math.max(48,Math.min(216,h*.34,w*.28)),cast=effects.length?Math.max(...effects.map(e=>Math.min(1,Math.max(0,(now-e.at)/70))*Math.max(0,1-(now-e.at-300)/290))):0;
   const portrait=avatar?.render(now,cast),ax=bx-avatarSize/2,ay=by-avatarSize,hand=portrait?{x:ax+portrait.hand.x*avatarSize,y:ay+portrait.hand.y*avatarSize}:{x:bx+avatarSize*.14,y:by-avatarSize*.45};
   if(portrait){ellipse(bx,by-4,avatarSize*.25,5,'#15173750');ctx.drawImage(portrait.image,ax,ay,avatarSize,avatarSize);}
   const typed=normalize(input.value);positions.clear();const cards=arrange(w,h);for(const p of cards){positions.set(p.c.seq,p);paintCard(p,typed);}

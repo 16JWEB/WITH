@@ -24,7 +24,7 @@ export function tulipLayout(heightAt,roads,path=tulipPath()){
 export function buildTulipGarden(T,{heightAt,roads,compact=false}){
  const root=new T.Group(),path=tulipPath(),flowers=tulipLayout(heightAt,roads,path),wind={value:0},chunks=[],dummy=new T.Object3D();root.name='Dutch tulip garden · curved color ribbons';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.84,...extra});
- const pathMat=mat(0xe8d4ac),pathEdge=mat(0xbfa379);
+ const pathMat=mat(0xe8d4ac,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),pathEdge=mat(0xbfa379,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  function ribbon(width,offset,material){
   const vertices=[],idx=[],cross=10;
   for(let i=0;i<path.length;i++){const p=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
@@ -35,12 +35,15 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
  }
  ribbon(4.55,.040,pathEdge);ribbon(4.2,.053,pathMat);
  // One mesh for green stem and folded lanceolate leaves, one for a six-petal cup.
- function geometry(bloom,low){
+ function geometry(bloom,low,distant=false){
   const vertices=[],colors=[],indices=[];
   function point(x,y,z,shade){vertices.push(x,y,z);colors.push(shade,shade,shade);return vertices.length/3-1;}
   function grid(rows,cols,fn){const start=vertices.length/3;for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const p=fn(i/rows,j/cols);point(...p);}
    for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=start+i*(cols+1)+j,b=a+cols+1;indices.push(a,b,a+1,a+1,b,b+1);}}
-  if(!bloom){
+  if(distant){
+   if(bloom){grid(2,6,(t,u)=>{const a=u*Math.PI*2,r=t===0?.045:t===.5?.143:.092;return [Math.sin(a)*r,.535+.265*t,Math.cos(a)*r,.68+.32*t];});}
+   else{grid(1,3,(t,u)=>{const a=u*Math.PI*2;return [Math.sin(a)*.021,.58*t,Math.cos(a)*.021,.8+.2*t];});for(let k=0;k<2;k++){const a=k*2.85+.6,dx=Math.cos(a),dz=Math.sin(a);grid(2,1,(t,u)=>{const d=.28*t*t,w=.075*Math.sin(Math.PI*t)*(u*2-1);return [dx*d-dz*w,.10+k*.09+.34*t,dz*d+dx*w,.78+.2*t];});}}
+  }else if(!bloom){
    const sides=low?4:compact?6:8;
    grid(low?1:compact?3:5,sides,(t,u)=>{const a=u*Math.PI*2,r=.024*(1-.22*t);return [Math.sin(a)*r,.58*t,Math.cos(a)*r,.72+.28*t];});
    for(let k=0;k<2;k++){const a=k*2.85+.6,dx=Math.cos(a),dz=Math.sin(a),vx=-dz,vz=dx;
@@ -53,25 +56,25 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;
  }
- const geos={near:[geometry(false,false),geometry(true,false)],far:[geometry(false,true),geometry(true,true)]};
- function animatedMaterial(color){
-  const m=mat(color,{vertexColors:true,side:T.DoubleSide});m.onBeforeCompile=shader=>{shader.uniforms.tulipWind=wind;shader.vertexShader='uniform float tulipWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ const geos={near:[geometry(false,false),geometry(true,false)],far:[geometry(false,true),geometry(true,true)],distant:[geometry(false,true,true),geometry(true,true,true)]};
+ function applyWind(m){m.onBeforeCompile=shader=>{shader.uniforms.tulipWind=wind;shader.vertexShader='uniform float tulipWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
  vec2 p=instanceMatrix[3].xz;
  float sway=sin(tulipWind*1.85+p.x*.36+p.y*.26)*.075+sin(tulipWind*2.8+p.y*.61)*.025;
  transformed.x+=sway*position.y*position.y;
  transformed.z+=sway*.55*position.y*position.y;
-#endif`);};m.customProgramCacheKey=()=> 'with-tulip-breeze-v1';return m;
+#endif`);};m.customProgramCacheKey=()=> 'with-tulip-breeze-v2';return m;
  }
- const materials=[animatedMaterial(0x4c9244),animatedMaterial(0xffffff)],cells=new Map(),size=16;
+ const animatedMaterial=color=>applyWind(mat(color,{vertexColors:true,side:T.DoubleSide}));
+ const materials=[animatedMaterial(0x4c9244),animatedMaterial(0xffffff)],depth=compact?null:applyWind(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})),cells=new Map(),size=12;
  for(const f of flowers){const ix=Math.floor(f.x/size),iz=Math.floor(f.z/size),key=ix+':'+iz;if(!cells.has(key))cells.set(key,{x:(ix+.5)*size,z:(iz+.5)*size,flowers:[]});cells.get(key).flowers.push(f);}
  function make(c,level){
   const group=new T.Group();group.name='Tulip '+level;root.add(group);
-  for(let k=0;k<2;k++){const g=geos[level][k],b=new T.InstancedMesh(g,materials[k],c.flowers.length);b.castShadow=false;b.receiveShadow=true;
+  for(let k=0;k<2;k++){const g=geos[level][k],b=new T.InstancedMesh(g,materials[k],c.flowers.length);b.castShadow=false;b.receiveShadow=true;if(depth&&level==='near')b.customDepthMaterial=depth;
    c.flowers.forEach((f,i)=>{dummy.position.set(f.x,f.y,f.z);dummy.rotation.set(0,f.angle,0);dummy.scale.setScalar(f.scale);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(k===1)b.setColorAt(i,new T.Color(f.color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();if(b.boundingSphere)b.boundingSphere.radius+=.15;group.add(b);}
   return group;
  }
- for(const c of cells.values()){const near=make(c,'near'),far=make(c,'far');near.visible=false;far.visible=true;chunks.push({...c,near,far,mode:'far'});}
+ for(const c of cells.values()){const near=make(c,'near'),far=make(c,'far'),distant=make(c,'distant');near.visible=false;far.visible=false;distant.visible=true;chunks.push({...c,near,far,distant,mode:'distant'});}
  // Avoid ordinary grass over the S road and planting ribbons, while retaining green gaps.
  function clearGrass(x,z){
   if(x<-106||x>-38||z<-106||z>-38)return false;
@@ -81,5 +84,5 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   const b=Math.floor((base+.3)/4.65),local=base-b*4.65;return b>=0&&b<10&&local>=-.3&&local<=2.8&&z>=-103.4&&z<=-41.6;
  }
  let last=-Infinity;
- return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?23:37,far=compact?120:175;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':'far';c.near.visible=mode==='near';c.far.visible=mode==='far';c.mode=mode;}}};
+ return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?23:37,far=compact?120:175;const middle=compact?44:70;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<17;c.mode=mode;}}};
 }

@@ -1,7 +1,7 @@
 // Stage 6: independent premium game hall, admin winter game house only.
 // All existing cabinet coordinates, room identity and saved checkpoints stay unchanged.
-import {gameHouseWoodPixels} from './game-house-admin.js?v=5';
-export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.95,doorFrontZ:13.8,spawnZ:12.4});
+import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
+export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
 export const GAME_HALL_SLOTS=Object.freeze([
  Object.freeze({id:'abc',x:-10.88,z:-9.15,active:true}),
  Object.freeze({id:'word-matching',x:10.78,z:-5.5,active:false}),
@@ -12,16 +12,16 @@ export const GAME_HALL_SLOTS=Object.freeze([
  Object.freeze({id:'future-west-3',x:-10.88,z:10.3,reserved:true}),
  Object.freeze({id:'future-east-1',x:10.78,z:-11,reserved:true})
 ]);
-export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10};}
+export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){
- const wall=GAME_HALL_SPEC.half-.30,ceiling=GAME_HALL_SPEC.height-.30;
+ const wall=GAME_HALL_SPEC.half-.43,ceiling=GAME_HALL_SPEC.height-.76;
  let max=wanted;
  for(const [p,d,b] of [[origin.x,dx,wall],[origin.z,dz,wall]]){if(d>.00001)max=Math.min(max,(b-p)/d);else if(d<-.00001)max=Math.min(max,(-b-p)/d);}
  if(dy>.00001)max=Math.min(max,(ceiling-origin.y)/dy);
  return Math.max(.18,max);
 }
 export function buildGameHall(T,compact=false){
- const s=GAME_HALL_SPEC,root=new T.Group();root.name='WITH · premium winter game hall stage 6';
+ const s=GAME_HALL_SPEC,root=new T.Group();root.name='WITH · premium winter game hall stage 7';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
  const lit=color=>new T.MeshBasicMaterial({color,toneMapped:false});
  const px=gameHouseWoodPixels(compact?256:512,false);

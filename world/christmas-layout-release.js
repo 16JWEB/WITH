@@ -1389,13 +1389,36 @@ export function buildWinterLandPreview(T){
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();
+ const boardingTargets=[];rides.boardingTargets=boardingTargets;
+ // Visible boarding stations, derived from the same coordinates used by routing.
+ for(const id of ['carousel','wheel']){
+  const s=rides.specs[id],e=s.entry;
+  const station=group(e.x,e.z,s.name+' 탑승 위치');
+  const pad=new T.Mesh(new T.CircleGeometry(1.25,48),new T.MeshBasicMaterial({color:0x654b29,transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide}));
+  pad.rotation.x=-Math.PI/2;pad.position.y=.075;station.add(pad);
+  const rim=new T.Mesh(new T.RingGeometry(1.12,1.25,48),lamp);rim.rotation.x=-Math.PI/2;rim.position.y=.082;station.add(rim);
+  // Arrow faces the ride: north for carousel, east for wheel.
+  const arrow=new T.Shape();arrow.moveTo(-.13,-.63);arrow.lineTo(.13,-.63);arrow.lineTo(.13,.18);arrow.lineTo(.42,.18);arrow.lineTo(0,.68);arrow.lineTo(-.42,.18);arrow.lineTo(-.13,.18);arrow.closePath();
+  const pointer=new T.Mesh(new T.ShapeGeometry(arrow),lamp);pointer.rotation.x=-Math.PI/2;pointer.position.y=.089;station.add(pointer);
+  if(id==='wheel')station.rotation.y=-Math.PI/2;
+  // Offset the sign to the side, leaving the approach and boarding pad clear.
+  const side=id==='carousel'?{x:e.x+2.25,z:e.z}:{x:e.x,z:e.z+2.25};
+  const kiosk=buildBoardingKiosk(T,{label:'탑승하기',rideId:id,x:side.x,z:side.z,yaw:id==='wheel'?-Math.PI/2:0});root.add(kiosk.root);boardingTargets.push(...kiosk.targets);obstacles.push(...kiosk.obstacles);
+ }
+ const queueGates=['wheel','carousel'].map(id=>{
+  const e=rides.specs[id].entry;
+  const g=buildBoardingCord(T,{x:e.x+(id==='wheel'?1.45:0),z:e.z-(id==='carousel'?1.45:0),yaw:id==='wheel'?0:Math.PI/2});
+  root.add(g.root);obstacles.push(...g.obstacles);return {id,g};
+ });
+ function updateCord(t){for(const {id,g} of queueGates)g.update(t,rides.occupied(id)&&rides.docked(id));}
+
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
  for(let i=0;i<9;i++){const h=(i+1)*.19,x=w.x-4.55+i*.45;block(root,wood,x,h*.5,w.z,.46,h,1.75);block(root,gold,x,h+.012,w.z,.46,.024,1.75);}
  function update(t,night,pos){
   clock.update(t,night);
-  rides.advance(t);
+  rides.advance(t);updateCord(t);
   wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
   carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
   decor.update(t,night);ambiance.update(t,night,pos);audio.update(t,pos);

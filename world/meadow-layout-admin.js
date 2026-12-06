@@ -2,7 +2,7 @@
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
 import {buildSummitView} from './windmill-view-admin.js?v=2';
-import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,buildLakeStage1} from './lake-landscape-admin.js?v=2';
+import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,buildLakeStage1} from './lake-landscape-admin.js?v=3';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;

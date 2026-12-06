@@ -327,7 +327,7 @@ let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=10':'./game-house-room-release.js?v=4');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=11':'./game-house-room-release.js?v=4');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
@@ -342,7 +342,7 @@ if(indoors){
    if(hasAdminAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
-    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=10');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
+    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=11');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
    }else premiumArcades=null;
   }
  }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}
@@ -1151,7 +1151,9 @@ function benchFrontEligible(p,b){
 function canSit(b){
  return !rideState&&towerMode==='ground'&&!!b&&!benchSupport&&!benchExit&&!seat&&!groundDash&&!axelLanding&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&benchFrontEligible(player.position,b)&&segmentClear(player.position,b.front,obstacles)&&!blocked(b.front.x,b.front.z);
 }
-function closestBench(){let best=null,d=Infinity;for(const b of benches){if(canSit(b)&&dist2(player.position,b.front)<d){best=b;d=dist2(player.position,b.front);}}return best;}
+function loungeSeat(b){return b?.kind==='sofa'||b?.kind==='stool';}
+function seatLabel(b){return b?.kind==='sofa'?'소파':b?.kind==='stool'?'의자':'벤치';}
+function closestBench(){let best=null,d=Infinity;for(const b of benches){const distance=dist2(player.position,b.front);const nearbyLounge=loungeSeat(b)&&!seat&&!benchSupport&&!benchExit&&canUseDoor()&&Math.min(distance,dist2(player.position,b))<=3.3**2;if((canSit(b)||nearbyLounge)&&distance<d){best=b;d=distance;}}return best;}
 function sitOn(b){
  if(!canSit(b))return false;
  cancelRoute();cancelMagic();keys.clear();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false;
@@ -1169,10 +1171,11 @@ function requestBench(b){
  // If that approach cannot be reached, try the opposite face instead.
  const sides=benches.filter(o=>o.id===b.id).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front));
  for(const side of sides){
-  if(dist2(player.position,side.front)<=.045**2&&canSit(side))return sitOn(side);
+  if((loungeSeat(side)||dist2(player.position,side.front)<=.045**2)&&canSit(side))return sitOn(side);
   if(blocked(side.front.x,side.front.z))continue;
   const found=planRoute(player.position,side.front,obstacles);
   if(!found||dist2(found.end,side.front)>.001**2||!found.points.length)continue;
+   if(loungeSeat(side)){keys.clear();resetStick();resetJumpTouch();resetDashTouch();}
   pendingBench=side;target=new T.Vector3(side.front.x,0,side.front.z);route=found.points;marker.position.set(target.x,groundHeightAt(target.x,target.z)+.036,target.z);
   refreshBenchAction();return true;
  }
@@ -1205,12 +1208,12 @@ function updateSeat(dt){
  rig.scale.set(1+.025*sit,1-.035*sit,1+.025*sit);
  for(let i=0;i<2;i++){feet[i].rotation.x=mix(feet[i].rotation.x,-.48,sit);feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+.36,sit);feet[i].position.y=mix(feet[i].position.y,restFeet[i].y-.055,sit);arms[i].rotation.x=mix(arms[i].rotation.x,-.20,sit);arms[i].rotation.z=mix(arms[i].rotation.z,(i===0?-1:1)*.07,sit);}
  articulatedRig.sync({seat:sit,ground:false});
- return b.kind==='sofa'?(t<1?'소파에 앉는 중':'소파에서 휴식 중'):(t<1?'벤치에 앉는 중':'벤치에서 휴식 중');
+ return seatLabel(b)+(t<1?'에 앉는 중':'에서 휴식 중');
 }
 function refreshBenchAction(){
  if(rideState||pendingRide){benchAction.hidden=true;return;}
  if(touchInteractionMedia.matches)return;
- const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?(b.kind==='sofa'?'소파 이동 취소':'벤치 이동 취소'):(b?.kind==='sofa'?'소파에 앉기':'벤치에 앉기');
+ const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?seatLabel(b)+' 이동 취소':seatLabel(b)+'에 앉기';
  if(benchAction.textContent!==label)benchAction.textContent=label;benchAction.hidden=!b;
 }
 
@@ -1226,7 +1229,7 @@ function refreshBenchAction(){
   function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
   const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':'들어가기',door.front,()=>requestDoor(door));
-  const bench=closestBench();if(bench)consider(bench.kind==='sofa'?'소파에 앉기':'앉기',bench.front,()=>requestBench(bench));
+  const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
   return best;
  }
  function refreshTouchInteraction(){
@@ -2236,7 +2239,7 @@ function followCamera(dt,instant=false){
  }
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null,lakeAudioRefresh=-Infinity;
 function frame(now){try{runFrame(now);}catch(error){console.error('WITH world frame failed',error);loading.hidden=false;loading.textContent='월드 실행 오류 ('+(error?.message||String(error))+') · 새로고침해 주세요.';}}
-function runFrame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;wordCabinets?.update?.(t);if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
+function runFrame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;wordCabinets?.update?.(t);if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);if(touchInteractionMedia.matches)refreshTouchInteraction();else refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
 const {u,v}=readMoveInput();let dx=0,dz=0,speed=RUN_SPEED;
 if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){steerGroundDash(axelLanding,u,v,dt);dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingRide||pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;
@@ -2244,7 +2247,7 @@ let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.p
 if(groundDash&&!groundDash.prep){const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);advanceGroundDashContact(groundDash,dt,projected,speed,groundDashHeld());}
  updateBenchGround();
  advanceAir(dt);resolveVaultLanding();if(fieldCoins&&!seat&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed')fieldCoins.touch({x:frameStartX,y:frameStartJump,z:frameStartZ},{x:player.position.x,y:jump,z:player.position.z});if(!seat&&!isCasting()&&(dashing||groundDash&&!groundDash.prep||axel))windFX?.trail(dt,player.position,jump,player.position.x-frameStartX,player.position.z-frameStartZ,!!(dashing||axel));else windFX?.idle();const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash,axel,landing:axelLanding,air:jumpCount>0,airDash:dashing});if(!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
-marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingRide?'놀이기구로 이동 중':pendingArcade?'게임기로 달려가는 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
+marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingRide?'놀이기구로 이동 중':pendingArcade?'게임기로 달려가는 중':pendingBench?seatLabel(pendingBench)+'로 달려가는 중':seat?seatLabel(seat.bench)+'에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
 
  // Released cosmetic inventory; administrator mode retains a separate save namespace. Attach to the existing rig, never to collision or export data.

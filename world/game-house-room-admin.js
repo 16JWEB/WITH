@@ -135,11 +135,13 @@ export function buildGameHallLounge(T,compact=false){
  bounds.pop();
  const camBox=(x,y,z,w,h,d)=>bounds.push({min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2]});
  camBox(-13.32,1.18,-1,1.03,2.26,6.4);for(const z of [-4.04,2.04])camBox(-12.65,.85,z,2.34,1.43,.64);
- const pickMat=new T.MeshBasicMaterial({visible:false});
+ const pickMat=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
  for(const [n,z] of [-3,-1,1].entries()){
   const id='hall-sofa-'+n,seat={id,kind:'sofa',x:-12.13,z,y:0,yaw:Math.PI/2,seatY:1.075,front:{x:-10.15,z},frontRange:3.4,seatOffset:.18,allowVault:false};
-  benches.push(seat);const pick=new T.Mesh(new T.BoxGeometry(1.92,1.38,1.83),pickMat);pick.position.set(-12.17,1.16,z);pick.userData.benchId=id;root.add(pick);benchTargets.push(pick);
+  benches.push(seat);const pick=new T.Mesh(new T.BoxGeometry(2.55,2.22,1.98),pickMat);pick.position.set(-12.6,1.12,z);pick.userData.benchId=id;root.add(pick);benchTargets.push(pick);
  }
+ const stool={id:'hall-stool',kind:'stool',x:-10.6,z:3.8,y:0,yaw:Math.PI/2,seatY:.89,front:{x:-8.75,z:3.8},frontRange:3.4,seatOffset:0,allowVault:false};benches.push(stool);
+ const stoolPick=new T.Mesh(new T.BoxGeometry(1.55,1.06,1.55),pickMat);stoolPick.position.set(-10.6,.53,3.8);stoolPick.userData.benchId=stool.id;root.add(stoolPick);benchTargets.push(stoolPick);
  // Low oval-style coffee table with lantern and books.
  R('oak',-7.55,.86,-1,1.75,.24,3.1);for(const x of [-8.2,-6.9])for(const z of [-2.15,.15])R('dark',x,.40,z,.18,.75,.18,0,0,(x<-7.55?.08:-.08));
  B('red',-7.95,1.03,-1.7,.58,.10,.82);B('cream',-7.95,1.09,-1.7,.48,.04,.72);B('gold',-7.22,1.04,-.32,.48,.15,.48);B('light',-7.22,1.38,-.32,.32,.52,.32);B('gold',-7.22,1.70,-.32,.48,.12,.48);

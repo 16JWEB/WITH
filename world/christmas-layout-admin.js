@@ -814,7 +814,7 @@ export function buildExpansion(T,winter){
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos){park.update(t,night,pos);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day'){park.update(t,night,pos);tower.updateLighting(t,phase);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});
@@ -826,8 +826,16 @@ export function constrainTowerWalk(x,z){
  if(r<3.1)return r<.001?{x:s.x,z:s.z+3.1}:{x:s.x+dx*3.1/r,z:s.z+dz*3.1/r};
  if(r>s.walkRadius)return {x:s.x+dx*s.walkRadius/r,z:s.z+dz*s.walkRadius/r};return {x,z};
 }
+// Stage 4 lighting targets in linear intensity; dusk stays warm and night stays restrained.
+export function towerLightingTarget(time){
+ return ({morning:.46,day:.34,sunset:.70,night:.94})[time]??.34;
+}
+export function towerLightPulse(height,open,lastHeight,maxHeight=50){
+ const y=Math.max(0,Math.min(maxHeight,Number.isFinite(height)?height:0)),d=Number.isFinite(lastHeight)?y-lastHeight:0;
+ return {height:y,direction:Math.abs(d)>.00001?Math.sign(d):0,active:Math.abs(d)>.00001&&open<.01};
+}
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 3';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 4';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -840,8 +848,35 @@ export function buildCrystalTower(T){
  const silver=new T.MeshStandardMaterial({color:0xcddce6,metalness:.52,roughness:.30});
  const dark=new T.MeshStandardMaterial({color:0x62788c,metalness:.42,roughness:.39});
  const pearl=new T.MeshStandardMaterial({color:0xe4ecf3,roughness:.53,metalness:.13});
- const crystal=new T.MeshStandardMaterial({color:0xb8e5f8,transparent:true,opacity:.095,depthWrite:false,roughness:.20,metalness:.08,side:T.DoubleSide});
+ const crystal=new T.MeshPhysicalMaterial({color:0xc6e9f8,transparent:true,opacity:.095,depthWrite:false,roughness:.22,metalness:.05,clearcoat:compact?.16:.32,clearcoatRoughness:.21,side:T.DoubleSide,forceSinglePass:true});
  const warm=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),cool=new T.MeshBasicMaterial({color:0xd0f1ff,toneMapped:false});
+ // Reuse the four original instanced vertical strips. The glow travels along
+ // their true height in the shader; no moving mesh, per-frame texture or light.
+ const lineUniforms={brightness:{value:.34},liftHeight:{value:0},liftDirection:{value:1},liftActive:{value:0},shaftHeight:{value:H},warmColor:{value:new T.Color(0xffd397)}};
+ const shaftLine=new T.ShaderMaterial({uniforms:lineUniforms,toneMapped:false,
+  vertexShader:`
+   varying float vHeight;
+   void main(){
+    vec4 p=vec4(position,1.0);
+    #ifdef USE_INSTANCING
+     p=instanceMatrix*p;
+    #endif
+    vHeight=p.y;
+    gl_Position=projectionMatrix*modelViewMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform float brightness,liftHeight,liftDirection,liftActive,shaftHeight;
+   uniform vec3 warmColor;varying float vHeight;
+   void main(){
+    float d=vHeight-liftHeight;
+    float core=exp(-pow(d/1.45,2.0));
+    float trail=exp(-pow((d+liftDirection*2.0)/2.25,2.0));
+    float endFade=smoothstep(0.0,0.8,vHeight)*smoothstep(0.0,0.8,shaftHeight-vHeight);
+    float intensity=clamp(brightness*(.79+.11*endFade)+liftActive*(.36*core+.17*trail),0.0,1.0);
+    gl_FragColor=vec4(warmColor*intensity,1.0);
+    #include <colorspace_fragment>
+   }`});
+
  function turned(profile,mat,y){return mesh(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),radial),mat,0,y,0);}
  function band(r,t,y,mat){const a=mesh(new T.TorusGeometry(r,t,tubeSeg,radial),mat,0,y,0);a.rotation.x=Math.PI/2;return a;}
  // Low rounded annular base: the cabin floor remains at y=0.
@@ -856,7 +891,7 @@ export function buildCrystalTower(T){
   part('Rounded satin silver columns',cylinder,silver,x,H/2,z,.205,H,.205);
   const nx=x/railR,nz=z/railR;
   part('Champagne vertical inlays',box,champagne,x+nx*.194,H/2,z+nz*.194,.083,H-.55,.083);
-  part('Warm vertical accents',box,warm,x+nx*.242,H/2,z+nz*.242,.040,H-.85,.040);
+  part('Warm vertical accents',box,shaftLine,x+nx*.242,H/2,z+nz*.242,.040,H-.85,.040);
   for(const y of [.22,1.5,H*.25,H*.5,H*.75,H-1,H-.28]){
    part('Rounded gold collars',cylinder,champagne,x,y,z,.276,.19,.276);
    part('Lower collar beads',cylinder,dark,x,y-.115,z,.243,.055,.243);
@@ -867,7 +902,7 @@ export function buildCrystalTower(T){
  obstacles.push({x:spec.x,z:spec.z,r:2.25,h:H,cameraSpheres:[]});
  // First full ring is above the landing; no ring intersects the fully open ground doors.
  for(const y of [H*.25,H*.5,H*.75,H-1]){
-  band(railR,.095,y,silver);band(railR,.040,y+.135,champagne);band(railR,.025,y-.125,warm);
+  band(railR,.095,y,silver);band(railR,.040,y+.135,champagne);band(railR,.025,y-.125,warm);band(railR,.014,y+.205,cool);
   for(let i=0;i<8;i++){const a=i*Math.PI/4;part('Ring fasteners',sphere,champagne,Math.cos(a)*railR,y,Math.sin(a)*railR,.095,.095,.095);}
  }
  // Curved crystal bays start above the open-door envelope (height 3.45).
@@ -901,8 +936,8 @@ export function buildCrystalTower(T){
  // Stage 3: premium panoramic deck. All walkable glass remains at y=H.
  // One transparent surface, no transmission target or reflected-scene pass.
  const deckGroup=new T.Group();deckGroup.name='Premium crystal observation deck';root.add(deckGroup);
- const deckGlass=new T.MeshPhysicalMaterial({color:0xd8f1ff,transparent:true,opacity:.115,depthWrite:false,roughness:.19,metalness:.035,clearcoat:.48,clearcoatRoughness:.17,side:T.DoubleSide,forceSinglePass:true});
- const railGlass=new T.MeshPhysicalMaterial({color:0xc9e8f5,transparent:true,opacity:.105,depthWrite:false,roughness:.17,metalness:.025,clearcoat:.36,clearcoatRoughness:.18,side:T.FrontSide});
+ const deckGlass=new T.MeshPhysicalMaterial({color:0xd8f1ff,transparent:true,opacity:.115,depthWrite:false,roughness:.19,metalness:.035,clearcoat:compact?.25:.48,clearcoatRoughness:.18,side:T.DoubleSide,forceSinglePass:true});
+ const railGlass=new T.MeshPhysicalMaterial({color:0xc9e8f5,transparent:true,opacity:.105,depthWrite:false,roughness:.17,metalness:.025,clearcoat:compact?.16:.32,clearcoatRoughness:.20,side:T.FrontSide});
  const deckWarm=new T.MeshBasicMaterial({color:0xffdfaa,toneMapped:false});
  const deckCool=new T.MeshBasicMaterial({color:0xd1f1ff,toneMapped:false});
  const deckSegments=compact?96:160,panels=16,panelAngle=Math.PI*2/panels;
@@ -965,8 +1000,8 @@ export function buildCrystalTower(T){
  const cabinRadius=2.55,wallRadius=2.46,doorRadius=2.35,doorHalf=.73,doorSlide=.77;
  const floorMat=new T.MeshStandardMaterial({color:0xdce4ec,roughness:.37,metalness:.12});
  const ceilingMat=new T.MeshStandardMaterial({color:0xe5ecf2,roughness:.31,metalness:.22});
- const cabGlass=new T.MeshStandardMaterial({color:0xc4eaff,transparent:true,opacity:.105,depthWrite:false,roughness:.16,metalness:.06,side:T.DoubleSide});
- const doorGlass=new T.MeshStandardMaterial({color:0xd6f2ff,transparent:true,opacity:.15,depthWrite:false,roughness:.18,metalness:.07,side:T.DoubleSide});
+ const cabGlass=new T.MeshPhysicalMaterial({color:0xccecff,transparent:true,opacity:.105,depthWrite:false,roughness:.18,metalness:.04,clearcoat:compact?.18:.35,clearcoatRoughness:.18,side:T.DoubleSide,forceSinglePass:true});
+ const doorGlass=new T.MeshPhysicalMaterial({color:0xd6f2ff,transparent:true,opacity:.135,depthWrite:false,roughness:.19,metalness:.04,clearcoat:compact?.18:.35,clearcoatRoughness:.19,side:T.DoubleSide,forceSinglePass:true});
  const cabinWarm=new T.MeshBasicMaterial({color:0xffe6b7,toneMapped:false}),cabinCool=new T.MeshBasicMaterial({color:0xe0f6ff,toneMapped:false});
  function cabinMesh(name,g,mat,x,y,z,parent=cab){const a=mesh(g,mat,x,y,z,parent);a.name=name;return a;}
  function cabBand(name,r,t,y,mat,parent=cab){const a=cabinMesh(name,new T.TorusGeometry(r,t,tubeSeg,radial),mat,0,y,0,parent);a.rotation.x=Math.PI/2;return a;}
@@ -1047,11 +1082,44 @@ export function buildCrystalTower(T){
   ctx.fillStyle='#fff0cc';ctx.font='bold 54px sans-serif';ctx.fillText(String(metres).padStart(2,'0')+' m',128,72);
   ctx.fillStyle='#385166';ctx.fillRect(23,108,210,5);ctx.fillStyle='#e8c990';ctx.fillRect(23,108,210*metres/H,5);screenTex.needsUpdate=true;
  }
+ // Soft static light pools are drawn above the existing snow and path surfaces.
+ // No shadow maps, light sources, or extra render passes.
+ const poolN=64,poolPixels=new Uint8Array(poolN*poolN*4);
+ for(let j=0;j<poolN;j++)for(let i=0;i<poolN;i++){
+  const r=Math.hypot((i+.5)/poolN*2-1,(j+.5)/poolN*2-1),a=Math.max(0,1-r),k=(j*poolN+i)*4;
+  poolPixels[k]=poolPixels[k+1]=poolPixels[k+2]=255;poolPixels[k+3]=Math.round(255*a*a*(3-2*a));
+ }
+ const poolTex=new T.DataTexture(poolPixels,poolN,poolN,T.RGBAFormat);poolTex.minFilter=poolTex.magFilter=T.LinearFilter;poolTex.needsUpdate=true;
+ const poolMat=new T.MeshBasicMaterial({map:poolTex,color:0xffbe76,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const poolPositions=[[0,5.45,7.6,7.3],[-3.1,1.4,5.8,5.8],[3.1,1.4,5.8,5.8],[0,-3.1,7.5,5.4]];
+ const pools=new T.InstancedMesh(new T.PlaneGeometry(1,1),poolMat,poolPositions.length);pools.name='Aurora landing warm snow spill';
+ poolPositions.forEach(([x,z,sx,sz],i)=>{dummy.position.set(x,.043,z);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(sx,sz,1);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});
+ pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
+ // Smooth time-of-day transitions. Glass optics remain restrained at every time.
+ const lightingMats=[[warm,1],[cool,.54],[deckWarm,.83],[deckCool,.48],[cabinWarm,.95],[cabinCool,.67]].map(([mat,gain])=>({mat,gain,base:mat.color.clone()}));
+ let lightLevel=.34,lastLightTime=null,previousLiftHeight=0,pulseTarget=0,pulseLevel=0,pulseDirection=1,pulseClock=null;
+ function updateLighting(time,phase='day'){
+  const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;
+  const target=towerLightingTarget(phase);
+  lightLevel+=(target-lightLevel)*(1-Math.exp(-dt*4));
+  if(Math.abs(target-lightLevel)<.0005)lightLevel=target;
+  // setCab is only called during rides; extinguish the trailing highlight if
+  // motion has stopped even when no further setCab call arrives.
+  if(pulseClock===null||t-pulseClock>.15)pulseTarget=0;
+  pulseLevel+=(pulseTarget-pulseLevel)*(1-Math.exp(-dt*10));
+  lineUniforms.brightness.value=lightLevel;lineUniforms.liftActive.value=pulseLevel;lineUniforms.liftDirection.value=pulseDirection;
+  for(const {mat,gain,base} of lightingMats)mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain));
+  poolMat.opacity=.22*lightLevel*lightLevel;
+ }
  function setCab(height,open){
   const y=Math.max(0,Math.min(H,Number.isFinite(height)?height:0)),p=Math.max(0,Math.min(1,Number.isFinite(open)?open:0));
   cab.position.y=y;for(const {g,side} of doors)g.rotation.y=side*doorSlide*p;updateHeight(y);
+  const pulse=towerLightPulse(y,p,previousLiftHeight,H);previousLiftHeight=y;
+  lineUniforms.liftHeight.value=y;
+  if(pulse.direction)pulseDirection=pulse.direction;
+  pulseTarget=pulse.active?1:0;if(pulse.active)pulseClock=lastLightTime;
  }
- setCab(0,1);return {root,obstacles,spec,setCab,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
+ setCab(0,1);updateLighting(0,'day');return {root,obstacles,spec,setCab,updateLighting,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
 }
 
 

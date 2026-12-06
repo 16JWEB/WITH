@@ -37,8 +37,8 @@ export function settleFirestarterCostumes(meshes,sampleLow,clearance=.012){
 // Work on a reusable private geometry, retaining source geometry and morphs.
 // Ground projection is not a cloth physics simulation; it fixes the visible
 // below-ground vertices while the existing limb capsule guard handles motion.
-export function createFirestarterGarmentFloor(T,heightAt){
- const states=new Map(),box=new T.Box3(),matrix=new T.Matrix4(),v=new T.Vector3(),local=new T.Vector3(),world=new T.Vector3(),delta=new T.Vector3();
+export function createFirestarterGarmentFloor(T,heightAt,guard=null){
+ const states=new Map(),box=new T.Box3(),matrix=new T.Matrix4(),v=new T.Vector3(),local=new T.Vector3(),world=new T.Vector3(),delta=new T.Vector3(),target=new T.Vector3();
  const indexed=new WeakMap();
  function indices(g){let a=indexed.get(g);if(a)return a;const p=g.attributes.position;if(g.index)a=Uint32Array.from(new Set(g.index.array));else a=Uint32Array.from({length:p.count},(_,i)=>i);indexed.set(g,a);return a;}
  function restore(){for(const [mesh,s] of states)if(mesh.geometry===s.live){mesh.geometry=s.source;mesh.frustumCulled=s.culled;}}
@@ -55,22 +55,31 @@ export function createFirestarterGarmentFloor(T,heightAt){
    if(box.min.y>high+.15)return {changed:0,visited:0};
   }
   const ids=indices(g);let changed=0;matrix.copy(mesh.matrixWorld).invert();
+  const u=mesh.userData||{},guardLoose=force&&guard&&(u.elsaClothMotion||u.elsaBraidMotion||u.scarfMotionEight);
+  let base=1;if(!g.morphTargetsRelative&&mesh.morphTargetInfluences)base-=mesh.morphTargetInfluences.reduce((a,b)=>a+b,0);
+  if(Math.abs(base)<1e-5)return {changed:0,visited:0};
   for(const i of ids){
    mesh.getVertexPosition(i,v);world.copy(v).applyMatrix4(mesh.matrixWorld);
    const gap=heightAt(world.x,world.z)+.012-world.y;
    if(!(gap>0)||!Number.isFinite(gap))continue;
-   if(!s){const live=g.clone();s={source:g,live,culled:mesh.frustumCulled};states.set(mesh,s);}
-   if(!changed)s.live.attributes.position.array.set(source.array);
-   local.copy(world);local.y+=gap;local.applyMatrix4(matrix);delta.copy(local).sub(v);
-   // All animated WITH garments use relative morphs. For absolute morphs
-   // scale the base correction by its remaining contribution instead.
-   let base=1;
-   if(!g.morphTargetsRelative&&mesh.morphTargetInfluences)base-=mesh.morphTargetInfluences.reduce((a,b)=>a+b,0);
-   if(Math.abs(base)<1e-5)continue;
-   s.live.attributes.position.setXYZ(i,source.getX(i)+delta.x/base,source.getY(i)+delta.y/base,source.getZ(i)+delta.z/base);changed++;
+   if(!s){const live=g.clone();s={source:g,live,culled:mesh.frustumCulled,next:new Float32Array(source.array.length)};states.set(mesh,s);}
+   if(!changed)s.next.set(source.array);
+   target.copy(world);target.y+=gap;
+   if(guardLoose)guard(world,target);
+   // A displacement vector uses the inverse linear transform only; no
+   // repeated homogeneous point transform for a pure world-height offset.
+   const m=matrix.elements,dx=target.x-world.x,dy=target.y-world.y,dz=target.z-world.z,k=i*3;
+   s.next[k]=source.getX(i)+(m[0]*dx+m[4]*dy+m[8]*dz)/base;
+   s.next[k+1]=source.getY(i)+(m[1]*dx+m[5]*dy+m[9]*dz)/base;
+   s.next[k+2]=source.getZ(i)+(m[2]*dx+m[6]*dy+m[10]*dz)/base;changed++;
   }
-  if(changed){s.live.attributes.position.needsUpdate=true;s.live.computeVertexNormals();mesh.geometry=s.live;mesh.frustumCulled=false;}
-  return {changed,visited:ids.length};
+  let rebuilt=false;
+  if(changed){const a=s.live.attributes.position.array;let dirty=false;
+   for(let i=0;i<a.length;i++)if(a[i]!==s.next[i]){dirty=true;break;}
+   if(dirty){a.set(s.next);s.live.attributes.position.needsUpdate=true;s.live.computeVertexNormals();rebuilt=true;}
+   mesh.geometry=s.live;mesh.frustumCulled=false;
+  }
+  return {changed,visited:ids.length,rebuilt};
  }
  return {project,restore,clear};
 }
@@ -83,7 +92,23 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
  const contactSamples=new WeakMap(),contactSkins=[],floorSamples=new WeakMap(),deferredFloorMeshes=[],floorSeen=new Set();let costumesUpdated=false;
- const garmentFloor=advancedContact&&updateFloorCostumes?createFirestarterGarmentFloor(T,heightAt):null;
+ const clothInv=new T.Matrix4(),clothP=new T.Vector3(),clothTry=new T.Vector3(),clothBest=new T.Vector3(),clothDirection=new T.Vector3(),clothCenter=new T.Vector3();
+ // Only consider new overlap caused by a floor correction on loose cloth;
+ // leave the fitted neckline, skin weights and intended contact seams alone.
+ function guardGarmentFloor(original,target){
+  const penetration=v=>{clothP.copy(v).applyMatrix4(clothInv);if(headRig?.active)headRig.unpose(clothP);return Math.max(0,bodyClearance(clothP.x,clothP.y,clothP.z,0));};
+  const allowed=penetration(original)+.012;let best=penetration(target);if(best<=allowed)return;
+  clothDirection.copy(target).sub(clothCenter);clothDirection.y=0;if(clothDirection.lengthSq()<1e-8)clothDirection.set(1,0,0);else clothDirection.normalize();
+  clothBest.copy(target);
+  // Horizontal displacement stays bounded; re-evaluate terrain at the new
+  // position. Never choose a worse intersection or lower a floor vertex.
+  for(const distance of [.06,.12,.18]){
+   clothTry.copy(target).addScaledVector(clothDirection,distance);clothTry.y=Math.max(target.y,heightAt(clothTry.x,clothTry.z)+.012);
+   const p=penetration(clothTry);if(p<best-1e-5){best=p;clothBest.copy(clothTry);}if(best<=allowed)break;
+  }
+  target.copy(clothBest);
+ }
+ const garmentFloor=advancedContact&&updateFloorCostumes?createFirestarterGarmentFloor(T,heightAt,bodyClearance?guardGarmentFloor:null):null;
  const handAxis=new T.Vector3(1,0,0),handBase=new T.Quaternion(),handQ=new T.Quaternion(),recoveryQ=new T.Quaternion();
  const handOffsets=[-24,-12,12,24];
  const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardInverse=new T.Quaternion();
@@ -349,6 +374,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(!garmentFloor||!deferredFloorMeshes.length)return;
   updateFloorCostumes(dt,motion);costumesUpdated=true;
   rig.updateMatrixWorld(true);
+  clothInv.copy(rig.matrixWorld).invert();clothCenter.set(0,1.1,0).applyMatrix4(rig.matrixWorld);
   for(const mesh of deferredFloorMeshes)garmentFloor.project(mesh,floor>0);
  }
  // Root travel is an absolute authored track in the initial player's frame.

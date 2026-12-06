@@ -23,14 +23,28 @@ export function reserveDanceSpace({count,anchor,heading,limit,heightAt,canTraver
 }
 export function createWorldBackdancers(T,{scene,canAccess,limit,heightAt,canTraverse,onBlocked=()=>{},compact=false}){
  if(!canAccess())throw Error('Admin required');
- const human=createHumanFirestarter(T);let count=0,active=null,clip=null,lastFrame=-1,lastTime=-1,plan=null;
+ const human=createHumanFirestarter(T);let count=0,active=null,clip=null,lastFrame=-1,lastTime=-1,plan=null,metrics=null;
+ const projected=new T.Vector3();
+ function observe(now,renderer,camera,mediaTime,sourceTime){
+  if(!active||!metrics||!canAccess()||!Number.isFinite(now))return;
+  if(metrics.last!==null){const dt=now-metrics.last;if(dt>0){metrics.frames++;metrics.elapsed+=dt;metrics.worst=Math.max(metrics.worst,dt);if(dt>50)metrics.slow++;}}
+  metrics.last=now;
+  if(Number.isFinite(mediaTime)&&Number.isFinite(sourceTime)&&lastTime>=0){metrics.audioSamples++;metrics.audioMax=Math.max(metrics.audioMax,Math.abs(mediaTime-lastTime));metrics.clockMax=Math.max(metrics.clockMax,Math.abs(sourceTime-lastTime));}
+  if(now-metrics.lastSample<250)return;metrics.lastSample=now;
+  const info=renderer.info;metrics.peakCalls=Math.max(metrics.peakCalls,info.render.calls);metrics.peakTriangles=Math.max(metrics.peakTriangles,info.render.triangles);metrics.peakGeometries=Math.max(metrics.peakGeometries,info.memory.geometries);metrics.peakTextures=Math.max(metrics.peakTextures,info.memory.textures);
+  const heap=globalThis.performance?.memory?.usedJSHeapSize;if(Number.isFinite(heap))metrics.peakHeap=Math.max(metrics.peakHeap??0,heap);
+  camera.updateMatrixWorld();metrics.cameraSamples++;let visible=0;
+  for(const e of active.entries){let inside=true;for(const n of ['head','handL','handR','footL','footR']){e.rig.bones[n].getWorldPosition(projected);projected.project(camera);if(![projected.x,projected.y,projected.z].every(Number.isFinite)||Math.abs(projected.x)>1||Math.abs(projected.y)>1||Math.abs(projected.z)>1){inside=false;break;}}if(inside)visible++;}
+  metrics.minVisible=Math.min(metrics.minVisible,visible);
+ }
+ function report(renderer){if(!metrics)return null;const m=metrics;return {count:m.count,compact,active:!!active,frames:m.frames,fps:m.elapsed?1000*m.frames/m.elapsed:null,worstMs:m.worst,slowFrames:m.slow,audioSamples:m.audioSamples,audioMaxMs:m.audioSamples?m.audioMax*1000:null,clockMaxMs:m.audioSamples?m.clockMax*1000:null,cameraSamples:m.cameraSamples,minVisible:m.cameraSamples?m.minVisible:null,peakCalls:m.peakCalls,peakTriangles:m.peakTriangles,peakGeometries:m.peakGeometries,peakTextures:m.peakTextures,peakHeapBytes:m.peakHeap,baselineGeometries:m.baselineGeometries,baselineTextures:m.baselineTextures,nowGeometries:renderer?.info.memory.geometries??null,nowTextures:renderer?.info.memory.textures??null};}
  function stop(){active?.dispose();active=null;plan=null;lastFrame=lastTime=-1;}
  function select(n){if(!canAccess()){stop();count=0;return false;}if(!Number.isInteger(n)||n<0||n>3)return false;stop();count=n;return true;}
- function prepare(anchor,heading){
+ function prepare(anchor,heading,renderer){
   stop();if(!canAccess())return false;if(count===0)return true;
   plan=reserveDanceSpace({count,anchor,heading,limit,heightAt,canTraverse});if(!plan){onBlocked('백댄서에게 충분한 평평한 공간이 필요합니다.');return false;}
   try{clip??=human.createClip();active=human.createFormation({count,canAccess,clip,spacing:SPACING,anchor,heading,sharedSolve:true});
-   for(const e of active.entries)scene.add(e.rig.group);if(!active.seek(0))throw Error('Backdancer initial seek failed');lastFrame=0;lastTime=0;return true;
+   for(const e of active.entries)scene.add(e.rig.group);if(!active.seek(0))throw Error('Backdancer initial seek failed');lastFrame=0;lastTime=0;metrics={count,frames:0,elapsed:0,worst:0,slow:0,last:null,lastSample:-Infinity,audioSamples:0,audioMax:0,clockMax:0,cameraSamples:0,minVisible:count,peakCalls:0,peakTriangles:0,peakGeometries:0,peakTextures:0,peakHeap:null,baselineGeometries:renderer?.info.memory.geometries??null,baselineTextures:renderer?.info.memory.textures??null};return true;
   }catch(e){stop();onBlocked('백댄서 초기화 실패');console.warn('Backdancers',e);return false;}
  }
  function tick(time,player){
@@ -49,5 +63,5 @@ export function createWorldBackdancers(T,{scene,canAccess,limit,heightAt,canTrav
   const ok=sample<lastTime||sample-lastTime>.3?active.seek(sample):active.apply(sample);
   if(!ok){stop();return false;}lastFrame=frame;lastTime=sample;return true;
  }
- return {select,prepare,tick,stop,get count(){return count;},get active(){return !!active;}};
+ return {select,prepare,tick,stop,observe,report,get count(){return count;},get active(){return !!active;}};
 }

@@ -430,10 +430,83 @@ export function elsaDressPoint(sample,u,v,part){
  if(part==='bodice')return elsaCorsetPoint(sample,u,v);
  return elsaSkirtPoint(sample,u,v,part!=='skirt-inner');
 }
+function elsaCapeSkirtEnvelope(sample,y,a){
+ // Match the existing outer skirt at this height and angular parameter, including its folds.
+ const front=Math.max(0,Math.cos(a)),waist=.459-.041*Math.exp(-((Math.atan2(Math.sin(a),Math.cos(a))/.36)**2));
+ const hem=.066+.025*front+.009*Math.cos(5*a+.3)+.006*Math.cos(9*a-.25);
+ const v=clamp((waist-y)/(waist-hem),0,1),open=lerp(.014,.57,v*v*(3-2*v));
+ return elsaSkirtPoint(sample,clamp((a-open)/(TAU-2*open),0,1),v,true);
+}
 export function elsaCapePoint(sample,u,v,wind=0){
- const a=Math.PI+(u-.5)*lerp(2.0,2.65,v),y=lerp(.73,.105,v);
- const p=sample(.70,a),wave=.045*Math.sin(u*TAU*3+.7)*v*v;
- return [lerp(p[0]*1.06,Math.sin(a)*(.87+wave),v),y+wind*.26*v*v,lerp(p[2]-.035,Math.cos(a)*.89-.43+wave,v)-wind*.62*v*v];
+ // Short curved shoulder yoke; the hem fans out well beyond the skirt on both sides.
+ const spread=v*v*(3-2*v),edge=Math.abs(2*u-1),a=Math.PI+(u-.5)*lerp(2.12,3.35,spread);
+ const top=.732+.042*edge**2,hem=.049+.015*edge**2+.007*Math.cos(u*TAU*7+.5);
+ const y=lerp(top,hem,v),p=sample(y,a),skirt=elsaCapeSkirtEnvelope(sample,y,a);
+ const radialBody=Math.hypot(p[0],p[2])+.112;
+ const radialSkirt=Math.hypot(skirt[0],skirt[2])+.071;
+ // Blend the conservative skirt envelope in gradually where the skirt begins.
+ const join=clamp((.51-y)/.09,0,1),j=join*join*(3-2*join);
+ const target=Math.max(radialBody,lerp(radialBody,radialSkirt,j));
+ const fullness=.035+.15*spread+.075*spread*edge**2;
+ const folds=(.012+.044*spread)*Math.cos(u*TAU*6+.35*v)+.014*spread*Math.cos(u*TAU*9-.45*v);
+ // Positive radial margin even in the troughs; the center train trails farther back.
+ const r=target+fullness+folds,x=Math.sin(a)*r,z=Math.cos(a)*r-.115*spread*(1-.6*edge);
+ const motion=clamp(wind,0,1)*v*v;
+ return [x,y+.21*motion,z-.40*motion];
+}
+function elsaCapeAtlasPixels(compact){
+ const W=compact?256:512,H=compact?256:512,data=new Uint8Array(W*H*4);
+ let seed=17029;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const u=x/(W-1),v=1-y/(H-1),edge=Math.min(u,1-u),hem=1-v;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const fibre=.5+.5*Math.sin(u*TAU*83+.13*Math.sin(v*TAU*2)),noise=seed/4294967296-.5;
+  const fold=.5+.5*Math.cos(u*TAU*6+.35*v),shade=.94+.055*fold+.014*fibre+.015*noise;
+  const i=(y*W+x)*4;
+  data[i]=Math.round(lerp(133,175,v)*shade);data[i+1]=Math.round(lerp(206,227,v)*shade);data[i+2]=Math.round(lerp(245,255,v)*shade);
+  const border=Math.min(edge,hem),trim=border<.006?1:border<.013?.65:0;
+  const alpha=.29+.13*v+.055*fold+.035*fibre;
+  if(trim){data[i]=Math.round(lerp(data[i],223,trim));data[i+1]=Math.round(lerp(data[i+1],240,trim));data[i+2]=Math.round(lerp(data[i+2],252,trim));}
+  data[i+3]=Math.round(255*lerp(alpha,.76,trim));
+  if(seed%1301===0&&v>.20){data[i]=211;data[i+1]=238;data[i+2]=255;data[i+3]=158;}
+ }
+ // Anti-aliased silver-blue stitches, baked onto a single transparent fabric atlas.
+ function line(x0,y0,x1,y1,width,alpha){
+  const ax=x0*W,ay=y0*H,bx=x1*W,by=y1*H,dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
+  const rad=width*W,loX=Math.max(0,Math.floor(Math.min(ax,bx)-rad-1)),hiX=Math.min(W-1,Math.ceil(Math.max(ax,bx)+rad+1)),loY=Math.max(0,Math.floor(Math.min(ay,by)-rad-1)),hiY=Math.min(H-1,Math.ceil(Math.max(ay,by)+rad+1));
+  for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++){
+   const t=len?clamp(((x+.5-ax)*dx+(y+.5-ay)*dy)/len,0,1):0,d=Math.hypot(x+.5-ax-t*dx,y+.5-ay-t*dy),coverage=clamp(rad+.55-d,0,1);
+   if(!coverage)continue;const i=(y*W+x)*4,k=coverage*.90;
+   data[i]=Math.round(lerp(data[i],228,k));data[i+1]=Math.round(lerp(data[i+1],246,k));data[i+2]=Math.round(lerp(data[i+2],255,k));
+   data[i+3]=Math.max(data[i+3],Math.round(255*alpha*coverage));
+  }
+ }
+ const flakes=[[.50,.23,.112],[.19,.19,.071],[.80,.17,.079],[.36,.10,.035],[.66,.10,.036],[.08,.32,.038],[.91,.33,.042],[.33,.46,.059],[.67,.49,.054],[.50,.66,.039],[.18,.65,.027],[.82,.63,.028],[.38,.83,.021],[.65,.86,.025]];
+ for(const [x,y,r] of flakes){
+  for(let i=0;i<6;i++){
+   const a=i*TAU/6-Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),w=r>.08?.0023:.0017;
+   line(x,y,x+dx*r,y+dy*r,w,.91);
+   for(const k of [-1,1])for(const f of [.58,.80]){
+    const b=a+k*.72,xx=x+dx*r*f,yy=y+dy*r*f;
+    line(xx,yy,xx-Math.cos(b)*r*.26,yy-Math.sin(b)*r*.26,w*.78,.87);
+   }
+  }
+ }
+ return {data,W,H,flakes:flakes.length};
+}
+function elsaCapeAtlas(T,compact){
+ const {data,W,H}=elsaCapeAtlasPixels(compact),map=new T.DataTexture(data,W,H,T.RGBAFormat,T.UnsignedByteType);
+ map.name='Elsa cape · sheer woven snowflake embroidery and silver edge';map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=compact?1:4;map.needsUpdate=true;return map;
+}
+function elsaCapeGeometry(T,sample,compact){
+ const rows=compact?24:36,cols=compact?48:72,g=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,0));
+ const moved=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,1));
+ for(const key of ['position','normal']){
+  const a=g.getAttribute(key),b=moved.getAttribute(key),delta=new Float32Array(a.array.length);
+  for(let i=0;i<delta.length;i++)delta[i]=b.array[i]-a.array[i];
+  g.morphAttributes[key]=[new T.Float32BufferAttribute(delta,3)];
+ }
+ g.morphTargetsRelative=true;g.computeBoundingSphere();moved.dispose();return g;
 }
 export function createElsaItem(T,id,sample,compact=false,model=null){
  const root=new T.Group();root.name='Avatar · '+id;root.userData.elsa=true;
@@ -454,10 +527,9 @@ export function createElsaItem(T,id,sample,compact=false,model=null){
   const jewel=add(T,root,elsaDressJewel(T,sample),mat(0xffffff,{vertexColors:true,roughness:.29,metalness:.14,emissive:0x000000}));jewel.name='Elsa dress · central ice snowflake jewel';
   elsaAddSleeves(T,root,model);
  }else if(id==='elsa-cape'){
-  const g=surface(T,rows,cols,(u,v)=>elsaCapePoint(sample,u,v,0)),p=g.getAttribute('position'),delta=new Float32Array(p.array.length);
-  for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const k=(i*(cols+1)+j)*3,q=elsaCapePoint(sample,j/cols,i/rows,1);for(let a=0;a<3;a++)delta[k+a]=q[a]-p.array[k+a];}
-  g.morphAttributes.position=[new T.Float32BufferAttribute(delta,3)];g.morphTargetsRelative=true;
-  const mesh=add(T,root,g,mat(0xffffff,{map:clothTexture(T,true),transparent:true,opacity:.58,depthWrite:false,roughness:.68,metalness:0}));mesh.renderOrder=3;mesh.userData.elsaMotion=true;
+  const g=elsaCapeGeometry(T,sample,compact),map=elsaCapeAtlas(T,compact);
+  const mesh=add(T,root,g,mat(0xffffff,{map,transparent:true,opacity:.94,depthWrite:false,roughness:.82,metalness:0,forceSinglePass:true,emissive:0x000000}));
+  mesh.name='Elsa cape · flowing sheer embroidered snowflake train';mesh.renderOrder=3;mesh.userData.elsaMotion=true;
  }else if(id==='elsa-hair'){
   const silk=elsaHairMaterial(T,compact),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
   const crystal=mat(0xffffff,{vertexColors:true,roughness:.30,metalness:.12,emissive:0x000000});

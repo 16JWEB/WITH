@@ -326,11 +326,12 @@ export function buildChristmas(T){
  }
  const ropePath=new T.CatmullRomCurve3(garland,false,'centripetal');
  ropePath.arcLengthDivisions=900;
- const haloCount=240;
+ const haloCount=128;
  for(let i=0;i<haloCount;i++){
-  const p=ropePath.getPointAt(i/(haloCount-1));
-  // Invisible soft halo anchors, never physical spherical bulbs.
-  bulbs.push({x:p.x,y:p.y,z:p.z,c:i%5});
+  const p=ropePath.getPointAt(i/(haloCount-1)),r=Math.hypot(p.x,p.z)||1;
+  // Move the light centres beyond the dense fibre layer so depth testing cannot hide the glow.
+  const offset=.23+.025*Math.sin(i*2.4);
+  bulbs.push({x:p.x+p.x/r*offset,y:p.y+.035,z:p.z+p.z/r*offset,c:i%5});
  }
  heroTiers.forEach((l,j)=>{
   const count=12-j;for(let i=0;i<count;i++){const local=(i+.43)*TAU/count,a=local+j*.39,y=.105+.10*rand(),r=branchRadius(local,y)*l.r+.13,size=.14+.075*rand();ornaments.push({x:Math.cos(a)*r,y:l.y+y*l.h-.04,z:Math.sin(a)*r,size,c:(i+j)%4});}
@@ -342,21 +343,33 @@ export function buildChristmas(T){
  ornaments.forEach((o,i)=>{put(baubles,i,o.x,o.y,o.z,o.size,o.size,o.size);baubles.setColorAt(i,ornamentColors[o.c]);put(baubleCaps,i,o.x,o.y+o.size+.025,o.z,1,1,1);});
  const festiveOrnamentCount=addFestiveOrnaments(T,root,heroTiers,std,branchRadius);
  // A single textured volume and one batch of silver tinsel fibres.
- const ropeMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.28,roughness:.48,emissive:0xc6e2ff,emissiveIntensity:.62});
+ const ropeMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.22,roughness:.68,emissive:0x8495aa,emissiveIntensity:.035});
  const segments=440,sides=10,frames=ropePath.computeFrenetFrames(segments,false);
  const rp=[],rc=[],ri=[],fp=[],fc=[];
- const silverDark=new T.Color(0x9eaec2),silverBright=new T.Color(0xf4faff),silverTint=new T.Color();
+ const silverDark=new T.Color(0x566473),silverBright=new T.Color(0xc8d1db),silverTint=new T.Color();
+ const fibreHash=k=>{const v=Math.sin(k*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+ const fibreCount=64;
  for(let i=0;i<=segments;i++){
   const t=i/segments,p=ropePath.getPointAt(t),n=frames.normals[i],b=frames.binormals[i];
-  const width=(.205-.045*t)*(1+.12*Math.sin(i*.83)+.07*Math.sin(i*2.71));
+  const width=(.070-.016*t)*(1+.10*Math.sin(i*.83)+.05*Math.sin(i*2.71));
   for(let j=0;j<sides;j++){
    const a=j*TAU/sides,ca=Math.cos(a),sa=Math.sin(a),r=width*(1+.12*Math.sin(i*1.71+j*2.39));
    const x=p.x+r*(n.x*ca+b.x*sa),y=p.y+r*(n.y*ca+b.y*sa),z=p.z+r*(n.z*ca+b.z*sa);
    rp.push(x,y,z);silverTint.copy(silverDark).lerp(silverBright,.52+.44*Math.sin(i*2.19+j*2.71));rc.push(silverTint.r,silverTint.g,silverTint.b);
    if(i<segments){const k=i*sides+j,l=i*sides+(j+1)%sides;ri.push(k,l,k+sides,l,l+sides,k+sides);}
-   const tip=a+.21*Math.sin(i*1.83+j),len=r*(1.25+.25*Math.sin(i*3.21+j*1.7));
-   fp.push(x,y,z,p.x+len*(n.x*Math.cos(tip)+b.x*Math.sin(tip)),p.y+len*(n.y*Math.cos(tip)+b.y*Math.sin(tip)),p.z+len*(n.z*Math.cos(tip)+b.z*Math.sin(tip)));
-   silverTint.copy(silverDark).lerp(silverBright,.55+.4*Math.sin(i*2.5+j*1.9));fc.push(silverTint.r,silverTint.g,silverTint.b,.94,.98,1);
+  }
+  // 64 independently angled thin metallic strands per ring instead of 10 short spikes.
+  const tangent=frames.tangents[i],outer=.255-.055*t;
+  for(let j=0;j<fibreCount;j++){
+   const k=i*fibreCount+j+1,a=TAU*fibreHash(k*3),len=outer*(.52+.54*fibreHash(k*3+1));
+   const ca=Math.cos(a),sa=Math.sin(a),drift=(fibreHash(k*3+2)-.5)*.19;
+   const shift=(fibreHash(k*3+3)-.5)*.13,base=width*.72;
+   const x=p.x+tangent.x*shift,y=p.y+tangent.y*shift,z=p.z+tangent.z*shift;
+   const sx=x+base*(n.x*ca+b.x*sa),sy=y+base*(n.y*ca+b.y*sa),sz=z+base*(n.z*ca+b.z*sa);
+   const ex=x+len*(n.x*ca+b.x*sa)+tangent.x*drift,ey=y+len*(n.y*ca+b.y*sa)+tangent.y*drift,ez=z+len*(n.z*ca+b.z*sa)+tangent.z*drift;
+   fp.push(sx,sy,sz,ex,ey,ez);
+   silverTint.copy(silverDark).lerp(silverBright,.10+.50*fibreHash(k*5+4));fc.push(silverTint.r,silverTint.g,silverTint.b);
+   silverTint.copy(silverDark).lerp(silverBright,.30+.70*fibreHash(k*5+5));fc.push(silverTint.r,silverTint.g,silverTint.b);
   }
  }
  const ropeGeo=new T.BufferGeometry();ropeGeo.setAttribute('position',new T.Float32BufferAttribute(rp,3));ropeGeo.setAttribute('color',new T.Float32BufferAttribute(rc,3));ropeGeo.setIndex(ri);ropeGeo.computeVertexNormals();ropeGeo.computeBoundingSphere();
@@ -445,10 +458,15 @@ export function buildChristmas(T){
  const tightGlow=new T.Points(glowGeo,new T.PointsMaterial({map:glowTex,size:.68,vertexColors:true,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
  root.add(tightGlow);
  const auraGeo=new T.BufferGeometry();auraGeo.setAttribute('position',new T.Float32BufferAttribute(lp.slice(0,bulbs.length*3),3));const auraColor=new T.Float32BufferAttribute(lc.slice(0,bulbs.length*3),3).setUsage(T.DynamicDrawUsage);auraGeo.setAttribute('color',auraColor);
- const aura=new T.Points(auraGeo,new T.PointsMaterial({map:glowTex,size:1.36,vertexColors:true,transparent:true,opacity:.32,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));root.add(aura);
+ // Dedicated wide, smooth halo texture for the garland only, preserving other lamp effects.
+ const silverHaloData=new Uint8Array(64*64*4);
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){const r=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),a=Math.max(0,1-r*r);silverHaloData.set([255,255,255,Math.round(255*a*a*a)],(y*64+x)*4);}
+ const silverHaloTex=new T.DataTexture(silverHaloData,64,64,T.RGBAFormat);silverHaloTex.needsUpdate=true;silverHaloTex.minFilter=silverHaloTex.magFilter=T.LinearFilter;
+ const aura=new T.Points(auraGeo,new T.PointsMaterial({map:silverHaloTex,size:1.95,vertexColors:true,transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));root.add(aura);
  // A few representative local lights illuminate physical surfaces; never one light per bulb.
  const treeLights=[];
- const specs=[{x:2.45,y:2.5,z:1.8,color:0xd6eaff,power:23,range:6.4},{x:-1.8,y:5.3,z:-1.5,color:0xbadfff,power:20,range:5.7},{x:.9,y:8.9,z:-.45,color:0xe4f4ff,power:16,range:4.6}];
+ const specs=[{t:.12,color:0xd6eaff,power:37,range:7.2},{t:.47,color:0xbadfff,power:31,range:6.4},{t:.82,color:0xe4f4ff,power:22,range:5.3}];
+ for(const spec of specs){const p=ropePath.getPointAt(spec.t),r=Math.hypot(p.x,p.z)||1;spec.x=p.x+p.x/r*.40;spec.y=p.y;spec.z=p.z+p.z/r*.40;}
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
@@ -459,7 +477,7 @@ export function buildChristmas(T){
   for(let i=0;i<bulbs.length;i++){
    const o=bulbs[i],phase=Math.atan2(o.z,o.x)*2.0+o.y*.62;
    const wave=.5+.5*Math.sin(time*2.1-phase),twinkle=.5+.5*Math.sin(time*(2.7+(i%5)*.18)+i*2.39996);
-   const brightness=.72+.10*wave+.05*twinkle;
+   const brightness=.58+.12*wave+.11*twinkle;
    const c=bulbColors[o.c];
    glowColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);auraColor.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness);
   }
@@ -505,7 +523,7 @@ export function buildChristmas(T){
   finally{source.dispose();}
  },undefined,()=>{ /* Keep the existing soft fallback if the local asset cannot load. */ });
  function setStars(a){skyStars.material.opacity=a*.72;skyStars.visible=a>.002;moon.material.opacity=a;moon.visible=a>.002;}
- function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.32+.48*a;fibreMaterial.color.setScalar(.64+.36*a);centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.32*a;}
+ function setFestival(a){festivalLevel=a;ropeMaterial.emissiveIntensity=.015+.055*a;fibreMaterial.color.setScalar(.70+.30*a);centralLight.intensity=38*a;poolMat.opacity=.36*a;tightGlow.material.opacity=.94*a;aura.material.opacity=.35*a;}
  // Three double-sided wooden benches along the north edge of the skating rink.
  // Each physical bench has two approach records sharing one pick/collision ID.
  const benchWood=std(0x9d7151),benchEdge=std(0x76513b),benchMetal=std(0x39434d,{metalness:.25,roughness:.6});

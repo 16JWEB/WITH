@@ -330,8 +330,8 @@ if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-ad
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
-const gameHouseModule=winter?await import(adminWorld?'./game-house-admin.js?v=7':'./game-house-release.js?v=1'):null;
-sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
+const gameHouseModule=winter?await import(adminWorld?'./game-house-admin.js?v=7':'./game-house-release.js?v=2'):!adminWorld?await import('./game-house-release.js?v=2'):null;
+sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
 if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=40':'./christmas-layout-release.js?v=3');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day');};}
 fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};

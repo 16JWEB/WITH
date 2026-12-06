@@ -2311,7 +2311,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
   if(adminWorld&&hasAdminAccess()){
-   try{elsaCostume=await import('./elsa-costume-admin.js?v=16');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
+   try{elsaCostume=await import('./elsa-costume-admin.js?v=17');if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(...elsaCostume.ELSA_ITEMS);}
    catch(error){console.warn('Elsa costume test unavailable',error);}
   }
   let mojiriCostume=null;
@@ -3393,6 +3393,18 @@ function makeScarf(){
     }
    }
   }
+  const elsaLegPoints=Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0]));
+  const elsaLimbPoints=[...motionArmPoints,...elsaLegPoints];
+  function sampleElsaLegs(){
+   for(let i=0;i<2;i++){
+    const bones=articulatedRig.limbs[i].leg.bones;
+    for(let j=0;j<4;j++){
+     const b=bones[Math.min(j,2)];b.updateWorldMatrix(true,false);
+     motionArmTemp.set(0,j===3?-.105:0,j===3?.036:0).applyMatrix4(b.matrixWorld).applyMatrix4(motionArmInverse);
+     const p=elsaLegPoints[i][j];p[0]=motionArmTemp.x;p[1]=motionArmTemp.y;p[2]=motionArmTemp.z;
+    }
+   }
+  }
   function updateMotionEight(dt,speed){
    if(!motionEightState)return;
    const group=cache.get(equipped.neck),mesh=group?.children[0],weights=mesh?.userData.scarfMotionEight?mesh.morphTargetInfluences:null;
@@ -3415,8 +3427,10 @@ function makeScarf(){
     pikachuCostume.stepPikachuMotion(cache.get('pikachu-tail'),dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing),!!axel,!!axelLanding,calm);
    }
    if(elsaCostume){const calm=!!seat||!!rideState||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'||!hasAdminAccess();
-    elsaCostume.stepElsaMotion(cache.get('elsa-cape'),dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),!!(groundDash||dashing||axel),jumpCount>0,calm);
-    const hair=cache.get('elsa-hair');if(hair?.visible)sampleCosmeticArms();
+    const dress=cache.get('elsa-dress'),cape=cache.get('elsa-cape'),hair=cache.get('elsa-hair'),clothVisible=!!(dress?.visible||cape?.visible);
+    if(hair?.visible||clothVisible)sampleCosmeticArms();
+    if(clothVisible)sampleElsaLegs();
+    elsaCostume.stepElsaClothMotion(dress,cape,dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing||axel),jumpCount>0,!!axelLanding,calm,clothVisible?elsaLimbPoints:null);
     elsaCostume.stepElsaHairMotion(hair,dt,Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),player.rotation.y,vy,!!(groundDash||dashing||axel),jumpCount>0,!!axelLanding,calm,hair?.visible?motionArmPoints:null);
    }
    const hat=cache.get(equipped.head),scarf=cache.get('winter-scarf');

@@ -92,7 +92,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
   benches.push({id,x,z,yaw,seatY:.87,front:{x:x+Math.sin(yaw)*1.65,z:z+Math.cos(yaw)*1.65}});
   for(const d of [-1.15,0,1.15]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
  }
- for(const [id,x,z,yaw] of [['west-north',-6,-5.2,Math.PI/2],['east-north',6,-5.2,-Math.PI/2],['west-south',-6,5.2,Math.PI/2],['east-south',6,5.2,-Math.PI/2],['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
+ for(const [id,x,z,yaw] of [...centralGardenBenchLayout(),['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
  const lakeArea=buildLakeStage1(T,{compact,customWater:true,customBridge:true});outer.add(lakeArea.root);obstacles.push(...lakeArea.obstacles);const waterfall=buildWaterfall(T,{spec:lakeArea.spec,containsWater:(x,z)=>lakeNorm(x,z,lakeArea.spec)<.99,compact});outer.add(waterfall.root);const lakeWater=buildLakeWater(T,{spec:lakeArea.spec,point:lakePoint,impact:waterfall.impact,basin,compact});outer.add(lakeWater.root);const bridge=buildLakeBridge(T,{spec:lakeArea.spec,compact});outer.add(bridge.root);obstacles.push(...bridge.obstacles);
  const lakeNature=buildLakeNature(T,{spec:lakeArea.spec,norm:lakeNorm,point:lakePoint,bed:lakeBedHeight,paths:bridge.paths,pathDistance:lakePathDistance,roads:layout.roads,obstacles,compact,groundMaterial:grass});outer.add(lakeNature.root);obstacles.push(...lakeNature.obstacles);benches.push(...lakeNature.benches);benchTargets.push(...lakeNature.benchTargets);
  // Stage 2: the permanent Dutch windmill sits on the unchanged summit heightfield.
@@ -121,6 +121,12 @@ export function buildMeadowPreview(T,{compact=false}={}){
 
 /** WITH central garden concept variants, admin only. The original stays default.
  * Pink cherry blossom, red maple, golden ginkgo from the approved concept sheet. */
+// Four tangent benches close to the central lawn; their +Z front faces radially outward.
+export function centralGardenBenchLayout(){
+ const d=2.7;
+ return [['west-north',-d,-d,-3*Math.PI/4],['east-north',d,-d,3*Math.PI/4],['west-south',-d,d,-Math.PI/4],['east-south',d,d,Math.PI/4]];
+}
+export const CHERRY_CANOPY_WIDTH_SCALE=1.30;
 export const CENTRAL_TREE_VARIANTS=Object.freeze([
  {id:'original',name:'기본 나무'},
  {id:'cherry',name:'벚나무',seed:261,spread:4.45,height:9.8,wood:0x775047,leaf:[0xffa8c8,0xffc9df,0xffe3ed,0xe980ad]},
@@ -187,9 +193,17 @@ export function centralTreePlan(id,compact=false){
  }
  clusters.push({x:0,y:s.height-.9,z:0,r:1.18});
  }
- for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)):(compact?100:185));j++){
+ for(const p of clusters)for(let j=0;j<(id==='cherry'?Math.round((compact?57:94)*(p.density||1)*1.48):(compact?100:185));j++){
   const a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand())*p.r,k=Math.sqrt(1-u*u);
-  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.33:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+  foliage.push({x:p.x+r*k*Math.cos(a),y:p.y+r*u*(p.vertical||.71),z:p.z+r*k*Math.sin(a),size:(id==='cherry'?.35:.34)*(.72+rand()*.68),rx:rand()*Math.PI,ry:rand()*Math.PI*2,rz:rand()*Math.PI,color:s.leaf[Math.floor(rand()*s.leaf.length)]});
+ }
+ // Stretch only the flowering crown and attached limbs horizontally. Keep root,
+ // trunk, flower height and individual petal proportions intact.
+ if(id==='cherry'){
+  const k=CHERRY_CANOPY_WIDTH_SCALE;
+  for(const b of branches.slice(8))for(const v of b.points){v[0]*=k;v[2]*=k;}
+  for(const p of clusters){p.x*=k;p.z*=k;p.horizontal=k;}
+  for(const f of foliage){f.x*=k;f.z*=k;}
  }
  return {spec:s,branches,clusters,foliage};
 }
@@ -221,11 +235,11 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  return root;
 }
 export function createCentralTreeSelector(T,parent,original,{compact=false,obstacle=null}={}){
- const models=new Map([['original',original]]),originalSpheres=obstacle?.cameraSpheres,originalH=obstacle?.h;let current='original';
+ const models=new Map([['original',original]]),originalSpheres=obstacle?.cameraSpheres,originalH=obstacle?.h,originalRadius=obstacle?.cameraRadius,originalEllipsoids=obstacle?.cameraEllipsoids;let current='original';
  function select(id){if(!CENTRAL_TREE_VARIANTS.some(v=>v.id===id))return false;if(id===current)return true;
   if(!models.has(id)){const m=buildCentralTreeVariant(T,id,{compact});m.visible=false;parent.add(m);models.set(id,m);}
   models.get(current).visible=false;models.get(id).visible=true;current=id;
-  if(obstacle){const p=centralTreePlan(id,compact);obstacle.h=p?p.spec.height+1:originalH;obstacle.cameraSpheres=p?[...p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,r:q.r+.28})),...Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}))]:originalSpheres;}
+  if(obstacle){const p=centralTreePlan(id,compact);const trunk=Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}));obstacle.h=p?Math.max(...p.foliage.map(f=>f.y+f.size)):originalH;obstacle.cameraSpheres=p?(id==='cherry'?trunk:[...p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,r:q.r+.28})),...trunk]):originalSpheres;obstacle.cameraEllipsoids=id==='cherry'?p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,rx:q.r*q.horizontal+.35,ry:q.r*(q.vertical||.71)+.35})):originalEllipsoids;obstacle.cameraRadius=id==='cherry'?Math.max(...p.clusters.map(q=>Math.hypot(q.x,q.z)+q.r*q.horizontal+.35)):originalRadius;}
   return true;
  }
  return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,get current(){return current;}};

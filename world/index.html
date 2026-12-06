@@ -281,7 +281,7 @@ const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
 let groundHeightAt=()=>0,terrainMesh=null,terrainCameraLimit=null,terrainAirOffset=null;
-let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,tower=null,towerMode='ground',towerAge=0;
+let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0;
 if(indoors){
  const room=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;
  // Only the designated game cottage loads the arcade and its collision geometry.
@@ -293,6 +293,17 @@ if(indoors){
     scene.add(arcade.root);obstacles.push(...arcade.obstacles);
    }
   }catch(e){console.warn('ABC arcade preview unavailable; cottage remains playable',e);}
+ }
+ // Three static cabinet previews are isolated from the public world and game logic.
+ if(isGameHouse&&adminWorld&&hasAdminAccess()){
+  try{
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=1'),import('./abc-arcade-stage2.js?v=2')]);
+   if(hasAdminAccess()){
+    const preview=buildWordCabinets(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+    wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
+    scene.add(preview.root);obstacles.push(...preview.obstacles);
+   }
+  }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  scene.background.setHex(0x9a785b);scene.fog=null;camera.far=55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xffeed7);hemisphere.groundColor.setHex(0xc6a88d);hemisphere.intensity=2.0;
@@ -1640,7 +1651,7 @@ function followCamera(dt,instant=false){
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-(towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y))/-dy)):viewDistance;
-  const obstacleClear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+  const obstacleClear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const clear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;

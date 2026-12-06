@@ -139,10 +139,14 @@ function meadowDetails(T,scene,layout,obstacles,compact){
  #endif`);};material.customProgramCacheKey=()=> 'with-grass-wind-v1';
  const dummy=new T.Object3D(),palette=[0x678f4d,0x7ca65a,0x8cb565,0x9cbf71,0x59864c].map(x=>new T.Color(x));
  const step=compact?1.05:.70,lim=layout.limit;
+ // The hill preview is large: index expanded obstacle bounds once for exact local grass clearance.
+ const cells=layout.heightAt?new Map():null,cellSize=6,cellKey=(x,z)=>Math.floor(x/cellSize)+':'+Math.floor(z/cellSize);
+ if(cells)for(const o of obstacles){const r=o.r+.45;for(let ix=Math.floor((o.x-r)/cellSize);ix<=Math.floor((o.x+r)/cellSize);ix++)for(let iz=Math.floor((o.z-r)/cellSize);iz<=Math.floor((o.z+r)/cellSize);iz++){const key=ix+':'+iz;let list=cells.get(key);if(!list)cells.set(key,list=[]);list.push(o);}}
+ const localObstacles=(x,z)=>cells?(cells.get(cellKey(x,z))??[]):obstacles;
  for(let cx=-lim;cx<lim;cx+=size)for(let cz=-lim;cz<lim;cz+=size){
   const points=[];for(let x=cx+.25;x<Math.min(cx+size,lim);x+=step)for(let z=cz+.25;z<Math.min(cz+size,lim);z+=step){
    const xx=x+(rand()-.5)*step*.82,zz=z+(rand()-.5)*step*.82;
-   if(rand()<.78&&meadowGrassAllowed(xx,zz,layout,obstacles))points.push([xx,zz,.15+rand()*.26,.65+rand()*.65,rndAngle(),Math.floor(rand()*palette.length)]);
+   if(rand()<.78&&meadowGrassAllowed(xx,zz,layout,localObstacles(xx,zz)))points.push([xx,zz,.15+rand()*.26,.65+rand()*.65,rndAngle(),Math.floor(rand()*palette.length)]);
   }
   function rndAngle(){return rand()*6.283;}
   if(!points.length)continue;const mesh=new T.InstancedMesh(geo,material,points.length);mesh.receiveShadow=true;mesh.castShadow=false;

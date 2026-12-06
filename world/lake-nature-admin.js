@@ -78,6 +78,54 @@ export function willowSkeletonData(tree,compact=false){
  for(let i=0;i<3;i++){const a=phase+i*tau/3,start=bezier(trunk,.79+i*.035),branch=[start,add(start,radial(a,.28,.45)),add(start,radial(a,.72,.40)),add(start,radial(a,1.05,-.24))];tube(branch,[.047,.007,.9],compact?6:9,compact?5:7,'crown');for(const t of [.40,.72,1])leafAt(bezier(branch,t),a,.78+rand()*.26,.90+rand()*.24);}
  return {positions,colors,uv,indices,rows,curves,seams,mainCount};
 }
+export function willowFoliageRows(tree,anchors){
+ const tau=2*Math.PI,rows=[];let seed=(Math.floor((tree.x+120)*4129+(tree.z+120)*1877+tree.phase*8921)>>>0)||1;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ // Each sprig begins at an existing branch anchor, with a curved leafy shoot
+ // spreading outward before its tips fall. Layering is deterministic across LODs.
+ for(let i=0;i<anchors.length;i++){
+  const a=anchors[i],dx=a[0]-tree.x,dz=a[2]-tree.z,r=Math.hypot(dx,dz),radial=Math.atan2(dx,dz),outer=Math.min(1,r/3.75);
+  const palette=[0xffffff,0xd3e6b5,0xb9d693,0xe5edbf,0xa8c78d];
+  const add=(kind,j)=>{const ang=radial+(j-1)*.85+(rand()-.5)*.8,spread=(kind===0?.8:kind===1?.95:.85)*( .84+rand()*.33),length=kind===0?(.78+rand()*.40):kind===1?(1.18+rand()*.42):(1.48+outer*.62+rand()*.40);
+   // Local template's longest reach is 2.5m down. Limit low foliage to avoid the ground and path.
+   const sy=Math.min(length,Math.max(.35,(a[1]-.75)/2.65));
+   rows.push({kind,anchor:i,transform:[a[0],a[1],a[2],spread,sy,spread,0,ang,0,palette[(i+j+kind*2)%palette.length]],outer});
+  };
+  add(0,0);add(0,1);add(1,0);add(1,2);
+  if(outer>.45){add(2,1);if(outer>.78)add(2,2);}
+ }
+ return rows;
+}
+export function willowLeafSprigData(kind,detail=2){
+ const p=[],c=[],ix=[],tau=Math.PI*2;
+ // A spray contains three bowed branchlets, covered in overlapping narrow lanceolate leaves.
+ // Upper sprays arch upward first, long curtain sprays arc outward and then hang.
+ const shoots=detail===0?2:3,leaves=detail===2?18:detail===1?13:8;
+ const vertical=kind===0?1.02:kind===1?1.78:2.48;
+ const width=kind===0?.76:kind===1?.62:.47;
+ function center(t,j){const a=(j-(shoots-1)/2)*.88;const reach=width*(.20*t+.80*Math.sin(t*Math.PI/2)),rise=kind===0?.69:kind===1?.36:.20;
+  return [Math.sin(a)*reach+.09*Math.sin(t*4+j)*t,rise*Math.sin(Math.PI*t)-vertical*t*t,Math.cos(a)*reach];}
+ function put(v,col){p.push(...v);c.push(...col);return p.length/3-1;}
+ for(let j=0;j<shoots;j++){
+  // Slender actual twig ribbon follows the center of each hanging spray.
+  const segments=detail===2?10:6;
+  for(let k=0;k<segments;k++){const a=center(k/segments,j),b=center((k+1)/segments,j),w=.010*(1-k/segments)+.002,base=p.length/3;for(const q of [[a[0]-w,a[1],a[2]],[a[0]+w,a[1],a[2]],[b[0]-w*.8,b[1],b[2]],[b[0]+w*.8,b[1],b[2]]])put(q,[.16,.24,.065]);ix.push(base,base+1,base+2,base+1,base+3,base+2);}
+  for(let i=0;i<leaves;i++){
+   const t=.065+.90*i/Math.max(1,leaves-1),a=center(t,j),size=(.82+.18*Math.sin(t*9+j))*(1-.29*t),len=(kind===0?.48:.42)*size,w=(kind===0?.105:.085)*size;
+   const az=(j-(shoots-1)/2)*.88+(i%2?1:-1)*(1.15+.33*Math.sin(i*2.4+j)),out=[Math.sin(az),0,Math.cos(az)],cross=[Math.cos(az),0,-Math.sin(az)];
+   const tip=[a[0]+out[0]*len*.64,a[1]-len*.78,a[2]+out[2]*len*.64];
+   const mid=[a[0]+out[0]*len*.42,a[1]-len*.27,a[2]+out[2]*len*.42],shade=.78+.22*Math.sin(i*2.399+j*1.6)**2;
+   const color=[.20*shade,.49*shade,.077*shade],light=[.29*shade,.59*shade,.105*shade],dark=[.145*shade,.36*shade,.058*shade];
+   const base=p.length/3;put(a,dark);
+   put([mid[0]+cross[0]*w,mid[1]-.025,mid[2]+cross[2]*w],color);
+   put([mid[0],mid[1]+.045,mid[2]],light);
+   put([mid[0]-cross[0]*w,mid[1]-.025,mid[2]-cross[2]*w],color);
+   put(tip,dark);
+   ix.push(base,base+1,base+2,base,base+2,base+3,base+1,base+4,base+2,base+2,base+4,base+3);
+  }
+ }
+ return {positions:p,colors:c,indices:ix,leaves:shoots*leaves};
+}
 export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact=false}){
  const layout=lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obstacles:baseObs,compact}),root=new T.Group(),dummy=new T.Object3D(),obstacles=[],benchTargets=[],clock={value:0};
  root.name='Lakeside garden · water lilies, koi, willows and viewpoint';
@@ -123,14 +171,21 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  float finer=sin(vWillowBark.x*226.195+sin(vWillowBark.y*8.0)*.6);
  diffuseColor.rgb*=.94+.09*groove+.035*finer;`);};bark.customProgramCacheKey=()=> 'lake-willow-bark-stage1';
  frondMat.onBeforeCompile=s=>{s.uniforms.lakeNatureTime=clock;s.vertexShader='uniform float lakeNatureTime;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- float bend=clamp(-position.y/3.0,0.0,1.0);transformed.x+=sin(lakeNatureTime*1.55+instanceMatrix[3].x*.7+position.y*.8)*bend*.19;transformed.z+=cos(lakeNatureTime*1.17+instanceMatrix[3].z*.6)*bend*.13;`);};frondMat.customProgramCacheKey=()=> 'lake-willow-fronds-v1';
- function frondGeo(low){const p=[],c=[],ix=[],n=low?9:17;for(let i=0;i<n;i++){const t=(i+.45)/n,y=-3*t,x=.32*Math.sin(t*2.5),z=.13*t*t;for(const s of [-1,1]){const k=p.length/3,w=.18*(.45+.55*Math.sin(Math.PI*t)),l=.36*(1-.42*t);p.push(x,y,z,x+s*w*.65,y-l*.28,z+.035,x+s*w,y-l,z,x+s*w*.32,y-l*.55,z-.045);for(const v of [0.68,1,.83,.84])c.push(.29*v,.57*v,.17*v);ix.push(k,k+1,k+2,k,k+2,k+3);}}
-  return geom(p,ix,c);}
- const canopies=[],nearG=frondGeo(false),farG=frondGeo(true),wp=[],wc=[],wi=[],wu=[],ws=[];
+ float bend=clamp(-position.y/2.5,0.0,1.0);transformed.x+=sin(lakeNatureTime*1.55+instanceMatrix[3].x*.7+position.y*.8)*bend*.19;transformed.z+=cos(lakeNatureTime*1.17+instanceMatrix[3].z*.6)*bend*.13;`);};frondMat.customProgramCacheKey=()=> 'lake-willow-fronds-v1';
+ // Stage 2: branch-attached, layered willow sprays. Three shared sprig templates per LOD.
+ const canopies=[],wp=[],wc=[],wi=[],wu=[],ws=[];
+ const foliageGeos=Array.from({length:3},(_,detail)=>Array.from({length:3},(_,kind)=>{const d=willowLeafSprigData(kind,detail);return geom(d.positions,d.indices,d.colors);}));
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),base=wp.length/3;
   for(const v of data.positions)wp.push(v);for(const v of data.colors)wc.push(v);for(const v of data.uv)wu.push(v);for(const v of data.indices)wi.push(base+v);for(const [a,b] of data.seams)ws.push([base+a,base+b]);
-  const rows=data.rows,near=batch(nearG,frondMat,rows,root,false),far=batch(farG,frondMat,rows.filter((_,i)=>i%2===0),root,false);for(const canopy of [near,far])if(canopy.boundingSphere)canopy.boundingSphere.radius+=.35;near.visible=false;canopies.push({tree,near,far});
+  const rows=willowFoliageRows(tree,data.rows),groups=[];
+  for(let kind=0;kind<3;kind++){
+   const all=rows.filter(r=>r.kind===kind),nearRows=compact?all.filter((r,i)=>i%3!==2):all,midRows=all.filter((r,i)=>i%2===0),farRows=all.filter((r,i)=>i%4===0);
+   const near=batch(foliageGeos[compact?1:2][kind],frondMat,nearRows.map(r=>r.transform),root,false),mid=batch(foliageGeos[1][kind],frondMat,midRows.map(r=>r.transform),root,false),far=batch(foliageGeos[0][kind],frondMat,farRows.map(r=>r.transform),root,false);
+   for(const o of [near,mid,far]){if(o.boundingSphere)o.boundingSphere.radius+=.48;o.visible=false;}
+   groups.push({near,mid,far});
+  }
+  canopies.push({tree,groups,lod:-1});
   obstacles.push({x,z,r:.55,h,cameraSpheres:[{x,y:1.1,z,r:.66},{x:x+.2,y:h*.46,z:z-.1,r:.56},{x,y:h*.77,z,r:2.7}]});
  }
  const willowGeo=geom(wp,wi,wc);willowGeo.setAttribute('uv',new T.Float32BufferAttribute(wu,2));const wn=willowGeo.getAttribute('normal');for(const [a,b] of ws){const x=wn.getX(a)+wn.getX(b),y=wn.getY(a)+wn.getY(b),z=wn.getZ(a)+wn.getZ(b),l=Math.hypot(x,y,z)||1;wn.setXYZ(a,x/l,y/l,z/l);wn.setXYZ(b,x/l,y/l,z/l);}wn.needsUpdate=true;willowGeo.computeBoundingSphere();
@@ -152,7 +207,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
   for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
  }
  let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t){clock.value=t;const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
-  for(const a of canopies){const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z);a.near.visible=dd<(compact?29:50);a.far.visible=!a.near.visible&&dd<(compact?125:180);}
+  for(const a of canopies){const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),near=compact?24:42,mid=compact?58:83,far=compact?125:180;let lod=dd<near?0:dd<mid?1:dd<far?2:3;if(a.lod>=0&&a.lod<3){if(lod>a.lod&&dd<[near,mid,far][a.lod]+3)lod=a.lod;if(lod<a.lod&&dd>[near,mid,far][lod]-3)lod=a.lod;}if(lod!==a.lod){a.lod=lod;for(const g of a.groups){g.near.visible=lod===0;g.mid.visible=lod===1;g.far.visible=lod===2;}}}
   if(t-last<(compact?1/20:1/30)&&t>=last)return;last=t;
   if(aquatic.visible&&waterTime!==lastWater){lastWater=waterTime;for(let i=0;i<pads.length;i++){const p=pads[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(padMesh,i,p.x,y+.012,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}padMesh.instanceMatrix.needsUpdate=true;
    for(const [arr,m,offset] of [[blossoms,blooms,.075],[lotuses,lotusMesh,.32]]){for(let i=0;i<arr.length;i++){const p=arr[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L)+offset;set(m,i,p.x,y,p.z,p.scale,p.scale,p.scale,0,p.angle,0);}m.instanceMatrix.needsUpdate=true;}

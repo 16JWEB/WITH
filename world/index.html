@@ -283,7 +283,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.75':'1.83';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.76':'1.84';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1091,7 +1091,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.75':'1.83');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.76':'1.84');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1173,7 +1173,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.75':'1.83');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.76':'1.84');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -2358,6 +2358,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   const ownedListeners=new Set();
   if(adminWorld&&hasAdminAccess())try{const products=await import('./with-fashion-products.js?v=2');paidFashion=products.paidFashion;paidItems=products.PAID_FASHION_ITEMS;items.push(...paidItems);}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>!paidFashion(id)||ownedPaid.has(id);
+  const {AVATAR_SETS,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=1');
   const isHat=item=>item.id==='santa-hat'||paidFashion(item.id);
   async function readOwnership(){
    if(!adminWorld||!hasAdminAccess()||!withCoinWallet?.readFashionOwnership)return false;
@@ -3563,7 +3564,7 @@ function makeScarf(){
    #avatarInventory button.avatar-cell{background:#263c50;min-height:40px}
    #avatarInventory button.avatar-cell[aria-pressed=true]{border:2px solid #8ce9c6;background:#2b5146}
    #avatarInventory .avatar-icon{font-size:23px;line-height:1.2}
-   #avatarInventory .avatar-actions{display:flex;gap:6px;justify-content:space-between;align-items:center;margin-top:10px}
+   #avatarInventory .avatar-actions{display:flex;gap:6px;justify-content:flex-start;align-items:center;flex-wrap:wrap;margin-top:10px}#avatarInventory .avatar-actions[hidden]{display:none!important}#avatarInventory .avatar-set-button{white-space:nowrap;flex:0 1 auto}#avatarInventory .avatar-set-heading{width:100%;font-size:12px;color:inherit;margin:0 0 2px}#avatarInventory .avatar-set-button[aria-pressed=true]{background:#675394;border-color:#c7a9f6;color:white}
    #avatarInventory .avatar-info{font-size:12px;color:#c4d5e4;min-height:34px;line-height:1.5;margin:8px 0 0}
    @media(max-width:650px) and (orientation:portrait){#avatarInventory{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);margin:auto;padding:10px}#avatarInventory .avatar-layout{grid-template-columns:1fr;gap:8px}#avatarInventory .avatar-preview{height:clamp(180px,32dvh,300px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:34px}#avatarInventory .avatar-slot{min-height:38px}#avatarInventory button.avatar-cell{min-height:44px}}
    @media(max-height:460px) and (orientation:landscape){#avatarInventory{width:calc(100vw - 16px);padding:9px;max-height:calc(100dvh - 12px)}#avatarInventory .avatar-layout{grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:8px}#avatarInventory .avatar-preview{height:clamp(130px,42dvh,220px)}#avatarInventory .avatar-cell{aspect-ratio:auto;min-height:24px}#avatarInventory button.avatar-cell{min-height:40px}}
@@ -3607,7 +3608,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions"><button type="button" data-all>크리스마스 세트</button></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
@@ -3832,15 +3833,27 @@ function makeScarf(){
   renderAdminPreview=previewFrame;
   if(adminWorld)refreshAvatarFit=()=>{apply();syncPreview();};
 
+  const setActions=dialog.querySelector('[data-set-actions]'),setButtons=new Map();
+  const setHeading=document.createElement('p');setHeading.className='avatar-set-heading';setHeading.textContent='보유 세트 장착';setActions.append(setHeading);
+  for(const set of AVATAR_SETS){
+   const b=document.createElement('button');b.type='button';b.className='avatar-set-button';b.hidden=true;
+   b.onclick=()=>{if(!avatarAccess()||fashionMode||!dialog.open)return;const result=equipOwnedSet(equipped,set,items,isOwned);if(!result)return;equipped=result.equipped;commit(set.name+' 장착 · '+result.count+'/'+result.total+' 부위');};
+   setButtons.set(set.id,b);setActions.append(b);
+  }
+  function refreshSets(){
+   let visible=0;
+   for(const set of AVATAR_SETS){const b=setButtons.get(set.id),parts=ownedSetParts(set,items,isOwned);b.hidden=!parts.length;b.disabled=!parts.length;b.textContent=set.name+' '+parts.length+'/'+set.parts.length;b.setAttribute('aria-pressed',String(parts.length>0&&parts.every(itemOn)));b.setAttribute('aria-label',set.name+' · 보유 '+parts.length+'/'+set.parts.length+' 부위 장착');if(parts.length)visible++;}
+   setActions.hidden=!visible;
+  }
   function refresh(message='보유한 아바타를 선택하세요.'){
    for(const [id,{cell,icon}] of slotEls){const item=items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);icon.textContent=item?item.icon:'—';cell.title=item?item.name:'미장착';}
    for(const item of items){const on=itemOn(item),b=itemEls.get(item.id),owned=isOwned(item.id);b.disabled=!owned;b.style.display=owned?'':'none';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',item.name+(on?' · 장착 중, 해제':' · 장착'));}
    dialog.querySelector('[data-owned-count]').textContent='보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30';
    for(const cell of bag.querySelectorAll('[data-paid-placeholder]'))cell.remove();for(const item of paidItems)if(!isOwned(item.id)){const cell=document.createElement('div');cell.className='avatar-cell';cell.dataset.paidPlaceholder='';cell.setAttribute('aria-hidden','true');bag.append(cell);}
+   refreshSets();
    info.textContent=message+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
-  dialog.querySelector('[data-all]').onclick=()=>{if(!avatarAccess())return;delete equipped.costume;for(const item of items)if(item.id==='santa-hat'||item.id==='winter-scarf')equipped[item.slot]=item.id;commit('크리스마스 세트 장착');};
   dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();canvas.focus({preventScroll:true});});

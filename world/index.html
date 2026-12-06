@@ -228,8 +228,9 @@ buttons.forEach(b=>b.addEventListener('click',()=>select(b.dataset.worldOrientat
 window.addEventListener('resize',()=>{sync();hint.hidden=true;},{passive:true});screen.orientation?.addEventListener?.('change',sync);sync();
 })();</script>
 <script type="module">
-(async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');try{
+(async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');let startupStep='3D 엔진 연결';try{
 const T=await import('three');
+startupStep='월드 초기화';
 const mapParams=new URLSearchParams(location.search),arrivalRequested=mapParams.get('arrival')==='portal';
 // Add an entry only after its map builder is connected. The skill destination list is generated from this registry.
 const MAPS=Object.freeze([
@@ -359,6 +360,7 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=31')).buildMeadow
 if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=43':'./christmas-layout-release.js?v=5');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
+startupStep='게임 하우스 및 배경';
 const {upgradeScenery}=await import('./visual-upgrade.js?v=14');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
@@ -367,7 +369,8 @@ fieldSpawn={...spawn};
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
- const {createAtmosphere}=await import(adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4');
+ startupStep='시간과 날씨';
+const {createAtmosphere}=await import(adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4');
  atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld&&!winter?'with-admin-meadow-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
  // Time preview is administrator meadow only; public worlds and weather remain fixed.
@@ -629,6 +632,7 @@ function earGeo(vivid=vividAppearance,colorsOnly=false){
 }
 const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',vertexColors:true,roughness:vividAppearance?.72:.82,metalness:0});
 const earMesh=earGeo(),pawGeo=new T.SphereGeometry(1,40,28),ears=[],arms=[],feet=[];
+startupStep='캐릭터 모델';
 const {createWorldRig}=await import('./world-rig-v3.js?v=4');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
@@ -795,6 +799,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  }
 }
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
+startupStep='이동 효과';
 const {createDashTrail}=await import('./dash-trail.js?v=5');
 const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=43':'./christmas-layout-release.js?v=5')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
@@ -1919,7 +1924,7 @@ let towerScenic=false,towerScenicSaved=null,towerScenicButton=null;
 let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true,parkSavedFov=54;
 function parkCameraAvailable(){return rideState?.id==='wheel'&&(rideState.phase==='riding'||rideState.phase==='exitWait');}
 function parkCameraMin(){return towerScenic?5.5:parkCameraAvailable()?.25:4.5;}
-function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;parkSavedFov=camera.fov;camera.near=.035;if(parkRides?.cabinView){player.visible=true;camera.fov=camera.aspect<1?100:82;}else player.visible=false;}else{camera.near=parkSavedNear;camera.fov=parkSavedFov;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
+function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;parkSavedFov=camera.fov;camera.near=.035;if(adminWorld&&parkRides?.cabinView){player.visible=true;camera.fov=camera.aspect<1?100:82;}else player.visible=false;}else{camera.near=parkSavedNear;camera.fov=parkSavedFov;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
 // Tower sightseeing camera: keep the eye above the head, independent of look elevation.
 function towerScenicPose(px,py,pz,scale,angle,gaze,zoom,cx,cz){
  const d=Math.max(5.5,Math.min(16,zoom)),dx=Math.sin(angle),dz=Math.cos(angle);
@@ -1978,12 +1983,12 @@ function followCamera(dt,instant=false){
   camera.position.set(v.x,v.y,v.z);camera.lookAt(v.tx,v.ty,v.tz);
  }else if(inside&&parkRides?.cabinView){
   const v=parkRides.cabinView(rideState.index,viewYaw,viewPitch,viewDistance);
-  const fov=camera.aspect<1?100:82;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+  const fov=adminWorld?(camera.aspect<1?100:82):parkSavedFov;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
   camera.position.set(v.x,v.y,v.z);camera.lookAt(v.target.x,v.target.y,v.target.z);focus.copy(goal);
  }else if(inside){
   // The eye stays inside the upright gondola, independent of the orbit collision boom.
   // The passenger faces west; a slight forward offset clears the seat back.
-  const eye=parkRides.sample('wheel',rideState.index).eye;const ex=eye.x,ey=eye.y,ez=eye.z;
+  const eye=parkRides.sample('wheel',rideState.index).eye;const ex=eye?.x??player.position.x-.10,ey=eye?.y??player.position.y+.42,ez=eye?.z??player.position.z;
   camera.position.set(ex,ey,ez);camera.lookAt(ex-dx*8,ey-dy*8,ez-dz*8);
   focus.copy(goal);
  }else{
@@ -2184,7 +2189,8 @@ function followCamera(dt,instant=false){
   if(oldStatus!==label){status.textContent=label;oldStatus=label;}
  }
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null,lakeAudioRefresh=-Infinity;
-function frame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
+function frame(now){try{runFrame(now);}catch(error){console.error('WITH world frame failed',error);loading.hidden=false;loading.textContent='월드 실행 오류 ('+(error?.message||String(error))+') · 새로고침해 주세요.';}}
+function runFrame(now){if(lakeAudio){lakeAudio.update(player.position,viewYaw,now/1000);if(now-lakeAudioRefresh>250){lakeAudioRefresh=now;lakeAudioUI?.refresh();}}if(arcadeUI?.isOpen){if(!touchInteract.hidden)touchInteract.hidden=true;if(!worldAccess())arcadeUI.close();last=now;requestAnimationFrame(frame);return;}if(doorTransition){if(!touchInteract.hidden)touchInteract.hidden=true;requestAnimationFrame(frame);return;}resize();renderAdminPreview?.();const rawDt=Math.max(0,(now-last)/1000);let dt=Math.min(.04,rawDt);last=now;t+=dt;if(appearanceMode>=6&&(isCasting()||castClock.mode==='arrival'||castClock.mode==='departed'))resetMochiElastic(mochiElastic);atmosphere?.update(dt,player.position);updateAppearanceLight();updateWorldLights?.(t,player.position);dashTrail.update(dt);windFX?.update(dt);fieldCoins?.update(t);if(rideState){updateParkRide(dt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(towerMode!=='ground'){if(scene.fog){scene.fog.near=Math.max(scene.fog.near,215);scene.fog.far=Math.max(scene.fog.far,335);}updateTowerRide(dt);updateAdminAvatar?.(dt,towerWalkSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(castClock.mode==='departed'){updateAdminAvatar?.(dt,0);followCamera(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(seat){const label=updateSeat(dt);refreshBenchAction();if(oldStatus!==label){status.textContent=label;oldStatus=label;}marker.visible=false;updateMagic(rawDt);updateAdminAvatar?.(dt,0);followCamera(dt,firstFrame);renderer.render(scene,camera);requestAnimationFrame(frame);return;}updateDashRecovery(dt);updateDashGesture(dt);if(!jumpCount){vaultAssistUsed=false;vaultSafe=null;}applyAirInput();
 const {u,v}=readMoveInput();let dx=0,dz=0,speed=RUN_SPEED;
 if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);speed=DASH_SPEED;}else if(axel){dx=Math.sin(axel.heading);dz=Math.cos(axel.heading);speed=axel.speed;}else if(axelLanding){steerGroundDash(axelLanding,u,v,dt);dx=Math.sin(axelLanding.heading);dz=Math.cos(axelLanding.heading);speed=axelLanding.speed;}else if(groundDash){if(!groundDash.prep)steerGroundDash(groundDash,u,v,dt);dx=Math.sin(groundDash.heading);dz=Math.cos(groundDash.heading);speed=groundDash.prep?groundDash.prep.speed:updateGroundDashSpeed(groundDash,dt,groundDashHeld(),Math.hypot(u,v)>.001);}else if(u||v){cancelRoute();speed=RUN_SPEED;const dir=screenMove(u,v,viewYaw);dx=dir.x;dz=dir.z;}else if(target){while(route.length&&dist2(player.position,route[0])<.045**2)route.shift();if(!route.length){finishRoute();}else{if(pendingRide||pendingBench||pendingDoor||pendingArcade)speed=BENCH_RUN_SPEED;const p=route[0];dx=p.x-player.position.x;dz=p.z-player.position.z;speed=Math.min(speed,Math.hypot(dx,dz)/Math.max(.001,dt));}}
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;
@@ -3803,10 +3809,11 @@ function mountAdminUiToggle(){
  observer.observe(loading,{attributes:true,attributeFilter:['hidden']});
  window.addEventListener('pagehide',()=>setHidden(false));
 }
+startupStep='저장 위치 복구';
 initCheckpoint();
 mountAdminFastTravel();
 mountAdminUiToggle();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();if(adminWorld)tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
-}catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
+}catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();
 </script></body></html>

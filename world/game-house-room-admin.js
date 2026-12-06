@@ -4,13 +4,11 @@ import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
 export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
 export const GAME_HALL_SLOTS=Object.freeze([
  Object.freeze({id:'abc',x:-10.88,z:-9.15,active:true}),
- Object.freeze({id:'word-matching',x:10.78,z:-5.5,active:false}),
+ Object.freeze({id:'word-matching',x:10.78,z:-6.55,active:false}),
  Object.freeze({id:'word-defense',x:10.78,z:0,active:false}),
- Object.freeze({id:'word-catch',x:10.78,z:5.5,active:true}),
- Object.freeze({id:'future-west-1',x:-10.88,z:-2.6,reserved:true}),
- Object.freeze({id:'future-west-2',x:-10.88,z:3.9,reserved:true}),
- Object.freeze({id:'future-west-3',x:-10.88,z:10.3,reserved:true}),
- Object.freeze({id:'future-east-1',x:10.78,z:-11,reserved:true})
+ Object.freeze({id:'word-catch',x:-10.88,z:-2.6,active:true}),
+ Object.freeze({id:'future-west-1',x:-10.88,z:4.0,reserved:true}),
+ Object.freeze({id:'future-east-1',x:10.78,z:6.55,reserved:true})
 ]);
 export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){

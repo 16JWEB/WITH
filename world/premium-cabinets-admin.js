@@ -1,14 +1,15 @@
 // Admin-only premium arcade collection. Baked additive neon halos, animated LED accents and no extra render passes.
 import {arcadeCameraLimit} from './abc-arcade-stage2.js?v=3';
-const SCALE=1.25;
+// Increase the existing 1.25-scale cabinets by another 50% in every dimension.
+const SCALE=1.875, GROWTH=SCALE/1.25;
 const designs=[
  {id:'abc',title:'DROP THE BEAT',sub:'ABC SONG',x:-10.88,z:-9.15,heading:Math.PI/2,body:0x6536a2,accent:0xf695ed,light:'#fa87e5',ink:'#372051',icon:'♫'},
- {id:'word-matching',title:'WORD MATCHING',sub:'MATCH THE WORDS',x:10.78,z:-5.5,heading:-Math.PI/2,body:0x3063bc,accent:0x78deff,light:'#8eeaff',ink:'#172a61',icon:'★'},
+ {id:'word-matching',title:'WORD MATCHING',sub:'MATCH THE WORDS',x:10.78,z:-6.55,heading:-Math.PI/2,body:0x3063bc,accent:0x78deff,light:'#8eeaff',ink:'#172a61',icon:'★'},
  {id:'word-defense',title:'WORD DEFENSE',sub:'PROTECT THE VILLAGE',x:10.78,z:0,heading:-Math.PI/2,body:0xa13a86,accent:0xffa4d6,light:'#ff95d2',ink:'#56204f',icon:'◆'},
- {id:'word-catch',title:'WORD CATCH',sub:'MAGIC LASSO',x:10.78,z:5.5,heading:-Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
+ {id:'word-catch',title:'WORD CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
-function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.04*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
-export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
+function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
+export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14}={}){
  const root=new T.Group(),obstacles=[],bounds=[],cabinetResults=[],neonUpdates=[];root.name='Admin premium arcade collection';
  const mat=(color,roughness=.4,metalness=.12)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const gold=mat(0xf5bb50,.29,.55),cream=mat(0xffe9cf,.32,.08),black=mat(0x1b1730,.42),key=mat(0xfff4e9,.35),speaker=mat(0x30253c,.63);
@@ -53,7 +54,9 @@ export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
- for(const c of designs){
+ for(const design of designs){
+  // In the smaller meadow/fallback cottage, leave clearance to the timber walls.
+  const c=roomLimit<13?{...design,x:Math.sign(design.x)*10,z:design.id==='abc'?-8.6:design.id==='word-catch'?-2.05:design.z}:design;
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);
   const body=mat(c.body,.30,.18),accent=mat(c.accent,.29,.15),glow=new T.MeshBasicMaterial({color:c.accent,toneMapped:false});
   const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-defense'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
@@ -117,15 +120,15 @@ export function buildPremiumCabinets(T,{compact=false,winter=true}={}){
   // Low-cost animated rainbow equalizer, on the beat cabinet's lower plinth.
   const beatBars=c.id==='abc'?batch(p,new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),Array.from({length:12},(_,i)=>[(i-5.5)*.137,.40,.80,.082,.08,.025])):null;
   if(beatBars){const rgb=[0xff6cda,0xffad60,0xffe080,0x77e6ff,0xb78aff];for(let i=0;i<12;i++)beatBars.setColorAt(i,new T.Color(rgb[i%rgb.length]));beatBars.instanceColor.needsUpdate=true;beatBars.frustumCulled=false;}
-  const phase=designs.indexOf(c)*1.39;
+  const phase=designs.indexOf(design)*1.39;
   neonUpdates.push(time=>{
    const pulse=.86+.14*Math.sin(time*2.1+phase);
    for(const x of animated)x.mat.opacity=x.opacity*pulse;
    if(beatBars){for(let i=0;i<12;i++){const amp=.045+.09*(.5+.5*Math.sin(time*6.8+i*.87))*(.65+.35*Math.sin(time*2.4-i*.25));dummy.position.set((i-5.5)*.137,.355+amp/2,.82);dummy.rotation.set(0,0,0);dummy.scale.set(.082,amp,.025);dummy.updateMatrix();beatBars.setMatrixAt(i,dummy.matrix);}beatBars.instanceMatrix.needsUpdate=true;}
   });
-  const bound=boundsFor(c),target=add(p,new T.BoxGeometry(3.04,4.18,2.01),new T.MeshBasicMaterial({visible:false}),0,2.09,.225);
-  const side=c.heading<0?-1:1,front={x:c.x+side*3.28,z:c.z,heading:-c.heading},label={x:c.x+side*.65,y:bound.max[1]+.18,z:c.z};
-  const obs=[-1.08,0,1.08].map(d=>({x:c.x+side*.22,z:c.z+d,r:1.42,h:bound.max[1],cameraSpheres:[.7,1.8,3,4.1].map(y=>({x:c.x,y,z:c.z+d,r:1.0}))}));
+  const bound=boundsFor(c),target=add(p,new T.BoxGeometry(3.15,4.18,2.01),new T.MeshBasicMaterial({visible:false}),0,2.09,.225);
+  const side=c.heading<0?-1:1,front={x:c.x+side*4.30,z:c.z,heading:-c.heading},label={x:c.x+side*.65*GROWTH,y:bound.max[1]+.18,z:c.z};
+  const obs=[-1.08,0,1.08].map(d=>({x:c.x+side*.22*GROWTH,z:c.z+d*GROWTH,r:1.42*GROWTH,h:bound.max[1],cameraSpheres:[.7,1.8,3,4.1].map(y=>({x:c.x,y:y*GROWTH,z:c.z+d*GROWTH,r:1.0*GROWTH}))}));
   const result={kind:c.id==='word-catch'?'catch':c.id,root:p,target,bounds:bound,label,front,obstacles:obs,keyCount:26,cameraLimit:(o,dx,dy,dz,w)=>arcadeCameraLimit(o,dx,dy,dz,w,bound)};cabinetResults.push(result);bounds.push(bound);obstacles.push(...obs);
  }
  root.updateMatrixWorld(true);

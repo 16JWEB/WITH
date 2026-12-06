@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1 three@0.170.0
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version || npx playwright install chrome
       - run: node tools/test-backdancer-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()

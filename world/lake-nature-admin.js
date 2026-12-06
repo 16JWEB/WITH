@@ -30,6 +30,30 @@ export function lakeFishPose(f,t,bed,L){
  return {x,z,y:.043-depth,yaw:Math.atan2(-f.rx*Math.sin(a),f.rz*Math.cos(a))};
 }
 export function lakeSurfaceY(x,z,t,bed,L){const q=Math.max(0,Math.min(1,(-bed(x,z,L)-.04)/.36)),s=q*q*(3-2*q);return .043+s*(.009*Math.sin(x*.65+z*.27+t*1.1)+.006*Math.sin(z*.91-x*.32-t*.83));}
+// Stage 4: short exposed roots and wood-only collision; leaf curtains are walkable.
+export function willowRootPaths(tree){
+ return Array.from({length:3},(_,i)=>{
+  const a=tree.phase+i*2*Math.PI/3,dir=[Math.cos(a),Math.sin(a)];
+  const p=(r,y)=>[dir[0]*r,y,dir[1]*r];
+  return [p(.19,.07),p(.48,.15),p(.92,.04),p(1.20,-.09)];
+ });
+}
+export function willowWoodObstacles(tree){
+ const {x,z,h,phase}=tree,lean=phase+.6,radial=(a,r,y)=>[Math.cos(a)*r,y,Math.sin(a)*r];
+ const trunk=[[0,-.12,0],radial(lean,.12,h*.28),radial(lean+1.3,.48,h*.70),radial(lean,.54,h*.98)];
+ const at=(p,t)=>p[0].map((v,i)=>(1-t)**3*v+3*(1-t)**2*t*p[1][i]+3*(1-t)*t*t*p[2][i]+t**3*p[3][i]);
+ const cameraSpheres=[];
+ // Sample only the tapered wood; never use a broad canopy sphere.
+ for(let i=0;i<=32;i++){const t=i/32,c=at(trunk,t),r=.50*Math.pow(1-t,.80)+.016*t+.035;cameraSpheres.push({x:x+c[0],y:c[1],z:z+c[2],r});}
+ const result=[{x,z,r:.55,h,cameraSpheres}];
+ for(const p of willowRootPaths(tree)){
+  for(const t of [.52,.82]){
+   const c=at(p,t),r=.22*Math.pow(1-t,.85)+.012*t;
+   result.push({x:x+c[0],z:z+c[2],r:r+.025,h:Math.max(.08,c[1]+r),vaultable:true,cameraSpheres:[{x:x+c[0],y:c[1],z:z+c[2],r:r+.025}]});
+  }
+ }
+ return result;
+}
 export function willowSkeletonData(tree,compact=false){
  const {x,z,h,phase}=tree,positions=[],colors=[],uv=[],indices=[],rows=[],curves=[],seams=[];
  const tau=Math.PI*2;let seed=(Math.floor((x+120)*977+(z+120)*1237+phase*10000)>>>0)||1;
@@ -76,6 +100,7 @@ export function willowSkeletonData(tree,compact=false){
   }
  }
  for(let i=0;i<3;i++){const a=phase+i*tau/3,start=bezier(trunk,.79+i*.035),branch=[start,add(start,radial(a,.28,.45)),add(start,radial(a,.72,.40)),add(start,radial(a,1.05,-.24))];tube(branch,[.047,.007,.9],compact?6:9,compact?5:7,'crown');for(const t of [.40,.72,1])leafAt(bezier(branch,t),a,.78+rand()*.26,.90+rand()*.24);}
+ for(const p of willowRootPaths(tree))tube(p,[.22,.012,.85],compact?6:10,compact?6:9,'root');
  return {positions,colors,uv,indices,rows,curves,seams,mainCount};
 }
 export function willowFoliageRows(tree,anchors,trunkTip=null){
@@ -176,7 +201,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  const eyeRows=[];for(const f of swimmers)for(const s of [-1,1])eyeRows.push([f.x,-.4,f.z,.018,.018,.018]);const eyes=batch(ball,std(0x352e28),eyeRows,root,false,true);
  // Stage 3: synchronized branch and spray deformation in world axes.
  // Reuse the same wind equation for the visible meshes and their shadow passes.
- const canopies=[];
+ const canopies=[],willowFocus={value:new T.Vector3()};
  const foliageGeos=Array.from({length:3},(_,detail)=>Array.from({length:3},(_,kind)=>{const d=willowLeafSprigData(kind,detail);return geom(d.positions,d.indices,d.colors);}));
  const windGLSL=`
  uniform float lakeNatureTime;
@@ -201,16 +226,34 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  transformed+=vec3(dot(delta,instanceMatrix[0].xyz)/max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),.0001),dot(delta,instanceMatrix[1].xyz)/max(dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),.0001),dot(delta,instanceMatrix[2].xyz)/max(dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz),.0001));
  `;
  function windMaterial(mat,tree,kind,withBark=false){
-  const center={value:new T.Vector2(tree.x,tree.z)};
+  const center={value:new T.Vector2(tree.x,tree.z)},fade=kind==='spray'&&mat.isMeshStandardMaterial===true;
   mat.onBeforeCompile=shader=>{
    shader.uniforms.lakeNatureTime=clock;shader.uniforms.willowTree=center;
-   shader.vertexShader=windGLSL+(withBark?'varying vec2 vWillowBark;\\n':'')+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n'+(kind==='wood'?woodTransform:sprayTransform)+(withBark?'\\n vWillowBark=uv;':''));
-   if(withBark){shader.fragmentShader='varying vec2 vWillowBark;\\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   shader.vertexShader=windGLSL+(withBark?'varying vec2 vWillowBark;\n':'')+(fade?'varying vec3 vWillowWorld;\n':'')+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(kind==='wood'?woodTransform:sprayTransform)+(withBark?'\n vWillowBark=uv;':'')+(fade?'\n vWillowWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;':''));
+   if(withBark){shader.fragmentShader='varying vec2 vWillowBark;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     float groove=sin(vWillowBark.x*113.097+sin(vWillowBark.y*3.5)*1.3+sin(vWillowBark.y*9.0)*.35);
     float finer=sin(vWillowBark.x*226.195+sin(vWillowBark.y*8.0)*.6);
     diffuseColor.rgb*=.94+.09*groove+.035*finer;`);}
-  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v3-'+kind+(withBark?'-bark':'');return mat;
+   if(fade){
+    shader.uniforms.willowFocus=willowFocus;shader.uniforms.willowTree=center;
+    shader.fragmentShader='varying vec3 vWillowWorld;\nuniform vec3 willowFocus;\nuniform vec2 willowTree;\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+     // Ordered coverage fade, not alpha blending: keep normal opaque depth and batching.
+     vec3 eyeToLeaf=vWillowWorld-cameraPosition;
+     vec3 eyeToFocus=willowFocus-cameraPosition;
+     float eyeDist=length(eyeToLeaf),focusDist=length(eyeToFocus);
+     float along=dot(eyeToLeaf,eyeToFocus)/max(focusDist,.001);
+     float lateral=length(eyeToLeaf-eyeToFocus*clamp(along/max(focusDist,.001),0.0,1.0));
+     float under=1.0-smoothstep(4.6,5.5,length(willowFocus.xz-willowTree));
+     float corridor=under*(1.0-smoothstep(.65,1.45,lateral))*smoothstep(-.15,.55,along)*(1.0-smoothstep(focusDist+.05,focusDist+.65,along))*(1.0-smoothstep(8.0,11.0,eyeDist));
+     float coverage=min(smoothstep(.20,1.35,eyeDist),1.0-.80*corridor);
+     if(coverage<.999){
+      float noise=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+      if(noise>=coverage)discard;
+     }`);
+   }
+  };mat.customProgramCacheKey=()=> 'lake-willow-wind-v4-'+kind+(withBark?'-bark':'')+(fade?'-near-fade':'');return mat;
  }
  for(const tree of layout.trees){
   const {x,z,h}=tree,data=willowSkeletonData(tree,compact),bark=windMaterial(std(0xffffff,{vertexColors:true,roughness:.96}),tree,'wood',true);
@@ -229,7 +272,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    far.customDepthMaterial=leafDepth;groups.push({near,mid,far});
   }
   canopies.push({tree,wood,groups,frondMat,proxyMat,lod:-1,shadow:false});
-  obstacles.push({x,z,r:.55,h,cameraSpheres:[{x,y:1.1,z,r:.66},{x:x+.2,y:h*.46,z:z-.1,r:.56},{x,y:h*.77,z,r:2.7}]});
+  obstacles.push(...willowWoodObstacles(tree));
  }
  const rockMat=std(0xffffff),rocks=layout.rocks;
  batch(new T.IcosahedronGeometry(1,1),rockMat,rocks.map((p,i)=>[p.x,p.s*.27,p.z,p.s,p.s*.72,p.s*.85,0,p.angle,0,[0x9a998b,0xb0aa98,0x858b7c][i%3]]),root,true);
@@ -247,7 +290,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.91,0,3.5,1.85,1.38,g);pick.castShadow=false;pick.receiveShadow=false;pick.userData.benchId=b.id;benchTargets.push(pick);
   for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
  }
- let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t){clock.value=t;const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
+ let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t,focus=camera.position){clock.value=t;willowFocus.value.copy(focus);const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
   for(const a of canopies){
    const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),near=compact?24:42,mid=compact?58:83,far=compact?125:180,thresholds=[near,mid,far];
    let lod=dd<near?0:dd<mid?1:dd<far?2:3;
@@ -265,7 +308,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    for(let i=0;i<lotuses.length;i++){const p=lotuses[i],y=lakeSurfaceY(p.x,p.z,waterTime,bed,L);set(lotusStems,i,p.x,y+.14,p.z,.018,.28,.018);}lotusStems.instanceMatrix.needsUpdate=true;}
   if(fish.visible){for(let i=0;i<swimmers.length;i++){const f=swimmers[i],p=lakeFishPose(f,t,bed,L);set(fish,i,p.x,p.y,p.z,f.scale,f.scale,f.scale,0,p.yaw,0);for(let j=0;j<2;j++){const s=j?1:-1,u=s*.083*f.scale,v=.235*f.scale;set(eyes,i*2+j,p.x+Math.cos(p.yaw)*u+Math.sin(p.yaw)*v,p.y+.035*f.scale,p.z-Math.sin(p.yaw)*u+Math.cos(p.yaw)*v,.019*f.scale,.019*f.scale,.019*f.scale);}}fish.instanceMatrix.needsUpdate=true;eyes.instanceMatrix.needsUpdate=true;}
  }
- function clearGrass(x,z){if(x<-108||x>5||z<19||z>106)return false;const dx=x-V.x,dz=z-V.z,c=Math.cos(V.yaw),s=Math.sin(V.yaw);return Math.abs(dx*c-dz*s)<V.w/2+.3&&Math.abs(dx*s+dz*c)<V.d/2+.3||layout.trees.some(p=>Math.hypot(x-p.x,z-p.z)<1.1)||rocks.some(p=>Math.hypot(x-p.x,z-p.z)<p.s);}
+ function clearGrass(x,z){if(x<-108||x>5||z<19||z>106)return false;const dx=x-V.x,dz=z-V.z,c=Math.cos(V.yaw),s=Math.sin(V.yaw);return Math.abs(dx*c-dz*s)<V.w/2+.3&&Math.abs(dx*s+dz*c)<V.d/2+.3||layout.trees.some(p=>Math.hypot(x-p.x,z-p.z)<1.35)||rocks.some(p=>Math.hypot(x-p.x,z-p.z)<p.s);}
  function clearTrees(x,z){return clearGrass(x,z)||Math.hypot(x-V.x,z-V.z)<6.5||layout.trees.some(p=>Math.hypot(x-p.x,z-p.z)<4.5);}
  return {root,layout,benches:layout.benches,benchTargets,obstacles,clearGrass,clearTrees,update,counts:{pads:pads.length,waterLilies:blossoms.length,lotus:lotuses.length,fish:swimmers.length,trees:layout.trees.length,rocks:rocks.length,flowers:layout.flowers.length}};
 }

@@ -839,7 +839,7 @@ export function constrainTowerWalk(x,z){
  if(r>s.walkRadius)return {x:s.x+dx*s.walkRadius/r,z:s.z+dz*s.walkRadius/r};return {x,z};
 }
 export function buildCrystalTower(T){
- const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 1';root.position.set(spec.x,0,spec.z);
+ const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 2';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
  const box=new T.BoxGeometry(1,1,1);
  function mesh(geo,mat,x,y,z,parent=root,shadow=false){const a=new T.Mesh(geo,mat);a.position.set(x,y,z);a.castShadow=shadow;a.receiveShadow=true;parent.add(a);return a;}
@@ -928,15 +928,98 @@ export function buildCrystalTower(T){
   const a=(i+.5)*Math.PI/2;
   mesh(new T.SphereGeometry(.16,12,8),glow,Math.cos(a)*11.4,H+1.15,Math.sin(a)*11.4);
  }
- // The cabin floor fills the central deck opening when the lift reaches the top.
- const cab=new T.Group();cab.name='Crystal lift cabin';root.add(cab);
- mesh(new T.CylinderGeometry(2.55,2.55,.22,48),metal,0,-.11,0,cab);
- mesh(new T.CylinderGeometry(2.5,2.5,.22,48),metal,0,3.58,0,cab);
- ring(2.45,.08,.06,glow,cab);ring(2.45,.08,3.45,glow,cab);
- for(const x of [-2.15,2.15]){block(x,1.75,0,.06,3.5,3.5,glass,cab);for(const z of [-1.72,1.72])block(x,1.75,z,.12,3.5,.12,gold,cab);}
- block(0,1.75,-1.72,4.2,3.5,.065,glass,cab);
- const doors=[block(-1.04,1.75,1.72,2.02,3.4,.075,glass,cab),block(1.04,1.75,1.72,2.02,3.4,.075,glass,cab)];
- function setCab(height,open){cab.position.y=height;doors[0].position.x=-1.04-open*1.55;doors[1].position.x=1.04+open*1.55;}
+ // Stage 2: circular panoramic cabin. Curved doors park inside the fixed
+ // glass radius, so neither door can extend outside the moving cabin envelope.
+ const cab=new T.Group();cab.name='Premium panoramic crystal lift cabin';root.add(cab);
+ const cabinRadius=2.55,wallRadius=2.46,doorRadius=2.35,doorHalf=.73,doorSlide=.77;
+ const floorMat=new T.MeshStandardMaterial({color:0xdce4ec,roughness:.37,metalness:.12});
+ const ceilingMat=new T.MeshStandardMaterial({color:0xe5ecf2,roughness:.31,metalness:.22});
+ const cabGlass=new T.MeshStandardMaterial({color:0xc4eaff,transparent:true,opacity:.105,depthWrite:false,roughness:.16,metalness:.06,side:T.DoubleSide});
+ const doorGlass=new T.MeshStandardMaterial({color:0xd6f2ff,transparent:true,opacity:.15,depthWrite:false,roughness:.18,metalness:.07,side:T.DoubleSide});
+ const cabinWarm=new T.MeshBasicMaterial({color:0xffe6b7,toneMapped:false}),cabinCool=new T.MeshBasicMaterial({color:0xe0f6ff,toneMapped:false});
+ function cabinMesh(name,g,mat,x,y,z,parent=cab){const a=mesh(g,mat,x,y,z,parent);a.name=name;return a;}
+ function cabBand(name,r,t,y,mat,parent=cab){const a=cabinMesh(name,new T.TorusGeometry(r,t,tubeSeg,radial),mat,0,y,0,parent);a.rotation.x=Math.PI/2;return a;}
+ function cabLathe(name,profile,mat,y){return cabinMesh(name,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),radial),mat,0,y,0);}
+ // Real rounded metal platform and a flush pearl stone floor. Top surface = 0m.
+ cabinMesh('Cabin solid floor',new T.CylinderGeometry(2.49,2.49,.17,radial),floorMat,0,-.085,0);
+ cabLathe('Bevelled champagne floor rim',[[2.45,-.19],[2.49,-.20],[2.54,-.15],[2.55,-.065],[2.53,-.014],[2.49,-.004],[2.45,-.004],[2.45,-.19]],champagne,0);
+ // Deterministic subtle pearl-stone veins, generated once, no external assets.
+ const texN=compact?128:256,texels=new Uint8Array(texN*texN*4);
+ for(let j=0;j<texN;j++)for(let i=0;i<texN;i++){
+  const u=i/texN,v=j/texN,warp=u*.72+v*.43+.055*Math.sin(v*12.5)+.025*Math.sin((u-v)*22);
+  const vein=Math.pow(.5+.5*Math.sin(warp*44),18),fine=Math.pow(.5+.5*Math.sin(warp*94+Math.sin(v*19)),12);
+  const shade=Math.round(235-16*vein-5*fine+3*Math.sin((u+v)*22)),k=(j*texN+i)*4;
+  texels[k]=Math.min(255,shade+3);texels[k+1]=shade;texels[k+2]=Math.min(255,shade+1);texels[k+3]=255;
+ }
+ const floorTex=new T.DataTexture(texels,texN,texN,T.RGBAFormat);floorTex.colorSpace=T.SRGBColorSpace;floorTex.magFilter=T.LinearFilter;floorTex.minFilter=T.LinearMipmapLinearFilter;floorTex.generateMipmaps=true;floorTex.anisotropy=compact?2:4;floorTex.needsUpdate=true;
+ floorMat.map=floorTex;
+ // Fine inset rings and a subtle compass rose stay at or below the walkable surface.
+ cabBand('Floor gold perimeter inlay',2.40,.012,-.010,champagne);
+ cabBand('Floor inner silver inlay',1.62,.009,-.008,silver);
+ const medallion=cabinMesh('Pearl floor compass',new T.CircleGeometry(.50,compact?32:48),floorMat,0,.001,0);medallion.rotation.x=-Math.PI/2;
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,r=.33,bar=block(Math.sin(a)*r,.003,Math.cos(a)*r,.018,.004,.22,champagne,cab);bar.rotation.y=a;}
+ // Sculpted circular roof, recessed underside and double warm/cool rings.
+ cabinMesh('Circular ceiling',new T.CylinderGeometry(2.48,2.48,.18,radial),ceilingMat,0,3.55,0);
+ cabLathe('Rounded crown shell',[[2.31,3.39],[2.46,3.39],[2.51,3.44],[2.52,3.57],[2.46,3.65],[2.31,3.65],[2.31,3.39]],champagne,0);
+ cabinMesh('Recessed ceiling diffuser',new T.CylinderGeometry(1.92,1.92,.055,radial),ceilingMat,0,3.425,0);
+ cabBand('Outer warm ceiling halo',2.18,.045,3.405,cabinWarm);
+ cabBand('Inner cool ceiling halo',1.79,.035,3.388,cabinCool);
+ cabBand('Ceiling champagne detail',2.35,.028,3.405,champagne);
+ cabBand('Low threshold lighting',2.49,.022,.022,cabinWarm);
+ // Arc geometry follows the Three.js cylinder convention: x=sin(theta), z=cos(theta).
+ function arc(name,r,y,from,len,mat,parent,t=.023){
+  const points=Array.from({length:compact?13:21},(_,i)=>{const a=from+len*i/(compact?12:20);return new T.Vector3(r*Math.sin(a),y,r*Math.cos(a));});
+  return cabinMesh(name,new T.TubeGeometry(new T.CatmullRomCurve3(points),compact?24:40,t,tubeSeg,false),mat,0,0,0,parent);
+ }
+ function glazing(name,r,from,len,parent,mat){
+  const a=cabinMesh(name,new T.CylinderGeometry(r,r,3.24,compact?24:40,1,true,from,len),mat,0,1.73,0,parent);a.receiveShadow=false;return a;
+ }
+ function post(name,r,theta,y,height,radius,mat,parent){return cabinMesh(name,new T.CylinderGeometry(radius,radius,height,compact?10:16),mat,r*Math.sin(theta),y,r*Math.cos(theta),parent);}
+ // Three contiguous fixed curved bays with narrow gold framing and an open south entrance.
+ const span=(Math.PI*2-doorHalf*2)/3;
+ for(let i=0;i<3;i++){
+  const a=doorHalf+i*span;
+  glazing('Fixed panoramic curved glass',wallRadius,a+.008,span-.016,cab,cabGlass);
+  post('Slim champagne mullion',wallRadius,a,1.73,3.30,.043,champagne,cab);
+ }
+ post('Slim champagne mullion',wallRadius,Math.PI*2-doorHalf,1.73,3.30,.043,champagne,cab);
+ arc('Fixed glass lower channel',wallRadius,.105,doorHalf,Math.PI*2-doorHalf*2,champagne,cab,.038);
+ arc('Fixed glass upper channel',wallRadius,3.35,doorHalf,Math.PI*2-doorHalf*2,champagne,cab,.038);
+ // Both doors rotate along the inside of the cylindrical track; the front
+ // opening clears when the angular sweep reaches .77rad. No external protrusion.
+ const doors=[];
+ for(const side of [-1,1]){
+  const g=new T.Group();g.name=side<0?'Left curved sliding glass door':'Right curved sliding glass door';cab.add(g);
+  const from=side<0?-doorHalf:0;
+  glazing('Curved transparent door leaf',doorRadius,from+.006,doorHalf-.012,g,doorGlass);
+  for(const a of [from,from+doorHalf])post('Door edge champagne trim',doorRadius,a,1.73,3.29,.025,champagne,g);
+  arc('Door lower shoe',doorRadius,.105,from,doorHalf,champagne,g,.028);
+  arc('Door upper shoe',doorRadius,3.35,from,doorHalf,champagne,g,.028);
+  // Low contrast, short vertical safety stripe; nothing across the character face.
+  post('Slim illuminated door edge',doorRadius-.012,side<0?-.016:.016,2.96,.29,.015,cabinWarm,g);
+  doors.push({g,side});
+ }
+ // Physical double-sided height indicator above eye level. Two separate screen
+ // faces read correctly from the cabin and the external camera.
+ const housing=block(0,3.01,-2.32,1.20,.48,.14,dark,cab);housing.name='Height display housing';
+ const screenCanvas=document.createElement('canvas');screenCanvas.width=256;screenCanvas.height=128;
+ const ctx=screenCanvas.getContext('2d');
+ const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.minFilter=T.LinearFilter;screenTex.magFilter=T.LinearFilter;screenTex.generateMipmaps=false;
+ const screenMat=new T.MeshBasicMaterial({map:screenTex,toneMapped:false});
+ for(const side of [-1,1]){const screen=cabinMesh('Live elevation display',new T.PlaneGeometry(1.10,.40),screenMat,0,3.01,-2.32+side*.076);screen.rotation.y=side<0?Math.PI:0;}
+ let lastHeight=-1;
+ function updateHeight(height){
+  const metres=Math.round(height);if(metres===lastHeight)return;lastHeight=metres;
+  if(!ctx)return;
+  ctx.fillStyle='#14283d';ctx.fillRect(0,0,256,128);ctx.strokeStyle='#d8bc83';ctx.lineWidth=3;ctx.strokeRect(3,3,250,122);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#b9dbe8';ctx.font='bold 18px sans-serif';ctx.fillText('AURORA  ·  HEIGHT',128,22);
+  ctx.fillStyle='#fff0cc';ctx.font='bold 54px sans-serif';ctx.fillText(String(metres).padStart(2,'0')+' m',128,72);
+  ctx.fillStyle='#385166';ctx.fillRect(23,108,210,5);ctx.fillStyle='#e8c990';ctx.fillRect(23,108,210*metres/H,5);screenTex.needsUpdate=true;
+ }
+ function setCab(height,open){
+  const y=Math.max(0,Math.min(H,Number.isFinite(height)?height:0)),p=Math.max(0,Math.min(1,Number.isFinite(open)?open:0));
+  cab.position.y=y;for(const {g,side} of doors)g.rotation.y=side*doorSlide*p;updateHeight(y);
+ }
  setCab(0,1);return {root,obstacles,spec,setCab,rideHeight:towerRideHeight,constrain:constrainTowerWalk};
 }
 

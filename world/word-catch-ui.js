@@ -1,8 +1,20 @@
 import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord} from './word-catch-engine.js?v=1';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function createLanePicker(random=Math.random){
+ const plans=new Map();
+ return {reset:()=>plans.clear(),pick(seq,cols){
+  let lanes=plans.get(cols);if(!lanes){lanes=[];plans.set(cols,lanes);}
+  while(lanes.length<seq){
+   const last=lanes.at(-1),repeated=lanes.length>=2&&last===lanes.at(-2);
+   const choices=Array.from({length:cols},(_,n)=>n).filter(n=>!repeated||cols===1||n!==last);
+   lanes.push(choices[Math.floor(random()*choices.length)]);
+  }
+  return lanes[seq-1];
+ }};
+}
 export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,winter=false}){
- const storage=createWordHistory({canAccess}),cache=new Map();
+ const storage=createWordHistory({canAccess}),cache=new Map(),lanePicker=createLanePicker();
  let history={},queue=Promise.resolve(),storageError=false,manifest=null,mode='normal',level='all',round=null,runId='',raf=0,clock=0,last=0,countdown=0,phase='menu',busy=false,effects=[],positions=new Map(),pool=[],previous='',epoch=0,receipt=null,awaitingReady=false;
  const dialog=document.createElement('dialog');dialog.id='wordCatchDialog';
  const style=document.createElement('style');style.textContent=
@@ -26,7 +38,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   const lists=await Promise.all(levels.map(async k=>{if(cache.has(k))return cache.get(k);const info=manifest.files.find(f=>f.name===k+'.json');if(!info)throw Error('level');const response=await fetch(new URL(info.name+'?v='+encodeURIComponent(info.gitBlobSha),ROOT));if(!response.ok)throw Error('data');const rows=await response.json();if(!Array.isArray(rows)||rows.length!==info.count)throw Error('count');const list=wordPool(rows,k);if(list.length!==rows.length||new Set(list.map(w=>w.id)).size!==list.length)throw Error('invalid vocabulary');cache.set(k,list);return list;}));return lists.flat();
  }
  function save(e){history[e.word.id]=updateRecord(history[e.word.id],e);queue=queue.then(()=>storage.record(e)).catch(()=>{storageError=true;});}
- function reset(){avatar?.dispose();textCache.clear();cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();input.value='';previous='';receipt=null;}
+ function reset(){avatar?.dispose();textCache.clear();cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();lanePicker.reset();input.value='';previous='';receipt=null;}
  function close(force=false){if(!dialog.open)return true;if(!force&&(phase==='playing'||busy))return false;if(round&&!round.state.done)round.abort();epoch++;reset();busy=false;dialog.close();onClose();return true;}
  function open(){if(dialog.open||!canAccess())return false;epoch++;reset();manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
  function hardwareBack(){if(!dialog.open)return false;if(phase==='playing'||busy)return true;if(phase!=='menu'){show('menu');return true;}close();return true;}
@@ -67,11 +79,11 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  }
  function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90)return [];const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
   let best=null;
-  // Try the normal fixed lanes first. On a crowded keyboard viewport, use a
+  // Try persistent randomized lanes first. On a crowded keyboard viewport, use a
   // balanced layout and only then the compact card format. Keep both languages.
   search:for(const packed of [false,true])for(const cols of [...new Set([baseCols,baseCols+1,baseCols+2])].filter(c=>w/c>=100)){
    const cw=Math.floor(Math.min(245,w/cols-9)),groups=Array.from({length:cols},()=>[]),heights=Array(cols).fill(0);
-   for(const c of old){const t=cardText(c.word,cw,compact,packed),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));const preferred=(c.seq-1)%cols;
+   for(const c of old){const t=cardText(c.word,cw,compact,packed),p=Math.max(0,Math.min(1,(round.state.elapsed-c.created)/(c.deadline-c.created)));const preferred=lanePicker.pick(c.seq,cols);
     let lane=preferred;if(heights[lane]+t.ch+gap>h-8){lane=heights.indexOf(Math.min(...heights));}
     groups[lane].push({c,p,cw,...t});heights[lane]+=t.ch+gap;
    }

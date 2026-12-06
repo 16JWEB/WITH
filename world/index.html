@@ -287,7 +287,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.80':'1.87';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.81':'1.87';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -1047,6 +1047,7 @@ function syncMojiriDanceButton(){if(!mojiriDanceButton)return;const active=!!moj
 function stopMojiriDance(immediate=true){if(mojiriDance?.stop(immediate)){syncMojiriDanceButton();return true;}return false;}
 const portalBook=adminWorld?(await import('./portal-spellbook-admin.js?v=1')).createPortalBook({canAccess:()=>hasAdminAccess()&&worldAccess()}):null;
 const portalLearned=()=>!adminWorld||portalBook?.unlocked===true;
+let openSpellInventory=null,notifySpellInventory=null;
 function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'벚꽃나무 아래 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
 const defaultSkillHint='시전 5초 · 지상에서 사용 / 이동·점프·대시로 시전 취소';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
@@ -1108,7 +1109,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.80':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.81':'1.87');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1139,8 +1140,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   wizardDialog.innerHTML='<h2 id="wizardTitle" style="margin:0 0 8px;color:#644b8e">🎅 여행하는 마법사 산타</h2><p style="line-height:1.65">허허, 새로운 여행자구나! 나는 여러 세계를 돌아다니며 선물을 전하는 마법사 산타란다.</p><p style="line-height:1.65">마침 네게도 줄 선물이 있지. 이 마법서를 읽으면 특별한 마을로 여행할 수 있단다.</p><p style="font-size:12px;color:#75647d">마법서를 받아 인벤토리에서 읽어 보렴.</p><button type="button" style="width:100%;min-height:42px;background:#a92d40;color:white;border:1px solid #d7b67b;border-radius:8px">선물 받기</button>';
   const wizardParagraphs=wizardDialog.querySelectorAll('p'),wizardButton=wizardDialog.querySelector('button');
   wizardDialog.addEventListener('wizard-refresh',()=>wizardMessage());
-  function wizardMessage(){const state=portalBook?.state;wizardParagraphs[1].textContent=state==='learned'?(christmasGiftStore.owned?'허허, 이제 마음껏 여행해 보렴!':'크리스마스 마을의 커다란 트리 앞에 네 선물을 숨겨 두었단다. K 키로 여행을 떠나 보렴.'):state==='received'?'네 인벤토리에 순간이동 마법서를 넣어 두었단다. 책을 읽으면 다른 마을로 여행할 수 있을 게야.':'마침 네게도 줄 선물이 있지. 이 마법서를 읽으면 아주 특별한 마을로 여행할 수 있을 게야. 그곳에도 네 선물이 준비되어 있단다.';wizardParagraphs[2].textContent=state==='received'?'📖 순간이동 마법서 1개 획득 · I 키 또는 인벤토리 버튼으로 확인':state==='learned'?'🎄 크리스마스 마을 · 중앙 트리 앞 별빛 환영 선물상자':'🎁 첫 선물: 순간이동 마법서 (무료)';wizardButton.textContent=state==='none'?'선물 받기':'대화 마치기';}
-  document.body.append(wizardDialog);wizardDialog.querySelector('button').onclick=()=>{if(portalBook?.state!=='none'){wizardDialog.close();return;}if(portalBook.receive()){wizardMessage();syncPortalSkill();}else wizardParagraphs[2].textContent='마법서 저장에 실패했습니다. 다시 시도해 주세요.';};wizardDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));wizardDialog.addEventListener('keydown',e=>e.stopPropagation());wizardDialog.addEventListener('keyup',e=>e.stopPropagation());
+  function wizardMessage(){const state=portalBook?.state;wizardParagraphs[1].textContent=state==='learned'?(christmasGiftStore.owned?'허허, 이제 마음껏 여행해 보렴!':'크리스마스 마을의 커다란 트리 앞에 네 선물을 숨겨 두었단다. K 키로 여행을 떠나 보렴.'):state==='received'?'네 인벤토리에 순간이동 마법서를 넣어 두었단다. 책을 읽으면 다른 마을로 여행할 수 있을 게야.':'마침 네게도 줄 선물이 있지. 이 마법서를 읽으면 아주 특별한 마을로 여행할 수 있을 게야. 그곳에도 네 선물이 준비되어 있단다.';wizardParagraphs[2].textContent=state==='received'?'📖 순간이동 마법서 1개 획득 · I 키 또는 인벤토리 버튼으로 확인':state==='learned'?'🎄 크리스마스 마을 · 중앙 트리 앞 별빛 환영 선물상자':'🎁 첫 선물: 순간이동 마법서 (무료)';wizardButton.textContent=state==='none'?'선물 받기':state==='received'?'인벤토리에서 확인':'대화 마치기';}
+  function nearWizardAccess(){return adminWorld&&hasAdminAccess()&&worldAccess()&&wizardDialog.open&&meadowWizard.near(player.position);}
+  document.body.append(wizardDialog);wizardDialog.querySelector('button').onclick=()=>{if(!nearWizardAccess())return;const state=portalBook?.state;if(state==='received'){wizardDialog.close();openSpellInventory?.();return;}if(state==='learned'){wizardDialog.close();return;}if(portalBook.receive()){wizardMessage();syncPortalSkill();notifySpellInventory?.();}else wizardParagraphs[2].textContent='마법서 저장에 실패했습니다. 다시 시도해 주세요.';};wizardDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));wizardDialog.addEventListener('keydown',e=>e.stopPropagation());wizardDialog.addEventListener('keyup',e=>e.stopPropagation());
  }
  function nearMeadowWizard(){return !!(meadowWizard&&wizardDialog&&adminWorld&&hasAdminAccess()&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&meadowWizard.near(player.position));}
  function requestWizard(){if(!nearMeadowWizard())return false;clear();menu(false);wizardDialog.dispatchEvent(new Event('wizard-refresh'));wizardDialog.showModal();wizardAction.hidden=true;touchInteract.hidden=true;return true;}
@@ -1204,7 +1206,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.80':'1.87');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.81':'1.87');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -3567,6 +3569,7 @@ function makeScarf(){
    #avatarInventory::backdrop{background:#08142190}
    #avatarInventory{width:min(860px,calc(100vw - 24px));margin:auto;max-height:calc(100dvh - 20px)}
    #avatarInventory .avatar-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px;align-items:start}
+   #avatarInventory .avatar-layout[hidden],#avatarInventory .avatar-spellbook[hidden],#avatarInventory .spellbook-card[hidden]{display:none!important}#avatarInventory .avatar-item-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0}#avatarInventory .avatar-item-tabs button{min-height:38px;font-size:12px}#avatarInventory .avatar-item-tabs button[aria-pressed=true]{background:#675394;border-color:#c7a9f6;color:white}#avatarInventory .avatar-item-tabs .has-book{border-color:#e7c678;color:#ffedbb}#avatarInventory .avatar-spellbook{padding:7px 0}#avatarInventory .spellbook-card{border:1px solid #b89b64;border-radius:9px;background:#3a3048;color:#fff1cc;padding:10px}#avatarInventory .spellbook-card p,#avatarInventory .spellbook-status{font-size:12px;line-height:1.5;margin:6px 0}#avatarInventory .spellbook-card button{width:100%;min-height:42px;background:#72549c;color:white;border:1px solid #d4b4f0;border-radius:7px}
    #avatarInventory .avatar-preview{position:relative;height:clamp(200px,46dvh,400px);overflow:hidden;border:1px solid #48617a;border-radius:12px;background:radial-gradient(ellipse,#38516b,#17263b);touch-action:none;outline-offset:2px}
    #avatarInventory .avatar-preview canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#avatarInventory .avatar-preview canvas[hidden]{display:none}
    #avatarInventory .avatar-preview canvas:active{cursor:grabbing}
@@ -3660,7 +3663,25 @@ function makeScarf(){
    else syncWallet(null);
   }
   let refreshSpellbook=()=>{};
-  if(adminWorld&&portalBook){const spell=document.createElement('section');spell.className='avatar-spellbook';spell.hidden=true;spell.style.cssText='margin:6px 0;padding:8px;border:1px solid #b89b64;border-radius:9px;background:#3a3048;color:#fff1cc';const title=document.createElement('strong');title.textContent='📖 순간이동 마법서';const desc=document.createElement('p');desc.style.cssText='font-size:11px;line-height:1.5;margin:4px 0';desc.setAttribute('role','status');const read=document.createElement('button');read.type='button';read.textContent='마법서 읽고 스킬 습득';read.style.cssText='width:100%;background:#72549c;color:white;border:1px solid #d4b4f0;border-radius:7px';spell.append(title,desc,read);dialog.querySelector('.avatar-note').after(spell);refreshSpellbook=()=>{const state=portalBook.state;spell.hidden=state==='none';spell.style.display=spell.hidden?'none':'';read.hidden=state!=='received';read.style.display=read.hidden?'none':'';desc.textContent=state==='learned'?'마법 습득 완료! K 키로 크리스마스 마을에 여행을 떠나세요. 중앙 트리 앞에 산타의 선물이 있습니다.':'마법서를 읽으면 순간이동 포탈 스킬을 배울 수 있습니다.';};read.onclick=()=>{if(!dialog.open||!avatarAccess())return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};refreshSpellbook();}
+  let showSpellInventory=()=>{};
+  if(adminWorld&&portalBook){
+   const layout=dialog.querySelector('.avatar-layout'),tabs=document.createElement('div');tabs.className='avatar-item-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','인벤토리 분류');
+   const avatarTab=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';generalTab.textContent='일반 아이템';
+   const spell=document.createElement('section');spell.id='avatarGeneralItems';spell.className='avatar-spellbook';spell.hidden=true;
+   const heading=document.createElement('h3');heading.textContent='일반 아이템';
+   const card=document.createElement('div');card.className='spellbook-card';card.hidden=true;
+   const title=document.createElement('strong');title.textContent='📖 순간이동 마법서 ×1';
+   const description=document.createElement('p');description.textContent='산타에게 받은 마법서. 읽으면 순간이동 스킬을 영구 습득합니다.';
+   const read=document.createElement('button');read.type='button';read.textContent='마법서 읽고 스킬 습득';card.append(title,description,read);
+   const desc=document.createElement('p');desc.className='spellbook-status';desc.setAttribute('role','status');desc.setAttribute('aria-live','polite');
+   spell.append(heading,card,desc);layout.before(tabs,spell);let active='avatar';
+   function selectTab(tab){active=tab==='general'?'general':'avatar';layout.hidden=active==='general';spell.hidden=active!=='general';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();}
+   refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='none'?'보유한 일반 아이템이 없습니다. 벚꽃나무 아래 산타에게 마법서를 받으세요.':state==='learned'?'순간이동 스킬 습득 완료! 마법서는 사용되었습니다. K 키로 크리스마스 마을을 선택하세요.':'마법서를 읽어 스킬을 습득하세요.';};
+   avatarTab.onclick=()=>selectTab('avatar');generalTab.onclick=()=>selectTab('general');
+   read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
+   showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
+   window.addEventListener('storage',e=>{if(e.key==='WITH.admin.portal-spellbook.v1'){refreshSpellbook();syncPortalSkill();}});
+  }
   document.body.append(dialog);
   // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
   const dragHead=dialog.querySelector('.avatar-head');
@@ -3911,9 +3932,10 @@ function makeScarf(){
    if(previewActive)stopPreview();
    // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
    if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
-   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();fitWindow();toggle.setAttribute('aria-expanded','true');
+   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(adminWorld&&portalBook?.state==='received')showSpellInventory();dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
+  openSpellInventory=()=>{if(!avatarAccess()||!portalBook)return;if(!dialog.open)open();if(dialog.open){showSpellInventory();dialog.scrollTop=0;}};
   toggle.onclick=()=>{if(dialog.open)dialog.close();else open();};
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='i'&&!e.repeat&&shortcutAllowed(e)){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open)dialog.close();});
   refresh();

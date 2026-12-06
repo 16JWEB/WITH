@@ -182,10 +182,53 @@ function humanFirestarter(T,M,createHandEngine,createMasterMotionLab){
    return {frames:481,finite,maxima,supportFrames,seekMax,sourceSimilarity:'not measured',audioPlayback:'not measured',devicePerformance:'not measured'};
   }finally{rig.dispose();}
  }
+ // Independent contact histories, one authored clip, shared caller clock.
+ function createFormation({count,canAccess,clip=createClip(),spacing=2}){
+  if(!canAccess()||!Number.isInteger(count)||count<1||count>M.MAX_DANCERS)throw Error('Admin formation required');
+  const slots=count===1?[[0,0,0]]:M.formation(count,{spacing});
+  const entries=[];let disposed=false;
+  function dispose(){if(disposed)return;disposed=true;for(const e of entries)e.rig.dispose();}
+  try{for(const slot of slots){
+   const rig=lab.character();const e={rig,slot,ctl:null};entries.push(e);
+   rig.group.position.fromArray(slot);rig.group.updateMatrixWorld(true);
+   e.ctl=createPlayer(rig,clip);
+  }}catch(e){dispose();throw e;}
+  function run(method,t){if(disposed||!canAccess()){dispose();return false;}for(const e of entries)e.ctl[method](t);return true;}
+  return {entries,slots,apply:t=>run('apply',t),seek:t=>run('seek',t),reset:()=>run('reset'),dispose,get disposed(){return disposed;}};
+ }
+ function verifyFormation({step=6}={}){
+  const clip=createClip(),results=[],p=new T.Vector3(),q=new T.Vector3(),v=new T.Vector3();
+  const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+  for(let count=1;count<=3;count++){
+   let allowed=true;const group=createFormation({count,clip,canAccess:()=>allowed});
+   let maxOffsetError=0,minClearance=Infinity,samples=0;
+   try{
+    for(let f=0;f<=480;f+=step){
+     check(group.apply(f/30),'formation playback');samples++;
+     const first=group.entries[0],boxes=[];
+     for(const e of group.entries){
+      for(const n of M.names){
+       first.rig.bones[n].getWorldPosition(p);p.x+=e.slot[0]-first.slot[0];p.y+=e.slot[1]-first.slot[1];p.z+=e.slot[2]-first.slot[2];
+       e.rig.bones[n].getWorldPosition(q);maxOffsetError=Math.max(maxOffsetError,p.distanceTo(q));
+      }
+      if(count>1){const box=new T.Box3(),attr=e.rig.mesh.geometry.attributes.position;
+       for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i);e.rig.mesh.applyBoneTransform(i,v);v.applyMatrix4(e.rig.mesh.matrixWorld);box.expandByPoint(v);}boxes.push(box);}
+     }
+     for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+      const a=boxes[i],b=boxes[j],dx=Math.max(a.min.x-b.max.x,b.min.x-a.max.x,0),dz=Math.max(a.min.z-b.max.z,b.min.z-a.max.z,0);
+      const gap=Math.hypot(dx,dz);minClearance=Math.min(minClearance,gap);check(gap>.02,'formation bounds overlap at '+f);
+     }
+    }
+    check(maxOffsetError<1e-6,'formation synchronization');
+    allowed=false;check(group.apply(0)===false&&group.disposed,'admin revocation');
+    results.push({count,samples,maxOffsetError,minHorizontalBoundsClearance:Number.isFinite(minClearance)?minClearance:null});
+   }finally{group.dispose();}
+  }return results;
+ }
  function preview({canAccess,audio}){if(!canAccess())throw Error('Admin required');const dialog=document.createElement('dialog'),wrap=document.createElement('div'),info=document.createElement('p'),bar=document.createElement('div'),play=document.createElement('button'),close=document.createElement('button'),seek=document.createElement('input'),angle=document.createElement('select');dialog.style.cssText='width:min(800px,95vw);max-height:92dvh;background:#132536;color:#eaf7ff;border:1px solid #52748e;border-radius:12px;padding:12px';wrap.style.cssText='width:100%;height:min(53dvh,460px)';play.textContent='▶ 처음부터 재생';close.textContent='닫기';seek.type='range';seek.min='0';seek.max='480';seek.step='1';seek.value='0';seek.style.width='100%';for(const [v,label] of [['front','정면'],['side','측면'],['hands','손 확대']])angle.add(new Option(label,v));bar.append(play,angle,close);dialog.append('FIRESTARTER · 인간형 안무 복원 초안',wrap,info,seek,bar);document.body.append(dialog);let renderer,rig,grid,raf=0,observer,done=false;
   function dispose(){if(done)return;done=true;cancelAnimationFrame(raf);observer?.disconnect();audio?.stop();rig?.dispose();grid?.geometry.dispose();grid?.material.dispose();renderer?.dispose();renderer?.forceContextLoss();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',dispose);dialog.remove();}function hidden(){if(document.hidden)dispose();}
   try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));wrap.append(renderer.domElement);const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.01,40);scene.background=new T.Color(0x142637);scene.add(new T.HemisphereLight(0xe9f7ff,0x506478,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3,5,4);scene.add(sun);grid=new T.GridHelper(7,28);scene.add(grid);rig=lab.character();scene.add(rig.group);const clip=createClip(),ctl=createPlayer(rig,clip);let current=0,start=0,playing=false,media=false;const resize=()=>{const w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};observer=new ResizeObserver(resize);observer.observe(wrap);dialog.showModal();resize();close.onclick=()=>dialog.close();dialog.addEventListener('close',dispose);dialog.addEventListener('cancel',dispose);document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',dispose);play.onclick=()=>{ctl.reset();audio?.stop();current=0;start=performance.now();media=!!audio?.start();playing=true;};seek.oninput=()=>{audio?.stop();playing=false;media=false;current=Number(seek.value)/30;ctl.seek(current);};
    function tick(now){if(!canAccess()||!dialog.open){dispose();return;}if(playing){const a=media?audio.time():null;if(media&&a===null){media=false;start=now-current*1000;}current=Math.min(16,media?a:(now-start)/1000);if(current>=16)playing=false;}ctl.apply(current);seek.value=String(Math.round(current*30));info.textContent='프레임 '+seek.value+' / 480 · '+current.toFixed(2)+'초 · '+(media?'기기 음원 시계':audio?.ready?'음원 등록됨 / 수동 재생':'무음 · 기존 FIRESTARTER 음원 등록 가능')+' · 인간형 추정 데이터';const center=rig.bones.pelvis.getWorldPosition(new T.Vector3());if(angle.value==='hands'){const b=rig.bones.handR,p=b.getWorldPosition(new T.Vector3());camera.position.copy(p).add(new T.Vector3(.35,.23,.40));camera.lookAt(p);}else if(angle.value==='side'){camera.position.set(4,1.65,center.z+.4);camera.lookAt(0,.95,center.z);}else{camera.position.set(2.3,1.7,4.6);camera.lookAt(0,.95,.75);}renderer.render(scene,camera);raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);return {dispose};}catch(e){dispose();throw e;}}
- return {reference,createClip,createPlayer,verify,audit,preview};
+ return {reference,createClip,createPlayer,createFormation,verifyFormation,verify,audit,preview};
 }
 export function createHumanFirestarter(T){return humanFirestarter(T,M,createHandEngine,createMasterMotionLab);}

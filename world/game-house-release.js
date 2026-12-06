@@ -82,15 +82,16 @@ export function gameHouseObstacles(p){
  }
  return out;
 }
-export function buildGameHouse(T,p,compact=false){
- const s=GAME_HOUSE_SPEC,group=new T.Group();group.name='WITH Game House · stage 7';group.position.set(p.x,0,p.z);
+export function buildGameHouse(T,p,compact=false,{winter=true}={}){
+ const s=GAME_HOUSE_SPEC,group=new T.Group();group.name=winter?'WITH Game House · stage 7':'WITH Game House · meadow';group.position.set(p.x,0,p.z);
  const standard=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
  const wood=woodTextures(T,compact,false),logWood=woodTextures(T,compact,true);
  const timber=(color,tex=wood,amount=.027)=>standard(color,{...tex,bumpScale:amount,roughness:.58});
- const mats={wall:timber(0xa36a3d),log:timber(0xc38a53,logWood,.037),logAlt:timber(0xa96c3c,logWood,.034),beam:timber(0x825031,wood,.022),roof:timber(0x65402d,wood,.021),snow:standard(0xf8faff,{roughness:.83}),stone:standard(0x9298aa),brick:standard(0x94665b),door:timber(0xa34330,wood,.018),doorTrim:timber(0xc28b54,wood,.018),glass:standard(0xffd38a,{emissive:0xffb45c,emissiveIntensity:.70,roughness:.36}),dark:standard(0x623b24),seam:standard(0x60351f,{roughness:.91}),metal:standard(0xc49a53,{metalness:.5,roughness:.34})};
+ const mats={wall:timber(0xa36a3d),log:timber(0xc38a53,logWood,.037),logAlt:timber(0xa96c3c,logWood,.034),beam:timber(0x825031,wood,.022),roof:timber(winter?0x65402d:0x42684f,wood,.021),snow:standard(0xf8faff,{roughness:.83}),stone:standard(winter?0x9298aa:0xaaa394),brick:standard(0x94665b),door:timber(winter?0xa34330:0x815332,wood,.018),doorTrim:timber(0xc28b54,wood,.018),glass:standard(0xffd38a,{emissive:0xffb45c,emissiveIntensity:.70,roughness:.36}),dark:standard(0x623b24),seam:standard(0x60351f,{roughness:.91}),metal:standard(0xc49a53,{metalness:.5,roughness:.34})};
  applyGameHouseSurfaceLight(T,mats,p);
  const box=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,compact?12:18,compact?8:12),cyl=new T.CylinderGeometry(1,1,1,compact?10:16),dummy=new T.Object3D(),batches=new Map();
  function instance(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
+  if(key==='snow'&&!winter)return;
   const id=key+(geo===box?'_box':geo===orb?'_orb':'_log');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);
  }
  const B=(key,...a)=>instance(key,box,...a),O=(key,...a)=>instance(key,orb,...a),L=(key,...a)=>instance(key,cyl,...a);
@@ -124,7 +125,7 @@ export function buildGameHouse(T,p,compact=false){
   return shapeMesh(q,key,depth,0,0,-depth/2,key==='snow'?.10:.045);
  }
  roofProfile(.04,.23,'roof',9.36);
- const blanket=mesh(snowGeometry(T,s,compact),'snow');blanket.name='Continuous rounded roof snow blanket';
+ if(winter){const blanket=mesh(snowGeometry(T,s,compact),'snow');blanket.name='Continuous rounded roof snow blanket';}
  for(const face of [-1,1])for(let i=0;i<24;i++){
   const x=-5.25+i*10.5/24,x2=x+10.5/24,mid=(x+x2)/2,y=(roofY(x)+roofY(x2))/2,angle=Math.atan2(roofY(x2)-roofY(x),x2-x);
   B('beam',mid,y-.13,face*4.72,Math.hypot(x2-x,roofY(x2)-roofY(x))+.035,.19,.15,0,0,angle);
@@ -142,7 +143,7 @@ export function buildGameHouse(T,p,compact=false){
  const cap=new T.Shape();
  function roundedRect(q,x,y,r){q.moveTo(-x+r,-y);q.lineTo(x-r,-y);q.quadraticCurveTo(x,-y,x,-y+r);q.lineTo(x,y-r);q.quadraticCurveTo(x,y,x-r,y);q.lineTo(-x+r,y);q.quadraticCurveTo(-x,y,-x,y-r);q.lineTo(-x,-y+r);q.quadraticCurveTo(-x,-y,-x+r,-y);q.closePath();}
  roundedRect(cap,.57,.56,.15);const hole=new T.Path();roundedRect(hole,.32,.31,.07);cap.holes.push(hole);
- const capMesh=shapeMesh(cap,'snow',.16,cx,top+.035,cz,.10);capMesh.rotation.x=-Math.PI/2;capMesh.name='Rounded chimney snow cap';
+ if(winter){const capMesh=shapeMesh(cap,'snow',.16,cx,top+.035,cz,.10);capMesh.rotation.x=-Math.PI/2;capMesh.name='Rounded chimney snow cap';}
  // Large framed windows on all four sides, warm inset glazing and snow sills.
  function window(x,y,z){
   const face=z>0?1:-1;
@@ -157,7 +158,7 @@ export function buildGameHouse(T,p,compact=false){
  windowHood.bezierCurveTo(1.47,.11,1.21,.18,.91,.20);windowHood.bezierCurveTo(.32,.27,-.32,.27,-.91,.20);windowHood.bezierCurveTo(-1.21,.18,-1.47,.11,-1.42,0);windowHood.closePath();
  for(const x of [-2.93,2.93])for(const face of [-1,1]){
   B('beam',x,3.34,face*4.10,2.91,.14,.35);
-  shapeMesh(windowHood,'snow',.32,x,3.40,face*4.10-.16,.045);
+  if(winter)shapeMesh(windowHood,'snow',.32,x,3.40,face*4.10-.16,.045);
  }
  // A tiny in-window arcade vignette, layered ahead of the opaque warm pane
  // but behind the mullions. This is decorative, not a second live interior.
@@ -193,14 +194,14 @@ export function buildGameHouse(T,p,compact=false){
  }
  // Stage 3 marquee is an independent 3D assembly; stage 2 materials remain unchanged.
  group.add(buildGameHouseMarquee(T,compact));
- group.add(buildGameHouseDecor(T,compact));
+ if(winter)group.add(buildGameHouseDecor(T,compact));
  group.add(buildGameHouseLighting(T,compact));
  for(const {key,geo,items} of batches.values()){
   const o=new T.InstancedMesh(geo,mats[key],items.length);o.name='Game house '+key;o.castShadow=key!=='glass';o.receiveShadow=true;
   items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});
   o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();group.add(o);
  }
- return {root:group,obstacles:[...gameHouseObstacles(p),...gameHouseDecorObstacles(p)],door:gameHouseDoor(p)};
+ return {root:group,obstacles:[...gameHouseObstacles(p),...gameHouseDecorObstacles(p).filter((o,i)=>winter||i>=2)],door:gameHouseDoor(p)};
 }
 
 // Stage 3: sculpted arcade marquee. All glyphs are solid rounded vector strokes,

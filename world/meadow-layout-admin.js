@@ -80,8 +80,8 @@ export function buildMeadowPreview(T,{compact=false}={}){
  mesh(new T.CylinderGeometry(.65,1.1,5.7,12),bark,0,2.85,0,1,1,1,originalTree);
  const crown=[[0,6.5,0,3.4,3,3.2],[-2.1,5.4,.4,2.3,2.4,2.4],[2.1,5.5,-.4,2.4,2.4,2.3],[.5,8,-.3,2.3,2.1,2.3]];
  batch(ball,white,crown.map((c,i)=>[...c,0,[0x659e4e,0x83b864,0x76ac56,0x9ac772][i]]),true,originalTree);
- const centralTree=createCentralTreeSelector(T,outer,originalTree,{compact});
  block(0,0,1.3,10,crown.map(([x,y,z,sx,sy,sz])=>({x,y,z,r:Math.max(sx,sy,sz)})).concat([{x:0,y:2,z:0,r:1}]));
+ const centralTree=createCentralTreeSelector(T,outer,originalTree,{compact,obstacle:obstacles[obstacles.length-1]});
  function bench(id,x,z,yaw){
   const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;outer.add(group);group.name='Bench '+id;
   const part=(m,x,y,z,sx,sy,sz)=>mesh(box,m,x,y,z,sx,sy,sz,group);
@@ -175,11 +175,13 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  for(const [i,b] of p.clusters.entries()){dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,0,0);dummy.scale.set(b.r*.63,b.r*.48,b.r*.63);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);crowns.setColorAt(i,new T.Color(p.spec.leaf[i%p.spec.leaf.length]));}
  crowns.instanceMatrix.needsUpdate=true;crowns.instanceColor.needsUpdate=true;crowns.computeBoundingSphere();crowns.castShadow=true;root.add(crowns);return root;
 }
-export function createCentralTreeSelector(T,parent,original,{compact=false}={}){
- const models=new Map([['original',original]]);let current='original';
+export function createCentralTreeSelector(T,parent,original,{compact=false,obstacle=null}={}){
+ const models=new Map([['original',original]]),originalSpheres=obstacle?.cameraSpheres,originalH=obstacle?.h;let current='original';
  function select(id){if(!CENTRAL_TREE_VARIANTS.some(v=>v.id===id))return false;if(id===current)return true;
   if(!models.has(id)){const m=buildCentralTreeVariant(T,id,{compact});m.visible=false;parent.add(m);models.set(id,m);}
-  models.get(current).visible=false;models.get(id).visible=true;current=id;return true;
+  models.get(current).visible=false;models.get(id).visible=true;current=id;
+  if(obstacle){const p=centralTreePlan(id,compact);obstacle.h=p?p.spec.height+1:originalH;obstacle.cameraSpheres=p?[...p.clusters.map(q=>({x:q.x,y:q.y,z:q.z,r:q.r+.28})),...Array.from({length:6},(_,i)=>({x:0,y:.5+i*.85,z:0,r:Math.max(.35,1-i*.12)}))]:originalSpheres;}
+  return true;
  }
  return {options:CENTRAL_TREE_VARIANTS.map(({id,name})=>({id,name})),select,get current(){return current;}};
 }

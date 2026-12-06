@@ -1,12 +1,15 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
 export function meadowPreviewLayout(){
- const limit=57,loop=35.34,oldLimit=19,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:27,z:43,half:7},{id:'lake-reserve',x:-29,z:38,half:23},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-reserve',x:12,z:-45,half:6},{id:'picnic-reserve',x:-21,z:12,half:7},{id:'flowers-reserve',x:24,z:12,half:7}];
+ const limit=72,loop=44.64,oldLimit=24,roads=[],plots=[{id:'east-north',x:14,z:-14,half:7},{id:'east-south',x:34,z:54,half:7},{id:'lake-reserve',x:-36.6,z:48,half:29},{id:'plaza-reserve',x:0,z:0,half:7.6},{id:'windmill-reserve',x:15,z:-56,half:6},{id:'picnic-reserve',x:-26.5,z:15,half:8},{id:'flowers-reserve',x:30,z:15,half:9}];
+ const lake={x:-36.6,z:48,rx:27.8,rz:19},detourZ=24;
  const road=(x,z,w,d,axis)=>roads.push({x,z,w,d,axis});
- road(0,0,5.6,114,'z');road(0,0,114,5.6,'x');
- road(-loop,(19-loop)/2,4.2,19+loop,'z');road(loop,0,4.2,2*loop+4.2,'z');
- road(0,-loop,2*loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-loop/2,19,loop,4.2,'x');
- road(14,-5.3,2.8,10.6,'z');road(12,-40,3,10,'z');road(27,39,3,7,'z');road(-3.5,38,7,3.4,'x');road(-54,38,5,3.4,'x');
- return {limit,loop,oldLimit,roads,plots,lake:{x:-29,z:38,rx:22,rz:15},spawn:{x:0,z:55,heading:Math.PI}};
+ road(0,0,5.6,2*limit,'z');road(0,0,2*limit,5.6,'x');
+ road(-loop,(detourZ-loop)/2,4.2,detourZ+loop,'z');road(loop,0,4.2,2*loop+4.2,'z');
+ road(0,-loop,2*loop,4.2,'x');road(loop/2,loop,loop,4.2,'x');road(-loop/2,detourZ,loop,4.2,'x');
+ road(14,-5.3,2.8,10.6,'z');road(15,-49.5,3,10,'z');road(34,49,3,9,'z');
+ const west=lake.x-lake.rx-1.2,east=lake.x+lake.rx+1.2;
+ road(east/2,lake.z,-east,3.4,'x');road((west-limit)/2,lake.z,west+limit,3.4,'x');
+ return {limit,loop,oldLimit,roads,plots,lake,spawn:{x:0,z:70,heading:Math.PI}};
 }
 export function buildMeadowPreview(T){
  const layout=meadowPreviewLayout(),root=new T.Group(),outer=new T.Group(),obstacles=[],benchTargets=[],benches=[],rotors=[];
@@ -38,37 +41,38 @@ export function buildMeadowPreview(T){
   benches.push({id,x,z,yaw,seatY:.87,front:{x:x+Math.sin(yaw)*1.65,z:z+Math.cos(yaw)*1.65}});
   for(const d of [-1.15,0,1.15]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
  }
- for(const [id,x,z,yaw] of [['west-north',-4.5,-4.5,Math.PI/2],['east-north',4.5,-4.5,-Math.PI/2],['west-south',-4.5,4.5,Math.PI/2],['east-south',4.5,4.5,-Math.PI/2],['picnic-one',-21,9,0],['picnic-two',-26,14,Math.PI/2]])bench(id,x,z,yaw);
+ for(const [id,x,z,yaw] of [['west-north',-4.5,-4.5,Math.PI/2],['east-north',4.5,-4.5,-Math.PI/2],['west-south',-4.5,4.5,Math.PI/2],['east-south',4.5,4.5,-Math.PI/2],['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
  const L=layout.lake;
  flat(new T.CircleGeometry(1,96),mat(0xdacb9a),L.x,L.z,.028,L.rx+.8,L.rz+.8);
  flat(new T.CircleGeometry(1,96),mat(0x5bafc5,{roughness:.28,metalness:.08}),L.x,L.z,.041,L.rx,L.rz);
  flat(new T.CircleGeometry(1,80),mat(0x75c9d2,{roughness:.38}),L.x+1,L.z-1,.043,L.rx*.79,L.rz*.76);
  // Water is nonwalkable except for the flat, continuous bridge (the engine uses y=0 navigation).
  for(let z=L.z-L.rz;z<=L.z+L.rz;z+=1.8)for(let x=L.x-L.rx;x<=L.x+L.rx;x+=1.8)if(((x-L.x)/L.rx)**2+((z-L.z)/L.rz)**2<.95&&Math.abs(z-L.z)>2.9)block(x,z,1.32,.05,[]);
- const planks=[];for(let x=-52;x<=-6;x+=.6)planks.push([x,.06,L.z,.57,.11,3.45,0]);batch(box,lightWood,planks,false);
- for(const side of [-1,1]){const z=L.z+side*1.92;mesh(box,wood,L.x,.65,z,47,.13,.12);for(let x=-51;x<=-7;x+=3)mesh(box,bark,x,.4,z,.14,.8,.14);for(let x=-51;x<=-7;x+=.95)block(x,z,.23,.85,[]);}
+ const bridgeWest=L.x-L.rx-1.2,bridgeEast=L.x+L.rx+1.2,bridgeLength=bridgeEast-bridgeWest;
+ const planks=[],plankCount=Math.ceil(bridgeLength/.6),step=bridgeLength/plankCount;for(let i=0;i<plankCount;i++)planks.push([bridgeWest+(i+.5)*step,.06,L.z,step-.025,.11,3.45,0]);batch(box,lightWood,planks,false);
+ for(const side of [-1,1]){const z=L.z+side*1.92;mesh(box,wood,L.x,.65,z,bridgeLength,.13,.12);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=3)mesh(box,bark,x,.4,z,.14,.8,.14);for(let x=bridgeWest+.25;x<=bridgeEast-.25;x+=.95)block(x,z,.23,.85,[]);block(bridgeEast-.25,z,.23,.85,[]);}
  const ripples=[];for(let i=0;i<18;i++){const a=i*2.399,r=.64*Math.sqrt((i+1)/18),x=L.x+Math.cos(a)*L.rx*r,z=L.z+Math.sin(a)*L.rz*r;if(Math.abs(z-L.z)>3)ripples.push([x,.049,z,1.2+(i%3)*.45,.005,.05,0,0xa6dbe0]);}batch(box,white,ripples);
  // North landmark: decorative gentle hill outside the road, with a turning windmill.
- mesh(ball,green,12,-.45,-45,5.6,1.4,5.6);block(12,-45,5.1,4,[]);
- mesh(new T.CylinderGeometry(1.1,1.8,5.5,12),cream,12,3.55,-45);
- mesh(new T.ConeGeometry(1.65,2.1,12),roof,12,7.2,-45);
- const rotor=new T.Group();rotor.position.set(12,5.3,-43.62);outer.add(rotor);rotors.push(rotor);
+ mesh(ball,green,15,-.45,-56,5.6,1.4,5.6);block(15,-56,5.1,4,[]);
+ mesh(new T.CylinderGeometry(1.1,1.8,5.5,12),cream,15,3.55,-56);
+ mesh(new T.ConeGeometry(1.65,2.1,12),roof,15,7.2,-56);
+ const rotor=new T.Group();rotor.position.set(15,5.3,-54.62);outer.add(rotor);rotors.push(rotor);
  for(let i=0;i<4;i++){const arm=new T.Group();arm.rotation.z=i*Math.PI/2;rotor.add(arm);mesh(box,bark,0,1.4,0,.17,3,.18,arm);mesh(box,cream,.32,1.86,.02,.65,1.8,.12,arm);}
  mesh(ball,bark,0,0,.12,.26,.26,.22,rotor);
  // Picnic clearing, flower garden and a closed future shop (no new transactions).
- flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-21,14,.035);
- const stripes=[];for(let i=0;i<6;i++)stripes.push([-23.5+i, .04,14,.19,.008,3.65,0]);batch(box,cream,stripes);
- mesh(box,wood,-19.5,.28,14,.9,.55,.65);block(-19.5,14,.55,.55,[]);
- const shop=new T.Group();shop.position.set(27,0,43);outer.add(shop);shop.name='Future WITH shop (closed)';
+ flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
+ const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
+ mesh(box,wood,-25,.28,17,.9,.55,.65);block(-25,17,.55,.55,[]);
+ const shop=new T.Group();shop.position.set(34,0,54);outer.add(shop);shop.name='Future WITH shop (closed)';
  mesh(box,cream,0,1.8,0,7,3.6,5,shop);const r=mesh(new T.CylinderGeometry(3.6,3.6,7.6,3),green,0,4.15,0,1,1,.78,shop);r.rotation.z=Math.PI/2;
  mesh(box,wood,0,1,2.53,1.25,2,.13,shop);for(const x of [-2.2,2.2])mesh(box,mat(0x82b8c7),x,2.05,2.54,1.45,1.1,.12,shop);
- for(const x of [24.5,27,29.5])for(const z of [41.4,43,44.6])block(x,z,1.55,4.8);
+ for(const x of [31.5,34,36.5])for(const z of [52.4,54,55.6])block(x,z,1.55,4.8);
  let seed=3127;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const open=(x,z)=>!layout.roads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!layout.plots.some(p=>Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
  const trunks=[],crowns=[];
- for(let x=-51;x<=51;x+=7)for(let z=-51;z<=51;z+=7){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx<0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
+ for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx<0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
- const stems=[],petals=[],centers=[];for(let i=0;i<230;i++){const x=24+(rand()-.5)*12,z=12+(rand()-.5)*12,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
+ const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
  return {root,obstacles,benches,benchTargets,limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(){}},update(t){for(const r of rotors)r.rotation.z=t*.32;}};
 }

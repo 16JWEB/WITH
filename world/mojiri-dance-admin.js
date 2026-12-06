@@ -24,8 +24,10 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  const contactSamples=new WeakMap(),contactSkins=[],floorSamples=new WeakMap();
  const handAxis=new T.Vector3(1,0,0),handBase=new T.Quaternion(),handQ=new T.Quaternion(),recoveryQ=new T.Quaternion();
  const handOffsets=[-24,-12,12,24];
- const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardIdentity=new T.Quaternion(),guardInverse=new T.Quaternion();
+ const guardHistory=new Map(),guardTarget=new T.Quaternion(),guardInverse=new T.Quaternion();
  const palmSamples=new WeakMap();
+ const reachBase=new T.Vector3(),reachBest=new T.Vector3(),reachCandidate=new T.Quaternion(),reachRotation=new T.Quaternion(),reachSide=new T.Vector3(0,0,1);
+ const reachAxes=[handAxis,reachSide];
  const guardAxes=[[new T.Vector3(0,0,1),1],[new T.Vector3(0,0,1),-1],[new T.Vector3(0,1,0),1],[new T.Vector3(0,1,0),-1]];
  const armOffsets=[8,16,24,32],legOffsets=[6,12,18];
  const axis=new T.Vector3(),delta=new T.Vector3(),rotation=new T.Quaternion(),baseJoint=new T.Quaternion(),bestJoint=new T.Quaternion(),candidateJoint=new T.Quaternion();
@@ -57,7 +59,12 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   // Elbow/knee flex only; forearm roll is a separate axial channel, not sideways elbow bending.
   joint(l.arm.bones[1],-angle(elbow,0,145),angle(p.forearmTwist?.[i],-85,85),0,w,'XYZ');
   joint(l.arm.bones[2],angle(wrist,-85,85),angle(p.wristTwist?.[i],-35,35),angle(p.wristSide?.[i],-40,40),w,'XYZ');
-  aim(l.leg.bones[0],angle(hip,-120,65),side*angle(p.hipSpread?.[i],-30,50,3.15),angle(p.hipYaw?.[i],-50,50),angle(p.thighTwist?.[i],-35,35),w,'XYZ');
+  // Short mochi limbs need a limited extra lift for the source's straight high kicks.
+  // The amount is continuous, absent in floor poses, and never scales the bones.
+  const kick=advancedContact?(1-smooth((p.floor||0)/.12))*smooth((-hip-95)/24)*smooth((24-knee)/16):0;
+  const sideKick=kick*smooth(((p.hipSpread?.[i]??0)-15)/30);
+  if(kick){l.leg.group.position.x+=side*.115*kick*w;l.leg.group.position.z+=.12*kick*w;}
+  aim(l.leg.bones[0],angle(hip-19*kick,-142,65),side*angle((p.hipSpread?.[i]??3.15)+34*sideKick,-30,88),angle(p.hipYaw?.[i],-50,50),angle(p.thighTwist?.[i],-35,35),w,'XYZ');
   joint(l.leg.bones[1],angle(knee,0,140),0,0,w);
   joint(l.leg.bones[2],angle(ankle,-55,45),angle(p.ankleYaw?.[i],-25,25),angle(p.ankleRoll?.[i],-30,30),w,'XYZ');
  }
@@ -196,7 +203,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(!Number.isFinite(low)||amount<=.001)return;
   const strength=smooth(amount);
   for(const l of limbs){
-   const limb=l.arm,node=limb.bones[0],wrist=limb.bones[2];
+   const limb=l.arm,node=limb.bones[0],group=limb.group;
    const score=()=>{
     limb.skin.updateMatrixWorld(true);
     const surface=meshLow(limb.skin,palmIndices(limb.skin.geometry),Infinity);
@@ -204,20 +211,29 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
     const penetration=clearanceScore(limb,true);
     return gap*gap*(gap<0?2.5:1)+penetration*2.5;
    };
-   handBase.copy(node.quaternion);const baseline=score();let sum=0,weighted=0;
-   for(const degrees of handOffsets){
-    handQ.setFromAxisAngle(handAxis,degrees*rad*strength).multiply(handBase);
-    node.quaternion.copy(handQ);
-    const cost=score()+.003*(degrees/24)**2;
-    const gain=Math.max(0,baseline-cost);sum+=gain;weighted+=degrees*gain;
+   handBase.copy(node.quaternion);reachBase.copy(group.position);reachBest.copy(reachBase);reachRotation.copy(handBase);
+   const baseline=score();let sum=0,dx=0,ax=0,az=0;
+   // Search actual distal skin for a bounded rearward shoulder reach.
+   // Average improving candidates rather than snapping between discrete angles.
+   for(const depth of [0,.09,.19]){
+    group.position.copy(reachBase);group.position.z-=depth*strength;
+    for(let a=0;a<reachAxes.length;a++)for(const degrees of [0,...handOffsets]){
+     reachCandidate.setFromAxisAngle(reachAxes[a],degrees*rad*strength).multiply(handBase);node.quaternion.copy(reachCandidate);
+     group.updateMatrixWorld(true);
+     const cost=score()+.005*(depth/.19)**2+.003*(degrees/24)**2;
+     const gain=Math.max(0,baseline-cost);sum+=gain;dx+=depth*gain;if(a===0)ax+=degrees*gain;else az+=degrees*gain;
+    }
    }
-   node.quaternion.copy(handBase);
+   group.position.copy(reachBase);node.quaternion.copy(handBase);
    if(sum>1e-9){
-    handQ.setFromAxisAngle(handAxis,weighted/sum*rad*strength).multiply(handBase);
-    node.quaternion.copy(handQ);
-    if(score()>baseline)node.quaternion.copy(handBase);
+    group.position.z-=dx/sum*strength;
+    reachCandidate.setFromAxisAngle(handAxis,ax/sum*rad*strength);
+    reachRotation.setFromAxisAngle(reachSide,az/sum*rad*strength);
+    node.quaternion.copy(reachRotation.multiply(reachCandidate).multiply(handBase));
+    group.updateMatrixWorld(true);
+    if(score()>baseline){group.position.copy(reachBase);node.quaternion.copy(handBase);}
    }
-   node.updateMatrixWorld(true);
+   group.updateMatrixWorld(true);
   }
  }
  function contact(air=0,floor=0,handPlant=0,preciseFloor=false){

@@ -30,11 +30,12 @@ for(const [id,parts] of Object.entries(FASHION_SET_PARTS)){
  for(let mask=0;mask<2**parts.length;mask++){
   const bought=new Set(parts.filter((_,i)=>mask&(1<<i))),q=fashionSetQuote(id,p=>bought.has(p));
   assert.equal(q.deduction,[...bought].reduce((n,p)=>n+FASHION_PRICES[p],0));
+  assert.equal(q.base,q.individualTotal);assert.equal(q.price,parts.filter(p=>!bought.has(p)).reduce((n,p)=>n+FASHION_PRICES[p],0));
   assert.equal(q.price,bought.size===parts.length?0:Math.max(0,FASHION_SET_PRICES[id]-q.deduction));
   assert.equal(q.complete,bought.size===parts.length);assert.equal(q.remaining.length,parts.length-bought.size);
   if(!q.complete)assert(q.price>0);
  }
 }
-assert.equal(fashionSetQuote('elsa-preview-set',id=>id==='elsa-hair').price,1350);
-assert.equal(fashionSetQuote('elsa-preview-set').price,1800);
+assert.equal(fashionSetQuote('elsa-preview-set',id=>id==='elsa-hair').price,1620);
+assert.equal(fashionSetQuote('elsa-preview-set').price,2070);
 console.log('All 52 bundle purchase combinations passed');

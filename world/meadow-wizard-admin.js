@@ -19,6 +19,25 @@ export function wizardAnchor(spawn,obstacles=[],roads=[],limit=108){
  for(let dz=5;dz<=25;dz+=2)for(const x of [5,-5,7,-7,9,-9])if(clear(start.x+x,start.z-dz))return {x:start.x+x,z:start.z-dz,radius:3.3};
  return {x:WIZARD.x,z:WIZARD.z,radius:WIZARD.radius};
 }
+// Public arrival: keep the wizard near the first stretch of the south path, not a distant random tree.
+export function publicWizardAnchor(options){
+ const {spawn,obstacles=[],roads=[],limit=108}=options;
+ const trees=obstacles.filter(o=>Math.abs(o.r-.66)<.001&&o.h>=3.4&&o.h<=5.4&&o.z<spawn.z&&Math.hypot(o.x-spawn.x,o.z-spawn.z)<20);
+ const clear=p=>validWizardPosition(p,options)&&!obstacles.some(o=>{
+  if(!Number.isFinite(o.x)||!Number.isFinite(o.z))return false;
+  // Keep the approach from the main path open.
+  const qx=Math.max(Math.min(0,p.x),Math.min(Math.max(0,p.x),o.x));
+  return Math.hypot(o.x-qx,o.z-p.z)<(o.r||0)+.65;
+ });
+ const candidates=[];
+ for(const dz of [9,11,13,7,15])for(const dx of [4.35,4.8,5.3,-4.35,-4.8,-5.3]){
+  const p={x:spawn.x+dx,z:spawn.z-dz,radius:3.3};
+  if(clear(p))candidates.push(p);
+ }
+ const score=p=>Math.hypot(p.x-spawn.x,p.z-spawn.z)+.35*Math.min(7,...trees.map(t=>Math.abs(Math.hypot(t.x-p.x,t.z-p.z)-2.1)));
+ candidates.sort((a,b)=>score(a)-score(b));
+ return candidates[0]||wizardAnchor(spawn,obstacles,roads,limit);
+}
 // Concept 02: a rounded, smiling elderly star wizard with an embroidered velvet cloak.
 export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null}={}){
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);

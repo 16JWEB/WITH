@@ -310,7 +310,7 @@ export function buildChristmas(T){
    const x=Math.cos(a)*r,z=Math.sin(a)*r,yy=l.y+y*l.h+.045;garland.push({x,y:yy,z,break:i===0});if(i<n&&i%2===0)bulbs.push({x,y:yy,z,c:(i/2+j)%5});}
   const count=12-j;for(let i=0;i<count;i++){const local=(i+.43)*TAU/count,a=local+j*.39,y=.105+.10*rand(),r=branchRadius(local,y)*l.r+.13,size=.14+.075*rand();ornaments.push({x:Math.cos(a)*r,y:l.y+y*l.h-.04,z:Math.sin(a)*r,size,c:(i+j)%4});}
  });
- const bulbColors=[0xffd078,0xff776e,0x8fe2ff,0xa3f3c0,0xffb3e6].map(c=>new T.Color(c));
+ const bulbColors=[0xf2f8ff,0xd9eaff,0xc7dfff,0xe9f3ff,0xffffff].map(c=>new T.Color(c));
  const bulbMesh=batch(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),bulbs.length);
  bulbs.forEach((o,i)=>{put(bulbMesh,i,o.x,o.y,o.z,.079,.095,.079);bulbMesh.setColorAt(i,bulbColors[o.c]);});
  const ornamentColors=[0xb93042,0xe7b54f,0x669bd0,0x9c517f].map(c=>new T.Color(c));
@@ -319,7 +319,7 @@ export function buildChristmas(T){
  ornaments.forEach((o,i)=>{put(baubles,i,o.x,o.y,o.z,o.size,o.size,o.size);baubles.setColorAt(i,ornamentColors[o.c]);put(baubleCaps,i,o.x,o.y+o.size+.025,o.z,1,1,1);});
  const festiveOrnamentCount=addFestiveOrnaments(T,root,heroTiers,std,branchRadius);
  const linePos=[];for(let i=1;i<garland.length;i++)if(!garland[i].break){const a=garland[i-1],b=garland[i];linePos.push(a.x,a.y,a.z,b.x,b.y,b.z);}
- const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(linePos,3));root.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xb79851})));
+ const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(linePos,3));root.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xdceaff,toneMapped:false})));
  // Volumetric-looking five-point gold star, visible from both approaches.
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:.91,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();
  const starGeo=new T.ExtrudeGeometry(shape,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.065,bevelThickness:.06});starGeo.translate(0,0,-.085);

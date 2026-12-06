@@ -87,7 +87,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   cleanup();grid.querySelector('button')?.focus({preventScroll:true});return true;
  };
  window.withArcadeHardwareBack=child=>allowed(child)&&hardwareBack();
- function hardwareBack(){if(!dialog.open)return false;if(locked())return true;if(frame){cleanup();grid.querySelector('button')?.focus({preventScroll:true});}else close();return true;}
+ function hardwareBack(){if(!dialog.open)return false;if(rewards.pending)return true;if(frame&&gameActive){try{frame.contentDocument?.getElementById('arcadeReturn')?.click();}catch{}return true;}if(frame){cleanup();grid.querySelector('button')?.focus({preventScroll:true});}else close();return true;}
  function launch(id){
   const chosen=ARCADE_MODES.find(m=>m.id===id);if(!chosen||!dialog.open||frame||!canAccess())return false;
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');badge.hidden=false;syncBalance(wallet?.snapshot??latest,false);

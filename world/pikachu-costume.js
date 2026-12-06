@@ -18,11 +18,21 @@ function ringSurface(T,point,rows,seg,color){
  const last=1+(rows-2)*seg;for(let j=0;j<seg;j++)idx.push(last+j,last+(j+1)%seg,top);
  return geo(T,p,idx,rgb);
 }
+// Stage 2: softly tapered, rounded ear with an integrated black tip and buried root.
 function earGeometry(T,side,compact){
  const yellow=new T.Color(GOLD),black=new T.Color(0x18191a);
- const point=(q,a)=>{const r=Math.pow(Math.sin(Math.PI*q),.60)*(1-.42*q);return [side*.10*q*q+.208*r*Math.sin(a),1.16*q,.115*r*Math.cos(a)];};
- // Tip boundary is part of the same surface, not an overlapping cap.
- return ringSurface(T,point,compact?26:40,compact?18:28,q=>{const c=yellow.clone().lerp(black,smooth((q-.70)/.035));return [c.r,c.g,c.b];});
+ const point=(q,a)=>{
+  if(q===0)return [0,-.11,0];
+  if(q===1)return [side*.15,1.03,-.045];
+  const cap=Math.sqrt(Math.max(0,1-Math.pow(2*q-1,2)));
+  const width=.205*cap*(1-.40*q),depth=.142*cap*(1-.35*q);
+  const lean=side*(.035*q+.115*q*q);
+  return [lean+width*Math.sin(a),-.11+1.14*q,depth*Math.cos(a)-.045*q*q];
+ };
+ return ringSurface(T,point,compact?30:46,compact?22:32,q=>{
+  const c=yellow.clone().lerp(black,smooth((q-.72)/.022));
+  return [c.r,c.g,c.b];
+ });
 }
 function tailGeometry(T,compact){
  // Broad, flat lightning silhouette, narrow brown root, crisp corners with a tiny soft bevel.
@@ -53,18 +63,29 @@ export function createPikachuSuit(T,sample,compact=false){
   const bodyX=.635*cap*(1-.06*q),bodyZ=.59*cap;
   const join=ease(y,.68,1.055);
   const pad=.048*(1-ease(y,2.045,high));
-  const x=bodyX*sin*(1-join)+(v[0]+pad*sin)*join;
-  const z=bodyZ*cos*(1-join)+(v[2]+pad*cos)*join;
-  // Crown lifts above the hood opening; its front is more upright, not a flat forehead.
-  const crown=.12*ease(y,top,high);
-  const brow=.15*ease(y,top,1.945)*(1-ease(y,2.025,high))*Math.pow(Math.max(0,cos),2);
-  return [x,y+crown,z+brow];
+  let x=bodyX*sin*(1-join)+(v[0]+pad*sin)*join;
+  let z=bodyZ*cos*(1-join)+(v[2]+pad*cos)*join;
+  // Lift only the crown. The original opening, lining and torso remain unchanged.
+  const crown=.20*ease(y,top,high);
+  if(y>top){
+   const blend=ease(y,top,1.885);
+   const q=clamp((y-1.85)/(high-1.85));
+   const crownWidth=.82*Math.sqrt(Math.max(0,1-q*q));
+   const nativeWidth=sample(y,Math.PI/2)[0]+pad;
+   x+=Math.max(0,crownWidth-nativeWidth)*sin*blend;
+   // Broad upright forehead: keep the front depth nearly constant over the face.
+   const t=clamp((y-1.895)/(high-1.895));
+   const crownDepth=.79*Math.sqrt(Math.max(0,1-t*t*t*t));
+   const nativeDepth=sample(y,0)[2]+pad;
+   z+=Math.max(0,crownDepth-nativeDepth)*Math.pow(Math.max(0,cos),1.35)*blend;
+  }
+  return [x,y+crown,z];
  };
  const heights=Array.from({length:rows-1},(_,i)=>low+(high-low)*(.5-.5*Math.cos(Math.PI*(i+1)/rows))).concat([bottom,top]).sort((x,y)=>x-y).filter((v,i,z)=>i===0||v-z[i-1]>1e-6);
  const pos=[],idx=[],rings=[];
  pos.push(0,low,0);
  for(const y of heights){const c=cut(y),at=pos.length/3;rings.push({at,closed:c===0});for(let j=0;j<=seg;j++)pos.push(...outer(y,c+(2*Math.PI-2*c)*j/seg));}
- const end=pos.length/3;pos.push(0,high+.12,0);
+ const end=pos.length/3;pos.push(0,high+.20,0);
  for(let j=0;j<seg;j++)idx.push(0,rings[0].at+j+1,rings[0].at+j);
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){const a=rings[i].at+j,b=a+1,c=rings[i+1].at+j,d=c+1;idx.push(a,b,c,b,d,c);}
  for(let j=0;j<seg;j++)idx.push(rings.at(-1).at+j,rings.at(-1).at+j+1,end);
@@ -90,32 +111,36 @@ export function createPikachuSuit(T,sample,compact=false){
  for(let i=0;i<seg;i++){const a=2*i;ri.push(a,a+1,a+2,a+1,a+3,a+2);}
  mesh(T,root,geo(T,rp,ri),yellow,'Soft inner hood lining');
  tube(rim,.014,yellow,'Fine fitted opening edge',true);
- // Project the tiny Pikachu face on the crown ABOVE the separate Usagi face.
- // All patches follow the actual fitted fabric, including its curved sides.
+ // Surface-normal projection keeps facial artwork attached even in profile.
  function point(x,y,lift=.012,back=false){
   const w=Math.max(.001,outer(y,Math.PI/2)[0]),a=Math.asin(Math.max(-.985,Math.min(.985,x/w)));
   const angle=back?Math.PI-a:a,v=outer(y,angle);
-  return [v[0]+lift*Math.sin(angle),v[1],v[2]+lift*Math.cos(angle)];
+  const e=.0005,pa=outer(y,angle+e),ma=outer(y,angle-e),py=outer(y+e,angle),my=outer(y-e,angle);
+  const u=pa.map((n,i)=>n-ma[i]),d=py.map((n,i)=>n-my[i]);
+  const n=[u[1]*d[2]-u[2]*d[1],u[2]*d[0]-u[0]*d[2],u[0]*d[1]-u[1]*d[0]],l=Math.hypot(...n)||1;
+  return v.map((n0,i)=>n0+lift*n[i]/l);
  }
- function patch(mat,name,x,y,rx,ry,back=false,lift=.012){
-  const p=[],ix=[],n=compact?24:36,k=compact?4:6;
-  p.push(...point(x,y,lift+.003,back));
-  for(let i=1;i<=k;i++)for(let j=0;j<n;j++){const q=i/k,a=2*Math.PI*j/n;p.push(...point(x+rx*q*Math.cos(a),y+ry*q*Math.sin(a),lift+.003*(1-q*q),back));}
+ function patch(mat,name,x,y,rx,ry,back=false,lift=.012,dome=.003){
+  const p=[],ix=[],n=compact?24:36,k=compact?5:8;
+  p.push(...point(x,y,lift+dome,back));
+  for(let i=1;i<=k;i++)for(let j=0;j<n;j++){const q=i/k,a=2*Math.PI*j/n;p.push(...point(x+rx*q*Math.cos(a),y+ry*q*Math.sin(a),lift+dome*(1-q*q),back));}
   for(let j=0;j<n;j++)ix.push(0,1+j,1+(j+1)%n);
   for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){const a=1+i*n+j,b=1+i*n+(j+1)%n,c=a+n,d=b+n;ix.push(a,c,b,b,c,d);}
   if(back)for(let i=0;i<ix.length;i+=3){const b=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=b;}
   return mesh(T,root,geo(T,p,ix),mat,name);
  }
+ // Reference: round upright black eyes, small nose, W smile and red cheek disks.
  for(const side of [-1,1]){
-  patch(black,'Pikachu hood glossy eye',side*.215,1.99,.079,.057);
-  patch(white,'Pikachu hood eye highlight',side*.215-.021,2.008,.024,.019,false,.025);
-  patch(red,'Pikachu hood red cheek',side*.43,1.918,.10,.057);
+  patch(black,'Pikachu hood glossy eye',side*.275,1.985,.085,.046,false,.010,.012);
+  patch(white,'Pikachu hood eye highlight',side*.275-.022,2.002,.026,.016,false,.024,.002);
+  patch(white,'Pikachu hood secondary eye highlight',side*.275+.026,1.966,.010,.006,false,.023,.001);
+  patch(red,'Pikachu hood red cheek',side*.49,1.915,.102,.044,false,.011,.007);
   const ear=new T.Group();ear.name='Pikachu ear anchor '+(side<0?0:1);root.add(ear);
-  mesh(T,ear,earGeometry(T,side,compact),vertexMat,'Long tapered black-tip ear');
+  mesh(T,ear,earGeometry(T,side,compact),vertexMat,'Sculpted tapered black-tip ear');
  }
- patch(black,'Pikachu hood tiny nose',0,1.977,.028,.015);
- const smile=[];for(let i=0;i<=28;i++){const x=-.125+.25*i/28,y=1.930-.020*Math.sin(Math.PI*Math.abs(x)/.125);smile.push(point(x,y,.024));}
- tube(smile,.011,black,'Pikachu hood W smile');
+ patch(black,'Pikachu hood tiny nose',0,1.956,.028,.011,false,.012,.004);
+ const smile=[];for(let i=0;i<=40;i++){const x=-.135+.27*i/40,y=1.912-.021*Math.sin(Math.PI*Math.abs(x)/.135);smile.push(point(x,y,.019));}
+ tube(smile,.010,black,'Pikachu hood W smile');
  // All-yellow round belly; no cream panel, zipper or separate collar.
  for(const [y,w] of [[.78,.38],[.55,.42]])patch(brown,'Brown back stripe',0,y,w,.076,true,.014);
  const tail=new T.Group();tail.name='Pikachu lightning tail';
@@ -150,7 +175,7 @@ export function syncPikachuSuit(T,model,suit,on){
  let covers=anchors.get(suit);
  if(!covers){covers=[0,1].map(i=>suit.getObjectByName('Pikachu ear anchor '+i));anchors.set(suit,covers);}
  for(let i=0;i<2;i++){const a=state.ears[i]?.parent,c=covers[i],side=i===0?-1:1;if(!a||!c)continue;
-  c.position.copy(a.position);c.position.x+=side*.11;c.position.y-=.01;
-  c.quaternion.copy(a.quaternion);c.rotateZ(-side*.28);c.scale.copy(a.scale);
+  c.position.copy(a.position);c.position.x+=side*.105;c.position.y+=.065;c.position.z+=.015;
+  c.quaternion.copy(a.quaternion);c.rotateZ(-side*.19);c.scale.copy(a.scale);
  }
 }

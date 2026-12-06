@@ -1213,6 +1213,26 @@ export function buildWinterLandPreview(T){
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();
+ // Visible boarding stations, derived from the same coordinates used by routing.
+ for(const id of ['carousel','wheel']){
+  const s=rides.specs[id],e=s.entry;
+  const station=group(e.x,e.z,s.name+' 탑승 위치');
+  const pad=new T.Mesh(new T.CircleGeometry(1.25,48),new T.MeshBasicMaterial({color:0x654b29,transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide}));
+  pad.rotation.x=-Math.PI/2;pad.position.y=.075;station.add(pad);
+  const rim=new T.Mesh(new T.RingGeometry(1.12,1.25,48),lamp);rim.rotation.x=-Math.PI/2;rim.position.y=.082;station.add(rim);
+  // Arrow faces the ride: north for carousel, east for wheel.
+  const arrow=new T.Shape();arrow.moveTo(-.13,-.63);arrow.lineTo(.13,-.63);arrow.lineTo(.13,.18);arrow.lineTo(.42,.18);arrow.lineTo(0,.68);arrow.lineTo(-.42,.18);arrow.lineTo(-.13,.18);arrow.closePath();
+  const pointer=new T.Mesh(new T.ShapeGeometry(arrow),lamp);pointer.rotation.x=-Math.PI/2;pointer.position.y=.089;station.add(pointer);
+  if(id==='wheel')station.rotation.y=-Math.PI/2;
+  // Offset the sign to the side, leaving the approach and boarding pad clear.
+  const side=id==='carousel'?{x:e.x+2.25,z:e.z}:{x:e.x,z:e.z+2.25};
+  const board=group(side.x,side.z,s.name+' 탑승 안내');
+  block(board,wood,0,.94,0,.18,1.88,.18);block(board,gold,0,1.78,0,.25,.10,.25);
+  block(board,wood,0,2.1,0,3.3,.86,.13);
+  sign(board,s.name+' 탑승하기',0,2.1,.078,3.2);
+  solid(side.x,side.z,.16,1.9);
+ }
+
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.

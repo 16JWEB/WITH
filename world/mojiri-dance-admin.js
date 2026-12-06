@@ -18,7 +18,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  // Group transforms are saved only for the advanced dance; cancellation must restore attachment roots too.
  const groups=advancedContact?limbs.flatMap(l=>[l.arm.group,l.leg.group]):[],nodes=[rig,...groups,...bones,...ears];
  const temp=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
- let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0,exitHead=null,previousTravel=null,rootSpeed=0;
+ let rest=null,time=0,entry=0,stopping=false,exit=0,exitWeight=0,exitPose=null,lastFloor=0,exitHead=null,previousTravel=null,rootSpeed=0,travelTime=0;
  const anchor=new T.Vector3(),footPoint=new T.Vector3();
  const motion={speed:0,yaw:0,vy:0,air:false,landing:false,turn:0,floor:0,recovering:false,reset:false};let previousMotion=null;
  const contactSamples=new WeakMap(),contactSkins=[];
@@ -176,10 +176,11 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  }
  // Root travel is an absolute authored track in the initial player's frame.
  // Consume only per-frame deltas; blocked displacement is discarded, not banked.
- function advanceRoot(p,dt,rewound){
+ function advanceRoot(p,dt,at){
   rootSpeed=0;if(!moveRoot||!p.rootTravel?.every(Number.isFinite))return;
-  const next=p.rootTravel,prev=previousTravel;previousTravel=next.slice();
-  if(!prev||rewound||dt<=0)return;
+  if(at<=travelTime||dt<=0)return;
+  travelTime=at;const next=p.rootTravel,prev=previousTravel;previousTravel=next.slice();
+  if(!prev)return;
   let x=next[0]-prev[0],z=next[1]-prev[1],len=Math.hypot(x,z);
   const cap=.75*Math.min(dt,.12);
   if(len>cap&&len>0){x*=cap/len;z*=cap/len;}
@@ -194,7 +195,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
  function start(){if(rest)return false;
   if(advancedContact&&!limbs.every(l=>validChain(l.arm)&&validChain(l.leg))){console.warn('FIRESTARTER: invalid articulated limb hierarchy');return false;}
   if(headRig&&!headRig.start())return false;
-  rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=exitHead=null;lastFloor=0;previousTravel=moveRoot?pose(0).rootTravel?.slice()??null:null;rootSpeed=0;clearLock();resetMotion();return true;}
+  rest=snapshot();time=entry=exit=exitWeight=0;stopping=false;exitPose=exitHead=null;lastFloor=0;previousTravel=moveRoot?pose(0).rootTravel?.slice()??null:null;rootSpeed=travelTime=0;clearLock();resetMotion();return true;}
  function stop(immediate=false){
   if(!rest)return false;
   if(immediate){restore();headRig?.stop();previousTravel=null;rootSpeed=0;rest=null;stopping=false;exitPose=exitHead=null;clearLock();resetMotion();rig.updateMatrixWorld(true);}
@@ -216,7 +217,7 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   const nextTime=mediaClock?audioTime:time+elapsedClock;time=oneShot?clamp(nextTime,0,duration):nextTime%duration;const p=pose(time);lastFloor=p.floor||0;
   if(advancedContact&&Number.isFinite(audioTime)&&Math.abs(time-oldTime-clock)>.25)clearLock();
   if(advancedContact&&time<oldTime)clearLock();
-  if(advancedContact)advanceRoot(p,clock,time<oldTime);
+  if(advancedContact)advanceRoot(p,clock,time);
   restore();
   e.set(p.tilt,p.yaw,p.roll,p.retarget?'YXZ':'XYZ');q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
   // Optional retarget channels belong to the FIRESTARTER track only. Legacy dance is unchanged.

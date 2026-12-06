@@ -265,7 +265,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.47':'1.70';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.48':'1.70';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -327,7 +327,7 @@ let interiorCameraLimit=roomCameraLimit;
 if(indoors){
  let room=null;
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=11':'./game-house-room-release.js?v=4');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=12':'./game-house-room-release.js?v=4');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));
@@ -335,14 +335,14 @@ if(indoors){
  // Premium cabinets are administrator-only. If construction fails, retain the original functional cabinets.
  let premiumArcades=null;
  if(isGameHouse&&adminWorld&&hasAdminAccess())try{
-  const {buildPremiumCabinets}=await import('./premium-cabinets-admin.js?v=5');
+  const {buildPremiumCabinets}=await import('./premium-cabinets-admin.js?v=6');
   if(hasAdminAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:winter&&premiumRoom,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
    if(hasAdminAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
-    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=11');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
+    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import('./game-house-room-admin.js?v=12');if(hasAdminAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
    }else premiumArcades=null;
   }
  }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}
@@ -360,7 +360,7 @@ if(indoors){
  // Public rooms get only the completed WORD CATCH cabinet; unfinished games remain admin previews.
  if(isGameHouse&&worldAccess()){
   try{
-   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=4'),import('./abc-arcade-stage2.js?v=3')]);
+   const [{buildWordCabinets},{arcadeCameraLimit}]=await Promise.all([import('./word-cabinets-admin.js?v=5'),import('./abc-arcade-stage2.js?v=3')]);
    if(worldAccess()){
     const preview=buildWordCabinets(T,{publicRelease:!adminWorld,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
     wordCabinets={...preview,cameraLimit:(o,dx,dy,dz,w)=>preview.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
@@ -1054,7 +1054,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.47':'1.70');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.48':'1.70');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1115,7 +1115,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'바람의 정원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.47':'1.70');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.48':'1.70');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){

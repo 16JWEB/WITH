@@ -5,7 +5,7 @@ const SCALE=1.875, GROWTH=SCALE/1.25;
 const designs=[
  {id:'abc',title:'DROP THE BEAT',sub:'ABC SONG',x:-10.88,z:-9.15,heading:Math.PI/2,body:0x6536a2,accent:0xf695ed,light:'#fa87e5',ink:'#372051',icon:'♫'},
  {id:'word-matching',title:'WORD MATCHING',sub:'MATCH THE WORDS',x:10.78,z:-6.55,heading:-Math.PI/2,body:0x3063bc,accent:0x78deff,light:'#8eeaff',ink:'#172a61',icon:'★'},
- {id:'word-defense',title:'WORD DEFENSE',sub:'PROTECT THE VILLAGE',x:10.78,z:0,heading:-Math.PI/2,body:0xa13a86,accent:0xffa4d6,light:'#ff95d2',ink:'#56204f',icon:'◆'},
+ {id:'word-alchemist',title:'WORD ALCHEMIST',sub:'워드 연금술사',x:10.78,z:0,heading:-Math.PI/2,body:0x165c49,accent:0xda86ff,light:'#f3a2ff',ink:'#391b59',icon:'✧'},
  {id:'word-catch',title:'CATCH CATCH',sub:'MAGIC LASSO',x:-10.88,z:-2.6,heading:Math.PI/2,body:0x327c4c,accent:0xa5f8a9,light:'#a9ff9c',ink:'#235638',icon:'✦'}
 ];
 function boundsFor(c){const east=c.heading<0,back=.78*SCALE,front=1.23*SCALE,width=3.15*SCALE,height=4.18*SCALE;return {min:[c.x-(east?front:back),0,c.z-width/2],max:[c.x+(east?back:front),height,c.z+width/2]};}
@@ -54,13 +54,14 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
  function update(time){if(time-lastNeon<(compact?.10:.045)&&time>=lastNeon)return;lastNeon=time;for(const f of neonUpdates)f(time);}
  const profile=new T.Shape();profile.moveTo(.69,.14);profile.lineTo(-.61,.14);profile.quadraticCurveTo(-.77,.15,-.79,.36);profile.lineTo(-.79,1.25);profile.quadraticCurveTo(-.8,1.36,-1.04,1.48);profile.quadraticCurveTo(-1.12,1.59,-.87,1.77);profile.lineTo(-.43,2.95);profile.quadraticCurveTo(-.41,3.20,-.19,3.20);profile.lineTo(.53,3.20);profile.quadraticCurveTo(.69,3.17,.70,2.95);profile.closePath();
  const shellGeo=new T.ExtrudeGeometry(profile,{depth:2.66,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:compact?2:4,curveSegments:compact?5:10});shellGeo.translate(0,0,-1.33);shellGeo.rotateY(Math.PI/2);
- for(const original of designs.filter(d=>!loungeLayout||d.id==='abc'||d.id==='word-catch')){
-  const design=loungeLayout?{...original,x:11.6,z:original.id==='abc'?-5.0:5.0,heading:-Math.PI/2}:original;
+ for(const original of designs.filter(d=>!loungeLayout||d.id==='abc'||d.id==='word-catch'||d.id==='word-alchemist')){
+  const design=loungeLayout?{...original,x:11.6,z:original.id==='abc'?-7.0:original.id==='word-catch'?7.0:0,heading:-Math.PI/2}:original;
   // In the smaller meadow/fallback cottage, leave clearance to the timber walls.
   const c=roomLimit<13?{...design,x:Math.sign(design.x)*10,z:design.id==='abc'?-8.6:design.id==='word-catch'?-2.05:design.z}:design;
   const p=new T.Group();p.name='Premium '+c.title;p.position.set(c.x,0,c.z);p.rotation.y=c.heading;p.scale.setScalar(SCALE);root.add(p);
-  const body=mat(c.body,.30,.18),accent=mat(c.accent,.29,.15),glow=new T.MeshBasicMaterial({color:c.accent,toneMapped:false});
-  const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-defense'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
+  const alchemy=c.id==='word-alchemist',body=mat(c.body,.30,.18),accent=mat(c.accent,.29,.15),glow=new T.MeshBasicMaterial({color:c.accent,toneMapped:false}),violet=alchemy?mat(0x542478,.26,.20):body;
+  const liquidA=alchemy?new T.MeshStandardMaterial({color:0x66e6f8,emissive:0x39cbed,emissiveIntensity:.8,roughness:.24}):null,liquidB=alchemy?new T.MeshStandardMaterial({color:0xeb79fd,emissive:0xc546ed,emissiveIntensity:.85,roughness:.24}):null;
+  const neonColor=new T.Color(c.id==='abc'?0xff65e9:c.id==='word-catch'?0x7dffa9:c.id==='word-alchemist'?0xff70d0:0x44c9ff),goldColor=new T.Color(0xffcf73),animated=[];
   function frame(parent,w,h,x,y,z,color=neonColor,opacity=.92){const n=neonPanel(parent,w,h,x,y,z,{color,opacity});animated.push({mat:n.material,opacity});return n;}
   add(p,shellGeo,body);
   // Project a faint soft color wash on the timber immediately around the cabinet, not a rug.
@@ -70,19 +71,19 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   for(const side of [-1,1]){
    const sidePanel=plate(p,gold,side*1.40,.91,.02,1.23,1.44,.12,.24);sidePanel.rotation.y=side*Math.PI/2;
    const panel=plate(p,body,side*1.48,.91,.02,1.10,1.30,.06,.22);panel.rotation.y=side*Math.PI/2;
-   const art=artwork(p,.83,.86,side*1.515,.91,.02,(g,w,h)=>{star(g,w*.5,h*.31,h*.16,c.light);text(g,c.icon,w*.5,h*.62,h*.34,'#fff0b4',c.ink);},256);art.rotation.y=side*Math.PI/2;
+   const art=artwork(p,.83,.86,side*1.515,.91,.02,(g,w,h)=>{if(alchemy){const x=w/2,y=h/2,r=w*.42;g.shadowColor='#e993ff';g.shadowBlur=12;g.strokeStyle='#ffd88a';g.lineWidth=3;for(const k of [1,.85]){g.beginPath();g.arc(x,y,r*k,0,Math.PI*2);g.stroke();}g.beginPath();for(let i=0;i<=5;i++){const a=-Math.PI/2+i*Math.PI*4/5;g.lineTo(x+r*.78*Math.cos(a),y+r*.78*Math.sin(a));}g.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4;star(g,x+r*.94*Math.cos(a),y+r*.94*Math.sin(a),4,'#fff1ba');}g.shadowBlur=0;}else{star(g,w*.5,h*.31,h*.16,c.light);text(g,c.icon,w*.5,h*.62,h*.34,'#fff0b4',c.ink);}},256);art.rotation.y=side*Math.PI/2;
    const sideNeon=frame(p,1.20,1.43,side*1.543,.91,.02,neonColor,.9);sideNeon.rotation.y=side*Math.PI/2;
   }
-  plate(p,gold,0,.79,.84,2.75,1.02,.14,.18);plate(p,body,0,.79,.94,2.57,.85,.10,.16);
+  plate(p,gold,0,.79,.84,2.75,1.02,.14,.18);plate(p,violet,0,.79,.94,2.57,.85,.10,.16);
   // Speaker rings, bright center badge and a single texture with grille holes.
-  artwork(p,2.44,.72,0,.79,1.001,(g,w,h)=>{for(const x of [w*.15,w*.85]){g.fillStyle='#e9ba70';g.beginPath();g.arc(x,h*.48,h*.41,0,Math.PI*2);g.fill();g.strokeStyle=c.light;g.lineWidth=h*.045;g.shadowColor=c.light;g.shadowBlur=h*.095;g.stroke();g.shadowBlur=0;g.fillStyle='#241b32';g.beginPath();g.arc(x,h*.48,h*.35,0,Math.PI*2);g.fill();for(let iy=-5;iy<=5;iy++)for(let ix=-5;ix<=5;ix++)if(ix*ix+iy*iy<=25){g.fillStyle='#d6b1c966';g.beginPath();g.arc(x+ix*h*.059,h*.48+iy*h*.059,h*.016,0,Math.PI*2);g.fill();}text(g,c.icon,x,h*.48,h*.32,c.light,'#35264b');}star(g,w*.5,h*.35,h*.25,'#ffe18c');text(g,'WITH',w*.5,h*.76,h*.20,'#fff3ca',c.ink);},512);
+  artwork(p,2.44,.72,0,.79,1.001,(g,w,h)=>{for(const x of [w*.15,w*.85]){g.fillStyle='#e9ba70';g.beginPath();g.arc(x,h*.48,h*.41,0,Math.PI*2);g.fill();g.strokeStyle=c.light;g.lineWidth=h*.045;g.shadowColor=c.light;g.shadowBlur=h*.095;g.stroke();g.shadowBlur=0;g.fillStyle='#241b32';g.beginPath();g.arc(x,h*.48,h*.35,0,Math.PI*2);g.fill();for(let iy=-5;iy<=5;iy++)for(let ix=-5;ix<=5;ix++)if(ix*ix+iy*iy<=25){g.fillStyle='#d6b1c966';g.beginPath();g.arc(x+ix*h*.059,h*.48+iy*h*.059,h*.016,0,Math.PI*2);g.fill();}text(g,c.icon,x,h*.48,h*.32,c.light,'#35264b');}if(alchemy){const x=w*.5,y=h*.51,r=h*.33;g.fillStyle='#6f3194';g.strokeStyle='#ffe18c';g.lineWidth=5;g.shadowColor='#ffce73';g.shadowBlur=13;g.beginPath();g.ellipse(x,y,r,r*.72,0,0,Math.PI*2);g.fill();g.stroke();g.beginPath();g.ellipse(x,y-r*.54,r*1.05,r*.27,0,0,Math.PI*2);g.fill();g.stroke();g.shadowBlur=0;star(g,x,y+r*.12,r*.42,'#ffdf86');g.strokeStyle='#f3b2ff';g.lineWidth=4;g.beginPath();g.moveTo(x,y-r*.83);g.bezierCurveTo(x-r*.9,y-r*1.18,x+r*.9,y-r*1.28,x,y-r*1.62);g.stroke();}else{star(g,w*.5,h*.35,h*.25,'#ffe18c');text(g,'WITH',w*.5,h*.76,h*.20,'#fff3ca',c.ink);}},512);
   frame(p,2.76,1.02,0,.79,1.015,neonColor,.88);
   plate(p,glow,0,.28,.78,1.9,.046,.04,.018);
   frame(p,2.18,.22,0,.28,.815,neonColor,.9);
   const display=group(p,0,2.31,.62,-.16);
   plate(display,gold,0,0,0,2.78,1.58,.22,.22);plate(display,cream,0,0,.14,2.60,1.43,.11,.19);plate(display,black,0,0,.22,2.45,1.29,.08,.15);
   artwork(display,2.30,1.16,0,0,.267,(g,w,h)=>{
-   gradient(g,w,h,c.id==='abc'?'#352384':c.id==='word-catch'?'#266da4':c.id==='word-defense'?'#55317d':'#23477d',c.id==='word-catch'?'#a0d8b1':'#a372c3');
+   gradient(g,w,h,c.id==='abc'?'#352384':c.id==='word-catch'?'#266da4':c.id==='word-alchemist'?'#55317d':'#23477d',c.id==='word-catch'?'#a0d8b1':'#a372c3');
    for(let i=0;i<17;i++){const x=(i*131+17)%w,y=(i*67+13)%h;star(g,x,y,2+(i%3)*2,'#fff3b875');}
    text(g,c.id==='abc'?'ABC SONG':c.title,w/2,h*.14,h*.135,'#fff6d8',c.ink,w*.92);
    if(c.id==='abc'){
@@ -98,13 +99,16 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
     for(let i=0;i<3;i++){const y=h*(.27+i*.20);pill(g,w*.09,y,w*.32,h*.15,h*.03,'#d7edff');pill(g,w*.59,y,w*.32,h*.15,h*.03,'#fff1be');text(g,['apple','star','snow'][i],w*.25,y+h*.075,h*.10,c.ink);text(g,['사과','별','눈'][i],w*.75,y+h*.075,h*.10,c.ink);g.strokeStyle='#9deaff';g.lineWidth=h*.012;g.beginPath();g.moveTo(w*.41,y+h*.075);g.lineTo(w*.59,y+h*.075);g.stroke();}
     text(g,'COMING SOON',w*.5,h*.92,h*.07,'#fff5ce',c.ink);
    }else{
-    for(let i=0;i<3;i++){const x=w*(.11+i*.3);pill(g,x,h*.31,w*.24,h*.15,h*.03,'#fff0c8');text(g,['snow','light','gift'][i],x+w*.12,h*.385,h*.09,c.ink);}
-    g.fillStyle='#ffcf89';g.fillRect(w*.33,h*.57,w*.34,h*.25);for(let i=0;i<5;i++)g.fillRect(w*(.33+i*.075),h*.51,w*.04,h*.09);g.fillStyle=c.ink;g.fillRect(w*.47,h*.7,w*.06,h*.12);text(g,'COMING SOON',w*.5,h*.92,h*.07,'#fff5ce',c.ink);
+    // Attract-mode illustration only; the actual gameplay layout will be designed separately.
+    pill(g,w*.12,h*.25,w*.76,h*.15,h*.035,'#ffeac3');text(g,'나는 음악을 좋아한다.',w*.5,h*.325,h*.087,c.ink,w*.71);
+    for(let i=0;i<3;i++){const x=w*(.16+i*.24),y=h*(.46+(i===1?-.025:0));pill(g,x,y,w*.20,h*.16,h*.035,'#fff0c8');text(g,['music','I','love'][i],x+w*.10,y+h*.08,h*.09,c.ink);}
+    const x=w*.5,y=h*.74,r=h*.17;g.shadowColor='#f0a0ff';g.shadowBlur=15;g.fillStyle='#562373';g.strokeStyle='#ffdf92';g.lineWidth=h*.012;g.beginPath();g.ellipse(x,y,r*1.25,r*.78,0,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#e9a9ff';g.beginPath();g.ellipse(x,y-r*.65,r*1.28,r*.25,0,0,Math.PI*2);g.fill();g.stroke();g.shadowBlur=0;star(g,x,y,r*.43,'#ffdd86');
+    text(g,'COMING SOON',w*.5,h*.94,h*.071,'#fff5ce',c.ink);
    }
   });
   frame(display,2.80,1.57,0,0,.283,goldColor,.87);frame(display,2.48,1.30,0,0,.289,neonColor,.66);
   const bulbs=[];for(const side of [-1,1])for(let i=0;i<5;i++)bulbs.push([side*1.31,-.52+i*.26,.153,.036,.036,.027]);batch(display,sphere,warm,bulbs);
-  const deck=group(p,0,1.58,.71,.26);const slab=plate(deck,gold,0,0,0,2.92,.91,.24,.18);slab.rotation.x=-Math.PI/2;const inset=plate(deck,body,0,.132,0,2.71,.76,.08,.13);inset.rotation.x=-Math.PI/2;
+  const deck=group(p,0,1.58,.71,.26);const slab=plate(deck,gold,0,0,0,2.92,.91,.24,.18);slab.rotation.x=-Math.PI/2;const inset=plate(deck,violet,0,.132,0,2.71,.76,.08,.13);inset.rotation.x=-Math.PI/2;
   const deckNeon=frame(deck,2.91,.90,0,.181,0,neonColor,.85);deckNeon.rotation.x=-Math.PI/2;
   const letters=[];['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,j)=>[...row].forEach((ch,i)=>letters.push({ch,x:(i-(row.length-1)/2)*.193,z:-.235+j*.175})));
   const kg=rounded(.168,.143,.082,.032);kg.rotateX(-Math.PI/2);const keys=batch(deck,kg,key,letters.map(v=>[v.x,.205,v.z,1,1,1]));
@@ -113,15 +117,39 @@ export function buildPremiumCabinets(T,{compact=false,winter=true,roomLimit=14,l
   const space=plate(deck,accent,0,.202,.32,.88,.105,.082,.04);space.rotation.x=-Math.PI/2;
   const spaceText=artwork(deck,.80,.09,0,.247,.32,(g,w,h)=>text(g,'SPACE',w/2,h/2,h*.77,c.ink),256);spaceText.rotation.x=-Math.PI/2;
   for(const x of [-1.15,1.15]){const ring=add(deck,cylinder,gold,x,.169,.16);ring.scale.set(.128,.09,.128);const cap=add(deck,cylinder,glow,x,.226,.16);cap.scale.set(.095,.06,.095);}
-  const crown=group(p,0,3.40,.41);plate(crown,gold,0,0,0,2.91,.77,.28,.29);plate(crown,body,0,0,.16,2.70,.62,.11,.23);
-  artwork(crown,2.52,.55,0,0,.219,(g,w,h)=>{gradient(g,w,h,c.ink,'#80508c');text(g,c.title,w*.5,h*.44,h*.40,'#fff4d2',c.ink,w*.90);text(g,c.sub,w*.5,h*.79,h*.18,c.light,c.ink,w*.83);},1024);
+  const crown=group(p,0,3.40,.41);plate(crown,gold,0,0,0,2.91,.77,.28,.29);plate(crown,violet,0,0,.16,2.70,.62,.11,.23);
+  artwork(crown,2.52,.55,0,0,.219,(g,w,h)=>{gradient(g,w,h,c.ink,'#80508c');if(alchemy){text(g,'WORD',w*.5,h*.18,h*.26,'#f4ccff',c.ink);text(g,'ALCHEMIST',w*.5,h*.51,h*.35,'#ffd47a',c.ink,w*.92);text(g,c.sub,w*.5,h*.83,h*.19,'#fff1d9',c.ink,w*.83);}else{text(g,c.title,w*.5,h*.44,h*.40,'#fff4d2',c.ink,w*.90);text(g,c.sub,w*.5,h*.79,h*.18,c.light,c.ink,w*.83);}},1024);
   frame(crown,2.91,.76,0,0,.238,goldColor,.96);frame(crown,2.70,.64,0,0,.245,neonColor,.81);
   const dots=[];for(let i=0;i<11;i++)dots.push([-1.25+i*.25,.326,.18,.036,.036,.03]);for(const side of [-1,1])dots.push([side*1.38,0,.16,.044,.044,.035]);batch(crown,sphere,warm,dots);
-  const topper=plate(p,gold,0,3.94,.38,.56,.43,.18,.18);plate(p,body,0,3.94,.49,.46,.33,.08,.13);artwork(p,.40,.30,0,3.94,.535,(g,w,h)=>text(g,c.icon,w/2,h/2,h*.77,'#ffe4a3',c.ink),256);
+  if(alchemy){
+   // All sculpted alchemy decorations stay within the existing cabinet envelope.
+   const gemGeo=new T.OctahedronGeometry(1,0),tubeGold=gold;
+   const gemMat=new T.MeshStandardMaterial({color:0xd3a2ff,emissive:0x9c40e4,emissiveIntensity:.7,roughness:.21,flatShading:true});
+   const orb=(m,x,y,z,sx,sy,sz)=>{const a=add(p,sphere,m,x,y,z);a.scale.set(sx,sy,sz);return a;};
+   const rod=(m,x,y,z,r,length)=>{const a=add(p,cylinder,m,x,y,z);a.scale.set(r,length,r);return a;};
+   const ring=(m,x,y,z,r,t)=>add(p,new T.TorusGeometry(r,t,compact?6:8,compact?16:24),m,x,y,z);
+   const pot=orb(violet,0,3.91,.43,.31,.22,.20);
+   const rim=ring(gold,0,4.055,.43,.245,.032);rim.rotation.x=Math.PI/2;
+   const brew=orb(liquidB,0,4.054,.43,.224,.035,.15);
+   for(const side of [-1,1]){
+    const fluid=side<0?liquidA:liquidB,x=side*1.02;
+    orb(fluid,x,3.91,.43,.175,.19,.135);rod(gold,x,4.075,.43,.09,.10);rod(fluid,x,4.055,.43,.066,.12);
+    const connector=add(p,new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(x,4.11,.43),new T.Vector3(side*.78,4.13,.43),new T.Vector3(side*.62,3.95,.43)]),compact?8:14,.033,compact?6:8,false),tubeGold);
+    // Visible potion cartridges on the upper side shoulders.
+    for(const offset of [-.105,.105]){const tx=side*(1.18+offset),z=.62;rod(fluid,tx,3.10,z,.075,.39);for(const y of [2.88,3.32])rod(gold,tx,y,z,.098,.065);}
+    for(const [dx,dy,sz] of [[0,.42,.18],[.17,.34,.12]]){const g=add(p,gemGeo,gemMat,side*(1.07+dx),dy,.80);g.scale.set(sz*.55,sz*1.5,sz*.55);g.rotation.z=side*.14;}
+    const handle=ring(gold,side*.29,3.93,.47,.082,.025);
+   }
+   const crystal=add(deck,gemGeo,gemMat,1.15,.36,.16);crystal.scale.set(.12,.20,.12);
+   const halo=neonPanel(p,.60,.42,0,4.0,.66,{color:new T.Color(0xdc82ff),opacity:.45},'floor');animated.push({mat:halo.material,opacity:.45});
+   artwork(p,.32,.23,0,3.89,.644,(g,w,h)=>star(g,w/2,h/2,h*.4,'#ffdc85'),256);
+  }else{
+   const topper=plate(p,gold,0,3.94,.38,.56,.43,.18,.18);plate(p,body,0,3.94,.49,.46,.33,.08,.13);artwork(p,.40,.30,0,3.94,.535,(g,w,h)=>text(g,c.icon,w/2,h/2,h*.77,'#ffe4a3',c.ink),256);
+  }
   // Low-cost animated rainbow equalizer, on the beat cabinet's lower plinth.
   const beatBars=c.id==='abc'?batch(p,new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),Array.from({length:12},(_,i)=>[(i-5.5)*.137,.40,.80,.082,.08,.025])):null;
   if(beatBars){const rgb=[0xff6cda,0xffad60,0xffe080,0x77e6ff,0xb78aff];for(let i=0;i<12;i++)beatBars.setColorAt(i,new T.Color(rgb[i%rgb.length]));beatBars.instanceColor.needsUpdate=true;beatBars.frustumCulled=false;}
-  const phase=designs.indexOf(design)*1.39;
+  const phase=designs.indexOf(original)*1.39;
   neonUpdates.push(time=>{
    const pulse=.86+.14*Math.sin(time*2.1+phase);
    for(const x of animated)x.mat.opacity=x.opacity*pulse;

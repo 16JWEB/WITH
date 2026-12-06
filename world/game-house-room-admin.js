@@ -3,10 +3,10 @@
 import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
 export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
 export const GAME_HALL_SLOTS=Object.freeze([
- Object.freeze({id:'abc',x:11.6,z:-5,active:true}),
- Object.freeze({id:'word-catch',x:11.6,z:5,active:true}),
+ Object.freeze({id:'abc',x:11.6,z:-7,active:true}),
+ Object.freeze({id:'word-catch',x:11.6,z:7,active:true}),
  Object.freeze({id:'word-matching',active:false,reserved:true}),
- Object.freeze({id:'word-defense',active:false,reserved:true})
+ Object.freeze({id:'word-alchemist',x:11.6,z:0,active:false})
 ]);
 export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){
@@ -222,7 +222,7 @@ export function buildGameHallFestivalLighting(T,compact=false){
  if(c){const n=cv.width;function pool(x,z,rx,rz,opacity){c.save();c.translate((x+15)/30*n,(z+15)/30*n);c.scale(rx/30*n,rz/30*n);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,190,100,'+opacity+')');g.addColorStop(.38,'rgba(255,161,67,'+(opacity*.48)+')');g.addColorStop(1,'rgba(255,151,58,0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();}
  for(const v of starPositions)pool(v.x,v.z,2.9,4.0,.30);
  for(const x of [-10,-4,4,10]){pool(x,-11.5,2.5,5.4,.36);for(const dx of [-.74,.74])for(const dz of [-.7,.7]){c.save();c.translate((x+dx+15)/30*n,(-10.4+dz+15)/30*n);c.transform(1,0,.30,1,0,0);const w=n*.034,h=n*.057;const g=c.createLinearGradient(0,-h/2,0,h/2);g.addColorStop(0,'rgba(255,224,159,.03)');g.addColorStop(.36,'rgba(255,219,148,.18)');g.addColorStop(1,'rgba(255,187,90,.015)');c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h);c.restore();}}
- pool(-7.55,-1,2.0,2.8,.26);pool(11.6,-5,3.1,3.7,.24);pool(11.6,5,3.1,3.7,.24);
+ pool(-7.55,-1,2.0,2.8,.26);pool(11.6,-7,3.1,3.7,.24);pool(11.6,0,3.1,3.7,.24);pool(11.6,7,3.1,3.7,.24);
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;const reflection=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));reflection.rotation.x=-Math.PI/2;reflection.position.y=.015;reflection.name='Baked timber reflection and window light';root.add(reflection);}
  root.userData.lightingStats={bulbs:bulbs.length,stars:starPositions.length,extraPointLights:0,batches:root.children.length};return root;
 }

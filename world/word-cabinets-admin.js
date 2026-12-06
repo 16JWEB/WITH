@@ -1,7 +1,7 @@
 // Administrator word cabinets; WORD CATCH is playable, the other two remain previews.
 export const WORD_CABINETS=Object.freeze([
  Object.freeze({id:'word-matching',title:'WORD MATCHING',subtitle:'Match the words',color:0x367c6c,accent:'#82e3c4',z:-5.5}),
- Object.freeze({id:'word-defense',title:'WORD DEFENSE',subtitle:'Protect the village',color:0x9f5044,accent:'#ffbe83',z:0}),
+ Object.freeze({id:'word-alchemist',title:'WORD ALCHEMIST',subtitle:'Sentence alchemy',color:0x285f55,accent:'#efb0ff',z:0}),
  Object.freeze({id:'word-catch',title:'WORD CATCH',subtitle:'Catch words with magic',color:0x426c9e,accent:'#a6d8ff',z:5.5})
 ]);
 const X=10.78,WIDTH=2.76,HEIGHT=3.70,FRONT=1.10,BACK=.77;
@@ -41,9 +41,9 @@ export function buildWordCabinets(T,{compact=false,publicRelease=false}={}){
    const grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#13263a');grad.addColorStop(1,'#304b54');g.fillStyle=grad;g.fillRect(0,0,w,h);
    if(c.id==='word-matching'){
     [['apple','사과'],['star','별'],['snow','눈']].forEach(([a,b],i)=>{const y=23+i*65;pill(g,27,y,180,49,'#e0f6e9');pill(g,305,y,180,49,'#e0f6e9');label(g,a,117,y+25,25,'#234b42');label(g,b,395,y+25,25,'#234b42');g.strokeStyle=c.accent;g.lineWidth=4;g.beginPath();g.moveTo(207,y+25);g.lineTo(305,y+25);g.stroke();});
-   }else if(c.id==='word-defense'){
-    ['snow','light','gift'].forEach((s,i)=>{const x=48+i*156,y=32+i*18;pill(g,x,y,110,42,'#8f514b');label(g,s,x+55,y+21,24);});
-    g.fillStyle='#e6b879';g.fillRect(180,132,152,70);for(let i=0;i<5;i++)g.fillRect(180+i*34,115,17,25);g.fillStyle='#754f3b';g.fillRect(236,162,40,40);label(g,'TYPE TO DEFEND',256,218,20,c.accent);
+   }else if(c.id==='word-alchemist'){
+    ['music','I','love'].forEach((s,i)=>{const x=48+i*156;pill(g,x,55,110,42,'#f1dfb5');label(g,s,x+55,76,24,'#46235f');});
+    label(g,'나는 음악을 좋아한다.',256,26,22);g.fillStyle='#8b4baf';g.beginPath();g.ellipse(256,153,62,41,0,0,Math.PI*2);g.fill();g.strokeStyle='#ffdc85';g.lineWidth=5;g.stroke();label(g,'✦',256,154,34,'#ffdf90');label(g,'SENTENCE ALCHEMY',256,218,20,c.accent);
    }else{
     ['cloud','winter','happy','star'].forEach((s,i)=>{const x=22+i*122,y=22+(i%3)*52;pill(g,x,y,110,40,'#524779');label(g,s,x+55,y+12,20);label(g,['구름','겨울','행복한','별'][i],x+55,y+30,14,'#e2d5ff');g.strokeStyle=c.accent;g.lineWidth=3;g.beginPath();g.moveTo(x+55,y-14);g.lineTo(x+55,y-2);g.stroke();});pill(g,139,190,234,42,'#172c44');label(g,'winter_',256,211,25,c.accent);
    }

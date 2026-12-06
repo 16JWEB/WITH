@@ -2,7 +2,7 @@
 // Only the detached clone is posed. World geometry, bones and equipment are untouched.
 export function createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess}){
  let scene=null,model=null,camera=null,target=null,pixels=null,output=null,ctx=null,image=null,arm=null,shoulder=null,elbow=null,wrist=null,base=null,leftBase=null,leftShoulder=null,leftElbow=null,last=-Infinity,failed=false;
- const N=256,vec=new T.Vector3(),viewport=new T.Vector4(),scissor=new T.Vector4(),clearColor=new T.Color();
+ const compact=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;const N=compact?192:256,vec=new T.Vector3(),viewport=new T.Vector4(),scissor=new T.Vector4(),clearColor=new T.Color();
  let hand={x:.65,y:.55};
  function dispose(){target?.dispose();if(model)model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});scene=null;model=null;camera=null;target=null;pixels=null;output=null;ctx=null;image=null;arm=shoulder=elbow=wrist=base=leftBase=leftShoulder=leftElbow=null;last=-Infinity;failed=false;}
  function init(){
@@ -16,8 +16,8 @@ export function createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAcces
   // Keep live appearance and active outfit; remove only invisible legacy pose channels.
   for(const child of [...model.children])if(child.name.startsWith('Legacy '))model.remove(child);
   model.traverse(o=>{if(o.morphTargetInfluences)o.morphTargetInfluences.fill(0);});
-  arm=model.getObjectByName('R arm skin');if(arm?.skeleton){[shoulder,elbow,wrist]=arm.skeleton.bones;base=[shoulder.rotation.clone(),elbow.rotation.clone()];}
-  const left=model.getObjectByName('L arm skin');if(left?.skeleton){[leftShoulder,leftElbow]=left.skeleton.bones;leftBase=[leftShoulder.rotation.clone(),leftElbow.rotation.clone()];}
+  arm=model.getObjectByName('R arm skin');if(arm?.skeleton?.bones?.length>=3){[shoulder,elbow,wrist]=arm.skeleton.bones;base=[shoulder.rotation.clone(),elbow.rotation.clone()];}
+  const left=model.getObjectByName('L arm skin');if(left?.skeleton?.bones?.length>=2){[leftShoulder,leftElbow]=left.skeleton.bones;leftBase=[leftShoulder.rotation.clone(),leftElbow.rotation.clone()];}
   scene=new T.Scene();scene.add(model,new T.HemisphereLight(0xfffaf3,0xaab9c8,2.1));
   const key=new T.DirectionalLight(0xfff1db,2.4);key.position.set(3,6,5);scene.add(key);
   const fill=new T.DirectionalLight(0xdceaff,.75);fill.position.set(-4,2,-3);scene.add(fill);
@@ -30,7 +30,7 @@ export function createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAcces
   try{
    if(!scene)init();
    const clamp=v=>Math.max(0,Math.min(1,Number(v)||0)),q=clamp(typeof pose==='number'?pose:pose.cast),pull=clamp(pose?.pull),joy=clamp(pose?.joy),aim=Math.max(-1,Math.min(1,Number(pose?.aim)||0));
-   if(now-last<(Math.max(q,pull,joy)>.02?32:65))return {image:output,hand};
+   if(now-last<(Math.max(q,pull,joy)>.02?(compact?48:32):(compact?95:65)))return {image:output,hand};
    last=now;model.position.y=.016*Math.sin(now/420)+.045*q-.025*pull+.15*joy;model.rotation.set(.055*pull,-aim*.13*(q+pull),-.055*q+.065*pull);
    if(shoulder&&base){shoulder.rotation.copy(base[0]);elbow.rotation.copy(base[1]);shoulder.rotation.z+=(1.85-shoulder.rotation.z)*q;shoulder.rotation.x-=.30*q;elbow.rotation.x-=.36*q;shoulder.rotation.z+=.52*pull+.90*joy;elbow.rotation.x-=.68*pull+.25*joy;}
    if(leftShoulder&&leftBase){leftShoulder.rotation.copy(leftBase[0]);leftElbow.rotation.copy(leftBase[1]);leftShoulder.rotation.z-=(.35*pull+1.05*joy);leftElbow.rotation.x-=.25*pull+.28*joy;}

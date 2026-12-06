@@ -1,4 +1,4 @@
-import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery} from './word-catch-engine.js?v=2';
+import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery} from './word-catch-engine.js?v=3';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function createLanePicker(random=Math.random){
@@ -27,39 +27,39 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  dialog.innerHTML='<div class="wc-head" data-menuhead><h2>✦ WORD CATCH</h2><button data-close>나가기</button></div><section data-menu><p class="wc-note">하늘에서 떨어지는 영단어를 타이핑하고 우사기의 마법 올가미로 수집해요!</p><b>단어 범위</b><div class="wc-options" data-level><button data-value="all">전체<small>모든 단어</small></button><button data-value="elementary">초등</button><button data-value="middle">중등</button><button data-value="high">고등</button></div><b>난이도</b><div class="wc-options wc-modes" data-mode><button data-value="normal">NORMAL<small>20개 · ♥ 5</small></button><button data-value="hard">HARD<small>30개 · ♥ 5</small></button><button data-value="hell">HELL<small>40개 · ♥ 3</small></button></div><button class="wc-start" data-start>게임 시작 · 약 1분</button><div class="wc-actions"><button data-book>📖 단어 도감</button><span data-note class="wc-note" role="status"></span></div><p class="wc-note">영어와 한글 뜻을 함께 표시합니다. 시간 초과마다 목숨 1개 감소, 오타는 목숨을 차감하지 않습니다. 테스트 전용 기록 및 코인.</p></section><section class="wc-play" data-play hidden><div class="wc-stats"><b data-time>01:00</b><span data-progress>0/20</span><span data-combo>COMBO 0</span><span data-coins>✦ +0</span><span class="wc-heart" data-life></span></div><div class="wc-field"><canvas aria-label="떨어지는 단어와 마법 올가미"></canvas><div class="wc-count" data-count hidden></div><button data-ready hidden style="position:absolute;inset:0;margin:auto;width:min(220px,85%);height:54px;background:#f1d894;color:#39284e;z-index:2">터치하여 시작</button></div><div class="wc-input"><input data-type aria-label="영단어 입력" placeholder="영단어를 입력하세요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="done"><button data-quit>중단</button></div></section><section data-result hidden></section><section data-collection hidden><div class="wc-head"><h3>📖 나의 단어 도감</h3><button data-menu-back>메뉴</button></div><p data-summary class="wc-note"></p><input data-search placeholder="영어 또는 한글 뜻 검색"><div class="wc-book-tools"><button data-only aria-pressed="false">획득 단어만 보기</button><button data-weak aria-pressed="false">취약 단어</button><button data-cards aria-pressed="false">획득 카드</button><button data-review-start>취약 단어 복습</button></div><p class="wc-note" data-book-status role="status"></p><div class="wc-scroll" data-book-table><table class="wc-table"><thead><tr><th>단어</th><th>출현</th><th>성공</th><th>놓침</th><th>성공률</th><th>평균/최고</th></tr></thead><tbody data-rows></tbody></table></div><div class="wc-cards" data-book-cards hidden></div><div class="wc-actions"><button data-prev>이전</button><span data-page-label></span><button data-next>다음</button></div><p class="wc-note">숙련도는 게임 성공률과 복습 평가를 바탕으로 표시됩니다. 발음은 기기 음성 기능을 사용합니다.</p></section><section data-review hidden><div class="wc-head"><h3>취약 단어 복습</h3><button data-review-back>도감으로</button></div><p class="wc-note" data-review-progress></p><div class="wc-review-card"><b data-review-word></b><small data-review-ipa></small><button data-review-speak>발음 듣기</button><div data-review-answer hidden></div><button data-review-reveal>뜻 확인</button></div><div class="wc-review-actions"><button data-review-missed hidden>다시 복습</button><button data-review-known hidden>알고 있어요</button></div><p class="wc-note" data-review-status role="status"></p></section>';
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s),$$=s=>[...dialog.querySelectorAll(s)],menu=$('[data-menu]'),play=$('[data-play]'),result=$('[data-result]'),collection=$('[data-collection]'),input=$('[data-type]'),canvas=$('canvas'),ctx=canvas.getContext('2d'),note=$('[data-note]');
- let bookPool=[],page=0,only=false,weakOnly=false,cardView=false,bookById=new Map(),reviewSession=null;const textCache=new Map();let cramped=false;
+ let bookPool=[],page=0,only=false,weakOnly=false,cardView=false,bookById=new Map(),reviewSession=null;const textCache=new Map();let cramped=false,layoutOverflow=false,speechEpoch=0;
  function show(p){if(p!=='playing')avatar?.dispose();phase=p;menu.hidden=p!=='menu';play.hidden=p!=='playing';result.hidden=p!=='result';collection.hidden=p!=='collection';$('[data-review]').hidden=p!=='review';if(p!=='review'&&p!=='collection')stopSpeech();$('[data-menuhead]').hidden=p==='playing';dialog.classList.toggle('wc-playing',p==='playing');if(p!=='playing'){dialog.style.height='';dialog.style.top='';}}
  function choose(){for(const [sel,value] of [['[data-level]',level],['[data-mode]',mode]])for(const b of $$(sel+' button'))b.setAttribute('aria-pressed',String(b.dataset.value===value));}
  choose();
- for(const b of $$('[data-level] button'))b.onclick=()=>{level=b.dataset.value;choose();};
- for(const b of $$('[data-mode] button'))b.onclick=()=>{mode=b.dataset.value;choose();};
+ for(const b of $$('[data-level] button'))b.onclick=()=>{if(!busy){level=b.dataset.value;choose();}};
+ for(const b of $$('[data-mode] button'))b.onclick=()=>{if(!busy){mode=b.dataset.value;choose();}};
  async function load(which){
   if(!manifest){const response=await fetch(new URL('manifest.json',ROOT),{cache:'no-cache'});if(!response.ok)throw Error('manifest');manifest=await response.json();if(manifest.schemaVersion!==1||!Array.isArray(manifest.files))throw Error('manifest');}
   const levels=which==='all'?Object.keys(LEVELS):[which];
   const lists=await Promise.all(levels.map(async k=>{if(cache.has(k))return cache.get(k);const info=manifest.files.find(f=>f.name===k+'.json');if(!info)throw Error('level');const response=await fetch(new URL(info.name+'?v='+encodeURIComponent(info.gitBlobSha),ROOT));if(!response.ok)throw Error('data');const rows=await response.json();if(!Array.isArray(rows)||rows.length!==info.count)throw Error('count');const list=wordPool(rows,k);if(list.length!==rows.length||new Set(list.map(w=>w.id)).size!==list.length)throw Error('invalid vocabulary');cache.set(k,list);return list;}));return lists.flat();
  }
  function save(e){history[e.word.id]=updateRecord(history[e.word.id],e);queue=queue.then(()=>storage.record(e)).catch(()=>{storageError=true;});}
- function reset(){avatar?.dispose();sceneryCache=null;textCache.clear();cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();lanePicker.reset();input.value='';previous='';receipt=null;}
+ function reset(){avatar?.dispose();sceneryCache=null;textCache.clear();layoutOverflow=false;cramped=false;input.disabled=false;cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();lanePicker.reset();input.value='';previous='';receipt=null;}
  function close(force=false){if(!dialog.open)return true;if(!force&&(phase==='playing'||busy))return false;if(round&&!round.state.done)round.abort();epoch++;stopSpeech();reviewSession=null;reset();busy=false;dialog.close();onClose();return true;}
- function open(){if(dialog.open||!canAccess())return false;epoch++;reset();manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
+ function open(){if(dialog.open||!canAccess())return false;epoch++;reset();$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=false;manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
  function hardwareBack(){if(!dialog.open)return false;if(phase==='playing'||busy)return true;if(phase==='review'){backToBook();return true;}if(phase!=='menu'){show('menu');return true;}close();return true;}
  $('[data-close]').onclick=()=>close();dialog.addEventListener('cancel',e=>{e.preventDefault();hardwareBack();});dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();hardwareBack();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
  const viewport=()=>{if(phase!=='playing')return;const v=window.visualViewport;if(v){dialog.style.height=v.height+'px';dialog.style.top=v.offsetTop+'px';}};
  window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);
  async function start(){
-  if(busy||!canAccess()||!dialog.open)return;busy=true;const generation=++epoch;note.textContent='단어 불러오는 중…';$('[data-start]').disabled=true;$('[data-book]').disabled=true;
+  if(busy||!canAccess()||!dialog.open)return;busy=true;const generation=++epoch;note.textContent='단어 불러오는 중…';$('[data-start]').disabled=true;$('[data-book]').disabled=true;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=true;
   try{await queue;const [words,records]=await Promise.all([load(level),storage.read()]);if(generation!==epoch||!canAccess()||!dialog.open)return;pool=words;history=records;storageError=false;reset();runId=crypto.randomUUID();round=createRound({mode,pool,history,onEvent:save});clock=0;countdown=3;last=performance.now();awaitingReady=matchMedia('(any-pointer:coarse)').matches;show('playing');viewport();$('[data-ready]').hidden=!awaitingReady;if(!awaitingReady)input.focus({preventScroll:true});raf=requestAnimationFrame(frame);}
   catch(e){note.textContent='단어 또는 저장소를 불러오지 못했어요. 연결 및 저장 권한을 확인하고 다시 시도해 주세요.';console.warn('WORD CATCH load',e);}
-  finally{if(generation===epoch){busy=false;$('[data-start]').disabled=false;$('[data-book]').disabled=false;}}
+  finally{if(generation===epoch){busy=false;$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of $('[data-level] button,[data-mode] button'))b.disabled=false;}}
  }
  $('[data-start]').onclick=start;
  $('[data-ready]').onclick=()=>{awaitingReady=false;$('[data-ready]').hidden=true;last=performance.now();input.focus({preventScroll:true});};
- function inputChanged(){if(!round||phase!=='playing'||awaitingReady||countdown>0||round.state.done)return;const text=input.value,answer=normalize(text);if(!answer){previous=text;return;}const active=round.state.active;
+ function inputChanged(){if(!round||phase!=='playing'||!canAccess()||round.state.done)return;if(awaitingReady||countdown>0||cramped||layoutOverflow||document.hidden){input.value='';previous='';return;}const text=input.value,answer=normalize(text);if(!answer){previous=text;return;}const active=round.state.active;
   // Full words are unambiguous because overlapping prefixes cannot spawn together.
   const found=active.find(c=>c.word.answer===answer);if(found){const p=positions.get(found.seq);const card=round.type(text);if(card&&p)effects.push({x:p.x,y:p.y,cw:p.cw,ch:p.ch,word:card.word.word,meaning:card.word.meaning,layout:p,at:performance.now(),combo:round.state.combo});input.value='';previous='';return;}
   if(text.length>previous.length&&!active.some(c=>c.word.answer.startsWith(answer)))round.wrong(previous);previous=text;
  }
- input.addEventListener('input',e=>{if(!e.isComposing)inputChanged();});input.addEventListener('compositionend',inputChanged);input.addEventListener('paste',e=>e.preventDefault());input.addEventListener('drop',e=>e.preventDefault());input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inputChanged();input.value='';previous='';}});canvas.addEventListener('pointerdown',()=>input.focus({preventScroll:true}));
+ input.addEventListener('input',e=>{if(!e.isComposing)inputChanged();});input.addEventListener('compositionend',inputChanged);input.addEventListener('paste',e=>e.preventDefault());input.addEventListener('drop',e=>e.preventDefault());input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();inputChanged();input.value='';previous='';}});canvas.addEventListener('pointerdown',()=>input.focus({preventScroll:true}));
  $('[data-quit]').onclick=()=>{if(phase==='playing'&&round&&!round.state.done&&window.confirm('게임을 중단할까요? 획득 단어는 저장되고 코인은 지급되지 않습니다.')){round.abort();finish();}};
  function size(){const b=canvas.getBoundingClientRect(),w=Math.max(1,b.width),h=Math.max(1,b.height),d=Math.min(window.devicePixelRatio||1,1.75);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}ctx.setTransform(d,0,0,d,0,0);return {w,h};}
  function ellipse(x,y,rx,ry,color,angle=0){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fill();}
@@ -76,9 +76,9 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   if(packed&&lines.length>2){const first=shown.split(/[,，]/)[0].trim();if(first&&first!==shown){shown=first;lines=wrapText(shown,width-6);}}
   if(!packed&&lines.length<=2)for(const clause of clauses.slice(1)){const candidate=shown+'; '+clause,l=wrapText(candidate,width-6);if(l.length>2)break;shown=candidate;lines=l;}
   const ch=12+en.length*(e+2)+lines.length*(korean+2)+15;
-  const value={en,e,korean,lines,ch,more:shown!==core};textCache.set(key,value);return value;
+  const value={en,e,korean,lines,ch,more:shown!==core};if(textCache.size>=512)textCache.clear();textCache.set(key,value);return value;
  }
- function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90)return [];const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
+ function arrange(w,h){const active=round.state.active,n=active.length;if(!n||w<200||h<90){layoutOverflow=!!n;return [];}const compact=h<320||w<600,baseCols=w<410?2:w<650?3:Math.max(3,Math.min(5,Math.floor(w/200))),old=active.slice().sort((a,b)=>a.seq-b.seq),gap=5;
   let best=null;
   // Try persistent randomized lanes first. On a crowded keyboard viewport, use a
   // balanced layout and only then the compact card format. Keep both languages.
@@ -91,6 +91,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
    const maxHeight=Math.max(...heights),candidate={cols,groups,maxHeight,packed};if(!best||maxHeight<best.maxHeight)best=candidate;
    if(maxHeight<=h-8){best=candidate;break search;}
   }
+  if(!best||best.maxHeight>h-8){layoutOverflow=true;return [];}layoutOverflow=false;
   const {cols,groups}=best,laneWidth=w/cols,result=[];
   for(let lane=0;lane<cols;lane++){const g=groups[lane].sort((a,b)=>a.p-b.p),needed=g.reduce((sum,v)=>sum+v.ch+gap,0),avatarSpace=Math.min(165,Math.max(42,h*.25));let cursor=3;
    const bottom=Math.min(h-3,Math.max(h-avatarSpace,needed+3));
@@ -239,33 +240,33 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
   for(const e of effects)catchEffect(e,now,hand,w<600||h<320);
   if(!portrait){ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff2c4';ctx.fillText('아바타 표시를 확인해 주세요',bx,h-8);}
  }
- function frame(now){if(phase!=='playing'||!round)return;if(!canAccess()){close(true);return;}const dt=document.hidden?0:Math.max(0,Math.min(.12,(now-last)/1000));last=now;const box=canvas.getBoundingClientRect();cramped=box.height<155||box.width<280;if(!awaitingReady&&!cramped)clock+=dt;countdown=Math.max(0,3-clock);const count=$('[data-count]');count.hidden=awaitingReady||(!cramped&&countdown<=0);count.textContent=cramped?'화면 공간을 넓혀 주세요':String(Math.ceil(countdown));count.style.fontSize=cramped?'16px':'';if(countdown<=0&&!round.state.done)round.advance(clock-3);
-  const s=round.state,m=MODES[mode],remain=Math.max(0,Math.ceil(60-s.elapsed));$('[data-time]').textContent=s.elapsed>60?'마무리':String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');$('[data-progress]').textContent='획득 '+s.caught+'/'+m.count;$('[data-life]').textContent='♥'.repeat(s.life)+'♡'.repeat(m.life-s.life);$('[data-combo]').textContent='COMBO '+s.combo;$('[data-coins]').textContent='✦ +'+Math.floor(s.caught*m.coin);draw(now);if(s.done&&effects.length===0){finish();return;}raf=requestAnimationFrame(frame);
+ function frame(now){if(phase!=='playing'||!round)return;if(!canAccess()){close(true);return;}const dt=document.hidden?0:Math.max(0,Math.min(.12,(now-last)/1000));last=now;const box=canvas.getBoundingClientRect();cramped=box.height<155||box.width<280;if(!awaitingReady&&!cramped&&!layoutOverflow)clock+=dt;countdown=Math.max(0,3-clock);const count=$('[data-count]');count.hidden=awaitingReady||(!cramped&&countdown<=0);count.textContent=cramped?'화면 공간을 넓혀 주세요':String(Math.ceil(countdown));count.style.fontSize=cramped?'16px':'';if(countdown<=0&&!round.state.done&&!cramped&&!layoutOverflow&&!awaitingReady)round.advance(clock-3);
+  const s=round.state,m=MODES[mode],remain=Math.max(0,Math.ceil(60-s.elapsed));$('[data-time]').textContent=s.elapsed>60?'마무리':String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');$('[data-progress]').textContent='획득 '+s.caught+'/'+m.count;$('[data-life]').textContent='♥'.repeat(s.life)+'♡'.repeat(m.life-s.life);$('[data-combo]').textContent='COMBO '+s.combo;$('[data-coins]').textContent='✦ +'+Math.floor(s.caught*m.coin);draw(now);if(layoutOverflow||cramped){count.hidden=false;count.textContent='화면 공간을 넓혀 주세요 · 일시정지';count.style.fontSize='16px';}if(s.done&&effects.length===0){finish();return;}raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{last=performance.now();});
  async function finish(){if(!round||phase!=='playing')return;cancelAnimationFrame(raf);const s=round.state,amount=round.reward(),id=runId,generation=epoch;input.blur();show('result');busy=true;
   const rate=s.caught+s.missed?Math.round(100*s.caught/(s.caught+s.missed)):0;const title=s.reason==='clear'?'CATCH COMPLETE!':s.reason==='gameover'?'GAME OVER':'게임 중단';
   result.innerHTML='<h2>'+title+'</h2><p class="wc-note">'+esc(level==='all'?'전체':LEVELS[level])+' · '+esc(MODES[mode].label)+' · '+s.elapsed.toFixed(1)+'초</p><div class="wc-results">'+[['단어 획득',s.caught+' / '+s.spawned],['획득 성공률',rate+'%'],['새 단어',s.newWords+'개'],['반복 획득',s.repeat+'회'],['놓친 단어',s.missed+'개'],['최고 콤보',s.best],['오타 입력',s.wrong],['미완료 단어',s.spawned-s.caught-s.missed]].map(a=>'<div class="wc-result">'+a[0]+'<b>'+a[1]+'</b></div>').join('')+'</div><p data-reward class="wc-note">기록 저장 중…</p><div class="wc-actions"><button data-retry disabled>다시 하기</button><button data-result-menu disabled>메뉴로 돌아가기</button><button data-reward-retry hidden>보상 재시도</button></div><p class="wc-note">놓친 단어: '+(s.results.filter(r=>r.kind==='missed').map(r=>esc(r.word.word)+' ('+esc(r.word.meaning)+')').join(' · ')||'없음')+'</p>';
-  const info=$('[data-reward]'),retry=$('[data-reward-retry]');async function settle(){busy=true;retry.disabled=true;try{await queue;if(generation!==epoch||!canAccess())return;receipt=amount?await wallet?.earn({source:'test',id:'word-catch:'+id,amount}):{ok:true};if(generation!==epoch)return;info.textContent=(storageError?'일부 학습 기록 저장 실패. ':'단어 도감 저장 완료. ')+(receipt?.ok?'WITH COIN +'+amount:'코인 저장 실패. 재시도 가능.');retry.hidden=!amount||!!receipt?.ok;}catch{info.textContent='보상 저장 실패. 재시도해 주세요.';retry.hidden=!amount;}finally{if(generation===epoch){busy=false;retry.disabled=false;$('[data-retry]').disabled=false;$('[data-result-menu]').disabled=false;}}}
-  retry.onclick=settle;$('[data-retry]').onclick=()=>{if(!busy){show('menu');start();}};$('[data-result-menu]').onclick=()=>{if(!busy)show('menu');};await settle();
+  const info=$('[data-reward]'),retry=$('[data-reward-retry]');async function settle(){busy=true;retry.disabled=true;$('[data-retry]').disabled=true;$('[data-result-menu]').disabled=true;try{await queue;if(generation!==epoch||!canAccess())return;receipt=amount?await wallet?.earn({source:'test',id:'word-catch:'+id,amount}):{ok:true};if(generation!==epoch)return;info.textContent=(storageError?'일부 학습 기록 저장 실패. ':'단어 도감 저장 완료. ')+(receipt?.ok?'WITH COIN +'+amount:'코인 저장 실패. 재시도 가능.');retry.hidden=!amount||!!receipt?.ok;}catch{info.textContent='보상 저장 실패. 재시도해 주세요.';retry.hidden=!amount;}finally{if(generation===epoch){busy=false;retry.disabled=false;$('[data-retry]').disabled=false;$('[data-result-menu]').disabled=false;}}}
+  retry.onclick=()=>{if(!busy)void settle();};$('[data-retry]').onclick=()=>{if(!busy){show('menu');start();}};$('[data-result-menu]').onclick=()=>{if(!busy)show('menu');};await settle();
  }
- function stopSpeech(){try{globalThis.speechSynthesis?.cancel();}catch{}}
+ function stopSpeech(){speechEpoch++;try{globalThis.speechSynthesis?.cancel();}catch{}}
  function speakWord(w,status){
   if(!w||!canAccess())return;
   const synth=globalThis.speechSynthesis;
   if(!synth||typeof SpeechSynthesisUtterance==='undefined'){status.textContent='이 기기에서는 발음 재생을 지원하지 않습니다.';return;}
   try{
-   synth.cancel();const utter=new SpeechSynthesisUtterance(w.word);utter.lang='en-US';utter.rate=.88;
+   stopSpeech();const token=speechEpoch,utter=new SpeechSynthesisUtterance(w.word);utter.lang='en-US';utter.rate=.88;
    const voices=synth.getVoices(),voice=voices.find(v=>v.localService&&v.lang==='en-US')||voices.find(v=>v.localService&&/^en[-_]/i.test(v.lang))||voices.find(v=>v.lang==='en-US');
    if(voice)utter.voice=voice;
    status.textContent='발음 재생: '+w.word;
-   utter.onend=()=>{if(status.textContent==='발음 재생: '+w.word)status.textContent='';};
-   utter.onerror=event=>{if(event.error!=='interrupted'&&event.error!=='canceled')status.textContent='영어 음성을 재생하지 못했습니다. 기기의 음성 설정을 확인해 주세요.';};
+   utter.onend=()=>{if(token===speechEpoch&&status.textContent==='발음 재생: '+w.word)status.textContent='';};
+   utter.onerror=event=>{if(token===speechEpoch&&event.error!=='interrupted'&&event.error!=='canceled')status.textContent='영어 음성을 재생하지 못했습니다. 기기의 음성 설정을 확인해 주세요.';};
    synth.speak(utter);
   }catch{status.textContent='발음 재생을 사용할 수 없습니다.';}
  }
  function masteryBadge(r){const m=wordMastery(r);return '<span class="wc-mastery" data-rank="'+m.rank+'">'+m.label+'</span>';}
- function weakWords(){return bookPool.filter(w=>wordMastery(history[w.id]).weak).sort((a,b)=>{const ar=history[a.id],br=history[b.id];return Number(br.reviewLast==='missed')-Number(ar.reviewLast==='missed')||(br.missed||0)-(ar.missed||0)||a.word.localeCompare(b.word);});}
+ function weakWords(){return bookPool.filter(w=>wordMastery(history[w.id]).weak).sort((a,b)=>{const ar=history[a.id],br=history[b.id];return Number(br.reviewLast==='missed')-Number(ar.reviewLast==='missed')||(ar.reviewAt||0)-(br.reviewAt||0)||(br.missed||0)-(ar.missed||0)||a.word.localeCompare(b.word);});}
  function scrollBookTop(){$('[data-book-table]').scrollTop=0;$('[data-book-cards]').scrollTop=0;}
  async function openBook(){if(busy||!canAccess())return;busy=true;const generation=++epoch;note.textContent='도감 불러오는 중…';try{await queue;const [words,records]=await Promise.all([load('all'),storage.read()]);if(generation!==epoch||!canAccess()||!dialog.open)return;bookPool=words;bookById=new Map(words.map(w=>[w.id,w]));history=records;page=0;only=false;weakOnly=false;cardView=false;reviewSession=null;$('[data-search]').value='';$('[data-book-status]').textContent='';show('collection');renderBook();scrollBookTop();note.textContent='';}catch{note.textContent='도감 불러오기 실패. 다시 시도해 주세요.';}finally{if(generation===epoch)busy=false;}}
  function backToBook(){if(busy)return;stopSpeech();reviewSession=null;show('collection');renderBook();scrollBookTop();}

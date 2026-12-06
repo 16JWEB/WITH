@@ -6,7 +6,7 @@ export function wordPool(rows,level){return rows.map(r=>({id:level+':'+normalize
 export function lifetime(mode,word){return mode.fall+Math.min(3,Math.max(0,(word.answer.length-7)*.35));}
 export function selectWord(pool,active,history,random=Math.random){
  const available=pool.filter(w=>!active.some(a=>a.word.answer.startsWith(w.answer)||w.answer.startsWith(a.word.answer)));if(!available.length)return null;
- const weights=available.map(w=>{const h=history[w.id];return !h?.appeared?2:h.missed>0&&h.caught/(h.caught+h.missed)<.7?3:1;});
+ const weights=available.map(w=>{const h=history[w.id];return wordMastery(h).weak?3:!h?.appeared?2:1;});
  let n=random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<available.length;i++){n-=weights[i];if(n<0)return available[i];}return available.at(-1);
 }
 export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{}}){
@@ -18,11 +18,11 @@ export function createRound({mode,pool,history={},random=Math.random,onEvent=()=
  const emit=(kind,card,extra={})=>onEvent({kind,word:card.word,seq:card.seq,...extra});
  function finish(reason){if(state.done)return;state.done=true;state.reason=reason;for(const c of state.active)emit('cancelled',c);state.active=[];}
  function advance(to){
-  if(state.done)return;to=Math.max(state.elapsed,Math.min(63,to));
+  if(state.done||!Number.isFinite(to))return;to=Math.max(state.elapsed,Math.min(63,to));
   while(!state.done){
    const spawnAt=state.spawned<m.count?state.spawned*interval:Infinity;
    const expireAt=Math.min(...state.active.map(c=>c.deadline),Infinity);
-   const next=Math.min(spawnAt,expireAt);if(next>to+1e-8)break;state.elapsed=next;
+   const next=Math.min(spawnAt,expireAt);if(!Number.isFinite(next)||next>to+1e-8)break;state.elapsed=next;
    // Expire before spawning at the same instant; never charge more than remaining lives.
    if(expireAt<=spawnAt){const c=state.active.find(a=>a.deadline===expireAt);state.active=state.active.filter(a=>a!==c);state.missed++;state.combo=0;state.life--;state.results.push({word:c.word,kind:'missed'});emit('missed',c);if(state.life<=0){finish('gameover');break;}}
    else{const word=selectWord(pool,state.active,history,random);if(!word){finish('empty');break;}const card={seq:++state.spawned,word,created:next,deadline:next+lifetime(m,word),wrong:0};state.active.push(card);emit('appeared',card);}
@@ -49,7 +49,7 @@ export function updateRecord(old,event){
 }
 // Review ratings are separate from game appearances, catches, misses and coin rewards.
 export function reviewRecord(old,word,rating){
- if(rating!=='known'&&rating!=='missed')throw Error('Invalid review rating');
+ if(!word?.id||(rating!=='known'&&rating!=='missed'))throw Error('Invalid review rating');
  const r=old?{...old}:{id:word.id,appeared:0,caught:0,missed:0,cancelled:0,clean:0,totalMs:0,bestMs:null};
  r.reviewKnown=(r.reviewKnown||0)+(rating==='known'?1:0);
  r.reviewMissed=(r.reviewMissed||0)+(rating==='missed'?1:0);
@@ -61,8 +61,8 @@ export function wordMastery(record){
  const n=caught+missed,rate=n?caught/n:0;
  const weak=r.reviewLast==='missed'||(missed>0&&rate<.8&&streak<2);
  if(weak)return {label:'복습 필요',rank:1,weak:true};
- if(caught>=5&&rate>=.85||streak>=3)return {label:'숙련',rank:4,weak:false};
- if(caught>=2&&rate>=.7||streak>=2)return {label:'익숙함',rank:3,weak:false};
+ if((caught>=5&&rate>=.85)||streak>=3)return {label:'숙련',rank:4,weak:false};
+ if((caught>=2&&rate>=.7)||streak>=2)return {label:'익숙함',rank:3,weak:false};
  if(n||r.reviewKnown||r.reviewMissed)return {label:'학습 중',rank:2,weak:false};
  return {label:'미학습',rank:0,weak:false};
 }

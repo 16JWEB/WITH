@@ -7,8 +7,9 @@ export const MOJIRI_SET=Object.freeze({id:'mojiri-preview-set',slot:'costume',na
 export const ELSA_PARTS=Object.freeze({head:'elsa-hair',costume:'elsa-dress',back:'elsa-cape',feet:'elsa-shoes'});
 export const ELSA_SET=Object.freeze({id:'elsa-preview-set',slot:'costume',name:'엘사 풀세트',icon:'❄️',description:'엘사 땋은 머리, 크리스탈 드레스, 눈꽃 망토와 얼음 구두를 동시에 착용합니다.',previewOnly:true});
 // Planned set pricing. Receipts, not free test inventory or currently fitted items, determine the deduction.
-export const FASHION_SET_PRICES=Object.freeze({'pikachu-preview-set':1000,'mojiri-preview-set':1400,'elsa-preview-set':1800});
 export const FASHION_SET_PARTS=Object.freeze({'pikachu-preview-set':Object.freeze(['pikachu-outfit','pikachu-tail']),'mojiri-preview-set':Object.freeze(Object.values(MOJIRI_PARTS)),'elsa-preview-set':Object.freeze(Object.values(ELSA_PARTS))});
+// No bundle discount: the set price is always the sum of current component prices.
+export const FASHION_SET_PRICES=Object.freeze(Object.fromEntries(Object.entries(FASHION_SET_PARTS).map(([id,parts])=>[id,parts.reduce((sum,p)=>sum+FASHION_PRICES[p],0)])));
 export function fashionSetQuote(id,hasPurchased=()=>false){
  const parts=FASHION_SET_PARTS[id];if(!parts)return null;
  const purchased=parts.filter(p=>hasPurchased(p)===true),remaining=parts.filter(p=>!purchased.includes(p)),base=FASHION_SET_PRICES[id];

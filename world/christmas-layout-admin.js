@@ -614,7 +614,7 @@ export function buildChristmas(T){
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
  for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
- const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
+ const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)},auroraClock:{value:0},auroraStrength:{value:0}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; uniform float auroraClock,auroraStrength; void main(){vec3 d=normalize(vDir);float h=d.y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));float t=auroraClock*.045;float a=atan(d.x,d.z);float q=(h-.46-.17*sin(a*2.0+t))/.24;float p=(h-.67-.12*cos(a*3.0-t*.7))/.26;float belt=exp(-q*q);float halo=exp(-p*p);float skyFade=smoothstep(.02,.2,h);vec3 glow=mix(vec3(.03,.28,.16),vec3(.16,.035,.24),.5+.5*sin(a*2.0+t*.8));c+=auroraStrength*skyFade*(glow*belt*.43+vec3(.015,.065,.15)*halo*.35);gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
  // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
@@ -791,31 +791,38 @@ export function buildExpansion(T,winter){
   label(-8,-83,'오로라 전망대','유리 엘리베이터');
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.
-  // Three layered auroral curtains: coherent, slowly drifting folds and
-  // vertical light rays with green oxygen emission and violet upper wisps.
-  // Keep the previously lowered base altitudes; no bloom pass or extra lights.
+  // Five overlapping auroral curtains, sky haze and animated landscape color spill.
   const uniforms={clock:{value:0},strength:{value:0}};
   const aurora=new T.Group();aurora.name='Layered natural aurora curtains';
-  const curtains=[{r:142,b:126,h:65,a:4.45,s:-1.45,p:0,gain:1},{r:111,b:151,h:62,a:4.8,s:1.05,p:2.2,gain:.78},{r:69,b:181,h:42,a:3.95,s:2.65,p:4.1,gain:.62}];
+  const curtains=[
+   {r:158,b:126,h:83,a:4.8,s:-1.75,p:0,gain:1.16,w:1.20,tint:0},
+   {r:113,b:151,h:78,a:4.4,s:1.0,p:2.2,gain:.93,w:.91,tint:.48},
+   {r:68,b:181,h:65,a:4.1,s:2.65,p:4.1,gain:.78,w:.75,tint:.16},
+   {r:180,b:102,h:74,a:3.35,s:1.72,p:5.4,gain:.74,w:1.08,tint:.74},
+   {r:43,b:151,h:86,a:3.6,s:-.85,p:7.2,gain:.65,w:.64,tint:.32}
+  ];
+  const compact=typeof matchMedia==='function'&&(matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
+  const lightColors=[new T.Color(0x79f5c9),new T.Color(0x87d9ff),new T.Color(0xc68bff)];
+  const wash=new T.Color(),accent=new T.Color();let baseLight=null;
   for(const c of curtains){
-   const g=new T.PlaneGeometry(1,1,128,20);
-   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p},layerGain:{value:c.gain}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
+   const g=new T.PlaneGeometry(1,1,compact?80:128,compact?12:18);
+   const mat=new T.ShaderMaterial({uniforms:{...uniforms,radius:{value:c.r},base:{value:c.b*.8},height:{value:c.h},arc:{value:c.a},startAngle:{value:c.s},phase:{value:c.p},layerGain:{value:c.gain},waveScale:{value:c.w},tint:{value:c.tint}},side:T.DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,forceSinglePass:true,
     vertexShader:`
-     uniform float clock,radius,base,height,arc,startAngle,phase;
+     uniform float clock,radius,base,height,arc,startAngle,phase,waveScale;
      varying vec2 vUv;varying float fold;
      void main(){
       vUv=uv;
       float u=uv.x,v=uv.y,a=startAngle+arc*u,t=clock*.047+phase;
-      float wave=a*3.0+t+.34*sin(a*1.7-t*.43);
-      float r=radius+sin(wave)*17.0+sin(a*6.0-t*.71)*7.0+sin(a*10.0+t*.42)*2.0;
-      r+=v*(6.0*sin(a*4.0+t*.65)+3.0*sin(a*7.0-t*.3));
+      float wave=a*2.6+t+.65*sin(a*1.7-t*.43);
+      float r=radius+waveScale*(sin(wave)*23.0+sin(a*5.0-t*.71)*9.0+sin(a*9.0+t*.42)*3.0);
+      r+=v*(9.0*sin(a*4.0+t*.65)+4.0*sin(a*7.0-t*.3));
       float edge=base+7.5*sin(a*2.6+t)+3.8*sin(a*6.0-t*.4);
-      float stretch=.92+.08*sin(a*3.4+t*.51);
+      float stretch=.85+.15*sin(a*3.4+t*.51);
       vec3 p=vec3(sin(a)*r,edge+height*v*stretch,cos(a)*r);
       fold=.78+.22*sin(wave+a*2.0);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
      }`,
     fragmentShader:`
-     uniform float clock,strength,phase,layerGain;
+     uniform float clock,strength,phase,layerGain,tint;
      varying vec2 vUv;varying float fold;
      void main(){
       float u=vUv.x,v=vUv.y,t=clock*.065+phase;
@@ -834,22 +841,43 @@ export function buildExpansion(T,winter){
       float detail=1.-smoothstep(.65,2.6,fwidth(rayPhase));
       float fineDetail=1.-smoothstep(.65,2.6,fwidth(finePhase));
       float rays=.66+.22*sin(rayPhase)*detail+.12*sin(finePhase)*fineDetail;
-      float pulse=.8+.2*sin(u*14.+t*.72+.6*sin(u*31.-t*.36));
+      float pulse=.74+.26*sin(u*14.+t*.72+.6*sin(u*31.-t*.36));
+      float travelling=.66+.34*sin(u*27.-clock*.13+phase+1.2*sin(u*8.+t));
       float colorFlow=.5+.5*sin(u*13.+t*.72);
       vec3 green=mix(vec3(.09,.92,.37),vec3(.08,.88,.68),colorFlow);
       vec3 teal=mix(vec3(.10,.68,.94),vec3(.20,.92,.73),.5+.5*sin(u*8.-t*.5));
       vec3 violet=mix(vec3(.36,.27,.92),vec3(.72,.32,.90),.5+.5*sin(u*19.-t*.43));
-      vec3 col=mix(green,teal,smoothstep(.15,.53,y));
-      col=mix(col,violet,smoothstep(.43,.82,y)*(.53+.25*colorFlow));
-      col=mix(col,vec3(.55,1.,.77),core*.26);
+      vec3 col=mix(green,teal,smoothstep(.13,.55,y));
+      col=mix(col,violet,smoothstep(.30,.79,y)*(.62+.26*colorFlow));
+      col=mix(col,vec3(.88,.26,.73),tint*smoothstep(.12,.64,y)*.55);
+      col=mix(col,mix(vec3(.65,1.,.42),vec3(.61,1.,.87),colorFlow),core*.38);
       float wisps=smoothstep(.24,.48,y)*(1.-smoothstep(.68,1.,v))*(.12+.09*rays);
-      float alpha=ends*fold*pulse*strength*layerGain*(broad*(.20+.49*rays)+.24*core+wisps);
+      float veil=lower*exp(-max(0.,y)*1.6)*(1.-smoothstep(.62,1.,v));
+      float alpha=ends*fold*pulse*strength*layerGain*(broad*(.18+.51*rays)*travelling+.32*core+.16*veil+wisps);
       gl_FragColor=vec4(col,clamp(alpha,0.,.82));
      }`});
    const mesh=new T.Mesh(g,mat);mesh.frustumCulled=false;aurora.add(mesh);
   }
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day'){park.update(t,night,pos);tower.updateLighting(t,'night');aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
+  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day',lighting=null){
+   park.update(t,night,pos);tower.updateLighting(t,'night');aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
+   if(lighting){
+    const {hemisphere,sun,sky}=lighting;
+    if(sky?.uniforms?.auroraClock){sky.uniforms.auroraClock.value=t;sky.uniforms.auroraStrength.value=night?1:0;}
+    if(hemisphere&&sun){
+     baseLight??={h:hemisphere.color.clone(),g:hemisphere.groundColor.clone(),s:sun.color.clone(),ambient:hemisphere.intensity,key:sun.intensity};
+     const x=pos?.x||0,z=pos?.z||0,flow=t*.075+x*.011-z*.008,blend=.5+.5*Math.sin(flow),violet=.5+.5*Math.sin(flow*.68+1.8);
+     const pulse=night?(.76+.24*Math.sin(t*.105+Math.sin(flow*.65))):0;
+     wash.copy(lightColors[0]).lerp(lightColors[1],blend*.8).lerp(lightColors[2],violet*.42);
+     accent.copy(lightColors[1]).lerp(lightColors[2],violet*.52);
+     hemisphere.color.copy(baseLight.h).lerp(wash,.48*pulse);
+     hemisphere.groundColor.copy(baseLight.g).lerp(accent,.24*pulse);
+     hemisphere.intensity=baseLight.ambient+.23*pulse;
+     sun.color.copy(baseLight.s).lerp(wash,.19*pulse);
+     sun.intensity=baseLight.key+.10*pulse;
+    }
+   }
+  }};
  }
 
 export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:50,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:8.5});

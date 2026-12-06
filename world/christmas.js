@@ -1,4 +1,4 @@
-import {southwestTree,overlapsRink,buildIceRink,RINK,rinkLanterns} from './ice-rink.js?v=3';
+import {southwestTree,overlapsRink,buildIceRink,RINK} from './ice-rink.js?v=3';
 // Christmas Village v2: handcrafted ruffled boughs, layered snow and paved winter plaza.
 // Navigation remains flat at y=0. Decorative micro-relief is visual only.
 export function winterLayout(){
@@ -8,12 +8,12 @@ export function winterLayout(){
   trees.push({x,z:21,h:4.6+((Math.abs(x)*7)%5)*.26});
  }
  for(const z of [-15,-8,-1,6,13])for(const x of [-21,21])trees.push({x,z,h:4.5+((Math.abs(z)*3)%5)*.32});
- for(const z of [-14,14])for(const x of [-3.55,3.55])lamps.push({x,z,festival:true});
- for(const x of [-10.5,10.5])for(const z of [-4,4])lamps.push({x,z,festival:true});
- // Entrance road shares the festival lantern model, without long tree cables.
- for(const z of [30,42,54,66])lamps.push({x:4.8,z,festival:false});
- // Matching amber lanterns on all four sides, off the ice and pedestrian roads.
- lamps.push(...rinkLanterns());
+ // One orb above the center of each plaza approach, not two along its sides.
+ for(const z of [-14,14])lamps.push({x:0,z,festival:true});
+ for(const x of [-14,14])lamps.push({x,z:0,festival:true});
+ // The released rink stays southwest. Follow the actual south road and north rink detour.
+ for(const z of [30,42,54,66])lamps.push({x:0,z,festival:false});
+ for(const x of [-12,-24,-36,-44.64])lamps.push({x,z:RINK.minZ-7,festival:false});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
  return {trees:trees.filter(t=>!southwestTree(t)&&!(t.x>=8&&t.z<=-5)),lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
 }
@@ -113,47 +113,71 @@ function floatingOrbLayout(rink){
  const z=(rink.minZ+rink.maxZ)/2,w=rink.maxX-rink.minX;
  return Array.from({length:5},(_,i)=>({x:rink.minX+w*(i+1)/6,z,y:14.5,phase:i*.82}));
 }
-function buildFloatingOrbs(T,root,glowTex,rink,mobile){
- const group=new T.Group();group.name='Rink floating golden energy wisps';root.add(group);
- const layout=floatingOrbLayout(rink),n=layout.length,dummy=new T.Object3D(),tau=Math.PI*2;
+// One shared three-layer particle system for the rink and former street lamps.
+export const STREET_ORB_HEIGHT=7,STREET_ORB_SCALE=.60;
+export function energyOrbLayout(rink,lamps){
+ return [...floatingOrbLayout(rink).map(p=>({...p,scale:1,central:true})),...lamps.map((p,i)=>({x:p.x,z:p.z,y:STREET_ORB_HEIGHT,phase:(i+5)*.82,scale:STREET_ORB_SCALE,central:false}))];
+}
+const ORB_DETAIL={
+ mobile:[{counts:[12,8,9],interval:0},{counts:[7,5,6],interval:0},{counts:[4,3,3],interval:.16},{counts:[2,2,2],interval:.65}],
+ pc:[{counts:[18,12,14],interval:0},{counts:[11,7,8],interval:0},{counts:[6,4,4],interval:.12},{counts:[2,2,2],interval:.65}]
+};
+export function energyOrbDetail(p,d,mobile){
+ const levels=ORB_DETAIL[mobile?'mobile':'pc'];
+ return levels[p.central?0:d<=(mobile?26:35)?1:d<=(mobile?55:70)?2:3];
+}
+function buildFloatingOrbs(T,root,glowTex,rink,mobile,lamps){
+ const group=new T.Group();group.name='Shared golden energy wisps';root.add(group);
+ const layout=energyOrbLayout(rink,lamps),n=layout.length,dummy=new T.Object3D();
  const poolMat=new T.MeshBasicMaterial({color:0xffb75a,map:glowTex,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const plane=new T.PlaneGeometry(26,26);plane.rotateX(-Math.PI/2);
- const pools=new T.InstancedMesh(plane,poolMat,n);pools.name='Golden ice illumination';pools.renderOrder=2;group.add(pools);
- layout.forEach((p,i)=>{dummy.position.set(p.x,.067,p.z);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
- // Three shared point clouds, not solid shells: soft overlapping glow forms the energy body.
- function cloud(name,count,size,color,opacity){
-  const geometry=new T.BufferGeometry(),position=new T.BufferAttribute(new Float32Array(n*count*3),3),colors=new T.BufferAttribute(new Float32Array(n*count*3),3);
-  position.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',position);geometry.setAttribute('color',colors);
+ // Central rink pools keep the original size and appearance. Street pools are built below.
+ const pools=new T.InstancedMesh(plane,poolMat,5);pools.name='Golden ice illumination';pools.renderOrder=2;group.add(pools);
+ layout.slice(0,5).forEach((p,i)=>{dummy.position.set(p.x,.067,p.z);dummy.updateMatrix();pools.setMatrixAt(i,dummy.matrix);});pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();
+ function cloud(name,layer,size,color,opacity){
+  const capacity=layout.reduce((sum,p)=>sum+energyOrbDetail(p,0,mobile).counts[layer],0);
+  const geometry=new T.BufferGeometry(),position=new T.BufferAttribute(new Float32Array(capacity*3),3),colors=new T.BufferAttribute(new Float32Array(capacity*3),3),scale=new T.BufferAttribute(new Float32Array(capacity),1);
+  for(const a of [position,colors,scale])a.setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute('position',position);geometry.setAttribute('color',colors);geometry.setAttribute('orbScale',scale);geometry.setDrawRange(0,0);
   const mat=new T.PointsMaterial({color:0xffffff,vertexColors:true,map:glowTex,size,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
-  const tint=new T.Color(color);for(let i=0;i<n*count;i++){const v=.66+.34*(.5+.5*Math.sin(i*2.39996));colors.setXYZ(i,tint.r*v,tint.g*v,tint.b*v);}
-  const mesh=new T.Points(geometry,mat);mesh.name=name;mesh.frustumCulled=false;group.add(mesh);return {count,position,mat};
+  mat.onBeforeCompile=shader=>{shader.vertexShader='attribute float orbScale;\n'+shader.vertexShader.replace('gl_PointSize = size;','gl_PointSize = size * orbScale;');};
+  mat.customProgramCacheKey=()=> 'with-energy-orb-scale-v1';
+  const mesh=new T.Points(geometry,mat);mesh.name=name;mesh.frustumCulled=false;group.add(mesh);
+  return {geometry,position,colors,scale,mat,tint:new T.Color(color),capacity};
  }
- const mist=cloud('Translucent amber energy mist',mobile?12:18,3.7,0xffb647,.34);
- const core=cloud('Flowing warm inner light',mobile?8:12,1.8,0xffe6a1,.52);
- const sparks=cloud('Golden drifting sparks',mobile?9:14,.53,0xffe8ab,.78);
- let last=-Infinity;
- function update(t,festival=1){
-  const f=Math.max(0,Math.min(1,festival));
-  poolMat.opacity=.12+.26*f;mist.mat.opacity=.15+.19*f;core.mat.opacity=.21+.31*f;sparks.mat.opacity=.28+.50*f;
-  if(!Number.isFinite(t)||t-last<(mobile?1/30:1/45))return;last=t;
+ const clouds=[cloud('Translucent amber energy mist',0,3.7,0xffb647,.34),cloud('Flowing warm inner light',1,1.8,0xffe6a1,.52),cloud('Golden drifting sparks',2,.53,0xffe8ab,.78)];
+ const cache=layout.map(p=>({last:-Infinity,counts:[0,0,0],layers:energyOrbDetail(p,0,mobile).counts.map(n=>new Float32Array(n*3))}));
+ const cursors=[0,0,0];let last=-Infinity;
+ function update(t,festival=1,player){
+  const f=Math.max(0,Math.min(1,festival));poolMat.opacity=.12+.26*f;clouds[0].mat.opacity=.15+.19*f;clouds[1].mat.opacity=.21+.31*f;clouds[2].mat.opacity=.28+.50*f;
+  if(!Number.isFinite(t)||t-last<(mobile?1/30:1/45))return;last=t;cursors.fill(0);
   for(let i=0;i<n;i++){
-   const p=layout[i],bob=.38*Math.sin(t*1.15+p.phase)+.12*Math.sin(t*2.4+p.phase*1.7),cy=p.y+bob;
-   for(const [layer,c] of [[0,mist],[1,core],[2,sparks]]){
-    for(let j=0;j<c.count;j++){
-     const k=i*c.count+j,seed=j*2.39996+i*1.73;
-     const rise=(j/c.count+t*(layer===2?.25:.12)+i*.17)%1;
-     const y=(rise-.5)*(layer===2?4.2:layer===0?3.5:2.25);
-     const envelope=Math.pow(Math.max(0,1-Math.pow(Math.abs(rise-.5)*2,1.7)),.65);
-     const a=seed+t*(layer===1?-.9:.65)+y*1.4;
-     const r=(layer===0?1.02:layer===1?.50:1.18)*envelope*(.54+.42*(.5+.5*Math.sin(seed+t*.8)));
-     const drift=.16*Math.sin(t*1.7+seed+y);
-     c.position.setXYZ(k,p.x+Math.cos(a)*r+drift,cy+y,p.z+Math.sin(a)*r+.13*Math.cos(t*1.2+seed));
+   const p=layout[i],state=cache[i],distance=player?Math.hypot(p.x-player.x,p.z-player.z):0,detail=energyOrbDetail(p,distance,mobile);
+   const changed=detail.counts!==state.counts;
+   if(changed||t-state.last>=detail.interval){
+    state.last=t;state.counts=detail.counts;
+    const s=p.scale,bob=(.38*Math.sin(t*1.15+p.phase)+.12*Math.sin(t*2.4+p.phase*1.7))*s,cy=p.y+bob;
+    for(let layer=0;layer<3;layer++){
+     const count=detail.counts[layer],a=state.layers[layer];
+     for(let j=0;j<count;j++){
+      const seed=j*2.39996+i*1.73,rise=(j/count+t*(layer===2?.25:.12)+i*.17)%1;
+      const y=(rise-.5)*(layer===2?4.2:layer===0?3.5:2.25),envelope=Math.pow(Math.max(0,1-Math.pow(Math.abs(rise-.5)*2,1.7)),.65);
+      const angle=seed+t*(layer===1?-.9:.65)+y*1.4,r=(layer===0?1.02:layer===1?.50:1.18)*envelope*(.54+.42*(.5+.5*Math.sin(seed+t*.8))),drift=.16*Math.sin(t*1.7+seed+y);
+      a[j*3]=p.x+(Math.cos(angle)*r+drift)*s;a[j*3+1]=cy+y*s;a[j*3+2]=p.z+(Math.sin(angle)*r+.13*Math.cos(t*1.2+seed))*s;
+     }
+    }
+   }
+   for(let layer=0;layer<3;layer++){
+    const c=clouds[layer],count=state.counts[layer],a=state.layers[layer];
+    for(let j=0;j<count;j++){
+     const k=cursors[layer]++,v=.66+.34*(.5+.5*Math.sin((i*(a.length/3)+j)*2.39996));
+     c.position.setXYZ(k,a[j*3],a[j*3+1],a[j*3+2]);c.colors.setXYZ(k,c.tint.r*v,c.tint.g*v,c.tint.b*v);c.scale.setX(k,p.scale);
     }
    }
   }
-  mist.position.needsUpdate=core.position.needsUpdate=sparks.position.needsUpdate=true;
+  for(let k=0;k<3;k++){const c=clouds[k];c.geometry.setDrawRange(0,cursors[k]);c.position.needsUpdate=c.colors.needsUpdate=c.scale.needsUpdate=true;}
  }
- update(0);return {update,count:n};
+ update(0,1,{x:0,z:70});return {update,count:n};
 }
 function festiveOrnamentLayout(tiers,branchRadius){
  const out=[],tau=Math.PI*2;
@@ -426,29 +450,17 @@ export function buildChristmas(T){
   const radius=Math.hypot(o.w,o.d)*.5+.04;obstacles.push({x:o.x,z:o.z,r:radius,h:o.h,cameraSpheres:[{x:o.x,y:o.h*.5,z:o.z,r:Math.hypot(radius,o.h*.5)}]});
  });
  const lightPoints=[];
- // Tall festival lanterns: triple the original total height (3.05 -> 9.15).
- const mobile=typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches;
- const lampTop=9.15,lampY=8.56,headLift=6.10;
- const postGeo=new T.CylinderGeometry(.086,.14,8.55,12),baseGeo=new T.CylinderGeometry(.23,.34,.22,16),lanternGeo=new T.BoxGeometry(.29,.43,.29),roofGeo=new T.ConeGeometry(.35,.22,4),capGeo=new T.SphereGeometry(.09,12,8);
- const collarGeo=new T.CylinderGeometry(.155,.155,.09,12);
+ // Former street lamps are now floating energy: no posts, bases, or collision.
+ const mobile=typeof matchMedia==='function'&&(matchMedia('(any-pointer:coarse)').matches||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4));
+ const lampTop=STREET_ORB_HEIGHT,lampY=STREET_ORB_HEIGHT;
  const wirePositions=[],festivalBulbs=[],festivalColors=[0xffd38a,0xffe5b0,0xffa980,0xc5e8ff].map(c=>new T.Color(c));
- const lampParts=new Map();let lampGlassMesh=null;
- function lampPart(geo,mat,x,y,z,sx=1,sy=1,sz=1,ry=0,shadow=true){const key=geo.uuid+':'+mat.uuid+':'+shadow;if(!lampParts.has(key))lampParts.set(key,{geo,mat,shadow,parts:[]});lampParts.get(key).parts.push([x,y,z,sx,sy,sz,ry]);}
  function cablePoint(x,z,t){const sag=Math.min(1.25,Math.hypot(x,z)*.085);return {x:x*t,y:12.48+(lampTop-12.48)*t-4*sag*t*(1-t),z:z*t};}
  lamps.forEach(({x,z,festival},i)=>{
-  lampPart(baseGeo,iron,x,.11,z);lampPart(postGeo,iron,x,4.275,z);lampPart(lanternGeo,glass,x,lampY,z,1,1,1,0,false);
-  for(const y of [.28,1.05,4.25,7.95,8.30])lampPart(collarGeo,gold,x,y,z,1,1,1,0,false);
-  for(const dx of [-.17,.17])for(const dz of [-.17,.17])lampPart(box,iron,x+dx,lampY,z+dz,.035,.48,.035);
-  lampPart(box,iron,x,2.21+headLift,z,.38,.075,.38);lampPart(roofGeo,iron,x,2.79+headLift,z,1,1,1,Math.PI/4);lampPart(capGeo,gold,x,2.96+headLift,z);
-  const cameraSpheres=[];for(let y=.45;y<8.35;y+=.55)cameraSpheres.push({x,y,z,r:.31});cameraSpheres.push({x,y:lampY,z,r:.38},{x,y:9,z,r:.35});
-  obstacles.push({x,z,r:.34,h:lampTop,cameraSpheres});
-  lightPoints.push({x,y:lampY,z,color:new T.Color(0xff8d32).multiplyScalar(.62)});
   if(!festival)return;
   const segments=32;for(let j=0;j<segments;j++){const a=cablePoint(x,z,j/segments),b=cablePoint(x,z,(j+1)/segments);wirePositions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
   const n=Math.ceil(Math.hypot(x,z)/.55);
   for(let j=1;j<n;j++){const p=cablePoint(x,z,j/n);festivalBulbs.push({...p,y:p.y-.075,c:(j%7===0?3:j%5===0?2:j%3===0?1:0),phase:i*.55+j*.31});}
  });
- for(const {geo,mat,shadow,parts} of lampParts.values()){const mesh=batch(geo,mat,parts.length,shadow);parts.forEach((p,i)=>put(mesh,i,...p));if(mat===glass){lampGlassMesh=mesh;const white=new T.Color(0xffffff);for(let i=0;i<parts.length;i++)mesh.setColorAt(i,white);mesh.instanceColor.setUsage(T.DynamicDrawUsage);}mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
  const wireGeo=new T.BufferGeometry();wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));root.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x746045})));
  const festivalMesh=batch(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}),festivalBulbs.length);
  const festivalBaseColors=festivalBulbs.map(o=>festivalColors[o.c]);
@@ -467,10 +479,10 @@ export function buildChristmas(T){
  // Soft ground illumination for every lantern, including ones outside the real-light budget.
  const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xff8d38,transparent:true,opacity:.36,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  // One stationary, instanced pool per lantern; no lamp selection or timed fade.
- const floatingOrbs=buildFloatingOrbs(T,root,glowTex,RINK,mobile);
+ const floatingOrbs=buildFloatingOrbs(T,root,glowTex,RINK,mobile,lamps);
  const poolGeo=new T.PlaneGeometry(26,26);poolGeo.rotateX(-Math.PI/2);
  const pools=batch(poolGeo,poolMat,lamps.length,false);pools.name='Distance graded lantern pools';pools.renderOrder=1;pools.receiveShadow=false;
- const lampLevels=new Float32Array(lamps.length),lampTint=new T.Color(),lampHaloColor=new T.Color(0xff8d32).multiplyScalar(.62);
+ const lampTint=new T.Color();
  lamps.forEach(({x,z},i)=>{put(pools,i,x,.060,z,1,1,1);pools.setColorAt(i,lampTint.setRGB(1,1,1));});
  pools.instanceMatrix.needsUpdate=true;pools.instanceColor.setUsage(T.DynamicDrawUsage);pools.computeBoundingSphere();
  let lastLampX=Infinity,lastLampZ=Infinity;
@@ -479,10 +491,9 @@ export function buildChristmas(T){
   lastLampX=p.x;lastLampZ=p.z;
   for(let i=0;i<lamps.length;i++){
    const {x,z}=lamps[i],level=lampDistanceBrightness(Math.hypot(x-p.x,z-p.z));
-   lampLevels[i]=level;pools.setColorAt(i,lampTint.setRGB(level,level,level));
-   const glassLevel=.28+.72*level;if(lampGlassMesh)lampGlassMesh.setColorAt(i,lampTint.setRGB(glassLevel,glassLevel,glassLevel));
+   pools.setColorAt(i,lampTint.setRGB(level,level,level));
   }
-  pools.instanceColor.needsUpdate=true;if(lampGlassMesh)lampGlassMesh.instanceColor.needsUpdate=true;
+  pools.instanceColor.needsUpdate=true;
  }
  const lp=[],lc=[];lightPoints.forEach(o=>{lp.push(o.x,o.y,o.z);lc.push(o.color.r,o.color.g,o.color.b);});
  const glowGeo=new T.BufferGeometry();glowGeo.setAttribute('position',new T.Float32BufferAttribute(lp,3));glowGeo.setAttribute('color',new T.Float32BufferAttribute(lc,3));
@@ -550,10 +561,9 @@ export function buildChristmas(T){
  for(const spec of specs.slice(0,mobile?2:3)){const l=new T.PointLight(spec.color,spec.power,spec.range,2);l.position.set(spec.x,spec.y,spec.z);l.castShadow=false;root.add(l);treeLights.push({light:l,power:spec.power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
  function updateTreeLights(time,playerPos){
-  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel);
+  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel,p);
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
-  for(let i=0;i<lamps.length;i++){const level=lampLevels[i],j=i;glowColor.setXYZ(j,lampHaloColor.r*level,lampHaloColor.g*level,lampHaloColor.b*level);}
   for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
   festivalMesh.instanceColor.needsUpdate=glowColor.needsUpdate=true;
   for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=festivalLevel*power;}

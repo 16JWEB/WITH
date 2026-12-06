@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('../world/with-fashion-shop-admin.js',import.meta.url),'utf8');
-const {fashionCatalog,fittingVisible,fittingToggle,FASHION_PRICES}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const productsSource=await readFile(new URL('../world/with-fashion-products.js',import.meta.url),'utf8');
+const productsUrl='data:text/javascript;base64,'+Buffer.from(productsSource).toString('base64');
+const {fashionCatalog,fittingVisible,fittingToggle,FASHION_PRICES}=await import('data:text/javascript;base64,'+Buffer.from(source.replace('./with-fashion-products.js?v=1',productsUrl)).toString('base64'));
 const products=[['santa-hat','head'],['winter-scarf','neck'],['pikachu-outfit','costume'],['pikachu-tail','back'],['elsa-hair','head'],['elsa-dress','costume'],['elsa-cape','back'],['elsa-shoes','feet']].map(([id,slot])=>({id,slot}));
 const byId=id=>products.find(p=>p.id===id);
 const item=byId('santa-hat'),original=Object.freeze({head:item.id,neck:'winter-scarf'});
@@ -18,4 +20,4 @@ state=fittingToggle(state,byId('winter-scarf'));assert.equal(state.neck,undefine
 assert.equal(fashionCatalog([...products,{id:'unknown',slot:'face'}]).length,8);
 assert(Object.values(FASHION_PRICES).every(n=>Number.isSafeInteger(n)&&n>0));
 assert(!/localStorage|sessionStorage|\.debit\(|\.grant\(/.test(source));
-console.log('WITH FASHION: catalog, equipment compatibility, immutable original, no purchase writes passed');
+console.log('WITH FASHION: catalog, equipment compatibility, immutable original, no direct storage writes passed');

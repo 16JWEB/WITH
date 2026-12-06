@@ -925,8 +925,8 @@ export function buildWinterLandPreview(T){
  function update(t,night){
   clock.update(t,night);
   rides.advance(t);
-  wheel.update(rides.time('wheel'),night);
-  carousel.update(rides.time('carousel'),night);
+  wheel.update(rides.time('wheel'),night,rides.docked('wheel'));
+  carousel.update(rides.time('carousel'),night,rides.docked('carousel'));
   decor.update(t,night);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
@@ -1071,10 +1071,10 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  const flares=new T.Points(geometry,glow);flares.name='Golden star joints';rotor.add(flares);
  // Per-frame: one rotor angle, 12 translation matrices reused across instanced materials.
  let last=-Infinity,lastNight=null;
- function update(t,night){
+ function update(t,night,force=false){
   if(!Number.isFinite(t))return;
   const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
-  if(t<last||t-last>=(compact?1/30:1/60)||last===-Infinity){
+  if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
    last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,p.z);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
@@ -1250,10 +1250,10 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   fragmentShader:`varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float v=exp(-r*r*7.)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(1.,.76,.33,v*a);}`});
  const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';ride.add(sparkMesh);
  let last=-Infinity,lastNight=null;
- function update(t,night){
+ function update(t,night,force=false){
   if(!Number.isFinite(t))return;
   ride.rotation.y=t*CAROUSEL_MOTION.angularSpeed;
-  if(t<last||t-last>=(compact?1/30:1/60)||last===-Infinity){
+  if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
    last=t;
    for(let i=0;i<CAROUSEL_MOTION.count;i++){
     const p=carouselHorsePose(t,i);dummy.position.set(p.x,p.y,p.z);dummy.scale.set(1,1,1);dummy.rotation.set(0,p.yaw,0);dummy.updateMatrix();

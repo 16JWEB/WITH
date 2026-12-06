@@ -650,14 +650,28 @@ export function buildChristmas(T){
  return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
 }
 
-// Expanded districts around the unchanged original park / winter plaza.
+// Admin-only district registry: +X east, +Z south; row-major 3x3 grid.
+export const ADMIN_WINTER_DISTRICTS=Object.freeze([
+ Object.freeze({number:1,id:'sled',name:'눈썰매장',x:-48,z:-48,half:19}),
+ Object.freeze({number:2,id:'aurora',name:'오로라 전망대',x:0,z:-54,half:15}),
+ Object.freeze({number:3,id:'east-north',name:'학습게임집',x:48,z:-48,half:8}),
+ // Retain the legacy room ID for existing interior checkpoints.
+ Object.freeze({number:4,id:'east-south',name:'빈집터',x:-48,z:-12,half:10}),
+ Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:10}),
+ Object.freeze({number:6,id:'clock-tower',name:'시계탑',x:48,z:-12,half:10,reserved:true}),
+ Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-48,z:48,half:15,reserved:true}),
+ Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:46.5,half:19}),
+ Object.freeze({number:9,id:'market',name:'크리스마스 마켓',x:48,z:48,half:15,reserved:true})
+]);
 export function expansionLayout(winter){
  const oldLimit=winter?24:19,limit=oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
  let seed=winter?98731:48517;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
- // Four open building plots, kept clear of decorative collision objects.
- for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half: winter?11:9});
- // Relocate the existing northeast cottage to the plaza-side shop plot. Keep the ID for room entry/exit.
- {const shop=plots.find(p=>p.id==='east-north');Object.assign(shop,{x:48,z:-48,half:8});}
+ // Only the two existing cottage IDs are used by the shared room builder.
+ if(winter)plots.push(...ADMIN_WINTER_DISTRICTS.filter(p=>p.id==='east-north'||p.id==='east-south'||p.reserved).map(p=>({...p})));
+ else{
+  for(const x of [-1,1])for(const z of [-1,1])plots.push({id:(x<0?'west':'east')+'-'+(z<0?'north':'south'),x:x*(loop-9),z:z*(loop-9),half:9});
+  Object.assign(plots.find(p=>p.id==='east-north'),{x:14,z:-14,half:7});
+ }
  const coreX=winter?24.5:14,coreZ=winter?24.5:19.5,loopWidth=winter?4.2:3.6;
  for(const sign of [-1,1]){
   roads.push({x:0,z:sign*(coreZ+limit)/2,w:winter?5.6:4.5,d:limit-coreZ,axis:'z'});
@@ -672,11 +686,13 @@ export function expansionLayout(winter){
  if(winter){
   roads.length=0;
   const H=(x,z,w)=>roads.push({x,z,w,d:4.2,axis:'x'}),V=(x,z,d)=>roads.push({x,z,w:4.2,d,axis:'z'});
-  H(-48.25,0,47.5);H(48.25,0,47.5);V(0,-33,17); // north deck approach
+  H(-48.25,0,47.5);H(48.25,0,47.5);V(0,-35,21); // connect the north deck entrance
   H(0,-24.5,108);H(0,23,54);H(0,69,54);
   for(const x of [-25,25])V(x,22.25,93.5);
-  V(48,-33.5,18);V(-48,-29.5,10); // house and sled entry paths
-  V(48,18.5,37); // southeast existing cottage access
+  V(48,-34.25,19.5);V(-48,-29.5,10); // existing game cottage and sled entry
+  V(-48,-4.5,9); // relocated housing cottage south-facing door
+  V(48,-4.5,9); // clock-tower plot approach
+  for(const x of [-48,48])V(x,16,32); // link promenade, future park and market
   H(48,23,46);H(-48,23,46);
  }
  const originalRoads=roads.map(p=>({...p}));
@@ -757,6 +773,18 @@ export function buildExpansion(T,winter){
   for(const x of [-8,8]){block(x,.52,-60,4,.18,1,wood);for(const dx of [-1.4,1.4])block(x+dx,.25,-60,.2,.5,.7,rail);for(const dx of [-1.3,0,1.3])solid(x+dx,-60,.55,.8);block(x,.55,-46,.35,1.1,.35,wood);block(x,1.28,-46,.5,.4,.5,gold);}
   label(-8,-42,'오로라 전망대','밤하늘 감상 구역');
   label(55,-43,'학습게임집','기존 ABC 게임');
+  label(-56,-6,'빈집터','하우징 시스템 예정');
+  // Temporary signs and flush corner markers; no new gameplay or plot barriers.
+  const markerMat=new T.MeshStandardMaterial({color:0xc7b69d,roughness:.95});
+  for(const p of ADMIN_WINTER_DISTRICTS.filter(p=>p.reserved)){
+   const signZ=p.id==='clock-tower'?-5:30;
+   label(p.x+7,signZ,p.name,'개발 예정 부지');
+   for(const dx of [-1,1])for(const dz of [-1,1]){
+    const x=p.x+dx*(p.half-.6),z=p.z+dz*(p.half-.6);
+    block(x,.025,z,1.4,.05,.25,markerMat);
+    block(x,.025,z,.25,.05,1.4,markerMat);
+   }
+  }
   // Two animated sky ribbons, one draw call each, visible only at night.
   const uniforms={clock:{value:0},strength:{value:0}};
   const aurora=new T.Group();aurora.name='Admin aurora ribbons';

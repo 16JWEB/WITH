@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'1.79':'1.59';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'1.80':'1.59';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -280,6 +280,7 @@ const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
+let groundHeightAt=()=>0,terrainMesh=null,terrainCameraLimit=null,terrainAirOffset=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,tower=null,towerMode='ground',towerAge=0;
 if(indoors){
  const room=buildCottageRoom(T);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;
@@ -304,12 +305,12 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=3')).buildMeadowPreview(T):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;}
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=4')).buildMeadowPreview(T):(await import('./meadow.js?v=5')).buildMeadow(T);scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;if(adminWorld){expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;}
 }
 if(!(adminWorld&&!winter)){const {buildExpansion}=await import(adminWorld&&winter?'./christmas-layout-admin.js?v=9':'./expansion.js?v=9');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=adminWorld?480:220;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,adminWorld?245:155,adminWorld?340:220);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
-const {upgradeScenery}=await import(adminWorld&&winter?'./visual-upgrade.js?v=9':'./visual-upgrade.js?v=8');
+const {upgradeScenery}=await import(adminWorld?'./visual-upgrade.js?v=10':'./visual-upgrade.js?v=8');
 const gameHouseModule=adminWorld&&winter?await import('./game-house-admin.js?v=2'):null;
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics):null:null);obstacles.push(...sceneryDetail.obstacles);
 if(adminWorld&&winter){const {buildNorthPreview}=await import('./christmas-layout-admin.js?v=9');const north=buildNorthPreview(T);tower=north.tower;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night');};}
@@ -328,7 +329,7 @@ for(const target of doorTargets){const d=doors.find(x=>x.id===target.userData.ho
 if(mapParams.has('fromHouse')){const clean=new URL(location.href);clean.searchParams.delete('fromHouse');try{history.replaceState(null,'',clean.href);}catch(e){console.warn(e);}}
 // Keep the original shadow density by moving the same-sized light frustum with the player.
 const shadowOffset=sun.position.clone();scene.add(sun.target);let shadowX=Infinity,shadowZ=Infinity,shadowY=Infinity;
-function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'?0:Math.round(player.position.y/4)*4;if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x,y+shadowOffset.y,z+shadowOffset.z);}}
+function updateLocalShadows(){const x=Math.round(player.position.x/4)*4,z=Math.round(player.position.z/4)*4,y=towerMode==='ground'&&!terrainMesh?0:Math.round(player.position.y/4)*4;if(x!==shadowX||z!==shadowZ||y!==shadowY){shadowX=x;shadowZ=z;shadowY=y;sun.target.position.set(x,y,z);sun.position.set(x+shadowOffset.x,y+shadowOffset.y,z+shadowOffset.z);}}
 // USAGI v2.5: refined silhouette and exportable, differentiated satin materials.
 // Dimensions are traced in relative proportions from the approved character turnaround.
 const FUR='#ffeab5',FUR_HEX=0xffeab5;
@@ -362,7 +363,7 @@ function updateAppearanceLight(){
   appearanceUniforms.usagiMochiWarmth.value=appearanceMode>=8?finalMochiWarmth(key,sun.color.r,sun.color.b):mochiWarmth(key,sun.color.r,sun.color.b);
  }
 }
-const player=new T.Group();player.name='Usagi';player.position.set(spawn.x,0,spawn.z);player.rotation.y=spawn.heading;scene.add(player);
+const player=new T.Group();player.name='Usagi';player.position.set(spawn.x,groundHeightAt(spawn.x,spawn.z),spawn.z);player.rotation.y=spawn.heading;scene.add(player);
 const rig=new T.Group();rig.name='Character';player.add(rig);
 const plush=new T.MeshStandardMaterial({name:'Usagi satin fur',color:appearancePalette().hex,roughness:appearancePalette().rough,metalness:0});
 const tailMat=new T.MeshStandardMaterial({name:'Cream soft tail',color:0xfff9ef,roughness:vividAppearance?.77:.88,metalness:0});
@@ -727,7 +728,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 const {createDashTrail}=await import('./dash-trail.js?v=5');
 const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=9':'./ice-rink.js?v=3')).overlapsRink:null;
-const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : 0,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
  function createWindEffects(T,scene,{compact=false,indoors=false}={}){
@@ -770,7 +771,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,sur
   }
   function ring(x,y,z,r,life,rx,ry,alpha){put(rings,x,y,z,0,0,0,life,r,rx,ry,0,alpha,1.15);}
   function burst(kind,pos,height,heading,power=1){
-   const x=pos.x,z=pos.z,y=Math.max(.09,height+.09),hx=Math.sin(heading),hz=Math.cos(heading);
+   const x=pos.x,z=pos.z,y=(terrainMesh?pos.y:0)+Math.max(.09,height+.09),hx=Math.sin(heading),hz=Math.cos(heading);
    const air=kind==='double'||kind==='airDash',dash=kind==='airDash'||kind==='groundDash',land=kind==='land';
    const strength=indoors?.65:Math.max(.4,Math.min(1.25,power)),n=compact?5:9;
    if(dash){ring(x,y+.55,z,.66*strength,.26,0,heading,.59);}
@@ -791,7 +792,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,sur
    const hx=dx/dist,hz=dz/dist,h=Math.atan2(hx,hz);carry+=dist*(isAir?(compact?5:8):(compact?2:4));
    const n=Math.min(compact?3:5,Math.floor(carry));carry=Math.min(1,carry-n);
    for(let i=0;i<n;i++){
-    const back=dist*(i+.5)/n+.35,side=range(-.62,.62),x=pos.x-hx*back+hz*side,z=pos.z-hz*back-hx*side,y=Math.max(.13,height+range(.18,1.06));
+    const back=dist*(i+.5)/n+.35,side=range(-.62,.62),x=pos.x-hx*back+hz*side,z=pos.z-hz*back-hx*side,y=(terrainMesh?groundHeightAt(x,z):0)+Math.max(.13,height+range(.18,1.06));
     put(streaks,x,y,z,-hx*.8,range(-.15,.15),-hz*.8,range(.15,.28),range(.045,.072),Math.PI/2,h,0,isAir?.8:.56,-.45,.28,isAir?10:7,.28);
     if(isAir&&i===0)put(arcs,x,y,z,-hx*.6,.15,-hz*.6,.23,.48,0,h,range(-1.7,1.7),.5,.35,1,1,1);
    }
@@ -937,7 +938,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.79':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'1.80':'1.59');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -992,7 +993,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.79':'1.59');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'1.80':'1.59');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1064,7 +1065,7 @@ function finishRoute(){
 }
 function standUp(){
  if(!seat)return false;
- const b=seat.bench;seat=null;player.position.set(b.front.x,0,b.front.z);heading=b.yaw;player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();benchAction.hidden=true;return true;
+ const b=seat.bench;seat=null;player.position.set(b.front.x,groundHeightAt(b.front.x,b.front.z),b.front.z);heading=b.yaw;player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();benchAction.hidden=true;return true;
 }
 function updateSeat(dt){
  const st=seat,b=st.bench;st.time=Math.min(1,st.time+dt);
@@ -1072,6 +1073,7 @@ function updateSeat(dt){
  const finalX=b.x+Math.sin(b.yaw)*.23,finalZ=b.z+Math.cos(b.yaw)*.23;
  player.position.x=t<.32?mix(st.fromX,b.front.x,approach):mix(b.front.x,finalX,sit);
  player.position.z=t<.32?mix(st.fromZ,b.front.z,approach):mix(b.front.z,finalZ,sit);
+ if(terrainMesh)player.position.y=groundHeightAt(player.position.x,player.position.z);
  const turn=seatEase(t/.40),angle=Math.atan2(Math.sin(b.yaw-st.fromHeading),Math.cos(b.yaw-st.fromHeading));
  heading=st.fromHeading+angle*turn;player.rotation.y=heading;
  poseCharacter(dt,0);
@@ -1167,7 +1169,7 @@ function updateDashGesture(dt){
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])dashEl.addEventListener(ev,e=>{if(e.pointerId===dashId)resetDashTouch()});
 dashEl.addEventListener('click',e=>{if(e.detail===0&&e.pointerType!=='touch'){standUp();cancelMagic();if(pendingBench||pendingDoor||pendingArcade)cancelRoute();queuedDash=true}});
 for(const el of [stickEl,jumpEl,dashEl])el.addEventListener('contextmenu',e=>e.preventDefault());
-const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(!dashing&&!groundDash&&!axel&&!axelLanding&&ray.ray.intersectPlane(plane,hit)){setDestination(hit.x,hit.z)}}
+const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();function destination(e){const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);if(dashing||groundDash||axel||axelLanding)return;const flatHit=ray.ray.intersectPlane(plane,hit);const hillHit=terrainMesh?ray.intersectObject(terrainMesh,false)[0]:null;if(hillHit&&(!flatHit||hillHit.distance<ray.ray.origin.distanceTo(hit)))setDestination(hillHit.point.x,hillHit.point.z);else if(flatHit)setDestination(hit.x,hit.z)}
 // Track only touches that begin on the scene; joystick/jump pointers remain independent.
 const sceneTouches=new Map();
 let pinch=null;
@@ -1256,7 +1258,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function cancelCheckpointTransition(){checkpointTransition=false;saveCheckpoint();}
  function initCheckpoint(){
   if(!worldAccess())return;
-  if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,0,p.z);heading=p.heading;player.rotation.y=heading;}
+  if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
   if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,4.5,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
@@ -1316,7 +1318,7 @@ function setDestination(x,z){
  if(towerMode!=='ground')return;
  const found=planRoute(player.position,{x,z},obstacles);cancelRoute();
  if(!found||!found.points.length)return;
- target=new T.Vector3(found.end.x,0,found.end.z);route=found.points;marker.position.set(target.x,winter?.043:.03,target.z);
+ target=new T.Vector3(found.end.x,0,found.end.z);route=found.points;marker.position.set(target.x,groundHeightAt(target.x,target.z)+(winter?.043:.03),target.z);
 }
 function step(dx,dz,dt){
  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)*dt/.12));
@@ -1409,8 +1411,8 @@ function advanceAir(dt){
   if(groundDash?.prep){const p=groundDash.prep;p.age+=dt;if(p.age>=p.turn+p.hold+p.forward)launchAxel(groundDash);return;}
   if(jumpCount===0)return;
   jump+=vy*dt-.5*GRAVITY*dt*dt;vy-=GRAVITY*dt;
-  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if(axel.age>=AXEL_DURATION-1e-8){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed};axel=null;windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
-  if(jump<=0&&vy<=0&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
+  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<=0)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed};axel=null;windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
+  if(jump<=0&&(vy<=0||terrainMesh)&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
 }
 // Pose-only animation controller: no changes to collision, gravity, jump height or dash direction.
 const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -1634,14 +1636,15 @@ function followCamera(dt,instant=false){
  viewYaw+=Math.atan2(Math.sin(yaw-viewYaw),Math.cos(yaw-viewYaw))*k;
  viewPitch+=(pitch-viewPitch)*k;viewDistance+=(distance-viewDistance)*k;
  // Keep the character framed in the air without snapping on every landing.
- const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);
+ const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
  const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-(towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y))/-dy)):viewDistance;
-  const clear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+  const obstacleClear=indoors?Math.min(roomCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+ const clear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
  actualCameraDistance=instant||clear<actualCameraDistance?clear:actualCameraDistance+(clear-actualCameraDistance)*k;
- camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();
+ camera.position.set(focus.x+dx*actualCameraDistance,Math.max(CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);updateLocalShadows();expansion.update(camera);sceneryDetail.update(camera,t);if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();
 }
 
 
@@ -1711,6 +1714,7 @@ if(dashing){cancelRoute();dx=Math.sin(dashHeading);dz=Math.cos(dashHeading);spee
 const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump=jump;
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else if(axel){heading=axel.heading;}else if(axelLanding){heading=axelLanding.heading;}else if(groundDash){heading=groundDash.heading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
 if(groundDash&&!groundDash.prep){const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);advanceGroundDashContact(groundDash,dt,projected,speed,groundDashHeld());}
+ if(terrainMesh){const nextGround=groundHeightAt(player.position.x,player.position.z);if(jumpCount>0)jump=terrainAirOffset(jump,player.position.y,nextGround);player.position.y=nextGround;}
  advanceAir(dt);if(fieldCoins&&!seat&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed')fieldCoins.touch({x:frameStartX,y:frameStartJump,z:frameStartZ},{x:player.position.x,y:jump,z:player.position.z});if(!seat&&!isCasting()&&(dashing||groundDash&&!groundDash.prep||axel))windFX?.trail(dt,player.position,jump,player.position.x-frameStartX,player.position.z-frameStartZ,!!(dashing||axel));else windFX?.idle();const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash,axel,landing:axelLanding,air:jumpCount>0,airDash:dashing});if(!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingArcade?'게임기로 달려가는 중':pendingBench?'벤치로 달려가는 중':seat?'벤치에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
@@ -3176,7 +3180,7 @@ function makeScarf(){
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
 
 initCheckpoint();
-if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=2');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
+if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=3');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. 인터넷 연결 및 WebGL 지원을 확인한 뒤 새로고침해 주세요. ('+e.message+')';console.error(e)}})();
 </script></body></html>

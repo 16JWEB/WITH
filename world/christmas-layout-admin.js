@@ -1124,7 +1124,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:50,z:-27,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH LAND';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
@@ -1147,23 +1147,26 @@ export function buildWinterLandPreview(T){
  solid(cl.x,cl.z,3.1,19.2);
  // Stage 2: retain the original position, west-facing axis and collision envelope.
  const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
- floor(wg,33,12,stone);
+ floor(wg,42,17,stone);
  const wheelCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
  const wheel=buildGoldenFerrisWheel(T,wg,w,{compact:wheelCompact});
  const wheelObstacleStart=obstacles.length;
- for(let z=-12.5;z<=12.5;z+=2.5)solid(w.x,w.z+z,2.75,4);
- for(const x of [-2.5,2.5])for(const z of [-8.3,8.3])solid(w.x+x,w.z+z,.85,w.hub);
+ for(let z=-18;z<=18;z+=3)solid(w.x-1.8,w.z+z,4.4,7);
+ for(const x of [-.8,3.2])for(const z of [-10.7,10.7])solid(w.x+x,w.z+z,1.05,w.hub);
  for(let i=wheelObstacleStart;i<obstacles.length;i++)obstacles[i].parkRideId='wheel';
  const ca=WINTER_LAND.carousel,cg=group(ca.x,ca.z,'Winter carousel');
+ cg.scale.setScalar(ca.scale);
  const carousel=buildGoldenCarousel(T,cg,ca,{compact:wheelCompact});
- solid(ca.x,ca.z,6.45,6.8);obstacles[obstacles.length-1].parkRideId='carousel';
+ solid(ca.x,ca.z,6.46*ca.scale,6.8*ca.scale);obstacles[obstacles.length-1].parkRideId='carousel';
  // Redundant word-game booth and winter shop removed; the main game house is retained.
  const decor=buildWinterLandDecor(T,{compact:wheelCompact});root.add(decor.root);obstacles.push(...decor.obstacles);
  const rides=createWinterRideController();
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
- for(let i=0;i<9;i++){const h=(i+1)*.19,x=w.x-4.55+i*.45;block(root,wood,x,h*.5,w.z,.46,h,1.75);block(root,gold,x,h+.012,w.z,.46,.024,1.75);}
+ for(let i=0;i<12;i++){const h=(i+1)*.21,x=w.x-8.65+i*.48;block(root,wood,x,h*.5,w.z,.49,h,2.8);block(root,gold,x,h+.012,w.z,.49,.024,2.8);}
+ // Landing deck meets the enlarged cabin's west doorway at its lowest point.
+ block(root,wood,w.x-5.75,1.26,w.z,1.0,2.52,2.8);block(root,gold,w.x-5.75,2.53,w.z,1.0,.035,2.8);
  function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);
@@ -1221,17 +1224,18 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  const R=w.r,H=w.hub,stand=batch();
  // Sculpted double A-frame with layered plinths, gold edges and luminous front ribs.
  for(const side of [-1,1])for(const foot of [-1,1]){
-  const x=foot*8.3,z=side*2.5,top=[0,H,side*1.05],base=[x,.65,z];
+  const x=foot*10.7,z=side===1?.65:-3.2,top=[0,H,side===1?.75:-1.05],base=[x,.65,z];
   stand.box('frame',x,.31,z,1.75,.62,1.65);stand.box('trim',x,.66,z,1.46,.13,1.38);
-  stand.rod('enamel',base,top,.46);stand.rod('frame',[x-.27,.7,z],[ -.18,H-.12,side*1.05],.12);
-  stand.rod('trim',[x+.27,.7,z],[.18,H-.12,side*1.05],.12);
-  for(const offset of [-.24,.24])stand.rod('light',[x+offset,.83,z+side*.39],[offset*.45,H-.3,side*1.44],.055);
+  stand.rod('enamel',base,top,.46);stand.rod('frame',[x-.27,.7,z],[ -.18,H-.12,top[2]],.12);
+  stand.rod('trim',[x+.27,.7,z],[.18,H-.12,top[2]],.12);
+  for(const offset of [-.24,.24])stand.rod('light',[x+offset,.83,z+side*.39],[offset*.45,H-.3,top[2]+side*.39],.055);
  }
- stand.rod('frame',[0,H,-3],[0,H,3],.53);
+ stand.rod('frame',[0,H,-3.6],[0,H,1.0],.53);
  for(const side of [-1,1]){
-  stand.sphere('trim',0,H,side*2.75,.85,.85,.32);
-  stand.ring('light',.61,.045,0,H,side*3.0);
-  stand.rod('frame',[-6.4,4,side*2.2],[6.4,4,side*2.2],.16);
+  const z=side===1?.95:-3.35;
+  stand.sphere('trim',0,H,z,.85,.85,.32);
+  stand.ring('light',.61,.045,0,H,z+side*.25);
+  stand.rod('frame',[-8.3,5,z],[8.3,5,z],.16);
  }
  const standMeshes=stand.finish(root);
  const rotor=new T.Group();rotor.name='Golden truss rotor';rotor.position.y=H;root.add(rotor);
@@ -1269,30 +1273,36 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  // Rounded enclosed gondola: domed cap, sculpted lower shell, amber panoramic windows,
  // fine mullions, beaded bands and continuous luminous rims. Shared geometry for all 12.
  const cab=batch();
- cab.rod('frame',[0,0,0],[0,-.49,0],.11);
- cab.rod('trim',[-.42,-.19,0],[.42,-.19,0],.075);
- cab.lathe('trim',[[.94,-1.02],[.91,-.91],[.77,-.72],[.48,-.56],[.18,-.48],[0,-.51]]);
- cab.lathe('snow',[[.81,-.80],[.73,-.72],[.48,-.57],[.23,-.48],[0,-.475]]);
- cab.lathe('enamel',[[0,-2.05],[.34,-2.04],[.66,-1.96],[.86,-1.79],[.91,-1.58]]);
- cab.lathe('glass',[[.91,-1.58],[.96,-1.44],[.97,-1.26],[.94,-1.08],[.91,-1.02]]);
- cab.ring('trim',.92,.065,0,-1.02,0,true,detail);
- cab.ring('light',.94,.037,0,-1.06,0,true,detail);
- cab.ring('trim',.92,.061,0,-1.58,0,true,detail);
- cab.ring('light',.91,.040,0,-1.63,0,true,detail);
- cab.ring('trim',.71,.045,0,-1.90,0,true,detail);
- for(let k=0;k<8;k++){
-  const a=k*Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
-  cab.rod('frame',[.91*cs,-1.58,.91*sn],[.95*cs,-1.32,.95*sn],.045);
-  cab.rod('trim',[.95*cs,-1.32,.95*sn],[.91*cs,-1.02,.91*sn],.042);
-  cab.sphere('light',.88*cs,-.91,.88*sn,.065,.065,.065);
-  cab.sphere('trim',.79*cs,-1.83,.79*sn,.10,.10,.10);
+ // Full-size cabin: widened floor, tall panoramic windows, curved canopy and open doorway.
+ cab.rod('frame',[0,0,-w.cabinOffset],[0,0,0],.18);
+ cab.rod('frame',[0,0,0],[0,-.48,0],.18);
+ cab.rod('trim',[-.64,-.23,0],[.64,-.23,0],.11);
+ cab.lathe('trim',[[2.04,-1.15],[1.98,-.93],[1.75,-.66],[1.27,-.46],[.65,-.37],[0,-.35]]);
+ cab.lathe('snow',[[1.81,-.66],[1.55,-.54],[1.04,-.38],[.58,-.29],[0,-.27]]);
+ cab.lathe('enamel',[[0,-5.8],[.8,-5.77],[1.5,-5.56],[1.87,-5.35],[2.01,-5.15]]);
+ cab.lathe('ivory',[[0,-5.24],[1.82,-5.24],[1.82,-5.15],[0,-5.15]]);
+ // Glass panes omit the west-facing entrance (local +Z). No clipping through a solid window on boarding.
+ for(let k=0;k<12;k++){
+  const a=k*Math.PI/6,b=(k+1)*Math.PI/6,mid=(a+b)/2;
+  if(Math.sin(mid)>.70)continue;
+  const g=new T.CylinderGeometry(1.94,1.98,3.79,compact?3:6,1,true,Math.PI/2-b,b-a);
+  cab.add('glass',g,0,-3.125,0);
  }
- cab.sphere('trim',0,-2.025,0,.26,.065,.26);
- // Small interior bench and floor, inside the existing curved cabin shell.
- cab.lathe('ivory',[[0,-1.85],[.62,-1.85],[.67,-1.81],[.67,-1.76],[0,-1.76]]);
- cab.box('enamel',0,-1.49,-.35,.98,.13,.53);
- cab.box('trim',0,-1.59,-.35,.98,.08,.53);
- cab.box('enamel',0,-1.30,-.59,.98,.37,.10);
+ for(const [y,r] of [[-1.15,2.04],[-5.15,2.01],[-5.46,1.78]]){
+  cab.ring('trim',r,.075,0,y,0,true,detail);
+  cab.ring('light',r,.035,0,y-.065,0,true,detail);
+ }
+ for(let k=0;k<12;k++){
+  const a=k*Math.PI/6,cs=Math.cos(a),sn=Math.sin(a);
+  if(sn>.9)continue;
+  cab.rod('frame',[1.96*cs,-5.13,1.96*sn],[1.98*cs,-1.18,1.98*sn],.052);
+  cab.sphere('light',2.0*cs,-1.09,2.0*sn,.09,.09,.09);
+ }
+ // Rear bench faces west; the full-size Usagi sits at the shared seat anchor.
+ cab.box('enamel',0,-4.47,-.93,2.65,.22,1.2);
+ cab.box('trim',0,-4.64,-.93,2.65,.12,1.2);
+ cab.box('enamel',0,-3.89,-1.46,2.65,.94,.18);
+ cab.sphere('trim',0,-5.76,0,.45,.07,.45);
  const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
  // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
  const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
@@ -1322,7 +1332,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   if(!Number.isFinite(t))return;
   const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
   if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
-   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,p.z);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
+   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,w.cabinOffset);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
@@ -1673,10 +1683,10 @@ export const WINTER_LAND_DECOR=Object.freeze({
 });
 export function winterLandDecorPlan(){
  const roads=expansionLayout(true).roads;
- const blocks=[{x:72,z:-72,r:10},{...WINTER_LAND.clock,r:4.8},{...WINTER_LAND.carousel,r:7.2}];
+ const blocks=[{x:72,z:-72,r:10},{...WINTER_LAND.clock,r:4.8},{...WINTER_LAND.carousel,r:7.2*WINTER_LAND.carousel.scale}];
  function clear(x,z,r){
   if(blocks.some(p=>Math.hypot(x-p.x,z-p.z)<r+p.r))return false;
-  const w=WINTER_LAND.wheel;if(Math.abs(x-w.x)<7+r&&Math.abs(z-w.z)<17+r)return false;
+  const w=WINTER_LAND.wheel;if(Math.abs(x-(w.x-1.8))<9+r&&Math.abs(z-w.z)<21+r)return false;
   return !roads.some(p=>Math.abs(x-p.x)<p.w/2+r+.25&&Math.abs(z-p.z)<p.d/2+r+.25);
  }
  const posts=[],rails=[];
@@ -1791,8 +1801,8 @@ export function buildWinterLandDecor(T,{compact=false}={}){
 export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
  const specs={
-  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-5.6,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
-  carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
+  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
+  carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8*WINTER_LAND.carousel.scale},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};
  let last=null;
@@ -1814,10 +1824,10 @@ export function createWinterRideController(){
  function sample(id,index){
   const p=state[id];if(id==='wheel'){
    const w=WINTER_LAND.wheel,q=ferrisWheelPose(w,p.time,index);
-   return {x:w.x+.22,y:q.y-1.60,z:w.z+q.x,heading:-Math.PI/2,scale:.32};
+   return {x:w.x-w.cabinOffset+.53,y:q.y+w.seatY,z:w.z+q.x,heading:-Math.PI/2,scale:1,eye:{x:w.x-w.cabinOffset+.12,y:q.y+w.eyeY,z:w.z+q.x}};
   }
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
-  return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.36,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.57};
+  const s=ca.scale;return {x:ca.x+s*(q.x*Math.cos(a)+q.z*Math.sin(a)),y:s*(q.y+.36),z:ca.z+s*(-q.x*Math.sin(a)+q.z*Math.cos(a)),heading:q.yaw+a+Math.PI/2,scale:1};
  }
  return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,

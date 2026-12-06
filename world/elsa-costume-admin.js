@@ -440,7 +440,7 @@ function elsaCapeSkirtEnvelope(sample,y,a){
 export function elsaCapePoint(sample,u,v,wind=0){
  // Short curved shoulder yoke; the hem fans out well beyond the skirt on both sides.
  const spread=v*v*(3-2*v),edge=Math.abs(2*u-1),a=Math.PI+(u-.5)*lerp(2.12,3.35,spread);
- const top=.732+.042*edge**2,hem=.049+.015*edge**2+.007*Math.cos(u*TAU*7+.5);
+ const top=.716+.036*edge**2,hem=.049+.015*edge**2+.007*Math.cos(u*TAU*7+.5);
  const y=lerp(top,hem,v),p=sample(y,a),skirt=elsaCapeSkirtEnvelope(sample,y,a);
  const radialBody=Math.hypot(p[0],p[2])+.112;
  const radialSkirt=Math.hypot(skirt[0],skirt[2])+.071;
@@ -450,7 +450,9 @@ export function elsaCapePoint(sample,u,v,wind=0){
  const fullness=.035+.15*spread+.075*spread*edge**2;
  const folds=(.012+.044*spread)*Math.cos(u*TAU*6+.35*v)+.014*spread*Math.cos(u*TAU*9-.45*v);
  // Positive radial margin even in the troughs; the center train trails farther back.
- const r=target+fullness+folds,x=Math.sin(a)*r,z=Math.cos(a)*r-.115*spread*(1-.6*edge);
+ const r=target+fullness+folds,attach=clamp(v/.22,0,1),blend=attach*attach*(3-2*attach);
+ const x=lerp(p[0]+.057*Math.sin(a),Math.sin(a)*r,blend);
+ const z=lerp(p[2]+.057*Math.cos(a),Math.cos(a)*r-.115*spread*(1-.6*edge),blend);
  const motion=clamp(wind,0,1)*v*v;
  return [x,y+.21*motion,z-.40*motion];
 }

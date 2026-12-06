@@ -443,7 +443,7 @@ if(worldAccess()){
  const square=buildWithSquare(T,{compact:compactGraphics,winter});scene.add(square.root);obstacles.push(...square.obstacles);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
 }
 if(!winter&&adminWorld&&hasAdminAccess()){
- try{const {buildMeadowWizard}=await import('./meadow-wizard-admin.js?v=2');meadowWizard=buildMeadowWizard(T,{compact:compactGraphics});scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};}catch(error){console.warn('Meadow wizard unavailable',error);}
+ try{const {buildMeadowWizard}=await import('./meadow-wizard-admin.js?v=3');meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:expansion.layout.roads,limit:mapLimit,heightAt:groundHeightAt});scene.add(meadowWizard.root);obstacles.push(...meadowWizard.obstacles);const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);meadowWizard.update(time,pos);};}catch(error){console.warn('Meadow wizard unavailable',error);}
 }
 if(winter&&worldAccess()){
  try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}

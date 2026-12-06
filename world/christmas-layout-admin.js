@@ -1,12 +1,12 @@
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
 // Christmas-only southwest rink: Three.js +Z is south.
-export const RINK=Object.freeze({minX:-19,maxX:19,minZ:29,maxZ:64});
+export const ADMIN_MAP_LIMIT=108,ADMIN_DISTRICT_SIZE=72;
+export const RINK=Object.freeze({minX:-19,maxX:19,minZ:52.25,maxZ:87.25});
 // Keep the outer snow corridor open; lanterns sit toward the map boundary.
 export function rinkLanterns(){
  const lamps=[],add=(x,z)=>lamps.push({x,z,festival:false});
- for(const z of [34,44,54,62]){add(-21.6,z);add(21.6,z);}
- for(const x of [-17,-10,10,17])add(x,RINK.minZ-2);
- for(const x of [-17,-10,10,17])add(x,RINK.maxZ+2);
+ for(const x of [-37,37])for(const z of [48,64,80,96])add(x,z);
+ for(const z of [28,44,94])add(0,z);
  return lamps;
 }
 export function southwestTree(o){return overlapsRink(o,4);}
@@ -40,11 +40,12 @@ export function winterLayout(){
  for(const z of [-14,14])lamps.push({x:0,z,festival:true});
  for(const x of [-14,14])lamps.push({x,z:0,festival:true});
  // Two distinct bypass roads flank the central rink; each gets only one centerline.
- for(const x of [-25,25])for(const z of [34,46,58])lamps.push({x,z,festival:false});
- for(const x of [-12,12])lamps.push({x,z:23,festival:false});
- lamps.push({x:0,z:69,festival:false});
+ for(const x of [-37,37])for(const z of [48,64,80,94])lamps.push({x,z,festival:false});
+ for(const z of [28,44,94])lamps.push({x:0,z,festival:false});
+ for(const z of [-30,-50,-70,-85])lamps.push({x:0,z,festival:false});
+ for(const x of [-55,55])lamps.push({x,z:0,festival:false});
  const gifts=Array.from({length:14},(_,i)=>{const a=i*Math.PI*2/14+.13,r=4.22+(i%3)*.18,w=.67+(i%4)*.17,d=.64+((i+2)%3)*.19,h=.57+(i%5)*.17;return {x:Math.cos(a)*r,z:Math.sin(a)*r,w,d,h,yaw:a+.35*(i%2?1:-1),color:i%5};});
- return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:70,heading:Math.PI},limit:72};
+ return {trees,lamps,gifts,tree:{x:0,z:0,r:4.05,height:13.48},spawn:{x:0,z:106,heading:Math.PI},limit:ADMIN_MAP_LIMIT};
 }
 const TAU=Math.PI*2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
@@ -335,7 +336,7 @@ export function buildChristmas(T){
  }
  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pp,3));pg.setAttribute('color',new T.Float32BufferAttribute(pc,3));pg.setIndex(pi);pg.computeVertexNormals();add(pg,std(0xffffff,{vertexColors:true}),0,0,0,false);
  // Wind-shaped banks along paths, outside the walkable path and clear building plots.
- const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=119+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
+ const banks=[];for(let i=0;i<32;i++){const a=i*TAU/32,r=162+2.7*Math.sin(i*1.7);banks.push([Math.cos(a)*r,Math.sin(a)*r,3.7+rand()*2,.55+rand()*.45,2.5+rand()*1.5,a]);}
  for(const side of [-1,1])for(const z of [-23,-19,-10.8,10.8,19,23])banks.push([side*(4.05+rand()*.3),z,.63+rand()*.30,.13+rand()*.11,1.15+rand()*.45,0]);
  const clearBanks=banks.filter(([x,z,sx,sy,sz])=>!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
  clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
@@ -600,7 +601,7 @@ export function buildChristmas(T){
  const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48,0);starGlow.scale.set(3.7,3.7,1);root.add(starGlow);updateTreeLights(0);
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
- for(let i=0;i<18;i++){const a=i*TAU/18,r=129+rand()*10,h=8+rand()*11,w=7+rand()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
+ for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
  const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; void main(){float h=normalize(vDir).y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
@@ -659,19 +660,19 @@ export function buildChristmas(T){
 
 // Admin-only district registry: +X east, +Z south; row-major 3x3 grid.
 export const ADMIN_WINTER_DISTRICTS=Object.freeze([
- Object.freeze({number:1,id:'sled',name:'눈썰매장',x:-48,z:-48,half:19}),
- Object.freeze({number:2,id:'aurora',name:'오로라 전망대',x:0,z:-54,half:15}),
- Object.freeze({number:3,id:'east-north',name:'학습게임집',x:48,z:-48,half:8}),
+ Object.freeze({number:1,id:'sled',name:'눈썰매장',x:-72,z:-72,half:28.5}),
+ Object.freeze({number:2,id:'aurora',name:'오로라 전망대',x:0,z:-95,half:12}),
+ Object.freeze({number:3,id:'east-north',name:'학습게임집',x:72,z:-72,half:12}),
  // Retain the legacy room ID for existing interior checkpoints.
- Object.freeze({number:4,id:'east-south',name:'빈집터',x:-48,z:-12,half:10}),
- Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:10}),
- Object.freeze({number:6,id:'clock-tower',name:'시계탑',x:48,z:-12,half:10,reserved:true}),
- Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-48,z:48,half:15,reserved:true}),
- Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:46.5,half:19}),
- Object.freeze({number:9,id:'market',name:'크리스마스 마켓',x:48,z:48,half:15,reserved:true})
+ Object.freeze({number:4,id:'east-south',name:'빈집터',x:-72,z:-18,half:15}),
+ Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:15}),
+ Object.freeze({number:6,id:'clock-tower',name:'시계탑',x:72,z:-18,half:15,reserved:true}),
+ Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-72,z:72,half:22.5,reserved:true}),
+ Object.freeze({number:8,id:'rink',name:'아이스링크',x:0,z:69.75,half:28.5}),
+ Object.freeze({number:9,id:'market',name:'크리스마스 마켓',x:72,z:72,half:22.5,reserved:true})
 ]);
 export function expansionLayout(winter){
- const oldLimit=winter?24:19,limit=oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
+ const oldLimit=winter?24:19,limit=winter?ADMIN_MAP_LIMIT:oldLimit*3,loop=oldLimit*1.86,plots=[],trees=[],rocks=[],banks=[],roads=[];
  let seed=winter?98731:48517;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
  // Only the two existing cottage IDs are used by the shared room builder.
  if(winter)plots.push(...ADMIN_WINTER_DISTRICTS.filter(p=>p.id==='east-north'||p.id==='east-south'||p.reserved).map(p=>({...p})));
@@ -693,14 +694,16 @@ export function expansionLayout(winter){
  if(winter){
   roads.length=0;
   const H=(x,z,w)=>roads.push({x,z,w,d:4.2,axis:'x'}),V=(x,z,d)=>roads.push({x,z,w:4.2,d,axis:'z'});
-  H(-48.25,0,47.5);H(48.25,0,47.5);V(0,-35,21); // connect the north deck entrance
-  H(0,-24.5,108);H(0,23,54);H(0,69,54);
-  for(const x of [-25,25])V(x,22.25,93.5);
-  V(48,-34.25,19.5);V(-48,-29.5,10); // existing game cottage and sled entry
-  V(-48,-4.5,9); // relocated housing cottage south-facing door
-  V(48,-4.5,9); // clock-tower plot approach
-  for(const x of [-48,48])V(x,16,32); // link promenade, future park and market
-  H(48,23,46);H(-48,23,46);
+  // Keep the 3x3 district topology while extending links to the relocated facilities.
+  H(-66,0,84);H(66,0,84);
+  V(0,-57.5,67); // core to tower entrance at -90.5
+  H(0,-36.5,144);H(0,44,74);H(0,94,74);
+  V(0,34.25,19.5);V(0,101,14); // south core approach and spawn
+  for(const x of [-37,37])V(x,28.75,130.5);
+  V(72,-52,31.6);V(-72,-46.25,19.5); // game house and sled
+  for(const x of [-72,72])V(x,-7,14);
+  for(const x of [-72,72])V(x,35,70);
+  H(72,44,70);H(-72,44,70);H(72,94,70);H(-72,94,70);
  }
  const originalRoads=roads.map(p=>({...p}));
  function open(x,z,r=2){
@@ -710,14 +713,14 @@ export function expansionLayout(winter){
   return Math.max(Math.abs(x),Math.abs(z))<limit-r;
  }
  // A deterministic loose grove distribution with open paths between districts.
- for(let x=-limit+4;x<=limit-4;x+=7.2)for(let z=-limit+4;z<=limit-4;z+=7.2){
+ for(let x=-limit+4;x<=limit-4;x+=winter?10.8:7.2)for(let z=-limit+4;z<=limit-4;z+=winter?10.8:7.2){
   const xx=x+(rand()-.5)*2.1,zz=z+(rand()-.5)*2.1;
   if(rand()<.56&&open(xx,zz,2.5))trees.push({x:xx,z:zz,h:winter?4.5+rand()*1.35:3.4+rand()*1.1});
   else if(rand()<.55&&open(xx,zz,1.4)){const size=.22+rand()*.22;rocks.push({x:xx,z:zz,r:size,h:.16+rand()*.12});}
   if(winter&&rand()<.45&&open(xx+1.8,zz+1.1,1.1))banks.push({x:xx+1.8,z:zz+1.1,r:.55+rand()*.35,h:.10+rand()*.1});
  }
  // Filter after deterministic generation so all retained scenery stays in place.
- const clearWinter=o=>!(o.z< -27&&((o.x< -27)||(Math.abs(o.x)<22)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
+ const clearWinter=o=>!(o.z< -40&&((o.x< -40)||(Math.abs(o.x)<33)))&&!overlapsRink(o,o.r+3)&&!roads.some(p=>Math.abs(o.x-p.x)<p.w/2+o.r+.7&&Math.abs(o.z-p.z)<p.d/2+o.r+.7);
  return {oldLimit,limit,loop,plots,trees:winter?[]:trees,rocks:winter?rocks.filter(clearWinter):rocks,banks:winter?banks.filter(clearWinter):banks,roads};
 }
 export function buildExpansion(T,winter){
@@ -765,20 +768,20 @@ export function buildExpansion(T,winter){
   function label(x,z,title,sub){const c=document.createElement('canvas');c.width=512;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#684730';ctx.fillRect(0,0,512,160);ctx.strokeStyle='#e5bb78';ctx.lineWidth=10;ctx.strokeRect(8,8,496,144);ctx.textAlign='center';ctx.fillStyle='#fff3d5';ctx.font='bold 43px sans-serif';ctx.fillText(title,256,68);ctx.font='26px sans-serif';ctx.fillText(sub,256,120);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(5.8,1.8),new T.MeshBasicMaterial({map,side:T.DoubleSide}));m.position.set(x,2.4,z);root.add(m);for(const dx of [-2.3,2.3]){block(x+dx,.9,z,.18,1.8,.18,wood);solid(x+dx,z,.23,1.8);}}
   // Northwest: sculpted slope, descent faces south. Solid hill prevents walking into raised snow.
   const verts=[],idx=[],nx=18,nz=24;
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-48+(u-.5)*31,z=-66+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-72+(u-.5)*31,z=-90+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;root.add(hill);
-  for(let x=-61;x<=-35;x+=3.3)for(let z=-63;z<=-39;z+=3.3)solid(x,z,2.45,8.5);
-  for(const x of [-64,-32])for(let z=-65;z<=-35;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -35)block(x,.85,z+1.5,.13,.18,3,rail);}
-  label(-48,-32,'눈썰매장','코스 배치 테스트');
+  for(let x=-85;x<=-59;x+=3.3)for(let z=-87;z<=-63;z+=3.3)solid(x,z,2.45,8.5);
+  for(const x of [-88,-56])for(let z=-89;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
+  label(-72,-56,'눈썰매장','코스 배치 테스트');
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
-  label(-8,-42,'오로라 전망대','유리 엘리베이터');
-  label(55,-43,'학습게임집','기존 ABC 게임');
-  label(-56,-6,'빈집터','하우징 시스템 예정');
+  label(-8,-83,'오로라 전망대','유리 엘리베이터');
+  label(79,-67,'학습게임집','기존 ABC 게임');
+  label(-80,-12,'빈집터','하우징 시스템 예정');
   // Temporary signs and flush corner markers; no new gameplay or plot barriers.
   const markerMat=new T.MeshStandardMaterial({color:0xc7b69d,roughness:.95});
   for(const p of ADMIN_WINTER_DISTRICTS.filter(p=>p.reserved)){
-   const signZ=p.id==='clock-tower'?-5:30;
+   const signZ=p.id==='clock-tower'?p.z+7:p.z-18;
    label(p.x+7,signZ,p.name,'개발 예정 부지');
    for(const dx of [-1,1])for(const dz of [-1,1]){
     const x=p.x+dx*(p.half-.6),z=p.z+dz*(p.half-.6);
@@ -824,7 +827,7 @@ export function buildExpansion(T,winter){
   return {root,obstacles,tower,update(t,night){aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;}};
  }
 
-export const TOWER_SPEC=Object.freeze({x:0,z:-54,height:100,radius:12,walkRadius:10.7,entryZ:-49.5,rideSeconds:14});
+export const TOWER_SPEC=Object.freeze({x:0,z:-95,height:77,radius:12,walkRadius:10.7,entryZ:-90.5,rideSeconds:11});
 export function towerRideHeight(progress,descending=false){
  const p=Math.max(0,Math.min(1,progress)),ease=p*p*(3-2*p);return TOWER_SPEC.height*(descending?1-ease:ease);
 }

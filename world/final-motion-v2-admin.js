@@ -26,7 +26,7 @@ export function createFinalMotionV2(T){
    const add=(n,axis,deg)=>{q[n]=Q(q[n]).multiply(rot(axis,deg*weight)).normalize().toArray();};
    const accent=pulse(f,[42,48,54,60,66,228,246,258,270,282,294]);
    for(const s of S){const d=s==='L'?1:-1,active=s==='L'?asym:0,passive=s==='R'?asym:0,alt=s==='L'?1:-1;
-    add('forearm'+s,[0,d,0],active*(7*accent-2)+passive*(2.5*pulse(f,[45,57,69]))+phrase*(2.5+2*alt*Math.sin((f-222)*Math.PI/12)));
+    add('forearm'+s,[0,d,0],active*(9*accent+1)+passive*(.8+2*pulse(f,[45,57,69]))+phrase*(2.5+2*alt*Math.sin((f-222)*Math.PI/12)));
     add('hand'+s,[0,0,d],active*(7*accent-1)+passive*(3*pulse(f,[45,57,69])));
     add('clavicle'+s,[0,0,d],active*1.8*accent+passive*.8);
    }
@@ -48,6 +48,21 @@ export function createFinalMotionV2(T){
    for(const scale of [1,.5,.25]){const trial={...candidate,q:{...base.q}};for(const n of names)trial.q[n]=Q(base.q[n]).slerp(Q(q[n]),scale).toArray();restore(rig,trial);const m=clearance(rig);
     if(m.penalty<=old.penalty+1e-8&&m.depth<=old.depth+.0005){best=trial;bestMetric=m;break;}}
    if(best===base)rejected++;
+   // Independent arm recovery: a collision on one arm must not cancel the
+   // other arm's accent. Try bounded hinge alternatives against the same
+   // whole-body clearance limits, retaining the already accepted pose.
+   if(asym>0){for(const side of S){
+    const n='forearm'+side,sign=side==='L'?1:-1,original=Q(base.q[n]),active=side==='L';
+    const wanted=asym*weight*(active?5+3*accent:0.9+1.8*pulse(f,[45,57,69]));
+    const existing=original.angleTo(Q(best.q[n]))/D;
+    if(existing>=wanted*.6)continue;
+    let accepted=false;
+    for(const axis of [[0,sign,0],[sign,0,0]]){if(accepted)break;for(const scale of [1,-1,.5,-.5,.25,-.25]){
+     const target=limit(original.clone().multiply(rot(axis,wanted*scale)),original,n),trial={...best,q:{...best.q,[n]:target.toArray()}};
+     restore(rig,trial);const m=clearance(rig);
+     if(m.penalty<=old.penalty+1e-8&&m.depth<=old.depth+.0005){best=trial;bestMetric=m;accepted=true;break;}
+    }}
+   }}
    if(bestMetric.penalty>1e-7){for(const side of S){
     restore(rig,best);const upper=rig.bones['upperArm'+side],hand=pos(rig.bones['hand'+side]),center=pos(rig.bones.chest),out=hand.clone().sub(center);out.y=0;if(out.lengthSq()<1e-8)continue;out.normalize();
     const pivot=pos(upper),dir=hand.clone().sub(pivot);if(dir.lengthSq()<1e-8)continue;const wanted=dir.clone().addScaledVector(out,.025*weight).normalize(),delta=Q().setFromUnitVectors(dir.normalize(),wanted),parent=worldQ(upper.parent);

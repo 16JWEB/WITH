@@ -25,6 +25,18 @@ export function createWorldBackdancers(T,{scene,canAccess,limit,heightAt,canTrav
  if(!canAccess())throw Error('Admin required');
  const human=createHumanFirestarter(T);let count=0,active=null,clip=null,lastFrame=-1,lastTime=-1,plan=null,metrics=null;
  const projected=new T.Vector3();
+ // Fit a conservative swept-stage envelope, not a single frame of the dance.
+ // The world retains its existing obstacle/terrain camera clearance checks.
+ function frameCamera(target,camera){
+  if(!active||!plan||!canAccess())return null;
+  let minX=target.x-1,maxX=target.x+1,minY=target.y-1.2,maxY=target.y+1.2,minZ=target.z-1,maxZ=target.z+1;
+  for(const {a,b} of plan.corridors){minX=Math.min(minX,a.x-RADIUS,b.x-RADIUS);maxX=Math.max(maxX,a.x+RADIUS,b.x+RADIUS);minZ=Math.min(minZ,a.z-RADIUS,b.z-RADIUS);maxZ=Math.max(maxZ,a.z+RADIUS,b.z+RADIUS);}
+  for(const e of active.entries){const y=e.origin.y;minY=Math.min(minY,y-.15);maxY=Math.max(maxY,y+2.65);}
+  target.set((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
+  const halfAngle=Math.min(camera.fov*Math.PI/360,Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.max(.15,camera.aspect)));
+  const radius=Math.hypot(maxX-minX,maxY-minY,maxZ-minZ)/2;
+  return {distance:radius/Math.sin(halfAngle)*1.08, radius};
+ }
  function observe(now,renderer,camera,mediaTime,sourceTime){
   if(!active||!metrics||!canAccess()||!Number.isFinite(now))return;
   if(metrics.last!==null){const dt=now-metrics.last;if(dt>0){metrics.frames++;metrics.elapsed+=dt;metrics.worst=Math.max(metrics.worst,dt);if(dt>50)metrics.slow++;}}
@@ -63,5 +75,5 @@ export function createWorldBackdancers(T,{scene,canAccess,limit,heightAt,canTrav
   const ok=sample<lastTime||sample-lastTime>.3?active.seek(sample):active.apply(sample);
   if(!ok){stop();return false;}lastFrame=frame;lastTime=sample;return true;
  }
- return {select,prepare,tick,stop,observe,report,get count(){return count;},get active(){return !!active;}};
+ return {select,prepare,tick,stop,observe,report,frameCamera,get count(){return count;},get active(){return !!active;}};
 }

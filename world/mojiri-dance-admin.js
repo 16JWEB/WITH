@@ -54,11 +54,13 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   time=(time+dt)%duration;const p=pose(time);
   restore();
   e.set(p.tilt,p.yaw,p.roll);q.setFromEuler(e);rig.quaternion.slerp(q,w);rig.position.y+=p.bob*w;
+  // Optional retarget channels belong to the FIRESTARTER track only. Legacy dance is unchanged.
+  if(p.retarget&&p.shift){rig.position.x+=clamp(p.shift[0],-.06,.06)*w;rig.position.z+=clamp(p.shift[1],-.06,.06)*w;}
   for(let i=0;i<2;i++){
    const l=limbs[i],side=l.side,[spread,shoulder,elbow,wrist]=p.arms[i],[hip,knee,ankle]=p.legs[i];
-   joint(l.arm.bones[0],shoulder,0,side*spread,w,'ZXY');
+   joint(l.arm.bones[0],shoulder,p.retarget?clamp(p.armYaw?.[i]||0,-25,25):0,side*spread,w,'ZXY');
    joint(l.arm.bones[1],-elbow,0,0,w);joint(l.arm.bones[2],wrist,0,0,w);
-   joint(l.leg.bones[0],hip,0,side*3.15,w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
+   joint(l.leg.bones[0],hip,0,side*(p.retarget?clamp(p.hipSpread?.[i]??3.15,-8,9):3.15),w);joint(l.leg.bones[1],knee,0,0,w);joint(l.leg.bones[2],ankle,0,0,w);
    ears[i].rotateZ(side*p.ear*w+p.roll*.24*w);
   }
   contact((p.air||0)*w);return true;

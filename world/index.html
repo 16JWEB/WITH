@@ -225,7 +225,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.26':'1.66';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.27':'1.66';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -280,7 +280,7 @@ const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
-let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null;
+let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
 let interiorCameraLimit=roomCameraLimit;
@@ -324,7 +324,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=18')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=3')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=19')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=3')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=adminWorld?(map.lakeBoundary??null):null;
 }
 if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=35':'./christmas-layout-release.js?v=1');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
@@ -970,7 +970,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=destinationMap(selectedDestination,activeMap,indoors);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.26':'1.66');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.27':'1.66');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1025,7 +1025,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent=indoors?(winter?'크리스마스 마을로 나가는 중…':'초원으로 나가는 중…'):'목조 주택으로 들어가는 중…';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.26':'1.66');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.27':'1.66');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1271,6 +1271,7 @@ const navEdges=new Uint8Array(GRID_N*GRID_N*8);
 const limit=x=>Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT,x));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 function segmentClear(a,b,obs,margin=0){
+ if(lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS+margin))return false;
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
  for(const o of nearbyObstacles(a,b,obs,margin)){const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0;
   const r=o.r+PLAYER_RADIUS+margin;if((a.x+dx*k-o.x)**2+(a.z+dz*k-o.z)**2<r*r-1e-10)return false;}
@@ -1365,7 +1366,7 @@ function canVault(o){return (o.vaultable===true||!!o.benchId)&&Number.isFinite(o
 function vaultTop(o){return groundHeightAt(o.x,o.z)+o.h+VAULT_CLEARANCE;}
 function vaultContact(a,b,ignoreBench=null){
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
- let top=-Infinity,solid=false;
+ let top=-Infinity,solid=!!lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS);
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0,r=o.r+PLAYER_RADIUS;
   if((a.x+dx*k-o.x)**2+(a.z+dz*k-o.z)**2>=r*r-1e-10)continue;
@@ -1456,6 +1457,7 @@ function slideNormal(a,b){
  if(len<1e-8)return null;
  const ux=dx/len,uz=dz/len,ignore=benchPass(a,b),foot=player.position.y+jump;
  let first=Infinity,nx=0,nz=0;
+ const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){first=shore.t*len;nx=n.x;nz=n.z;}}
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   if(ignore&&o.benchId===ignore.id)continue;
   if(jumpCount&&canVault(o)&&foot>=vaultTop(o))continue;
@@ -1473,7 +1475,10 @@ function slideNormal(a,b){
 function slideStep(a,b){
  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
  if(len<1e-8)return a;
- const ux=dx/len,uz=dz/len,normal=slideNormal(a,b);
+ const ux=dx/len,uz=dz/len;
+ // Slide along the continuous waterline instead of stepping around a chain of circles.
+ const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){const contact={x:shore.x,z:shore.z},remain=1-shore.t,inward=Math.min(0,dx*n.x+dz*n.z),tx=(dx-inward*n.x)*remain,tz=(dz-inward*n.z)*remain;const q={x:limit(contact.x+tx+n.x*.0015),z:limit(contact.z+tz+n.z*.0015)};if(moveSegment(a,contact,false)&&moveSegment(contact,q,false))return q;}}
+ const normal=slideNormal(a,b);
  // Stop when facing a wall squarely. With an oblique input, project onto its
  // tangent, then search nearby angles to clear neighboring overlapping colliders.
  let best=a,bestScore=0;

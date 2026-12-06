@@ -25,6 +25,30 @@ export function createLowerBodyV2(T){
   return {residual:pos(f).distanceTo(target),knee:Math.acos(clamp(u.dot(v),-1,1))/D,reachError:Math.abs(raw-dist)};
  }
  function soleY(r,s){const v=V(),[a,b]=r.soleRanges[s];let y=Infinity;for(let i=a;i<b;i++){r.mesh.getVertexPosition(i,v).applyMatrix4(r.mesh.matrixWorld);y=Math.min(y,v.y);}if(!Number.isFinite(y))throw Error('Invalid sole geometry');return y;}
+ // Clip adaptation: preserve the authored knee plane, world ankle/toe orientation,
+ // root and horizontal foot position. Do not apply the synthetic lab pose to a dance.
+ function correctDanceContact(r,s,weight){
+  if(!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid contact weight');
+  const b=r.bones,h=b['thigh'+s],k=b['shin'+s],f=b['foot'+s],toe=b['toe'+s],start=r.parts['foot'+s],end=s==='L'?r.parts.eyeR:r.mesh.geometry.attributes.position.count;
+  const scan=()=>{let y=Infinity;const v=V();for(let i=start;i<end;i++){r.mesh.getVertexPosition(i,v).applyMatrix4(r.mesh.matrixWorld);y=Math.min(y,v.y);}return y;};
+  const before=scan(),saved=[h,k,f,toe].map(b=>b.quaternion.clone()),a=pos(h),m=pos(k),old=pos(f),target=old.clone(),footQ=ori(f),toeQ=ori(toe),l1=k.position.length(),l2=f.position.length();
+  // Limit corrections to nearby support surfaces; a high lifted foot is not a ground contact.
+  if(weight<=0||before>.035||before<-.06)return {applied:false,before,after:before};
+  target.y+=clamp(.0002-before,-.025,.025)*weight;
+  const dir=target.clone().sub(a),dist=dir.length();
+  if(dist<Math.abs(l1-l2)+.0001||dist>l1+l2-.0001)return {applied:false,before,after:before};
+  dir.divideScalar(dist);const pole=m.clone().sub(a);pole.addScaledVector(dir,-pole.dot(dir));
+  if(pole.lengthSq()<1e-8)return {applied:false,before,after:before};pole.normalize();
+  const along=(l1*l1-l2*l2+dist*dist)/(2*dist),mid=a.clone().addScaledVector(dir,along).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-along*along)));
+  const align=(bone,child,p)=>{const u=pos(child).sub(pos(bone)).normalize(),v=p.clone().sub(pos(bone)).normalize();setQ(bone,Q().setFromUnitVectors(u,v).multiply(ori(bone)));};
+  align(h,k,mid);align(k,f,target);setQ(f,footQ);setQ(toe,toeQ);
+  r.group.updateMatrixWorld(true);r.skeleton.update();
+  const after=scan(),delta=Math.max(...[h,k,f,toe].map((b,i)=>b.quaternion.angleTo(saved[i])));
+  if(!Number.isFinite(after)||delta>12*D||Math.abs(after-.0002)>Math.abs(before-.0002)+1e-7||pos(f).distanceTo(target)>.001){
+   [h,k,f,toe].forEach((b,i)=>b.quaternion.copy(saved[i]));r.group.updateMatrixWorld(true);r.skeleton.update();return {applied:false,before,after:before};
+  }
+  return {applied:true,before,after,delta,drift:Math.hypot(pos(f).x-old.x,pos(f).z-old.z)};
+ }
  function apply(r,input={}){
   const c=Object.fromEntries(['x','z','bounce','yaw','tilt','rollL','rollR','toeL','toeR'].map(n=>[n,channel(input[n])]));
   base.apply(r);const b=r.bones,rest=r.lowerRest;
@@ -82,5 +106,5 @@ export function createLowerBodyV2(T){
    function tick(t){if(!canAccess()||!d.open){dispose();return;}if(!paused&&last)time+=Math.min(.05,(t-last)/1000);last=t;const a=apply(r,preset(mode.value,time));cam.position.copy(view.value==='front'?V(0,1.25,3.1):view.value==='side'?V(3.1,1.25,0):V(2.3,1.5,2.6));cam.lookAt(0,.9,0);renderer.render(scene,cam);status.textContent='수평 접지 오차 '+(Math.max(...S.map(s=>a.legs[s].anchorError))*1000).toFixed(2)+' mm · 무릎 '+a.legs.L.knee.toFixed(1)+'° / '+a.legs.R.knee.toFixed(1)+'°';d.dataset.frames=String(Number(d.dataset.frames||0)+1);raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);
   }catch(e){dispose();throw e;}return {close:dispose};
  }
- return {character,apply,preset,verify,preview};
+ return {character,apply,preset,verify,preview,correctDanceContact};
 }

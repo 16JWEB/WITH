@@ -1623,10 +1623,11 @@ export function createWinterRideController(){
   if(index!==null&&(!Number.isInteger(index)||index<0||index>=s.count))return false;
   let best=Infinity,selected=index;
   for(let i=0;i<s.count;i++){if(index!==null&&i!==index)continue;let next=dockTime(id,i);if(next-p.time>s.period-1e-7)next=p.time;if(next<best){best=next;selected=i;}}
+  if(best-p.time<1e-7)best=p.time;
   p.target=best;p.index=selected;return true;
  }
  function advance(t){if(!Number.isFinite(t))return;const dt=last===null?0:Math.max(0,Math.min(.1,t-last));last=t;
-  for(const p of Object.values(state))p.time=p.target===null?p.time+dt:Math.min(p.target,p.time+dt);
+  for(const p of Object.values(state))p.time=p.target===null?p.time+dt:p.target-p.time<=dt+1e-7?p.target:p.time+dt;
  }
  function sample(id,index){
   const p=state[id];if(id==='wheel'){

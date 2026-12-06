@@ -1248,6 +1248,38 @@ export function buildCrystalTower(T){
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
 export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export function winterLandLightPlan(w=WINTER_LAND.wheel,ca=WINTER_LAND.carousel,cl=WINTER_LAND.clock,decor=WINTER_LAND_DECOR){
+ return [
+ {x:decor.gate.x,y:3.9,z:decor.gate.z,color:0xffbc70,power:105,range:17},
+ {x:ca.x,y:5.5,z:ca.z+5*ca.scale,color:0xffc080,power:145,range:24},
+ {x:ca.x+4.1*ca.scale,y:5.4,z:ca.z-3*ca.scale,color:0xffba70,power:145,range:24},
+ {x:cl.x,y:5.6,z:cl.z+4.2,color:0xffc17c,power:135,range:23},
+ {x:cl.x-3.7,y:12.4,z:cl.z,color:0xffd39b,power:105,range:20},
+ {x:w.x-8.8,y:4.4,z:w.z,color:0xffbc70,power:160,range:25},
+ {x:w.x-4.4,y:w.hub*.68,z:w.z-10.5,color:0xffc88d,power:150,range:24},
+ {x:w.x-4.4,y:w.hub*.68,z:w.z+10.5,color:0xffc88d,power:150,range:24},
+ {x:w.x-3.8,y:w.hub+7,z:w.z,color:0xffd49a,power:120,range:22},
+ {x:decor.photo.x,y:3.1,z:decor.photo.z-1.3,color:0xffc780,power:90,range:15},
+ {x:72,y:3.0,z:-49,color:0xffa85b,power:86,range:17},
+ {x:72,y:3.0,z:-65,color:0xffb66f,power:86,range:17}
+ ];
+}
+export function buildWinterLandLights(T,{compact=false,sites=winterLandLightPlan()}={}){
+ const root=new T.Group();root.name='WITH LAND · nearby warm physical lights';
+ const count=compact?2:4,slots=Array.from({length:count},()=>{const light=new T.PointLight(0xffc080,0,24,2);light.castShadow=false;root.add(light);return {light,id:-1,next:-1,level:0};});
+ let last=null,lastSelect=-Infinity;
+ const dist=(s,p)=>Math.hypot(s.x-p.x,s.y-(Number.isFinite(p.y)?p.y+1.2:1.2),s.z-p.z);
+ const weight=(s,p)=>{const d=dist(s,p),q=Math.max(0,Math.min(1,(s.range+12-d)/(s.range+12-7)));return q*q*(3-2*q);};
+ function relocate(slot,id){slot.id=id;const s=sites[id];if(s){slot.light.position.set(s.x,s.y,s.z);slot.light.color.setHex(s.color);slot.light.distance=s.range;}}
+ function update(t,night,pos){if(!Number.isFinite(t))return;const dt=last===null?.016:Math.max(0,Math.min(.12,t-last));last=t;
+  if(!night||!pos){for(const slot of slots){slot.level=slot.light.intensity=0;slot.id=slot.next=-1;}lastSelect=-Infinity;return;}
+  if(t-lastSelect>=.2||t<lastSelect){lastSelect=t;const ranked=sites.map((s,id)=>({id,score:dist(s,pos)-(slots.some(a=>a.id===id&&a.next===id)?2.5:0)})).filter(a=>weight(sites[a.id],pos)>.002).sort((a,b)=>a.score-b.score||a.id-b.id);
+   const desired=new Set(ranked.slice(0,count).map(a=>a.id));for(const slot of slots){slot.next=desired.has(slot.id)?slot.id:-1;if(slot.next>=0)desired.delete(slot.next);}for(const slot of slots)if(slot.next<0&&desired.size){slot.next=desired.values().next().value;desired.delete(slot.next);}
+  }
+  for(const slot of slots){if(slot.id!==slot.next){slot.level*=Math.exp(-dt*13);if(slot.level<.012){slot.level=0;relocate(slot,slot.next);}}if(slot.id===slot.next&&slot.id>=0){const target=weight(sites[slot.id],pos);slot.level+=(target-slot.level)*(1-Math.exp(-dt*6));}slot.light.intensity=slot.id>=0?sites[slot.id].power*slot.level:0;}
+ }
+ return {root,update,stats:{realLights:count,sites:sites.length}};
+}
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH LAND';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
@@ -1307,7 +1339,7 @@ export function buildWinterLandPreview(T){
  });
  function updateCord(t){for(const {id,g} of queueGates)g.update(t,rides.occupied(id)&&rides.docked(id));}
 
- const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
+ const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);const parkLights=buildWinterLandLights(T,{compact:wheelCompact});root.add(parkLights.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
  const platformY=w.hub-w.r-5.15;
@@ -1319,7 +1351,7 @@ export function buildWinterLandPreview(T){
   rides.advance(t);updateCord(t);
   wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
   carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'));
-  decor.update(t,night);ambiance.update(t,night,pos);audio.update(t,pos);
+  decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update,rides,audio};

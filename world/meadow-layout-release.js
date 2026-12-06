@@ -14,7 +14,7 @@ export function hillHeight(x,z){
  const t=(r-16)/34;
  return 12*(1-t*t*(3-2*t));
 }
-const meadowBridgeSpec=bridgeSpec(lakeSpec());
+const meadowLakeSpec=lakeSpec(),meadowBridgeSpec=bridgeSpec(meadowLakeSpec);
 export function meadowSurfaceHeight(x,z){return Math.max(hillHeight(x,z),bridgeHeight(x,z,meadowBridgeSpec));}
 export function hillCameraLimit(origin,dx,dy,dz,wanted){
  const B=bridgeSpec(lakeSpec());

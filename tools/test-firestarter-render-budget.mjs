@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createFirestarterRenderBudget} from '../world/firestarter-render-budget-admin.js';
+let ratio=1.75;const renderer={getPixelRatio:()=>ratio,setPixelRatio:v=>{ratio=v;}};
+const b=createFirestarterRenderBudget(renderer);b.tick(.1);assert.equal(ratio,1.75);b.start();
+for(let i=0;i<120;i++)b.tick(1/60);assert.equal(ratio,1.75);
+for(let i=0;i<3;i++)b.tick(.15);assert.ok(ratio<1.75);
+for(let i=0;i<100;i++)b.tick(.1);assert.ok(ratio>=1.225-1e-9);assert.ok(ratio<=1.226);
+b.restore();assert.equal(ratio,1.75);assert.ok(!b.active);
+ratio=1;b.start();for(let i=0;i<100;i++)b.tick(.1);assert.equal(ratio,.75);b.restore();assert.equal(ratio,1);
+console.log('FIRESTARTER adaptive raster budget: inactive/fast/slow/floor/restore passed');

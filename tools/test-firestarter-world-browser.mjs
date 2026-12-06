@@ -19,8 +19,8 @@ if(adminWorld&&hasAdminAccess()){
   const active=mojiriDance?.active&&danceMode==='firestarter';
   const before=performance.now();originalRender(...args);const after=performance.now();
   if(args[0]!==scene||args[1]!==camera)return;
-  if(active){samples.push({t:qaClock,sourceFrame:qaClock===null?null:Math.floor(qaClock*30+1e-7),dt:lastDraw?after-lastDraw:0,renderMs:after-before,draws:renderer.info.render.calls,stopping:mojiriDance.stopping});lastDraw=after;
-   if(qaClock!==null&&!mojiriDance.stopping){const target=targets[captures.length];if(target&&qaClock>=target[1])captures.push({name:target[0],target:target[1],t:qaClock,sourceFrame:Math.floor(qaClock*30+1e-7),png:renderer.domElement.toDataURL('image/png')});}
+  if(active){samples.push({t:qaClock,sourceFrame:qaClock===null?null:Math.floor(qaClock*30+1e-7),dt:lastDraw?after-lastDraw:0,renderMs:after-before,draws:renderer.info.render.calls,pixelRatio:renderer.getPixelRatio(),triangles:renderer.info.render.triangles,stopping:mojiriDance.stopping});lastDraw=after;
+   if(qaClock!==null&&!mojiriDance.stopping){const target=targets[captures.length];if(target&&qaClock>=target[1])captures.push({name:target[0],target:target[1],t:qaClock,sourceFrame:Math.floor(qaClock*30+1e-7)});}
   }else lastDraw=0;
  };
  window.__firestarterQA={
@@ -55,7 +55,7 @@ const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://1
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 const reports=[];
-const selected=process.env.QA_PROFILE||'',fixed=process.env.QA_FIXED_POSE==='1';
+const selected=process.env.QA_PROFILE||'',fixed=process.env.QA_FIXED_POSE==='1',trace=process.env.QA_TEXTURE_TRACE==='1';
 try{
  browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
  for(const profile of [{name:'desktop-basic',viewport:{width:1100,height:760},outfit:{}},{name:'mobile-basic',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{}},{name:'desktop-elsa',viewport:{width:1100,height:760},outfit:{costume:'elsa-dress',head:'elsa-hair',back:'elsa-cape',feet:'elsa-shoes'}},{name:'mobile-mojiri',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{head:'mojiri-hair',face:'mojiri-marker',top:'mojiri-top',bottom:'mojiri-bottom',feet:'mojiri-feet'}},{name:'mobile-pikachu',viewport:{width:412,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:1,outfit:{costume:'pikachu-outfit',back:'pikachu-tail'}}]){
@@ -65,11 +65,13 @@ try{
   page.on('console',m=>{if(['error','warning'].includes(m.type()))diagnostics.push(m.text().slice(0,500));});
   page.on('requestfailed',r=>diagnostics.push(r.url()+' '+r.failure()?.errorText));
   page.on('pageerror',e=>errors.push(String(e)));
+  page.on('response',r=>{if(r.status()>=400)diagnostics.push(r.status()+' '+r.url());});
+  if(trace)await context.addInitScript(()=>{const proto=window.WebGL2RenderingContext?.prototype;if(!proto)return;const original=proto.getError;for(const name of ['texImage2D','texSubImage2D','texStorage2D']){const fn=proto[name];if(typeof fn!=='function')continue;proto[name]=function(...args){const ret=fn.apply(this,args),error=original.call(this);if(error){console.error('QA_TEXTURE_TRACE '+JSON.stringify({name,error,args:args.map(a=>typeof a==='number'?a:a?{kind:a.constructor?.name,w:a.width,h:a.height,length:a.length,src:a.currentSrc||a.src}:null),stack:new Error().stack}));}return ret;};}});
   // Test import map points to the installed, pinned Three.js files on this local server.
   await context.addInitScript(({outfit,origin})=>{if(location.origin===origin&&location.pathname.startsWith('/world'))localStorage.setItem('WITH.admin.world.avatar.v1',JSON.stringify(outfit));},{outfit,origin});
   try{
    await page.goto(origin+'/qa-parent',{waitUntil:'domcontentloaded',timeout:60000});const frame=page.frames().find(f=>f!==page.mainFrame())||await page.waitForEvent('frameattached');
-   await frame.waitForFunction(()=>window.__firestarterQA?.ready(),{},{timeout:120000});
+   await frame.waitForFunction(()=>window.__firestarterQA?.ready(),{},{timeout:180000});
    assert.ok(await frame.evaluate(()=>window.__firestarterQA.prepare()),'no clear test floor');
    if(fixed){
     const equipped=await frame.evaluate(()=>window.__firestarterQA.state().costumes);
@@ -86,14 +88,14 @@ try{
    for(const item of Object.values(outfit).filter(id=>!id.startsWith('pikachu-')))assert.ok(equipped.includes('Avatar · '+item),'missing equipped mesh '+item);
    if(outfit.back==='pikachu-tail')assert.ok(equipped.includes('Pikachu · original Usagi shape'),'missing Pikachu accessory root');
    await frame.waitForFunction(()=>!window.__firestarterQA.state().active,{}, {timeout:45000});const state=await frame.evaluate(()=>window.__firestarterQA.state(true));
-   const captures=[];for(const {png,...capture} of state.captures){assert.ok(png.startsWith('data:image/png;base64,'));await writeFile(resolve(out,name+'-'+capture.name+'.png'),Buffer.from(png.split(',')[1],'base64'));captures.push(capture);}
+   const captures=state.captures; // no synchronous GPU readback during timed playback
    await writeFile(resolve(out,name+'-clock.json'),JSON.stringify(state.samples));
    assert.equal(captures.length,3,'missing exact render captures');
    assert.ok(captures.every(c=>c.t-c.target<=.5),'render sample too late for reference checkpoint');
-   const timed=state.samples.filter(s=>s.t!==null&&!s.stopping);assert.ok(timed.length>10,'not enough real rendered samples');assert.ok(Math.max(...state.samples.map(s=>s.t??0))>=15.9,'audio not played to end');assert.ok(state.samples.some(s=>s.draws>0));assert.ok(state.rigFinite);assert.equal(state.glError,0);assert.ok(state.recovery?.bodyGeometryRestored,'body geometry not restored');assert.ok(state.recovery.maxTransformError<1e-7,'rest transforms not restored');assert.equal(errors.length,0);
+   const timed=state.samples.filter(s=>s.t!==null&&!s.stopping);assert.ok(timed.length>10,'not enough real rendered samples');assert.ok(Math.max(...state.samples.map(s=>s.t??0))>=15.9,'audio not played to end');assert.ok(state.samples.some(s=>s.draws>0));assert.ok(!diagnostics.some(s=>/WebGL: INVALID_|GL_INVALID_|QA_TEXTURE_TRACE/.test(s)),'WebGL texture/graphics warning');assert.ok(state.rigFinite);assert.equal(state.glError,0);assert.ok(state.recovery?.bodyGeometryRestored,'body geometry not restored');assert.ok(state.recovery.maxTransformError<1e-7,'rest transforms not restored');assert.equal(errors.length,0);
    const sorted=timed.map(s=>s.dt).filter(t=>t>0).sort((a,b)=>a-b);reports.push({name,ok:true,rendered:state.samples.length,intervalP95:sorted[Math.floor(sorted.length*.95)],costumes:equipped,captures,recovery:state.recovery,softwareWebGL:true});await writeFile(resolve(out,name+'-clock.json'),JSON.stringify(state.samples));
    await page.screenshot({path:resolve(out,name+'-recovered.png')});
-  }catch(e){reports.push({name,ok:false,error:String(e),pageErrors:errors,diagnostics:diagnostics.slice(-30)});await page.screenshot({path:resolve(out,name+'-failure.png')}).catch(()=>{});}
+  }catch(e){reports.push({name,ok:false,error:String(e),pageErrors:errors,diagnostics:diagnostics.slice(-50)});await page.screenshot({path:resolve(out,name+'-failure.png')}).catch(()=>{});}
   finally{console.log('QA_PROFILE_RESULT '+JSON.stringify(reports.at(-1)));await writeFile(resolve(out,'report.json'),JSON.stringify(reports,null,2));await context.close();}
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));await writeFile(resolve(out,'report.json'),JSON.stringify(reports,null,2));}

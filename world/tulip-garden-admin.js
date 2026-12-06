@@ -1,6 +1,6 @@
 // Stage 3: deterministic curved tulip ribbons, ground-conforming path, instanced LOD and wind.
 export function tulipPath(){
- const anchors=[[-44.64,-44.64],[-51,-45],[-61,-46],[-77,-48],[-83,-54],[-79,-60],[-72,-63],[-72,-67.25]],points=[];
+ const anchors=[[-34,0],[-38,-13],[-47,-22],[-63,-29],[-65,-39],[-60,-45],[-57,-49],[-57,-52.25]],points=[];
  for(let i=0;i<anchors.length-1;i++){const a=anchors[Math.max(0,i-1)],b=anchors[i],c=anchors[i+1],d=anchors[Math.min(anchors.length-1,i+2)];const n=Math.max(8,Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/.22));for(let j=0;j<n;j++){const t=j/n;const v=k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(-a[k]+3*b[k]-3*c[k]+d[k])*t*t*t);points.push({x:v(0),z:v(1)});}}
  const end=anchors.at(-1);points.push({x:end[0],z:end[1]});return points;
 }
@@ -10,14 +10,12 @@ export function pathDistance(x,z,path){
 export function tulipLayout(heightAt,roads,path=tulipPath()){
  const bands=[0xe94b58,0xffcf42,0xf48cb7,0x915bc8,0xfff3df,0xf58245],flowers=[];
  let seed=78321;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let band=0;band<10;band++)for(let row=0;row<5;row++){
-   const base=-96+band*4.65+row*.62;
-   for(let z0=-103;z0<=-42;z0+=.48){
-    const z=z0+(rnd()-.5)*.16,x=base+2.8*Math.sin((z+72)*.105)+1.0*Math.sin((z+72)*.21)+(rnd()-.5)*.16;
-    if(x<-105||x>-39||z<-105||z>-39||Math.hypot(x+72,z+72)<9.5)continue;
-    if(roads.some(p=>Math.abs(x-p.x)<p.w/2+.65&&Math.abs(z-p.z)<p.d/2+.65)||pathDistance(x,z,path)<2.55)continue;
-    flowers.push({x,z,y:heightAt(x,z)+.012,color:bands[band%bands.length],band,row,scale:.82+rnd()*.34,angle:rnd()*Math.PI*2});
-   }
+ for(let band=0;band<9;band++)for(let row=0;row<5;row++){
+  const r0=17.3+band*3.55+row*.57,count=Math.floor(2*Math.PI*r0/1.13);
+  for(let i=0;i<count;i++){const a=i*2*Math.PI/count+row*.013+(rnd()-.5)*.002,r=r0+.65*Math.sin(a*3)+.42*Math.sin(a*5+.7)+(rnd()-.5)*.09,x=-57+Math.sin(a)*r,z=-57+Math.cos(a)*r;
+   if(r<16.7||r>49.3||roads.some(q=>Math.abs(x-q.x)<q.w/2+.65&&Math.abs(z-q.z)<q.d/2+.65)||pathDistance(x,z,path)<2.65)continue;
+   flowers.push({x,z,y:heightAt(x,z)+.012,color:bands[band%bands.length],band,row,scale:1.02+rnd()*.28,angle:rnd()*Math.PI*2});
+  }
  }
  return flowers;
 }
@@ -33,7 +31,7 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(idx);g.computeVertexNormals();const mesh=new T.Mesh(g,material);mesh.receiveShadow=true;root.add(mesh);
  }
- ribbon(4.55,.040,pathEdge);ribbon(4.2,.053,pathMat);
+ ribbon(4.65,.040,pathEdge);ribbon(4.3,.053,pathMat);
  // One mesh for green stem and folded lanceolate leaves, one for a six-petal cup.
  function geometry(bloom,low,distant=false){
   const vertices=[],colors=[],indices=[];
@@ -77,12 +75,13 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
  for(const c of cells.values()){const near=make(c,'near'),far=make(c,'far'),distant=make(c,'distant');near.visible=false;far.visible=false;distant.visible=true;chunks.push({...c,near,far,distant,mode:'distant'});}
  // Avoid ordinary grass over the S road and planting ribbons, while retaining green gaps.
  function clearGrass(x,z){
-  if(x<-106||x>-38||z<-106||z>-38)return false;
-  if(pathDistance(x,z,path)<2.4)return true;
-  if(Math.hypot(x+72,z+72)<9.5)return false;
-  const base=x-2.8*Math.sin((z+72)*.105)-1.0*Math.sin((z+72)*.21)+96;
-  const b=Math.floor((base+.3)/4.65),local=base-b*4.65;return b>=0&&b<10&&local>=-.3&&local<=2.8&&z>=-103.4&&z<=-41.6;
+  if(x<-108||x>0||z<-108||z>2)return false;
+  if(pathDistance(x,z,path)<2.45)return true;
+  const dx=x+57,dz=z+57,r=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
+  if(r<16.7||r>49.3)return false;
+  const base=r-.65*Math.sin(a*3)-.42*Math.sin(a*5+.7)-17.3,b=Math.floor((base+.3)/3.55),local=base-b*3.55;
+  return b>=0&&b<9&&local>=-.3&&local<=2.58;
  }
  let last=-Infinity;
- return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?23:37,far=compact?120:175;const middle=compact?44:70;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<17;c.mode=mode;}}};
+ return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?16:28,far=compact?130:180;const middle=compact?36:58;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<17;c.mode=mode;}}};
 }

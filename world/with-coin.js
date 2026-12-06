@@ -1,7 +1,7 @@
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=2';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
-const sources=new Set(['abc','field','quest','event','shop','test','word-catch']);
+const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist']);
 const validInt=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=code=>({ok:false,code});
 const blank=()=>({id:'wallet',balance:0,revision:0});

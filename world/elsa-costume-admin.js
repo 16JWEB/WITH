@@ -93,6 +93,56 @@ function elsaHairBaseGeometry(T,sample,compact,point=elsaHairBasePoint){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
+function elsaBraidLane(id,t){
+ // Alternate the outer left and right locks over the middle lock.
+ // A six-crossing plait is not a helix: the unpaired lock remains in its lane.
+ const swaps=6,s=clamp(t,0,1)*swaps,k=Math.min(swaps-1,Math.floor(s)),f=s-k,lanes=[0,1,2];
+ for(let i=0;i<k;i++){const a=i%2===0?0:2,b=1;[lanes[a],lanes[b]]=[lanes[b],lanes[a]];}
+ const outer=k%2===0?0:2,at=lanes.indexOf(id),moving=at===outer||at===1;
+ const to=at===outer?1:at===1?outer:at,e=elsaBangEase(f),cross=moving?Math.sin(Math.PI*f)**2:0;
+ return [lerp(at-1,to-1,e),cross*(at===outer?1:at===1?-1:0),cross];
+}
+function elsaBraidRoute(t){
+ // +X shoulder, +Z front; turn in front only below the broad cheek.
+ const y=lerp(1.77,.48,t),knots=[[0,2.27],[.20,1.98],[.42,1.48],[.65,.99],[.85,.72],[1,.64]];
+ let i=0;while(i<knots.length-2&&t>knots[i+1][0])i++;
+ const a=lerp(knots[i][1],knots[i+1][1],elsaBangEase((t-knots[i][0])/(knots[i+1][0]-knots[i][0])));
+ const taper=1-.60*elsaBangEase((t-.18)/.82);
+ const root=elsaBangEase(t/.16),tip=elsaBangEase((t-.88)/.12);
+ const scale=taper*(1-.66*tip);
+ return {y,a,scale,root,tip};
+}
+function elsaBraidPoint(sample,id,t,phi){
+ const {y,a,scale,root,tip}=elsaBraidRoute(t),lane=elsaBraidLane(id,t);
+ // Surface coordinates follow the live body profile, including its different appearance modes.
+ // Broad oval locks, with over/under depth separation, converge at both buried root and tip.
+ const cap=Math.sqrt(Math.max(0,1-(1-clamp(t/.045,0,1))**2))*Math.sqrt(Math.max(0,1-(1-clamp((1-t)/.045,0,1))**2));
+ const spacing=.136*scale*(.32+.68*root)*(1-.72*tip);
+ const width=.116*scale*cap*(.90+.10*lane[2]);
+ const depth=.091*scale*cap;
+ const pa=sample(y,a),radius=Math.max(.37,Math.hypot(pa[0],pa[2]));
+ const ang=a+(spacing*lane[0]+width*Math.cos(phi))/radius;
+ const p=sample(y,ang);
+ const cross=.097*scale*lane[1]*root*(1-tip);
+ // Keep the rear side of every lock outside the skin; buried at root under the crown.
+ const lift=lerp(.115,.218,root)*scale+.025*(1-scale);
+ const offset=Math.max(.026,lift+cross+depth*Math.sin(phi));
+ return [p[0]+offset*Math.sin(ang),y,p[2]+offset*Math.cos(ang)];
+}
+function elsaBraidGeometry(T,sample,id,compact){
+ const rows=compact?42:66,cols=compact?12:16,pos=elsaBraidPoint(sample,id,0,0),idx=[];
+ for(let i=1;i<rows;i++)for(let j=0;j<cols;j++)pos.push(...elsaBraidPoint(sample,id,i/rows,j*TAU/cols));
+ const end=pos.length/3;pos.push(...elsaBraidPoint(sample,id,1,0));
+ // Shared vertices at seam and explicit end caps; all three locks are watertight.
+ for(let j=0;j<cols;j++)idx.push(0,1+(j+1)%cols,1+j);
+ for(let i=0;i<rows-2;i++)for(let j=0;j<cols;j++){
+  const a=1+i*cols+j,b=1+i*cols+(j+1)%cols,c=a+cols,d=b+cols;
+  idx.push(a,b,c,b,d,c);
+ }
+ const last=1+(rows-2)*cols;
+ for(let j=0;j<cols;j++)idx.push(last+j,last+(j+1)%cols,end);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 export function elsaDressPoint(sample,u,v,part){
  const a=u*TAU;
  if(part==='bodice'){
@@ -130,10 +180,10 @@ export function createElsaItem(T,id,sample,compact=false){
  }else if(id==='elsa-hair'){
   const gold=mat(0xffebc2,{roughness:.57}),light=mat(0xfff4dc),shade=mat(0xe4cc9f),ice=mat(0xc9f4ff,{roughness:.34,metalness:.18});
   const base=add(T,root,elsaHairBaseGeometry(T,sample,compact,elsaSideBackPoint),gold);base.name='Elsa hair · continuous stage 3 side and rear sweeps';
-  // Braid on the right shoulder, outside the face and body. Three interwoven strands.
-  const center=[[.74,1.66,-.47],[.91,1.46,-.17],[.97,1.22,.22],[.85,.98,.43],[.68,.74,.56],[.59,.56,.57]],curve=new T.CatmullRomCurve3(center.map(p=>new T.Vector3(...p)));
-  for(let i=0;i<3;i++){const points=[];for(let j=0;j<=24;j++){const t=j/24,p=curve.getPointAt(t),a=t*TAU*4+i*TAU/3,r=lerp(.085,.027,t);points.push([p.x+Math.cos(a)*r,p.y,p.z+Math.sin(a)*r]);}strand(T,root,points,.078,.028,[gold,light,shade][i],compact);}
-  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(.59,.57,.57);tie.scale.set(1,.55,1);
+  // Stage 4: alternating left/right locks, not the former spiral cords.
+  for(let i=0;i<3;i++){const lock=add(T,root,elsaBraidGeometry(T,sample,i,compact),[gold,light,shade][i]);lock.name='Elsa hair · plait lock '+(i+1);}
+  const tieT=(1.77-.57)/(1.77-.48),tieRoute=elsaBraidRoute(tieT),tieP=sample(tieRoute.y,tieRoute.a),tieLift=lerp(.115,.218,tieRoute.root)*tieRoute.scale+.025*(1-tieRoute.scale);
+  const tie=add(T,root,new T.SphereGeometry(.06,10,7),ice);tie.position.set(tieP[0]+tieLift*Math.sin(tieRoute.a),tieRoute.y,tieP[2]+tieLift*Math.cos(tieRoute.a));tie.scale.set(1,.55,1);
   const pinAngle=.86,pinT=2/Math.PI*Math.acos(1-clamp((2.12-1.92)/(2.12-elsaHairline(pinAngle)),0,1)),pin=elsaBangPoint(sample,pinAngle,pinT);pin[2]+=.028;for(let i=0;i<6;i++){const a=i*TAU/6,mesh=add(T,root,new T.BoxGeometry(.019,.15,.025),ice);mesh.position.set(pin[0]+Math.sin(a)*.055,pin[1]+Math.cos(a)*.055,pin[2]);mesh.rotation.z=-a;}
  }else throw Error('Unknown Elsa item '+id);
  return root;

@@ -41,6 +41,59 @@ jobs:
         run: |
           python -m py_compile tools/ai_motion_lab/cpu_gate.py
           python tools/ai_motion_lab/cpu_gate.py --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --pose-image /tmp/ai-motion-lab/pose.jpg --hand-image /tmp/ai-motion-lab/hand.jpg --output lab-evidence/report.json
+      - name: Build deterministic real-image video fixture
+        run: |
+          ffprobe -version | head -n 1
+          python - <<'PY'
+          import cv2, numpy as np
+          from pathlib import Path
+          p=Path('/tmp/ai-motion-lab')
+          w,h=640,640
+          writer=cv2.VideoWriter(str(p/'fixture.mp4'),cv2.VideoWriter_fourcc(*'mp4v'),30,(w,h))
+          assert writer.isOpened()
+          for name in ('pose.jpg','hand.jpg',None):
+              for i in range(6):
+                  canvas=np.zeros((h,w,3),np.uint8)
+                  if name:
+                      im=cv2.imread(str(p/name))
+                      assert im is not None
+                      scale=min((w-16)/im.shape[1],(h-16)/im.shape[0])
+                      im=cv2.resize(im,(round(im.shape[1]*scale),round(im.shape[0]*scale)))
+                      y=(h-im.shape[0])//2; x=(w-im.shape[1])//2+i-3
+                      canvas[y:y+im.shape[0],x:x+im.shape[1]]=im
+                  writer.write(canvas)
+          writer.release()
+          PY
+      - name: Extract every video frame with both CPU models
+        run: |
+          python -m py_compile tools/ai_motion_lab/extract_video.py
+          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/fixture.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/fixture.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 2 --overlay --output lab-evidence/video-fixture
+      - name: Assert frame coverage, timing, actual detections and explicit blanks
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          p=Path('lab-evidence/video-fixture')
+          rows=[json.loads(x) for x in (p/'frames.jsonl').read_text().splitlines()]
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['status']=='raw_candidates_complete'
+          assert len(rows)==m['counts']['frames']==18
+          assert [x['frame'] for x in rows]==list(range(18))
+          assert all(abs(x['relative_seconds']-i/30)<.00001 for i,x in enumerate(rows))
+          assert all(len(x['poses'])>0 for x in rows[:6]), 'Pose fixture missed'
+          assert all(len(x['hands'])>0 for x in rows[6:12]), 'Hand fixture missed'
+          assert all(not x['poses'] and not x['hands'] for x in rows[12:]), 'Blank false positive'
+          for row in rows:
+              assert row['identity_status']=='unassociated_frame_candidates'
+              for key,n in [('poses',33),('hands',21)]:
+                  for c in row[key]:
+                      assert len(c['normalized'])==len(c['model_world'])==n
+          assert m['counts']['frames_with_pose']+m['counts']['frames_without_pose']==18
+          assert m['counts']['frames_with_hand']+m['counts']['frames_without_hand']==18
+          overlay=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','default=nw=1:nk=1',str(p/'overlay.mp4')],text=True)
+          assert int(overlay.strip())==18
+          print('PASS: 18/18 decoded frames, timestamps, pose and hand positive controls, blank negative controls, 18-frame overlay. Image-derived fixture, NOT dance footage.')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

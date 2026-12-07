@@ -134,7 +134,7 @@ jobs:
           PY
       - name: Run real CPU multi-person inference and shot association
         run: |
-          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/two-person.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/two-person.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4 --overlay --output lab-evidence/two-person
+          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/two-person.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/two-person.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4 --pose-tiles --overlay --output lab-evidence/two-person
           python tools/ai_motion_lab/shot_links.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/frames.jsonl --output lab-evidence/two-person/linked.jsonl
           python tools/ai_motion_lab/test_shot_links.py lab-evidence/two-person/linked.jsonl
       - uses: actions/upload-artifact@v4

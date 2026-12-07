@@ -23,10 +23,10 @@ try{
       const get=async ext=>{const r=await fetch(base+ext);if(!r.ok)throw Error(base+ext+' '+r.status);return r;};
       const meta=await (await get('.json')).json(),poses=new Float32Array(await (await get('.bin')).arrayBuffer()),floor=new Float32Array(await (await get('-floor.bin')).arrayBuffer());
       const scene=new T.Scene();scene.background=new T.Color(0x243544);
-      const camera=new T.PerspectiveCamera(36,vertical?width/(height/2):(width/2)/height,.01,40);
+      const aspect=vertical?width/(height/2):(width/2)/height,half=Math.max(1.55,1.65/aspect);const camera=new T.OrthographicCamera(-half*aspect,half*aspect,half,-half,.01,40);
       scene.add(new T.HemisphereLight(0xfff4e8,0x74859c,2),p.target.group);
       const grid=new T.GridHelper(8,16,0x6f8292,0x405161);scene.add(grid);
-      return {scene,camera,grid,play:createBakedPlayback(T,p.target,{...meta,poses,floor})};
+      return {scene,camera,grid,pelvis:p.target.rig.bones.pelvis,play:createBakedPlayback(T,p.target,{...meta,poses,floor})};
      }));
      const audio=new Audio('/world/assets/firestarter/FIRESTARTER_16s.m4a');audio.preload='auto';
      await new Promise((resolve,reject)=>{if(audio.readyState>=2)return resolve();audio.addEventListener('loadeddata',resolve,{once:true});audio.addEventListener('error',reject,{once:true});});
@@ -34,7 +34,7 @@ try{
       let maxError=0;
       for(let i=0;i<views.length;i++){
        const {scene,camera,play}=views[i],a=play.apply(t);maxError=Math.max(maxError,Math.abs(a.time-t));
-       camera.position.set(Math.sin(angle)*4.6,1.35,Math.cos(angle)*4.6);camera.lookAt(0,.9,0);
+       const center=views[0].pelvis.getWorldPosition(new T.Vector3());const look=new T.Vector3(center.x,.85,center.z);camera.position.copy(look).add(new T.Vector3(Math.sin(angle)*5,2.0,Math.cos(angle)*5));camera.lookAt(look);
        const w=vertical?width:Math.floor(width/2),h=vertical?Math.floor(height/2):height,x=vertical?0:i*w,y=vertical?(1-i)*h:0;
        renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);renderer.render(scene,camera);
       }

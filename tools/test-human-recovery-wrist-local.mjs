@@ -13,8 +13,24 @@ const p=createShellDance(T).createPair(),target=p.target,r=target.rig,mesh=targe
 const low=()=>{let y=Infinity;for(let i=0;i<attr.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(attr,i)).applyMatrix4(mesh.matrixWorld);assert(Number.isFinite(v.y));y=Math.min(y,v.y);}return y;};
 const points=()=>['handL','handR'].map(n=>r.bones[n].getWorldPosition(new T.Vector3()));
 try{for(const mode of ['next','v4floor']){
- const raw=await read(source+'/'+mode+'-repaired'),c=repairWristResiduals(T,raw),{rate,count,stride,names}=raw,anchors=new Set([...LANDMARKS,...ACCENTS].map(t=>Math.round(t*rate)));
- const before=createBakedPlayback(T,target,raw),after=createBakedPlayback(T,target,c);
+ const raw=await read(source+'/'+mode+'-repaired'),proposal=repairWristResiduals(T,raw),{rate,count,stride,names}=raw,anchors=new Set([...LANDMARKS,...ACCENTS].map(t=>Math.round(t*rate)));
+ const before=createBakedPlayback(T,target,raw);
+ const localMetrics=(clip,w)=>{
+  const k=names.indexOf(w.bone);let step=0,acc=0,prior=null;
+  for(let i=Math.max(1,Math.floor(w.from*rate)-1);i<=Math.min(count-1,Math.ceil(w.to*rate)+1);i++){
+   const at=i*stride+k*10+3,q=a.fromArray(clip.poses,at-stride).normalize().invert().multiply(b.fromArray(clip.poses,at).normalize());
+   if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const n=Math.hypot(q.x,q.y,q.z),v=new T.Vector3(q.x,q.y,q.z).multiplyScalar(n>1e-10?2*Math.atan2(n,q.w)/n:2);
+   step=Math.max(step,v.length());if(prior)acc=Math.max(acc,v.distanceTo(prior));prior=v;
+  }return {step:step*180/Math.PI,acc:acc*180/Math.PI};
+ };
+ const base=WINDOWS.map(w=>localMetrics(raw,w)),trials=[];
+ let best=null;
+ for(const forearmGain of [1,.5,.25,.18,.12,.06,0]){
+ const c={...proposal,poses:proposal.poses.slice(),floor:raw.floor.slice()};
+ const k=names.indexOf('forearmR');
+ for(let i=0;i<count;i++){const at=i*stride+k*10+3;a.fromArray(raw.poses,at).normalize().slerp(b.fromArray(proposal.poses,at).normalize(),forearmGain).normalize().toArray(c.poses,at);}
+ // Keep any independently successful wrist repair even if forearm correction is rejected.
+ const after=createBakedPlayback(T,target,c);
  let maxAnchor=0,maxOther=0,maxHandTravel=0,minY=Infinity,maxFloorRegression=0;
  const affected=new Set(WINDOWS.map(w=>w.bone));
  for(let i=0;i<count;i++)for(let k=0;k<names.length;k++){
@@ -31,9 +47,16 @@ try{for(const mode of ['next','v4floor']){
   minY=Math.min(minY,y1);maxFloorRegression=Math.max(maxFloorRegression,y0-y1);for(let s=0;s<2;s++)maxHandTravel=Math.max(maxHandTravel,x0[s].distanceTo(x1[s]));
   if(u===0)c.floor[i*3]=y1;
  }
- const accepted=c.edits.length>0&&maxHandTravel<=.025&&maxFloorRegression<=.001&&minY>=-.003;
- report[mode]={accepted,edits:c.edits,unresolved:c.unresolved,maxAnchor,maxOther,maxHandTravel,minY,maxFloorRegression};
+ const metrics=WINDOWS.map((w,i)=>({bone:w.bone,before:base[i],after:localMetrics(c,w)}));
+ const improved=metrics.filter(x=>x.after.step<x.before.step-.05&&x.after.acc<=x.before.acc+.05);
+ const noRegression=metrics.every(x=>x.after.step<=x.before.step+.05&&x.after.acc<=x.before.acc+.05);
+ const accepted=improved.length>0&&noRegression&&maxHandTravel<=.025&&maxFloorRegression<=.001&&minY>=-.003;
+ const score=improved.reduce((s,x)=>s+x.before.step-x.after.step+.5*(x.before.acc-x.after.acc),0);
+ const result={accepted,forearmGain,metrics,score,maxAnchor,maxOther,maxHandTravel,minY,maxFloorRegression};trials.push(result);
+ if(accepted&&(!best||score>best.result.score))best={c,result};
+ }
+ report[mode]={accepted:!!best,selected:best?.result??null,trials,proposedEdits:proposal.edits,unresolved:proposal.unresolved};
  console.log('WRIST LOCAL '+JSON.stringify({mode,...report[mode]}));
- await save(dir+'/'+mode,raw);await save(dir+'/'+mode+'-repaired',accepted?c:raw);
+ await save(dir+'/'+mode,raw);await save(dir+'/'+mode+'-repaired',best?.c??raw);
 }}finally{p.dispose();await writeFile(dir+'/wrist-local-summary.json',JSON.stringify(report,null,2));}
 assert(Object.values(report).some(x=>x.accepted),'No targeted candidate passed; retain prior poses and review evidence');

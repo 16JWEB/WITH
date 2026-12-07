@@ -1,0 +1,170 @@
+{
+  "status": "partial_1c4_screen_space_evidence_not_playable",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "baseline_sha256": "4afbcfc0aa60d1c6f9dc67f0d48e637917d261a8b856f22464c3bfe6fcbb05aa",
+  "decoded_frames": 1236,
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "manual_review_frames": [
+    55,
+    210,
+    260,
+    275,
+    415,
+    495,
+    555,
+    585,
+    670,
+    705,
+    735,
+    765,
+    805,
+    835,
+    865,
+    925,
+    945,
+    980,
+    1000,
+    1105,
+    1120,
+    1155,
+    1185,
+    1215
+  ],
+  "baseline": {
+    "points": 9243,
+    "frames_any": 1124,
+    "frames_complete": 126,
+    "per_joint": [
+      923,
+      812,
+      674,
+      559,
+      615,
+      628,
+      536,
+      517,
+      400,
+      1005,
+      971,
+      757,
+      846
+    ],
+    "adjacent_pairs": 8712,
+    "large_jumps": 0
+  },
+  "after": {
+    "points": 9484,
+    "frames_any": 1167,
+    "frames_complete": 140,
+    "per_joint": [
+      923,
+      812,
+      674,
+      559,
+      615,
+      628,
+      600,
+      562,
+      532,
+      1005,
+      971,
+      757,
+      846
+    ],
+    "adjacent_pairs": 8925,
+    "large_jumps": 0
+  },
+  "added_manual": 45,
+  "added_flow": 196,
+  "longest_missing_before": {
+    "screenLeftWrist": 113,
+    "screenRightWrist": 138,
+    "pelvis": 32
+  },
+  "longest_missing_after": {
+    "screenLeftWrist": 113,
+    "screenRightWrist": 131,
+    "pelvis": 23
+  },
+  "overlap_errors": [
+    [
+      55,
+      6,
+      13.01
+    ],
+    [
+      415,
+      6,
+      11.24
+    ],
+    [
+      865,
+      8,
+      13.35
+    ],
+    [
+      1105,
+      8,
+      12.44
+    ]
+  ],
+  "ambiguous_arm_regions": [
+    [
+      202,
+      218
+    ],
+    [
+      252,
+      283
+    ],
+    [
+      797,
+      873
+    ],
+    [
+      972,
+      1008
+    ],
+    [
+      1097,
+      1128
+    ]
+  ],
+  "existing_wrist_candidates_flagged": 19,
+  "blocked_disagreements": [],
+  "conflicts": 0,
+  "removed": 0,
+  "pose_model_recheck": {
+    "mediapipe": "not installed",
+    "onnxruntime": "not installed",
+    "torch": "available",
+    "cached_model": "no matching pose model found in checked cache directories",
+    "download": "curl DNS resolution failure storage.googleapis.com"
+  },
+  "validation": [
+    "Exact original and baseline hashes",
+    "All 1236 frames decoded",
+    "All original 9243 points unchanged",
+    "In-bounds coordinates and same-shot anchors",
+    "New wrist estimates prohibited inside review regions",
+    "New anchors at most eight frames away",
+    "Adjacent 48px jump threshold only applies to contiguous known coordinates",
+    "GitHub blob SHA matches local executed code"
+  ],
+  "limitations": [
+    "Approximate manual visual estimates and cycle-checked feature tracking; no calibrated ground truth",
+    "Four overlap observations are not independent accuracy validation",
+    "No verified anatomical left/right or full 3D rotations",
+    "19 old wrist points flagged, not corrected or deleted",
+    "Other members preserved, not re-extracted",
+    "No full-body retargeting, audio synchronization or browser/device test"
+  ],
+  "code_commit": "075a9733ed9d0ae78497b7d88d32f7d149007d21",
+  "code_blob_sha": "6914f9c3d2d019e4473803880c647f257b4fdb74",
+  "code_sha256": "7a9b80d87f2d43b787a38dfeae91c937e364128f5f7fda9623611aecb75d832a",
+  "local_output_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "reproduce": "python tools/human_dance_20261207_body_1c4.py --source LOCAL_ORIGINAL.mp4 --baseline LOCAL_1C3.json --output LOCAL_1C4.json",
+  "source_and_full_output_not_committed": true
+}

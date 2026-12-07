@@ -29,7 +29,7 @@ def test():
     tr.step(frame(2,[]))
     r=tr.step(frame(3,[body(.28),body(.72)]))
     assert ids(r)==[a,b],"Short gap lost IDs"
-    r=tr.step(frame(4,[body(.28),body(.72)],cut=True))
+    r=tr.step(frame(4,[body(.28),body(.72)]),cut=True)
     assert not set(ids(r))&{a,b} and r["shot_id"]==1
     c,d=ids(r)
     r=tr.step(frame(20,[body(.28)],t=1.0))

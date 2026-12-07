@@ -1,0 +1,186 @@
+{
+  "status": "V2-1 regression failed; diagnostic only, no release",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "baseline_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "runtime": "MediaPipe 0.10.32 offline, Python 3.13, OpenCV 5.1.0",
+  "user_screenshot_matches": {
+    "first_and_third": 270,
+    "second": 660,
+    "method": "prior SIFT matches against source, visually corroborated"
+  },
+  "thresholds": {
+    "crop_half_widths": [
+      310,
+      235,
+      390
+    ],
+    "agreement_px": 30,
+    "reference_gate_px": 35
+  },
+  "columns": [
+    "frame",
+    "accepted_crops",
+    "original_points",
+    "agreement_points",
+    "disagreed_points",
+    "max_spread_px"
+  ],
+  "results": [
+    [
+      0,
+      3,
+      31,
+      29,
+      4,
+      48.93
+    ],
+    [
+      264,
+      3,
+      33,
+      31,
+      1,
+      36.79
+    ],
+    [
+      267,
+      3,
+      28,
+      29,
+      4,
+      39.79
+    ],
+    [
+      270,
+      3,
+      33,
+      23,
+      10,
+      118.17
+    ],
+    [
+      273,
+      3,
+      27,
+      24,
+      4,
+      72.35
+    ],
+    [
+      276,
+      3,
+      30,
+      19,
+      11,
+      111.29
+    ],
+    [
+      349,
+      3,
+      28,
+      26,
+      3,
+      53.39
+    ],
+    [
+      350,
+      3,
+      32,
+      32,
+      0,
+      14.47
+    ],
+    [
+      654,
+      3,
+      33,
+      33,
+      0,
+      25.51
+    ],
+    [
+      657,
+      3,
+      32,
+      27,
+      6,
+      67.17
+    ],
+    [
+      660,
+      3,
+      31,
+      24,
+      6,
+      88.49
+    ],
+    [
+      663,
+      3,
+      28,
+      25,
+      4,
+      91.97
+    ],
+    [
+      666,
+      3,
+      28,
+      23,
+      5,
+      141.72
+    ]
+  ],
+  "reference_results": {
+    "270": {
+      "original_error_px": [
+        12.17,
+        23.87,
+        45.69,
+        0.51,
+        116.4,
+        164.12
+      ],
+      "consensus_error_px": [
+        8.55,
+        26.22,
+        47.91,
+        3.47,
+        98.73,
+        null
+      ],
+      "passed": false
+    },
+    "660": {
+      "original_error_px": [
+        5.9,
+        23.23,
+        132.91,
+        4.48,
+        13.38,
+        43.57
+      ],
+      "consensus_error_px": [
+        9.55,
+        null,
+        null,
+        7.96,
+        11.14,
+        null
+      ],
+      "passed": false
+    }
+  },
+  "limitations": [
+    "Manual screen-space approximate reference, not anatomical ground truth; compare both side permutations",
+    "All crops select candidate using provisional M3 head and blue torso; no independent competing member guides in diagnostic",
+    "Shared model errors can survive consensus; missing joints not repaired",
+    "13 source frames, 39 inferences, not full video or continuous tracking",
+    "Source video and overlay not published; existing motion and four independent tracks unchanged"
+  ],
+  "local_executed_code_sha256": "9fb25c19a1afcc545d5e87acfa07d082f0dd5c632e84a2851074eb5655c24a53",
+  "repository_code_commit": "48bda5a9375ca3c1df43ec2688f28e072117bee0",
+  "repository_import_note": "Local import m3_pose_v2 renamed to existing repository module human_dance_20261207_pose_v2; diagnostic logic otherwise same",
+  "next": "Use explicit target-instance masks and manually reviewed limb keyframes; assess temporal identity and anatomical chain association before retargeting."
+}

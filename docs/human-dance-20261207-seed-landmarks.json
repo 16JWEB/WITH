@@ -1,0 +1,488 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source": {
+    "width": 1232,
+    "height": 1372,
+    "fps": 30,
+    "frameCount": 1236
+  },
+  "crop": {
+    "x": 0,
+    "y": 220,
+    "width": 1232,
+    "height": 687
+  },
+  "coordinateConvention": "Crop-local pixels, screen left/right in the mirrored image, not anatomical left/right; joints are approximate manual 2D estimates, not 3D or ground truth. Null = not confidently visible. Wrists at waist may be partially obscured; fingers not annotated.",
+  "jointOrder": [
+    "head",
+    "neck",
+    "screenLeftShoulder",
+    "screenRightShoulder",
+    "screenLeftElbow",
+    "screenRightElbow",
+    "screenLeftWrist",
+    "screenRightWrist",
+    "pelvis",
+    "screenLeftKnee",
+    "screenRightKnee",
+    "screenLeftAnkle",
+    "screenRightAnkle"
+  ],
+  "primaryMember": "M3",
+  "memberIdentity": "M1-M4 assigned by initial horizontal position among the four blue-clad performers only. At frame 90 identity is a manually assessed candidate based on continuity of initial formation, not a validated full-video track.",
+  "status": "seed_only",
+  "samples": [
+    {
+      "frame": 0,
+      "members": {
+        "M1": [
+          [
+            380,
+            112
+          ],
+          [
+            378,
+            162
+          ],
+          [
+            320,
+            181
+          ],
+          [
+            423,
+            180
+          ],
+          [
+            286,
+            238
+          ],
+          [
+            449,
+            240
+          ],
+          [
+            335,
+            259
+          ],
+          [
+            423,
+            251
+          ],
+          [
+            380,
+            315
+          ],
+          [
+            330,
+            419
+          ],
+          [
+            430,
+            412
+          ],
+          [
+            292,
+            558
+          ],
+          null
+        ],
+        "M2": [
+          [
+            538,
+            137
+          ],
+          [
+            537,
+            185
+          ],
+          [
+            485,
+            202
+          ],
+          [
+            588,
+            205
+          ],
+          [
+            434,
+            251
+          ],
+          [
+            618,
+            263
+          ],
+          [
+            493,
+            274
+          ],
+          [
+            590,
+            274
+          ],
+          [
+            538,
+            333
+          ],
+          [
+            479,
+            420
+          ],
+          [
+            593,
+            422
+          ],
+          [
+            451,
+            561
+          ],
+          [
+            638,
+            551
+          ]
+        ],
+        "M3": [
+          [
+            696,
+            139
+          ],
+          [
+            695,
+            192
+          ],
+          [
+            642,
+            206
+          ],
+          [
+            747,
+            206
+          ],
+          [
+            602,
+            264
+          ],
+          [
+            787,
+            261
+          ],
+          [
+            646,
+            284
+          ],
+          [
+            747,
+            283
+          ],
+          [
+            694,
+            340
+          ],
+          [
+            640,
+            432
+          ],
+          [
+            748,
+            431
+          ],
+          [
+            607,
+            566
+          ],
+          [
+            785,
+            565
+          ]
+        ],
+        "M4": [
+          [
+            870,
+            105
+          ],
+          [
+            870,
+            154
+          ],
+          [
+            815,
+            177
+          ],
+          [
+            925,
+            175
+          ],
+          [
+            785,
+            226
+          ],
+          [
+            965,
+            231
+          ],
+          [
+            824,
+            259
+          ],
+          [
+            913,
+            249
+          ],
+          [
+            869,
+            314
+          ],
+          [
+            819,
+            424
+          ],
+          [
+            923,
+            422
+          ],
+          null,
+          [
+            953,
+            551
+          ]
+        ]
+      }
+    },
+    {
+      "frame": 90,
+      "members": {
+        "M1": [
+          [
+            398,
+            162
+          ],
+          [
+            375,
+            202
+          ],
+          [
+            317,
+            222
+          ],
+          [
+            429,
+            220
+          ],
+          [
+            280,
+            279
+          ],
+          [
+            455,
+            270
+          ],
+          [
+            334,
+            299
+          ],
+          [
+            419,
+            294
+          ],
+          [
+            375,
+            362
+          ],
+          [
+            326,
+            457
+          ],
+          [
+            426,
+            453
+          ],
+          [
+            285,
+            598
+          ],
+          null
+        ],
+        "M2": [
+          [
+            556,
+            180
+          ],
+          [
+            536,
+            218
+          ],
+          [
+            481,
+            236
+          ],
+          [
+            592,
+            238
+          ],
+          [
+            440,
+            289
+          ],
+          [
+            614,
+            295
+          ],
+          [
+            492,
+            308
+          ],
+          [
+            583,
+            317
+          ],
+          [
+            534,
+            372
+          ],
+          [
+            486,
+            455
+          ],
+          [
+            595,
+            456
+          ],
+          [
+            449,
+            605
+          ],
+          [
+            640,
+            590
+          ]
+        ],
+        "M3": [
+          [
+            713,
+            182
+          ],
+          [
+            690,
+            220
+          ],
+          [
+            635,
+            242
+          ],
+          [
+            747,
+            244
+          ],
+          [
+            590,
+            299
+          ],
+          [
+            785,
+            297
+          ],
+          [
+            642,
+            322
+          ],
+          [
+            745,
+            319
+          ],
+          [
+            690,
+            380
+          ],
+          [
+            642,
+            470
+          ],
+          [
+            750,
+            470
+          ],
+          [
+            606,
+            602
+          ],
+          [
+            785,
+            603
+          ]
+        ],
+        "M4": [
+          [
+            882,
+            152
+          ],
+          [
+            860,
+            196
+          ],
+          [
+            810,
+            217
+          ],
+          [
+            923,
+            216
+          ],
+          [
+            771,
+            266
+          ],
+          [
+            962,
+            271
+          ],
+          [
+            823,
+            289
+          ],
+          [
+            913,
+            294
+          ],
+          [
+            865,
+            355
+          ],
+          [
+            819,
+            458
+          ],
+          [
+            920,
+            466
+          ],
+          null,
+          [
+            956,
+            588
+          ]
+        ]
+      }
+    }
+  ],
+  "unverified": [
+    "full sequence identity association",
+    "occluded landmarks",
+    "finger angles",
+    "camera calibration",
+    "3D retarget",
+    "M3 interruption range and donor",
+    "beat alignment"
+  ],
+  "trackPolicy": {
+    "preserveIndependentMembers": true,
+    "soloRepairs": [],
+    "sharedAudioClock": true,
+    "doNotCloneCommonMoves": true
+  },
+  "validation": {
+    "method": "schema shape and coordinate bounds only",
+    "present": 100,
+    "missing": 4,
+    "frames": 2
+  }
+}

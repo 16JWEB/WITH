@@ -106,6 +106,37 @@ jobs:
           python -m py_compile tools/ai_motion_lab/associate_tracks.py tools/ai_motion_lab/test_associate_tracks.py
           python tools/ai_motion_lab/associate_tracks.py --input lab-evidence/video-fixture/frames.jsonl --output lab-evidence/video-fixture/associated.jsonl --cut-frame 6
           python tools/ai_motion_lab/test_associate_tracks.py lab-evidence/video-fixture/associated.jsonl
+      - name: Verify hard-cut and clothing candidate regressions
+        run: |
+          python tools/ai_motion_lab/test_shot_links.py
+      - name: Build two-person image-derived video control
+        run: |
+          python - <<'PY'
+          import cv2, numpy as np
+          from pathlib import Path
+          p=Path('/tmp/ai-motion-lab')
+          im=cv2.imread(str(p/'pose.jpg'))
+          assert im is not None
+          scale=min(620/im.shape[1],620/im.shape[0])
+          im=cv2.resize(im,(round(im.shape[1]*scale),round(im.shape[0]*scale)))
+          h,w=im.shape[:2]
+          writer=cv2.VideoWriter(str(p/'two-person.mp4'),cv2.VideoWriter_fourcc(*'mp4v'),30,(1280,640))
+          assert writer.isOpened()
+          for i in range(8):
+              canvas=np.zeros((640,1280,3),np.uint8)
+              y=(640-h)//2
+              x=(640-w)//2+i
+              canvas[y:y+h,x:x+w]=im
+              x=640+(640-w)//2-i
+              canvas[y:y+h,x:x+w]=cv2.flip(im,1)
+              writer.write(canvas)
+          writer.release()
+          PY
+      - name: Run real CPU multi-person inference and shot association
+        run: |
+          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/two-person.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/two-person.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4 --overlay --output lab-evidence/two-person
+          python tools/ai_motion_lab/shot_links.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/frames.jsonl --output lab-evidence/two-person/linked.jsonl
+          python tools/ai_motion_lab/test_shot_links.py lab-evidence/two-person/linked.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

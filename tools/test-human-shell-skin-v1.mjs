@@ -1,0 +1,1 @@
+import * as T from 'three';import assert from 'node:assert/strict';import {createSkinnedShell} from '../world/human-shell-skin-v1-admin.js';const e=createSkinnedShell(T);console.log(JSON.stringify(e.verify(),null,2));assert.throws(()=>e.preview(()=>false),/Admin required/);

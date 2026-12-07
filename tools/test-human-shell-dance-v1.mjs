@@ -1,0 +1,1 @@
+import * as T from 'three';import assert from 'node:assert/strict';import {createShellDance} from '../world/human-shell-dance-v1-admin.js';const e=createShellDance(T);console.log(JSON.stringify(e.verify(),null,2));assert.throws(()=>e.preview(()=>false),/Admin required/);

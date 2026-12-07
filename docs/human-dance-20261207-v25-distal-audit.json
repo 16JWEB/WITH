@@ -1,0 +1,123 @@
+{
+  "status": "diagnostic_only_regression_gate_failed",
+  "base_head": "49ab280aa937ecb2f5323b0969315bdbd74bc3c2",
+  "concurrent_head_preserved": "a5faf3bf0f7dd700200c769eb8f6717f9ecd18db",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "prior_v24_result_sha256": "1bb4f69afae6f6fb006443791ea1ec2b2b3e112539b17779755c432dd00f940a",
+  "pose_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "hand_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "runtime": {
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "numpy": "2.3.5"
+  },
+  "frames": [
+    0,
+    1,
+    2,
+    268,
+    269,
+    270,
+    271,
+    272,
+    350,
+    351,
+    352,
+    478,
+    479,
+    480,
+    481,
+    482,
+    658,
+    659,
+    660,
+    661,
+    662,
+    1041,
+    1042,
+    1043,
+    1044,
+    1045
+  ],
+  "method": "Compare whole stage and wide target crop, then wide and narrow target crop. Require unique coarse head candidate, proximal chain agreement <=30px and model visibility/presence >=.55. Hand acceptance requires both target wrists, at least two other detected bodies with both wrists, 25px target distance and 15px competing wrist/hand separation. No physical side assignment or recovery across edit.",
+  "full": {
+    "pose_inferences": 52,
+    "hand_inferences": 26,
+    "roi_points": 342,
+    "agreed_points": 106,
+    "foot_heel_toe_points": 15,
+    "detected_hands": 7,
+    "associated_hands": 0,
+    "adjacent_pairs": 60,
+    "flagged_jumps": 0,
+    "errors270": [
+      3.58,
+      null,
+      null,
+      10.16,
+      78.07,
+      null
+    ],
+    "errors660": [
+      15.84,
+      null,
+      null,
+      9.63,
+      10.41,
+      null
+    ],
+    "result_sha256": "ac357a6b7eb13eba5485b6067ce4d6991f48bd6a336bccd5c5389592c8d27bf0",
+    "note": "Initial full mode run used same body agreement code; later code tightened full/ROI correspondence for competitor-hand acceptance, which had already yielded zero."
+  },
+  "narrow": {
+    "pose_inferences": 78,
+    "hand_inferences": 26,
+    "roi_points": 342,
+    "agreed_points": 218,
+    "foot_heel_toe_points": 19,
+    "detected_hands": 7,
+    "associated_hands": 0,
+    "adjacent_pairs": 129,
+    "flagged_jumps": 0,
+    "errors270": [
+      6.22,
+      null,
+      null,
+      8.86,
+      83.06,
+      null
+    ],
+    "errors660": [
+      9.63,
+      null,
+      null,
+      9.1,
+      15.09,
+      null
+    ],
+    "result_sha256": "a57b4c230b18d9e5773652c7aa4c760cb52c3c6b26b1e84745e5d2972591d65b"
+  },
+  "gate": {
+    "px": 35,
+    "pass": false,
+    "narrow_within": 5,
+    "narrow_outside": 1,
+    "narrow_missing": 6
+  },
+  "visual_review": "Initial full-stage comparison overlay visually inspected: frame 0 feet still too inward, 270 crossed arms incomplete and erroneous elbow, 350/480 mostly rejected, 660 extended leg unresolved, 1043 no safe ROI detection. More crop agreement is not proof of anatomical accuracy.",
+  "prior_sequence_trial": {
+    "run_id": 47948944349,
+    "conclusion": "success",
+    "scope": "Separate existing V2-5 sequence workflow, not validation of this diagnostic."
+  },
+  "code_commit": "be7aca0e2f8681bdc236fd581c4a05b53d31d528",
+  "code_blob": "7b7b27cee8c80f88cb9a250acafd344d3ca5e9d3",
+  "local_script_sha256": "693f27e05430c6e78416d4df69d2fe72d010ac5e8569cef0734b3de84e6b022b",
+  "limitations": [
+    "26 unique sampled frames, not whole-video inference. Repeated crops use same model; not independent anatomical evidence.",
+    "References approximate and some points uncertain; no new independent manual labels, no validated member identity or finger angles.",
+    "No jumps above 45px among available contiguous pairs only, not evidence of smooth motion over missing samples.",
+    "No actual retarget, playback, audio sync, contact or device validation. No source media committed."
+  ],
+  "next": "Review independent visible ankle/toe and crossed elbow annotations with target identity, test alternate model or manually reviewed chains on held-out neighboring frames. Do not promote failed chain."
+}

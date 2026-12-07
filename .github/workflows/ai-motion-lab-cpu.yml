@@ -1,0 +1,50 @@
+name: AI Motion Lab CPU gate
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths:
+      - 'tools/ai_motion_lab/**'
+      - '.github/workflows/ai-motion-lab-cpu.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ai-motion-lab-cpu-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  cpu-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+          python -m pip check
+          mkdir -p lab-evidence
+          python -m pip freeze > lab-evidence/pip-freeze.txt
+      - name: Download versioned public models and public test fixtures
+        run: |
+          mkdir -p /tmp/ai-motion-lab
+          cd /tmp/ai-motion-lab
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o pose.task
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o hand.task
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o pose.jpg
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o hand.jpg
+          sha256sum pose.task hand.task pose.jpg hand.jpg > "$GITHUB_WORKSPACE/lab-evidence/SHA256SUMS"
+      - name: Verify actual CPU inference and landmark shape
+        run: |
+          python -m py_compile tools/ai_motion_lab/cpu_gate.py
+          python tools/ai_motion_lab/cpu_gate.py --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --pose-image /tmp/ai-motion-lab/pose.jpg --hand-image /tmp/ai-motion-lab/hand.jpg --output lab-evidence/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-motion-lab-cpu-gate-evidence
+          path: lab-evidence/
+          if-no-files-found: warn
+          retention-days: 7

@@ -40,7 +40,7 @@ export function createArmReconstruction(T){
  const orientation=a=>Q().setFromEuler(new T.Euler(a[1]*D,a[0]*D,a[2]*D,'YXZ'));
  function sample(t){let i=0;while(i<KEYS.length-2&&t>KEYS[i+1][0])i++;const a=KEYS[i],b=KEYS[i+1],u=smooth((t-a[0])/(b[0]-a[0]));return a.slice(1).map((v,k)=>v.map((x,j)=>x+(b[k+1][j]-x)*u));}
  function align(b,child,target){const from=world(child).sub(world(b)),to=target.clone().sub(world(b));if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return;setWorld(b,Q().setFromUnitVectors(from.normalize(),to.normalize()).multiply(wq(b)));}
- function arm(r,s,offset,pole,flex,weight,history){
+ function arm(r,s,offset,pole,flex,weight,history,exit){
   const b=r.bones,u=b['upperArm'+s],e=b['forearm'+s],h=b['hand'+s],o=world(u),oldE=world(e),oldH=world(h),l1=oldE.distanceTo(o),l2=oldH.distanceTo(oldE),target=oldH.clone().lerp(o.clone().add(V(offset)),weight);
   const delta=target.clone().sub(o),distance=clamp(delta.length(),Math.abs(l1-l2)+.004,l1+l2-.004),dir=delta.normalize();target.copy(o).addScaledVector(dir,distance);
   const projected=oldE.clone().sub(o).lerp(V(pole),weight);projected.addScaledVector(dir,-projected.dot(dir));if(projected.lengthSq()<1e-8)projected.set(0,0,1).addScaledVector(dir,-dir.z);if(projected.lengthSq()<1e-8)projected.set(0,1,0).addScaledVector(dir,-dir.y);projected.normalize();
@@ -50,16 +50,16 @@ export function createArmReconstruction(T){
   const prev=history[s],reference=prev?prev.pole.clone().applyQuaternion(Q().setFromUnitVectors(prev.dir,dir)):oldE.clone().sub(o);
   reference.addScaledVector(dir,-reference.dot(dir));if(reference.lengthSq()<1e-8)reference.copy(projected);reference.normalize();
   const signed=Math.atan2(dir.dot(reference.clone().cross(projected)),clamp(reference.dot(projected),-1,1));
-  projected.copy(reference).applyAxisAngle(dir,clamp(signed,-18*D,18*D)).normalize();
+  projected.copy(reference).applyAxisAngle(dir,clamp(signed,-(18+24*exit)*D,(18+24*exit)*D)).normalize();
   const a=(l1*l1-l2*l2+distance*distance)/(2*distance),elbow=o.clone().addScaledVector(dir,a).addScaledVector(projected,Math.sqrt(Math.max(0,l1*l1-a*a)));
   // Transport each segment orientation from the previous baked sample;
   // the swing preserves its roll instead of restarting from V2 every tick.
   const directionU=elbow.clone().sub(o).normalize(),directionE=target.clone().sub(elbow).normalize(),axis=V([s==='R'?1:-1,0,0]);
   const oldU=wq(u),oldF=wq(e),oldHand=wq(h);
-  const transport=(bone,old,direction,key)=>{const ref=prev?prev[key].clone():old.clone();const from=axis.clone().applyQuaternion(ref);const moved=Q().setFromUnitVectors(from,direction).multiply(ref);setWorld(bone,moved);};
+  const transport=(bone,old,direction,key)=>{const ref=prev?prev[key].clone():old.clone();const from=axis.clone().applyQuaternion(ref);const moved=Q().setFromUnitVectors(from,direction).multiply(ref),baseAligned=Q().setFromUnitVectors(axis.clone().applyQuaternion(old),direction).multiply(old);setWorld(bone,moved.slerp(baseAligned,exit));};
   transport(u,oldU,directionU,'upper');transport(e,oldF,directionE,'forearm');
   const handAxis=V([s==='R'?1:-1,0,0]),fore=world(h).sub(world(e)).normalize(),desired=fore.clone().applyAxisAngle(V([0,0,1]),(s==='R'?1:-1)*flex*D*weight);
-  const current=prev?prev.hand.clone():oldHand,flat=Q().setFromUnitVectors(handAxis.clone().applyQuaternion(current),desired).multiply(current);setWorld(h,current.clone().slerp(flat,Math.max(.25,weight)));
+  const current=prev?prev.hand.clone():oldHand,flat=Q().setFromUnitVectors(handAxis.clone().applyQuaternion(current),desired).multiply(current);setWorld(h,current.clone().slerp(flat,Math.max(.25,weight)).slerp(oldHand,exit));
   history[s]={dir:dir.clone(),pole:projected.clone(),upper:wq(u),forearm:wq(e),hand:wq(h)};
   return {error:world(h).distanceTo(target),target:target.toArray(),elbow:world(e).toArray(),wrist:world(h).toArray(),lengths:[l1,l2]};
  }
@@ -69,7 +69,7 @@ export function createArmReconstruction(T){
   for(const [name,share] of [['spine',.12],['spine2',.25],['chest',.55],['upperChest',1]]){const bone=b[name];setWorld(bone,wq(bone).slerp(target,weight*share));}
   const headTarget=orientation(head);setWorld(b.neck,wq(b.neck).slerp(headTarget,weight*.55));setWorld(b.head,wq(b.head).slerp(headTarget,weight));
   for(const s of ['L','R'])b['eye'+s].quaternion.slerp(Q(),weight*.7);
-  r.group.updateMatrixWorld(true);const arms=[arm(r,'R',wr,er,flex[0],weight,history),arm(r,'L',wl,el,flex[1],weight,history)];r.group.updateMatrixWorld(true);r.skeleton.update();deform.update(r,true,{strength:1,groundY:0});return {frame:f,weight,arms,head:wq(b.head).toArray(),chest:wq(b.upperChest).toArray(),oldChest:oldChest.toArray()};}
+  r.group.updateMatrixWorld(true);const exit=smooth((video-5.6)/.4);const arms=[arm(r,'R',wr,er,flex[0],weight,history,exit),arm(r,'L',wl,el,flex[1],weight,history,exit)];r.group.updateMatrixWorld(true);r.skeleton.update();deform.update(r,true,{strength:1,groundY:0});return {frame:f,weight,arms,head:wq(b.head).toArray(),chest:wq(b.upperChest).toArray(),oldChest:oldChest.toArray()};}
   // Deterministic 60 Hz bake. Replaying/seek never depends on prior UI ticks.
   // At phrase boundaries ease back to the unchanged V2 rotations.
   const names=['spine','spine2','chest','upperChest','neck','head','eyeL','eyeR','upperArmL','upperArmR','forearmL','forearmR','handL','handR'],b=pair.b.bones,frames=[];

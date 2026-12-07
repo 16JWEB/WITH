@@ -14,6 +14,15 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
  assert.deepEqual(layout.before,layout.after,'3D stage and playback controls must remain fixed while scrolling');
  assert.equal(layout.dialogScroll,0);assert(layout.before[0][0]>=layout.dialog[0]&&layout.before[0][1]<=layout.dialog[1]&&layout.canvas[2]>0,'stage visible inside dialog');assert(layout.before[1][1]<=layout.dialog[1]&&layout.controls[2]>0,'transport and controls visible');
  if(name==='mobile')assert(layout.scroll>0,'mobile controls must scroll independently');
+ await d.locator('#shellDanceMode').selectOption('palmturn');await f.locator('#shellDanceDialog[data-mode="palmturn"]').waitFor();
+ for(const ms of [5250,7180,7530,7790,8010]){
+  await d.locator('#shellDanceSeek').fill(String(ms));await f.locator('#shellDanceDialog[data-frame="'+Math.round(ms*.12)+'"]').waitFor();
+  const a=await d.evaluate(el=>({...el.dataset}));assert.equal(a.angle,'0');
+  if(ms===5250){assert(Number(a.palm)>.95);}
+  else{assert(Math.abs(Number(a.pelvisYaw)+64)<2,'whole body turns to side');assert(Math.abs(Number(a.chestYaw)-Number(a.pelvisYaw))<15,'chest follows pelvis');assert(Math.abs(Number(a.headYaw)-Number(a.pelvisYaw))<20,'head follows pelvis');}
+  await page.screenshot({path:'artifacts/admin-recovery/'+name+'-palmturn-'+ms+'.png'});
+ }
+ await d.locator('#shellDanceMode').selectOption('recovery');await f.locator('#shellDanceDialog[data-mode="recovery"]').waitFor();
  await d.locator('#shellDanceSeek').fill('13850');await f.locator('#shellDanceDialog[data-frame="1662"]').waitFor();await page.screenshot({path:'artifacts/admin-recovery/'+name+'-floor.png'});
  await d.locator('#shellDanceSeek').fill('17500');await f.locator('#shellDanceDialog[data-frame="2100"]').waitFor();
  await d.locator('#shellDanceMode').selectOption('v4floor');await f.locator('#shellDanceDialog[data-mode="v4floor"]').waitFor();

@@ -1,11 +1,11 @@
 // Admin-only HUMAN SHELL V1 stage 3. Reuse the existing three motion modes;
 // no changes to choreography source, production world or audio asset.
-import {createSkinnedShell} from './human-shell-skin-v1-admin.js?v=1';
+import {createConnectedShell} from './human-shell-connected-v1-admin.js?v=1';
 import {createBeatRebuild,BEATS} from './beat-rebuild-v3-admin.js?v=1';
 export const MODES=['v2','v3','next'],DURATION=16,OFFSET=1.75;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createShellDance(T){
- const shell=createSkinnedShell(T),motion=createBeatRebuild(T),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const shell=createConnectedShell(T),motion=createBeatRebuild(T),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  function createPair(){
   const source=motion.createPair();let target;
   try{target=shell.character();const a=source.b,b=target.rig,mesh=target.mesh;
@@ -26,7 +26,7 @@ export function createShellDance(T){
     // authored local poses or horizontal root path.
     let low=Infinity,shoe=Infinity;
     for(let i=0;i<p.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld);if(!Number.isFinite(v.y))throw Error('Nonfinite shell surface');low=Math.min(low,v.y);}
-    for(const n of ['soleL','soleR']){const rg=target.regions[n];for(let i=rg.start;i<rg.start+rg.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld);shoe=Math.min(shoe,v.y);}}
+    for(const side of ['L','R'])for(const i of target.shoes[side]){mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld);shoe=Math.min(shoe,v.y);}
     const lift=Math.max(0,-low);if(lift>0){target.group.position.y+=lift;update();}
     return {time:t,frame:t*30,phase:info.phase||'baseline',lift,low:low+lift,sole:shoe+lift};
    }
@@ -41,7 +41,7 @@ export function createShellDance(T){
   const positions=new Float32Array(p.count*3);
   function surface(){let low=Infinity;for(let i=0;i<p.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(target.mesh.matrixWorld);if(!Number.isFinite(v.x+v.y+v.z))throw Error('Nonfinite displayed vertex');v.toArray(positions,i*3);low=Math.min(low,v.y);}totalSamples+=p.count;return low;}
   try{
-   check(target.mesh.skeleton.bones.length===67,'same 67 named bones');
+   check(target.mesh.skeleton.bones.length===67,'same 67 named bones');check(target.bodyTopology.components===1&&target.bodyTopology.boundary===0&&target.bodyTopology.nonManifold===0,'one closed continuous main body');
    for(const mode of MODES){let maxStep=0,minY=Infinity,peakKick=-Infinity,prev=null,maxModeLift=0,floorFrames=0,soleMin=Infinity;const moved=new Set();
     for(let f=0;f<=480;f++){const t=f/30,start=performance.now(),state=pair.apply(t,mode);cpu.push(performance.now()-start);maxModeLift=Math.max(maxModeLift,state.lift);maxLift=Math.max(maxLift,state.lift);soleMin=Math.min(soleMin,state.sole);
      for(const bone of target.rig.skeleton.bones){const a=source.b.bones[bone.name];maxPoseError=Math.max(maxPoseError,bone.quaternion.angleTo(a.quaternion));maxBoneError=Math.max(maxBoneError,bone.position.distanceTo(a.position));const A=a.getWorldPosition(V()),B=bone.getWorldPosition(V());B.y-=state.lift;maxRootError=Math.max(maxRootError,A.distanceTo(B));if(prev){const d=bone.quaternion.angleTo(prev[bone.name])*180/Math.PI;maxStep=Math.max(maxStep,d);if(d>.001)moved.add(bone.name);}}
@@ -55,9 +55,9 @@ export function createShellDance(T){
    check(accents.every(x=>x.heightDifference>.28&&x.counterZ<-.06),'five accents and independent counter arms');
    const palm=[];pair.apply(7-OFFSET,'next');for(const s of ['L','R'])palm.push(V().set(0,0,1).applyQuaternion(b['hand'+s].getWorldQuaternion(Q())).z);check(palm.every(x=>x>.8),'forward palms');
    pair.apply(7-OFFSET,'next');surface();const saved=positions.slice();pair.apply(16,'v2');pair.apply(7-OFFSET,'next');surface();check(saved.every((x,i)=>x===positions[i]),'deterministic seek');
-   check(maxPoseError<1e-6&&maxBoneError<1e-8&&maxRootError<1e-5,'same local pose and world joints except measured vertical clearance');check(maxFloor<1e-5,'actual mesh does not penetrate floor');check(maxLift<.25,'bounded floor clearance');check(maxEdgeRatio<6,'no gross skin edge explosion');
+   check(maxPoseError<1e-6&&maxBoneError<1e-8&&maxRootError<1e-5,'same local pose and world joints except measured vertical clearance');check(maxFloor<1e-5,'actual mesh does not penetrate floor');check(maxLift<.25,'bounded floor clearance');if(maxEdgeRatio>=6){const ids=g.attributes.skinIndex,w=g.attributes.skinWeight;console.log('edge diagnostic',JSON.stringify({maxEdgeRatio,edgeWorst,ends:[edgeWorst.x,edgeWorst.y].map(i=>({p:[p.getX(i),p.getY(i),p.getZ(i)],weights:Array.from({length:4},(_,k)=>[target.rig.skeleton.bones[ids.getComponent(i,k)].name,w.getComponent(i,k)])}))}));}check(maxEdgeRatio<6,'no gross skin edge explosion');
    cpu.sort((a,b)=>a-b);const cpuP95=cpu[Math.floor(cpu.length*.95)];check(cpuP95<100,'CPU runner budget');
-   return {checks,stats,accents,palm,vertices:p.count,triangles:g.index.count/3,totalSamples,maxPoseError,maxBoneError,maxRootError,maxFloor,maxLift,maxEdgeRatio,edgeWorst,cpuP95};
+   return {checks,stats,accents,palm,bodyTopology:target.bodyTopology,vertices:p.count,triangles:g.index.count/3,totalSamples,maxPoseError,maxBoneError,maxRootError,maxFloor,maxLift,maxEdgeRatio,edgeWorst,cpuP95};
   }finally{pair.dispose();}
  }
  function preview(canAccess){
@@ -65,7 +65,7 @@ export function createShellDance(T){
   seek.id='shellDanceSeek';seek.type='range';seek.min=0;seek.max=16000;seek.step=10;seek.value=0;seek.style.width='100%';orbit.id='shellDanceOrbit';orbit.type='range';orbit.min=0;orbit.max=360;orbit.value=0;orbit.style.width='100%';mode.id='shellDanceMode';for(const [v,l] of [['next','V3 양손 후속'],['v3','V3 기존'],['v2','V2 최종']])mode.add(new Option(l,v));view.id='shellDanceView';view.add(new Option('인간형 외형','shell'));view.add(new Option('기존 관절 검수형','rig'));speed.id='shellDanceSpeed';for(const [v,l] of [['1','1배속'],['0.5','0.5배속'],['0.25','0.25배속']])speed.add(new Option(l,v));play.textContent='처음부터 재생';pause.textContent='이어서 재생';close.textContent='닫기';bar.append(play,pause,mode,view,speed,close);
   for(const [t,label] of [[0,'워킹'],[1.65,'어깨 털기'],[5.25,'손바닥'],[6.10,'발차기'],...BEATS.map((b,i)=>[b.video-OFFSET,b.label+' '+(i+1)]),[13.6,'바닥 안무'],[16,'마지막']]){const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>seekTo(t);cues.append(btn);}
   const views=document.createElement('div');views.style.cssText='display:flex;gap:4px;flex-wrap:wrap';for(const [a,l] of [[0,'정면'],[90,'우측'],[180,'후면'],[270,'좌측']]){const b=document.createElement('button');b.textContent=l;b.onclick=()=>{orbit.value=String(a);dirty=true;};views.append(b);}
-  d.append('HUMAN SHELL V1 · 3단계 FIRESTARTER',wrap,status,'재생 위치',seek,'360° 회전',orbit,views,cues,bar);document.body.append(d);
+  d.append('HUMAN SHELL V1 · FIRESTARTER · 연결형',wrap,status,'재생 위치',seek,'360° 회전',orbit,views,cues,bar);document.body.append(d);
   let pair,renderer,grid,observer,raf=0,done=false,playing=false,media=false,starting=false,time=0,last=0,serial=0,dirty=true,err='',ticks=0,lastRender=-1;const cpu=[],frameTimes=[],renderTimes=[];const p95=a=>a.length?a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*.95)]:0;
   // The small original M4A is loaded once as a local Blob. This provides
   // byte-addressable media even when a static host ignores HTTP Range.

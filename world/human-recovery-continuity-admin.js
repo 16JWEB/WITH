@@ -9,7 +9,7 @@ export function repairTransitions(T,raw){
  const locked=i=>LANDMARKS.some(t=>Math.abs(i/rate-t)<=.045)||ACCENTS.some(t=>Math.abs(i/rate-t)<=.075);
  const delta=(a,b)=>{const r=a.clone().invert().multiply(b).normalize();if(r.w<0)r.set(-r.x,-r.y,-r.z,-r.w);const n=Math.hypot(r.x,r.y,r.z),s=n>1e-10?2*Math.atan2(n,r.w)/n:2;return new T.Vector3(r.x*s,r.y*s,r.z*s);};
  const pow=(a,b,n,max)=>{const v=delta(a,b).multiplyScalar(n),angle=v.length();if(angle<1e-10)return Q();return Q().setFromAxisAngle(v.divideScalar(angle),Math.min(angle,max));};
- function measure(a,k,l,r){let max=0,acc=0,prior=null;for(let i=Math.max(1,l);i<=Math.min(count-1,r);i++){const v=delta(q(a,i-1,k),q(a,i,k));max=Math.max(max,v.length());if(prior)acc=Math.max(acc,v.distanceTo(prior));prior=v;}return {max,acc};}
+ function measure(a,k,l,r){let max=0,acc=0,prior=null;for(let i=Math.max(1,l-1);i<=Math.min(count-1,r+1);i++){const v=delta(q(a,i-1,k),q(a,i,k));max=Math.max(max,v.length());if(prior)acc=Math.max(acc,v.distanceTo(prior));prior=v;}return {max,acc};}
  const edits=[],unresolved=[];
  for(let k=0;k<names.length;k++){
   const flagged=[];for(let i=1;i<count-1;i++){const a=delta(q(raw.poses,i-1,k),q(raw.poses,i,k)),b=delta(q(raw.poses,i,k),q(raw.poses,i+1,k));if(a.length()>22*D||a.distanceTo(b)>24*D)flagged.push(i);}
@@ -18,7 +18,7 @@ export function repairTransitions(T,raw){
    if(Array.from({length:r-l-1},(_,i)=>l+i+1).some(locked)){unresolved.push({bone:names[k],time:(l+r)/2/rate,reason:'overlapping protected interval'});continue;}
    const before=measure(poses,k,l-1,r+1),a=q(poses,l,k),d=q(poses,r,k),n=(r-l)/3;
    const b=a.clone().multiply(pow(q(poses,l-1,k),a,n,55*D)),c=d.clone().multiply(pow(d,q(poses,r+1,k),-n,55*D)),backup=[];
-   for(let i=l+1;i<r;i++){const u=(i-l)/(r-l),x=a.clone().slerp(b,u),y=b.clone().slerp(c,u),z=c.clone().slerp(d,u),out=x.slerp(y,u).slerp(y.slerp(z,u),u).normalize();backup.push(q(poses,i,k));put(poses,i,k,out);}
+   for(let i=l+1;i<r;i++){const u=(i-l)/(r-l),x=a.clone().slerp(b,u),y=b.clone().slerp(c,u),z=c.clone().slerp(d,u),out=x.slerp(y.clone(),u).slerp(y.slerp(z,u),u).normalize();backup.push(q(poses,i,k));put(poses,i,k,out);}
    const after=measure(poses,k,l-1,r+1);
    if(after.max>before.max*.95||after.acc>before.acc+1e-6){for(let i=l+1;i<r;i++)put(poses,i,k,backup[i-l-1]);unresolved.push({bone:names[k],time:(l+r)/2/rate,reason:'no objective local improvement'});}
    else edits.push({bone:names[k],from:l/rate,to:r/rate,beforeDeg:before.max/D,afterDeg:after.max/D,beforeAcceleration:before.acc/D*rate*rate,afterAcceleration:after.acc/D*rate*rate});

@@ -24,7 +24,7 @@ for(const [mode,duration] of [['next',16],['v4floor',17.5],['v5stable',17.5]]){
  const diagnostics={mode,edits:c.edits,unresolved:c.unresolved,before,afterBeforeFloor,after,protectedError,minY,midY,maxExtra,
   technicalCandidate:after.transition<before.transition&&midY>=-.003&&maxExtra<=.04};
  report[mode]=diagnostics;
- console.log('RECOVERY CONTINUITY '+JSON.stringify({mode,edits:c.edits.length,unresolved:c.unresolved.length,beforeStep:before.step,afterStep:after.step,beforeTransition:before.transition,afterTransition:after.transition,beforeOver30:before.over30,afterOver30:after.over30,protectedError,minY,midY,maxExtra,technicalCandidate:diagnostics.technicalCandidate}));
+ console.log('RECOVERY CONTINUITY '+JSON.stringify({mode,edits:c.edits.length,unresolved:c.unresolved.length,unresolvedDetails:c.unresolved,beforeStep:before.step,afterStep:after.step,beforeTransition:before.transition,afterTransition:after.transition,beforeOver30:before.over30,afterOver30:after.over30,protectedError,minY,midY,maxExtra,technicalCandidate:diagnostics.technicalCandidate}));
  const {poses,floor,edits,unresolved,...meta}=c;await writeFile(dir+'/'+mode+'-repaired.json',JSON.stringify(meta));await writeFile(dir+'/'+mode+'-repaired.bin',Buffer.from(poses.buffer));await writeFile(dir+'/'+mode+'-repaired-floor.bin',Buffer.from(floor.buffer));await writeFile(dir+'/'+mode+'-diagnostics.json',JSON.stringify(diagnostics,null,2));
  // Source is also available for true A/B comparison.
  const {poses:rawPos,floor:rawFloor,...rawMeta}=raw;await writeFile(dir+'/'+mode+'.json',JSON.stringify(rawMeta));await writeFile(dir+'/'+mode+'.bin',Buffer.from(rawPos.buffer));await writeFile(dir+'/'+mode+'-floor.bin',Buffer.from(rawFloor.buffer));

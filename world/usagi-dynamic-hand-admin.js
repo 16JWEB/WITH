@@ -71,6 +71,15 @@ export function createDynamicHand(T,arm,side){
   for(let i=0;i<3;i++){const q=new T.Quaternion().setFromUnitVectors(down,pts[i+1].clone().sub(pts[i]).normalize());out.push(previous.clone().invert().multiply(q));previous=q;}
   return out;
  }
+ // Build the two ring arcs in the palm-facing plane. Opposing bend poles
+ // separate the knuckles instead of collapsing both chains onto the same path.
+ function ringArc(d,goal,other){
+  const step=d.length/3,root=d.root.clone(),axis=goal.clone().sub(root).normalize();
+  const pole=root.clone().sub(other);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const p=[root.clone(),root.clone().lerp(goal,1/3).addScaledVector(pole,step*.9),root.clone().lerp(goal,2/3).addScaledVector(pole,step*.9),goal.clone()];
+  for(let k=0;k<100;k++){p[3].copy(goal);for(let j=2;j>=0;j--)p[j].sub(p[j+1]).normalize().multiplyScalar(step).add(p[j+1]);p[0].copy(root);for(let j=1;j<=3;j++)p[j].sub(p[j-1]).normalize().multiplyScalar(step).add(p[j-1]);}
+  let prev=new T.Quaternion();return p.slice(0,3).map((v,i)=>{const q=new T.Quaternion().setFromUnitVectors(down,p[i+1].clone().sub(v).normalize()),local=prev.clone().invert().multiply(q);prev=q;return local;});
+ }
  function pose(name){
   if(cache[name])return cache[name];if(!HAND_POSES.includes(name))name='neutral';
   const qs=digits.map((d,i)=>{
@@ -81,12 +90,14 @@ export function createDynamicHand(T,arm,side){
    return curl?[q.multiply(r(-.55)),r(-1.05),r(-.85)]:[q,r(-.06),r(-.06)];
   });
   if(name==='ok'){
-   const a=digits[0],b=digits[1],goal=a.root.clone().add(b.root).multiplyScalar(.5).add(new T.Vector3(side*.035,-.045,.012));
-   qs[0]=solve(a,goal,side);qs[1]=solve(b,goal,-side);
+   const a=digits[0],b=digits[1],mid=a.root.clone().add(b.root).multiplyScalar(.5),axis=b.root.clone().sub(a.root).normalize();
+   const outward=new T.Vector3(side,0,0);outward.addScaledVector(axis,-outward.dot(axis)).normalize();
+   const goal=mid.clone().addScaledVector(outward,.076);
+   qs[0]=ringArc(a,goal,b.root);qs[1]=ringArc(b,goal,a.root);
   }else if(name==='cross'){
    const a=digits[1],b=digits[2],mid=a.root.clone().add(b.root).multiplyScalar(.5);
-   qs[1]=solve(a,mid.clone().add(new T.Vector3(-side*.032,-.087,.036)),side,.035);
-   qs[2]=solve(b,mid.clone().add(new T.Vector3(side*.032,-.087,-.032)),-side,-.035);
+   qs[1]=solve(a,mid.clone().add(new T.Vector3(-side*.032,-.087,.047)),side,.043);
+   qs[2]=solve(b,mid.clone().add(new T.Vector3(side*.032,-.087,-.043)),-side,-.043);
   }
   return cache[name]={amount:name==='neutral'?0:1,quats:qs.flat()};
  }
@@ -106,6 +117,6 @@ export function createDynamicHand(T,arm,side){
  function applyJointQuaternions(value,quats){if(!Array.isArray(quats)||quats.length!==15||quats.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||Math.hypot(...q)<1e-8))throw Error('15 joint quaternions required');const id=new T.Quaternion();render(value,quats.map(q=>{const v=new T.Quaternion().fromArray(q).normalize();return id.clone().slerp(v,Math.min(1,1.9/Math.max(1e-8,id.angleTo(v))));}));}
  function reset(){const p=pose('neutral');render(0,p.quats);}
  function tipWorld(name){const d=digits.find(d=>d.name===name);skin.updateWorldMatrix(true,true);return d.bones[2].localToWorld(new T.Vector3(0,-d.length/3,0));}
- function inspectDigits(){skin.updateMatrixWorld(true);const a=digits[1],b=digits[2];const chain=d=>[d.bones[1].getWorldPosition(new T.Vector3()),d.bones[2].getWorldPosition(new T.Vector3()),tipWorld(d.name)];const x=chain(a),y=chain(b);let gap=Infinity;for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let k=0;k<=8;k++)for(let m=0;m<=8;m++)gap=Math.min(gap,x[i].clone().lerp(x[i+1],k/8).distanceTo(y[j].clone().lerp(y[j+1],m/8)));return {okTipGap:tipWorld('thumb').distanceTo(tipWorld('index')),crossCenterlineGap:gap,indexTip:tipWorld('index').toArray(),middleTip:tipWorld('middle').toArray()};}
+ function inspectDigits(){skin.updateMatrixWorld(true);const a=digits[1],b=digits[2];const chain=d=>[d.bones[1].getWorldPosition(new T.Vector3()),d.bones[2].getWorldPosition(new T.Vector3()),tipWorld(d.name)];const x=chain(a),y=chain(b);let gap=Infinity;for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let k=0;k<=8;k++)for(let m=0;m<=8;m++)gap=Math.min(gap,x[i].clone().lerp(x[i+1],k/8).distanceTo(y[j].clone().lerp(y[j+1],m/8)));const aa=chain(digits[0]),bb=chain(digits[1]);const ringMidGap=aa[0].distanceTo(bb[0]);return {ringMidGap,okTipGap:tipWorld('thumb').distanceTo(tipWorld('index')),crossCenterlineGap:gap,indexTip:tipWorld('index').toArray(),middleTip:tipWorld('middle').toArray()};}
  reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,inspectDigits,get amount(){return amount;},get geometry(){return geo;}};
 }

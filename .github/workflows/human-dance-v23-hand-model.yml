@@ -1,0 +1,27 @@
+name: Human dance V2-3 hand model
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths: ['.github/workflows/human-dance-v23-hand-model.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p offline
+          curl --fail --location --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o offline/hand_landmarker.task
+          npm pack three@0.170.0 --pack-destination offline
+          (cd offline && sha256sum hand_landmarker.task three-0.170.0.tgz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: human-dance-v23-offline-assets
+          path: offline/
+          retention-days: 7

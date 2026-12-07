@@ -21,5 +21,5 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
   await page.screenshot({path:'artifacts/usagi-stage3/'+name+'-'+left+'-'+right+'.png'});
  }
  await f.locator('#v3').click();await f.locator('#stage[data-mode="v3"][data-hand-amounts="0.0000,0.0000"]').waitFor();
- assert.deepEqual(errors,[]);console.log(name+' actual WebGL render: elastic, independent hand gestures, neutral restoration PASS');await page.close();
+ await f.locator('#retargetV2').click();await f.locator('#stage[data-mode="retarget"]').waitFor({timeout:90000});await page.waitForTimeout(1200);assert.ok(Number(await f.locator('#stage').getAttribute('data-retarget-time'))>0);await page.screenshot({path:'artifacts/usagi-stage3/'+name+'-retarget.png'});await f.locator('#v3').click();await f.locator('#stage[data-mode="v3"][data-hand-amounts="0.0000,0.0000"]').waitFor();assert.deepEqual(errors,[]);console.log(name+' actual WebGL render: elastic, independent hand gestures, neutral restoration PASS');await page.close();
 }}finally{await browser.close();}

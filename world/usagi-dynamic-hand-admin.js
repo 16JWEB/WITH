@@ -101,7 +101,8 @@ export function createDynamicHand(T,arm,side){
   const clamp=x=>Math.max(-1.75,Math.min(1.75,x));
   render(value,angles.map(a=>new T.Quaternion().setFromEuler(new T.Euler(...a.map(clamp)))));
  }
+ function applyJointQuaternions(value,quats){if(!Array.isArray(quats)||quats.length!==15||quats.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||Math.hypot(...q)<1e-8))throw Error('15 joint quaternions required');const id=new T.Quaternion();render(value,quats.map(q=>{const v=new T.Quaternion().fromArray(q).normalize();return id.clone().slerp(v,Math.min(1,1.9/Math.max(1e-8,id.angleTo(v))));}));}
  function reset(){const p=pose('neutral');render(0,p.quats);}
  function tipWorld(name){const d=digits.find(d=>d.name===name);skin.updateWorldMatrix(true,true);return d.bones[2].localToWorld(new T.Vector3(0,-d.length/3,0));}
- reset();return {digits,blend,advance,applyJointPose,reset,tipWorld,get amount(){return amount;},get geometry(){return geo;}};
+ reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,get amount(){return amount;},get geometry(){return geo;}};
 }

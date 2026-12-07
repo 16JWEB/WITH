@@ -53,7 +53,7 @@ export function createBeatRebuild(T){
   // Palm mesh thickness is local Z. Use a stable palm plane with fingers pointing up for the frame and wrist relaxed elsewhere.
   const up=V([0,1,0]),forward=V([0,0,1]),palmX=up.clone().multiplyScalar(sign),palmY=forward.clone().cross(palmX).normalize(),palm=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(palmX,palmY,forward));
   const transport=prev?prev.h.clone():origH.clone(),relaxed=Q().setFromUnitVectors(axis.clone().applyQuaternion(transport),df).multiply(transport);
-  setWorld(H,relaxed.slerp(palm,palmOpen*amount).slerp(origH,returnWeight));
+  const palmFacing=smooth((goal.y-o.y+.22)/.22)*smooth((goal.z-o.z+.04)/.12);setWorld(H,relaxed.slerp(palm,palmOpen*amount*palmFacing).slerp(origH,returnWeight));
   // Open fingers with the existing 30-bone hand structure. Thumb retains a small natural spread.
   for(const f of ['thumb','index','middle','ring','pinky'])for(let k=1;k<=3;k++){const n=b[f+k+s],target=Q().setFromAxisAngle(V([0,0,1]),(s==='R'?-1:1)*(f==='thumb'?8:4)*D);n.quaternion.slerp(target,palmOpen*amount);}
   history[s]={dir:dir.clone(),pole:projected.clone(),u:wq(U),e:wq(E),h:wq(H)};

@@ -1,7 +1,7 @@
 // Offline candidate generation only. No runtime IK, no global angular clamp.
 // Preserve explicit reference landmarks and repair local discontinuities.
 const D=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
-export const LANDMARKS=[0,1.65,3,5.25,6.45,6.87,7.18,7.53,7.79,8.01,9.2,10.6,12.45,14.65,16];
+export const LANDMARKS=[0,1.65,3,5.25,6.45,6.87,7.18,7.53,7.79,8.01,9.2,10.6,12.45,13.85,14.65,16];
 export const ACCENTS=[6.87,7.18,7.53,7.79,8.01];
 export function repairTransitions(T,raw){
  const poses=raw.poses.slice(),{rate,count,stride,names}=raw,Q=()=>new T.Quaternion(),q=(a,i,k)=>Q().fromArray(a,i*stride+k*10+3).normalize();

@@ -21,6 +21,11 @@ jobs:
       - run: node --experimental-default-type=module tools/test-human-recovery-integrated.mjs
       - run: google-chrome --version || npx playwright install --with-deps chrome
       - run: npx playwright install ffmpeg
+      - name: Install system FFmpeg for evidence encoding
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -version
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264
       - run: |
           python3 -m http.server 8765 >/tmp/recovery-server.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
@@ -28,6 +33,7 @@ jobs:
       - run: |
           for phrase in beat floor; do
             ffmpeg -y -framerate 30 -i "artifacts/human-recovery-integrated/fixed-$phrase/%04d.png" -c:v libx264 -pix_fmt yuv420p "artifacts/human-recovery-integrated/fixed-$phrase.mp4"
+            ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames,r_frame_rate -of compact "artifacts/human-recovery-integrated/fixed-$phrase.mp4"
           done
       - uses: actions/upload-artifact@v4
         if: always()

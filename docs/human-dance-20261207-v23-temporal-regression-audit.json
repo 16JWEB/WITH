@@ -1,0 +1,200 @@
+{
+  "status": "regression_gate_failed_no_promotion",
+  "base_head": "80bba44a3bc6be4f43fccdeee87a5dd564d904b3",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_audio": {
+    "codec": "aac",
+    "sample_rate": 48000,
+    "channels": 2,
+    "duration": 41.216,
+    "source_unmodified": true
+  },
+  "runtime": {
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "pose_asset_run": 47928226971,
+    "hand_asset_run": 47938512606
+  },
+  "flow": {
+    "frames": 26,
+    "ranges": [
+      [
+        264,
+        276
+      ],
+      [
+        654,
+        666
+      ]
+    ],
+    "manual_endpoints": 22,
+    "two_endpoint_candidates": 8,
+    "missing": 126,
+    "anchors": {
+      "264": [
+        [
+          663,
+          232
+        ],
+        [
+          650,
+          229
+        ],
+        [
+          612,
+          211
+        ],
+        [
+          747,
+          231
+        ],
+        [
+          678,
+          294
+        ],
+        [
+          642,
+          239
+        ]
+      ],
+      "276": [
+        [
+          660,
+          234
+        ],
+        [
+          650,
+          233
+        ],
+        [
+          602,
+          226
+        ],
+        [
+          747,
+          235
+        ],
+        [
+          679,
+          300
+        ],
+        [
+          643,
+          246
+        ]
+      ],
+      "654": [
+        [
+          236,
+          360
+        ],
+        [
+          197,
+          447
+        ],
+        null,
+        [
+          310,
+          360
+        ],
+        [
+          307,
+          455
+        ],
+        [
+          336,
+          612
+        ]
+      ],
+      "666": [
+        [
+          247,
+          361
+        ],
+        [
+          207,
+          445
+        ],
+        null,
+        [
+          311,
+          362
+        ],
+        [
+          310,
+          452
+        ],
+        [
+          342,
+          614
+        ]
+      ]
+    },
+    "method": "Lucas-Kanade 31x31, maxLevel 2, error <=22, reverse error <=1.5px, displacement <=30px, two endpoint agreement <=25px; omit distal if proximal missing. Endpoint observations approximate, 270/660 not used as tracking anchors.",
+    "held_out_270": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "held_out_660": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "pass": false,
+    "local_result_sha256": "ae8a7ee6ba9b2fecbcce33bdb270f5a28c4fa5bf4a925ec92cc1a4f595472e64"
+  },
+  "video": {
+    "frames": 50,
+    "ranges": [
+      [
+        258,
+        282
+      ],
+      [
+        648,
+        672
+      ]
+    ],
+    "candidate_frames": 25,
+    "retained_points": 140,
+    "errors_270": [
+      6.65,
+      26.16,
+      43.17,
+      3.64,
+      88.83,
+      null
+    ],
+    "errors_660": [
+      10.06,
+      58.52,
+      200.99,
+      7.01,
+      9.42,
+      39.52
+    ],
+    "gate_px": 35,
+    "pass": false,
+    "code_commit": "b8ac876c41601fff01a60b0250af9b3a4d136e3b",
+    "local_result_sha256": "e8a8f3bc564420a877b2704b7a8014780ca99c2f342a578dae005f37578832dc"
+  },
+  "hands": {
+    "inferences": 13,
+    "detected_candidates": 9,
+    "safely_associated": 0,
+    "method": "Both wrist guides required, <=25px and 15px separation from competing target wrist and next candidate; no accepted hand points."
+  },
+  "limitations": [
+    "Both regression methods fail held-out reference gate. The VIDEO mode can perpetuate misassociated ankle/arm; do not overwrite prior motion. Reference and endpoint annotations approximate and physical laterality unverified.",
+    "No new 30-joint finger motion, full sequence, rig retargeting, audio sync, browser or device tests.",
+    "Other tracks and existing production unchanged; source media not published."
+  ],
+  "next": "Independent dense manual or alternate-model limb observations with occlusion labeling and reviewed target/competitor hand and foot tracks; retain positive control 350 and other user screenshot cases."
+}

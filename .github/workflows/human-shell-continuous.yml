@@ -20,6 +20,7 @@ jobs:
       - run: node --experimental-default-type=module tools/test-human-reference-v4.mjs
       - run: node --experimental-default-type=module tools/test-human-reference-lower-v4.mjs
       - run: node --experimental-default-type=module tools/test-human-reference-hands-v4.mjs
+      - run: node --experimental-default-type=module tools/test-human-reference-kicks-v4.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

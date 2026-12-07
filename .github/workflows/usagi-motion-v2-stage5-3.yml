@@ -1,0 +1,42 @@
+name: USAGI MOTION V2 stage 5-3
+on:
+  push:
+    branches: ['admin/usagi-motion-v2-stage5-3']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mesh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage1.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage2.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage3.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage4.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage5.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage5-2.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage5-3.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: |
+          python3 -m http.server 8765 >/tmp/usagi-stage5.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/rig-test.html >/dev/null && break; sleep 1; done
+          node tools/test-usagi-stage5-3-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: usagi-stage5-3-webgl
+          path: artifacts/usagi-stage5-3

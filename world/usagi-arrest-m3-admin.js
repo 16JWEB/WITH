@@ -3,6 +3,7 @@ import {compileClip,names} from './master-motion-admin.js';
 import {createUsagiRetargeter} from './usagi-retarget-admin.js';
 import {createUsagiMotionV2} from './usagi-motion-v2-admin.js';
 import {createFaceGestureGuard} from './usagi-face-gesture-guard-admin.js';
+import {createFaceGestureGuardV3} from './usagi-face-gesture-guard-v3-admin.js';
 export const M3_SOURCE=Object.freeze({sha256:'7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb',frames:1236,fps:30,cut:350,member:'M3'});
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
 export function importM3Clip(data){
@@ -24,10 +25,10 @@ export function gestureAt(t){
  const x=Math.max(0,Math.min(5,Number.isFinite(t)?t:0)),i=Math.min(4,Math.floor(x)),mix=smooth((x-i)/.42);
  return [0,1].map(s=>({from:cues[i][s],to:cues[i+1][s],mix}));
 }
-export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null}){
- const motion=createUsagiMotionV2(limbs),origin=rig.position.clone(),q=rig.quaternion.clone(),guard=bodyClearance?createFaceGestureGuard(T,{rig,limbs,bodyClearance}):null;let diagnostics=[];
+export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,quality='v3'}){
+ const motion=createUsagiMotionV2(limbs),origin=rig.position.clone(),q=rig.quaternion.clone(),guard=bodyClearance?(quality==='legacy'?createFaceGestureGuard:createFaceGestureGuardV3)(T,{rig,limbs,bodyClearance}):null;let diagnostics=[];
  function apply(t){
-  const cue=gestureAt(t),poses={};
+  guard?.reset?.();const cue=gestureAt(t),poses={};
   for(let i=0;i<2;i++){
    const l=limbs[i],a=cue[i],s=l.side;
    const active=(a.from==='neutral'?0:1)*(1-a.mix)+(a.to==='neutral'?0:1)*a.mix;
@@ -42,6 +43,6 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null})
   const low=Math.min(...limbs.map(l=>l.leg.minY()));rig.position.y+=.012-low;rig.updateMatrixWorld(true);
   return cue;
  }
- function reset(){motion.reset();hands.forEach(h=>h.reset());rig.position.copy(origin);rig.quaternion.copy(q);rig.updateMatrixWorld(true);}
+ function reset(){guard?.reset?.();motion.reset();hands.forEach(h=>h.reset());rig.position.copy(origin);rig.quaternion.copy(q);rig.updateMatrixWorld(true);}
  return {apply,reset,get diagnostics(){return diagnostics;}};
 }

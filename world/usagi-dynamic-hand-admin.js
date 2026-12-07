@@ -13,7 +13,7 @@ export function createDynamicHand(T,arm,side){
  const vertex=(r,j)=>1+(r-1)*25+j,vec=i=>new T.Vector3(...xyz.slice(i*3,i*3+3));
  const remove=new Set(),extra=[],digits=[],down=new T.Vector3(0,-1,0),wristY=-.388;
  const mirrorStart=j=>side===1?j:12-j-2;
- const patches=[{name:'thumb',r:23,j:1,len:.092,rad:.021},{name:'index',r:27,j:1,len:.100,rad:.018},{name:'middle',r:27,j:4,len:.112,rad:.018},{name:'ring',r:27,j:7,len:.100,rad:.017},{name:'pinky',r:27,j:10,len:.080,rad:.015}];
+ const patches=[{name:'thumb',r:23,j:1,len:.105,rad:.022},{name:'index',r:27,j:1,len:.115,rad:.019},{name:'middle',r:27,j:4,len:.129,rad:.019},{name:'ring',r:27,j:7,len:.115,rad:.018},{name:'pinky',r:27,j:10,len:.092,rad:.016}];
  function addVertex(neutral,extended,b0,b1,mix,attach=0){
   const i=xyz.length/3;xyz.push(...neutral.toArray());target.push(...extended.toArray());
   si.push(b0,b1,2,0);sw.push((1-mix)*(1-attach),mix*(1-attach),attach,0);return i;
@@ -60,8 +60,8 @@ export function createDynamicHand(T,arm,side){
  skin.bind(new T.Skeleton([...baseBones,...newBones],inverses),skin.bindMatrix.clone());
  let active=false,amount=0;const current=Array.from({length:15},()=>new T.Quaternion());
  const cache={};
- function solve(d,goal,pole){
-  const step=d.length/3,root=d.root.clone(),pts=[root.clone(),root.clone().add(new T.Vector3(pole*.025,-step*.8,.012)),root.clone().add(new T.Vector3(pole*.026,-step*1.7,.014)),root.clone().addScaledVector(down,d.length)];
+ function solve(d,goal,pole,depth=.012){
+  const step=d.length/3,root=d.root.clone(),pts=[root.clone(),root.clone().add(new T.Vector3(pole*.025,-step*.8,depth)),root.clone().add(new T.Vector3(pole*.026,-step*1.7,depth*1.16)),root.clone().addScaledVector(down,d.length)];
   const delta=goal.clone().sub(root),dist=delta.length(),g=dist>d.length*.995?root.clone().addScaledVector(delta,d.length*.995/dist):goal.clone();
   for(let i=0;i<36;i++){
    pts[3].copy(g);for(let j=2;j>=0;j--)pts[j].sub(pts[j+1]).normalize().multiplyScalar(step).add(pts[j+1]);
@@ -85,8 +85,8 @@ export function createDynamicHand(T,arm,side){
    qs[0]=solve(a,goal,side);qs[1]=solve(b,goal,-side);
   }else if(name==='cross'){
    const a=digits[1],b=digits[2],mid=a.root.clone().add(b.root).multiplyScalar(.5);
-   qs[1]=solve(a,mid.clone().add(new T.Vector3(-side*.026,-.075,.027)),side);
-   qs[2]=solve(b,mid.clone().add(new T.Vector3(side*.026,-.075,-.019)),-side);
+   qs[1]=solve(a,mid.clone().add(new T.Vector3(-side*.032,-.087,.036)),side,.035);
+   qs[2]=solve(b,mid.clone().add(new T.Vector3(side*.032,-.087,-.032)),-side,-.035);
   }
   return cache[name]={amount:name==='neutral'?0:1,quats:qs.flat()};
  }
@@ -106,5 +106,6 @@ export function createDynamicHand(T,arm,side){
  function applyJointQuaternions(value,quats){if(!Array.isArray(quats)||quats.length!==15||quats.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||Math.hypot(...q)<1e-8))throw Error('15 joint quaternions required');const id=new T.Quaternion();render(value,quats.map(q=>{const v=new T.Quaternion().fromArray(q).normalize();return id.clone().slerp(v,Math.min(1,1.9/Math.max(1e-8,id.angleTo(v))));}));}
  function reset(){const p=pose('neutral');render(0,p.quats);}
  function tipWorld(name){const d=digits.find(d=>d.name===name);skin.updateWorldMatrix(true,true);return d.bones[2].localToWorld(new T.Vector3(0,-d.length/3,0));}
- reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,get amount(){return amount;},get geometry(){return geo;}};
+ function inspectDigits(){skin.updateMatrixWorld(true);const a=digits[1],b=digits[2];const chain=d=>[d.bones[1].getWorldPosition(new T.Vector3()),d.bones[2].getWorldPosition(new T.Vector3()),tipWorld(d.name)];const x=chain(a),y=chain(b);let gap=Infinity;for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let k=0;k<=8;k++)for(let m=0;m<=8;m++)gap=Math.min(gap,x[i].clone().lerp(x[i+1],k/8).distanceTo(y[j].clone().lerp(y[j+1],m/8)));return {okTipGap:tipWorld('thumb').distanceTo(tipWorld('index')),crossCenterlineGap:gap,indexTip:tipWorld('index').toArray(),middleTip:tipWorld('middle').toArray()};}
+ reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,inspectDigits,get amount(){return amount;},get geometry(){return geo;}};
 }

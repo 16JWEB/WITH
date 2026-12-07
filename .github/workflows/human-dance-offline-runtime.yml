@@ -1,0 +1,35 @@
+name: M3 offline pose runtime
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths:
+      - '.github/workflows/human-dance-offline-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wheelhouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build offline runtime bundle
+        run: |
+          mkdir -p wheelhouse
+          python -m pip download --only-binary=:all: -d wheelhouse mediapipe==0.10.32
+          (cd wheelhouse && sha256sum *.whl > SHA256SUMS)
+      - name: Verify offline install and actual pose model initialization
+        run: |
+          python -m venv /tmp/pose-env
+          /tmp/pose-env/bin/pip install --no-index --find-links wheelhouse mediapipe==0.10.32
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task -o /tmp/pose.task
+          /tmp/pose-env/bin/python tools/human_dance_20261207_pose_v2.py --self-test
+          /tmp/pose-env/bin/python tools/human_dance_20261207_pose_v2.py --model-test --model /tmp/pose.task
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-pose-wheelhouse-py313
+          path: wheelhouse/
+          retention-days: 7

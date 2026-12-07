@@ -1,0 +1,107 @@
+// USAGI DYNAMIC HAND / stage 2. Admin only, built on the existing V3 arm surface.
+// The deployed arm is untouched. No external hand assets or floating finger meshes.
+export const DIGITS=Object.freeze(['thumb','index','middle','ring','pinky']);
+export const HAND_POSES=Object.freeze(['neutral','open','ok','point','cross']);
+const sat=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
+const smooth=v=>{v=sat(v);return v*v*(3-2*v);};
+export function createDynamicHand(T,arm,side){
+ if(![-1,1].includes(side)||arm.bones.length!==3)throw Error('V3 arm / side required');
+ const skin=arm.skin,original=skin.geometry,baseBones=arm.bones,wrist=baseBones[2];
+ const xyz=Array.from(original.attributes.position.array),target=xyz.slice(),indices=Array.from(original.index.array),si=Array.from(original.attributes.skinIndex.array),sw=Array.from(original.attributes.skinWeight.array);
+ // Match rig-v3's fixed ring topology. Refuse incompatible geometry rather than corrupt it.
+ if(original.attributes.position.count!==777||indices.length!==4464)throw Error('Unexpected V3 arm topology: '+original.attributes.position.count+'/'+indices.length);
+ const vertex=(r,j)=>1+(r-1)*25+j,vec=i=>new T.Vector3(...xyz.slice(i*3,i*3+3));
+ const remove=new Set(),extra=[],digits=[],down=new T.Vector3(0,-1,0),wristY=-.388;
+ const mirrorStart=j=>side===1?j:12-j-2;
+ const patches=[{name:'thumb',r:23,j:1,len:.092,rad:.021},{name:'index',r:27,j:1,len:.100,rad:.018},{name:'middle',r:27,j:4,len:.112,rad:.018},{name:'ring',r:27,j:7,len:.100,rad:.017},{name:'pinky',r:27,j:10,len:.080,rad:.015}];
+ function addVertex(neutral,extended,b0,b1,mix){
+  const i=xyz.length/3;xyz.push(...neutral.toArray());target.push(...extended.toArray());
+  si.push(b0,b1,0,0);sw.push(1-mix,mix,0,0);return i;
+ }
+ for(const p of patches){
+  const r=p.r,j=mirrorStart(p.j),boundary=[vertex(r,j),vertex(r,j+1),vertex(r,j+2),vertex(r+1,j+2),vertex(r+2,j+2),vertex(r+2,j+1),vertex(r+2,j),vertex(r+1,j)];
+  for(let a=r;a<r+2;a++)for(let b=j;b<j+2;b++)remove.add(24*3+((a-1)*24+b)*6);
+  const center=boundary.reduce((v,i)=>v.add(vec(i)),new T.Vector3()).multiplyScalar(1/8);
+  const root=center.clone();root.y-=wristY;
+  const bones=Array.from({length:3},(_,i)=>{const b=new T.Bone();b.name=(side<0?'L':'R')+'_'+p.name+'_'+(i+1);return b;});
+  const bidx=3+digits.length*3;wrist.add(bones[0]);bones[0].position.copy(root);
+  for(let i=1;i<3;i++){bones[i-1].add(bones[i]);bones[i].position.y=-p.len/3;}
+  let prev=boundary;
+  // Rings become rounded branches of the palm, sharing its boundary indices.
+  // Morph target starts at the original palm patch, then grows outward.
+  const start=Math.atan2(vec(boundary[0]).z-center.z,vec(boundary[0]).x-center.x);
+  for(const f of [.16,.34,.50,.67,.84,.94]){
+   const ring=[],radius=p.rad*(f===.16?.91:f===.94?.63:1),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
+   for(let k=0;k<8;k++){
+    const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
+    ring.push(addVertex(center,open,bidx+lo,bidx+hi,w));
+   }
+   for(let k=0;k<8;k++){const n=(k+1)%8;extra.push(prev[k],prev[n],ring[k],prev[n],ring[n],ring[k]);}prev=ring;
+  }
+  const tip=addVertex(center,center.clone().addScaledVector(down,p.len),bidx+2,bidx+2,0);
+  for(let k=0;k<8;k++)extra.push(prev[k],prev[(k+1)%8],tip);
+  digits.push({name:p.name,root,bones,length:p.len,tipIndex:tip});
+ }
+ const next=[];for(let i=0;i<indices.length;){if(remove.has(i)){i+=6;continue;}next.push(indices[i],indices[i+1],indices[i+2]);i+=3;}next.push(...extra);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));geo.setIndex(next);
+ geo.morphAttributes.position=[new T.Float32BufferAttribute(target,3)];geo.computeVertexNormals();
+ // Open-target normals and finite neutral normals for collapsed vertices.
+ const tmp=geo.clone();tmp.setAttribute('position',new T.Float32BufferAttribute(target,3));tmp.computeVertexNormals();
+ const normal=geo.attributes.normal,openNormal=tmp.attributes.normal;
+ for(let i=0;i<normal.count;i++)if(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))<.1)normal.setXYZ(i,openNormal.getX(i),openNormal.getY(i),openNormal.getZ(i));
+ geo.morphAttributes.normal=[openNormal.clone()];tmp.dispose();
+ geo.computeBoundingSphere();
+ // Preserve original bind matrices for legacy bones; bind new bones at rest.
+ skin.updateWorldMatrix(true,true);
+ const oldSkeleton=skin.skeleton,newBones=digits.flatMap(d=>d.bones);
+ const inverses=[...oldSkeleton.boneInverses.map(m=>m.clone()),...newBones.map(b=>b.matrixWorld.clone().invert())];
+ skin.bind(new T.Skeleton([...baseBones,...newBones],inverses),skin.bindMatrix.clone());
+ let active=false,amount=0;const current=Array.from({length:15},()=>new T.Quaternion());
+ const cache={};
+ function solve(d,goal,pole){
+  const step=d.length/3,root=d.root.clone(),pts=[root.clone(),root.clone().add(new T.Vector3(pole*.025,-step*.8,.012)),root.clone().add(new T.Vector3(pole*.026,-step*1.7,.014)),root.clone().addScaledVector(down,d.length)];
+  const delta=goal.clone().sub(root),dist=delta.length(),g=dist>d.length*.995?root.clone().addScaledVector(delta,d.length*.995/dist):goal.clone();
+  for(let i=0;i<36;i++){
+   pts[3].copy(g);for(let j=2;j>=0;j--)pts[j].sub(pts[j+1]).normalize().multiplyScalar(step).add(pts[j+1]);
+   pts[0].copy(root);for(let j=1;j<=3;j++)pts[j].sub(pts[j-1]).normalize().multiplyScalar(step).add(pts[j-1]);
+  }
+  const out=[];let previous=new T.Quaternion();
+  for(let i=0;i<3;i++){const q=new T.Quaternion().setFromUnitVectors(down,pts[i+1].clone().sub(pts[i]).normalize());out.push(previous.clone().invert().multiply(q));previous=q;}
+  return out;
+ }
+ function pose(name){
+  if(cache[name])return cache[name];if(!HAND_POSES.includes(name))name='neutral';
+  const qs=digits.map((d,i)=>{
+   const a=[side*.70,side*.20,0,-side*.16,-side*.36][i],q=new T.Quaternion().setFromUnitVectors(down,new T.Vector3(a,-1,i===0?.12:.05).normalize());
+   if(name==='neutral')return [new T.Quaternion(),new T.Quaternion(),new T.Quaternion()];
+   const curl=name==='point'&&i!==1||name==='cross'&&i!==1&&i!==2;
+   const r=x=>new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),x);
+   return curl?[q.multiply(r(-.55)),r(-1.05),r(-.85)]:[q,r(-.06),r(-.06)];
+  });
+  if(name==='ok'){
+   const a=digits[0],b=digits[1],goal=a.root.clone().add(b.root).multiplyScalar(.5).add(new T.Vector3(side*.035,-.045,.012));
+   qs[0]=solve(a,goal,side);qs[1]=solve(b,goal,-side);
+  }else if(name==='cross'){
+   const a=digits[1],b=digits[2],mid=a.root.clone().add(b.root).multiplyScalar(.5);
+   qs[1]=solve(a,mid.clone().add(new T.Vector3(-side*.026,-.075,.027)),side);
+   qs[2]=solve(b,mid.clone().add(new T.Vector3(side*.026,-.075,-.019)),-side);
+  }
+  return cache[name]={amount:name==='neutral'?0:1,quats:qs.flat()};
+ }
+ function render(value,qs){
+  amount=sat(value);const enabled=amount>1e-5;
+  if(enabled!==active){active=enabled;skin.geometry=active?geo:original;skin.updateMorphTargets();}
+  if(active)skin.morphTargetInfluences[0]=amount;
+  let k=0;for(const d of digits)for(const b of d.bones){current[k].copy(qs[k]);b.quaternion.copy(current[k++]);}
+ }
+ function blend(from,to,t){const a=pose(from),b=pose(to),f=smooth(t);render(a.amount+(b.amount-a.amount)*f,a.quats.map((q,i)=>q.clone().slerp(b.quats[i],f)));}
+ function advance(name,dt){const p=pose(name),f=1-Math.exp(-Math.max(0,Math.min(.1,dt))*20),value=amount+(p.amount-amount)*f;render(Math.abs(value-p.amount)<1e-4?p.amount:value,current.map((q,i)=>q.clone().slerp(p.quats[i],f)));}
+ function applyJointPose(value,angles){
+  if(!Array.isArray(angles)||angles.length!==15||angles.some(a=>!Array.isArray(a)||a.length!==3||!a.every(Number.isFinite)))throw Error('15 independent XYZ joint angles required');
+  const clamp=x=>Math.max(-1.75,Math.min(1.75,x));
+  render(value,angles.map(a=>new T.Quaternion().setFromEuler(new T.Euler(...a.map(clamp)))));
+ }
+ function reset(){const p=pose('neutral');render(0,p.quats);}
+ function tipWorld(name){const d=digits.find(d=>d.name===name);skin.updateWorldMatrix(true,true);return d.bones[2].localToWorld(new T.Vector3(0,-d.length/3,0));}
+ reset();return {digits,blend,advance,applyJointPose,reset,tipWorld,get amount(){return amount;},get geometry(){return geo;}};
+}

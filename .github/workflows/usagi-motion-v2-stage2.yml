@@ -1,0 +1,19 @@
+name: USAGI MOTION V2 stage 2
+on:
+  push:
+    branches: ['admin/usagi-motion-v2-stage2']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mesh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage1.mjs
+      - run: node --experimental-default-type=module tools/test-usagi-motion-v2-stage2.mjs

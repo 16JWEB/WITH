@@ -13,7 +13,7 @@ export function createDynamicHand(T,arm,side){
  const vertex=(r,j)=>1+(r-1)*25+j,vec=i=>new T.Vector3(...xyz.slice(i*3,i*3+3));
  const remove=new Set(),extra=[],digits=[],down=new T.Vector3(0,-1,0),wristY=-.388;
  const mirrorStart=j=>side===1?j:12-j-2;
- const patches=[{name:'thumb',r:23,j:1,len:.105,rad:.022},{name:'index',r:27,j:1,len:.115,rad:.019},{name:'middle',r:27,j:4,len:.129,rad:.019},{name:'ring',r:27,j:7,len:.115,rad:.018},{name:'pinky',r:27,j:10,len:.092,rad:.016}];
+ const patches=[{name:'thumb',r:23,j:1,len:.094,rad:.028},{name:'index',r:27,j:1,len:.100,rad:.026},{name:'middle',r:27,j:4,len:.107,rad:.026},{name:'ring',r:27,j:7,len:.100,rad:.025},{name:'pinky',r:27,j:10,len:.081,rad:.023}];
  function addVertex(neutral,extended,b0,b1,mix,attach=0){
   const i=xyz.length/3;xyz.push(...neutral.toArray());target.push(...extended.toArray());
   si.push(b0,b1,2,0);sw.push((1-mix)*(1-attach),mix*(1-attach),attach,0);return i;
@@ -31,7 +31,7 @@ export function createDynamicHand(T,arm,side){
   // Morph target starts at the original palm patch, then grows outward.
   const start=Math.atan2(vec(boundary[0]).z-center.z,vec(boundary[0]).x-center.x);
   for(const f of [.16,.34,.50,.67,.84,.94]){
-   const ring=[],radius=p.rad*(f===.16?.91:f===.94?.63:1),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
+   const ring=[],radius=p.rad*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(f-.43)/.57),2))),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
    for(let k=0;k<8;k++){
     const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
     const closed=vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,f===.16?.28:0));
@@ -92,7 +92,7 @@ export function createDynamicHand(T,arm,side){
   if(name==='ok'){
    const a=digits[0],b=digits[1],mid=a.root.clone().add(b.root).multiplyScalar(.5),axis=b.root.clone().sub(a.root).normalize();
    const outward=new T.Vector3(side,0,0);outward.addScaledVector(axis,-outward.dot(axis)).normalize();
-   const goal=mid.clone().addScaledVector(outward,.076);
+   const goal=mid.clone().addScaledVector(outward,.062);
    qs[0]=ringArc(a,goal,b.root);qs[1]=ringArc(b,goal,a.root);
   }else if(name==='cross'){
    const a=digits[1],b=digits[2],mid=a.root.clone().add(b.root).multiplyScalar(.5);

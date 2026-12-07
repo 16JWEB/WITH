@@ -8,7 +8,7 @@ permissions:
 jobs:
   cpu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +23,7 @@ jobs:
       - run: node --experimental-default-type=module tools/test-human-reference-kicks-v4.mjs
       - run: node --experimental-default-type=module tools/test-human-reference-floor-v4.mjs
       - run: node --experimental-default-type=module tools/test-human-reference-full-v4.mjs
+      - run: node --experimental-default-type=module tools/test-human-reference-surface-v4.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -51,6 +52,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install numpy scipy
-      - run: ffmpeg -version
+      - run: pip install numpy scipy imageio-ffmpeg
+      - run: python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_version())"
       - run: python tools/review-firestarter-audio-v4.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firestarter-audio-alignment-review
+          path: audio-alignment-review.json

@@ -1,0 +1,870 @@
+{
+  "stage": "1B/1C substep: M3 repair reference refinement",
+  "status": "provisional_sparse_2D_only",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_head_before_work": "1e51c303fd4497dde27b133acc195ca1f6e3e8ed",
+  "fps": 30,
+  "cut_frame": 350,
+  "coordinate_convention": "Mirrored screen left/right, stage crop x0 y220. Manual approximate annotation on 496x320 review tile from source crop x30 y300 w620 h400; stage conversion x=30+1.25u,y=80+1.25v. Null means not confidently visible.",
+  "joint_order": [
+    "screenLeftShoulder",
+    "screenLeftElbow",
+    "screenLeftWrist",
+    "screenRightShoulder",
+    "screenRightElbow",
+    "screenRightWrist"
+  ],
+  "observations": [
+    "Frame 840 strong diagonal light partly hides M3; not annotated.",
+    "846-888 M3 keeps hands near/behind head, while visible adjacent blue performer (provisional M1 ID) executes asymmetrical arm changes, including reversal between 852 and 858. M3 leg motion continues.",
+    "894 (29.8s) M3 is releasing arms and still differs from donor; 900 (30s) both have raised arms. Reason for divergence unknown, no claim of malfunction. Exact onset and end between samples not established."
+  ],
+  "candidate_window": [
+    846,
+    900
+  ],
+  "full_donor_sample_interval": [
+    852,
+    888
+  ],
+  "target": "M3",
+  "donor": "M1_candidate",
+  "anchors": [
+    {
+      "frame": 846,
+      "M3": [
+        [
+          155,
+          220
+        ],
+        [
+          115,
+          191.3
+        ],
+        null,
+        [
+          256.3,
+          220
+        ],
+        [
+          307.5,
+          188.8
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          423.8,
+          236.3
+        ],
+        [
+          382.5,
+          277.5
+        ],
+        [
+          402.5,
+          198.8
+        ],
+        [
+          512.5,
+          236.3
+        ],
+        [
+          556.3,
+          255
+        ],
+        [
+          558.8,
+          188.8
+        ]
+      ]
+    },
+    {
+      "frame": 852,
+      "M3": [
+        [
+          155,
+          222.5
+        ],
+        [
+          117.5,
+          190
+        ],
+        null,
+        [
+          258.8,
+          222.5
+        ],
+        [
+          292.5,
+          186.3
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          426.3,
+          248.8
+        ],
+        [
+          406.3,
+          326.3
+        ],
+        [
+          390,
+          253.8
+        ],
+        [
+          511.3,
+          238.8
+        ],
+        [
+          538.8,
+          241.3
+        ],
+        [
+          526.3,
+          168.8
+        ]
+      ]
+    },
+    {
+      "frame": 858,
+      "M3": [
+        [
+          153.8,
+          232.5
+        ],
+        [
+          128.8,
+          186.3
+        ],
+        null,
+        [
+          245,
+          227.5
+        ],
+        [
+          271.3,
+          182.5
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          418.8,
+          218.8
+        ],
+        [
+          380,
+          211.3
+        ],
+        [
+          402.5,
+          147.5
+        ],
+        [
+          505,
+          233.8
+        ],
+        [
+          526.3,
+          301.3
+        ],
+        [
+          516.3,
+          237.5
+        ]
+      ]
+    },
+    {
+      "frame": 864,
+      "M3": [
+        [
+          161.3,
+          230
+        ],
+        [
+          132.5,
+          190
+        ],
+        null,
+        [
+          246.3,
+          228.8
+        ],
+        [
+          266.3,
+          183.8
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          422.5,
+          222.5
+        ],
+        [
+          387.5,
+          210
+        ],
+        [
+          428.8,
+          152.5
+        ],
+        [
+          513.8,
+          237.5
+        ],
+        [
+          523.8,
+          312.5
+        ],
+        [
+          501.3,
+          253.8
+        ]
+      ]
+    },
+    {
+      "frame": 870,
+      "M3": [
+        [
+          158.8,
+          228.8
+        ],
+        [
+          137.5,
+          188.8
+        ],
+        null,
+        [
+          246.3,
+          230
+        ],
+        [
+          266.3,
+          191.3
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          426.3,
+          215
+        ],
+        [
+          390,
+          193.8
+        ],
+        [
+          433.8,
+          142.5
+        ],
+        [
+          515,
+          231.3
+        ],
+        [
+          526.3,
+          312.5
+        ],
+        [
+          497.5,
+          257.5
+        ]
+      ]
+    },
+    {
+      "frame": 876,
+      "M3": [
+        [
+          162.5,
+          240
+        ],
+        [
+          138.8,
+          200
+        ],
+        null,
+        [
+          246.3,
+          237.5
+        ],
+        [
+          250,
+          202.5
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          420,
+          228.8
+        ],
+        [
+          393.8,
+          211.3
+        ],
+        [
+          446.3,
+          160
+        ],
+        [
+          505,
+          247.5
+        ],
+        [
+          516.3,
+          327.5
+        ],
+        [
+          486.3,
+          261.3
+        ]
+      ]
+    },
+    {
+      "frame": 882,
+      "M3": [
+        [
+          151.3,
+          255
+        ],
+        [
+          123.8,
+          212.5
+        ],
+        null,
+        [
+          237.5,
+          251.3
+        ],
+        [
+          245,
+          201.3
+        ],
+        null
+      ],
+      "M1_candidate": [
+        [
+          426.3,
+          230
+        ],
+        [
+          392.5,
+          206.3
+        ],
+        [
+          451.3,
+          155
+        ],
+        [
+          501.3,
+          252.5
+        ],
+        [
+          518.8,
+          323.8
+        ],
+        [
+          491.3,
+          268.8
+        ]
+      ]
+    },
+    {
+      "frame": 888,
+      "M3": [
+        [
+          146.3,
+          228.8
+        ],
+        [
+          100,
+          250
+        ],
+        [
+          127.5,
+          213.8
+        ],
+        [
+          253.8,
+          230
+        ],
+        [
+          287.5,
+          232.5
+        ],
+        [
+          260,
+          201.3
+        ]
+      ],
+      "M1_candidate": [
+        [
+          418.8,
+          220
+        ],
+        [
+          391.3,
+          188.8
+        ],
+        [
+          438.8,
+          140
+        ],
+        [
+          517.5,
+          245
+        ],
+        [
+          535,
+          307.5
+        ],
+        [
+          518.8,
+          251.3
+        ]
+      ]
+    },
+    {
+      "frame": 894,
+      "M3": [
+        [
+          157.5,
+          227.5
+        ],
+        [
+          118.8,
+          305
+        ],
+        [
+          87.5,
+          255
+        ],
+        [
+          258.8,
+          221.3
+        ],
+        [
+          311.3,
+          265
+        ],
+        [
+          292.5,
+          203.8
+        ]
+      ],
+      "M1_candidate": [
+        [
+          422.5,
+          215
+        ],
+        [
+          396.3,
+          205
+        ],
+        [
+          425,
+          141.3
+        ],
+        [
+          516.3,
+          227.5
+        ],
+        [
+          577.5,
+          272.5
+        ],
+        [
+          542.5,
+          228.8
+        ]
+      ]
+    },
+    {
+      "frame": 900,
+      "M3": [
+        [
+          156.3,
+          232.5
+        ],
+        [
+          112.5,
+          213.8
+        ],
+        [
+          147.5,
+          173.8
+        ],
+        [
+          267.5,
+          231.3
+        ],
+        [
+          311.3,
+          237.5
+        ],
+        [
+          278.8,
+          193.8
+        ]
+      ],
+      "M1_candidate": [
+        [
+          425,
+          210
+        ],
+        [
+          393.8,
+          176.3
+        ],
+        [
+          436.3,
+          135
+        ],
+        [
+          537.5,
+          213.8
+        ],
+        [
+          571.3,
+          197.5
+        ],
+        [
+          536.3,
+          150
+        ]
+      ]
+    }
+  ],
+  "preview_method": "Shoulder-axis relative 2D donor segment transform, fixed median shoulder-span scale over annotated samples to reduce scale flicker. Smoothstep weights with endpoints 0, interpolate shortest 2D segment angle and length where both original segments visible. No interpolation across unobserved video frames; preserve shoulders, preserve original M3 and other tracks. No calibrated 3D or finger motion.",
+  "fixed_scale": 1.0498941839883287,
+  "solo_preview": [
+    {
+      "frame": 846,
+      "weight": 0,
+      "points": [
+        [
+          155,
+          220
+        ],
+        [
+          115,
+          191.3
+        ],
+        null,
+        [
+          256.3,
+          220
+        ],
+        [
+          307.5,
+          188.8
+        ],
+        null
+      ],
+      "provenance": "M3_original_manual"
+    },
+    {
+      "frame": 852,
+      "weight": 1,
+      "points": [
+        [
+          155,
+          222.5
+        ],
+        [
+          124.6,
+          300.9
+        ],
+        [
+          116.5,
+          223.3
+        ],
+        [
+          258.8,
+          222.5
+        ],
+        [
+          287.2,
+          228.5
+        ],
+        [
+          283.1,
+          151.4
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 858,
+      "weight": 1,
+      "points": [
+        [
+          153.8,
+          232.5
+        ],
+        [
+          112.3,
+          234
+        ],
+        [
+          120.2,
+          163.4
+        ],
+        [
+          245,
+          227.5
+        ],
+        [
+          282.7,
+          291.5
+        ],
+        [
+          257.4,
+          228.6
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 864,
+      "weight": 1,
+      "points": [
+        [
+          161.3,
+          230
+        ],
+        [
+          122.8,
+          223.5
+        ],
+        [
+          154.9,
+          156.4
+        ],
+        [
+          246.3,
+          228.8
+        ],
+        [
+          270.5,
+          304.5
+        ],
+        [
+          236.4,
+          248
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 870,
+      "weight": 1,
+      "points": [
+        [
+          158.8,
+          228.8
+        ],
+        [
+          117.5,
+          213.2
+        ],
+        [
+          153.8,
+          152.4
+        ],
+        [
+          246.3,
+          230
+        ],
+        [
+          272.3,
+          312.1
+        ],
+        [
+          232.8,
+          260.2
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 876,
+      "weight": 1,
+      "points": [
+        [
+          162.5,
+          240
+        ],
+        [
+          131.3,
+          228.9
+        ],
+        [
+          171.6,
+          163.2
+        ],
+        [
+          246.3,
+          237.5
+        ],
+        [
+          278.3,
+          316.1
+        ],
+        [
+          230.8,
+          256.4
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 882,
+      "weight": 1,
+      "points": [
+        [
+          151.3,
+          255
+        ],
+        [
+          109.6,
+          243.1
+        ],
+        [
+          150.2,
+          172
+        ],
+        [
+          237.5,
+          251.3
+        ],
+        [
+          279.4,
+          316
+        ],
+        [
+          233.2,
+          270.9
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 888,
+      "weight": 1,
+      "points": [
+        [
+          146.3,
+          228.8
+        ],
+        [
+          110.5,
+          203.7
+        ],
+        [
+          147,
+          142.2
+        ],
+        [
+          253.8,
+          230
+        ],
+        [
+          287.1,
+          289.5
+        ],
+        [
+          256.7,
+          236.1
+        ]
+      ],
+      "provenance": "donor_transformed_inference"
+    },
+    {
+      "frame": 894,
+      "weight": 0.5,
+      "points": [
+        [
+          157.5,
+          227.5
+        ],
+        [
+          105.7,
+          253.7
+        ],
+        [
+          94.8,
+          188.4
+        ],
+        [
+          258.8,
+          221.3
+        ],
+        [
+          321.2,
+          261.1
+        ],
+        [
+          287.4,
+          209.9
+        ]
+      ],
+      "provenance": "angular_blend_inference"
+    },
+    {
+      "frame": 900,
+      "weight": 0,
+      "points": [
+        [
+          156.3,
+          232.5
+        ],
+        [
+          112.5,
+          213.8
+        ],
+        [
+          147.5,
+          173.8
+        ],
+        [
+          267.5,
+          231.3
+        ],
+        [
+          311.3,
+          237.5
+        ],
+        [
+          278.8,
+          193.8
+        ]
+      ],
+      "provenance": "M3_original_manual"
+    }
+  ],
+  "validation": {
+    "reviewed_frames": 10,
+    "observed_manual_points": 106,
+    "missing_points": 14,
+    "preview_complete_arm_frames": 9,
+    "checks": [
+      "finite crop bounds",
+      "unchanged shoulder anchors",
+      "exact original endpoints",
+      "missing manual slots retained in originals"
+    ]
+  },
+  "limitations": [
+    "manual 2D approximations; not model inference",
+    "donor identity and intended common motion require dense review",
+    "rapid reversal not sampled densely enough for velocity or continuity validation",
+    "not applied to rig, not final 120 Hz or playable",
+    "no source media or audio published"
+  ],
+  "previous_candidates_preserved": true
+}

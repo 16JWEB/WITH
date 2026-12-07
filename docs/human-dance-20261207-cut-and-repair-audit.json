@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "fps": 30,
+  "frameCount": 1236,
+  "coordinateConvention": "Pixels in source stage crop x=0 y=220, screen left/right, mirrored. Manual approximate observations, not calibrated 3D; null=not reliably visible.",
+  "review": {
+    "wholeVideo": "42 one-second sampled frames (0 through 1230), plus finer sampled ranges",
+    "fineRanges": [
+      {
+        "start": 330,
+        "end": 390,
+        "step": 6
+      },
+      {
+        "start": 750,
+        "end": 978,
+        "step": 12
+      },
+      {
+        "start": 990,
+        "end": 1230,
+        "step": 12
+      },
+      {
+        "start": 840,
+        "end": 900,
+        "step": 3
+      },
+      {
+        "start": 348,
+        "end": 353,
+        "step": 1
+      }
+    ],
+    "shotBoundary": {
+      "firstFrame": 350,
+      "timeSeconds": 11.666666666666666,
+      "confirmed": "hard edit between 349 and 350; background, lighting, dancer positions and floor change abruptly; no physical formation movement should be reconstructed across this boundary from screen x alone."
+    }
+  },
+  "identities": {
+    "primary": "M3",
+    "beforeCutScreenOrder": [
+      "M1",
+      "M2",
+      "M3",
+      "M4"
+    ],
+    "afterCutScreenOrderCandidate": [
+      "M3",
+      "M1",
+      "M4",
+      "M2"
+    ],
+    "basis": "Clothing, hairstyle and position correspondence in inspected frames; candidate identity association, not fully validated dense tracking. M3 long straight hair at cut moves from third to leftmost blue performer. M1 tied hair now second; M4 medium-length hair now third; M2 bangs now fourth. No name identification.",
+    "headAnchors": [
+      {
+        "frame": 349,
+        "headCenters": {
+          "M1": [
+            348,
+            160
+          ],
+          "M2": [
+            508,
+            168
+          ],
+          "M3": [
+            676,
+            170
+          ],
+          "M4": [
+            860,
+            155
+          ]
+        }
+      },
+      {
+        "frame": 350,
+        "headCenters": {
+          "M3": [
+            314,
+            161
+          ],
+          "M1": [
+            540,
+            184
+          ],
+          "M4": [
+            748,
+            162
+          ],
+          "M2": [
+            936,
+            168
+          ]
+        }
+      }
+    ]
+  },
+  "repairCandidate": {
+    "target": "M3",
+    "donorCandidate": "M1",
+    "observedDifferenceFrames": [
+      849,
+      888
+    ],
+    "candidateBlendWindow": [
+      846,
+      897
+    ],
+    "evidence": "At 28.3s onward M3 keeps both elbows out and hands near/back of head, while M1 and other blue performers change to asymmetric raised arm and front hand. M3 continues stepping and knee lifting; around 29.6-29.9s she transitions back. The reason for divergence is unknown; distinguish intended individual choreography from missed move. Candidate only; exact boundaries and donor appropriateness need dense review.",
+    "scope": "Upper arms, forearms and wrist trajectories only if validated. Keep original M3 head, pelvis, legs, feet, root, and all four original tracks. No invented finger data.",
+    "untouchedOriginal": true
+  },
+  "jointOrder": [
+    "leftShoulder",
+    "leftElbow",
+    "leftWrist",
+    "rightShoulder",
+    "rightElbow",
+    "rightWrist"
+  ],
+  "manualArmSamples": [
+    {
+      "frame": 852,
+      "M3": [
+        [
+          163,
+          227
+        ],
+        [
+          124,
+          185
+        ],
+        null,
+        [
+          252,
+          230
+        ],
+        [
+          290,
+          185
+        ],
+        null
+      ],
+      "M1": [
+        [
+          435,
+          239
+        ],
+        [
+          406,
+          316
+        ],
+        [
+          390,
+          258
+        ],
+        [
+          510,
+          237
+        ],
+        [
+          540,
+          235
+        ],
+        [
+          525,
+          166
+        ]
+      ]
+    },
+    {
+      "frame": 864,
+      "M3": [
+        [
+          158,
+          230
+        ],
+        [
+          137,
+          188
+        ],
+        null,
+        [
+          253,
+          230
+        ],
+        [
+          275,
+          183
+        ],
+        null
+      ],
+      "M1": [
+        [
+          433,
+          229
+        ],
+        [
+          390,
+          208
+        ],
+        [
+          427,
+          157
+        ],
+        [
+          510,
+          234
+        ],
+        [
+          527,
+          300
+        ],
+        [
+          498,
+          253
+        ]
+      ]
+    },
+    {
+      "frame": 876,
+      "M3": [
+        [
+          171,
+          243
+        ],
+        [
+          140,
+          206
+        ],
+        null,
+        [
+          235,
+          245
+        ],
+        [
+          248,
+          199
+        ],
+        null
+      ],
+      "M1": [
+        [
+          427,
+          255
+        ],
+        [
+          397,
+          219
+        ],
+        [
+          443,
+          160
+        ],
+        [
+          494,
+          256
+        ],
+        [
+          514,
+          313
+        ],
+        [
+          486,
+          264
+        ]
+      ]
+    },
+    {
+      "frame": 888,
+      "M3": [
+        [
+          150,
+          237
+        ],
+        [
+          115,
+          251
+        ],
+        [
+          151,
+          208
+        ],
+        [
+          255,
+          230
+        ],
+        [
+          292,
+          227
+        ],
+        [
+          267,
+          198
+        ]
+      ],
+      "M1": [
+        [
+          420,
+          225
+        ],
+        [
+          395,
+          191
+        ],
+        [
+          440,
+          142
+        ],
+        [
+          509,
+          230
+        ],
+        [
+          524,
+          294
+        ],
+        [
+          500,
+          245
+        ]
+      ]
+    }
+  ],
+  "status": "partial_manual_review_and_candidate_2D_repair; not continuous pose tracking or final animation",
+  "soloRepairPreview": {
+    "method": "Shoulder-axis relative 2D similarity transform from same-time donor; preserve M3 shoulders; smoothstep blend observed elbows/wrists. For missing original wrist at partial blend, emit null instead of fabricated continuity. Full donor candidate still marked inferred. Not anatomical bone-length or 3D IK validation.",
+    "samples": [
+      {
+        "frame": 852,
+        "weight": 0.741,
+        "scale": 1.187,
+        "arms": [
+          {
+            "shoulder": [
+              163,
+              227
+            ],
+            "elbow": [
+              123.4,
+              282.1
+            ],
+            "wrist": null,
+            "donorCandidateElbow": [
+              123.1,
+              316.2
+            ],
+            "donorCandidateWrist": [
+              108.3,
+              246.3
+            ],
+            "wristObserved": false
+          },
+          {
+            "shoulder": [
+              252,
+              230
+            ],
+            "elbow": [
+              288.3,
+              218.2
+            ],
+            "wrist": null,
+            "donorCandidateElbow": [
+              287.7,
+              229.8
+            ],
+            "donorCandidateWrist": [
+              274.9,
+              147
+            ],
+            "wristObserved": false
+          }
+        ]
+      },
+      {
+        "frame": 864,
+        "weight": 1,
+        "scale": 1.231,
+        "arms": [
+          {
+            "shoulder": [
+              158,
+              230
+            ],
+            "elbow": [
+              103.5,
+              207.6
+            ],
+            "wrist": [
+              144.9,
+              142
+            ],
+            "donorCandidateElbow": [
+              103.5,
+              207.6
+            ],
+            "donorCandidateWrist": [
+              144.9,
+              142
+            ],
+            "wristObserved": false
+          },
+          {
+            "shoulder": [
+              253,
+              230
+            ],
+            "elbow": [
+              279.2,
+              309.7
+            ],
+            "wrist": [
+              239.8,
+              254.3
+            ],
+            "donorCandidateElbow": [
+              279.2,
+              309.7
+            ],
+            "donorCandidateWrist": [
+              239.8,
+              254.3
+            ],
+            "wristObserved": false
+          }
+        ]
+      },
+      {
+        "frame": 876,
+        "weight": 1,
+        "scale": 0.956,
+        "arms": [
+          {
+            "shoulder": [
+              171,
+              243
+            ],
+            "elbow": [
+              142.9,
+              208.1
+            ],
+            "wrist": [
+              187.8,
+              152.5
+            ],
+            "donorCandidateElbow": [
+              142.9,
+              208.1
+            ],
+            "donorCandidateWrist": [
+              187.8,
+              152.5
+            ],
+            "wristObserved": false
+          },
+          {
+            "shoulder": [
+              235,
+              245
+            ],
+            "elbow": [
+              253.2,
+              299.8
+            ],
+            "wrist": [
+              227.2,
+              252.5
+            ],
+            "donorCandidateElbow": [
+              253.2,
+              299.8
+            ],
+            "donorCandidateWrist": [
+              227.2,
+              252.5
+            ],
+            "wristObserved": false
+          }
+        ]
+      },
+      {
+        "frame": 888,
+        "weight": 1,
+        "scale": 1.181,
+        "arms": [
+          {
+            "shoulder": [
+              150,
+              237
+            ],
+            "elbow": [
+              115.8,
+              200.8
+            ],
+            "wrist": [
+              161.4,
+              136.9
+            ],
+            "donorCandidateElbow": [
+              115.8,
+              200.8
+            ],
+            "donorCandidateWrist": [
+              161.4,
+              136.9
+            ],
+            "wristObserved": true
+          },
+          {
+            "shoulder": [
+              255,
+              230
+            ],
+            "elbow": [
+              281.8,
+              302.8
+            ],
+            "wrist": [
+              246.6,
+              248.9
+            ],
+            "donorCandidateElbow": [
+              281.8,
+              302.8
+            ],
+            "donorCandidateWrist": [
+              246.6,
+              248.9
+            ],
+            "wristObserved": true
+          }
+        ]
+      }
+    ]
+  },
+  "validation": {
+    "checks": [
+      "observed coordinate bounds",
+      "four-member identity mapping permutation",
+      "target shoulder invariance",
+      "finite bounded repair preview",
+      "smoothstep boundary weights",
+      "missing wrists at partial blend remain null"
+    ],
+    "observedPoints": 42,
+    "nonNullRepairedElbowWristPoints": 14,
+    "manualFrames": 4,
+    "limitations": "No pose detector, full frame track, 3D skeleton, physical contact, audio synchronization or browser verification; repair is provisional."
+  }
+}

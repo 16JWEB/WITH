@@ -1,0 +1,78 @@
+{
+  "status": "V2-3 sampled body/hand and single-pose rig trial; not release",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "baseline_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "hand_model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "pose_model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "source_sample_frames": [
+    0,
+    90,
+    267,
+    270,
+    273,
+    349,
+    350,
+    480,
+    657,
+    660,
+    663,
+    870,
+    900,
+    1043,
+    1200
+  ],
+  "body_frames": 15,
+  "body_candidate_points": 453,
+  "detected_hand_candidates": 19,
+  "associated_hands": 7,
+  "associated_hand_landmarks": 147,
+  "both_hands_frames": [
+    350,
+    1200
+  ],
+  "source_frame_350_wrist_distances_px": {
+    "L": 8.68,
+    "R": 5.77
+  },
+  "association_rule": "Within 40px of target model wrist and 15px clear of next detected competing wrist; this is not ground-truth identity",
+  "overlay_review": "Six sample frames visually reviewed; 270 crossed arms and 660 extended leg remain wrong. No accepted hands at either regression frame. Frame 350 shows both hand candidates at hips.",
+  "rig_trial": {
+    "run_id": 47939232670,
+    "job_id": 147047982959,
+    "conclusion": "success",
+    "source_frame": 350,
+    "bones": 67,
+    "limbDirections": 8,
+    "fingerDirections": 30,
+    "terminalAxisProxies": 10,
+    "maxLenErr": 1.1102230246251565e-16,
+    "maxAngle": 2.1475938241305492,
+    "vertices": 20721,
+    "depthCandidates": [
+      [
+        0.6,
+        0,
+        -0.8
+      ],
+      [
+        0.6,
+        0,
+        0.8
+      ]
+    ],
+    "actual_connected_mesh": true,
+    "limitations": "Single-pose directions from model estimates; axes, twist, physical sides and hand orientation not verified; distal axes use proxies. Finite vertices do not establish mesh collision or anatomical correctness."
+  },
+  "hand_model_asset_run": 47938512606,
+  "code_commit": "0b05f09975e14f2a5e0044195ac2d86acbc0a598",
+  "code_blob": "3391c82be6482b251f2d5457b9829e9d22ddb807",
+  "local_result_sha256": "4c188877cbe74692171020a1f909ca1c261c549dc78fc1ea7e74e714b7df8af9",
+  "rig_test_commit": "27c3e4bbfe9573191bfff4d78d288986dde56f4c",
+  "limitations": [
+    "No full 1236-frame inference or continuous tracking",
+    "No independent anatomical accuracy, wrist/palm orientation or physical finger identity validation",
+    "No actual game menu changes, browser rendering, contact, audio sync or public release",
+    "Original four member files and production unchanged; no source media or full result published"
+  ],
+  "next": "Fix 270 and 660 chain association using independent reviewed limb anchors, gather valid hand observations and solve wrist/palm orientation before building a continuous track."
+}

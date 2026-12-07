@@ -41,6 +41,72 @@ def points(seq, count, pose=False):
         out.append(row if all(v is not None for v in xyz) else None)
     return out
 
+def pose_regions(w,h,tiled):
+    regions=[(0,0,w,h)]
+    if tiled:
+        side=min(w,h)
+        def starts(length):
+            if length<=side:return [0]
+            n=math.ceil((length-side)/(side*.8))
+            return [round(i*(length-side)/n) for i in range(n+1)]
+        for y in starts(h):
+            for x in starts(w):
+                box=(x,y,x+side,y+side)
+                if box not in regions:regions.append(box)
+    return regions
+
+def remap_pose(pts,box,w,h):
+    x,y,x1,y1=box;cw=x1-x;ch=y1-y
+    for p in pts:
+        if p is not None:
+            a,b,z=p["xyz"]
+            p["xyz"]=[(x+a*cw)/w,(y+b*ch)/h,z*cw/w]
+    return pts
+
+def torso_signature(c,w,h):
+    import numpy as np
+    p=c["normalized"]
+    if any(p[i] is None or min(p[i].get("visibility") or 0,p[i].get("presence") or 0)<.5 for i in (11,12,23,24)):return None
+    a=np.array([p[i]["xyz"][:2] for i in (11,12,23,24)])*[w,h]
+    center=a.mean(axis=0);scale=max(1.,float(np.linalg.norm(a-center,axis=1).max()*2))
+    return a,center,scale
+
+def merge_poses(candidates,w,h,max_people):
+    import numpy as np
+    # Prefer confident torso observations, suppress only geometrically agreeing duplicates.
+    def quality(c):
+        return sum((p.get("visibility") or 0)*(p.get("presence") or 0) for p in c["normalized"] if p)
+    accepted=[]
+    for c in sorted(candidates,key=quality,reverse=True):
+        sig=torso_signature(c,w,h)
+        duplicate=False
+        for old in accepted:
+            t=torso_signature(old,w,h)
+            if sig is None or t is None:continue
+            a,center,scale=sig;b,bc,bs=t
+            if np.linalg.norm(center-bc)<.22*max(scale,bs) and np.mean(np.linalg.norm(a-b,axis=1))<.30*max(scale,bs) and .5<=scale/bs<=2:
+                duplicate=True;break
+        if not duplicate:accepted.append(c)
+    accepted=accepted[:max_people]
+    for i,c in enumerate(accepted):c["candidate_index"]=i
+    return accepted
+
+def detect_poses(det,mp,cv2,frame,max_people,tiled):
+    h,w=frame.shape[:2];candidates=[]
+    for box in pose_regions(w,h,tiled):
+        x,y,x1,y1=box
+        rgb=cv2.cvtColor(frame[y:y1,x:x1],cv2.COLOR_BGR2RGB)
+        p=det.detect(mp.Image(image_format=mp.ImageFormat.SRGB,data=rgb))
+        if len(p.pose_landmarks)!=len(p.pose_world_landmarks):raise ValueError("Incomplete pose result")
+        for n,m in zip(p.pose_landmarks,p.pose_world_landmarks):
+            c={"normalized":remap_pose(points(n,33,True),box,w,h),"model_world":points(m,33,True),"source_roi_xyxy":list(box)}
+            # Cropped detections must have reliable torso support; full-frame raw behavior is preserved.
+            if box!=(0,0,w,h) and torso_signature(c,w,h) is None:continue
+            candidates.append(c)
+    if tiled:return merge_poses(candidates,w,h,max_people)
+    for i,c in enumerate(candidates):c["candidate_index"]=i
+    return candidates
+
 def draw(cv2, image, pts, edges, color, pose=False):
     h,w=image.shape[:2]
     def xy(p):
@@ -83,9 +149,8 @@ def run(a):
                     if idx>=len(ts) or bgr.shape[:2]!=(stream["height"],stream["width"]):raise ValueError("Decode/probe mismatch")
                     h,w=bgr.shape[:2]
                     im=mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB))
-                    p=pose.detect(im);q=hand.detect(im)
-                    if len(p.pose_landmarks)!=len(p.pose_world_landmarks) or not len(q.hand_landmarks)==len(q.hand_world_landmarks)==len(q.handedness):raise ValueError("Incomplete model result")
-                    poses=[{"candidate_index":i,"normalized":points(n,33,True),"model_world":points(m,33,True)} for i,(n,m) in enumerate(zip(p.pose_landmarks,p.pose_world_landmarks))]
+                    poses=detect_poses(pose,mp,cv2,bgr,a.max_people,a.pose_tiles);q=hand.detect(im)
+                    if not len(q.hand_landmarks)==len(q.hand_world_landmarks)==len(q.handedness):raise ValueError("Incomplete hand result")
                     hands=[{"candidate_index":i,"normalized":points(n,21),"model_world":points(m,21),"handedness":[{"label":c.category_name,"score":finite(c.score)} for c in sides]} for i,(n,m,sides) in enumerate(zip(q.hand_landmarks,q.hand_world_landmarks,q.handedness))]
                     row={"frame":idx,"source_pts_seconds":ts[idx],"relative_seconds":ts[idx]-ts[0],"poses":poses,"hands":hands,"identity_status":"unassociated_frame_candidates"}
                     out.write(json.dumps(row,allow_nan=False,separators=(",",":"))+"\n")
@@ -104,7 +169,7 @@ def run(a):
             if writer:writer.release();writer=None
             if counts["frames"]!=len(ts):raise RuntimeError(f"Truncated decode: {counts['frames']}/{len(ts)}")
             if digest(a.source)!=source_hash:raise RuntimeError("Source changed during inference")
-            report={"status":"raw_candidates_complete","source_sha256":source_hash,"pose_model_sha256":digest(a.pose_model),"hand_model_sha256":digest(a.hand_model),"width":stream["width"],"height":stream["height"],"nominal_fps":fps,"counts":counts,"elapsed_seconds":time.perf_counter()-start,"timestamp_source":"ffprobe best_effort_timestamp_time","limitations":["landmarks are model estimates, not calibrated world coordinates","handedness is model output; mirror status unknown","candidate order is not identity; hands are not assigned to bodies","no interpolation or invented missing detections","overlay uses constant nominal FPS, JSONL source timestamps are authoritative","no game motion validation"]}
+            report={"status":"raw_candidates_complete","source_sha256":source_hash,"pose_model_sha256":digest(a.pose_model),"hand_model_sha256":digest(a.hand_model),"width":stream["width"],"height":stream["height"],"nominal_fps":fps,"pose_tiles":a.pose_tiles,"counts":counts,"elapsed_seconds":time.perf_counter()-start,"timestamp_source":"ffprobe best_effort_timestamp_time","limitations":["landmarks are model estimates, not calibrated world coordinates","handedness is model output; mirror status unknown","candidate order is not identity; hands are not assigned to bodies","no interpolation or invented missing detections","overlay uses constant nominal FPS, JSONL source timestamps are authoritative","no game motion validation"]}
             (root/"manifest.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
             os.rename(root,a.output)
             print(json.dumps(report,indent=2))
@@ -117,6 +182,7 @@ def main():
     for name in ("source","pose-model","hand-model","output"):p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--source-sha256")
     p.add_argument("--max-people",type=int,choices=range(1,9),default=5)
+    p.add_argument("--pose-tiles",action="store_true",help="Supplement full-frame detection with overlapping square crops")
     p.add_argument("--overlay",action="store_true")
     run(p.parse_args())
 

@@ -1,0 +1,38 @@
+name: Human dance pose environment
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths:
+      - '.github/workflows/human-dance-pose-environment.yml'
+      - 'tools/human_dance_20261207_pose_extract.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pose-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference dependencies
+        run: pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+      - name: Validate identity assignment logic
+        run: python tools/human_dance_20261207_pose_extract.py --self-test
+      - name: Download public model and check inference initialization
+        run: |
+          curl --fail --location --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task -o "${RUNNER_TEMP}/pose_landmarker_full.task"
+          sha256sum "${RUNNER_TEMP}/pose_landmarker_full.task"
+          python - <<'PY'
+          import os, pathlib, mediapipe as mp, numpy as np
+          model = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pose_landmarker_full.task'
+          opts = mp.tasks.vision.PoseLandmarkerOptions(
+              base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
+              running_mode=mp.tasks.vision.RunningMode.IMAGE, num_poses=8)
+          with mp.tasks.vision.PoseLandmarker.create_from_options(opts) as detector:
+              result = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.zeros((256,256,3), dtype=np.uint8)))
+              print('Synthetic blank image only; detected poses:', len(result.pose_landmarks))
+              assert not result.pose_landmarks
+          PY

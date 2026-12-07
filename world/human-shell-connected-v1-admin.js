@@ -19,6 +19,12 @@ function field(x,y,z){let f=profile(trunk,y,x,z);f=smin(f,profile(neck,y,x,z),.0
 function surface(T){
  const h=.0125,ox=-.875,oy=-.05,oz=-.225,nx=141,ny=147,nz=37,idx=(i,j,k)=>(k*ny+j)*nx+i,values=new Float32Array(nx*ny*nz);
  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)values[idx(i,j,k)]=field(ox+i*h,oy+j*h,oz+k*h);
+ // Resolve rare checkerboard faces before extracting the dual mesh.
+ // Flip only the closest-to-isosurface sample; this removes ambiguous
+ // four-face dual edges without introducing separate geometry patches.
+ let repairs=0;
+ for(let pass=0;pass<8;pass++){let changed=0;function resolve(a,b,c,d){const u=values[a]<0,v=values[b]<0;if(u===v||u!==(values[c]<0)||v!==(values[d]<0))return;const m=[a,b,c,d].reduce((x,y)=>Math.abs(values[x])<=Math.abs(values[y])?x:y);values[m]=values[m]<0?Math.max(1e-6,-values[m]):Math.min(-1e-6,-values[m]);changed++;}
+ for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=idx(i,j,k),b=idx(i+1,j,k),c=idx(i,j+1,k),d=idx(i,j,k+1);resolve(a,b,idx(i+1,j+1,k),c);resolve(a,b,idx(i+1,j,k+1),d);resolve(a,c,idx(i,j+1,k+1),d);}repairs+=changed;if(!changed)break;}
  const cells=new Int32Array(nx*ny*nz).fill(-1),p=[],tri=[],corner=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
  for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=corner.map(([x,y,z])=>values[idx(i+x,j+y,k+z)]);if(a.every(v=>v>=0)||a.every(v=>v<0))continue;let x=0,y=0,z=0,n=0;for(const [u,v] of edges){if((a[u]<0)===(a[v]<0))continue;const t=a[u]/(a[u]-a[v]),A=corner[u],B=corner[v];x+=mix(A[0],B[0],t);y+=mix(A[1],B[1],t);z+=mix(A[2],B[2],t);n++;}cells[idx(i,j,k)]=p.length/3;p.push(ox+(i+x/n)*h,oy+(j+y/n)*h,oz+(k+z/n)*h);}
  function quad(a,b,c,d,positive){if([a,b,c,d].some(v=>v<0))throw Error('Open surface grid');if(positive)tri.push(a,b,c,a,c,d);else tri.push(a,c,b,a,d,c);}
@@ -28,7 +34,7 @@ function surface(T){
  if(v!==(values[idx(i,j,k+1)]<0))quad(c,cells[idx(i-1,j,k)],cells[idx(i-1,j-1,k)],cells[idx(i,j-1,k)],v);}
  const neighbors=Array.from({length:p.length/3},()=>new Set());for(let i=0;i<tri.length;i+=3){const a=tri[i],b=tri[i+1],c=tri[i+2];for(const [u,v] of [[a,b],[b,c],[c,a]]){neighbors[u].add(v);neighbors[v].add(u);}}
  // Light smoothing; each vertex remains shared at the joints.
- for(let pass=0;pass<2;pass++){const out=p.slice();for(let i=0;i<neighbors.length;i++){const ns=neighbors[i];if(!ns.size)continue;for(let d=0;d<3;d++){let sum=0;for(const j of ns)sum+=p[3*j+d];out[3*i+d]=mix(p[3*i+d],sum/ns.size,.25);}}p.splice(0,p.length,...out);}
+ for(let pass=0;pass<2;pass++){const out=p.slice();for(let i=0;i<neighbors.length;i++){const ns=neighbors[i];if(!ns.size)continue;for(let d=0;d<3;d++){let sum=0;for(const j of ns)sum+=p[3*j+d];out[3*i+d]=mix(p[3*i+d],sum/ns.size,.25);}}for(let i=0;i<p.length;i++)p[i]=out[i];}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(tri);g.computeVertexNormals();return g;
 }
 export function topology(g,count=g.attributes.position.count,triangles=g.index.count/3){const edge=new Map(),parent=Array.from({length:count},(_,i)=>i),find=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};let used=new Set();for(let i=0;i<triangles*3;i+=3){const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);for(const [u,v] of [[a,b],[b,c],[c,a]]){const x=Math.min(u,v),y=Math.max(u,v),id=x+':'+y;edge.set(id,(edge.get(id)||0)+1);parent[find(x)]=find(y);used.add(x);used.add(y);}}return {components:new Set([...used].map(find)).size,boundary:[...edge.values()].filter(n=>n===1).length,nonManifold:[...edge.values()].filter(n=>n>2).length,vertices:count,triangles};}

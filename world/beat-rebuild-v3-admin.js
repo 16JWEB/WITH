@@ -89,7 +89,12 @@ export function createBeatRebuild(T){
    if(bend>cap){const limited=df.clone().lerp(along,cap/bend).normalize();targetQ.premultiply(Q().setFromUnitVectors(along,limited));}
    handQ.slerp(targetQ,blend);
   }
-  setWorld(H,handQ);
+  // The normal/finger target can pass through a 180-degree roll ambiguity.
+  // Preserve the previous world orientation and limit the correction per
+  // baked 60 Hz sample. Wrist position is unaffected by wrist rotation.
+  // The exit fade already aims at the baseline, so keep convergence there.
+  if(prev){const step=prev.h.angleTo(handQ),limit=(28+12*returnWeight)*D;handQ=prev.h.clone().slerp(handQ,Math.min(1,limit/Math.max(step,1e-10)));}
+  setWorld(H,handQ.normalize());
   // Open fingers with the existing 30-bone hand structure. Thumb retains a small natural spread.
   for(const f of ['thumb','index','middle','ring','pinky'])for(let k=1;k<=3;k++){const n=b[f+k+s],index=['thumb','index','middle','ring','pinky'].indexOf(f),d=s==='R'?-1:1;let target=Q().setFromAxisAngle(V([0,0,1]),d*(f==='thumb'?8:4)*D);if(detail){const spread=k===1?(2-index)*detail.spread*.43:0,curl=detail.curl*[1,.75,.45][k-1]*(f==='thumb'?.65:1);const authored=Q().setFromEuler(new T.Euler(0,d*spread*D,d*curl*D,'ZYX'));target.slerp(authored,detail.weight);}n.quaternion.slerp(target,palmOpen*amount);}
   history[s]={dir:dir.clone(),pole:projected.clone(),u:wq(U),e:wq(E),h:wq(H)};

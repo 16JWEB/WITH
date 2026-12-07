@@ -24,7 +24,7 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   return [q1,q1.clone().invert().multiply(q2),q2.clone().invert().multiply(q3)];
  }
  function apply(l,amount){
-  const part=l.arm,rest=rests.get(l),base=part.bones.map(b=>b.quaternion.clone()),before=inspect(l),u=smooth(amount);
+  const part=l.arm,rest=rests.get(l),base=part.bones.map(b=>b.quaternion.clone()),before=inspect(l),u=smooth(amount/.80);
   if(u<1e-7)return {before:before.max,after:before.max,samples:before.count,fingerDepth:before.fingerMax,fingerVisible:0,meanY:0,meanZ:0,anchorShift:0};
   // Embedded shoulder glide, at most .22 model units; the root must stay inside the body.
   part.group.position.copy(rest).add(new T.Vector3(l.side*.105,.13,.13).multiplyScalar(u));

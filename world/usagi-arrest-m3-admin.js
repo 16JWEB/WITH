@@ -22,7 +22,7 @@ export function createM3Player(T,target,clip){
 const cues=[['neutral','neutral'],['open','ok'],['ok','open'],['cross','point'],['point','cross'],['neutral','neutral']];
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function gestureAt(t){
- const x=Math.max(0,Math.min(5,Number.isFinite(t)?t:0)),i=Math.min(4,Math.floor(x)),mix=smooth((x-i)/.42);
+ const x=Math.max(0,Math.min(5,Number.isFinite(t)?t:0)),i=Math.min(4,Math.floor(x)),mix=smooth((x-i)/.64);
  return [0,1].map(s=>({from:cues[i][s],to:cues[i+1][s],mix}));
 }
 export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,quality='v3'}){

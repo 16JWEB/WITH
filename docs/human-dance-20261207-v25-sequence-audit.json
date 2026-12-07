@@ -1,0 +1,159 @@
+{
+  "status": "partial_V2_5_diagnostic_not_release",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "base_head": "add24a057200e7fef29a0b363e98c0d3e00266eb",
+  "runtime": {
+    "python": "3.13.5",
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "numpy": "2.3.5",
+    "pose_model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+    "hand_model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    "assets_runs": [
+      47928226971,
+      47938512606
+    ],
+    "asset_manifest_verified": true
+  },
+  "metrics": {
+    "decoded": 1236,
+    "frames": 46,
+    "raw": 356,
+    "retained": 355,
+    "complete": 4,
+    "hands": 2,
+    "feet": 3,
+    "manual_seed": 42,
+    "preserved_control": 12,
+    "short_flow": 164,
+    "guide_agreement": 137,
+    "unverified": 197,
+    "jump_rejected": 0,
+    "max_contiguous_available_joint_step_px": 29.879545341624137
+  },
+  "window_counts": {
+    "0": [
+      8,
+      8,
+      8,
+      8,
+      8
+    ],
+    "270": [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "350": [
+      12,
+      12,
+      12,
+      12,
+      11
+    ],
+    "480": [
+      6,
+      6,
+      6,
+      6,
+      9,
+      7,
+      4,
+      4,
+      3
+    ],
+    "660": [
+      6,
+      6,
+      7,
+      8,
+      9,
+      9,
+      9,
+      8,
+      8
+    ],
+    "1043": [
+      8,
+      8,
+      8,
+      9,
+      10,
+      10,
+      10,
+      9,
+      9
+    ]
+  },
+  "hand_candidates": [
+    {
+      "frame": 269,
+      "chain": 1,
+      "wrist_distance_px": 5.65
+    },
+    {
+      "frame": 270,
+      "chain": 1,
+      "wrist_distance_px": 6.32
+    }
+  ],
+  "foot_candidates": [
+    {
+      "frame": 350,
+      "chain": 0
+    },
+    {
+      "frame": 351,
+      "chain": 0
+    },
+    {
+      "frame": 351,
+      "chain": 1
+    }
+  ],
+  "visual_review": "Compared six seed and +4-frame overlay pairs. Frame 350 and neighbors are the best complete candidates. At 270 crossed elbows remain uncertain; at 660 extended ankle remains withheld. Frame 480 rapid raised-arm/leg tracking drops out at +4. Hand associations not independently verified. The prior 350 two-hand file is unchanged, but the new pass did not redetect it. Do not mark regression gate passed.",
+  "rig_trial": {
+    "run_id": 47948944349,
+    "job_id": 147081621755,
+    "conclusion": "success",
+    "bones": 67,
+    "source_frames": [
+      350,
+      351,
+      352,
+      353
+    ],
+    "samples": 13,
+    "sample_rate": 120,
+    "duration_seconds": 0.1,
+    "limb_directions": 8,
+    "max_length_error": 1.1102230246251565e-16,
+    "max_adjacent_rotation_deg": 2.944774613968373,
+    "vertices_checked": 269373,
+    "projection_scale_hypothesis": 325.95244383485874,
+    "limitations": "Positive depth hypothesis, not calibrated true depth or verified anatomical side. No wrist/palm/finger/foot rotation animation, root motion, physical contact, browser or source accuracy validation. All unrelated bone transforms remain at rest."
+  },
+  "code_commit": "1170c40441586ea94341e6dbf8e7e29e191fcb1b",
+  "code_blob_sha": "5261d1ec078a872d1af479c2cc99a415409e42d9",
+  "code_sha256": "fcf96c6cd9deb10f21b400ccf73d0de6dda6b21af972e99066d1f6ff9aac7f56",
+  "local_rows_sha256": "894463d62d7070872202bfc9a53faf789b2024d0207b1b6abd097af034dd7721",
+  "overlay_sha256": "7f3e2d0a4523efe8c9dd0f7e8c142c58f5ec02ce8ecd9bdbaf6936dcf3946e5b",
+  "rig_commit": "9127dd66d326fe99494c8fd659f6806441c50a10",
+  "workflow_commit": "a5faf3bf0f7dd700200c769eb8f6717f9ecd18db",
+  "reproduce": "python tools/human_dance_20261207_v25_sequence.py --source LOCAL_ORIGINAL.mp4 --pose pose.task --hand hand_landmarker.task --output LOCAL_ROWS.json --overlay LOCAL_OVERLAY.jpg",
+  "limitations": [
+    "46 sampled frames only, not full pose tracking; 12 chain points audited, not all 75 landmarks.",
+    "Short optical flow is feature tracking, not independent anatomical validation. Guide-conditioned agreement cannot establish accuracy.",
+    "350 prior body points unchanged; old hand candidates not modified or overwritten.",
+    "No source media, overlay or complete local results published; previous four member files, FIRESTARTER, Usagi, production and automation definitions unchanged by this work."
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "status": "offline_runtime_verified_real_source_regression_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "baseline_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "runtime": {
+    "python": "3.13",
+    "mediapipe": "0.10.32",
+    "local_offline_install": true,
+    "model_initialization": true,
+    "model_run": 47924726615,
+    "model_artifact": 16106761544,
+    "model_zip_sha256": "d5a764894b9128c245b1a052b35b6cac547ee5704d14c6db9076a69512b1285d",
+    "offline_run": 47925116674,
+    "offline_artifact": 16104729935,
+    "offline_zip_sha256": "191e68366fdfc4337cbeedb4928af9e15716a239b354a4f3407b3b5b192a5329",
+    "retention_days": 7,
+    "recreate_workflow": ".github/workflows/human-dance-offline-runtime.yml",
+    "recreate_note": "Artifacts expire; keep workflow and archive locally if exact dependencies are needed. Current workflow also packages pose.task. No source media uploaded."
+  },
+  "real_source_smoke": {
+    "frames": [
+      {
+        "frame": 0,
+        "landmarks": 31
+      },
+      {
+        "frame": 270,
+        "landmarks": 33,
+        "reference_error_px": {
+          "13": 131.99,
+          "14": 24.74,
+          "15": 164.12,
+          "16": 51.3
+        },
+        "review_required": true
+      },
+      {
+        "frame": 349,
+        "landmarks": 28
+      },
+      {
+        "frame": 350,
+        "landmarks": 32
+      },
+      {
+        "frame": 660,
+        "landmarks": 31,
+        "reference_error_px": {
+          "26": 29.09,
+          "28": 129.94
+        },
+        "review_required": true
+      }
+    ],
+    "result": "FAIL: visible crossed arm and extended ankle alignment wrong despite non-null landmarks",
+    "review_scope": "Visual overlay and approximate manual references; model-side mapping provisional, no anatomical ground truth; competing member guides absent in smoke test.",
+    "full_1236_inference": "not completed; do not promote failed candidate to motion",
+    "source_smoke_code": "1969f37d56ed77e5705c121c32cbde0ea77a88ce"
+  },
+  "reuse_policy": "Keep generic offline model environment and scripts for future choreography and independent member tracking. Preserve original four-member tracks, official world, FIRESTARTER and Usagi; automation schedules not changed by this work."
+}

@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chrome
       - run: |
           python3 -m http.server 8765 >/tmp/v3-server.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done

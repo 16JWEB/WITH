@@ -1,0 +1,241 @@
+{
+  "status": "partial_1c3_screen_space_evidence_not_playable",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "baseline_sha256": "8b4e08509c593fe14a25730bdc2996a8e669bb0093c6d2bfc9c9401277db6018",
+  "decoded_frames": 1236,
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "manual_frames": [
+    25,
+    70,
+    115,
+    160,
+    200,
+    245,
+    285,
+    330,
+    370,
+    400,
+    435,
+    655,
+    675,
+    795,
+    825,
+    850,
+    880,
+    915,
+    940,
+    1100,
+    1125
+  ],
+  "ambiguous_arm_frames": [
+    200,
+    245,
+    285,
+    435,
+    655,
+    675,
+    795,
+    825,
+    850,
+    880,
+    940,
+    1100,
+    1125
+  ],
+  "baseline": {
+    "points": 7400,
+    "frames_any": 921,
+    "frames_complete": 99,
+    "per_joint": [
+      716,
+      618,
+      598,
+      492,
+      510,
+      531,
+      457,
+      432,
+      309,
+      793,
+      751,
+      556,
+      637
+    ],
+    "adjacent_pairs": 6942,
+    "large_jumps": 0
+  },
+  "after": {
+    "points": 9243,
+    "frames_any": 1124,
+    "frames_complete": 126,
+    "per_joint": [
+      923,
+      812,
+      674,
+      559,
+      615,
+      628,
+      536,
+      517,
+      400,
+      1005,
+      971,
+      757,
+      846
+    ],
+    "adjacent_pairs": 8712,
+    "large_jumps": 0,
+    "missing_points": 6825
+  },
+  "review_overlap_errors": [
+    [
+      655,
+      0,
+      10.7
+    ],
+    [
+      655,
+      2,
+      16.24
+    ],
+    [
+      655,
+      3,
+      25.7
+    ],
+    [
+      655,
+      9,
+      11.32
+    ],
+    [
+      655,
+      10,
+      27.53
+    ],
+    [
+      655,
+      11,
+      43.29
+    ],
+    [
+      655,
+      12,
+      14.16
+    ],
+    [
+      850,
+      9,
+      22.13
+    ],
+    [
+      850,
+      11,
+      11.96
+    ],
+    [
+      850,
+      12,
+      14.36
+    ],
+    [
+      880,
+      0,
+      6.84
+    ],
+    [
+      880,
+      9,
+      12.51
+    ],
+    [
+      880,
+      10,
+      30.54
+    ],
+    [
+      1100,
+      8,
+      15.34
+    ],
+    [
+      1100,
+      9,
+      17.11
+    ],
+    [
+      1100,
+      11,
+      24.84
+    ],
+    [
+      1100,
+      12,
+      20.76
+    ]
+  ],
+  "overlap_summary": {
+    "n": 17,
+    "mean_px": 19.137,
+    "median_px": 16.24,
+    "max_px": 43.29,
+    "warning": "Approximate new manual reference vs existing candidates, not independent anatomical ground truth; no wrist overlap samples."
+  },
+  "blocked_disagreements": [
+    [
+      655,
+      10
+    ],
+    [
+      655,
+      11
+    ],
+    [
+      880,
+      10
+    ]
+  ],
+  "screen_order_reversal_candidates": [
+    [
+      1043,
+      6,
+      7
+    ]
+  ],
+  "reversal_visual_review": {
+    "frames": [
+      1042,
+      1043,
+      1044
+    ],
+    "observation": "Source overlay shows one wrist above the other, crossing x-order by about one pixel while separated vertically by ~52 crop pixels; same original anchor 1050. No evidence for automatic anatomical label swap. Preserve original, flag for further review."
+  },
+  "longest_missing_frames": {
+    "screenLeftWrist": 113,
+    "screenRightWrist": 138,
+    "pelvis": 32
+  },
+  "validation": [
+    "Exact original and baseline digests",
+    "All 1236 frames decoded",
+    "Original 7400 points identical",
+    "Coordinates in bounds and no cross-cut anchors",
+    "48px adjacent jump check on available coordinate pairs",
+    "GitHub blob SHA matches locally executed code"
+  ],
+  "limitations": [
+    "No pose model, approximate screen-space observations and feature tracking",
+    "No true anatomical left/right or 3D calibration",
+    "Wrist accuracy not independently measured; long wrist gaps remain",
+    "Other three member files unchanged, not newly extracted",
+    "No audio-motion sync, retargeting, browser/device validation"
+  ],
+  "code_commit": "87bd84281d60044e68e59d6b5ae99a74b2c1e03a",
+  "code_blob_sha": "1a9bbbb9a1f4630d49c6a3db1389c8a5ba8f0021",
+  "code_sha256": "cc77ddd33781fd46a563ae527d4b949cfae78986409ff9384bdde170bdd2be08",
+  "local_output_sha256": "4afbcfc0aa60d1c6f9dc67f0d48e637917d261a8b856f22464c3bfe6fcbb05aa",
+  "reproduce": "python tools/human_dance_20261207_body_1c3.py --source LOCAL_ORIGINAL.mp4 --baseline LOCAL_1C2.json --output LOCAL_1C3.json",
+  "source_and_full_output_not_committed": true
+}

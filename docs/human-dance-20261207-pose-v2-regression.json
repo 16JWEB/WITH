@@ -1,0 +1,112 @@
+{
+  "status": "manual_reference_overlay_verified_model_inference_pending",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "identity_policy": "Third from left among four blue-costumed performers at start. Ignore black-clad backup dancers. After cut, use independently reviewed M3 guide; never assume horizontal order is persistent. All guide identities remain provisional.",
+  "coordinate_convention": "Original stage crop x=0 y=220 width=1232 height=687. Approximate screen-side-at-shoulder limb chains, not anatomical left/right. Mirrored recording.",
+  "matched_user_screenshots": [
+    {
+      "file": "Screenshot_20261208_062117_Chrome.jpg",
+      "frame": 270,
+      "sift_affine_inliers": 210
+    },
+    {
+      "file": "Screenshot_20261208_062131_Chrome.jpg",
+      "frame": 270,
+      "sift_affine_inliers": 40
+    },
+    {
+      "file": "Screenshot_20261208_062229_Chrome.jpg",
+      "frame": 660,
+      "sift_affine_inliers": 42
+    }
+  ],
+  "reference_frames": [
+    {
+      "frame": 270,
+      "time_seconds": 9,
+      "problem": "Both elbows and both wrists absent in baseline despite visible arm pose. Crossed arm depth/anatomical labels uncertain.",
+      "before": {
+        "screenLeftElbow": null,
+        "screenRightElbow": null,
+        "screenLeftWrist": null,
+        "screenRightWrist": null
+      },
+      "manual_reference": {
+        "screenLeftElbow": [
+          652,
+          235
+        ],
+        "screenRightElbow": [
+          665,
+          299
+        ],
+        "screenLeftWrist": [
+          590,
+          224
+        ],
+        "screenRightWrist": [
+          642,
+          239
+        ]
+      }
+    },
+    {
+      "frame": 660,
+      "time_seconds": 22,
+      "problem": "Screen-left leg knee and ankle do not follow source; black-clad backup dancer and boots overlap.",
+      "before": {
+        "screenLeftKnee": [
+          201,
+          417.4
+        ],
+        "screenLeftAnkle": [
+          157,
+          529.2
+        ]
+      },
+      "manual_reference": {
+        "screenLeftKnee": [
+          192,
+          431
+        ],
+        "screenLeftAnkle": [
+          103,
+          538
+        ]
+      },
+      "reference_displacement_px": {
+        "knee": 16.31,
+        "ankle": 54.71
+      }
+    }
+  ],
+  "acceptance_policy": [
+    "Visual review of full limb chains against original footage, not just number of non-null points.",
+    "Frame 270: both elbows/wrists must be visually aligned with M3, not adjacent performer. Frame 660: ankle must follow extended M3 leg. Manual references approximate; flag distances over 20px for review, not an automatic success threshold.",
+    "Keep per-joint confidence, reject ambiguous member identity; don't automatically assign anatomical sides from screen order.",
+    "Do not merge into official world or use as verified 3D animation before actual model-source inference and overlay review."
+  ],
+  "validation": {
+    "original_sha_match": true,
+    "manual_overlay_generated_and_inspected": true,
+    "unique_source_frames_reviewed": 2,
+    "synthetic_selector_guide_roi_checks_passed": 7,
+    "local_python_compile_passed": true,
+    "code_blob_matches_local": "7e67fe22561948078f518bcffd9cb19e44449d3b",
+    "local_network_dns_failure": [
+      "pypi.org",
+      "storage.googleapis.com",
+      "download.pytorch.org",
+      "github.com"
+    ],
+    "local_mediapipe_installed": false,
+    "actual_source_model_inference": "not_run",
+    "github_runtime_workflow": "committed; result pending or unavailable at reporting time"
+  },
+  "code_commit": "6ff8088545dc10c967e51dfbbde565371289c03b",
+  "workflow_commit": "a68e09b1cd87113b96be404a52a310d457094ec5",
+  "preservation": "Additive branch files only; previous 4-member candidates and all official content unchanged. No source media or screenshot committed. Automation settings not touched."
+}

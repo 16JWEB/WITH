@@ -1,0 +1,51 @@
+name: FIRESTARTER admin crosscheck candidate
+on:
+  push:
+    branches: ['admin/human-firestarter-crosscheck']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: human-firestarter-integrated-evidence
+          run-id: 47919653554
+          github-token: ${{ github.token }}
+          path: /tmp/verified-recovery
+      - name: Stage exact verified clip
+        run: |
+          mkdir -p world/assets/firestarter/recovery-integrated
+          for ext in .json .bin -floor.bin; do
+            cp "/tmp/verified-recovery/v4floor-repaired$ext" "world/assets/firestarter/recovery-integrated/v4floor-repaired$ext"
+          done
+          sha256sum world/assets/firestarter/recovery-integrated/*
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chrome
+      - run: |
+          python3 -m http.server 8765 >/tmp/recovery-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
+          node tools/test-human-recovery-admin-browser.mjs
+      - name: Commit verified assets on isolated preview branch only
+        if: github.ref == 'refs/heads/admin/human-firestarter-crosscheck'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add world/assets/firestarter/recovery-integrated
+          if ! git diff --cached --quiet; then
+            git commit -m "Add exact validated FIRESTARTER integrated clip from run 47919653554"
+            git push origin HEAD:refs/heads/admin/human-firestarter-crosscheck
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-recovery-crosscheck
+          path: artifacts/admin-recovery

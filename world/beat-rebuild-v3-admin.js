@@ -21,27 +21,46 @@ export const PHRASE=[
  [8.05,[.12,-.43,.15],[-.12,-.43,.15],[.7,.7],[0,2,0],[0,0,0]],
  [8.25,lowR,[-.16,-.34,.18],[.7,.7],[-9,0,3],[0,-2,1]],
  [8.40,lowR,[-.17,-.18,.22],[.85,.85],[-15,-2,3],[0,-3,0]],
- [8.62,lowR,[.03,.03,.25],[.9,1],[-19,-4,4],[0,-5,-2]],
+ [8.62,[.19,-.44,-.13],[.03,.03,.25],[.9,1],[-19,-4,4],[0,-5,-2]],
  [8.76,[.18,-.31,-.14],[-.18,-.32,.09],[.9,.9],[-36,-2,2],[0,-3,1]],
- [8.93,[.20,.06,.10],lowL,[1,.8],[-57,-3,1],[-5,-3,1]],
+ [8.93,[.20,.06,.10],[-.20,-.43,-.12],[1,.8],[-57,-3,1],[-5,-3,1]],
  [9.08,[.18,-.25,-.12],[-.16,-.31,.10],[.9,.8],[-53,1,-2],[-4,0,0]],
- [9.28,lowR,[-.09,.045,.26],[.85,1],[-54,-3,2],[-4,-4,1]],
- [9.40,lowR,[-.13,-.10,.23],[.85,.9],[-54,1,0],[-4,0,1]],
- [9.54,lowR,[-.07,.10,.24],[.85,1],[-54,-3,3],[-4,-3,1]],
+ [9.28,[.21,-.43,-.12],[-.09,.045,.26],[.85,1],[-54,-3,2],[-4,-4,1]],
+ [9.40,[.24,-.39,-.16],[-.13,-.10,.23],[.85,.9],[-54,1,0],[-4,0,1]],
+ [9.54,[.18,-.45,-.10],[-.07,.10,.24],[.85,1],[-54,-3,3],[-4,-3,1]],
  [9.65,[.19,-.21,.08],[-.16,-.29,.10],[.9,.85],[-54,0,1],[-4,0,0]],
- [9.76,[.22,.10,.12],lowL,[1,.8],[-55,-4,1],[-3,-4,0]],
+ [9.76,[.22,.10,.12],[-.22,-.42,-.14],[1,.8],[-55,-4,1],[-3,-4,0]],
  [9.95,[.21,-.17,.10],[-.14,-.36,.12],[.8,.8],[-48,1,0],[-3,1,0]],
  [10.15,[.24,.02,.20],[-.22,-.20,.15],[.8,.8],[-42,-2,0],[0,-2,0]],
  [10.30,[.17,-.20,.12],[-.19,-.25,.12],[.7,.7],[-35,0,0],[0,0,0]]
 ];
+// Inferred separate hand channels: normal (+local Z mesh face), finger axis,
+// proximal spread, MCP curl, wrist extension emphasis. World-space directions,
+// not measured hidden hand angles. Each side follows its own continuous curve.
+export const HAND_DETAIL=[
+ [8.25, [ .48,-.35,.80],[.30,-.92,-.10],10,10,12, [-.25,.08,.96],[-.25,-.95,.08],8,12,8],
+ [8.40, [ .66,-.30,.69],[.42,-.89,-.08],13,7,22, [-.35,.05,.94],[-.12,.93,.26],11,9,13],
+ [8.62, [ .70,-.25,.67],[.70,-.63,-.23],17,5,30, [-.28,.08,.96],[.30,.94,.06],12,6,20],
+ [8.76, [ .47,-.12,.87],[.48,-.87,-.12],13,8,18, [-.60,-.18,.78],[-.40,-.91,-.10],12,8,18],
+ [8.93, [ .28,.05,.96],[.13,.98,-.04],14,5,22, [-.72,-.30,.62],[-.62,-.73,-.18],16,6,29],
+ [9.08, [ .65,-.28,.70],[.45,-.88,-.08],13,9,18, [-.55,-.20,.81],[-.43,-.89,-.09],12,9,15],
+ [9.28, [ .68,-.30,.67],[.58,-.79,-.16],16,7,26, [-.25,.06,.97],[-.14,.98,.04],13,6,22],
+ [9.40, [ .76,-.26,.60],[.70,-.67,-.18],18,5,30, [-.45,-.12,.88],[-.35,.89,.14],10,12,12],
+ [9.54, [ .60,-.34,.72],[.51,-.85,-.10],14,8,23, [-.18,.08,.98],[-.04,.99,.02],15,5,24],
+ [9.65, [ .45,-.10,.89],[.40,.90,.10],12,9,13, [-.66,-.26,.70],[-.50,-.86,-.10],14,8,22],
+ [9.76, [ .30,.05,.95],[.19,.97,.02],15,5,24, [-.70,-.28,.66],[-.68,-.70,-.20],18,5,30],
+ [9.95, [ .58,-.18,.80],[.42,-.88,-.12],12,10,15, [-.49,-.24,.84],[-.45,-.88,-.10],11,10,13],
+ [10.15,[ .38,.08,.92],[.28,.92,.12],9,12,10, [-.35,-.12,.93],[-.35,-.92,.04],9,12,10]
+];
+function handDetail(t,s){if(t<8.25||t>10.15)return null;let i=0;while(i<HAND_DETAIL.length-2&&t>HAND_DETAIL[i+1][0])i++;const a=HAND_DETAIL[i],b=HAND_DETAIL[i+1],u=smooth((t-a[0])/(b[0]-a[0])),k=s==='R'?1:6,m=(x,y)=>x+(y-x)*u;return {normal:a[k].map((x,j)=>m(x,b[k][j])),fingers:a[k+1].map((x,j)=>m(x,b[k+1][j])),spread:m(a[k+2],b[k+2]),curl:m(a[k+3],b[k+3]),extension:m(a[k+4],b[k+4]),weight:smooth((t-8.25)/.17)*smooth((10.15-t)/.20)};}
 export function createBeatRebuild(T){
  const prior=createArmReconstruction(T),deform=createDeformationV2(T),V=a=>new T.Vector3(...(a||[0,0,0])),Q=()=>new T.Quaternion(),pos=b=>b.getWorldPosition(V()),wq=b=>b.getWorldQuaternion(Q());
  const setWorld=(b,q)=>{b.quaternion.copy(wq(b.parent).invert().multiply(q)).normalize();b.updateMatrixWorld(true);};
  const orient=a=>Q().setFromEuler(new T.Euler(a[1]*D,a[0]*D,a[2]*D,'YXZ'));
- const names=['spine','spine2','chest','upperChest','neck','head','eyeL','eyeR','clavicleL','clavicleR','upperArmL','upperArmR','forearmL','forearmR','handL','handR',...['L','R'].flatMap(s=>['thumb','index','middle','ring','pinky'].flatMap(f=>[1,2,3].map(k=>f+k+s)))];
+ const names=['spine','spine2','chest','upperChest','neck','head','eyeL','eyeR','clavicleL','clavicleR','upperArmL','upperArmR','forearmL','forearmR','forearmTwistL','forearmTwistR','handL','handR',...['L','R'].flatMap(s=>['thumb','index','middle','ring','pinky'].flatMap(f=>[1,2,3].map(k=>f+k+s)))];
  function sample(t){let i=0;while(i<PHRASE.length-2&&t>PHRASE[i+1][0])i++;const a=PHRASE[i],b=PHRASE[i+1],u=smooth((t-a[0])/(b[0]-a[0]));return a.slice(1).map((v,k)=>v.map((x,j)=>x+(b[k+1][j]-x)*u));}
  // Plane-based IK: explicit elbow pole and twist frame, rather than independent Euler angles.
- function ik(r,s,goal,pole,amount,palmOpen,history,returnWeight){
+ function ik(r,s,goal,pole,amount,palmOpen,history,returnWeight,detail){
   const b=r.bones,U=b['upperArm'+s],E=b['forearm'+s],H=b['hand'+s],sign=s==='R'?1:-1,o=pos(U),e=pos(E),h=pos(H),l1=e.distanceTo(o),l2=h.distanceTo(e),axis=V([sign,0,0]),origU=wq(U),origE=wq(E),origH=wq(H);
   const wanted=h.clone().lerp(goal,amount),dir=wanted.clone().sub(o),distance=clamp(dir.length(),Math.abs(l1-l2)+.006,l1+l2-.006);if(dir.lengthSq()<1e-10)dir.copy(h).sub(o);dir.normalize();wanted.copy(o).addScaledVector(dir,distance);
   const projected=e.clone().sub(o).lerp(pole,amount);projected.addScaledVector(dir,-projected.dot(dir));if(projected.lengthSq()<1e-8)projected.copy(V([0,-1,0])).addScaledVector(dir,dir.y);if(projected.lengthSq()<1e-8)projected.copy(V([0,0,1])).addScaledVector(dir,-dir.z);projected.normalize();
@@ -53,9 +72,26 @@ export function createBeatRebuild(T){
   // Palm mesh thickness is local Z. Use a stable palm plane with fingers pointing up for the frame and wrist relaxed elsewhere.
   const up=V([0,1,0]),forward=V([0,0,1]),palmX=up.clone().multiplyScalar(sign),palmY=forward.clone().cross(palmX).normalize(),palm=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(palmX,palmY,forward));
   const transport=prev?prev.h.clone():origH.clone(),relaxed=Q().setFromUnitVectors(axis.clone().applyQuaternion(transport),df).multiply(transport);
-  const palmFacing=smooth((goal.y-o.y+.22)/.22)*smooth((goal.z-o.z+.04)/.12);setWorld(H,relaxed.slerp(palm,palmOpen*amount*palmFacing).slerp(origH,returnWeight));
+  const palmFacing=smooth((goal.y-o.y+.22)/.22)*smooth((goal.z-o.z+.04)/.12);
+  let handQ=relaxed.slerp(palm,palmOpen*amount*palmFacing).slerp(origH,returnWeight);
+  if(detail){
+   const z=V(detail.normal).normalize(),finger=V(detail.fingers);finger.addScaledVector(z,-finger.dot(z)).normalize();
+   const x=finger.clone().multiplyScalar(sign),y=z.clone().cross(x).normalize();
+   const targetQ=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
+   const blend=amount*detail.weight*(1-returnWeight);
+   // Roll the forearm about its own longitudinal axis without changing the
+   // wrist target. Bound the twist; let the wrist finish the gesture.
+   const currentNormal=V([0,0,1]).applyQuaternion(wq(E)),a0=currentNormal.addScaledVector(df,-currentNormal.dot(df)),a1=z.clone().addScaledVector(df,-z.dot(df));
+   if(a0.lengthSq()>1e-6&&a1.lengthSq()>1e-6){a0.normalize();a1.normalize();const roll=clamp(Math.atan2(df.dot(a0.clone().cross(a1)),a0.dot(a1)),-30*D,30*D)*blend*.65;setWorld(E,Q().setFromAxisAngle(df,roll).multiply(wq(E)));const helper=b['forearmTwist'+s];if(helper)helper.quaternion.multiply(Q().setFromAxisAngle(axis,roll*.5)).normalize();}
+   // Keep wrist flexion within a plausible bend relative to forearm, even
+   // when an inferred palm normal requests an extreme orientation.
+   const along=axis.clone().applyQuaternion(targetQ),bend=along.angleTo(df),cap=(55+detail.extension*.7)*D;
+   if(bend>cap){const limited=df.clone().lerp(along,cap/bend).normalize();targetQ.premultiply(Q().setFromUnitVectors(along,limited));}
+   handQ.slerp(targetQ,blend);
+  }
+  setWorld(H,handQ);
   // Open fingers with the existing 30-bone hand structure. Thumb retains a small natural spread.
-  for(const f of ['thumb','index','middle','ring','pinky'])for(let k=1;k<=3;k++){const n=b[f+k+s],target=Q().setFromAxisAngle(V([0,0,1]),(s==='R'?-1:1)*(f==='thumb'?8:4)*D);n.quaternion.slerp(target,palmOpen*amount);}
+  for(const f of ['thumb','index','middle','ring','pinky'])for(let k=1;k<=3;k++){const n=b[f+k+s],index=['thumb','index','middle','ring','pinky'].indexOf(f),d=s==='R'?-1:1;let target=Q().setFromAxisAngle(V([0,0,1]),d*(f==='thumb'?8:4)*D);if(detail){const spread=k===1?(2-index)*detail.spread*.43:0,curl=detail.curl*[1,.75,.45][k-1]*(f==='thumb'?.65:1);const authored=Q().setFromEuler(new T.Euler(0,d*spread*D,d*curl*D,'ZYX'));target.slerp(authored,detail.weight);}n.quaternion.slerp(target,palmOpen*amount);}
   history[s]={dir:dir.clone(),pole:projected.clone(),u:wq(U),e:wq(E),h:wq(H)};
   return {error:pos(H).distanceTo(wanted),wrist:pos(H).toArray(),target:wanted.toArray(),palm:new T.Vector3(0,0,1).applyQuaternion(wq(H)).toArray()};
  }
@@ -73,12 +109,12 @@ export function createBeatRebuild(T){
    for(const [n,share] of [['spine',.12],['spine2',.28],['chest',.55],['upperChest',1]])setWorld(b[n],wq(b[n]).slerp(orient(torso),weight*share));
    setWorld(b.neck,wq(b.neck).slerp(orient(head),weight*.55));setWorld(b.head,wq(b.head).slerp(orient(head),weight));r.group.updateMatrixWorld(true);
    if(phase!=='opening'&&phase!=='brush'){wr.add(pos(b.upperArmR));wl.add(pos(b.upperArmL));}
-   const armR=ik(r,'R',wr,V([.20,-.19,.12]),weight,opens[0],history,returnWeight),armL=ik(r,'L',wl,V([-.20,-.19,.12]),weight,opens[1],history,returnWeight);
+   const armR=ik(r,'R',wr,V([.20,-.19,.12]),weight,opens[0],history,returnWeight,handDetail(video,'R')),armL=ik(r,'L',wl,V([-.20,-.19,.12]),weight,opens[1],history,returnWeight,handDetail(video,'L'));
    r.group.updateMatrixWorld(true);r.skeleton.update();return {phase,weight,arms:[armR,armL]};
   }
   // 60 Hz deterministic pose data. Lower body and all existing prior V3 data are untouched.
-  const end=8.55,N=Math.round(end*60);for(let i=0;i<=N;i++){const t=i/60,info=solve(t);frames.push({info,q:Object.fromEntries(names.map(n=>[n,b[n].quaternion.clone()]))});}
-  function apply(t,mode='next'){const a=pair.apply(t,mode!=='v2');if(mode!=='next'||t<0||t>end)return {...a,phase:'baseline',arms:[]};const k=clamp(t*60,0,N),i=Math.floor(k+1e-8),j=Math.min(N,i+1),u=clamp(k-i,0,1),x=frames[i],y=frames[j];if(x.info.weight<=0&&y.info.weight<=0)return {...a,phase:'baseline',arms:[]};for(const n of names)b[n].quaternion.copy(x.q[n]).slerp(y.q[n],u).normalize();r.group.updateMatrixWorld(true);r.skeleton.update();deform.update(r,true,{strength:1,groundY:0});return {frame:t*30,phase:x.info.phase,weight:x.info.weight,arms:['R','L'].map((s,z)=>{const A=x.info.arms[z],B=y.info.arms[z],w=pos(b['hand'+s]),target=A&&B?V(A.target).lerp(V(B.target),u):A?V(A.target):B?V(B.target):w.clone();return {error:w.distanceTo(target),target:target.toArray()};})};}
+  const end=8.55,N=Math.round(end*60);for(let i=0;i<=N;i++){const t=i/60,info=solve(t);frames.push({info,wrist:['R','L'].map(s=>pos(b['hand'+s]).toArray()),q:Object.fromEntries(names.map(n=>[n,b[n].quaternion.clone()]))});}
+  function apply(t,mode='next'){const a=pair.apply(t,mode!=='v2');if(mode!=='next'||t<0||t>end)return {...a,phase:'baseline',arms:[]};const k=clamp(t*60,0,N),i=Math.floor(k+1e-8),j=Math.min(N,i+1),u=clamp(k-i,0,1),x=frames[i],y=frames[j];const weight=x.info.weight+(y.info.weight-x.info.weight)*u;if(weight<=1e-8)return {...a,phase:'baseline',arms:[]};for(const n of names)b[n].quaternion.copy(x.q[n]).slerp(y.q[n],u).normalize();r.group.updateMatrixWorld(true);r.skeleton.update();deform.update(r,true,{strength:1,groundY:0});return {frame:t*30,phase:x.info.phase,weight,arms:['R','L'].map((s,z)=>{const A=x.info.arms[z],B=y.info.arms[z],w=pos(b['hand'+s]),target=V(A?A.target:x.wrist[z]).lerp(V(B?B.target:y.wrist[z]),u);return {error:w.distanceTo(target),target:target.toArray()};})};}
   return {...pair,apply,frames};
  }
  function preview(canAccess){

@@ -1,0 +1,35 @@
+name: M3 V2 pose runtime
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths:
+      - '.github/workflows/human-dance-pose-v2.yml'
+      - 'tools/human_dance_20261207_pose_v2.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pose inference
+        run: pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+      - name: Verify selector and cut guard
+        run: python tools/human_dance_20261207_pose_v2.py --self-test
+      - name: Fetch official public pose model
+        run: |
+          mkdir -p public-pose-model
+          curl --fail --location --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task -o public-pose-model/pose_landmarker_full.task
+          (cd public-pose-model && sha256sum pose_landmarker_full.task > SHA256SUMS)
+      - name: Verify actual model initialization on synthetic blank image
+        run: python tools/human_dance_20261207_pose_v2.py --model-test --model public-pose-model/pose_landmarker_full.task
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-pose-model-v2
+          path: public-pose-model/
+          retention-days: 7

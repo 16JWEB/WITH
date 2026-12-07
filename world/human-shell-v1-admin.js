@@ -38,16 +38,16 @@ export function createHumanShell(T){
    const eyebrow=ell('brow'+s,head.clone().add(V(d*.034,.057,.079)),[.024,.0035,.004],brow,16,8);eyebrow.rotation.z=-d*.10;
    // Smooth shoulder cap transitions into a tapered arm and wrist.
    ell('shoulder'+s,at('upperArm'+s),[.070,.073,.069],skin);
-   limb('upperArm'+s,'upperArm'+s,'forearm'+s',[[0,.064,.063],[.18,.068,.064],[.42,.059,.057],[.70,.045,.045],[1.04,.039,.040]],skin);
-   limb('forearm'+s,'forearm'+s,'hand'+s',[[-.04,.041,.042],[.18,.049,.045],[.43,.045,.042],[.75,.032,.030],[1.05,.025,.024]],skin);
+   limb('upperArm'+s,'upperArm'+s,'forearm'+s,[[0,.064,.063],[.18,.068,.064],[.42,.059,.057],[.70,.045,.045],[1.04,.039,.040]],skin);
+   limb('forearm'+s,'forearm'+s,'hand'+s,[[-.04,.041,.042],[.18,.049,.045],[.43,.045,.042],[.75,.032,.030],[1.05,.025,.024]],skin);
    const wrist=at('hand'+s),mid=at('middle1'+s),ax=mid.clone().sub(wrist),len=ax.length();
    rings('palm'+s,wrist,ax,[[-.008,.025,.023],[.02,.034,.024],[len*.75,.041,.024],[len+.012,.035,.019]],skin,20);
    for(const f of ['thumb','index','middle','ring','pinky']){
     const a=at(f+'1'+s),b=at(f+'2'+s),c=at(f+'3'+s),axis=c.clone().sub(a),length=axis.length(),rad=f==='thumb'?.010:.0085;
     rings(f+s,a,axis,[[-.008,rad,rad],[0,rad,rad],[a.distanceTo(b),rad*.87,rad*.86],[length,rad*.76,rad*.75],[length+.012,rad*.58,rad*.58],[length+.018,.002,.002]],skin,12);
    }
-   limb('thigh'+s,'thigh'+s,'shin'+s',[[-.08,.085,.093],[.10,.092,.097],[.28,.087,.088],[.55,.073,.071],[.82,.054,.057],[1.04,.046,.050]],pants,28);
-   limb('calf'+s,'shin'+s,'foot'+s',[[-.04,.046,.050],[.16,.058,.065],[.36,.059,.065],[.61,.045,.048],[.84,.033,.035],[1.02,.030,.030]],pants,28);
+   limb('thigh'+s,'thigh'+s,'shin'+s,[[-.08,.085,.093],[.10,.092,.097],[.28,.087,.088],[.55,.073,.071],[.82,.054,.057],[1.04,.046,.050]],pants,28);
+   limb('calf'+s,'shin'+s,'foot'+s,[[-.04,.046,.050],[.16,.058,.065],[.36,.059,.065],[.61,.045,.048],[.84,.033,.035],[1.02,.030,.030]],pants,28);
    const f=at('foot'+s);ell('shoe'+s,f.clone().add(V(0,-.014,.065)),[.047,.040,.116],shoe);ell('sole'+s,f.clone().add(V(0,-.031,.065)),[.049,.018,.119],sole);
   }
   // Rounded scalp cap with a front hairline, back volume and a small bun.

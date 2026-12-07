@@ -1,0 +1,97 @@
+{
+  "status": "regression_gate_failed_diagnostic_only",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "base_head": "7cd723c98102461a2df552d25acd1ea58c7f8fec",
+  "environment": {
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "offline_asset_run": 47928226971,
+    "manifest_entries_passed": 19
+  },
+  "source_frames": [
+    264,
+    267,
+    270,
+    273,
+    276,
+    654,
+    657,
+    660,
+    663,
+    666
+  ],
+  "inferences": 50,
+  "head_window_candidates": 52,
+  "reference_gate_px": 35,
+  "regressions": {
+    "270": {
+      "old_masked_errors": [
+        4.91,
+        65.76,
+        80.59,
+        4.41,
+        48.38,
+        11.86
+      ],
+      "consensus_errors": [
+        12.3,
+        24.39,
+        49.05,
+        1.19,
+        null,
+        null
+      ],
+      "accepted_points": 4,
+      "missing": 2,
+      "pass": false
+    },
+    "660": {
+      "old_masked_errors": [
+        5.33,
+        24.29,
+        123.43,
+        5.1,
+        26.67,
+        23.72
+      ],
+      "consensus_errors": [
+        10.92,
+        2.35,
+        null,
+        8.56,
+        8.99,
+        39.14
+      ],
+      "accepted_points": 5,
+      "missing": 1,
+      "pass": false
+    }
+  },
+  "counts": {
+    "per_frame": [
+      6,
+      3,
+      4,
+      5,
+      4,
+      6,
+      5,
+      5,
+      4,
+      5
+    ],
+    "retained_joint_candidates": 47,
+    "missing_joint_candidates": 13
+  },
+  "method": "Five full-height ROI variants; coarse head window; reject ambiguous multi-candidate ROI; minimum three distinct crops within 25px complete-link consensus, confidence >=.55, majority and consistent proximal chain. This is shared-model agreement, not independent evidence.",
+  "visual_source_review": "Frames 264/276 show overlapping crossed arms; frames 654/666 show black footwear/leg overlap. At 660 a target ankle remains unsafe to assign. No manual substitutions in output.",
+  "limitations": [
+    "Both reference gates fail; reduced maximum error among retained joints is not equivalent to increased full-chain accuracy.",
+    "Retained wrist at 270 still 49.05px off; retained ankle at 660 still 39.14px off.",
+    "No full video inference, temporal identity validation, hand or rig update, audio sync, browser or device verification.",
+    "Existing M1/M2/M4 tracks and M3 original/repair files preserved. No source media or audio committed."
+  ],
+  "code_commit": "7dbccbf49b5578694af124493064bfc03f97fe16",
+  "local_gate_rows_sha256": "f967629bf78b01db19f30d266d9f1e798a4fdb7dfdb5983d20988db144b2105e"
+}

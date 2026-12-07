@@ -28,7 +28,7 @@ export function gestureAt(t){
 export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,quality='v3'}){
  const motion=createUsagiMotionV2(limbs),origin=rig.position.clone(),q=rig.quaternion.clone(),guard=bodyClearance?(quality==='legacy'?createFaceGestureGuard:createFaceGestureGuardV3)(T,{rig,limbs,bodyClearance}):null;let diagnostics=[];
  function apply(t){
-  guard?.reset?.();const cue=gestureAt(t),poses={},reach=[];
+  guard?.reset?.();const cue=gestureAt(t),poses={},reach=[],okAccents=[];
   for(let i=0;i<2;i++){
    const l=limbs[i],a=cue[i],s=l.side;
    const active=(a.from==='neutral'?0:1)*(1-a.mix)+(a.to==='neutral'?0:1)*a.mix;
@@ -36,10 +36,10 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,q
    // Short limb cannot be guaranteed to touch the eye/cheek on all body shapes.
    const accent=(a.from==='ok'?1:0)*(1-a.mix)+(a.to==='ok'?1:0)*a.mix;
    poses[s<0?'left':'right']={arm:{length:1+.25*active,spread:s*(22+112*active),pitch:-28*active,yaw:s*12*active,flex:-8-(35+20*accent)*active,roll:s*18*active,tipPitch:-12*active,tipTwist:s*35*active,tipSide:s*15*active},leg:{flex:7+6*active}};
-   reach[i]=active;const phase=quality==='legacy'?a.mix:a.from==='neutral'?smooth((a.mix-.24)/.76):a.to==='neutral'?smooth(a.mix/.76):a.mix;hands[i].blend(a.from,a.to,phase);
+   reach[i]=active;okAccents[i]=accent;const phase=quality==='legacy'?a.mix:a.from==='neutral'?smooth((a.mix-.24)/.76):a.to==='neutral'?smooth(a.mix/.76):a.mix;hands[i].blend(a.from,a.to,phase);
   }
   motion.apply(poses);rig.position.copy(origin);rig.quaternion.copy(q);rig.rotateZ(.035*Math.sin(Math.PI*t)*Math.sin(Math.PI*Math.min(5,Math.max(0,t))/5));rig.updateMatrixWorld(true);
-  diagnostics=guard?limbs.map((l,i)=>guard.apply(l,quality==='legacy'?hands[i].amount:reach[i])):[];
+  diagnostics=guard?limbs.map((l,i)=>guard.apply(l,quality==='legacy'?hands[i].amount:reach[i],okAccents[i])):[];
   const low=Math.min(...limbs.map(l=>l.leg.minY()));rig.position.y+=.012-low;rig.updateMatrixWorld(true);
   return cue;
  }

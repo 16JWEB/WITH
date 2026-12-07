@@ -11,7 +11,7 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   for(const i of ids){skin.getVertexPosition(i,v).applyMatrix4(skin.matrixWorld).applyMatrix4(inv);const depth=bodyClearance(v.x,v.y,v.z,0),d=Math.max(0,depth);max=Math.max(max,d);sum+=d*d;if(i>=777){fingerMax=Math.max(fingerMax,d);fingers++;if(depth<-.008)visible++;meanY+=v.y;meanZ+=v.z;}}
   return {max,fingerMax,sum,count:ids.length,fingers,visible,meanY:fingers?meanY/fingers:0,meanZ:fingers?meanZ/fingers:0};
  }
- function solve(l,goal,palm){
+ function solve(l,goal,palm,twist=0){
   const b=l.arm.bones,root=l.arm.group.position,a=-b[1].position.y,c=-b[2].position.y;
   const delta=goal.clone().sub(root),d=clamp(delta.length(),Math.abs(a-c)+.0001,a+c-.0001),axis=delta.normalize(),pole=new T.Vector3(l.side,.12,.30);
   pole.addScaledVector(axis,-pole.dot(axis)).normalize();
@@ -20,22 +20,22 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   // Keep the local +Z finger-patch surface facing the viewer instead of allowing
   // a shortest-arc 180-degree wrist turn to hide it on the back of the paw.
   const yy=palm.clone().normalize().negate(),zz=front.clone().addScaledVector(yy,-front.dot(yy)).normalize(),xx=yy.clone().cross(zz).normalize();
-  const q3=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xx,yy,zz));
+  const q3=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xx,yy,zz)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),twist));
   return [q1,q1.clone().invert().multiply(q2),q2.clone().invert().multiply(q3)];
  }
- function apply(l,amount){
+ function apply(l,amount,okAccent=0){
   const part=l.arm,rest=rests.get(l),base=part.bones.map(b=>b.quaternion.clone()),before=inspect(l),u=smooth(amount/.80);
   if(u<1e-7)return {before:before.max,after:before.max,samples:before.count,fingerDepth:before.fingerMax,fingerVisible:0,meanY:0,meanZ:0,anchorShift:0};
   // Embedded shoulder glide, at most .22 model units; the root must stay inside the body.
   part.group.position.copy(rest).add(new T.Vector3(l.side*.105,.13,.13).multiplyScalar(u));
   if(bodyClearance(...part.group.position.toArray(),0)<.022)part.group.position.copy(rest);
-  const candidates=[[1.01,1.17,.38],[1.04,1.13,.43],[.98,1.20,.43],[1.08,1.13,.35]];
+  const candidates=[[1.01,1.17,.38],[1.04,1.13,.43],[.98,1.20,.43],[1.08,1.13,.35],[1.17,1.13,.42],[1.13,1.13,.50]];
   const variants=[];
   for(const [x,y,z] of candidates){
-   const target=solve(l,new T.Vector3(l.side*x,y,z),new T.Vector3(l.side*.25,.91,.32));
+   const target=solve(l,new T.Vector3(l.side*x,y,z),new T.Vector3(l.side*.32,.91,.32),-l.side*.90*okAccent);
    const qs=target.map((q,i)=>base[i].clone().slerp(q,u));
    part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
-   const cost=12*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+.03*Math.max(0,1.33-m.meanY)**2;
+   const cost=90*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+.03*Math.max(0,1.33-m.meanY)**2;
    variants.push({qs,m,cost});
   }
   // Continuous soft-min blend avoids winner changes producing a wrist snap.

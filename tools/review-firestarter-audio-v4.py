@@ -31,3 +31,14 @@ for i in range(0,b.shape[1]-39,40):
 report={'resolutionSeconds':.1,'bestScore':best[0],'normalRecordingOffset':best[1]/10,'overlapSeconds':best[2]/10,'alternative':second,'windows':windows,'note':'candidate only; repeated phrase and playback seeks may confound. Do not automatically retime.'}
 print(json.dumps(report,indent=2))
 with open('audio-alignment-review.json','w') as out: json.dump(report,out,indent=2)
+
+# Fine transient evidence around authored five accents. Never auto-shift poses.
+flux=np.maximum(0,np.diff(a,axis=1)).mean(axis=0)
+beats=[]
+for cue in [6.87,7.18,7.53,7.79,8.01]:
+ ids=np.where((t[1:]>=cue-.10)&(t[1:]<=cue+.10))[0]
+ idx=ids[np.argmax(flux[ids])]
+ beats.append({'authored':cue,'localTransient':round(float(t[idx+1]),3),'delta':round(float(t[idx+1]-cue),3),'strength':float(flux[idx])})
+report['localTransientCandidates']=beats
+print('LOCAL TRANSIENTS '+json.dumps(beats))
+with open('audio-alignment-review.json','w') as out: json.dump(report,out,indent=2)

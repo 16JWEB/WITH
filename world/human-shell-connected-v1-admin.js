@@ -45,14 +45,14 @@ export function createConnectedShell(T){
  function curve(v,keys){if(v<=keys[0][0])return keys[0][1];for(let i=1;i<keys.length;i++)if(v<=keys[i][0])return blend(keys[i-1][1],keys[i][1],smooth((v-keys[i-1][0])/(keys[i][0]-keys[i-1][0])));return keys.at(-1)[1];}
  const torso=y=>curve(y,[[.89,unit('pelvis')],[1.04,unit('spine')],[1.15,unit('spine2')],[1.27,unit('chest')],[1.39,unit('upperChest')],[1.46,blend(unit('upperChest'),unit('neck'),.25)],[1.53,unit('neck')],[1.60,unit('head')]]);
  function armW(x,s){return curve(x,[[.105,unit('upperChest')],[.17,blend(unit('clavicle'+s),unit('scapula'+s),.4)],[.25,unit('upperArm'+s)],[.33,blend(unit('upperArm'+s),unit('upperArmTwist'+s),.25)],[.425,unit('upperArm'+s)],[.49,blend(unit('upperArm'+s),unit('forearm'+s),.5)],[.55,unit('forearm'+s)],[.61,blend(unit('forearm'+s),unit('forearmTwist'+s),.25)],[.69,unit('forearm'+s)],[.75,blend(unit('forearm'+s),unit('hand'+s),.5)],[.80,unit('hand'+s)]]);}
- function legW(y,z,s){return curve(y,[[.00,blend(unit('foot'+s),unit('toe'+s),smooth((z-.085)/.09))],[.055,unit('foot'+s)],[.12,unit('shin'+s)],[.27,blend(unit('shin'+s),unit('shinTwist'+s),.25)],[.40,unit('shin'+s)],[.47,blend(unit('thigh'+s),unit('shin'+s),.5)],[.54,unit('thigh'+s)],[.69,blend(unit('thigh'+s),unit('thighTwist'+s),.25)],[.78,unit('thigh'+s)],[.90,blend(unit('pelvis'),unit('thigh'+s),.35)],[.97,unit('pelvis')]]);}
+ function legW(y,z,s){return curve(y,[[.00,blend(unit('foot'+s),unit('toe'+s),smooth((z-.085)/.09))],[.055,unit('foot'+s)],[.12,unit('shin'+s)],[.27,blend(unit('shin'+s),unit('shinTwist'+s),.25)],[.40,unit('shin'+s)],[.47,blend(unit('thigh'+s),unit('shin'+s),.5)],[.54,unit('thigh'+s)],[.63,blend(unit('thigh'+s),unit('thighTwist'+s),.20)],[.71,unit('thigh'+s)],[.78,unit('thigh'+s)],[.90,blend(unit('pelvis'),unit('thigh'+s),.35)],[.97,unit('pelvis')]]);}
  const skin=new T.Color(0xc9967b),shirt=new T.Color(0x222329),pants=new T.Color(0x191b21),shoe=new T.Color(0x303139),sole=new T.Color(0x44474d),color=new T.Color();
  const shoes={L:[],R:[]};
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),abs=Math.abs(x),s=x<0?'L':'R';P.push(x,y,z);norm.push(N.getX(i),N.getY(i),N.getZ(i));
   let w=torso(y);
-  if(y<.99){const a=legW(y,z,'L'),b=legW(y,z,'R'),side=smooth((x+.032)/.064);w=blend(w,blend(a,b,side),smooth((.99-y)/.18));if(y<.74)w=legW(y,z,s);}
+  if(y<.99){const a=legW(y,z,'L'),b=legW(y,z,'R'),width=.008+.075*smooth((y-.60)/.21),side=smooth((x+width)/(2*width));w=blend(w,blend(a,b,side),smooth((.99-y)/.18));const center=(1-smooth(abs/.105))*smooth((y-.65)/.12)*(1-smooth((y-.90)/.09));w=blend(w,unit('pelvis'),.70*center);}
   if(y>1.26)w=blend(w,armW(abs,s),smooth((abs-.10)/.14)*smooth((y-1.26)/.12));
-  if(abs>.27&&y>1.30)w=armW(abs,s);
+  if(abs>.24&&y>1.26)w=blend(w,armW(abs,s),smooth((abs-.24)/.05));
   const armSkin=smooth((abs-.154)/.031)*smooth((y-1.29)/.055),neckSkin=smooth((y-(1.375+.047*smooth((abs-.035)/.10)))/.018);
   color.copy(pants).lerp(shirt,smooth((y-.96)/.018)).lerp(skin,Math.max(armSkin,neckSkin));if(y<.10)color.lerp(shoe,1-smooth((y-.067)/.028));if(y<.025){color.lerp(sole,1-smooth((y-.012)/.012));shoes[s].push(i);}C.push(color.r,color.g,color.b);
   const a=Object.entries(w).filter(([,v])=>v>1e-8).sort((a,b)=>b[1]-a[1]).slice(0,4),sum=a.reduce((n,[,v])=>n+v,0);while(a.length<4)a.push(['pelvis',0]);I.push(...a.map(([n])=>ids.get(n)));W.push(...a.map(([,v])=>v/sum));

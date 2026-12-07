@@ -137,6 +137,27 @@ jobs:
           python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/two-person.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/two-person.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4 --pose-tiles --overlay --output lab-evidence/two-person
           python tools/ai_motion_lab/shot_links.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/frames.jsonl --output lab-evidence/two-person/linked.jsonl
           python tools/ai_motion_lab/test_shot_links.py lab-evidence/two-person/linked.jsonl
+      - name: Verify hand ROI inference and geometry
+        run: |
+          python -m py_compile tools/ai_motion_lab/refine_hands.py tools/ai_motion_lab/test_refine_hands.py
+          python tools/ai_motion_lab/test_refine_hands.py --source /tmp/ai-motion-lab/fixture.mp4 --frames lab-evidence/video-fixture/frames.jsonl --model /tmp/ai-motion-lab/hand.task --output lab-evidence/hand-roi-tests.json
+      - name: Integrate hand refinement with tracked video
+        run: |
+          python tools/ai_motion_lab/refine_hands.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/linked.jsonl --hand-model /tmp/ai-motion-lab/hand.task --output lab-evidence/two-person/refined.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('lab-evidence/two-person')
+          original=[json.loads(l) for l in (p/'linked.jsonl').read_text().splitlines()]
+          refined=[json.loads(l) for l in (p/'refined.jsonl').read_text().splitlines()]
+          assert len(original)==len(refined)==8
+          for before,after in zip(original,refined):
+              assert all(after[k]==v for k,v in before.items())
+              slots=[(h['owner_track_id'],h['owner_pose_side']) for h in after['refined_hands']]
+              assert len(slots)==len(set(slots))
+              assert all(t in {p['track_id'] for p in before['poses']} for t,s in slots)
+          print('PASS: tracked video integration preserves raw frames and IDs; no duplicate hand ownership')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

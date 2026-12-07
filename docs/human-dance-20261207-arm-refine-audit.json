@@ -1,0 +1,64 @@
+{
+  "status": "actual_source_optical_flow_candidates_only",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "decoded_frames": 1236,
+  "fps": 30,
+  "window": [
+    846,
+    897
+  ],
+  "review_frames": [
+    846,
+    849,
+    852,
+    855,
+    858,
+    861,
+    864,
+    867,
+    870,
+    873,
+    876,
+    879,
+    882,
+    885,
+    888,
+    891,
+    894,
+    897
+  ],
+  "new_review_frames": 14,
+  "counts": {
+    "M3": {
+      "manual": 80,
+      "flow": 113,
+      "missing": 119,
+      "complete_frames": 4
+    },
+    "M1": {
+      "manual": 108,
+      "flow": 137,
+      "missing": 67,
+      "complete_frames": 27
+    }
+  },
+  "observations": [
+    "M3 keeps hands behind head for much of this interval; M1 changes to asymmetric raised arm and front hand; M3 releases around 888-891. Intent cannot be inferred from video alone.",
+    "M3 original and M1 donor candidate remain separate; original M2/M4 tracking files untouched."
+  ],
+  "validation": [
+    "exact source digest",
+    "all source frames decoded",
+    "52 rows per track",
+    "finite in-bounds non-null coordinates",
+    "bidirectional optical-flow agreement and forward-backward error filters"
+  ],
+  "limitations": [
+    "manual approximate 2D screen coordinates, not anatomically labeled",
+    "local environment could not install MediaPipe or download model; no dense pose inference",
+    "no donor substitution, 3D retarget, finger estimates, audio or browser validation",
+    "no original media published"
+  ],
+  "reproduce": "python tools/human_dance_20261207_arm_refine.py --source LOCAL_ORIGINAL.mp4 --output LOCAL_CANDIDATES.json",
+  "code_commit": "6cbc546ae0f40922fbee3b5cdf47b9b3d8c162f8"
+}

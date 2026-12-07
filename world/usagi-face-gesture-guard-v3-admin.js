@@ -27,15 +27,15 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   const part=l.arm,rest=rests.get(l),base=part.bones.map(b=>b.quaternion.clone()),before=inspect(l),u=smooth(amount/.80);
   if(u<1e-7)return {before:before.max,after:before.max,samples:before.count,fingerDepth:before.fingerMax,fingerVisible:0,meanY:0,meanZ:0,anchorShift:0};
   // Embedded shoulder glide, at most .22 model units; the root must stay inside the body.
-  part.group.position.copy(rest).add(new T.Vector3(l.side*.105,.13,.13).multiplyScalar(u));
+  part.group.position.copy(rest).add(new T.Vector3(l.side*.095,.155,.115).multiplyScalar(u));
   if(bodyClearance(...part.group.position.toArray(),0)<.022)part.group.position.copy(rest);
-  const candidates=[[1.01,1.17,.38],[1.04,1.13,.43],[.98,1.20,.43],[1.08,1.13,.35],[1.17,1.13,.42],[1.13,1.13,.50]];
+  const candidates=[[1.01,1.17,.38],[1.04,1.13,.43],[.98,1.20,.43],[1.08,1.13,.35],[1.17,1.13,.42],[1.13,1.13,.50],[.99,1.27,.42],[1.02,1.28,.35],[1.04,1.24,.44],[1.09,1.24,.36]];
   const variants=[];
   for(const [x,y,z] of candidates){
    const target=solve(l,new T.Vector3(l.side*x,y,z),new T.Vector3(l.side*.32,.91,.32),-l.side*.90*okAccent);
    const qs=target.map((q,i)=>base[i].clone().slerp(q,u));
    part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
-   const cost=90*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+.03*Math.max(0,1.33-m.meanY)**2;
+   const cost=90*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+.85*Math.max(0,1.22-m.meanY)**2;
    variants.push({qs,m,cost});
   }
   // Continuous soft-min blend avoids winner changes producing a wrist snap.

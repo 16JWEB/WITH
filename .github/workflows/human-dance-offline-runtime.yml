@@ -28,6 +28,10 @@ jobs:
           curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task -o /tmp/pose.task
           /tmp/pose-env/bin/python tools/human_dance_20261207_pose_v2.py --self-test
           /tmp/pose-env/bin/python tools/human_dance_20261207_pose_v2.py --model-test --model /tmp/pose.task
+      - name: Package verified public model
+        run: |
+          cp /tmp/pose.task wheelhouse/pose.task
+          (cd wheelhouse && sha256sum pose.task >> SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: offline-pose-wheelhouse-py313

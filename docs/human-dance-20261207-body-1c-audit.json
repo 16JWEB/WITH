@@ -1,0 +1,55 @@
+{
+  "status": "partial_1c_not_playable_or_dense_pose",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "decoded_frames": 1236,
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "manual_frames": [
+    0,
+    90,
+    180,
+    270,
+    349,
+    350,
+    420,
+    540,
+    660,
+    780,
+    900,
+    1020,
+    1140,
+    1200
+  ],
+  "joint_count": 13,
+  "counts": {
+    "manual_approximate": 173,
+    "single_anchor_cycle_checked_candidate": 2448,
+    "multi_anchor_flow_candidate": 0,
+    "missing": 13447,
+    "frames_with_any": 310,
+    "complete_frames": 47,
+    "conflicts": 0,
+    "discontinuous_candidates_removed": 0,
+    "flagged_adjacent_pairs": 0
+  },
+  "validation": [
+    "Exact source hash and all frames decoded",
+    "All accepted positions finite and within crop bounds",
+    "All candidate anchors from same shot and within 12 frames",
+    "Original manual anchors and missing manual slots unchanged",
+    "Adjacent coordinate jump check applied to contiguous accepted same-shot samples only"
+  ],
+  "limitations": [
+    "No dense pose model available; DNS failed for model download",
+    "Feature tracking is not verified anatomical landmark detection; all flow candidates are single-anchor and cycle-checked, not independently confirmed",
+    "Zero flagged adjacent pairs does not establish continuous choreography across missing frames",
+    "Pelvis/neck centers approximate; no depth, finger articulation, calibrated root motion, retargeting, audio-motion sync or browser tests",
+    "M1 M2 M4 prior files preserved, not newly extracted",
+    "Prior arm refinement separate; no donor replacement applied"
+  ],
+  "code_commit": "662d86d3d341a256e95ee15cb748fba22228bc3a",
+  "local_output_sha256": "9e9799bdbc89e8c39135c523f0949889b9fa0a43a7344987ee192ccbe9135c3d",
+  "reproduce": "python tools/human_dance_20261207_body_1c.py --source LOCAL_ORIGINAL.mp4 --output LOCAL_CANDIDATES.json",
+  "source_media_not_committed": true
+}

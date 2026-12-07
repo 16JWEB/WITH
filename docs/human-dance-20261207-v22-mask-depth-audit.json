@@ -1,0 +1,98 @@
+{
+  "status": "diagnostic_only_not_release",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "baseline_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "runtime": "MediaPipe 0.10.32; pad ROI width to multiple of 32 to avoid noncontiguous float mask runtime abort",
+  "frames": [
+    267,
+    270,
+    273,
+    657,
+    660,
+    663
+  ],
+  "inferences": 12,
+  "base_points": [
+    32,
+    25,
+    25,
+    33,
+    29,
+    31
+  ],
+  "masked_points": [
+    29,
+    33,
+    31,
+    27,
+    28,
+    28
+  ],
+  "regressions": {
+    "270": {
+      "baseline_px": [
+        5.05,
+        null,
+        null,
+        9.7,
+        125.61,
+        163.12
+      ],
+      "masked_px": [
+        4.91,
+        65.76,
+        80.59,
+        4.41,
+        48.38,
+        11.86
+      ],
+      "pass": false
+    },
+    "660": {
+      "baseline_px": [
+        16.26,
+        7.29,
+        149.91,
+        12.84,
+        4.92,
+        61.23
+      ],
+      "masked_px": [
+        5.33,
+        24.29,
+        123.43,
+        5.1,
+        26.67,
+        23.72
+      ],
+      "pass": false
+    }
+  },
+  "gate_px": 35,
+  "visual_review": "Mask includes other members' arms at frame 270 and truncates target extended leg at 660; cannot promote to release. Manual reference approximate, chain permutations compared; missing points excluded from maximum error.",
+  "fixed_length": {
+    "synthetic_assertions_passed": 23,
+    "example": {
+      "length": 1,
+      "projected_length": 0.6,
+      "possible_depth": [
+        -0.8,
+        0.8
+      ]
+    },
+    "actual_rig_integration": false,
+    "rotation_helper_tested": false,
+    "limitations": "Weak perspective assumes known pixels-per-unit and actual rest bone length. Depth sign ambiguous; no axial twist or calibrated stage depth. Do not infer length changes from projected distances."
+  },
+  "code_commits": [
+    "2c0c35c664210be6ed7b0fb6e74673876d6aa537",
+    "26ec3a9187a6594efce3a46315ae0f4e820466b3"
+  ],
+  "verified_code_blobs": [
+    "8741c2702cc76883ab8f6eb9e9f770f4457e895f",
+    "22f67fbe1f042b7c0d389de10f06474ea9f93361"
+  ],
+  "next": "Correct limb chain via manually reviewed anchors with temporal constraints and alternative independent segmentation; validate held-out frames before integrating fixed-length helper into 67-bone rig. Preserve other three tracks and existing motion.",
+  "source_media_published": false
+}

@@ -1,0 +1,113 @@
+{
+  "status": "diagnostic_only_no_promotion",
+  "base_head": "6515e554f465a4cc1819769bb568127d10589578",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "pose_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "hand_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "manual_reference_blob": "8531df43694116e11070108bc3316cb1fd8b4a4d",
+  "code_commit": "add24a057200e7fef29a0b363e98c0d3e00266eb",
+  "local_script_sha256": "9c68e1e62952aab34e15692376d3e4b8e66a004e204a0d191ea17a96c0ed8ff2",
+  "local_result_sha256": "1bb4f69afae6f6fb006443791ea1ec2b2b3e112539b17779755c432dd00f940a",
+  "runtime": {
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "numpy": "2.3.5"
+  },
+  "stats": {
+    "decoded_frames": 1236,
+    "pose_inferences": 26,
+    "raw_points": 224,
+    "guided_points": 214,
+    "missing": 98,
+    "hand_inferences": 22,
+    "hand_detections": 6,
+    "hand_candidates": 3,
+    "model_agrees_with_guide": 110,
+    "manual_seed": 23,
+    "prior_AI_seed": 0,
+    "short_flow_candidate": 81
+  },
+  "keyframes": [
+    {
+      "frame": 0,
+      "raw": 11,
+      "guided": 8
+    },
+    {
+      "frame": 270,
+      "raw": 12,
+      "guided": 6
+    },
+    {
+      "frame": 350,
+      "raw": 12,
+      "guided": 12
+    },
+    {
+      "frame": 480,
+      "raw": 12,
+      "guided": 9
+    },
+    {
+      "frame": 660,
+      "raw": 11,
+      "guided": 9
+    },
+    {
+      "frame": 1043,
+      "raw": 0,
+      "guided": 10
+    }
+  ],
+  "heldout": {
+    "gate_px": 35,
+    "frame270": {
+      "errors": [
+        null,
+        null,
+        null,
+        null,
+        6.27,
+        1.44
+      ],
+      "pass": false
+    },
+    "frame660": {
+      "errors": [
+        null,
+        13.98,
+        null,
+        null,
+        13.35,
+        null
+      ],
+      "pass": false
+    },
+    "within_gate": 4,
+    "missing": 8
+  },
+  "hand_candidates": [
+    {
+      "frame": 268,
+      "screen_chain": 1,
+      "wrist_distance_px": 9.08
+    },
+    {
+      "frame": 269,
+      "screen_chain": 1,
+      "wrist_distance_px": 7.01
+    },
+    {
+      "frame": 270,
+      "screen_chain": 1,
+      "wrist_distance_px": 7.59
+    }
+  ],
+  "limitations": [
+    "Seed-guided points are not independently validated; 350 is prior AI-derived seed; 1043 raw target selection failed.",
+    "Held-out center frames excluded from flow anchor inputs, but reference points are approximate and some flagged uncertain. Neither complete limb gate passes.",
+    "Hand candidates matched against two target wrists only; competing performers not ruled out. 63 landmark samples do not establish finger rotations.",
+    "No full video pose inference, dense temporal continuity, rig update, playback or audio synchronization verification. Source media not committed; other member tracks and production unchanged."
+  ],
+  "next": "Obtain independently reviewed visible ankle/foot and elbow chains in adjacent frames; separate neighboring performer hand candidates, preserve uncertain points and use complete-chain gate before promotion."
+}

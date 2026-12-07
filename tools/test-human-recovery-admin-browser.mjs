@@ -10,6 +10,10 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
  await page.goto(root+'/recovery-fixture.html');const f=page.frameLocator('iframe'),d=f.locator('#shellDanceDialog');
  await f.locator('#humanRecovery').click();await f.locator('#shellDanceDialog[data-rendered="1"][data-mode="recovery"]').waitFor({timeout:90000});
  assert.equal(await d.locator('#shellDanceSeek').getAttribute('max'),'17500');
+ const layout=await d.evaluate(el=>{const stage=el.querySelector('#shellDanceStage'),controls=el.querySelector('#shellDanceControls'),transport=el.querySelector('#shellDanceTransport');const rect=n=>{const r=n.getBoundingClientRect();return [r.top,r.bottom,r.height];};const before=[rect(stage),rect(transport)];controls.scrollTop=controls.scrollHeight;const result={before,after:[rect(stage),rect(transport)],scroll:controls.scrollTop,dialogScroll:el.scrollTop,dialog:rect(el),controls:rect(controls),canvas:rect(stage.querySelector('canvas'))};controls.scrollTop=0;return result;});
+ assert.deepEqual(layout.before,layout.after,'3D stage and playback controls must remain fixed while scrolling');
+ assert.equal(layout.dialogScroll,0);assert(layout.before[0][0]>=layout.dialog[0]&&layout.before[0][1]<=layout.dialog[1]&&layout.canvas[2]>0,'stage visible inside dialog');assert(layout.before[1][1]<=layout.dialog[1]&&layout.controls[2]>0,'transport and controls visible');
+ if(name==='mobile')assert(layout.scroll>0,'mobile controls must scroll independently');
  await d.locator('#shellDanceSeek').fill('13850');await f.locator('#shellDanceDialog[data-frame="1662"]').waitFor();await page.screenshot({path:'artifacts/admin-recovery/'+name+'-floor.png'});
  await d.locator('#shellDanceSeek').fill('17500');await f.locator('#shellDanceDialog[data-frame="2100"]').waitFor();
  await d.locator('#shellDanceMode').selectOption('v4floor');await f.locator('#shellDanceDialog[data-mode="v4floor"]').waitFor();

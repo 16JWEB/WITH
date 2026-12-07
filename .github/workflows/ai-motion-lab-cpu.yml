@@ -101,6 +101,11 @@ jobs:
           assert int(overlay.strip())==18
           print('PASS: 18/18 decoded frames, timestamps, pose and hand positive controls, blank negative controls, 18-frame overlay. Image-derived fixture, NOT dance footage.')
           PY
+      - name: Verify shot-scoped tracking and hand association
+        run: |
+          python -m py_compile tools/ai_motion_lab/associate_tracks.py tools/ai_motion_lab/test_associate_tracks.py
+          python tools/ai_motion_lab/associate_tracks.py --input lab-evidence/video-fixture/frames.jsonl --output lab-evidence/video-fixture/associated.jsonl --cut-frame 6
+          python tools/ai_motion_lab/test_associate_tracks.py lab-evidence/video-fixture/associated.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

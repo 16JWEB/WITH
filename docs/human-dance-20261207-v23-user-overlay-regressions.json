@@ -1,0 +1,65 @@
+{
+  "status": "user_review_regressions_open_not_fixed",
+  "base_head": "521e0ac34d84862ff20db46bda7c5fc7801daf73",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "fps": 30,
+  "primary": "M3, third blue-clad performer from screen left at start, leftmost blue-clad candidate after cut at 350; retain identity, not fixed screen position",
+  "evidence": "Two user-supplied annotated screenshots of V2-3 overlays, red traces are qualitative review guides, not calibrated anatomical ground truth. Images not committed.",
+  "frames": [
+    {
+      "frame": 0,
+      "issues": [
+        "Both elbows visibly bend outward with hands near waist; green lines collapse toward torso",
+        "Both legs should spread outward to feet; green ankles are too close to center"
+      ],
+      "required": "Recover bilateral shoulder-elbow-wrist and hip-knee-ankle-foot chains; assess actual visible elbow and ankle positions."
+    },
+    {
+      "frame": 270,
+      "issues": [
+        "Extended/crossed arms do not follow actual limb paths; apparent raised green arm toward adjacent performer",
+        "Screen-right leg incorrectly angles inward"
+      ],
+      "required": "Associate arm chains to target, preserve distinct crossed arm directions and wide stance; no automatic side swap."
+    },
+    {
+      "frame": 350,
+      "issues": [
+        "Relatively good visible alignment; both hand candidates displayed, but no independent finger accuracy proof"
+      ],
+      "required": "Preserve pose as positive comparison case, check ankles and hands and prevent regression across source cut."
+    },
+    {
+      "frame": 480,
+      "issues": [
+        "Raised diagonal arm terminates prematurely and at wrong direction",
+        "Lowered arm and legs do not fully match target outline"
+      ],
+      "required": "Track actual raised wrist and elbow; preserve jump and foot positions; depth must not shorten avatar bones."
+    },
+    {
+      "frame": 660,
+      "issues": [
+        "Screen-left extended leg bends inward in green trace instead of extending diagonally outward",
+        "Other leg and arm lines also disagree with red guide"
+      ],
+      "required": "Recover extended leg chain to actual boot, reject adjacent black-clad dancer limb; check both wrists."
+    },
+    {
+      "frame": 1043,
+      "issues": [
+        "Crossed arms and lifted hand not represented by green torso/arm trace",
+        "Leg positions and boot endpoints misaligned"
+      ],
+      "required": "Recover both arm chains and lower limbs, maintain same performer and explicit depth/occlusion uncertainty."
+    }
+  ],
+  "promotion_rules": [
+    "Count of returned landmarks is not accuracy; 33/33 does not constitute pass.",
+    "For each reviewed frame, align visible joint centers and connected chains over original uncropped frame with independent manual reference; report missing and inaccurate separately.",
+    "Do not mark a frame passed if visible required elbow/wrist/knee/ankle missing, wrong performer, wrong chain or outside tolerance; use existing 35 crop-pixel regression gate for calibrated manual reference points only.",
+    "Expand to neighboring frames and held-out frames before full-track promotion; report pixel errors, identity ambiguity, and continuity, not merely detection rate.",
+    "For retargeting preserve actual rig bone offsets and scale, distinguish projected length from depth, inspect front and side views. No release on these screenshots alone."
+  ],
+  "scope": "Review requirements only; no change to runtime, source media, old four independent tracks, official world, FIRESTARTER, Usagi or scheduled tasks."
+}

@@ -14,14 +14,14 @@ export function createDynamicHand(T,arm,side){
  const remove=new Set(),extra=[],digits=[],down=new T.Vector3(0,-1,0),wristY=-.388;
  const mirrorStart=j=>side===1?j:12-j-2;
  const patches=[{name:'thumb',r:23,j:1,len:.092,rad:.021},{name:'index',r:27,j:1,len:.100,rad:.018},{name:'middle',r:27,j:4,len:.112,rad:.018},{name:'ring',r:27,j:7,len:.100,rad:.017},{name:'pinky',r:27,j:10,len:.080,rad:.015}];
- function addVertex(neutral,extended,b0,b1,mix){
+ function addVertex(neutral,extended,b0,b1,mix,attach=0){
   const i=xyz.length/3;xyz.push(...neutral.toArray());target.push(...extended.toArray());
-  si.push(b0,b1,0,0);sw.push(1-mix,mix,0,0);return i;
+  si.push(b0,b1,2,0);sw.push((1-mix)*(1-attach),mix*(1-attach),attach,0);return i;
  }
  for(const p of patches){
   const r=p.r,j=mirrorStart(p.j),boundary=[vertex(r,j),vertex(r,j+1),vertex(r,j+2),vertex(r+1,j+2),vertex(r+2,j+2),vertex(r+2,j+1),vertex(r+2,j),vertex(r+1,j)];
   for(let a=r;a<r+2;a++)for(let b=j;b<j+2;b++)remove.add(24*3+((a-1)*24+b)*6);
-  const center=boundary.reduce((v,i)=>v.add(vec(i)),new T.Vector3()).multiplyScalar(1/8);
+  const center=vec(vertex(r+1,j+1));
   const root=center.clone();root.y-=wristY;
   const bones=Array.from({length:3},(_,i)=>{const b=new T.Bone();b.name=(side<0?'L':'R')+'_'+p.name+'_'+(i+1);return b;});
   const bidx=3+digits.length*3;wrist.add(bones[0]);bones[0].position.copy(root);
@@ -34,7 +34,7 @@ export function createDynamicHand(T,arm,side){
    const ring=[],radius=p.rad*(f===.16?.91:f===.94?.63:1),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
    for(let k=0;k<8;k++){
     const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
-    const closed=vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w));
+    const closed=vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,f===.16?.28:0));
    }
    for(let k=0;k<8;k++){const n=(k+1)%8;extra.push(prev[k],prev[n],ring[k],prev[n],ring[n],ring[k]);}prev=ring;
   }
@@ -49,6 +49,8 @@ export function createDynamicHand(T,arm,side){
  const tmp=geo.clone();tmp.setAttribute('position',new T.Float32BufferAttribute(target,3));tmp.computeVertexNormals();
  const normal=geo.attributes.normal,openNormal=tmp.attributes.normal;
  for(let i=0;i<normal.count;i++)if(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))<.1)normal.setXYZ(i,openNormal.getX(i),openNormal.getY(i),openNormal.getZ(i));
+ // Weld the duplicated longitudinal seam normals, while keeping topology and UV-free skin unchanged.
+ for(let r=1;r<32;r++)for(const attr of [normal,openNormal]){const a=vertex(r,0),b=vertex(r,24),v=new T.Vector3().fromBufferAttribute(attr,a).add(new T.Vector3().fromBufferAttribute(attr,b)).normalize();attr.setXYZ(a,v.x,v.y,v.z);attr.setXYZ(b,v.x,v.y,v.z);}
  geo.morphAttributes.normal=[openNormal.clone()];tmp.dispose();
  geo.computeBoundingSphere();
  // Preserve original bind matrices for legacy bones; bind new bones at rest.
@@ -92,7 +94,7 @@ export function createDynamicHand(T,arm,side){
   amount=sat(value);const enabled=amount>1e-5;
   if(enabled!==active){active=enabled;skin.geometry=active?geo:original;skin.updateMorphTargets();}
   if(active)skin.morphTargetInfluences[0]=amount;
-  let k=0;for(const d of digits)for(const b of d.bones){current[k].copy(qs[k]);b.quaternion.copy(current[k++]);}
+  let k=0;for(const d of digits)for(const b of d.bones){current[k].copy(qs[k]);b.quaternion.identity().slerp(current[k++],smooth(amount/.60));}
  }
  function blend(from,to,t){const a=pose(from),b=pose(to),f=smooth(t);render(a.amount+(b.amount-a.amount)*f,a.quats.map((q,i)=>q.clone().slerp(b.quats[i],f)));}
  function advance(name,dt){const p=pose(name),f=1-Math.exp(-Math.max(0,Math.min(.1,dt))*20),value=amount+(p.amount-amount)*f;render(Math.abs(value-p.amount)<1e-4?p.amount:value,current.map((q,i)=>q.clone().slerp(p.quats[i],f)));}

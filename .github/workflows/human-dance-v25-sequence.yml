@@ -1,0 +1,19 @@
+name: Human dance V2-5 sequence trial
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths: ['.github/workflows/human-dance-v25-sequence.yml','tools/test-human-dance-v25-sequence.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-human-dance-v25-sequence.mjs

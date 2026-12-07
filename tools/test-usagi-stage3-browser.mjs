@@ -1,0 +1,25 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+const root='http://127.0.0.1:8765';
+await mkdir('artifacts/usagi-stage3',{recursive:true});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',{width:390,height:844}]]){
+ const page=await browser.newPage({viewport,isMobile:name==='mobile',hasTouch:name==='mobile'}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/WebGL|GL_INVALID|shader/i.test(m.text()))errors.push(m.text());});
+ await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',r=>r.fulfill({path:'node_modules/three/'+r.request().url().split('three@0.170.0/')[1],contentType:'text/javascript'}));
+ await page.route(root+'/usagi-fixture.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><script>window.allowed=true;window.withRigAccess=w=>window.allowed&&document.querySelector("iframe").contentWindow===w;<\/script><iframe style="width:100%;height:95vh;border:0" src="/world/rig-test.html"></iframe>'}));
+ await page.goto(root+'/usagi-fixture.html');const f=page.frameLocator('iframe');
+ await f.locator('#stage[data-rendered="1"]').waitFor({timeout:90000});
+ await f.locator('#motionV2').click();await f.locator('#stage[data-mode="motion"]').waitFor();
+ await page.screenshot({path:'artifacts/usagi-stage3/'+name+'-elastic.png'});
+ await f.locator('#handV2').click();await f.locator('#stage[data-mode="hands"]').waitFor();
+ for(const [left,right] of [['open','open'],['ok','point'],['cross','ok'],['neutral','open'],['neutral','neutral']]){
+  await f.locator('#leftHand').selectOption(left);await f.locator('#rightHand').selectOption(right);
+  const wanted=[left,right].map(n=>n==='neutral'?'0.0000':'1.0000').join(',');
+  await f.locator('#stage[data-hand-amounts="'+wanted+'"]').waitFor({timeout:30000});
+  await page.screenshot({path:'artifacts/usagi-stage3/'+name+'-'+left+'-'+right+'.png'});
+ }
+ await f.locator('#v3').click();await f.locator('#stage[data-mode="v3"][data-hand-amounts="0.0000,0.0000"]').waitFor();
+ assert.deepEqual(errors,[]);console.log(name+' actual WebGL render: elastic, independent hand gestures, neutral restoration PASS');await page.close();
+}}finally{await browser.close();}

@@ -1,0 +1,775 @@
+{
+  "status": "manual_review_keyframes_only_not_validated_AI_or_game_motion",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "baseline_sha256": "4c188877cbe74692171020a1f909ca1c261c549dc78fc1ea7e74e714b7df8af9",
+  "fps": 30,
+  "cut_frame": 350,
+  "primary": "M3",
+  "coordinate_convention": "Stage crop x=0 y=220 width=1232 height=687; mirrored screen coordinates. Chain assigned by proximal screen position, not anatomical side.",
+  "order": [
+    "screen-left shoulder",
+    "elbow",
+    "wrist",
+    "screen-right shoulder",
+    "elbow",
+    "wrist",
+    "screen-left hip",
+    "knee",
+    "ankle",
+    "screen-right hip",
+    "knee",
+    "ankle"
+  ],
+  "rows": [
+    {
+      "frame": 0,
+      "status": "manual_reference_overlay_not_AI_fix",
+      "screen_chain_points": [
+        [
+          650,
+          205
+        ],
+        [
+          598,
+          265
+        ],
+        [
+          642,
+          280
+        ],
+        [
+          748,
+          205
+        ],
+        [
+          791,
+          260
+        ],
+        [
+          747,
+          280
+        ],
+        [
+          671,
+          327
+        ],
+        [
+          647,
+          426
+        ],
+        [
+          600,
+          555
+        ],
+        [
+          731,
+          328
+        ],
+        [
+          749,
+          425
+        ],
+        [
+          786,
+          552
+        ]
+      ],
+      "uncertain_indices": [
+        6,
+        8,
+        9,
+        11
+      ],
+      "old_AI_points": [
+        [
+          648.44,
+          194.1
+        ],
+        [
+          634.07,
+          251.26
+        ],
+        [
+          645.27,
+          281.13
+        ],
+        [
+          738.67,
+          193.49
+        ],
+        [
+          770.85,
+          242.13
+        ],
+        [
+          782.46,
+          250.01
+        ],
+        [
+          666.16,
+          330.74
+        ],
+        [
+          637.83,
+          445.23
+        ],
+        [
+          651.52,
+          533.16
+        ],
+        [
+          721.19,
+          331.96
+        ],
+        [
+          716.86,
+          445.73
+        ],
+        [
+          713.87,
+          537.16
+        ]
+      ],
+      "old_to_manual_displacement_px": [
+        11.01,
+        38.6,
+        3.46,
+        14.82,
+        26.93,
+        46.44,
+        6.12,
+        21.3,
+        55.96,
+        10.58,
+        38.25,
+        73.64
+      ],
+      "original_hand_candidates": 0,
+      "hand_correction": "none"
+    },
+    {
+      "frame": 270,
+      "status": "manual_reference_overlay_not_AI_fix",
+      "screen_chain_points": [
+        [
+          663,
+          232
+        ],
+        [
+          651,
+          235
+        ],
+        [
+          598,
+          224
+        ],
+        [
+          748,
+          233
+        ],
+        [
+          682,
+          298
+        ],
+        [
+          642,
+          239
+        ],
+        [
+          678,
+          365
+        ],
+        [
+          642,
+          469
+        ],
+        [
+          578,
+          610
+        ],
+        [
+          729,
+          366
+        ],
+        [
+          735,
+          471
+        ],
+        [
+          782,
+          606
+        ]
+      ],
+      "uncertain_indices": [
+        1,
+        4,
+        6,
+        9,
+        8,
+        11
+      ],
+      "old_AI_points": [
+        [
+          669.58,
+          221.76
+        ],
+        [
+          630.37,
+          247.01
+        ],
+        [
+          628,
+          258.46
+        ],
+        [
+          747.66,
+          232.62
+        ],
+        [
+          784.04,
+          241.99
+        ],
+        [
+          800.07,
+          194.86
+        ],
+        [
+          673.45,
+          364.67
+        ],
+        [
+          629.19,
+          476.64
+        ],
+        [
+          604.93,
+          574.04
+        ],
+        [
+          712.29,
+          369.76
+        ],
+        [
+          700.12,
+          489.02
+        ],
+        [
+          668.66,
+          597.41
+        ]
+      ],
+      "old_to_manual_displacement_px": [
+        12.17,
+        23.87,
+        45.69,
+        0.51,
+        116.4,
+        164.12,
+        4.56,
+        14.92,
+        44.93,
+        17.13,
+        39.26,
+        113.67
+      ],
+      "original_hand_candidates": 0,
+      "hand_correction": "none"
+    },
+    {
+      "frame": 350,
+      "status": "unchanged_AI_positive_control",
+      "screen_chain_points": [
+        [
+          251.95,
+          213.07
+        ],
+        [
+          201.27,
+          272.4
+        ],
+        [
+          254.57,
+          307.85
+        ],
+        [
+          346.98,
+          204.79
+        ],
+        [
+          399.15,
+          258.88
+        ],
+        [
+          358.5,
+          303.7
+        ],
+        [
+          276.76,
+          348.34
+        ],
+        [
+          247.99,
+          468.72
+        ],
+        [
+          208.36,
+          574.75
+        ],
+        [
+          339.09,
+          347.91
+        ],
+        [
+          367.28,
+          464.17
+        ],
+        [
+          398.53,
+          568.19
+        ]
+      ],
+      "uncertain_indices": [],
+      "old_AI_points": [
+        [
+          251.95,
+          213.07
+        ],
+        [
+          201.27,
+          272.4
+        ],
+        [
+          254.57,
+          307.85
+        ],
+        [
+          346.98,
+          204.79
+        ],
+        [
+          399.15,
+          258.88
+        ],
+        [
+          358.5,
+          303.7
+        ],
+        [
+          276.76,
+          348.34
+        ],
+        [
+          247.99,
+          468.72
+        ],
+        [
+          208.36,
+          574.75
+        ],
+        [
+          339.09,
+          347.91
+        ],
+        [
+          367.28,
+          464.17
+        ],
+        [
+          398.53,
+          568.19
+        ]
+      ],
+      "old_to_manual_displacement_px": null,
+      "original_hand_candidates": 2,
+      "hand_correction": "none"
+    },
+    {
+      "frame": 480,
+      "status": "manual_reference_overlay_not_AI_fix",
+      "screen_chain_points": [
+        [
+          248,
+          197
+        ],
+        [
+          201,
+          248
+        ],
+        [
+          204,
+          306
+        ],
+        [
+          350,
+          185
+        ],
+        [
+          411,
+          139
+        ],
+        [
+          475,
+          86
+        ],
+        [
+          280,
+          328
+        ],
+        [
+          284,
+          434
+        ],
+        [
+          287,
+          556
+        ],
+        [
+          330,
+          328
+        ],
+        [
+          323,
+          428
+        ],
+        [
+          323,
+          559
+        ]
+      ],
+      "uncertain_indices": [
+        6,
+        8,
+        9
+      ],
+      "old_AI_points": [
+        [
+          257.07,
+          189.55
+        ],
+        [
+          215.28,
+          237.76
+        ],
+        [
+          203.44,
+          295.95
+        ],
+        [
+          351.97,
+          178.89
+        ],
+        [
+          404.1,
+          182.68
+        ],
+        [
+          446.84,
+          160.28
+        ],
+        [
+          280.14,
+          329.61
+        ],
+        [
+          285.27,
+          434.81
+        ],
+        [
+          298.63,
+          526.68
+        ],
+        [
+          342.37,
+          330.33
+        ],
+        [
+          327.6,
+          438.52
+        ],
+        [
+          317.28,
+          529.94
+        ]
+      ],
+      "old_to_manual_displacement_px": [
+        11.74,
+        17.57,
+        10.07,
+        6.42,
+        44.22,
+        79.44,
+        1.62,
+        1.51,
+        31.54,
+        12.59,
+        11.48,
+        29.62
+      ],
+      "original_hand_candidates": 0,
+      "hand_correction": "none"
+    },
+    {
+      "frame": 660,
+      "status": "manual_reference_overlay_not_AI_fix",
+      "screen_chain_points": [
+        [
+          235,
+          225
+        ],
+        [
+          235,
+          300
+        ],
+        [
+          252,
+          257
+        ],
+        [
+          320,
+          218
+        ],
+        [
+          316,
+          270
+        ],
+        [
+          278,
+          220
+        ],
+        [
+          244,
+          360
+        ],
+        [
+          193,
+          437
+        ],
+        [
+          100,
+          538
+        ],
+        [
+          313,
+          357
+        ],
+        [
+          316,
+          460
+        ],
+        [
+          350,
+          616
+        ]
+      ],
+      "uncertain_indices": [
+        6,
+        8,
+        9
+      ],
+      "old_AI_points": [
+        [
+          238.87,
+          220.75
+        ],
+        [
+          223.36,
+          284.74
+        ],
+        [
+          231.39,
+          243.64
+        ],
+        [
+          326.94,
+          205.73
+        ],
+        [
+          331.48,
+          273.09
+        ],
+        [
+          281.13,
+          223.57
+        ],
+        [
+          248.37,
+          356.03
+        ],
+        [
+          203.46,
+          457.74
+        ],
+        [
+          231.69,
+          556
+        ],
+        [
+          310.79,
+          353.1
+        ],
+        [
+          324.52,
+          470.32
+        ],
+        [
+          321.89,
+          582.71
+        ]
+      ],
+      "old_to_manual_displacement_px": [
+        5.75,
+        19.19,
+        24.56,
+        14.1,
+        15.79,
+        4.75,
+        5.9,
+        23.23,
+        132.91,
+        4.48,
+        13.38,
+        43.57
+      ],
+      "original_hand_candidates": 0,
+      "hand_correction": "none"
+    },
+    {
+      "frame": 1043,
+      "status": "manual_reference_overlay_not_AI_fix",
+      "screen_chain_points": [
+        [
+          386,
+          222
+        ],
+        [
+          356,
+          290
+        ],
+        [
+          387,
+          245
+        ],
+        [
+          449,
+          229
+        ],
+        [
+          435,
+          307
+        ],
+        [
+          383,
+          303
+        ],
+        [
+          355,
+          348
+        ],
+        [
+          365,
+          466
+        ],
+        [
+          365,
+          613
+        ],
+        [
+          413,
+          349
+        ],
+        [
+          409,
+          455
+        ],
+        [
+          417,
+          612
+        ]
+      ],
+      "uncertain_indices": [
+        6,
+        9
+      ],
+      "old_AI_points": [
+        [
+          389.69,
+          217.88
+        ],
+        null,
+        [
+          397.75,
+          291.02
+        ],
+        [
+          448.78,
+          232.95
+        ],
+        null,
+        [
+          402.33,
+          306.28
+        ],
+        [
+          393.5,
+          367.64
+        ],
+        [
+          383.19,
+          480.66
+        ],
+        [
+          387.24,
+          603.58
+        ],
+        [
+          431.74,
+          374.48
+        ],
+        [
+          405.1,
+          481.54
+        ],
+        [
+          403.62,
+          605.25
+        ]
+      ],
+      "old_to_manual_displacement_px": [
+        5.53,
+        null,
+        47.26,
+        3.96,
+        null,
+        19.61,
+        43.22,
+        23.36,
+        24.15,
+        31.63,
+        26.83,
+        14.99
+      ],
+      "original_hand_candidates": 0,
+      "hand_correction": "none"
+    }
+  ],
+  "validation": {
+    "source_hash_match": true,
+    "real_decoded_sample_frames": 6,
+    "manual_reference_points": 60,
+    "compared_old_points": 58,
+    "previously_missing_elbows": 2,
+    "original_body_and_hand_data_unchanged": true,
+    "local_overlay_sha256": "b443002cc134e2f9f24a523bc26d64da6c156afe20638ed483a95dff7a12fd1f",
+    "fixed_length_local_synthetic_check_vectors": 36,
+    "inconsistent_projection_rejected": true,
+    "prior_rig_trial_run": 47939232670,
+    "actual_rig_application_of_new_corrections": false
+  },
+  "limitations": [
+    "Manual reference approximate and not independent ground truth; 18 uncertain coordinates marked, including occluded hip centers and feet.",
+    "No hand reconstruction on five correction frames; 350 original two hands preserved but not independently validated.",
+    "Depth sign and calibration not known. Fixed-length tests synthetic only; not new actual 67-bone retarget test.",
+    "No full-sequence propagation, verified identity tracking, browser playback or game release.",
+    "Existing 4 member files and production assets unchanged. No original source/overlay media committed."
+  ]
+}

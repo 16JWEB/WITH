@@ -1,0 +1,34 @@
+{
+  "status": "experimental_rendered_2d_prototype_not_game_ready",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "candidates_sha256": "e8b3621588d45429e124335b930e13518a94c75b17e1298932cb24d616bf1d9e",
+  "code_commit": "cd407cd893755a4b164093ef13196937663aaef3",
+  "code_blob_sha": "88e947dd1c86e1c5dff93fbac4d41262470c57d8",
+  "local_video_sha256": "e4d35605f734992115a55c383da29d2971f6d0e62b665c2e2aecd0dc001f90de",
+  "frames": 1236,
+  "fps": 30,
+  "video_seconds": 41.2,
+  "audio_seconds": 41.216,
+  "audio_payload_sha256_source_and_preview": "cf78a40cb4e48d7494d47cce4876f48e3309b875d1605d4d563a29a5c29c8430",
+  "observed_candidates": 9484,
+  "usable_candidates": 9465,
+  "inferred_or_withheld": 6603,
+  "inferred_fraction": 0.410941000746826,
+  "max_segment_length_error": 2.220446049250313e-16,
+  "max_same_shot_joint_step_body_units": 0.5682048960612482,
+  "cut_frame": 350,
+  "validation": [
+    "Rendered all frames; ffprobe confirmed H264 1236 frames and AAC stream",
+    "Original audio payload hash equals output hash",
+    "Visually inspected frame 180",
+    "All reconstructed coordinates finite and fixed segment lengths"
+  ],
+  "limitations": [
+    "2D preview, not existing 67-bone character; no anatomical sides, depth, root translation, fingers, contact or actual in-game validation",
+    "41.1% of coordinate slots inferred or withheld; all displayed coordinates normalized and smoothed",
+    "Large remaining local joint step; no claim of fluid choreography",
+    "No source media, output video or complete candidate JSON committed",
+    "Other members unchanged"
+  ],
+  "reproduce": "python tools/human_dance_20261207_motion_preview.py --source LOCAL_ORIGINAL.mp4 --candidates LOCAL_1C4.json --output LOCAL_PREVIEW.mp4 --metrics LOCAL_METRICS.json"
+}

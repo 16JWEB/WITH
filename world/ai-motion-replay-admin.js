@@ -1,0 +1,96 @@
+// Stage 6: isolated source-PTS retarget candidate, existing 67-bone V2 rig.
+// No calibrated root, absolute heading, wrist twist or physical laterality claim.
+import {createMasterMotionV2,anatomy} from './master-motion-v2-admin.js?v=2';
+const F=['thumb','index','middle','ring','pinky'], S=['L','R'];
+const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+export function createAIMotionReplay(T){
+ const engine=createMasterMotionV2(T),V=a=>new T.Vector3(...a),Q=a=>a?new T.Quaternion().fromArray(a):new T.Quaternion();
+ const usable=a=>finite(a,3)&&Math.hypot(...a)>1e-8;
+ const fingers=S.flatMap(s=>F.flatMap(f=>[1,2,3].map(i=>f+i+s)));
+ const map=S.flatMap((s,i)=>[
+  ['upperArm'+s,i?'12-14':'11-13','forearm'+s],
+  ['forearm'+s,i?'14-16':'13-15','hand'+s],
+  ['thigh'+s,i?'24-26':'23-25','shin'+s],
+  ['shin'+s,i?'26-28':'25-27','foot'+s],
+  ['foot'+s,i?'30-32':'29-31','toe'+s]
+ ]);
+ function character(){return engine.character();}
+ function validQ(a){return finite(a,4)&&Math.abs(Math.hypot(...a)-1)<.001;}
+ function build(rows,trackId){
+  if(!Array.isArray(rows)||!rows.length||!trackId)throw Error('Invalid input');
+  let prev=-Infinity;const keys=[];
+  for(const [i,r] of rows.entries()){
+   if(r.frame!==i||!Number.isFinite(r.relative_seconds)||r.relative_seconds<prev)throw Error('Invalid source timing');
+   prev=r.relative_seconds;const c=r.motion_candidates?.find(v=>v.track_id===trackId);
+   keys.push({t:prev,shot:r.shot_id,frame:i,c:c??null});
+  }
+  const first=keys.find(k=>k.c&&validQ(k.c.torso_quaternion_xyzw));
+  if(!first)throw Error('No usable torso reference');
+  const shot=first.shot,ref=Q(first.c.torso_quaternion_xyzw).invert();
+  // Track IDs are shot-scoped. Do not fabricate cross-shot association.
+  const segment=keys.filter(k=>k.shot===shot);
+  return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t};
+ }
+ function applyKey(r,key,ref){
+  const c=key?.c,missing=[],applied={},I=Q();
+  engine.apply(r,{}); // deterministic neutral preview; no invented observations
+  if(!c||!validQ(c.torso_quaternion_xyzw))return {available:false,missing:['torso'],applied:[]};
+  const torso=ref.clone().multiply(Q(c.torso_quaternion_xyzw)).normalize();
+  // Torso relative to first observed torso; no global heading or translation.
+  applied.pelvis=anatomy.constrain('pelvis',torso.toArray()).q;
+  engine.apply(r,applied);
+  function aim(name,dir,child){
+   if(!usable(dir)){missing.push(name);return;}
+   const b=r.bones[name],next=r.bones[child],parent=b.parent.getWorldQuaternion(Q());
+   const target=V(dir).applyQuaternion(ref).applyQuaternion(parent.clone().invert()).normalize();
+   const axis=next.position.clone().normalize();
+   if(axis.lengthSq()<.99){missing.push(name);return;}
+   const local=Q().setFromUnitVectors(axis,target);
+   applied[name]=anatomy.constrain(name,local.toArray()).q;
+   // Reapply existing anatomy controller so scapula/twist stay consistent.
+   engine.apply(r,applied);
+  }
+  for(const [name,id,child] of map)aim(name,c.bone_direction_vectors?.[id],child);
+  for(const s of S){
+   const h=c.hand_geometry_separate_model_space?.find(h=>h.side===(s==='L'?'pose_left':'pose_right'));
+   for(const f of F)for(let i=1;i<=3;i++){
+    const name=f+i+s,a=h?.finger_angles_deg?.[f]?.[i-1];
+    if(!Number.isFinite(a)||a<0||a>180){missing.push(name);continue;}
+    // Interior angle -> bounded rig flex candidate, not measured axial twist/spread.
+    const rule=anatomy.rules[name],deg=Math.max(0,Math.min(rule.vr[1],180-a));
+    applied[name]=anatomy.constrain(name,anatomy.angleAxis(rule.v,deg)).q;
+   }
+  }
+  engine.apply(r,applied);
+  return {available:true,missing,applied:Object.keys(applied),wristTwist:'unresolved',root:'stationary_preview_only'};
+ }
+ function bake(clip){
+  const r=character();
+  try{return {...clip,keys:clip.keys.map(k=>{
+   const status=applyKey(r,k,clip.reference);
+   return {...k,status,q:Object.fromEntries(r.skeleton.bones.map(b=>[b.name,b.quaternion.toArray()]))};
+  })};}finally{r.dispose();}
+ }
+ function sample(r,clip,t){
+  if(!Number.isFinite(t))throw Error('Invalid seek');
+  const keys=clip.keys;
+  if(t<clip.start||t>clip.end){engine.apply(r,{});return {available:false,reason:'outside_source_span'};}
+  let lo=0,hi=keys.length-1;
+  while(lo<hi){const m=Math.ceil((lo+hi)/2);if(keys[m].t<=t)lo=m;else hi=m-1;}
+  const a=keys[lo],b=keys[Math.min(lo+1,keys.length-1)];
+  const blend=t>a.t&&b.t>a.t;
+  if(!a.status.available||(blend&&(!b.status.available||b.frame!==a.frame+1||b.shot!==a.shot||b.t-a.t>.10))){
+   engine.apply(r,{});return {available:false,reason:'missing_or_discontinuous_observation'};
+  }
+  const u=blend?(t-a.t)/(b.t-a.t):0;
+  for(const bone of r.skeleton.bones){
+   const n=bone.name;
+   // Neutral channels are explicit fallback, not recovered motion.
+   bone.quaternion.fromArray(a.q[n]);
+   if(blend)bone.quaternion.slerp(Q(b.q[n]),u).normalize();
+  }
+  r.group.updateMatrixWorld(true);r.skeleton.update();
+  return {available:true,missing:[...new Set([...a.status.missing,...(blend?b.status.missing:[])])],frame:a.frame,alpha:u};
+ }
+ return {character,build,bake,sample,fingers};
+}

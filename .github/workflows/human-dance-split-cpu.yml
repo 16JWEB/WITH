@@ -1,0 +1,79 @@
+name: Human dance Stage 1B split CPU recovery
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths: ['.github/workflows/human-dance-split-cpu.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch public dependencies only
+        run: |
+          mkdir -p bundle/wheels bundle/models parts
+          tar -C "$pythonLocation" -czf bundle/python311.tar.gz .
+          python -m pip download --only-binary=:all: --dest bundle/wheels numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o bundle/models/pose.task
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o bundle/models/hand.task
+          python -m pip install --no-index --find-links bundle/wheels mediapipe==0.10.21 numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84
+          python - <<'PY'
+          import mediapipe as mp, numpy as np
+          from mediapipe.tasks.python import BaseOptions, vision
+          im=mp.Image(image_format=mp.ImageFormat.SRGB,data=np.zeros((384,384,3),dtype=np.uint8))
+          with vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path="bundle/models/pose.task"))) as p:
+              assert not p.detect(im).pose_landmarks
+          with vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path="bundle/models/hand.task"))) as h:
+              assert not h.detect(im).hand_landmarks
+          print("PASS public CPU model smoke test; no source video used")
+          PY
+      - name: Split and verify archive
+        run: |
+          (cd bundle && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS)
+          tar -cf public-cpu.tar -C bundle .
+          split -b 80M -d -a 2 public-cpu.tar parts/cpu-
+          sha256sum parts/cpu-* > parts/SHA256SUMS.parts
+          sha256sum public-cpu.tar > parts/SHA256SUMS.tar
+          cp SHA256SUMS parts/SHA256SUMS.files
+          cat parts/cpu-* | cmp - public-cpu.tar
+          test "$(find parts -name 'cpu-*' | wc -l)" -le 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-00
+          path: parts/cpu-00
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-01
+          path: parts/cpu-01
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-02
+          path: parts/cpu-02
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-03
+          path: parts/cpu-03
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-04
+          path: parts/cpu-04
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-part-05
+          path: parts/cpu-05
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpu-manifests
+          path: parts/SHA256SUMS.*
+          if-no-files-found: error

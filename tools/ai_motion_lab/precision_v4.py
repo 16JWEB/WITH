@@ -87,7 +87,7 @@ def infer(a):
     os.rename(tmp,a.output);print('PASS',a.start,a.end,flush=True)
 
 def finalize(a):
-    m,base,raw,w,h,flags=load(a);by={r['frame']:r for r in raw};chunks={};hashes={}
+    m,base,raw,w,height,flags=load(a);by={r['frame']:r for r in raw};chunks={};hashes={}
     for p in sorted(a.chunks.glob('*.jsonl')):
         hashes[p.name]=digest(p)
         for r in map(json.loads,p.open()):
@@ -119,7 +119,7 @@ def finalize(a):
         for c in row['motion_candidates']:
             tid=c['track_id'];a0=anchor(pose_by[tid]);old=prev_pose.get(tid);e={'status':'new_or_gap'}
             if a0 is not None and old and i==old[0]+1 and 0<row['relative_seconds']-old[1]<=.1:
-                v,s=a0;dist=float(np.linalg.norm((v-old[2])*[w/h,1])/max(s,old[3]));ratio=s/old[3];e={'status':'spatial_continuity_candidate' if dist<=.35 and .65<=ratio<=1.55 else 'spatial_jump_review','normalized_displacement':dist,'scale_ratio':ratio};stats[e['status']]+=1
+                v,s=a0;dist=float(np.linalg.norm((v-old[2])*[w/height,1])/max(s,old[3]));ratio=s/old[3];e={'status':'spatial_continuity_candidate' if dist<=.35 and .65<=ratio<=1.55 else 'spatial_jump_review','normalized_displacement':dist,'scale_ratio':ratio};stats[e['status']]+=1
             if a0 is not None:prev_pose[tid]=(i,row['relative_seconds'],*a0)
             c['v4_track_evidence']=e;new=[]
             for side in ('pose_left','pose_right'):

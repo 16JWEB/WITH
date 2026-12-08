@@ -29,6 +29,7 @@ export function openAIComparison(T,canAccess){
  <section class="controls"><p>분석 결과 motion.jsonl을 선택하세요. 파일은 브라우저 안에서만 읽습니다. 정식 월드와 분리된 관절 비교 후보입니다.</p>
  <label for="aiFile">분석 데이터 JSONL</label><input id="aiFile" type="file" accept=".jsonl,application/json,text/plain">
  <p id="aiStatus" role="status">파일 선택 대기</p>
+ <details><summary>원본 영상 교차검증 (선택)</summary><p>분석 보고서와 원본 영상의 SHA256 일치 확인 후 로컬 영상만 표시합니다. 영상은 서버로 전송하지 않습니다.</p><label for="aiReport">pipeline-report.json</label><input id="aiReport" type="file" accept=".json,application/json"><label for="aiVideo">원본 영상</label><input id="aiVideo" type="file" accept="video/*"><p id="aiSourceStatus" role="status">원본 미선택</p><video id="aiOriginal" playsinline muted preload="metadata" hidden style="max-width:100%;width:100%;max-height:240px;object-fit:contain"></video></details>
  <div class="line"><label>멤버 <select id="aiTrack"></select></label><label>카메라 <select id="aiCamera"><option value="front">정면</option><option value="side">측면</option><option value="back">후면</option></select></label>
  <label>확대 <select id="aiZoom"><option value="body">전신</option><option value="left">왼손</option><option value="right">오른손</option></select></label></div>
  <div class="line"><button id="aiPlay" disabled>재생</button><button id="aiPrev" disabled>이전 프레임</button><button id="aiNext" disabled>다음 프레임</button><label>속도 <select id="aiSpeed"><option>.25</option><option>.5</option><option>.75</option><option selected>1</option></select></label></div>
@@ -38,13 +39,36 @@ export function openAIComparison(T,canAccess){
  document.body.append(d);
  const $=id=>d.querySelector('#'+id),views=d.querySelector('.views'),status=$('aiStatus');
  const human=createAIMotionReplay(T),usagi=createAIUsagiReplay(T);
- let renderer,hr,ur,usagiShell,observer,raf=0,closed=false,rows=[],clips=null,t=0,playing=false,last=0,loop=0,loadToken=0,dirty=true;
+ let renderer,hr,ur,usagiShell,observer,raf=0,closed=false,rows=[],clips=null,t=0,playing=false,last=0,loop=0,loadToken=0,dirty=true,sourceUrl=null,sourceToken=0,sourceVerified=false;
  const scenes=[],cameras=[],helpers=[],extra=[];
  const setPlaying=v=>{playing=v;$('aiPlay').textContent=v?'일시정지':'재생';d.dataset.playing=String(v);last=0;};
- function clean(){if(closed)return;closed=true;loadToken++;cancelAnimationFrame(raf);observer?.disconnect();
+ function clean(){if(closed)return;closed=true;loadToken++;sourceToken++;clearSource();cancelAnimationFrame(raf);observer?.disconnect();
   for(const helper of helpers){helper.geometry.dispose();helper.material.dispose();}
   for(const obj of extra){obj.geometry.dispose();obj.material.dispose();}
   usagiShell?.dispose();hr?.dispose();ur?.dispose();renderer?.dispose();renderer?.forceContextLoss();window.removeEventListener('pagehide',clean);document.removeEventListener('visibilitychange',hide);d.remove();}
+ function clearSource(){
+  sourceVerified=false;const video=$('aiOriginal');video.pause();video.removeAttribute('src');video.load();video.hidden=true;
+  if(sourceUrl){URL.revokeObjectURL(sourceUrl);sourceUrl=null;}
+  d.dataset.sourceVerified='false';
+ }
+ async function verifySource(){
+  const token=++sourceToken;clearSource();
+  const status=$('aiSourceStatus'),report=$('aiReport').files[0],video=$('aiVideo').files[0],preview=$('aiFile').files[0];
+  if(!report||!video||!preview){status.textContent='분석 JSONL·보고서·원본 영상 세 파일을 선택하세요';return;}
+  try{
+   if(!globalThis.crypto?.subtle)throw Error('HTTPS 또는 localhost 보안 환경 필요');
+   if(report.size>2*1024*1024||video.size>200*1024*1024||preview.size>80*1024*1024)throw Error('검증 파일 크기 제한 초과');
+   const m=JSON.parse(await report.text());
+   const expected=m.files_sha256?.['preview.jsonl'];
+   if(m.schema!=='with-ai-motion-lab-v1'||!expected||!m.source_sha256)throw Error('지원되는 통합 보고서가 아닙니다');
+   const hash=async f=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+   status.textContent='파일 SHA256 확인 중';
+   if(await hash(preview)!==expected||await hash(video)!==m.source_sha256)throw Error('원본 또는 분석 데이터 해시 불일치');
+   if(!guard()||token!==sourceToken)return;
+   sourceUrl=URL.createObjectURL(video);const el=$('aiOriginal');el.src=sourceUrl;el.hidden=false;sourceVerified=true;d.dataset.sourceVerified='true';status.textContent='원본·분석 파일 SHA256 일치 (로컬 재생)';
+   el.onloadedmetadata=()=>{dirty=true;};dirty=true;
+  }catch(e){if(!closed&&token===sourceToken){clearSource();status.textContent='검증 실패: '+e.message;}}
+ }
  function hide(){if(document.hidden)setPlaying(false);}
  function guard(){if(!canAccess()){clean();return false;}return !closed;}
  function frameIndex(){if(!clips)return 0;const k=clips.h.keys;let lo=0,hi=k.length-1;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(k[m].t<=t)lo=m;else hi=m-1;}return lo;}
@@ -63,6 +87,7 @@ export function openAIComparison(T,canAccess){
  function render(){
   const index=frameIndex();
   if(clips){const a=human.sample(hr,clips.h,t),b=usagi.sample(ur,clips.u,t);
+   if(sourceVerified){const v=$('aiOriginal');if(v.readyState>=1&&Number.isFinite(v.duration)&&!v.seeking&&Math.abs(v.currentTime-t)>.015)v.currentTime=Math.max(0,Math.min(v.duration,t));}
    $('aiSeek').value=String(index);$('aiTime').textContent='원본 '+clips.h.keys[index].frame+' 프레임 · '+t.toFixed(3)+'초';
    d.dataset.frame=String(clips.h.keys[index].frame);d.dataset.time=String(t);d.dataset.available=String(a.available&&b.available);
    status.textContent=a.available&&b.available?'분석 후보 · 누락 채널 '+(a.missing?.length||0)+' / '+(b.missing?.length||0):'관절 누락 또는 컷 구간 — 중립 자세';
@@ -95,14 +120,15 @@ export function openAIComparison(T,canAccess){
    const grid=new T.GridHelper(4,20);scene.add(grid);extra.push(grid);
    scenes.push(scene);cameras.push(new T.PerspectiveCamera(40,1,.01,30));
   }
-  $('aiFile').onchange=async()=>{const token=++loadToken;try{
+  $('aiReport').onchange=verifySource;$('aiVideo').onchange=verifySource;
+  $('aiFile').onchange=async()=>{const token=++loadToken;sourceToken++;clearSource();try{
    if(!guard())return;const file=$('aiFile').files[0];if(!file)return;
    if(file.size>80*1024*1024)throw Error('80MB 이하 JSONL 파일을 선택하세요');
    status.textContent='분석 데이터 읽는 중';const text=await file.text();if(!guard()||token!==loadToken)return;
    rows=text.trim().split(/\r?\n/).map(JSON.parse);if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
    const ids=[...new Set(rows.flatMap(r=>(r.motion_candidates||[]).map(c=>c.track_id)))];
    if(!ids.length)throw Error('motion_candidates 데이터 없음');
-   $('aiTrack').replaceChildren(...ids.map(id=>new Option(id,id)));selectTrack(ids[0]);
+   $('aiTrack').replaceChildren(...ids.map(id=>new Option(id,id)));selectTrack(ids[0]);if($('aiReport').files[0]&&$('aiVideo').files[0])void verifySource();
   }catch(e){if(!closed&&token===loadToken)fail(e);}};
   $('aiTrack').onchange=()=>{try{selectTrack($('aiTrack').value);}catch(e){fail(e);}};
   $('aiPlay').onclick=()=>{if(clips){if(!playing&&t>=clips.h.end)t=clips.h.start;setPlaying(!playing);dirty=true;}};

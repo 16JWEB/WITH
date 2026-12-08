@@ -158,6 +158,11 @@ jobs:
               assert all(t in {p['track_id'] for p in before['poses']} for t,s in slots)
           print('PASS: tracked video integration preserves raw frames and IDs; no duplicate hand ownership')
           PY
+      - name: Verify bounded motion corrections and tracked CPU integration
+        run: |
+          python -m py_compile tools/ai_motion_lab/motion_candidates.py tools/ai_motion_lab/test_motion_candidates.py
+          python tools/ai_motion_lab/motion_candidates.py --input lab-evidence/two-person/refined.jsonl --manifest lab-evidence/two-person/manifest.json --output lab-evidence/two-person/motion.jsonl
+          python tools/ai_motion_lab/test_motion_candidates.py --before lab-evidence/two-person/refined.jsonl --after lab-evidence/two-person/motion.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:

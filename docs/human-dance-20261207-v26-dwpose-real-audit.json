@@ -1,0 +1,123 @@
+{
+  "status": "real_source_cross_model_diagnostic_complete_accuracy_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_bytes": 30137140,
+  "source_frames": 1236,
+  "source_fps": 30,
+  "source_hash_rechecked": true,
+  "offline_runtime": {
+    "run_id": 47956291523,
+    "artifact_id": 16120079198,
+    "artifact_bytes": 277742173,
+    "artifact_sha256": "51bb4d8c0fac9e857e972230569ff85070f9b5140d035af0f4d2bf518c9d554e",
+    "manifest_entries_verified": 10,
+    "installation_exit_code": 0,
+    "rtmlib": "0.0.16",
+    "onnxruntime": "1.32.0",
+    "opencv": "5.1.0.95",
+    "numpy": "2.5.5",
+    "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+    "earlier_truncated_archive_bytes": 208437248
+  },
+  "inference": {
+    "unique_frames": 26,
+    "dwpose_inferences": 52,
+    "model_points_per_pose": 133,
+    "dwpose_agreed_body_points": 272,
+    "mediapipe_prior_body_points": 199,
+    "common_available": 187,
+    "cross_model_agreed_body_points": 167,
+    "within_25_px": 167,
+    "dwpose_two_crop_foot_samples": 153,
+    "dwpose_two_crop_hand_samples": 398,
+    "distal_agreement_px": 15,
+    "hand_ownership_validated": false,
+    "prior_mediapipe_result_reused": true
+  },
+  "regression": {
+    "reference_gate_px": 35,
+    "frame270": {
+      "dwpose": [
+        15.51,
+        null,
+        null,
+        6.07,
+        null,
+        null
+      ],
+      "mediapipe": [
+        6.22,
+        null,
+        null,
+        8.86,
+        83.06,
+        null
+      ],
+      "cross_model": [
+        9.84,
+        null,
+        null,
+        6.75,
+        null,
+        null
+      ],
+      "pass": false
+    },
+    "frame660": {
+      "dwpose": [
+        5.52,
+        32.05,
+        null,
+        6.29,
+        17.38,
+        21.86
+      ],
+      "mediapipe": [
+        9.63,
+        null,
+        null,
+        9.1,
+        15.09,
+        null
+      ],
+      "cross_model": [
+        4.23,
+        null,
+        null,
+        3.07,
+        15.96,
+        null
+      ],
+      "pass": false
+    }
+  },
+  "visual_review": {
+    "frames": [
+      0,
+      270,
+      350,
+      480,
+      660,
+      1043
+    ],
+    "notes": "DWPose spread leg candidates at 0 and support ankle at 660 closer to visible silhouette; crossed arms at 270 and raised distal arm at 480 incomplete; 1043 no cross-model accepted points, despite DWPose candidates. No independent hand identity, exact toe or joint angle validation."
+  },
+  "verified_inference_script_blob": "822f5a6d8bf35ee5c23b3dc5207a5910b63e6c8a",
+  "cross_model_code_commit": "08187c85a7ac19c9b328d11049e6238d7867becf",
+  "verified_cross_model_blob": "ffd2c5c9af9dd9c0b0d7e50ebcec4272ab49369e",
+  "reproduction_byte_identical": true,
+  "local_result_hashes": {
+    "dwpose": "82ba3f3133558ed0f0b23662b21784d6a8babd0edffaa2f5914710189ba0de09",
+    "mediapipe": "a57b4c230b18d9e5773652c7aa4c760cb52c3c6b26b1e84745e5d2972591d65b",
+    "crossmodel": "92aac2f10b89cdee6c8cf0d1696a1279f224631228722088496d07a386fda40e",
+    "review": "c9901908d6f5b0b60687204ed8f1dfd8ef8c374ab7493c815805cec35adcc211"
+  },
+  "concurrent_head_preserved": "f3067980c815d1ee2056eacbc2321a4fb6b20b34",
+  "limitations": [
+    "Two crop agreement and two model agreement do not establish anatomical ground truth. Reference labels approximate; complete chains fail 35px gate.",
+    "Distal counts are point samples across frames, not unique joints or cross-model validation. No new MediaPipe inference, existing source-bound prior V2-5 results reused.",
+    "No actual 67-bone integration, full sequence, audio sync, contact or device validation; previous rig unchanged.",
+    "Source and review images and raw outputs not committed. No automation or production changes."
+  ],
+  "next": "Improve target ROI and independent visible elbow/wrist/extended ankle annotations; establish per-hand ownership and heel/toe correspondence across models before motion promotion."
+}

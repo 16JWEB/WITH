@@ -10,6 +10,7 @@ on:
       - 'world/ai-usagi-reference-shell-admin.js'
       - 'world/master-motion-v2-preview.html'
       - 'tools/test-ai-motion-compare-browser.mjs'
+      - 'tools/test-ai-motion-admin-entry.mjs'
       - 'tools/test-ai-usagi-replay.mjs'
       - 'tools/test-ai-motion-replay.mjs'
       - '.github/workflows/ai-motion-lab-cpu.yml'
@@ -222,6 +223,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/master-motion-v2-preview.html >/dev/null && break; sleep 1; done
           node tools/test-ai-motion-compare-browser.mjs lab-evidence/unified/preview.jsonl | tee lab-evidence/browser-test.log
+          node tools/test-ai-motion-admin-entry.mjs | tee lab-evidence/admin-entry-test.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

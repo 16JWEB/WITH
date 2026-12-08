@@ -1,0 +1,71 @@
+{
+  "status": "diagnostic_only_required_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "manual_sha256": "f9781646a7e95897a6c1473c7279cbf14ba373e375929235f90b1aa7ea939862",
+  "result_sha256": "3421c54c6f6324ea2f28f5e5ee144bfa5b5c701326416a1a26ccc05c7985f00b",
+  "review_sha256": "dd2eaaac3b8667c53e1896fec106fff4521e3623f8effe3de619f6b61bf7d810",
+  "code_commit": "e2bb3af0bc1b0ba41baaab00fa9207dc4b84cf58",
+  "code_blob": "8b9e78b3526c1c62ec5905fa0b8f8f4d482d0f46",
+  "inferences": 96,
+  "frames": [
+    {
+      "frame": 122,
+      "prior_hits": 1,
+      "guided_hits": 7,
+      "crop_supported": 6
+    },
+    {
+      "frame": 127,
+      "prior_hits": 2,
+      "guided_hits": 8,
+      "crop_supported": 7
+    },
+    {
+      "frame": 129,
+      "prior_hits": 2,
+      "guided_hits": 8,
+      "crop_supported": 8
+    },
+    {
+      "frame": 143,
+      "prior_hits": 4,
+      "guided_hits": 7,
+      "crop_supported": 7
+    },
+    {
+      "frame": 160,
+      "prior_hits": 4,
+      "guided_hits": 7,
+      "crop_supported": 7
+    },
+    {
+      "frame": 161,
+      "prior_hits": 3,
+      "guided_hits": 7,
+      "crop_supported": 7
+    },
+    {
+      "frame": 162,
+      "prior_hits": 4,
+      "guided_hits": 7,
+      "crop_supported": 7
+    },
+    {
+      "frame": 169,
+      "prior_hits": 4,
+      "guided_hits": 5,
+      "crop_supported": 4
+    }
+  ],
+  "reference_points": 64,
+  "within_tolerance": 56,
+  "crop_supported": 53,
+  "approved_frames": 0,
+  "method": "Six whole-person ROI variants, original and CLAHE luminance, coherent screen-side mapping, reference-guided candidate ranking, independent crop corroboration within 12 px; no manual coordinate substitution.",
+  "limitations": [
+    "Same approximate references used for selection and scoring, not independent accuracy. Same model across crops. No verified anatomical laterality, hand ownership, true depth or full rig playback.",
+    "Visual review indicates persistent elbow error and missing wrist at 169. Keep previous withheld rows unchanged. No extension, deployment, or automation change. No media or derived coordinates committed."
+  ],
+  "next": "Independent held-out neighboring-frame checks and owner-aware wrist/elbow recovery; inspect frame 169 and remaining elbow errors before approval."
+}

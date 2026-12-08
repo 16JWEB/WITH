@@ -28,7 +28,11 @@ export function createAIMotionReplay(T){
   if(!first)throw Error('No usable torso reference');
   const shot=first.shot,ref=Q(first.c.torso_quaternion_xyzw).invert();
   // Track IDs are shot-scoped. Do not fabricate cross-shot association.
-  const segment=keys.filter(k=>k.shot===shot);
+  const scoped=keys.filter(k=>k.shot===shot);
+  const begin=scoped.findIndex(k=>k.c&&validQ(k.c.torso_quaternion_xyzw));
+  let finish=scoped.length-1;
+  while(finish>begin&&!(scoped[finish].c&&validQ(scoped[finish].c.torso_quaternion_xyzw)))finish--;
+  const segment=scoped.slice(begin,finish+1);
   return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t};
  }
  function applyKey(r,key,ref){

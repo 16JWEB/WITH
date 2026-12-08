@@ -1,0 +1,88 @@
+{
+  "status": "diagnostic_only_identity_gate_not_passed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "prior_sha256": "c751a630936c6a42889a5572c0041bad33d0ca68295644193fb8a59fe9f5abaf",
+  "output_sha256": "3f245b1b652fad235daf4f1744a720b453b4b5b986f8ad6bf54b131c66a07daf",
+  "code_commit": "4de4e418f924f22c73850f378c45e0bbe28d4ea4",
+  "verified_blob": "5ba00079d037cdacd34c706b160afb0d07cd1b36",
+  "frame_range": [
+    120,
+    179
+  ],
+  "inferences": 480,
+  "counts": {
+    "M1": {
+      "accepted": 60,
+      "withheld": 0,
+      "body": 963,
+      "hands": 1226,
+      "feet": 352,
+      "max_head_step_px": 13.627166563447576
+    },
+    "M2": {
+      "accepted": 49,
+      "withheld": 11,
+      "body": 687,
+      "hands": 64,
+      "feet": 294,
+      "max_head_step_px": 10.845129790123627
+    },
+    "M3": {
+      "accepted": 52,
+      "withheld": 8,
+      "body": 768,
+      "hands": 320,
+      "feet": 312,
+      "max_head_step_px": 8.516047233700698
+    },
+    "M4": {
+      "accepted": 60,
+      "withheld": 0,
+      "body": 949,
+      "hands": 666,
+      "feet": 360,
+      "max_head_step_px": 14.08723489208356
+    }
+  },
+  "withheld_frames": {
+    "M1": [],
+    "M2": [
+      124,
+      125,
+      129,
+      130,
+      132,
+      137,
+      139,
+      140,
+      142,
+      151,
+      172
+    ],
+    "M3": [
+      122,
+      127,
+      129,
+      143,
+      160,
+      161,
+      162,
+      169
+    ],
+    "M4": []
+  },
+  "visual_review_frames": [
+    120,
+    130,
+    140,
+    150,
+    160,
+    179
+  ],
+  "limitations": [
+    "Actual CPU inference; dual crop agreement and head prediction do not prove anatomical or identity accuracy. Visible missing arm and wrist candidates, ambiguous adjacent members, no independent hand ownership or full formation change verification.",
+    "No new rig replay, audio sync, device or browser tests. No pose/media committed. Do not promote to approved choreography."
+  ],
+  "next": "Resolve withheld M3 frames with separate owner-aware ROI or reviewed anchors; preserve observed and inferred separately before extending beyond the opening window."
+}

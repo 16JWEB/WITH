@@ -37,9 +37,14 @@ export function createV27Trial(T,data){
   t.group.position.x=clamp((hip[0]-h0[0])/scale,-.45,.45);
   t.group.updateMatrixWorld(true);
   for(const [i,[n,c,a,d,sign]] of chains.entries()){
-   const cs=fixedBoneCandidates(p[d][0]-p[a][0],p[d][1]-p[a][1],scale,lengths[i],sign);
-   if(!cs.vectors.length)throw Error('inconsistent projection');
-   aim(n,axes[i],cs.vectors[0]);
+   // Per-chain screen length ratios and posture-specific caps are depth priors, not measured Z.
+   const dx=p[d][0]-p[a][0],dy=p[d][1]-p[a][1],len=Math.hypot(dx,dy);
+   const longest=Math.max(...rows.map(([,q])=>Math.hypot(q[d][0]-q[a][0],q[d][1]-q[a][1])));
+   if(len<1e-6||longest<1e-6)throw Error('degenerate limb projection');
+   const cap=ai===0?(i<4?.32:.14):(i===7?.76:i===5?.48:i<4?.38:.25);
+   const z=Math.min(cap,Math.sqrt(Math.max(0,1-(len/longest)**2)))*lengths[i]*(i===1||i===3||i===5||i===7?-1:1);
+   const planar=Math.sqrt(lengths[i]**2-z*z);
+   aim(n,axes[i],[dx/len*planar,-dy/len*planar,z]);
   }
   // Only near actual hand/foot candidates. Fades to neutral are explicit inferred transitions.
   let activeHands=0,activeFeet=0;

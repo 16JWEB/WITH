@@ -55,6 +55,20 @@ try{
   assert(!lab.sample(r,clip,clip.end+1).available);
   assert(r.hands.every(h=>h.amount===0));
   assert(r.parts.every((p,i)=>p.skin.geometry===original[i]));
+  // A missing hand must not borrow the other hand or invent the missing finger.
+  const partial=structuredClone(rows);
+  const candidate=partial[3].motion_candidates.find(c=>c.track_id===clip.trackId);
+  const left=candidate.hand_geometry_separate_model_space.find(h=>h.side==='pose_left');
+  assert(left);
+  left.finger_angles_deg.index[1]=null;
+  const partialClip=lab.build(partial,clip.trackId);
+  const exact=lab.sample(r,partialClip,partialClip.keys[3].t);
+  assert(exact.available&&exact.missing.includes('left_index_2'));
+  assert.equal(r.hands[0].amount,0,'unreliable left hand falls back');
+  assert.equal(r.hands[1].amount,1,'right hand preserved independently');
+  lab.sample(r,partialClip,(partialClip.keys[2].t+partialClip.keys[3].t)/2);
+  assert.equal(r.hands[0].amount,0,'no interpolation of missing finger data');
+  assert.equal(r.hands[1].amount,1);
   const missing=structuredClone(rows);
   missing[3].motion_candidates=missing[3].motion_candidates.filter(c=>c.track_id!==clip.trackId);
   const gap=lab.build(missing,clip.trackId);

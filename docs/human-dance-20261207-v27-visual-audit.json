@@ -1,0 +1,65 @@
+{
+  "status": "V2-7 visual diagnostic only; continuity and accuracy gates failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "candidate_sha256": "8ecab38df11948e91bb8a7dd5e53abf26605ff199965ad3eeca73eff895ccfc7",
+  "base_head": "63c0e38609e32728c67b6f68c562142cefc72806",
+  "prior_trial_run": 47955455190,
+  "runtime_package_run": 47956438983,
+  "final_module_commit": "2a87259d4e2b0a3528ddef3fe5810f46e66ccdcd",
+  "verified_local_module_blob": "293729235905e403d1859e30aa18b7aa22164958",
+  "render": {
+    "method": "Actual Three.js connected shell mesh transformed in Node.js, projected and rasterized with OpenCV from front and side; browser localhost blocked by administrator. Not WebGL gameplay.",
+    "source_windows": [
+      [
+        350,
+        378
+      ],
+      [
+        478,
+        490
+      ]
+    ],
+    "source_frames": 42,
+    "source_anchor_count": 12,
+    "video_duration_seconds": 1.4,
+    "fps": 30,
+    "audio": false,
+    "video_sha256": "e6cb7d489436238014136c25861c78a6e6141238f56b37e4e31f23ca153fb23b",
+    "metrics_sha256": "8d47ad670c880237b3fb3c0e5fe8da2c973763d64821988380020da6eed523d5"
+  },
+  "mechanical": {
+    "bones": 67,
+    "vertices": 20721,
+    "triangles": 39672,
+    "samples_120hz": 162,
+    "disjoint_windows": true,
+    "max_bone_length_error": 2.7755575615628914e-16,
+    "max_rotation_step_degrees": 43.560675541016664,
+    "worst": {
+      "frame": 487.25,
+      "bone": "forearmL"
+    },
+    "jump_proxy_max": 0.12090008487425516,
+    "root_x_range": [
+      -0.04275269326042653,
+      0.00477017498024286
+    ],
+    "hand_active_render_frames": 5,
+    "foot_active_render_frames": 13,
+    "continuity_pass": false
+  },
+  "visual_review": [
+    "Initial fixed-global-scale hypothesis caused false knee crouch and forward forearms at 350; posture-capped depth hypothesis improves the standing silhouette in front and side.",
+    "Frame 480 raised diagonal arm and airborne pose visible in actual mesh; exact source limb projection, wrist twist, foot contact and side depth not verified.",
+    "Hand and toe candidate fades are inferred; two original hand observations only, no verified full finger sequence.",
+    "Alternative direction interpolation worsened maximum rotation step to 52.16 degrees; local stable-plane test worsened it to 122.26 degrees. Both rejected; posture-capped diagnostic retained.",
+    "660 unresolved extended ankle and 270 crossed arms not included; no independent accuracy pass."
+  ],
+  "limitations": [
+    "No new pose model inference; uses exact prior candidate file with approximate source anchors.",
+    "Two disjoint segments concatenated, not 41.2s continuous choreography. Missing 486 pose interpolated.",
+    "Depth sign and magnitude, root shift and jump are hypotheses. No true body yaw, independent shoulder rotation, calibrated camera, measured ground contact or verified finger identity.",
+    "Local export and CPU renderer not committed; actual rig trial module and audit committed. No source media published.",
+    "No main, production content, old member data or scheduled task changes by this work."
+  ]
+}

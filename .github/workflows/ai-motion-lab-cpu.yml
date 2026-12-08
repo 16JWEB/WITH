@@ -341,6 +341,9 @@ jobs:
                               assert quat is None or (len(quat)==4 and abs(math.hypot(*quat)-1)<1e-6)
           print('PASS: actual CPU retry, frame and body retention, unique hands, normalized model-local swing candidates')
           PY
+      - name: Audit exact rotation flag transitions and preserved observations
+        run: |
+          python tools/ai_motion_lab/audit_precision.py --source /tmp/ai-motion-lab/two-person-browser.webm --baseline lab-evidence/formation-batch --result lab-evidence/precision-v4 --output lab-evidence/precision-audit.json
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

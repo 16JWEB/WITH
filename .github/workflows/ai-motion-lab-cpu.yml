@@ -6,6 +6,9 @@ on:
       - 'tools/ai_motion_lab/**'
       - 'world/ai-motion-replay-admin.js'
       - 'world/ai-usagi-replay-admin.js'
+      - 'world/ai-motion-compare-admin.js'
+      - 'world/master-motion-v2-preview.html'
+      - 'tools/test-ai-motion-compare-browser.mjs'
       - 'tools/test-ai-usagi-replay.mjs'
       - 'tools/test-ai-motion-replay.mjs'
       - '.github/workflows/ai-motion-lab-cpu.yml'
@@ -179,6 +182,16 @@ jobs:
         shell: bash
         run: |
           node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/usagi-replay.json
+      - name: Verify administrator comparison in desktop and mobile WebGL
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ai-compare-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/master-motion-v2-preview.html >/dev/null && break; sleep 1; done
+          node tools/test-ai-motion-compare-browser.mjs | tee lab-evidence/browser-test.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

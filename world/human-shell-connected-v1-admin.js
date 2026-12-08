@@ -49,7 +49,7 @@ export function createConnectedShell(T){
  const torso=y=>curve(y,[[.89,unit('pelvis')],[1.04,unit('spine')],[1.15,unit('spine2')],[1.27,unit('chest')],[1.39,unit('upperChest')],[1.46,blend(unit('upperChest'),unit('neck'),.25)],[1.53,unit('neck')],[1.60,unit('head')]]);
  function armW(x,s){return curve(x,[[.105,unit('upperChest')],[.17,blend(unit('clavicle'+s),unit('scapula'+s),.4)],[.25,unit('upperArm'+s)],[.33,blend(unit('upperArm'+s),unit('upperArmTwist'+s),.25)],[.425,unit('upperArm'+s)],[.49,blend(unit('upperArm'+s),unit('forearm'+s),.5)],[.55,unit('forearm'+s)],[.61,blend(unit('forearm'+s),unit('forearmTwist'+s),.25)],[.69,unit('forearm'+s)],[.75,blend(unit('forearm'+s),unit('hand'+s),.5)],[.80,unit('hand'+s)]]);}
  function legW(y,z,s){return curve(y,[[.00,blend(unit('foot'+s),unit('toe'+s),smooth((z-.085)/.09))],[.055,unit('foot'+s)],[.12,unit('shin'+s)],[.27,blend(unit('shin'+s),unit('shinTwist'+s),.25)],[.40,unit('shin'+s)],[.47,blend(unit('thigh'+s),unit('shin'+s),.5)],[.54,unit('thigh'+s)],[.63,blend(unit('thigh'+s),unit('thighTwist'+s),.20)],[.71,unit('thigh'+s)],[.78,unit('thigh'+s)],[.90,blend(unit('pelvis'),unit('thigh'+s),.35)],[.97,unit('pelvis')]]);}
- const skin=new T.Color(0xd1a58c),shirt=new T.Color(0x343b47),pants=new T.Color(0x23282e),shoe=new T.Color(0x36383d),sole=new T.Color(0x52565c),warm=new T.Color(0xc58b78),color=new T.Color();
+ const skin=new T.Color(0xd1a58c),shirt=new T.Color(0x18191f),pants=new T.Color(0x282a31),shoe=new T.Color(0xe0e1e2),sole=new T.Color(0xb3b8bd),jacket=new T.Color(0xb8b9c4),seam=new T.Color(0x484a54),warm=new T.Color(0xc58b78),color=new T.Color();
  const shoes={L:[],R:[]};
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),abs=Math.abs(x),s=x<0?'L':'R';P.push(x,y,z);norm.push(N.getX(i),N.getY(i),N.getZ(i));
   let w=torso(y);
@@ -57,7 +57,14 @@ export function createConnectedShell(T){
   if(y>1.26)w=blend(w,armW(abs,s),smooth((abs-.10)/.14)*smooth((y-1.26)/.12));
   if(abs>.24&&y>1.26)w=blend(w,armW(abs,s),smooth((abs-.24)/.05));
   const armSkin=smooth((abs-.154)/.031)*smooth((y-1.29)/.055),neckSkin=smooth((y-(1.375+.047*smooth((abs-.035)/.10)))/.018);
-  color.copy(pants).lerp(shirt,smooth((y-.96)/.018)).lerp(skin,Math.max(armSkin,neckSkin));if(y<.10)color.lerp(shoe,1-smooth((y-.067)/.028));if(y<.025){color.lerp(sole,1-smooth((y-.012)/.012));shoes[s].push(i);}if(y>1.56&&y<1.66&&z>.045){const blush=Math.exp(-(((abs-.049)/.022)**2)-((y-1.61)/.022)**2);color.lerp(warm,.18*blush*smooth((z-.045)/.025));}C.push(color.r,color.g,color.b);
+  // Concept 2: black crop top, high-waist cargo trousers, pale rolled sleeves and sneakers.
+  // Vertex palette only in pass 1: no additional textures, cloth bones or draw calls.
+  const crop=smooth((y-1.075)/.015),waist=smooth((y-.985)/.014),midriff=waist*(1-crop),strap=smooth((abs-.068)/.025)*(1-smooth((abs-.115)/.025))*smooth((y-1.35)/.03)*(1-smooth((y-1.455)/.025));
+  color.copy(pants).lerp(shirt,waist).lerp(skin,Math.max(armSkin,neckSkin,midriff)*(1-strap));
+  const sleeve=smooth((abs-.38)/.035)*(1-smooth((abs-.64)/.035))*smooth((y-1.34)/.035);color.lerp(jacket,sleeve);
+  const pocketBand=smooth((y-.52)/.025)*(1-smooth((y-.70)/.025))*smooth((abs-.145)/.018);const pocketFlap=Math.exp(-(((y-.675)/.014)**2))*pocketBand;color.lerp(seam,.36*pocketBand+.23*pocketFlap);
+  const choker=smooth((y-1.495)/.005)*(1-smooth((y-1.514)/.005))*(1-smooth((abs-.055)/.015));color.lerp(shirt,choker);
+  if(y<.10)color.lerp(shoe,1-smooth((y-.067)/.028));if(y<.025){color.lerp(sole,1-smooth((y-.012)/.012));shoes[s].push(i);}if(y>1.56&&y<1.66&&z>.045){const blush=Math.exp(-(((abs-.049)/.022)**2)-((y-1.61)/.022)**2);color.lerp(warm,.18*blush*smooth((z-.045)/.025));}C.push(color.r,color.g,color.b);
   const a=Object.entries(w).filter(([,v])=>v>1e-8).sort((a,b)=>b[1]-a[1]).slice(0,4),sum=a.reduce((n,[,v])=>n+v,0);while(a.length<4)a.push(['pelvis',0]);I.push(...a.map(([n])=>ids.get(n)));W.push(...a.map(([,v])=>v/sum));
  }
  const bodyTopology=topology(g);g.dispose();

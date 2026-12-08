@@ -1,0 +1,55 @@
+{
+  "status": "stage_1b_partial_visual_cut_review",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_bytes": 30137140,
+  "base_commit": "dfc0cd61226c0167d3c19eb7f7c52a0ac8bacea7",
+  "decoded_range": [
+    299,
+    390
+  ],
+  "decoded_frames": 92,
+  "visual_review_frames": [
+    299,
+    310,
+    325,
+    340,
+    348,
+    349,
+    350,
+    351,
+    352,
+    360,
+    375,
+    390
+  ],
+  "method": "OpenCV sequential decode; grayscale absolute adjacent difference on y240:900 resized 308x165; visual contact sheet of stage y220:907.",
+  "median_difference": 6.761432506887052,
+  "cut": {
+    "first_new_frame": 350,
+    "time_seconds": 11.666666666666666,
+    "previous_difference": 8.44848484848485,
+    "difference": 42.73638331365604,
+    "next_difference": 4.3452774498229045,
+    "visual_order_before": [
+      "M1",
+      "M2",
+      "M3",
+      "M4"
+    ],
+    "visual_order_after_candidate": [
+      "M3",
+      "M1",
+      "M4",
+      "M2"
+    ],
+    "identity_status": "provisional appearance-based correspondence; not certified",
+    "notes": "Abrupt edit changes stage lighting, framing and apparent performer order. M3 long straight hair candidate moves from third to first blue performer in screen order. Do not interpret screen displacement as physical root motion or interpolate across edit. Reinitialize identity candidates and validate against prior appearance before approving."
+  },
+  "blockers": [
+    "Offline dependency artifact truncated (local ZIP missing central directory); onnxruntime, rtmlib and mediapipe unavailable in runtime. No new pose inference."
+  ],
+  "limitations": [
+    "Visual review is sampled, not continuous identity certification. No new pose track, audio offset, rig, Actions or deployment. Existing 300-frame diagnostic pose analysis unchanged. No source imagery or media committed."
+  ],
+  "next": "Restore complete public dependency artifact or smaller model/runtime packages; independently validate post-cut identity and extend Stage 1B pose inference."
+}

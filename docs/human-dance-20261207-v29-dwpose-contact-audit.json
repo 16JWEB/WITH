@@ -1,0 +1,138 @@
+{
+  "status": "V2-9 real independent inference and actual mesh trial; accuracy gate not passed",
+  "base_head": "955f283d6b5b353cc88254abc83892bfd462e5b0",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "baseline_sha256": "8ecab38df11948e91bb8a7dd5e53abf26605ff199965ad3eeca73eff895ccfc7",
+  "model": {
+    "name": "DWPose-m COCO WholeBody",
+    "sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+    "asset_run": 47956291523,
+    "archive_sha256": "51bb4d8c0fac9e857e972230569ff85070f9b5140d035af0f4d2bf518c9d554e",
+    "manifest_entries_verified": 10,
+    "install_exit": 0
+  },
+  "inference": {
+    "windows": [
+      [
+        350,
+        386
+      ],
+      [
+        470,
+        494
+      ]
+    ],
+    "unique_frames": 62,
+    "pose_inferences": 124,
+    "points_per_model_output": 133,
+    "agreed_chain_points": 674,
+    "complete_chain_frames": 28,
+    "hand_candidates": 48,
+    "foot_candidates": 118,
+    "hand_identity_verified": false,
+    "body_blended_with_prior_within_20px": 91,
+    "prior_disagreements_not_replaced": 72,
+    "additional_complete_model_anchors": [
+      379,
+      380,
+      381
+    ],
+    "selected_hands": 41,
+    "selected_feet": 49,
+    "withheld_extension": [
+      382,
+      383,
+      384,
+      385,
+      386
+    ]
+  },
+  "trial": {
+    "source_windows": [
+      [
+        350,
+        381
+      ],
+      [
+        470,
+        494
+      ]
+    ],
+    "render_frames": 57,
+    "video_seconds": 1.9,
+    "video_sha256": "3008237c22c42f9cf40cdc4250c64039328a83f81778d7c2125b918d9bef5d51",
+    "samples_120hz": 222,
+    "bones": 67,
+    "vertices": 20721,
+    "triangles": 39672,
+    "max_step_degrees": 7.00000000000031,
+    "max_raw_step_degrees": 71.6197243913529,
+    "max_filtered_deviation_from_raw_degrees": 64.6197243913529,
+    "worst_filtered_step": {
+      "frame": 353.75,
+      "bone": "pinky2R"
+    },
+    "max_bone_length_error": 2.220446049250313e-16,
+    "min_mesh_y": -8.993010364166665e-10,
+    "active_hand_render_frames": 26,
+    "active_foot_render_frames": 36,
+    "inferred_ankles": [
+      470,
+      474,
+      486,
+      494
+    ],
+    "contact_proxy_intervals": [
+      {
+        "side": 0,
+        "start": 364,
+        "end": 366
+      },
+      {
+        "side": 1,
+        "start": 361,
+        "end": 367
+      },
+      {
+        "side": 1,
+        "start": 375,
+        "end": 379
+      }
+    ],
+    "horizontal_foot_bone_travel": {
+      "before": 0.12770904988450885,
+      "after": 0.12126919476833295,
+      "unit": "avatar world units",
+      "sample_pairs": 48,
+      "reduction_percent": 5.042597926
+    },
+    "method": "Same actual connected shell and CPU front/side raster method as V2-8. DWPose candidates replace only eligible trial inputs, no original data modifications. Stationary projected heel AND toe <=4px over at least 3 consecutive source frames triggers capped horizontal root correction, with fade at boundaries; no lock on jump window. Rate cap remains 7 degrees/120Hz sample."
+  },
+  "visual_review": "Inspected source overlaid frames 350,370,378,381,382,480,482,490 and actual mesh renders 350 and 480. Visible arm and leg correspondence incomplete; 382 onward incomplete arm chain. 350 waist pose and 480 raised arm present but 3D foot orientation and knee flex not source-validated.",
+  "limitations": [
+    "No calibrated 3D depth, true palm normal, anatomical laterality, verified member/hand ownership or physical contact. DWPose is a 2D model; dual crops are not independent ground truth.",
+    "Hand candidate hard transitions introduced large raw finger changes; 64.62 degree filtering deviation means preservation of accents not demonstrated. Do not release.",
+    "Contact reduction is computed at foot-bone origins on stationary-source hypotheses, not true foot sole slip or ground reaction. No verified center-of-mass or pelvis yaw reconstruction.",
+    "Two disjoint windows only; 270 and 660 unresolved prior regressions not rerun. No browser, in-game, full choreography, audio sync or new Actions run; local trial only.",
+    "Original candidate data, V2-8, other members, main and scheduled tasks unchanged by this work. No original video or audio uploaded to GitHub."
+  ],
+  "commits": {
+    "inference": "b4c2e253c815e79070f1f2ee7a0cc282fad25d1f",
+    "prepare": "4beac5df288e9240fcf32ea8cf55802ce85bc640",
+    "raw": "2ad0d6eeda515cce84d0b285e7adee313ab3f03c",
+    "unlocked": "a3275787d07e760d501ee6675e235555100ef47b",
+    "contact": "d1597d4a725258b7b250429345b80ab020d99d51"
+  },
+  "verified_blobs": {
+    "inference": "d52e7b858b8b0517045a089d7fa2c4ed85e8bb1e",
+    "raw": "ba0e0a736ed562144c3df9ea1c0e8773d3ee6349",
+    "unlocked": "1f1a578bce5a71813d69871638facbab31df3600",
+    "contact": "f5c724394dd3c617c3e1fa30de4646c5503b4e43"
+  },
+  "local_outputs": {
+    "dwpose": "e54040bc600045af224c84716d389b80ebac656f7ea1a9a297cb9915d33910bd",
+    "prepared": "02d0c26c8df6183a39da81d2ec4221f27e316dfe16e53949408868ff47cbf425",
+    "metrics": "0e91278b7d0af3cef0d1de7fb7674472e4a7db5d29ccc9ff658c81de04e57dc8"
+  },
+  "next": "Resolve finger discontinuity by temporal hand ownership, per-joint confidence and palm orientation candidate tracking; test held-out 270/660 visible anchors, prevent large deviations from source before expanding playback."
+}

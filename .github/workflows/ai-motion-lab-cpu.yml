@@ -243,6 +243,36 @@ jobs:
               assert hashlib.sha256((p/n).read_bytes()).hexdigest()==s
           print('PASS: explicit cut, unchanged raw landmarks and timing, existing hands preserved, unique hand owners, preview hashes')
           PY
+      - name: Verify optional formation ROI candidate preservation
+        shell: bash
+        run: |
+          python -m py_compile tools/ai_motion_lab/group_roi.py
+          python tools/ai_motion_lab/group_roi.py --source /tmp/ai-motion-lab/two-person-browser.webm --manifest lab-evidence/unified/raw/manifest.json --input lab-evidence/recovery/recovered.jsonl --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --range 0:3 --centers .25 .75 --half-width .24 --top .05 --bottom .95 --retry-hands --output lab-evidence/formation
+          python - <<'PY'
+          import json,hashlib,math
+          from pathlib import Path
+          a=[json.loads(l) for l in Path('lab-evidence/recovery/recovered.jsonl').read_text().splitlines()]
+          p=Path('lab-evidence/formation')
+          b=[json.loads(l) for l in (p/'formation.jsonl').read_text().splitlines()]
+          assert len(a)==len(b)==8
+          for i,(x,y) in enumerate(zip(a,b)):
+              assert all(x[k]==y[k] for k in ('frame','source_pts_seconds','relative_seconds','shot_id','cut_before'))
+              if i<4:
+                  assert x['poses']==y['baseline_poses'] and x['refined_hands']==y['baseline_refined_hands']
+                  ids=[v['track_id'] for v in y['poses']]
+                  slots=[(h['owner_track_id'],h['owner_pose_side']) for h in y['refined_hands']]
+                  assert len(ids)==len(set(ids)) and len(slots)==len(set(slots))
+                  assert all(t in ids for t,s in slots)
+                  for h in y['refined_hands']:
+                      q=h['model_palm_quaternion_xyzw']
+                      assert q is None or abs(math.sqrt(sum(v*v for v in q))-1)<1e-6
+              else:
+                  assert x['poses']==y['poses'] and x['refined_hands']==y['refined_hands']
+          m=json.loads((p/'pipeline-report.json').read_text())
+          assert m['formation']['group_frames']==4 and m['formation']['after_lanes']>=m['formation']['before_lanes']
+          for n,s in m['files_sha256'].items():assert hashlib.sha256((p/n).read_bytes()).hexdigest()==s
+          print('PASS: formation candidates, raw data retention, no duplicate owners, model-local palm quaternion and frame timing')
+          PY
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

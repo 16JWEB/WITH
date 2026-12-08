@@ -171,10 +171,12 @@ jobs:
         with:
           node-version: '22'
       - name: Verify actual 67-bone V2 rig and continuous timestamp replay
+        shell: bash
         run: |
           npm install --no-save --no-package-lock three@0.170.0
           node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/rig-replay.json
       - name: Verify existing Usagi short-limb and rounded finger replay
+        shell: bash
         run: |
           node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/usagi-replay.json
       - uses: actions/upload-artifact@v4

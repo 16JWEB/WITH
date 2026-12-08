@@ -38,6 +38,31 @@ function surface(T){
  // Sculpt shallow cheek planes and eye sockets on the shared head surface.
  // Keep topology and bone locations unchanged; no new disconnected body pieces.
  for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];if(y<1.555||y>1.71||z<.024)continue;const a=Math.abs(x),front=smooth((z-.024)/.035),cheek=Math.exp(-(((a-.048)/.022)**2)-((y-1.612)/.028)**2),socket=Math.exp(-(((a-.032)/.019)**2)-((y-1.645)/.015)**2),chin=Math.exp(-((x/.034)**2)-((y-1.558)/.016)**2);p[i+2]+=front*(.004*cheek-.004*socket+.003*chin);}
+ // Juni's loose cargo silhouette and sleeve folds: deform only existing
+ // shared vertices, retain the original indices, and recalculate normals.
+ // Fade to zero before crotch, wrist, and ankle transitions.
+ for(let i=0;i<p.length;i+=3){
+  const x=p[i],y=p[i+1],z=p[i+2],side=x<0?-1:1,a=Math.abs(x);
+  if(y>.11&&y<.77){
+   const dx=x-side*.095,r=Math.hypot(dx,z),outer=smooth((a-.11)/.05);
+   const envelope=smooth((y-.11)/.12)*(1-smooth((y-.64)/.13));
+   const pocket=smooth((y-.52)/.035)*(1-smooth((y-.69)/.035))*outer;
+   const folds=.0017*Math.sin(y*76+Math.atan2(z,dx)*2)*envelope;
+   const delta=.006*envelope+.005*pocket+folds;
+   if(r>.015){p[i]+=dx/r*delta;p[i+2]+=z/r*delta;}
+  }
+  if(a>.38&&a<.65&&y>1.34&&y<1.53){
+   const dy=y-1.435,r=Math.hypot(dy,z);
+   const e=smooth((a-.38)/.045)*(1-smooth((a-.60)/.05));
+   const d=e*(.006+.002*Math.cos(a*115));
+   if(r>.014){p[i+1]+=dy/r*d;p[i+2]+=z/r*d;}
+  }
+  // Broader sneaker sidewalls, with floor height and ankle untouched.
+  if(y>.008&&y<.064){
+   const dx=x-side*.095,e=smooth((y-.008)/.015)*(1-smooth((y-.044)/.020));
+   p[i]+=dx*.10*e;p[i+2]+=(z-.045)*.025*e;
+  }
+ }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(tri);g.computeVertexNormals();return g;
 }
 export function topology(g,count=g.attributes.position.count,triangles=g.index.count/3){const edge=new Map(),parent=Array.from({length:count},(_,i)=>i),find=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};let used=new Set();for(let i=0;i<triangles*3;i+=3){const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);for(const [u,v] of [[a,b],[b,c],[c,a]]){const x=Math.min(u,v),y=Math.max(u,v),id=x+':'+y;edge.set(id,(edge.get(id)||0)+1);parent[find(x)]=find(y);used.add(x);used.add(y);}}return {components:new Set([...used].map(find)).size,boundary:[...edge.values()].filter(n=>n===1).length,nonManifold:[...edge.values()].filter(n=>n>2).length,vertices:count,triangles};}

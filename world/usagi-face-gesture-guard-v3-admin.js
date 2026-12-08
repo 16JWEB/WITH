@@ -35,7 +35,7 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
    const target=solve(l,new T.Vector3(l.side*x,y+.035,z),new T.Vector3(l.side*.24,.96,.25),-l.side*.90*okAccent);
    const qs=target.map((q,i)=>base[i].clone().slerp(q,u));
    part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
-   const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+5.5*Math.max(0,1.21-m.meanY)**2;
+   const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+24*Math.max(0,1.23-m.meanY)**2;
    variants.push({qs,m,cost});
   }
   // Continuous soft-min blend avoids winner changes producing a wrist snap.
@@ -44,9 +44,9 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   part.bones.forEach((b,i)=>b.quaternion.copy(out[i]));let after=inspect(l);
   // Soft averaging can reintroduce penetration even when a candidate is clear.
   // Prefer a clearance-safe solution only when the blended pose fails the existing gate.
-  if(after.fingerMax>=.003){
+  if(after.fingerMax>=.003 || after.meanY<=1.15){
    const safe=variants.filter(v=>v.m.fingerMax<.002&&v.m.visible/Math.max(1,v.m.fingers)>.65&&v.m.meanY>1.15).sort((a,b)=>a.cost-b.cost)[0];
-   if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002)break;}}
+   if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15)break;}}
   }
   return {before:before.max,after:after.max,samples:after.count,fingerDepth:after.fingerMax,fingerVisible:after.fingers?after.visible/after.fingers:0,meanY:after.meanY,meanZ:after.meanZ,anchorShift:part.group.position.distanceTo(rest)};
  }

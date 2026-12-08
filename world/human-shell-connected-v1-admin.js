@@ -9,9 +9,9 @@ function profile(rows,t,u,v){
  const lo=rows[0][0],hi=rows.at(-1)[0],q=clamp(t,lo,hi);let i=1;while(i<rows.length-1&&q>rows[i][0])i++;const a=rows[i-1],b=rows[i],f=(q-a[0])/(b[0]-a[0]),rx=mix(a[1],b[1],f),rz=mix(a[2],b[2],f),ox=mix(a[3]||0,b[3]||0,f),oz=mix(a[4]||0,b[4]||0,f);
  return Math.max((Math.hypot((u-ox)/rx,(v-oz)/rz)-1)*Math.min(rx,rz),lo-t,t-hi);
 }
-const trunk=[[.775,.080,.064,0,-.006],[.81,.135,.095,0,-.009],[.86,.163,.107,0,-.012],[.925,.163,.105],[.985,.139,.094],[1.055,.115,.083],[1.12,.113,.082],[1.19,.131,.096,0,.009],[1.25,.153,.105,0,.014],[1.32,.169,.101,0,.008],[1.38,.190,.083],[1.425,.190,.067],[1.46,.115,.057],[1.492,.051,.046]];
+const trunk=[[.775,.080,.064,0,-.006],[.81,.135,.095,0,-.010],[.86,.164,.109,0,-.015],[.925,.161,.105,0,-.006],[.985,.141,.094],[1.055,.120,.085],[1.12,.119,.085],[1.19,.134,.096,0,.006],[1.25,.154,.108,0,.012],[1.32,.166,.100,0,.006],[1.38,.183,.083],[1.425,.184,.066],[1.46,.110,.056],[1.492,.051,.046]];
 const neck=[[1.415,.090,.062],[1.46,.063,.052],[1.50,.046,.044],[1.55,.045,.044],[1.59,.049,.047],[1.615,.047,.045]];
-const head=[[1.535,.030,.041,0,.025],[1.553,.052,.061,0,.018],[1.585,.073,.076,0,.009],[1.624,.083,.084],[1.665,.087,.086],[1.705,.075,.079],[1.732,.052,.058],[1.743,.008,.010]];
+const head=[[1.535,.028,.039,0,.023],[1.553,.047,.057,0,.017],[1.585,.068,.073,0,.008],[1.624,.080,.082],[1.665,.085,.085],[1.705,.074,.079],[1.732,.052,.058],[1.743,.008,.010]];
 const arm=[[.135,.066,.072,-.018,0],[.19,.070,.071,-.002,0],[.24,.064,.063,-.003,0],[.30,.061,.058,-.002,0],[.37,.052,.050],[.44,.042,.044],[.49,.039,.040],[.53,.043,.044],[.59,.043,.044],[.65,.035,.036],[.70,.028,.029],[.745,.023,.025],[.775,.019,.034],[.805,.020,.040],[.825,.017,.036],[.837,.010,.025]];
 const leg=[[.015,.029,.033],[.055,.030,.032],[.12,.034,.036],[.21,.047,.050],[.30,.056,.060],[.38,.053,.057],[.445,.045,.050],[.47,.047,.050],[.52,.053,.055],[.59,.065,.066],[.68,.078,.081],[.76,.085,.091],[.835,.087,.097],[.90,.079,.091],[.945,.054,.064]];
 const foot=[[ -.008,.012,.025,0,.07],[.005,.043,.105,0,.063],[.028,.046,.112,0,.063],[.052,.042,.092,0,.052],[.085,.031,.047,0,.014],[.105,.024,.030]];
@@ -35,6 +35,9 @@ function surface(T){
  const neighbors=Array.from({length:p.length/3},()=>new Set());for(let i=0;i<tri.length;i+=3){const a=tri[i],b=tri[i+1],c=tri[i+2];for(const [u,v] of [[a,b],[b,c],[c,a]]){neighbors[u].add(v);neighbors[v].add(u);}}
  // Light smoothing; each vertex remains shared at the joints.
  for(let pass=0;pass<2;pass++){const out=p.slice();for(let i=0;i<neighbors.length;i++){const ns=neighbors[i];if(!ns.size)continue;for(let d=0;d<3;d++){let sum=0;for(const j of ns)sum+=p[3*j+d];out[3*i+d]=mix(p[3*i+d],sum/ns.size,.25);}}for(let i=0;i<p.length;i++)p[i]=out[i];}
+ // Sculpt shallow cheek planes and eye sockets on the shared head surface.
+ // Keep topology and bone locations unchanged; no new disconnected body pieces.
+ for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];if(y<1.555||y>1.71||z<.024)continue;const a=Math.abs(x),front=smooth((z-.024)/.035),cheek=Math.exp(-(((a-.048)/.022)**2)-((y-1.612)/.028)**2),socket=Math.exp(-(((a-.032)/.019)**2)-((y-1.645)/.015)**2),chin=Math.exp(-((x/.034)**2)-((y-1.558)/.016)**2);p[i+2]+=front*(.004*cheek-.004*socket+.003*chin);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(tri);g.computeVertexNormals();return g;
 }
 export function topology(g,count=g.attributes.position.count,triangles=g.index.count/3){const edge=new Map(),parent=Array.from({length:count},(_,i)=>i),find=x=>{while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};let used=new Set();for(let i=0;i<triangles*3;i+=3){const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);for(const [u,v] of [[a,b],[b,c],[c,a]]){const x=Math.min(u,v),y=Math.max(u,v),id=x+':'+y;edge.set(id,(edge.get(id)||0)+1);parent[find(x)]=find(y);used.add(x);used.add(y);}}return {components:new Set([...used].map(find)).size,boundary:[...edge.values()].filter(n=>n===1).length,nonManifold:[...edge.values()].filter(n=>n>2).length,vertices:count,triangles};}
@@ -46,7 +49,7 @@ export function createConnectedShell(T){
  const torso=y=>curve(y,[[.89,unit('pelvis')],[1.04,unit('spine')],[1.15,unit('spine2')],[1.27,unit('chest')],[1.39,unit('upperChest')],[1.46,blend(unit('upperChest'),unit('neck'),.25)],[1.53,unit('neck')],[1.60,unit('head')]]);
  function armW(x,s){return curve(x,[[.105,unit('upperChest')],[.17,blend(unit('clavicle'+s),unit('scapula'+s),.4)],[.25,unit('upperArm'+s)],[.33,blend(unit('upperArm'+s),unit('upperArmTwist'+s),.25)],[.425,unit('upperArm'+s)],[.49,blend(unit('upperArm'+s),unit('forearm'+s),.5)],[.55,unit('forearm'+s)],[.61,blend(unit('forearm'+s),unit('forearmTwist'+s),.25)],[.69,unit('forearm'+s)],[.75,blend(unit('forearm'+s),unit('hand'+s),.5)],[.80,unit('hand'+s)]]);}
  function legW(y,z,s){return curve(y,[[.00,blend(unit('foot'+s),unit('toe'+s),smooth((z-.085)/.09))],[.055,unit('foot'+s)],[.12,unit('shin'+s)],[.27,blend(unit('shin'+s),unit('shinTwist'+s),.25)],[.40,unit('shin'+s)],[.47,blend(unit('thigh'+s),unit('shin'+s),.5)],[.54,unit('thigh'+s)],[.63,blend(unit('thigh'+s),unit('thighTwist'+s),.20)],[.71,unit('thigh'+s)],[.78,unit('thigh'+s)],[.90,blend(unit('pelvis'),unit('thigh'+s),.35)],[.97,unit('pelvis')]]);}
- const skin=new T.Color(0xc9967b),shirt=new T.Color(0x222329),pants=new T.Color(0x191b21),shoe=new T.Color(0x303139),sole=new T.Color(0x44474d),color=new T.Color();
+ const skin=new T.Color(0xd1a58c),shirt=new T.Color(0x343b47),pants=new T.Color(0x23282e),shoe=new T.Color(0x36383d),sole=new T.Color(0x52565c),warm=new T.Color(0xc58b78),color=new T.Color();
  const shoes={L:[],R:[]};
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),abs=Math.abs(x),s=x<0?'L':'R';P.push(x,y,z);norm.push(N.getX(i),N.getY(i),N.getZ(i));
   let w=torso(y);
@@ -54,7 +57,7 @@ export function createConnectedShell(T){
   if(y>1.26)w=blend(w,armW(abs,s),smooth((abs-.10)/.14)*smooth((y-1.26)/.12));
   if(abs>.24&&y>1.26)w=blend(w,armW(abs,s),smooth((abs-.24)/.05));
   const armSkin=smooth((abs-.154)/.031)*smooth((y-1.29)/.055),neckSkin=smooth((y-(1.375+.047*smooth((abs-.035)/.10)))/.018);
-  color.copy(pants).lerp(shirt,smooth((y-.96)/.018)).lerp(skin,Math.max(armSkin,neckSkin));if(y<.10)color.lerp(shoe,1-smooth((y-.067)/.028));if(y<.025){color.lerp(sole,1-smooth((y-.012)/.012));shoes[s].push(i);}C.push(color.r,color.g,color.b);
+  color.copy(pants).lerp(shirt,smooth((y-.96)/.018)).lerp(skin,Math.max(armSkin,neckSkin));if(y<.10)color.lerp(shoe,1-smooth((y-.067)/.028));if(y<.025){color.lerp(sole,1-smooth((y-.012)/.012));shoes[s].push(i);}if(y>1.56&&y<1.66&&z>.045){const blush=Math.exp(-(((abs-.049)/.022)**2)-((y-1.61)/.022)**2);color.lerp(warm,.18*blush*smooth((z-.045)/.025));}C.push(color.r,color.g,color.b);
   const a=Object.entries(w).filter(([,v])=>v>1e-8).sort((a,b)=>b[1]-a[1]).slice(0,4),sum=a.reduce((n,[,v])=>n+v,0);while(a.length<4)a.push(['pelvis',0]);I.push(...a.map(([n])=>ids.get(n)));W.push(...a.map(([,v])=>v/sum));
  }
  const bodyTopology=topology(g);g.dispose();

@@ -31,11 +31,13 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   if(bodyClearance(...part.group.position.toArray(),0)<.022)part.group.position.copy(rest);
   const candidates=[[1.05,1.20,.52],[1.10,1.22,.50],[1.08,1.18,.58],[1.14,1.20,.55],[1.01,1.24,.53],[1.01,1.17,.38],[1.04,1.13,.43],[.98,1.20,.43],[1.08,1.13,.35],[1.17,1.13,.42],[1.13,1.13,.50],[.99,1.27,.42],[1.02,1.28,.35],[1.04,1.24,.44],[1.09,1.24,.36],[.94,1.32,.34],[.96,1.31,.40],[1.00,1.31,.30],[1.08,1.24,.64],[1.14,1.24,.68],[1.20,1.20,.62],[1.23,1.16,.58],[1.04,1.29,.62],[1.12,1.30,.58],[1.22,1.24,.50],[1.18,1.28,.55]];
   const variants=[];
+  // Higher cheek-side targets provide clearance without lowering the paw.
+  candidates.push([1.16,1.34,.68],[1.22,1.34,.66],[1.26,1.30,.72],[1.10,1.38,.72],[1.20,1.38,.58],[1.28,1.24,.75]);
   for(const [x,y,z] of candidates){
    const target=solve(l,new T.Vector3(l.side*x,y+.035,z),new T.Vector3(l.side*.24,.96,.25),-l.side*.90*okAccent);
    const qs=target.map((q,i)=>base[i].clone().slerp(q,u));
    part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
-   const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+24*Math.max(0,1.23-m.meanY)**2;
+   const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-(m.fingers?m.visible/m.fingers:0))+40*Math.max(0,1.25-m.meanY)**2;
    variants.push({qs,m,cost});
   }
   // Continuous soft-min blend avoids winner changes producing a wrist snap.

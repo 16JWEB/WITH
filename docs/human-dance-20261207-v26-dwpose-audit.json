@@ -1,0 +1,55 @@
+{
+  "status": "cpu_package_smoke_pass_real_source_inference_pending",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_hash_rechecked": true,
+  "source_frames": 1236,
+  "fps": 30,
+  "model": "DWPose-m COCO WholeBody 133",
+  "model_origin": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.zip",
+  "workflow_commit": "a6ddeb055f60c9c1c49be85eeae34c91510fd868",
+  "actions": {
+    "run_id": 47956291523,
+    "job_id": 147106985733,
+    "conclusion": "success",
+    "rtmlib": "0.0.16",
+    "onnxruntime": "1.32.0",
+    "synthetic_output_shapes": [
+      [
+        1,
+        133,
+        2
+      ],
+      [
+        1,
+        133
+      ]
+    ],
+    "artifact_id": 16120079198,
+    "artifact_bytes": 277742173,
+    "artifact_reported_sha256": "51bb4d8c0fac9e857e972230569ff85070f9b5140d035af0f4d2bf518c9d554e"
+  },
+  "diagnostic": {
+    "commit": "25a7b5a4dd872d09f41545d29b6d08ac8dc80736",
+    "verified_blob": "822f5a6d8bf35ee5c23b3dc5207a5910b63e6c8a",
+    "local_self_test": "pass; synthetic gate assertions only",
+    "source_keyframes_visually_checked": [
+      0,
+      270,
+      350,
+      480,
+      660,
+      1043
+    ],
+    "real_inference_count": 0
+  },
+  "blocker": "Artifact download connector succeeded, but local container repeatedly returned ClientError including trivial shell commands; Python tool returned GeneratedFileUploadError. Local archive checksum, installation and actual video inference not verified. Do not promote.",
+  "concurrent_changes_preserved": [
+    "c82586c42271ad2b0136ba148a74f6b3e1178206",
+    "dca4597f88516a94169033db0c4ea228a04105da"
+  ],
+  "limitations": [
+    "No measured DWPose error or finger/foot accuracy yet. CPU smoke test uses blank image only.",
+    "Only new workflow, diagnostic and audit; no rig, source media, existing content or automation changes."
+  ],
+  "next": "Recover local tool environment, verify archive manifest, install offline in isolated environment, run source-bound diagnostic, visually review feet and hands and compare against prior 35px gates. Retain existing 67-bone rig."
+}

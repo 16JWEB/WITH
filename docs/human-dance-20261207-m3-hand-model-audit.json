@@ -1,0 +1,71 @@
+{
+  "status": "hand_ownership_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "pose_model_sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+  "hand_model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "runtime_artifact": {
+    "run": 47961261356,
+    "id": 16122134594,
+    "bytes": 388270893,
+    "manifest_verified": true,
+    "mediapipe": "0.10.21",
+    "python": "3.11.18"
+  },
+  "ai_motion_lab_reference": "0b0fecb73e217d45b70810b72813952ee07f9c58",
+  "code_commit": "6099e09252dc78bc7399c622090c9f0c9e56d01c",
+  "verified_code_blob": "ce6bd519f056bba51bf5fdf34444c2ddca0a86b9",
+  "result_sha256": "27348c5c42ad73d94ed33feb6de019c0286cb7005a04ad37e886baea8ca3c23a",
+  "pose_calls": 36,
+  "hand_calls": 64,
+  "frames": [
+    {
+      "frame": 160,
+      "missing_rivals": 4,
+      "hand_detections": [
+        2,
+        2
+      ]
+    },
+    {
+      "frame": 161,
+      "missing_rivals": 4,
+      "hand_detections": [
+        6,
+        3
+      ]
+    },
+    {
+      "frame": 162,
+      "missing_rivals": 3,
+      "hand_detections": [
+        3,
+        2
+      ]
+    },
+    {
+      "frame": 169,
+      "missing_rivals": 2,
+      "hand_detections": [
+        5,
+        1
+      ]
+    }
+  ],
+  "total_hand_detections": 24,
+  "eligible_detections": 0,
+  "accepted_hand_slots": 0,
+  "withheld_hand_slots": 8,
+  "approved_frames": 0,
+  "frame161": {
+    "closest_root_px": 5.340745168586704,
+    "max_rival_margin_px": 14.604913227705563,
+    "required_margin_px": 15
+  },
+  "method": "Independent MediaPipe Pose and Hand Landmarker, competing wrists from 3 crop sizes per rival member, 4 target wrist radii and 2 centers per side. Require wrist distance <=20px, rival margin >=15px, agreement across radii and all rival slots corroborated. Prior body chain inputs not modified.",
+  "limitations": [
+    "Rectangular rival pose crops resized to square; aspect distortion may affect confidence. Model outputs not ground truth.",
+    "Visual inspection at 161: hands lie behind waist/torso, individual fingers are not observable. Do not infer hidden finger articulation as measured. 64/64 earlier projected candidate checks not a new integrated skeleton validation.",
+    "No range expansion, rig replay, audio, new Actions or deployment. No media, coordinates or private model outputs committed. Existing automations untouched."
+  ],
+  "next": "Separate explicit occlusion/inferred finger policy from observed owner validation, use aspect-preserving rival ROIs and visible adjacent intervals; do not require impossible direct observation of fully hidden joints for diagnostic previews without user-approved gate policy."
+}

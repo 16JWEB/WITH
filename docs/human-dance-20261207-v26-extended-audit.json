@@ -1,0 +1,138 @@
+{
+  "status": "partial_V2_6_diagnostic_and_mechanical_trial_not_release",
+  "base_head": "756232889aa7a60bcf552883bed4e396cd36ea95",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "runtime": {
+    "mediapipe": "0.10.32",
+    "opencv": "4.13.0",
+    "asset_manifest_verified": true,
+    "pose_asset_run": 47928226971,
+    "hand_asset_run": 47938512606
+  },
+  "windows": [
+    [
+      350,
+      378
+    ],
+    [
+      470,
+      494
+    ],
+    [
+      650,
+      674
+    ]
+  ],
+  "metrics": {
+    "decoded": 1236,
+    "frames": 79,
+    "anchor_frames": 24,
+    "guide_points": 579,
+    "complete": 14,
+    "raw_points": 262,
+    "agreements_within_20px": 161,
+    "hands": 2,
+    "feet": 6
+  },
+  "window_details": [
+    {
+      "range": [
+        350,
+        378
+      ],
+      "points": 219,
+      "complete_frames": [
+        350,
+        354,
+        358,
+        362,
+        366,
+        370,
+        374,
+        378
+      ],
+      "hands": [
+        370
+      ],
+      "foot_frames": [
+        350,
+        354,
+        362,
+        366
+      ]
+    },
+    {
+      "range": [
+        470,
+        494
+      ],
+      "points": 191,
+      "complete_frames": [
+        478,
+        480,
+        482,
+        490
+      ],
+      "hands": [
+        490
+      ],
+      "foot_frames": [
+        478
+      ]
+    },
+    {
+      "range": [
+        650,
+        674
+      ],
+      "points": 169,
+      "complete_frames": [
+        654,
+        666
+      ],
+      "hands": [],
+      "foot_frames": [
+        654
+      ]
+    }
+  ],
+  "method": "23 new approximate manual tile annotations and preserved frame 350 prior AI control; local bidirectional LK flow between anchors, requiring agreement within 25px; sampled pose model on anchors, optional hand/heel/toe candidates after target shoulder selection; no continuous identity verification. Left and right denote screen chains.",
+  "video": {
+    "frames": 79,
+    "duration_seconds": 2.633333,
+    "sha256": "14193cd2e35416498913a6b1ef511e42d4a2a495516673077f28753523bf7dc2",
+    "audio": false,
+    "visual_review": "Frame 480 extracted from actual generated comparison video: manual raised arm follows the visible diagonal better than raw model; leg endpoints approximate. This is not independent accuracy proof. Frame 660 overlapping extended boot remains missing in guide."
+  },
+  "rig": {
+    "run_id": 47955455190,
+    "job_id": 147104149381,
+    "conclusion": "success",
+    "source_anchors": 8,
+    "source_range": [
+      350,
+      378
+    ],
+    "samples": 113,
+    "sample_rate": 120,
+    "duration_seconds": 0.9333333333333333,
+    "bones": 67,
+    "limb_directions": 8,
+    "max_length_error": 1.6653345369377348e-16,
+    "max_adjacent_rotation_deg": 2.2557044266886557,
+    "vertices_checked": 2341473,
+    "projection_scale_hypothesis": 398.6254829705062,
+    "limitations": "Interpolated manual anchors, constant positive depth hypothesis, no anatomical side verification, upper body/root movement, actual wrist/finger/foot animation, contact or browser rendering."
+  },
+  "rig_commit": "8589a974099594f1ab3eb01fcb1d1cd10e0ce1e5",
+  "workflow_commit": "667e73364cef4091c6747d870154adc6037111f3",
+  "local_diagnostic_script_sha256": "d8a285ac2c5f3d660fc7ae6c32e296b4e3e8cef8f81efe8dc01bad148ff90b83",
+  "local_rows_sha256": "8ecab38df11948e91bb8a7dd5e53abf26605ff199965ad3eeca73eff895ccfc7",
+  "limitations": [
+    "Full source diagnostic script, candidate JSON and comparison video delivered in chat, not committed; only rig test and audit/workflow committed.",
+    "Only 24 body sampling frames; hand model run only when pose selection succeeds. 79-frame window is not full video tracking.",
+    "No independent accuracy verification; 270 not rerun in this pass, 660 ankle unresolved, 480 manual review only. Regression gate remains failed.",
+    "No production changes, old independent tracks or scheduled tasks changed by this work."
+  ],
+  "next": "Prioritize independently checked distal anchors, temporal association and continuous 3D preview with body and contact before release."
+}

@@ -1,0 +1,99 @@
+{
+  "status": "v26_diagnostic_partial_failed_complete_chain_gate",
+  "base_head": "756232889aa7a60bcf552883bed4e396cd36ea95",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_hash_rechecked": true,
+  "pose_model_sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+  "hand_model_sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "code_commit": "1acd329e7a6bc85acc4b2b6f878296f1de5c88f9",
+  "verified_code_blob": "b25201f216c5e092831616a7fd8eaae9d83bfd07",
+  "local_script_sha256": "b113f11246c68680cd852a12cfbad7fde8812e385d7719477f6eb7b4db0c0d13",
+  "local_result_sha256": "36aa4dc9e17150ed11f7ed548d6c8a47114bda0932e9cc70f82e4691f25730df",
+  "source_visual_review": "Original crops of 267,269,270,271,273 and 657,659,660,661,663 inspected. Horizontal glove/forearm vicinity visible, but crossed elbow and other wrist concealed; black boots overlap another performer's legs. Exact toes and extended ankle not separable. New labels approximate visual feature locations, not anatomical ground truth or independent annotator.",
+  "method": "OpenCV normalized template correlation, 21x21 patch, +/-30px search, score >=.72, runner-up margin >=.035, reverse error <=3px, endpoint predictions within 12px. Both endpoint frames used, center held out of tracking. No AI re-inference in this experiment.",
+  "stats": {
+    "decoded_sample_frames": 14,
+    "manual_endpoint_points": 8,
+    "tracked_points": 10,
+    "missing": 45,
+    "adjacent_available_pairs": 12,
+    "max_adjacent_displacement_px": 12.589678312014172,
+    "over_45px": 0
+  },
+  "heldout": {
+    "gate_px": 35,
+    "within": 2,
+    "outside": 0,
+    "missing": 2,
+    "unobservable": 5,
+    "complete_chain_pass": false,
+    "results": [
+      {
+        "frame": 270,
+        "feature": "horizontal glove/forearm vicinity",
+        "reference": [
+          615,
+          232
+        ],
+        "estimate": null
+      },
+      {
+        "frame": 660,
+        "feature": "screen-left knee/boot top",
+        "reference": [
+          194,
+          439
+        ],
+        "estimate": null
+      },
+      {
+        "frame": 660,
+        "feature": "screen-right knee/boot top",
+        "reference": [
+          314,
+          466
+        ],
+        "estimate": [
+          323,
+          467
+        ],
+        "error_px": 9.06
+      },
+      {
+        "frame": 660,
+        "feature": "screen-right ankle/boot",
+        "reference": [
+          350,
+          608
+        ],
+        "estimate": [
+          353,
+          609
+        ],
+        "error_px": 3.16
+      }
+    ]
+  },
+  "prior_rig_sequence": {
+    "run_id": 47948944349,
+    "job_id": 147081621755,
+    "conclusion": "success",
+    "logs_checked": true,
+    "bones": 67,
+    "source_frames": 4,
+    "samples": 13,
+    "sample_rate": 120,
+    "seconds": 0.1,
+    "max_bone_length_error": 1.1102230246251565e-16,
+    "max_step_degrees": 2.944774613968373,
+    "vertices_checked": 269373,
+    "scope": "Uncalibrated positive depth mechanical trial only."
+  },
+  "alternative_model_review": "Local search found existing pose and hand task files, no alternative pose weights in searched cache directories. AI Motion Lab branch inspected; existing candidate correction work is not an independent validated model on this video. Different-model inference remains untested.",
+  "limitations": [
+    "No new complete anatomical limb chain, hand or finger verification; 0/350/480/1043 not newly inferred in this substep.",
+    "Only 270 and 660 short local windows tested, no full sequence improvement claim. Reference held out of matching but same reviewer labeled endpoints, approximate, not independent annotator.",
+    "No actual game motion changes, no source media published, no other branch or automation changes. Do not promote."
+  ],
+  "next": "Obtain denser reviewed visible landmarks and a genuinely independent pose model in the authorized offline environment; compare on held-out frames and require complete chains before retargeting."
+}

@@ -23,10 +23,10 @@ export function createV27Trial(T,data){
   const ai=segments.findIndex(([a,z])=>f>=a&&f<=z);if(ai<0)throw Error('unreviewed segment');
   const rows=anchors[ai];let i=0;while(i<rows.length-2&&f>rows[i+1][0])i++;
   const [a,p]=rows[i],[z,q]=rows[i+1],u=(f-a)/(z-a),v=p.map((j,k)=>j.map((x,h)=>x+(q[k][h]-x)*u));
-  return {ai,rows,p:v,endpoints:[p,q],phase:u,anchor:rows.some(([f0])=>f0===f)};
+  return {ai,rows,p:v,anchor:rows.some(([f0])=>f0===f)};
  }
  function apply(f){
-  const {ai,rows,p,anchor,endpoints,phase}=sample(f);
+  const {ai,rows,p,anchor}=sample(f);
   for(const {n,q} of rest)n.quaternion.copy(q);
   t.group.position.set(0,0,0);
   const hip=midpoint(p[6],p[9]),shoulder=midpoint(p[0],p[3]),h0=midpoint(rows[0][1][6],rows[0][1][9]);
@@ -38,19 +38,13 @@ export function createV27Trial(T,data){
   t.group.updateMatrixWorld(true);
   for(const [i,[n,c,a,d,sign]] of chains.entries()){
    // Per-chain screen length ratios and posture-specific caps are depth priors, not measured Z.
+   const dx=p[d][0]-p[a][0],dy=p[d][1]-p[a][1],len=Math.hypot(dx,dy);
    const longest=Math.max(...rows.map(([,q])=>Math.hypot(q[d][0]-q[a][0],q[d][1]-q[a][1])));
+   if(len<1e-6||longest<1e-6)throw Error('degenerate limb projection');
    const cap=ai===0?(i<4?.32:.14):(i===7?.76:i===5?.48:i<4?.38:.25);
-   function direction(q){
-    const dx=q[d][0]-q[a][0],dy=q[d][1]-q[a][1],len=Math.hypot(dx,dy);
-    if(len<1e-6||longest<1e-6)throw Error('degenerate limb anchor');
-    const z=Math.min(cap,Math.sqrt(Math.max(0,1-(len/longest)**2)))*(i===1||i===3||i===5||i===7?-1:1),planar=Math.sqrt(1-z*z);
-    return V().set(dx/len*planar,-dy/len*planar,z);
-   }
-   // Interpolate unit directions, not wrist coordinates that can pass through the elbow.
-   const A=direction(endpoints[0]),B=direction(endpoints[1]);
-   const turn=Q().setFromUnitVectors(A,B);
-   const dir=A.applyQuaternion(Q().slerp(turn,phase)).multiplyScalar(lengths[i]);
-   aim(n,axes[i],dir.toArray());
+   const z=Math.min(cap,Math.sqrt(Math.max(0,1-(len/longest)**2)))*lengths[i]*(i===1||i===3||i===5||i===7?-1:1);
+   const planar=Math.sqrt(lengths[i]**2-z*z);
+   aim(n,axes[i],[dx/len*planar,-dy/len*planar,z]);
   }
   // Only near actual hand/foot candidates. Fades to neutral are explicit inferred transitions.
   let activeHands=0,activeFeet=0;

@@ -25,7 +25,7 @@ try{
    await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/fixture.mp4');
    await d.locator('#aiSourceStatus').filter({hasText:'해시 불일치'}).waitFor();
    assert.equal(await d.getAttribute('data-source-verified'),'false');
-   await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/two-person.mp4');
+   await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/two-person-browser.webm');
    await frame.locator('#aiMotionCompare[data-source-verified="true"]').waitFor();
    await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#aiOriginal')?.readyState>=1);
    assert((await d.locator('#aiOriginal').getAttribute('src')).startsWith('blob:'));

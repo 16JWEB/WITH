@@ -273,6 +273,38 @@ jobs:
           for n,s in m['files_sha256'].items():assert hashlib.sha256((p/n).read_bytes()).hexdigest()==s
           print('PASS: formation candidates, raw data retention, no duplicate owners, model-local palm quaternion and frame timing')
           PY
+      - name: Verify resumable formation chunks and strict merged coverage
+        shell: bash
+        run: |
+          python -m py_compile tools/ai_motion_lab/formation_batch.py tools/ai_motion_lab/merge_formation_batches.py
+          source=/tmp/ai-motion-lab/two-person-browser.webm
+          sha=$(sha256sum "$source" | cut -d' ' -f1)
+          mkdir -p /tmp/formation-batch
+          for range in "0 3" "4 7"; do
+            read -r start end <<< "$range"
+            name=$(printf '%03d-%03d.jsonl' "$start" "$end")
+            python tools/ai_motion_lab/formation_batch.py --source "$source" --source-sha256 "$sha" --baseline lab-evidence/unified/preview.jsonl --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --start "$start" --end "$end" --output "/tmp/formation-batch/$name"
+          done
+          if python tools/ai_motion_lab/merge_formation_batches.py --source "$source" --source-sha256 "$sha" --baseline lab-evidence/unified/preview.jsonl --chunks /tmp/formation-batch --range 0:6 --output /tmp/rejected-batch; then exit 1; fi
+          test ! -e /tmp/rejected-batch
+          python tools/ai_motion_lab/merge_formation_batches.py --source "$source" --source-sha256 "$sha" --baseline lab-evidence/unified/preview.jsonl --chunks /tmp/formation-batch --range 0:7 --output lab-evidence/formation-batch
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('lab-evidence/formation-batch')
+          r=json.loads((p/'pipeline-report.json').read_text())
+          assert r['status']=='formation_batch_complete' and r['processed_frames']==r['requested_frames']==8 and not r['missing_frames']
+          assert len(r['chunks_sha256'])==2
+          assert (p/'baseline-preview.jsonl').read_bytes()==Path('lab-evidence/unified/preview.jsonl').read_bytes()
+          for name,h in r['files_sha256'].items():
+              assert hashlib.sha256((p/name).read_bytes()).hexdigest()==h
+          before=[json.loads(l) for l in (p/'baseline-preview.jsonl').read_text().splitlines()]
+          after=[json.loads(l) for l in (p/'preview.jsonl').read_text().splitlines()]
+          assert len(before)==len(after)==8
+          for x,y in zip(before,after):
+              assert all(x[k]==y[k] for k in ('frame','relative_seconds','source_pts_seconds','shot_id','cut_before'))
+          print('PASS: independent ROI chunks, out-of-scope rejection, full coverage, baseline and timing retention')
+          PY
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

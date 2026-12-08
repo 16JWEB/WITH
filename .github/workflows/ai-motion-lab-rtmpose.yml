@@ -2,7 +2,7 @@ name: AI Motion Lab V5 independent RTMPose CPU models
 on:
   push:
     branches: [admin/ai-motion-lab-v1]
-    paths: ['.github/workflows/ai-motion-lab-rtmpose.yml']
+    paths: ['.github/workflows/ai-motion-lab-rtmpose.yml', 'tools/ai_motion_lab/independent_v5.py', 'tools/ai_motion_lab/v5_review.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -42,6 +45,40 @@ jobs:
           print(json.dumps(results));open('rtmpose/runtime.json','w').write(json.dumps(results,indent=2))
           PY
           (cd rtmpose && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/rtm/sums && mv /tmp/rtm/sums SHA256SUMS)
+      - name: Verify independent V5 adapters against public images
+        shell: bash
+        run: |
+          python -m pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84
+          python -m py_compile tools/ai_motion_lab/independent_v5.py tools/ai_motion_lab/v5_review.py
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o /tmp/rtm/hand.jpg
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/rtm/body.jpg
+          PYTHONPATH=tools/ai_motion_lab python - <<'PY'
+          import cv2,numpy as np,json
+          from independent_v5 import Model,hand_evidence
+          from v5_review import owner_ok
+          results={}
+          for kind,n,w in [('hand',21,256),('body',17,192)]:
+              model=Model(f'rtmpose/models/{kind}.onnx',w,256,n)
+              image=cv2.imread(f'/tmp/rtm/{kind}.jpg')
+              assert image is not None
+              h,width=image.shape[:2]
+              p,s=model.infer(image,[0,0,width,h])
+              assert p.shape==(n,2) and s.shape==(n,)
+              assert np.isfinite(p).all() and np.isfinite(s).all()
+              assert np.ptp(p[:,0])>0 and np.ptp(p[:,1])>0
+              blank=np.zeros_like(image)
+              bp,bs=model.infer(blank,[0,0,width,h])
+              assert not np.allclose(p,bp)
+              results[kind]={'points':n,'scores_median':float(np.median(s)),'blank_scores_median':float(np.median(bs))}
+          # Explicit ambiguous owner rejection, not a claim that every real image is correctly detected.
+          slot={'track_id':'fixture','side':'pose_left','wrist':np.array([100.,100.]),'radius':50.,'elbow':np.array([60.,100.])}
+          rival={**slot,'track_id':'other'}
+          assert owner_ok(slot['wrist'],slot,[slot])
+          assert not owner_ok(slot['wrist'],slot,[slot,rival])
+          print(json.dumps(results))
+          open('rtmpose/v5-adapter-check.json','w').write(json.dumps(results,indent=2))
+          PY
+          (cd rtmpose && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > /tmp/rtm/sums && mv /tmp/rtm/sums SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: ai-motion-lab-public-rtmpose-cpu

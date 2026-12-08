@@ -1,0 +1,81 @@
+{
+  "status": "manual_identity_review_only_pose_gate_pending",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "coordinate_system": "original pixels; approximate face center read from half-scale crop y=220:907; tolerance 20px; not AI landmarks",
+  "anchors": [
+    {
+      "frame": 122,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 127,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 129,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 143,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 160,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 161,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 162,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    },
+    {
+      "frame": 169,
+      "face_roi_hint": [
+        720,
+        402
+      ],
+      "identity": "M3",
+      "observation": "long straight hair, between M2 and M4, hands at waist; neighboring elbows overlap; fingers not resolved"
+    }
+  ],
+  "review": "All eight original frames decoded and visually inspected. No formation change or need for substitution visible in these frames. Approximate shared ROI hint only, not eight independently measured head coordinates. Keep original withheld pose records unchanged.",
+  "next": "Run owner-aware pose re-inference using these ROI hints, verify wrists and neighboring member exclusion. Do not advance stage until pose gate passes."
+}

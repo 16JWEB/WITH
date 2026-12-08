@@ -34,7 +34,7 @@ export function openAIComparison(T,canAccess){
  <label>확대 <select id="aiZoom"><option value="body">전신</option><option value="left">왼손</option><option value="right">오른손</option></select></label></div>
  <div class="line"><button id="aiPlay" disabled>재생</button><button id="aiPrev" disabled>이전 프레임</button><button id="aiNext" disabled>다음 프레임</button><label>속도 <select id="aiSpeed"><option>.25</option><option>.5</option><option>.75</option><option selected>1</option></select></label></div>
  <label for="aiSeek">원본 프레임 탐색</label><input id="aiSeek" type="range" min="0" max="0" value="0" disabled>
- <p id="aiTime">—</p><div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
+ <p id="aiTime">—</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
  <p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지. 우사기는 기존 팔다리·손 메시와 과거 전신 외형 스냅샷을 결합합니다. 정식 외형 일치 및 관통은 별도 검수 대상입니다.</p></section>`;
  document.body.append(d);
  const $=id=>d.querySelector('#'+id),views=d.querySelector('.views'),status=$('aiStatus');
@@ -84,6 +84,24 @@ export function openAIComparison(T,canAccess){
  }
  function fail(e){setPlaying(false);clips=null;status.textContent='입력/재생 오류: '+e.message;for(const n of ['aiSeek','aiPlay','aiPrev','aiNext'])$(n).disabled=true;}
  function resize(){if(closed)return;renderer.setSize(Math.max(2,views.clientWidth),Math.max(2,views.clientHeight),false);dirty=true;}
+ function collision(){
+  const v=new T.Vector3();let tested=0,hits=0,maxDepth=0;
+  ur.rig.updateMatrixWorld(true);
+  for(const part of ur.parts){
+   const skin=part.skin;skin.updateMatrixWorld(true);
+   const g=skin.geometry,indices=g.attributes.skinIndex,weights=g.attributes.skinWeight;
+   for(let i=0;i<g.attributes.position.count;i+=7){
+    let distal=0;
+    for(let j=0;j<4;j++)if(indices.getComponent(i,j)>=2)distal+=weights.getComponent(i,j);
+    if(distal<.65)continue; // ignore expected shoulder/hip attachment overlap
+    skin.getVertexPosition(i,v).applyMatrix4(skin.matrixWorld);tested++;
+    const depth=usagiShell.depthAtWorld(v);maxDepth=Math.max(maxDepth,depth);
+    if(depth>.025)hits++;
+   }
+  }
+  d.dataset.collisionSamples=String(tested);d.dataset.collisionHits=String(hits);d.dataset.collisionDepth=String(maxDepth);
+  $('aiCollision').textContent='우사기 관통 후보: '+hits+' / '+tested+' 표본 · 내부 깊이 지표 '+(maxDepth*100).toFixed(1)+'cm'+(hits?' · 검토 필요':' · 표본 내 미검출');
+ }
  function render(){
   const index=frameIndex();
   if(clips){const a=human.sample(hr,clips.h,t),b=usagi.sample(ur,clips.u,t);
@@ -92,6 +110,7 @@ export function openAIComparison(T,canAccess){
    d.dataset.frame=String(clips.h.keys[index].frame);d.dataset.time=String(t);d.dataset.available=String(a.available&&b.available);
    status.textContent=a.available&&b.available?'분석 후보 · 누락 채널 '+(a.missing?.length||0)+' / '+(b.missing?.length||0):'관절 누락 또는 컷 구간 — 중립 자세';
   }
+  if(clips)collision();
   const size=renderer.getSize(new T.Vector2()),half=Math.floor(size.x/2),zoom=$('aiZoom').value,side=$('aiCamera').value;
   for(const [i,camera] of cameras.entries()){
    const target=new T.Vector3(0,i===0?.9:.98,0);
@@ -113,6 +132,9 @@ export function openAIComparison(T,canAccess){
   hr=human.character();ur=usagi.character();
   usagiShell=createUsagiReferenceShell(T,ur.rig,{maxAnisotropy:renderer.capabilities.getMaxAnisotropy()});
   usagiShell.shell.scale.setScalar(.65);d.dataset.usagiShell=String(usagiShell.shell.children.length===4);
+  ur.rig.updateMatrixWorld(true);
+  const inner=usagiShell.shell.localToWorld(new T.Vector3(0,1.2,0)),outer=usagiShell.shell.localToWorld(new T.Vector3(3,1.2,0));
+  if(usagiShell.depthAtWorld(inner)<=.1||usagiShell.depthAtWorld(outer)!==0)throw Error('Collision diagnostic calibration failed');
   for(const [i,group] of [hr.group,ur.rig].entries()){
    const scene=new T.Scene();scene.background=new T.Color(i===0?0x122338:0x243344);
    scene.add(new T.HemisphereLight(0xffffff,0x657489,2.5));const light=new T.DirectionalLight(0xffffff,2);light.position.set(3,5,4);scene.add(light,group);

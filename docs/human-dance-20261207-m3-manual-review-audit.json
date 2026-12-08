@@ -1,0 +1,61 @@
+{
+  "status": "diagnostic_only_required_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "raw_sha256": "1fa3c59ace90c8cce56a2c098a34c4e538759f3018761f28d896014578e8c372",
+  "manual_sha256": "f9781646a7e95897a6c1473c7279cbf14ba373e375929235f90b1aa7ea939862",
+  "result_sha256": "0e1e2118d7615ecc0881b982126ab5f5727ea512eb958501aa3054dc9772319c",
+  "code_commit": "00370a7f4bde77df457dbb15dcc7903b50336be6",
+  "code_blob": "01d2a5c3fa41523b5819b9a040c4876999acdc9a",
+  "frames": [
+    {
+      "frame": 122,
+      "within_tolerance": 1,
+      "reference_count": 8
+    },
+    {
+      "frame": 127,
+      "within_tolerance": 2,
+      "reference_count": 8
+    },
+    {
+      "frame": 129,
+      "within_tolerance": 2,
+      "reference_count": 8
+    },
+    {
+      "frame": 143,
+      "within_tolerance": 4,
+      "reference_count": 8
+    },
+    {
+      "frame": 160,
+      "within_tolerance": 4,
+      "reference_count": 8
+    },
+    {
+      "frame": 161,
+      "within_tolerance": 3,
+      "reference_count": 8
+    },
+    {
+      "frame": 162,
+      "within_tolerance": 4,
+      "reference_count": 8
+    },
+    {
+      "frame": 169,
+      "within_tolerance": 4,
+      "reference_count": 8
+    }
+  ],
+  "reference_points": 64,
+  "within_tolerance": 24,
+  "ambiguous_mapping_frames": 1,
+  "approved_frames": 0,
+  "method": "Visually marked approximate screen-side shoulder, elbow, wrist and knee locations; compare two coherent model-side assignments. No new inference or automatic promotion. Tolerances 15 px elbow/wrist and 25 px shoulder/knee; clothing and boot proxies are not anatomical ground truth.",
+  "limitations": [
+    "Manual proxy coordinates and overlays remain private.",
+    "Anatomical laterality, hidden finger ownership and 3D depth remain unresolved. No range extension or new in-game validation."
+  ],
+  "next": "Recover coherent arm chains from source-informed ROI inference and validate against approximate references without interpreting screen-side swaps as anatomical labels."
+}

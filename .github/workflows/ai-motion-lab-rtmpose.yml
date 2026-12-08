@@ -1,0 +1,50 @@
+name: AI Motion Lab V5 independent RTMPose CPU models
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['.github/workflows/ai-motion-lab-rtmpose.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Acquire public RTMPose ONNX models and CPU wheels
+        shell: bash
+        run: |
+          mkdir -p rtmpose/models rtmpose/wheels /tmp/rtm
+          python -m pip download --only-binary=:all: --dest rtmpose/wheels onnxruntime==1.20.1 numpy==1.26.4
+          base=https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk
+          curl -fL --retry 2 --max-time 180 "$base/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.zip" -o /tmp/rtm/hand.zip
+          curl -fL --retry 2 --max-time 180 "$base/rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip" -o /tmp/rtm/body.zip
+          for kind in hand body; do
+            mkdir -p "/tmp/rtm/$kind"
+            unzip -q "/tmp/rtm/$kind.zip" -d "/tmp/rtm/$kind"
+            model=$(find "/tmp/rtm/$kind" -name end2end.onnx -type f | head -n 1)
+            test -n "$model"
+            cp "$model" "rtmpose/models/$kind.onnx"
+          done
+          python -m pip install --no-index --find-links rtmpose/wheels onnxruntime==1.20.1 numpy==1.26.4
+          python - <<'PY'
+          import json,numpy as np,onnxruntime as ort
+          results={}
+          for kind,n,h,w in [('hand',21,256,256),('body',17,256,192)]:
+              sess=ort.InferenceSession(f'rtmpose/models/{kind}.onnx',providers=['CPUExecutionProvider'])
+              inp=sess.get_inputs()[0]
+              out=sess.run(None,{inp.name:np.zeros((1,3,h,w),np.float32)})
+              assert len(out)==2 and all(a.shape[:2]==(1,n) and np.isfinite(a).all() for a in out)
+              results[kind]={'input':inp.name,'outputs':[list(a.shape) for a in out],'provider':sess.get_providers()}
+          print(json.dumps(results));open('rtmpose/runtime.json','w').write(json.dumps(results,indent=2))
+          PY
+          (cd rtmpose && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/rtm/sums && mv /tmp/rtm/sums SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-motion-lab-public-rtmpose-cpu
+          path: rtmpose/
+          retention-days: 7
+          compression-level: 0

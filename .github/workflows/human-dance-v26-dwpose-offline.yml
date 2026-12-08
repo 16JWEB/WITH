@@ -1,0 +1,51 @@
+name: Human dance V2-6 independent DWPose CPU assets
+on:
+  push:
+    branches: [admin/human-dance-20261207-41s]
+    paths: ['.github/workflows/human-dance-v26-dwpose-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download public model and Python wheels only
+        run: |
+          mkdir -p offline/wheels /tmp/dwpose
+          curl --fail --location --retry 3 --max-time 180 https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.zip -o /tmp/dwpose/model.zip
+          unzip -q /tmp/dwpose/model.zip -d /tmp/dwpose/extracted
+          mapfile -t models < <(find /tmp/dwpose/extracted -type f -name '*.onnx')
+          test "${#models[@]}" = 1
+          cp "${models[0]}" offline/dwpose-m.onnx
+          python -m pip download --only-binary=:all: --dest offline/wheels 'rtmlib==0.0.16' onnxruntime
+          (cd offline && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/dwpose/SHA256SUMS)
+          cp /tmp/dwpose/SHA256SUMS offline/
+          (cd offline && sha256sum -c SHA256SUMS)
+      - name: Install locally and verify 133-point CPU inference
+        env:
+          PIP_NO_INDEX: '1'
+          OMP_NUM_THREADS: '2'
+        run: |
+          python -m venv /tmp/dwpose/venv
+          /tmp/dwpose/venv/bin/python -m pip install --no-index --find-links offline/wheels 'rtmlib==0.0.16' onnxruntime
+          /tmp/dwpose/venv/bin/python - <<'PY'
+          import numpy as np, onnxruntime as ort, json
+          from rtmlib import RTMPose
+          model=RTMPose(onnx_model='offline/dwpose-m.onnx', model_input_size=(192,256), backend='onnxruntime',device='cpu')
+          pts,scores=model(np.zeros((320,240,3),np.uint8),bboxes=[[0,0,240,320]])
+          assert pts.shape==(1,133,2) and scores.shape==(1,133)
+          assert np.isfinite(pts).all() and np.isfinite(scores).all()
+          print(json.dumps({'status':'synthetic_cpu_smoke_only','points':list(pts.shape),'scores':list(scores.shape),'ort':ort.__version__,'providers':ort.get_available_providers()}))
+          PY
+          /tmp/dwpose/venv/bin/python -m pip freeze > offline/installed-versions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: human-dance-dwpose-m-cpu-py313
+          path: offline/
+          retention-days: 7

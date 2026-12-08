@@ -1,0 +1,26 @@
+name: AI Motion Lab offline source bundle
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['.github/workflows/ai-motion-lab-source-bundle.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package public analysis source only
+        run: |
+          mkdir -p source-bundle
+          cp tools/ai_motion_lab/*.py source-bundle/
+          git rev-parse HEAD > source-bundle/COMMIT
+          (cd source-bundle && sha256sum *.py COMMIT > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-motion-lab-public-source
+          path: source-bundle/
+          retention-days: 7

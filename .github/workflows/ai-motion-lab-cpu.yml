@@ -213,6 +213,36 @@ jobs:
           PY
           node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/unified/preview.jsonl
           node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/unified/preview.jsonl
+      - name: Verify conservative candidate recovery and raw observation preservation
+        shell: bash
+        run: |
+          python -m py_compile tools/ai_motion_lab/recover_candidates.py
+          python tools/ai_motion_lab/recover_candidates.py --source /tmp/ai-motion-lab/two-person-browser.webm --manifest lab-evidence/unified/raw/manifest.json --input lab-evidence/unified/refined.jsonl --hand-model /tmp/ai-motion-lab/hand.task --cut-frame 4 --retry-hands --output lab-evidence/recovery
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          a=[json.loads(l) for l in Path('lab-evidence/unified/refined.jsonl').read_text().splitlines()]
+          p=Path('lab-evidence/recovery')
+          b=[json.loads(l) for l in (p/'recovered.jsonl').read_text().splitlines()]
+          c=[json.loads(l) for l in (p/'preview.jsonl').read_text().splitlines()]
+          assert len(a)==len(b)==len(c)==8
+          assert b[4]['cut_before'] and b[4]['shot_id']==1
+          assert not {v['track_id'] for r in b[:4] for v in r['poses']}&{v['track_id'] for r in b[4:] for v in r['poses']}
+          for x,y,z in zip(a,b,c):
+              assert all(x[k]==y[k]==z[k] for k in ('frame','relative_seconds','source_pts_seconds'))
+              assert len(x['poses'])==len(y['poses'])
+              assert all(v['normalized']==w['normalized'] and v['model_world']==w['model_world'] for v,w in zip(x['poses'],y['poses']))
+              assert len(y['refined_hands'])>=len(x['refined_hands'])
+              assert all(v['normalized']==w['normalized'] and v['model_world']==w['model_world'] for v,w in zip(x['refined_hands'],y['refined_hands']))
+              ids=[v['track_id'] for v in y['poses'] if v['track_id']]
+              slots=[(v['owner_track_id'],v['owner_pose_side']) for v in y['refined_hands']]
+              assert len(ids)==len(set(ids)) and len(slots)==len(set(slots))
+              assert all(t in ids for t,s in slots)
+              assert all(z[k]==y[k] for k in z)
+          for n,s in json.loads((p/'pipeline-report.json').read_text())['files_sha256'].items():
+              assert hashlib.sha256((p/n).read_bytes()).hexdigest()==s
+          print('PASS: explicit cut, unchanged raw landmarks and timing, existing hands preserved, unique hand owners, preview hashes')
+          PY
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

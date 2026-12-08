@@ -1,11 +1,12 @@
 name: Arrest admin preview browser gate
 on:
   push:
-    branches: [admin/arrest-ingame-preview]
+    branches: [admin/arrest-ingame-preview, admin/arrest-quick-full-preview]
     paths:
       - 'world/human-arrest-*'
       - 'world/human-dance-v29-*'
       - 'tools/test-arrest-ingame-preview.mjs'
+      - 'tools/test-arrest-quick-full.mjs'
       - 'index.html'
       - '.github/workflows/arrest-ingame-preview.yml'
   workflow_dispatch:
@@ -24,6 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 > /tmp/arrest-http.log 2>&1 &
+          node --experimental-default-type=module tools/test-arrest-quick-full.mjs
           node --experimental-default-type=module tools/test-arrest-ingame-preview.mjs
       - uses: actions/upload-artifact@v4
         if: always()

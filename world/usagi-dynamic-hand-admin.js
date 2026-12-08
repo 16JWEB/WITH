@@ -30,8 +30,8 @@ export function createDynamicHand(T,arm,side){
   // Rings become rounded branches of the palm, sharing its boundary indices.
   // Morph target starts at the original palm patch, then grows outward.
   const start=Math.atan2(vec(boundary[0]).z-center.z,vec(boundary[0]).x-center.x);
-  for(const f of [.16,.34,.50,.67,.84,.94]){
-   const ring=[],radius=p.rad*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(f-.32)/.68),2))),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
+  for(const f of [.10,.20,.34,.50,.65,.78,.88,.95,.985]){
+   const ring=[],radius=p.rad*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(f-.22)/.78),2)))*(.88+.12*Math.sin(Math.PI*f)),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
    for(let k=0;k<8;k++){
     const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
     const closed=vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,f===.16?.28:0));

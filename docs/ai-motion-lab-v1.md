@@ -22,6 +22,14 @@ python tools/ai_motion_lab/analyze.py \
 
 Use a new output directory every time. Optional `--overlay` generates a diagnostic video containing source pixels; keep this private. Optional repeated `--cut-frame` flags supply known cut boundaries. Only use `--floor-y` with a fixed camera and a manually verified image-floor reference; it does not calibrate a 3D ground plane. The workflow tests public fixtures only; never commit personal video, audio, or derived landmark files to the public repository. Private cloud CPU input requires an separately authorized secure runtime or transfer channel; it is not provided by this public CI workflow.
 
+## Offline execution without personal PC
+
+The dedicated public-dependency and public-source workflows (`ai-motion-lab-offline.yml`, `ai-motion-lab-source-bundle.yml`) produce downloadable artifacts. Only public runtime, wheels, model files and repository code are packaged. Never add user media or derived private analysis to those artifacts.
+
+In an authorized Linux x86_64 working environment with the private source already mounted, download both artifact ZIPs, verify their SHA256SUMS, extract the CPython runtime and set `LD_LIBRARY_PATH` to its lib directory, `PYTHONHOME` to the extracted runtime root, `PYTHONNOUSERSITE=1` and `MPLBACKEND=Agg`. Install the pinned wheels with `python3.11 -m pip install --no-index --find-links /path/to/wheels numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21`. Run the verified bundled analyze.py using local paths only. The same procedure can run inside the ChatGPT work container; availability of mounted media and artifact handoff is session-specific. Keep reports, preview JSONL and overlays private. A completed analysis does not imply continuous identity or reliable hands.
+
+The comparison UI lists shot-local tracks by usable torso frame count, and trims playback to each observed span while retaining internal gaps. The body-penetration diagnostic samples skinned distal vertices against a conservative inner envelope of the historical body profile; the 0.025 threshold is a scene-unit diagnostic, not a collision-free guarantee.
+
 ## Output and replay
 
 - raw/frames.jsonl and raw/manifest.json: original observations, hashes, frame count and source timestamps.

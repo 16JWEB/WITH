@@ -156,5 +156,17 @@ const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',v
   const ear=new T.Group();ear.position.set(side*.32,1.92,-.035);ear.rotation.z=-side*.085;shell.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';
  }
  const tailGeo=new T.SphereGeometry(1,40,28),tail=mesh(tailGeo,tailMat,shell,0,.425,-.55);tail.scale.set(.245,.231,.239);tail.name='Tail';
- return {shell,dispose(){shell.removeFromParent();bodyGeo.dispose();earMesh.dispose();tailGeo.dispose();fur.map.dispose();fur.roughnessMap.dispose();fur.dispose();earMat.dispose();tailMat.dispose();}};
+ // Conservative inner ellipse derived from the actual body profile. Cheek/muzzle
+ // bulges are excluded; this is a lower-bound diagnostic, not mesh collision proof.
+ function depthAtWorld(point){
+  const p=shell.worldToLocal(point.clone());
+  if(p.y<=low||p.y>=high)return 0;
+  const rx=radiusAt(p.y),rz=depthAt(p.y);
+  if(Math.min(rx,rz)<1e-6)return 0;
+  const radial=Math.hypot(p.x/rx,p.z/rz);
+  const local=Math.max(0,1-radial)*Math.min(rx,rz,p.y-low,high-p.y);
+  const scale=shell.getWorldScale(new T.Vector3());
+  return local*Math.min(scale.x,scale.y,scale.z);
+ }
+ return {shell,depthAtWorld,dispose(){shell.removeFromParent();bodyGeo.dispose();earMesh.dispose();tailGeo.dispose();fur.map.dispose();fur.roughnessMap.dispose();fur.dispose();earMat.dispose();tailMat.dispose();}};
 }

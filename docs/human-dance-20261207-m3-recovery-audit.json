@@ -1,0 +1,65 @@
+{
+  "status": "diagnostic_only_required_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "ai_motion_lab_reference": "2e4a1eafb4045533903acb62cb6ae7c7119aec0e",
+  "method": "DWPose three ROI widths per member, candidate pair agreement and Lab-inspired rival-wrist margin; no full Lab runtime integration",
+  "code_commit": "a9f496f33b4ebb16098c287dea6ceb6db414604b",
+  "code_blob": "016224e5ce141e9c152272f6ef6b79e1e4e2c873",
+  "result_sha256": "1fa3c59ace90c8cce56a2c098a34c4e538759f3018761f28d896014578e8c372",
+  "review_sha256": "34702ab6fbe8a35fe7d718b0813e0aeb857b46a75417ed6d3ef86319dc3c1483",
+  "inferences": 96,
+  "frames": [
+    {
+      "frame": 122,
+      "body_candidates": 11,
+      "arm_candidates": 0,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 127,
+      "body_candidates": 11,
+      "arm_candidates": 0,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 129,
+      "body_candidates": 11,
+      "arm_candidates": 0,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 143,
+      "body_candidates": 14,
+      "arm_candidates": 3,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 160,
+      "body_candidates": 13,
+      "arm_candidates": 2,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 161,
+      "body_candidates": 12,
+      "arm_candidates": 1,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 162,
+      "body_candidates": 13,
+      "arm_candidates": 2,
+      "hand_candidates": 0
+    },
+    {
+      "frame": 169,
+      "body_candidates": 15,
+      "arm_candidates": 4,
+      "hand_candidates": 0
+    }
+  ],
+  "visual_review": "All eight overlays inspected. Frame 122 shows erroneous crossed leg chain; others have incomplete arm chains. No accepted hand ownership. Candidate counts do not establish accuracy.",
+  "decision": "Keep original withheld rows unchanged. No range extension, pose promotion, deployment or automation changes. No source or derived landmarks committed.",
+  "next": "Use coherent limb chains across crops and independently reviewed visible shoulder/elbow/wrist locations; reject crossed-leg errors and validate hands before range extension."
+}

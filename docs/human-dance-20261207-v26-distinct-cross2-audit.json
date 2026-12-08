@@ -1,0 +1,134 @@
+{
+  "status": "distinct_affine_and_distal_diagnostic_complete_full_chain_gate_failed",
+  "base_head": "955f283d6b5b353cc88254abc83892bfd462e5b0",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "source_bytes": 30137140,
+  "source_hash_rechecked": true,
+  "prior_input_hashes": {
+    "dwpose": "82ba3f3133558ed0f0b23662b21784d6a8babd0edffaa2f5914710189ba0de09",
+    "mediapipe": "a57b4c230b18d9e5773652c7aa4c760cb52c3c6b26b1e84745e5d2972591d65b",
+    "crossmodel": "92aac2f10b89cdee6c8cf0d1696a1279f224631228722088496d07a386fda40e"
+  },
+  "finding": "The old DWPose widths have the same effective aspect-corrected scale and center; all 26 paired point arrays are identical. Old same-model crop agreement does not provide separate evidence. Do not use prior distal counts as validated independent agreement.",
+  "corrected": {
+    "frames": 26,
+    "inferences": 78,
+    "distinct_input_frames": 26,
+    "body": 245,
+    "cross": 154,
+    "feet": 101,
+    "hands": 331,
+    "prior_identical_output_frames": 26,
+    "method": "Three shifted and vertically resized affine boxes; SHA256 of preprocessed input bytes must be distinct; at least two valid values, all within 25px body or 15px distal; prefix chain gate and prior MediaPipe comparison. DWPose model hash checked."
+  },
+  "regression": {
+    "gate_px": 35,
+    "frame270": {
+      "body": [
+        14.54,
+        null,
+        null,
+        5.61,
+        null,
+        null
+      ],
+      "cross": [
+        9.1,
+        null,
+        null,
+        6.8,
+        null,
+        null
+      ],
+      "pass": false
+    },
+    "frame660": {
+      "body": [
+        4.61,
+        32.58,
+        null,
+        3.32,
+        14.41,
+        26.48
+      ],
+      "cross": [
+        5.81,
+        null,
+        null,
+        3.18,
+        14.37,
+        null
+      ],
+      "pass": false
+    }
+  },
+  "distal": {
+    "frames": 26,
+    "new_hand_inferences": 9,
+    "new_full_pose_inferences": 7,
+    "hand_detections": 2,
+    "local_hand_point_agreement": 0,
+    "local_hand_and_ownership": 0,
+    "foot_candidates": 2,
+    "foot_rows": [
+      {
+        "frame": 480,
+        "screen_chain": 1,
+        "ankle_error": 8.13,
+        "heel_error": 10.58,
+        "toe_proxy_error": 11.86,
+        "angle_deg": 20.95
+      },
+      {
+        "frame": 481,
+        "screen_chain": 1,
+        "ankle_error": 5.09,
+        "heel_error": 7.52,
+        "toe_proxy_error": 16.79,
+        "angle_deg": 15.1
+      }
+    ],
+    "hand_near_case": {
+      "frame": 351,
+      "model_side": 0,
+      "mean_error": 11.87,
+      "max_error": 21.27,
+      "wrist_error": 15.16,
+      "ownership": false
+    },
+    "limitations": "Foot midpoint proxy is not exact anatomical toe correspondence; angles are 2D model differences, not true 3D orientation. Hand crop guided by DWPose; not independent identity proof."
+  },
+  "exploratory_prior_input_run": {
+    "full_pose_inferences": 26,
+    "new_hand_inferences": 0,
+    "foot_candidates": 1,
+    "hand_candidates": 0,
+    "status": "superseded; based on duplicate effective DWPose inputs; local only"
+  },
+  "continuity": {
+    "full_12_cross_model_frames": [
+      350
+    ],
+    "consecutive_full_frame_pairs": 0,
+    "rig_trial": "blocked; no verified contiguous full-body interval and existing 35px gates fail. No 67-bone change or trial with these data."
+  },
+  "source_visual_review": "Reviewed source crops and distal overlay for 0,270,350,480,660,1043. Crossed elbow partly hidden by hair and overlapping arms; extended boot overlaps black-clad performer. No exact distal ground truth claimed.",
+  "code_commits": [
+    "db33ff802ab71e37337b45d7f7f2a7b1489290f9",
+    "f7b59a603cd7eaf6823b24bf5f1d6346252242c8"
+  ],
+  "verified_code_blobs": [
+    "30a4eb3795cfacde704ef9225769220d704371ab",
+    "e4721e47732b3fc5594d5ef598c43f825b93dfab"
+  ],
+  "local_result_sha256": {
+    "distinct_dwpose": "700ddd5dcc2da55d20b4850b2d422790deae5d94be6d4bbf4c3fd150d84ab5c3",
+    "distal": "c043d0d806c3d951c0323943b956d1613b0856c6dcafdd8a122315afa897f4eb",
+    "review": "0102606a40238a73ddf7b4f4632a91cfbb835953711c1ba513c367168a7fbf88"
+  },
+  "limitations": [
+    "No new independently labeled complete elbow or extended ankle chain, no 3D joint angles or hand ownership verification.",
+    "No full sequence, rig playback, audio synchronization, PC/mobile tests or production changes. Prior data, other member tracks, source media and automation settings unchanged. Raw result files and images remain local."
+  ],
+  "next": "Use independently reviewed visible limb anchors and expanded temporal identity tracking; improve true distinct hand crops and toe correspondence; require full reference and continuity gate before rig application."
+}

@@ -5,6 +5,8 @@ on:
     paths:
       - 'tools/ai_motion_lab/**'
       - 'world/ai-motion-replay-admin.js'
+      - 'world/ai-usagi-replay-admin.js'
+      - 'tools/test-ai-usagi-replay.mjs'
       - 'tools/test-ai-motion-replay.mjs'
       - '.github/workflows/ai-motion-lab-cpu.yml'
   workflow_dispatch:
@@ -172,6 +174,9 @@ jobs:
         run: |
           npm install --no-save --no-package-lock three@0.170.0
           node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/rig-replay.json
+      - name: Verify existing Usagi short-limb and rounded finger replay
+        run: |
+          node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/usagi-replay.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

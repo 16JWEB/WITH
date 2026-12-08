@@ -1,0 +1,32 @@
+name: AI Motion Lab offline CPU dependencies
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['.github/workflows/ai-motion-lab-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Package public Python runtime and pinned dependencies
+        shell: bash
+        run: |
+          mkdir -p offline/models offline/wheels
+          # Hosted CPython runtime includes interpreter and standard library.
+          tar -C "$pythonLocation" -czf offline/python311.tar.gz .
+          python -m pip download --only-binary=:all: --dest offline/wheels numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o offline/models/pose.task
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o offline/models/hand.task
+          (cd offline && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/offline-sha256 && mv /tmp/offline-sha256 SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-motion-lab-public-offline-cpu
+          path: offline/
+          retention-days: 7
+          compression-level: 0

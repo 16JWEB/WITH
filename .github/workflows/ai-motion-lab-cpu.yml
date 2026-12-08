@@ -1,0 +1,233 @@
+name: AI Motion Lab CPU gate
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths:
+      - 'tools/ai_motion_lab/**'
+      - 'world/ai-motion-replay-admin.js'
+      - 'world/ai-usagi-replay-admin.js'
+      - 'world/ai-motion-compare-admin.js'
+      - 'world/ai-usagi-reference-shell-admin.js'
+      - 'world/master-motion-v2-preview.html'
+      - 'tools/test-ai-motion-compare-browser.mjs'
+      - 'tools/test-ai-motion-admin-entry.mjs'
+      - 'tools/test-ai-usagi-replay.mjs'
+      - 'tools/test-ai-motion-replay.mjs'
+      - '.github/workflows/ai-motion-lab-cpu.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ai-motion-lab-cpu-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  cpu-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21
+          python -m pip check
+          mkdir -p lab-evidence
+          python -m pip freeze > lab-evidence/pip-freeze.txt
+      - name: Download versioned public models and public test fixtures
+        run: |
+          mkdir -p /tmp/ai-motion-lab
+          cd /tmp/ai-motion-lab
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o pose.task
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o hand.task
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o pose.jpg
+          curl -fL --retry 3 --max-time 120 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o hand.jpg
+          sha256sum pose.task hand.task pose.jpg hand.jpg > "$GITHUB_WORKSPACE/lab-evidence/SHA256SUMS"
+      - name: Verify actual CPU inference and landmark shape
+        run: |
+          python -m py_compile tools/ai_motion_lab/cpu_gate.py
+          python tools/ai_motion_lab/cpu_gate.py --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --pose-image /tmp/ai-motion-lab/pose.jpg --hand-image /tmp/ai-motion-lab/hand.jpg --output lab-evidence/report.json
+      - name: Install and verify FFmpeg timestamp tools
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffprobe
+          ffprobe -version
+      - name: Build deterministic real-image video fixture
+        run: |
+          python - <<'PY'
+          import cv2, numpy as np
+          from pathlib import Path
+          p=Path('/tmp/ai-motion-lab')
+          w,h=640,640
+          writer=cv2.VideoWriter(str(p/'fixture.mp4'),cv2.VideoWriter_fourcc(*'mp4v'),30,(w,h))
+          assert writer.isOpened()
+          for name in ('pose.jpg','hand.jpg',None):
+              for i in range(6):
+                  canvas=np.zeros((h,w,3),np.uint8)
+                  if name:
+                      im=cv2.imread(str(p/name))
+                      assert im is not None
+                      scale=min((w-16)/im.shape[1],(h-16)/im.shape[0])
+                      im=cv2.resize(im,(round(im.shape[1]*scale),round(im.shape[0]*scale)))
+                      y=(h-im.shape[0])//2; x=(w-im.shape[1])//2+i-3
+                      canvas[y:y+im.shape[0],x:x+im.shape[1]]=im
+                  writer.write(canvas)
+          writer.release()
+          PY
+      - name: Extract every video frame with both CPU models
+        run: |
+          python -m py_compile tools/ai_motion_lab/extract_video.py
+          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/fixture.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/fixture.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 2 --overlay --output lab-evidence/video-fixture
+      - name: Assert frame coverage, timing, actual detections and explicit blanks
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          p=Path('lab-evidence/video-fixture')
+          rows=[json.loads(x) for x in (p/'frames.jsonl').read_text().splitlines()]
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['status']=='raw_candidates_complete'
+          assert len(rows)==m['counts']['frames']==18
+          assert [x['frame'] for x in rows]==list(range(18))
+          assert all(abs(x['relative_seconds']-i/30)<.00001 for i,x in enumerate(rows))
+          assert all(len(x['poses'])>0 for x in rows[:6]), 'Pose fixture missed'
+          assert all(len(x['hands'])>0 for x in rows[6:12]), 'Hand fixture missed'
+          assert all(not x['poses'] and not x['hands'] for x in rows[12:]), 'Blank false positive'
+          for row in rows:
+              assert row['identity_status']=='unassociated_frame_candidates'
+              for key,n in [('poses',33),('hands',21)]:
+                  for c in row[key]:
+                      assert len(c['normalized'])==len(c['model_world'])==n
+          assert m['counts']['frames_with_pose']+m['counts']['frames_without_pose']==18
+          assert m['counts']['frames_with_hand']+m['counts']['frames_without_hand']==18
+          overlay=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','default=nw=1:nk=1',str(p/'overlay.mp4')],text=True)
+          assert int(overlay.strip())==18
+          print('PASS: 18/18 decoded frames, timestamps, pose and hand positive controls, blank negative controls, 18-frame overlay. Image-derived fixture, NOT dance footage.')
+          PY
+      - name: Verify shot-scoped tracking and hand association
+        run: |
+          python -m py_compile tools/ai_motion_lab/associate_tracks.py tools/ai_motion_lab/test_associate_tracks.py
+          python tools/ai_motion_lab/associate_tracks.py --input lab-evidence/video-fixture/frames.jsonl --output lab-evidence/video-fixture/associated.jsonl --cut-frame 6
+          python tools/ai_motion_lab/test_associate_tracks.py lab-evidence/video-fixture/associated.jsonl
+      - name: Verify hard-cut and clothing candidate regressions
+        run: |
+          python tools/ai_motion_lab/test_shot_links.py
+      - name: Build two-person image-derived video control
+        run: |
+          python - <<'PY'
+          import cv2, numpy as np
+          from pathlib import Path
+          p=Path('/tmp/ai-motion-lab')
+          im=cv2.imread(str(p/'pose.jpg'))
+          assert im is not None
+          scale=min(620/im.shape[1],620/im.shape[0])
+          im=cv2.resize(im,(round(im.shape[1]*scale),round(im.shape[0]*scale)))
+          h,w=im.shape[:2]
+          writer=cv2.VideoWriter(str(p/'two-person.mp4'),cv2.VideoWriter_fourcc(*'mp4v'),30,(1280,640))
+          assert writer.isOpened()
+          for i in range(8):
+              canvas=np.zeros((640,1280,3),np.uint8)
+              y=(640-h)//2
+              x=(640-w)//2+i
+              canvas[y:y+h,x:x+w]=im
+              x=640+(640-w)//2-i
+              canvas[y:y+h,x:x+w]=cv2.flip(im,1)
+              writer.write(canvas)
+          writer.release()
+          PY
+      - name: Run real CPU multi-person inference and shot association
+        run: |
+          python tools/ai_motion_lab/extract_video.py --source /tmp/ai-motion-lab/two-person.mp4 --source-sha256 "$(sha256sum /tmp/ai-motion-lab/two-person.mp4 | cut -d' ' -f1)" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4 --pose-tiles --overlay --output lab-evidence/two-person
+          python tools/ai_motion_lab/shot_links.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/frames.jsonl --output lab-evidence/two-person/linked.jsonl
+          python tools/ai_motion_lab/test_shot_links.py lab-evidence/two-person/linked.jsonl
+      - name: Verify hand ROI inference and geometry
+        run: |
+          python -m py_compile tools/ai_motion_lab/refine_hands.py tools/ai_motion_lab/test_refine_hands.py
+          python tools/ai_motion_lab/test_refine_hands.py --source /tmp/ai-motion-lab/fixture.mp4 --frames lab-evidence/video-fixture/frames.jsonl --model /tmp/ai-motion-lab/hand.task --output lab-evidence/hand-roi-tests.json
+      - name: Integrate hand refinement with tracked video
+        run: |
+          python tools/ai_motion_lab/refine_hands.py --source /tmp/ai-motion-lab/two-person.mp4 --manifest lab-evidence/two-person/manifest.json --input lab-evidence/two-person/linked.jsonl --hand-model /tmp/ai-motion-lab/hand.task --output lab-evidence/two-person/refined.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('lab-evidence/two-person')
+          original=[json.loads(l) for l in (p/'linked.jsonl').read_text().splitlines()]
+          refined=[json.loads(l) for l in (p/'refined.jsonl').read_text().splitlines()]
+          assert len(original)==len(refined)==8
+          for before,after in zip(original,refined):
+              assert all(after[k]==v for k,v in before.items())
+              slots=[(h['owner_track_id'],h['owner_pose_side']) for h in after['refined_hands']]
+              assert len(slots)==len(set(slots))
+              assert all(t in {p['track_id'] for p in before['poses']} for t,s in slots)
+          print('PASS: tracked video integration preserves raw frames and IDs; no duplicate hand ownership')
+          PY
+      - name: Verify bounded motion corrections and tracked CPU integration
+        run: |
+          python -m py_compile tools/ai_motion_lab/motion_candidates.py tools/ai_motion_lab/test_motion_candidates.py
+          python tools/ai_motion_lab/motion_candidates.py --input lab-evidence/two-person/refined.jsonl --manifest lab-evidence/two-person/manifest.json --output lab-evidence/two-person/motion.jsonl
+          python tools/ai_motion_lab/test_motion_candidates.py --before lab-evidence/two-person/refined.jsonl --after lab-evidence/two-person/motion.jsonl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify actual 67-bone V2 rig and continuous timestamp replay
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0
+          node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/rig-replay.json
+      - name: Verify existing Usagi short-limb and rounded finger replay
+        shell: bash
+        run: |
+          node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/usagi-replay.json
+      - name: Verify unified CPU pipeline and compact preview export
+        shell: bash
+        run: |
+          python -m py_compile tools/ai_motion_lab/analyze.py
+          ffmpeg -v error -i /tmp/ai-motion-lab/two-person.mp4 -c:v libvpx -crf 10 -b:v 2M -pix_fmt yuv420p -an /tmp/ai-motion-lab/two-person-browser.webm
+          source=/tmp/ai-motion-lab/two-person-browser.webm
+          args=(--source "$source" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4)
+          if python tools/ai_motion_lab/analyze.py "${args[@]}" --source-sha256 invalid --output /tmp/ai-invalid; then exit 1; fi
+          test ! -e /tmp/ai-invalid
+          python tools/ai_motion_lab/analyze.py "${args[@]}" --source-sha256 "$(sha256sum "$source" | cut -d' ' -f1)" --output lab-evidence/unified
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path('lab-evidence/unified')
+          m=json.loads((p/'pipeline-report.json').read_text())
+          assert m['status']=='pipeline_complete' and m['preview_compatible']
+          assert m['counts']['frames']==8 and m['counts']['motion_candidates']==16
+          assert m['counts']['refined_hands']==32 and len(m['tracks'])==2
+          for name,sha in m['files_sha256'].items():
+              assert hashlib.sha256((p/name).read_bytes()).hexdigest()==sha
+          full=[json.loads(l) for l in (p/'motion.jsonl').read_text().splitlines()]
+          small=[json.loads(l) for l in (p/'preview.jsonl').read_text().splitlines()]
+          assert len(full)==len(small)==8
+          assert all(all(a[k]==v for k,v in b.items()) for a,b in zip(full,small))
+          assert (p/'preview.jsonl').stat().st_size<(p/'motion.jsonl').stat().st_size
+          print('PASS: unified source hash gate, complete frame and ID coverage, file hashes and lossless compact candidate export')
+          PY
+          node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/unified/preview.jsonl
+          node --experimental-default-type=module tools/test-ai-usagi-replay.mjs lab-evidence/unified/preview.jsonl
+      - name: Verify administrator comparison in desktop and mobile WebGL
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ai-compare-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/world/master-motion-v2-preview.html >/dev/null && break; sleep 1; done
+          node tools/test-ai-motion-compare-browser.mjs lab-evidence/unified/preview.jsonl | tee lab-evidence/browser-test.log
+          node tools/test-ai-motion-admin-entry.mjs | tee lab-evidence/admin-entry-test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-motion-lab-cpu-gate-evidence
+          path: lab-evidence/
+          if-no-files-found: warn
+          retention-days: 7

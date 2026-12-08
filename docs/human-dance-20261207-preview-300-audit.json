@@ -1,0 +1,86 @@
+{
+  "status": "admin_diagnostic_analysis_expanded_not_choreography_approved",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "code_commit": "e70a0e90c33de2c6a6bdcaa6accc883995966512",
+  "code_blob": "bd8274f333def71413e01927160bf29599fa1b9a",
+  "anchors_sha256": "b478a01d2038df79c35780b043e8c85a03c1849aded566eb2ed9ed434e5f400a",
+  "output_sha256": "84e6ac207daef041b7586dff0aeddfb40148c46c6983fa8d92503175979e8c6e",
+  "frame_range": [
+    180,
+    299
+  ],
+  "inferences": 960,
+  "members": {
+    "M1": {
+      "candidate_frames": 97,
+      "withheld_frames": 23,
+      "body_points": 1398,
+      "hand_points": 1035,
+      "foot_points": 572
+    },
+    "M2": {
+      "candidate_frames": 106,
+      "withheld_frames": 14,
+      "body_points": 1558,
+      "hand_points": 1481,
+      "foot_points": 635
+    },
+    "M3": {
+      "candidate_frames": 110,
+      "withheld_frames": 10,
+      "body_points": 1599,
+      "hand_points": 960,
+      "foot_points": 660
+    },
+    "M4": {
+      "candidate_frames": 116,
+      "withheld_frames": 4,
+      "body_points": 1699,
+      "hand_points": 1494,
+      "foot_points": 696
+    }
+  },
+  "m3_withheld": [
+    180,
+    211,
+    225,
+    227,
+    239,
+    240,
+    241,
+    242,
+    283,
+    284
+  ],
+  "policy": {
+    "user_authorized_diagnostic_range_expansion": true,
+    "verified_observed": "only reviewed owner and rotation",
+    "model_candidate": "unverified model estimates; missing remains null",
+    "inferred_occluded": "explicitly reviewed occlusion, same member/side/joint verified endpoints within 30 source frames; normalized shortest-arc smoothstep interpolation; never verified measurement",
+    "unknown": "no inference or promotion",
+    "self_test": "PASS 7 synthetic checks",
+    "actual_inferred_rotations": 0,
+    "verified_pose_frames": 0
+  },
+  "visual_review": {
+    "frames": [
+      180,
+      195,
+      210,
+      225,
+      240,
+      255,
+      270,
+      285,
+      299
+    ],
+    "notes": "M3 visually reviewed in sampled keyframes; torso and leg candidates often align; cross-arm/wrist gaps remain, including 270. No continuous identity certification."
+  },
+  "limitations": [
+    "Source/model hash verified; actual offline DWPose inference completed. Manually estimated per-member face ROI hints at five frames and interpolated centers; no independent continuous identity validation. DWPose two crops same model; 3D depth and hand ownership unresolved.",
+    "Prior 64/64 projected reference candidate record untouched; not actual full skeleton accuracy. No usable verified hand rotation endpoints for actual interpolation; policy tested on synthetic rotations only.",
+    "Analysis coverage extends through frame 299; no 10-second rig playback, full 41.2s choreography, beat sync, new Actions or deployment. No original video, audio, coordinate data or model outputs published. No other branches or automation settings changed."
+  ],
+  "next": "Extend reviewed member tracks in subsequent source windows, prioritize full diagnostic coverage while retaining unknown and inferred labels; independently validate body/hand ownership and actual rig before release."
+}

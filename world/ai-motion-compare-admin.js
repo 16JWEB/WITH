@@ -30,12 +30,12 @@ export function openAIComparison(T,canAccess){
  <label for="aiFile">분석 데이터 JSONL</label><input id="aiFile" type="file" accept=".jsonl,application/json,text/plain">
  <p id="aiStatus" role="status">파일 선택 대기</p>
  <details><summary>원본 영상 교차검증 (선택)</summary><p>분석 보고서와 원본 영상의 SHA256 일치 확인 후 로컬 영상만 표시합니다. 영상은 서버로 전송하지 않습니다.</p><label for="aiReport">pipeline-report.json</label><input id="aiReport" type="file" accept=".json,application/json"><label for="aiVideo">원본 영상</label><input id="aiVideo" type="file" accept="video/*"><p id="aiSourceStatus" role="status">원본 미선택</p><video id="aiOriginal" playsinline muted preload="metadata" hidden style="max-width:100%;width:100%;max-height:240px;object-fit:contain"></video></details>
- <div class="line"><label>멤버 <select id="aiTrack"></select></label><label>카메라 <select id="aiCamera"><option value="front">정면</option><option value="side">측면</option><option value="back">후면</option></select></label>
+ <div class="line"><label>추적 구간 <select id="aiTrack"></select></label><label>카메라 <select id="aiCamera"><option value="front">정면</option><option value="side">측면</option><option value="back">후면</option></select></label>
  <label>확대 <select id="aiZoom"><option value="body">전신</option><option value="left">왼손</option><option value="right">오른손</option></select></label></div>
  <div class="line"><button id="aiPlay" disabled>재생</button><button id="aiPrev" disabled>이전 프레임</button><button id="aiNext" disabled>다음 프레임</button><label>속도 <select id="aiSpeed"><option>.25</option><option>.5</option><option>.75</option><option selected>1</option></select></label></div>
  <label for="aiSeek">원본 프레임 탐색</label><input id="aiSeek" type="range" min="0" max="0" value="0" disabled>
  <p id="aiTime">—</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
- <p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지. 우사기는 기존 팔다리·손 메시와 과거 전신 외형 스냅샷을 결합합니다. 정식 외형 일치 및 관통은 별도 검수 대상입니다.</p></section>`;
+ <p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지 · 추적 ID는 실제 멤버 수가 아닙니다. 우사기는 기존 팔다리·손 메시와 과거 전신 외형 스냅샷을 결합합니다. 정식 외형 일치 및 관통은 별도 검수 대상입니다.</p></section>`;
  document.body.append(d);
  const $=id=>d.querySelector('#'+id),views=d.querySelector('.views'),status=$('aiStatus');
  const human=createAIMotionReplay(T),usagi=createAIUsagiReplay(T);
@@ -148,9 +148,16 @@ export function openAIComparison(T,canAccess){
    if(file.size>80*1024*1024)throw Error('80MB 이하 JSONL 파일을 선택하세요');
    status.textContent='분석 데이터 읽는 중';const text=await file.text();if(!guard()||token!==loadToken)return;
    rows=text.trim().split(/\r?\n/).map(JSON.parse);if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
-   const ids=[...new Set(rows.flatMap(r=>(r.motion_candidates||[]).map(c=>c.track_id)))];
-   if(!ids.length)throw Error('motion_candidates 데이터 없음');
-   $('aiTrack').replaceChildren(...ids.map(id=>new Option(id,id)));selectTrack(ids[0]);if($('aiReport').files[0]&&$('aiVideo').files[0])void verifySource();
+   const coverage=new Map();
+   for(const row of rows)for(const c of row.motion_candidates||[]){
+    const q=c.torso_quaternion_xyzw;
+    if(typeof c.track_id!=='string'||!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||Math.abs(Math.hypot(...q)-1)>.001)continue;
+    coverage.set(c.track_id,(coverage.get(c.track_id)||0)+1);
+   }
+   const ids=[...coverage.keys()].sort((a,b)=>coverage.get(b)-coverage.get(a)||a.localeCompare(b));
+   if(!ids.length)throw Error('사용 가능한 몸통 관절 후보 없음');
+   $('aiTrack').replaceChildren(...ids.map(id=>new Option(id+' · '+coverage.get(id)+'프레임',id)));
+   selectTrack(ids[0]);if($('aiReport').files[0]&&$('aiVideo').files[0])void verifySource();
   }catch(e){if(!closed&&token===loadToken)fail(e);}};
   $('aiTrack').onchange=()=>{try{selectTrack($('aiTrack').value);}catch(e){fail(e);}};
   $('aiPlay').onclick=()=>{if(clips){if(!playing&&t>=clips.h.end)t=clips.h.start;setPlaying(!playing);dirty=true;}};

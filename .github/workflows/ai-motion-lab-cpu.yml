@@ -305,6 +305,42 @@ jobs:
               assert all(x[k]==y[k] for k in ('frame','relative_seconds','source_pts_seconds','shot_id','cut_before'))
           print('PASS: independent ROI chunks, out-of-scope rejection, full coverage, baseline and timing retention')
           PY
+      - name: Verify additional hand ROI and model-local precision candidates
+        shell: bash
+        run: |
+          python -m py_compile tools/ai_motion_lab/precision_v4.py
+          source=/tmp/ai-motion-lab/two-person-browser.webm
+          model=/tmp/ai-motion-lab/hand.task
+          sha=$(sha256sum "$model" | cut -d' ' -f1)
+          python tools/ai_motion_lab/precision_v4.py infer --source "$source" --baseline lab-evidence/formation-batch --hand-model "$model" --model-sha256 "$sha" --start 0 --end 7 --output /tmp/precision-v4/000-007.jsonl
+          python tools/ai_motion_lab/precision_v4.py finalize --source "$source" --baseline lab-evidence/formation-batch --chunks /tmp/precision-v4 --output lab-evidence/precision-v4
+          python - <<'PY'
+          import json, math, hashlib
+          from pathlib import Path
+          a=Path('lab-evidence/formation-batch')
+          b=Path('lab-evidence/precision-v4')
+          m=json.loads((b/'pipeline-report.json').read_text())
+          assert m['status']=='precision_v4_complete' and m['processed_frames']==8
+          for name,sha in m['files_sha256'].items():
+              assert hashlib.sha256((b/name).read_bytes()).hexdigest()==sha
+          before=[json.loads(l) for l in (a/'preview.jsonl').open()]
+          after=[json.loads(l) for l in (b/'preview.jsonl').open()]
+          assert len(before)==len(after)==8
+          for x,y in zip(before,after):
+              assert all(x[k]==y[k] for k in ('frame','relative_seconds','source_pts_seconds','shot_id','cut_before'))
+              assert len(x['motion_candidates'])==len(y['motion_candidates'])
+              for p,q in zip(x['motion_candidates'],y['motion_candidates']):
+                  assert all(q[k]==v for k,v in p.items() if k!='hand_geometry_separate_model_space')
+                  old={h['side']:h for h in p['hand_geometry_separate_model_space']}
+                  new={h['side']:h for h in q['hand_geometry_separate_model_space']}
+                  assert set(old)<=set(new)
+                  assert len(new)==len(q['hand_geometry_separate_model_space'])
+                  for h in new.values():
+                      for chain in h['finger_model_local_swing_xyzw'].values():
+                          for quat in chain:
+                              assert quat is None or (len(quat)==4 and abs(math.hypot(*quat)-1)<1e-6)
+          print('PASS: actual CPU retry, frame and body retention, unique hands, normalized model-local swing candidates')
+          PY
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

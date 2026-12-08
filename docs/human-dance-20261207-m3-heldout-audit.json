@@ -1,0 +1,84 @@
+{
+  "status": "diagnostic_only_required_gate_failed",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "manual_sha256": "f9781646a7e95897a6c1473c7279cbf14ba373e375929235f90b1aa7ea939862",
+  "heldout_sha256": "f23b91b844414bfdaa3f19af06d65f9372b966e13569d0d4ce6ff1244e7b9153",
+  "result_sha256": "de24a355508bb9f7c63481170f36b7705ea49e448bf079756a2adfa809cb44db",
+  "review_sha256": "3e07bb1b4db6f521211b4e17d19973998d2775e08f5d3d855fd537a6460f1dfd",
+  "code_commit": "e0c29956c92aa2da77f289a569a9d68cf1668a30",
+  "code_blob": "f9f831ecff507b7b5d107e6f6548431f43b8f02b",
+  "inferences": 150,
+  "frames": [
+    {
+      "frame": 122,
+      "prior_hits": 7,
+      "guided_hits": 8
+    },
+    {
+      "frame": 127,
+      "prior_hits": 8,
+      "guided_hits": 8
+    },
+    {
+      "frame": 129,
+      "prior_hits": 8,
+      "guided_hits": 8
+    },
+    {
+      "frame": 143,
+      "prior_hits": 7,
+      "guided_hits": 8
+    },
+    {
+      "frame": 160,
+      "prior_hits": 7,
+      "guided_hits": 8
+    },
+    {
+      "frame": 161,
+      "prior_hits": 7,
+      "guided_hits": 6
+    },
+    {
+      "frame": 162,
+      "prior_hits": 7,
+      "guided_hits": 8
+    },
+    {
+      "frame": 169,
+      "prior_hits": 5,
+      "guided_hits": 8
+    }
+  ],
+  "guided_hits": 62,
+  "reference_points": 64,
+  "heldout_frames": [
+    {
+      "frame": 168,
+      "hits": 8,
+      "reference_points": 8
+    },
+    {
+      "frame": 170,
+      "hits": 8,
+      "reference_points": 8
+    }
+  ],
+  "remaining_errors_px": {
+    "frame": 161,
+    "screen_left_elbow": 16,
+    "screen_left_wrist": 16.9
+  },
+  "hand_ownership": {
+    "withheld": 20,
+    "accepted": 0
+  },
+  "approved_frames": 0,
+  "method": "Actual source CPU inference; six ROI variants, original/mirror, anatomical model label remapping for body and hands, coherent arm-chain selection and separate knee candidates. Freeze frame 169 chosen crop settings for 168/170 before scoring visually annotated neighboring frames.",
+  "limitations": [
+    "Same model and near-identical adjacent pose; held-out reference points are approximate visual annotations, not independent ground truth. Candidate selection uses original guided reference points, does not guarantee torso or whole-body continuity.",
+    "Hand ownership requires all rival wrists and remains unverified. No new motion, browser, audio or full-body approval. Preserve previous withheld records, no range extension, deployment or automation changes. No media or derived coordinates committed."
+  ],
+  "next": "Investigate 161 left-arm residual and improve competing wrist and visible hand ownership evidence without fabricating hidden fingers."
+}

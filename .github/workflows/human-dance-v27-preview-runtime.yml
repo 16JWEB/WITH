@@ -2,7 +2,7 @@ name: Human dance V2-7 offline preview runtime
 on:
   push:
     branches: [admin/human-dance-20261207-41s]
-    paths: ['.github/workflows/human-dance-v27-preview-runtime.yml']
+    paths: ['.github/workflows/human-dance-v27-preview-runtime.yml','world/human-dance-v27-visual-trial-admin.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          node --check world/human-dance-v27-visual-trial-admin.mjs
           mkdir -p preview-runtime/world
           find world -maxdepth 1 -type f \( -name '*.js' -o -name '*.mjs' \) -exec cp {} preview-runtime/world/ \;
           git rev-parse HEAD > preview-runtime/commit.txt

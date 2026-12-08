@@ -61,7 +61,10 @@ export function createHumanShell(T){
   // A swept crown and low gathered back, kept close to the head for dance.
   {const p=cap.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);p.setY(i,y+.055*x*Math.max(0,z));}p.needsUpdate=true;cap.geometry.computeVertexNormals();}
   ell('hairBack',head.clone().add(V(0,.009,-.061)),[.079,.094,.043],hair,28,20);
-  ell('bun',head.clone().add(V(0,.064,-.100)),[.040,.043,.035],hair,24,16);
+  // Juni concept 2: high ponytail, simplified closed mesh; rigid head-bound in first pass.
+  ell('bun',head.clone().add(V(0,.117,-.076)),[.029,.028,.030],hair,16,12);
+  rings('hairPonytail',head,V(0,-1,0),[[-.123,.019,.022,0,-.087],[-.095,.032,.032,0,-.112],[-.050,.037,.031,0,-.145],[.005,.035,.029,0,-.163],[.061,.030,.025,0,-.169],[.112,.022,.018,0,-.175],[.155,.013,.011,0,-.181],[.182,.002,.003,0,-.187]],hair,16);
+  ell('hairTie',head.clone().add(V(0,.107,-.096)),[.026,.011,.026],shirt,14,8);
   for(const s of S){const d=s==='L'?-1:1;const lock=ell('templeHair'+s,head.clone().add(V(d*.076,.041,-.016)),[.014,.061,.048],hair,20,14);lock.rotation.z=d*.12;}
   // Small swept fringe pieces, with muted highlights, not a helmet-like cap.
   const hairLight=mat(0x41332b,.86);

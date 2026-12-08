@@ -1,0 +1,40 @@
+name: JUNI V2 administrator integration
+on:
+  push:
+    branches: ['admin/juni-v2-menu-integration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: |
+          node --experimental-default-type=module --input-type=module -e "import * as T from 'three';import {createConnectedShell} from './world/juni-shell-connected-v2-admin.js';import {createShellDance} from './world/human-shell-dance-v1-admin.js';import assert from 'node:assert/strict';const s=createConnectedShell(T);console.log(JSON.stringify(s.verify()));const e=createShellDance(T,{shellFactory:createConnectedShell,modelTitle:'JUNI V2'});console.log(JSON.stringify(e.verify()));assert.throws(()=>e.preview(()=>false),/Admin required/);"
+          node --experimental-default-type=module tools/test-human-shell-dance-v1.mjs
+  browser:
+    needs: geometry
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chrome
+      - run: |
+          python3 -m http.server 8765 >/tmp/juni-server.log 2>&1 &
+          node --experimental-default-type=module tools/test-juni-v2-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-v2-admin-screens
+          path: artifacts/juni-v2/
+          if-no-files-found: warn

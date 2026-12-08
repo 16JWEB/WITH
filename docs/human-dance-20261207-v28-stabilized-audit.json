@@ -1,0 +1,61 @@
+{
+  "status": "V2-8 local visual and mechanical diagnostic; not released choreography",
+  "base_head": "002e3c0ddf70affed559e2715d6f21cfd0222cbb",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "candidate_sha256": "8ecab38df11948e91bb8a7dd5e53abf26605ff199965ad3eeca73eff895ccfc7",
+  "raw_commit": "bc53d05015b7b43aee2044e20528189153a3c42e",
+  "stabilized_commit": "a6c9ce7fcab04e04bc47155d658296fe2a7e2c19",
+  "local_repository_blob_match": {
+    "raw": "51fcc226e05de052d2ea6593e75efc4968dde79e",
+    "stabilized": "ac597dac36d7f05df1cdbd05f89d2e0b40605d9e"
+  },
+  "method": "Use actual existing connected 67-bone mesh offline with prior Three.js runtime. Extend raw candidate window to 470..494. Explicit projected ankle hypotheses at 470,474,486,494: knee plus [-8,34] pixels, not observations. Three-pass temporal quaternion rate limiting at 7 degrees per 120Hz sample, small clavicle roll proxy, recompute mesh floor clearance after stabilization. No changes to V27 module or source data. Root and jump remain hypotheses.",
+  "metrics": {
+    "source_windows": [
+      [
+        350,
+        378
+      ],
+      [
+        470,
+        494
+      ]
+    ],
+    "frames": 54,
+    "video_duration_seconds": 1.8,
+    "video_sha256": "ad2d140f45f3f854e667824c515732ed0eddb103d0d44330663e9dbef9349d79",
+    "samples_120hz": 210,
+    "bones": 67,
+    "vertices": 20721,
+    "triangles": 39672,
+    "prior_v27_max_step_degrees": 43.560675541016664,
+    "extended_raw_max_step_degrees": 27.255363261656573,
+    "stabilized_max_step_degrees": 7.000000000000518,
+    "max_rotation_change_from_raw_degrees": 24.6744591878831,
+    "worst_frame": 482.25,
+    "worst_bone": "forearmL",
+    "max_bone_length_error": 2.220446049250313e-16,
+    "reviewed_projected_directions": 124,
+    "mean_projected_direction_error_degrees": 1.0423795667752358,
+    "max_projected_direction_error_degrees": 24.461292243616715,
+    "minimum_mesh_y": -4.783178887690642e-10,
+    "clearance_residual_min": -1.7137765651042969e-9,
+    "clearance_residual_max": 1.7247833092315368e-9,
+    "max_root_step": 0.018606366654687935,
+    "max_jump_proxy": 0.11594506561352819,
+    "hand_active_render_frames": 6,
+    "foot_active_render_frames": 14
+  },
+  "visual_review": [
+    "Rendered actual mesh from front and side; inspected frames 350 and 480. Standing and diagonal raised arm visually present, but hand orientation and side knee/foot poses do not establish source fidelity.",
+    "124 projected limb-direction comparisons use prior manual/model anchor candidates excluding missing original ankle points; not an independent accuracy test. 24.46 degree worst error remains.",
+    "7 degree rate cap is imposed by the filter; not proof of accurate or natural motion, and 24.67 degree deviation from raw estimates may suppress accents.",
+    "Floor clearance uses minimum of all actual mesh vertices, not measured foot plant or slip; jump height/root motion not calibrated."
+  ],
+  "limitations": [
+    "No new model inference; hand/finger and foot proxies from earlier sparse detections, not verified hand sequence. No independent true depth, side identity, full torso yaw or weight transfer measurement.",
+    "Two disjoint source windows; no 41.2-second full track, no source audio, no browser or in-game validation. CPU raster projection of actual Three.js skinned mesh. No new Actions claim; local test only.",
+    "Original data, V27, other members, main, official world and automation settings unchanged by this work. No source media published."
+  ],
+  "next": "Use independent pose model on exact source, verify occluded ankle and forearm direction with additional observations; evaluate contact/slip, palm normals and articulated fingers before increasing approved playback length."
+}

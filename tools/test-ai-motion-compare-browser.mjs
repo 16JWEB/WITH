@@ -31,6 +31,15 @@ try{
    assert((await d.locator('#aiOriginal').getAttribute('src')).startsWith('blob:'));
    await d.locator('summary').click();
   }
+  const collisionRows=[];
+  for(let i=0;i<8;i++){
+   await d.locator('#aiSeek').fill(String(i));
+   await frame.locator('#aiMotionCompare[data-frame="'+i+'"]').waitFor();
+   const m=await d.evaluate(el=>({frame:Number(el.dataset.frame),samples:Number(el.dataset.collisionSamples),hits:Number(el.dataset.collisionHits),depth:Number(el.dataset.collisionDepth)}));
+   assert(m.samples>0&&Number.isFinite(m.depth)&&m.depth>=0&&m.hits>=0&&m.hits<=m.samples);
+   collisionRows.push(m);
+  }
+  console.log(name+' Usagi conservative distal-body collision candidates '+JSON.stringify(collisionRows));
   await d.locator('#aiSeek').fill('4');
   await frame.locator('#aiMotionCompare[data-frame="4"]').waitFor();
   await d.locator('#aiNext').click();await frame.locator('#aiMotionCompare[data-frame="5"]').waitFor();

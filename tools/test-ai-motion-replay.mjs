@@ -43,6 +43,13 @@ try{
   lab.sample(r,clip,clip.end);lab.sample(r,clip,t);
   assert.deepEqual(r.skeleton.bones.map(b=>b.quaternion.toArray()),snap);
   assert(!lab.sample(r,clip,clip.end+1).available);
+  const late=structuredClone(rows);
+  for(const i of [0,1,7])late[i].motion_candidates=late[i].motion_candidates.filter(c=>c.track_id!==id);
+  const trimmed=lab.bake(lab.build(late,id));
+  assert.equal(trimmed.keys[0].frame,2);
+  assert.equal(trimmed.keys.at(-1).frame,6);
+  assert(!lab.sample(r,trimmed,rows[0].relative_seconds).available);
+  assert(lab.sample(r,trimmed,trimmed.start).available);
   const missing=structuredClone(rows);missing[3].motion_candidates=missing[3].motion_candidates.filter(c=>c.track_id!==id);
   const gap=lab.bake(lab.build(missing,id));assert(!lab.sample(r,gap,(gap.keys[2].t+gap.keys[3].t)/2).available);
  }

@@ -7,6 +7,7 @@ on:
       - 'world/ai-motion-replay-admin.js'
       - 'world/ai-usagi-replay-admin.js'
       - 'world/ai-motion-compare-admin.js'
+      - 'world/ai-usagi-reference-shell-admin.js'
       - 'world/master-motion-v2-preview.html'
       - 'tools/test-ai-motion-compare-browser.mjs'
       - 'tools/test-ai-usagi-replay.mjs'
@@ -186,7 +187,8 @@ jobs:
         shell: bash
         run: |
           python -m py_compile tools/ai_motion_lab/analyze.py
-          source=/tmp/ai-motion-lab/two-person.mp4
+          ffmpeg -v error -i /tmp/ai-motion-lab/two-person.mp4 -c:v libx264 -crf 10 -pix_fmt yuv420p -an /tmp/ai-motion-lab/two-person-browser.mp4
+          source=/tmp/ai-motion-lab/two-person-browser.mp4
           args=(--source "$source" --pose-model /tmp/ai-motion-lab/pose.task --hand-model /tmp/ai-motion-lab/hand.task --max-people 4)
           if python tools/ai_motion_lab/analyze.py "${args[@]}" --source-sha256 invalid --output /tmp/ai-invalid; then exit 1; fi
           test ! -e /tmp/ai-invalid

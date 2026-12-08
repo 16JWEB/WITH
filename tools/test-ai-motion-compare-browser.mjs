@@ -19,6 +19,18 @@ try{
   await d.locator('#aiFile').setInputFiles(process.argv[2]||'lab-evidence/two-person/motion.jsonl');
   await frame.locator('#aiMotionCompare[data-available="true"]').waitFor();
   assert.equal(await d.locator('#aiTrack option').count(),2);
+  if(process.argv[2]?.includes('unified/preview.jsonl')){
+   await d.locator('summary').click();
+   await d.locator('#aiReport').setInputFiles('lab-evidence/unified/pipeline-report.json');
+   await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/fixture.mp4');
+   await d.locator('#aiSourceStatus').filter({hasText:'해시 불일치'}).waitFor();
+   assert.equal(await d.getAttribute('data-source-verified'),'false');
+   await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/two-person.mp4');
+   await frame.locator('#aiMotionCompare[data-source-verified="true"]').waitFor();
+   await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#aiOriginal')?.readyState>=1);
+   assert((await d.locator('#aiOriginal').getAttribute('src')).startsWith('blob:'));
+   await d.locator('summary').click();
+  }
   await d.locator('#aiSeek').fill('4');
   await frame.locator('#aiMotionCompare[data-frame="4"]').waitFor();
   await d.locator('#aiNext').click();await frame.locator('#aiMotionCompare[data-frame="5"]').waitFor();

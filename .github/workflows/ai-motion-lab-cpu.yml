@@ -4,6 +4,8 @@ on:
     branches: [admin/ai-motion-lab-v1]
     paths:
       - 'tools/ai_motion_lab/**'
+      - 'world/ai-motion-replay-admin.js'
+      - 'tools/test-ai-motion-replay.mjs'
       - '.github/workflows/ai-motion-lab-cpu.yml'
   workflow_dispatch:
 permissions:
@@ -163,6 +165,13 @@ jobs:
           python -m py_compile tools/ai_motion_lab/motion_candidates.py tools/ai_motion_lab/test_motion_candidates.py
           python tools/ai_motion_lab/motion_candidates.py --input lab-evidence/two-person/refined.jsonl --manifest lab-evidence/two-person/manifest.json --output lab-evidence/two-person/motion.jsonl
           python tools/ai_motion_lab/test_motion_candidates.py --before lab-evidence/two-person/refined.jsonl --after lab-evidence/two-person/motion.jsonl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify actual 67-bone V2 rig and continuous timestamp replay
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0
+          node --experimental-default-type=module tools/test-ai-motion-replay.mjs lab-evidence/two-person/motion.jsonl | tee lab-evidence/rig-replay.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

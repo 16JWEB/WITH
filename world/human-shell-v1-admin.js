@@ -7,7 +7,7 @@ export function createHumanShell(T){
   const rig=createMasterMotionV2(T).character(),group=new T.Group(),shell=new T.Group(),geometries=[],materials=[],parts={};group.name='HUMAN SHELL V1';group.add(rig.group,shell);rig.group.visible=false;
   const at=n=>rig.bones[n].getWorldPosition(V());
   const mat=(color,roughness=.82)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness:0});materials.push(m);return m;};
-  const skin=mat(0xc9967b),shirt=mat(0x202127,.94),pants=mat(0x17191f,.94),shoe=mat(0x303139),hair=mat(0x36251f),white=mat(0xe7ddd3),iris=mat(0x584136),pupil=mat(0x20191a),lip=mat(0x965b56),brow=mat(0x463029),sole=mat(0x44474d);
+  const skin=mat(0xd1a58c,.8),shirt=mat(0x343b47,.92),pants=mat(0x23282e,.94),shoe=mat(0x36383d),hair=mat(0x322822,.83),white=mat(0xe0d9cf),iris=mat(0x493b33),pupil=mat(0x211c1b),lip=mat(0xad7569),brow=mat(0x504039),sole=mat(0x52565c);
   function add(n,g,m){geometries.push(g);const mesh=new T.Mesh(g,m);mesh.name=n;shell.add(mesh);parts[n]=mesh;return mesh;}
   // Closed indexed ring geometry, along an arbitrary axis. Each ring has
   // local x/z radii and optional lateral/forward offset. Smooth normals.
@@ -28,14 +28,20 @@ export function createHumanShell(T){
   rings('neck',at('neck'),V(0,1,0),[[-.085,.065,.057],[-.03,.054,.049],[.025,.044,.042],[.075,.045,.044],[.10,.050,.047]],skin);
   // Oval head with tapered jaw, rounded cranium and small facial features.
   rings('face',head,V(0,1,0),[[-.075,.029,.042,0,.025],[-.057,.052,.061,0,.018],[-.025,.073,.076,0,.009],[.014,.083,.084],[.055,.087,.086],[.095,.075,.079],[.122,.052,.058],[.133,.008,.010]],skin,36);
-  ell('nose',head.clone().add(V(0,.012,.084)),[.013,.022,.017],skin,16,12);
-  ell('mouth',head.clone().add(V(0,-.035,.074)),[.025,.004,.004],lip,20,10);
+  // A shaped bridge, tip and tapered base instead of a spherical button nose.
+  rings('nose',head,V(0,1,0),[[-.023,.003,.003,0,.079],[-.017,.011,.009,0,.081],[-.010,.014,.013,0,.086],[.001,.010,.016,0,.088],[.018,.006,.009,0,.082],[.037,.004,.004,0,.078],[.047,.002,.002,0,.075]],skin,20);
+  const mouth=ell('mouth',head.clone().add(V(0,-.037,.076)),[.022,.0045,.005],lip,24,12);
+  // Subtle cupid's bow; keep the single mouth region and original jaw binding.
+  {const p=mouth.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);p.setY(i,y*(.82+.18*Math.cos(x*Math.PI/2))-.16*Math.exp(-x*x*13)*Math.max(0,y));p.setZ(i,z*(.70+.30*(1-Math.abs(x))));}p.needsUpdate=true;mouth.geometry.computeVertexNormals();}
   for(const s of S){const d=s==='L'?-1:1;
-   ell('ear'+s,head.clone().add(V(d*.084,.012,.001)),[.014,.024,.018],skin,16,12);
-   ell('eyeWhite'+s,head.clone().add(V(d*.034,.039,.076)),[.022,.010,.010],white,20,12);
-   ell('iris'+s,head.clone().add(V(d*.034,.039,.084)),[.010,.009,.005],iris,16,10);
-   ell('pupil'+s,head.clone().add(V(d*.034,.039,.088)),[.0045,.0055,.0025],pupil,12,8);
-   const eyebrow=ell('brow'+s,head.clone().add(V(d*.034,.057,.079)),[.024,.0035,.004],brow,16,8);eyebrow.rotation.z=-d*.10;
+   ell('ear'+s,head.clone().add(V(d*.081,.009,-.004)),[.011,.025,.015],skin,16,12);
+   const eye=ell('eyeWhite'+s,head.clone().add(V(d*.032,.035,.075)),[.0165,.0061,.0082],white,24,14);eye.rotation.y=d*.22;eye.rotation.z=d*.055;
+   // Almond-shaped opening: narrow the outer corners, not the eyeball centre.
+   {const p=eye.geometry.attributes.position;for(let i=0;i<p.count;i++){p.setY(i,p.getY(i)*(.65+.35*(1-Math.abs(p.getX(i)))));}p.needsUpdate=true;eye.geometry.computeVertexNormals();}
+   ell('iris'+s,head.clone().add(V(d*.032,.035,.082)),[.0065,.0061,.003],iris,16,10);
+   ell('pupil'+s,head.clone().add(V(d*.032,.035,.0848)),[.003,.0035,.0015],pupil,12,8);
+   const eyebrow=ell('brow'+s,head.clone().add(V(d*.033,.050,.076)),[.0185,.0024,.003],brow,18,10);eyebrow.rotation.y=d*.22;eyebrow.rotation.z=-d*.075;
+   {const p=eyebrow.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+.32*(1-p.getX(i)*p.getX(i)));p.needsUpdate=true;eyebrow.geometry.computeVertexNormals();}
    // Smooth shoulder cap transitions into a tapered arm and wrist.
    ell('shoulder'+s,at('upperArm'+s),[.070,.073,.069],skin);
    limb('upperArm'+s,'upperArm'+s,'forearm'+s,[[0,.064,.063],[.18,.068,.064],[.42,.059,.057],[.70,.045,.045],[1.04,.039,.040]],skin);
@@ -51,10 +57,15 @@ export function createHumanShell(T){
    const f=at('foot'+s);ell('shoe'+s,f.clone().add(V(0,-.014,.065)),[.047,.040,.116],shoe);ell('sole'+s,f.clone().add(V(0,-.031,.065)),[.049,.018,.119],sole);
   }
   // Rounded scalp cap with a front hairline, back volume and a small bun.
-  const cap=ell('hairCap',head.clone().add(V(0,.084,-.019)),[.091,.071,.091],hair,32,20);
-  ell('hairBack',head.clone().add(V(0,.012,-.061)),[.081,.101,.047],hair,28,20);
-  ell('bun',head.clone().add(V(0,.098,-.109)),[.055,.059,.052],hair,24,16);
-  for(const s of S){const d=s==='L'?-1:1;const lock=ell('templeHair'+s,head.clone().add(V(d*.075,.048,-.009)),[.019,.071,.056],hair,20,14);lock.rotation.z=d*.10;}
+  const cap=ell('hairCap',head.clone().add(V(0,.084,-.022)),[.089,.066,.090],hair,32,20);
+  // A swept crown and low gathered back, kept close to the head for dance.
+  {const p=cap.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);p.setY(i,y+.055*x*Math.max(0,z));}p.needsUpdate=true;cap.geometry.computeVertexNormals();}
+  ell('hairBack',head.clone().add(V(0,.009,-.061)),[.079,.094,.043],hair,28,20);
+  ell('bun',head.clone().add(V(0,.064,-.100)),[.040,.043,.035],hair,24,16);
+  for(const s of S){const d=s==='L'?-1:1;const lock=ell('templeHair'+s,head.clone().add(V(d*.076,.041,-.016)),[.014,.061,.048],hair,20,14);lock.rotation.z=d*.12;}
+  // Small swept fringe pieces, with muted highlights, not a helmet-like cap.
+  const hairLight=mat(0x41332b,.86);
+  for(let i=0;i<3;i++){const fringe=ell('hairSweep'+i,head.clone().add(V(-.035+i*.025,.090+i*.006,.041-i*.006)),[.028,.027,.035],i===1?hairLight:hair,14,10);fringe.rotation.z=-.30;}
   group.updateMatrixWorld(true);
   function showRig(on){rig.group.visible=on;shell.visible=!on;}
   function dispose(){group.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();rig.dispose();}

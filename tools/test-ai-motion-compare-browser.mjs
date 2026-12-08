@@ -14,6 +14,7 @@ try{
   const frame=page.frameLocator('iframe');await frame.locator('#aiCompare').click();
   const d=frame.locator('#aiMotionCompare');
   await d.locator('canvas').waitFor();
+  assert.equal(await d.getAttribute('data-usagi-shell'),'true','reference body, ears and tail mounted');
   await frame.locator('#aiMotionCompare[data-rendered="true"]').waitFor();
   await d.locator('#aiFile').setInputFiles(process.argv[2]||'lab-evidence/two-person/motion.jsonl');
   await frame.locator('#aiMotionCompare[data-available="true"]').waitFor();

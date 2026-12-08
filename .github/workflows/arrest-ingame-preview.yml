@@ -1,7 +1,7 @@
 name: Arrest admin preview browser gate
 on:
   push:
-    branches: [admin/arrest-ingame-preview, admin/arrest-quick-full-preview]
+    branches: [admin/arrest-ingame-preview, admin/arrest-quick-full-preview, admin/arrest-dual-preview]
     paths:
       - 'world/human-arrest-*'
       - 'world/human-dance-v29-*'

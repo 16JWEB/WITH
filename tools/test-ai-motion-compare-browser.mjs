@@ -15,7 +15,7 @@ try{
   const d=frame.locator('#aiMotionCompare');
   await d.locator('canvas').waitFor();
   await frame.locator('#aiMotionCompare[data-rendered="true"]').waitFor();
-  await d.locator('#aiFile').setInputFiles('lab-evidence/two-person/motion.jsonl');
+  await d.locator('#aiFile').setInputFiles(process.argv[2]||'lab-evidence/two-person/motion.jsonl');
   await frame.locator('#aiMotionCompare[data-available="true"]').waitFor();
   assert.equal(await d.locator('#aiTrack option').count(),2);
   await d.locator('#aiSeek').fill('4');

@@ -1,0 +1,57 @@
+{
+  "status": "stage_1B_partial_not_accuracy_approved",
+  "date": "2026-12-08",
+  "base": "0a0f3fb3a6a024a1cc18dbe0a34af39ddf1a3da6",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "model_sha256": "94ca58fa2d6c4530b6957ac9548084ebc2fa27ed71e4e01f0b73844306ed01a6",
+  "method": "Existing track_opening.py --end 120, original opening input. Recomputed frames 30-59 exactly match prior JSON rows. New frames 60-119, 480 new crop inferences; 720 total this run.",
+  "output_sha256": "c751a630936c6a42889a5572c0041bad33d0ca68295644193fb8a59fe9f5abaf",
+  "new_frames": [
+    60,
+    119
+  ],
+  "counts": {
+    "M1": {
+      "accepted": 59,
+      "body": 933,
+      "hands": 1012,
+      "feet": 349
+    },
+    "M2": {
+      "accepted": 55,
+      "body": 794,
+      "hands": 212,
+      "feet": 328
+    },
+    "M3": {
+      "accepted": 59,
+      "body": 872,
+      "hands": 436,
+      "feet": 354
+    },
+    "M4": {
+      "accepted": 60,
+      "body": 957,
+      "hands": 723,
+      "feet": 360
+    }
+  },
+  "review": {
+    "frames": [
+      60,
+      75,
+      90,
+      105,
+      113,
+      119
+    ],
+    "finding": "M3 candidate stays on intended blue performer in reviewed accepted frames; frame 113 withheld despite visible performer. No identity substitution. Missing observations and low hand agreement remain. No formation crossing in reviewed frames."
+  },
+  "limitations": [
+    "Two crops of same model, not independent ground truth.",
+    "No full identity, 3D depth, hand ownership, beat sync or mesh validation.",
+    "No new Actions run for preceding code commit; local real source inference only.",
+    "No private media or landmarks committed."
+  ],
+  "next": "Diagnose frame 113 rejection and improve hand confidence without relaxing identity gate; continue opening tracking beyond 119 only after review."
+}

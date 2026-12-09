@@ -54,7 +54,7 @@ export function fitChainBearing(upper,lower,ab,bc,wa=1,wb=1,maxRotation=Math.PI)
  if(!terms||Math.hypot(x,y)<1e-8)return 0;
  return clamp(Math.atan2(y,x),-maxRotation,maxRotation);
 }
-export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false}={}){
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -82,6 +82,10 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
  function vector(a,c){return V().set(c[0]-a[0],a[1]-c[1],0);}
  function limitedDirection(a,c,max){const angle=a.angleTo(c);if(angle<1e-7)return c.clone();const q=Q().setFromUnitVectors(a,c);return a.clone().applyQuaternion(Q().slerp(q,Math.min(1,max/angle))).normalize();}
  const manualBends=manualReviewRange?manualBendTrack(rows,manualReviewRange):null;
+ const donorRows=donorBodyFit&&manualReviewRange?rows.filter(r=>r.frame>=manualReviewRange[0]&&r.frame<=manualReviewRange[1]):[];
+ const donorRoot=donorRows.length?midpoint(donorRows[0].points[6],donorRows[0].points[9]):null;
+ const torsoLength=b.upperArmL.getWorldPosition(V()).add(b.upperArmR.getWorldPosition(V())).multiplyScalar(.5).distanceTo(b.thighL.getWorldPosition(V()).add(b.thighR.getWorldPosition(V())).multiplyScalar(.5));
+ const donorScale=donorRows.length?Math.max(1,median(donorRows.map(r=>{const a=midpoint(r.points[0],r.points[3]),h=midpoint(r.points[6],r.points[9]);return Math.hypot(a[0]-h[0],a[1]-h[1])/Math.max(.1,torsoLength);} ))):scale;
  const track=connected?chains.map(([j,k,l],chain)=>{
   const L=lengths[chain*2],M=lengths[chain*2+1],poses=[];let previous=null;
   for(const row of rows){
@@ -184,7 +188,17 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   const lean=clamp(-Math.atan2(shoulder[0]-hip[0],Math.max(20,hip[1]-shoulder[1])),-.45,.45);
   b.pelvis.quaternion.setFromEuler(new T.Euler(0,0,clamp(-Math.atan2(p[9][1]-p[6][1],Math.max(20,Math.abs(p[9][0]-p[6][0]))),-.22,.22)));
   b.spine.quaternion.setFromEuler(new T.Euler(0,0,lean*.4));b.chest.quaternion.setFromEuler(new T.Euler(0,0,lean*.35));
-  target.group.position.set(clamp((hip[0]-base[0])/Math.max(scale,1),-.7,.7),0,0);target.group.updateMatrixWorld(true);
+  if(donorRoot){
+   // Actual annotated hip/shoulder lines control the torso independently.
+   // Horizontal translation is relative to the first donor frame, not the old M3 track.
+   const pelvisRoll=clamp(Math.atan2(p[6][1]-p[9][1],Math.max(8,p[9][0]-p[6][0])),-.30,.30);
+   const shoulderRoll=clamp(Math.atan2(p[0][1]-p[3][1],Math.max(8,p[3][0]-p[0][0])),-.35,.35);
+   b.pelvis.quaternion.setFromEuler(new T.Euler(0,0,pelvisRoll));
+   b.spine.quaternion.setFromEuler(new T.Euler(0,0,clamp(lean-pelvisRoll,-.45,.45)));
+   b.chest.quaternion.setFromEuler(new T.Euler(0,0,clamp(shoulderRoll-lean,-.35,.35)));
+   target.group.position.set(clamp((hip[0]-donorRoot[0])/donorScale,-.7,.7),0,0);
+  }else target.group.position.set(clamp((hip[0]-base[0])/Math.max(scale,1),-.7,.7),0,0);
+  target.group.updateMatrixWorld(true);
   if(connected)aimConnected(a,z,u);else for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
   // Approximate floor alignment via actual deformed mesh, not measured contact.
   rig.skeleton.update();const pos=target.mesh.geometry.attributes.position,v=V();let low=Infinity;
@@ -197,7 +211,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
    v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
   });
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees};
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

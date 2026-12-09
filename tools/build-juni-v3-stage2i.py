@@ -124,7 +124,7 @@ def sculpt(p):
     dy=-.0012*chin
     cheek=bell(ax,.046,.018)*bell(z,1.529,.020)*anterior
     hollow=bell(ax,.042,.017)*bell(z,1.499,.017)*anterior
-    dy+=-.0018*cheek-.0008*hollow
+    dy+=-.0022*cheek-.0010*hollow
     bridge=bell(x,0,.009)*bell(z,1.542,.017)*anterior
     tip=bell(x,0,.010)*bell(z,1.523,.0075)*anterior
     alar=bell(ax,.013,.006)*bell(z,1.516,.007)*anterior
@@ -134,10 +134,10 @@ def sculpt(p):
     upper=bell(x,0,.021)*bell(z,1.495,.004)*anterior
     lower_lip=bell(x,0,.021)*bell(z,1.483,.005)*anterior
     corner=bell(ax,.021,.005)*bell(z,1.490,.007)*anterior
-    dy+=.00095*upper+.00055*lower_lip
-    dz+=.00140*corner+.0005*upper-.0002*lower_lip
+    dy+=.00125*upper+.00085*lower_lip
+    dz+=.00165*corner+.0005*upper-.0002*lower_lip
     eye_outer=bell(ax,eye_x+.011,.0045)*bell(z,eye_z,.007)*anterior
-    dz+=.00045*eye_outer
+    dz+=.00060*eye_outer
     fade=smooth(1.40,1.445,z)
     return (bx+dx*fade,by+dy*fade,bz+dz*fade)
 
@@ -531,19 +531,14 @@ for j in range(R+1):
     for i in range(N+1):
         t=2*math.pi*i/N
         phi=.003+(edge_phi(t)-.003)*j/R
-        p=skull(t,phi,.0022+.0008*math.sin(phi)+.00065*math.cos(t*16)*math.sin(phi)**2)
+        p=skull(t,phi,.0022+.0008*math.sin(phi)+.00065*math.cos(t*16)*math.sin(phi)**2+.0014*math.sin(phi)**2*(.5+.5*math.sin(t*9+phi*3)))
         pp.append(tuple(p));uvs.append((i/N,j/R))
         if j<R and i<N:
             a=j*(N+1)+i
             ff.append((a,a+N+1,a+N+2,a+1))
 hair_objects=[create_hair_mesh("JUNI V3 fitted scalp",pp,ff,uvs,capmat)]
 cap=hair_objects[0]
-cap_color=cap.data.color_attributes.new(name="RootStrands",type="FLOAT_COLOR",domain="POINT")
-cap.data.color_attributes.active_color=cap_color
-for vert,(u0,v0) in zip(cap.data.vertices,uvs):
-    streak=.80+.20*math.sin(u0*math.tau*91+.8*math.sin(v0*7))**2
-    fade=.84+.16*math.sin(math.pi*v0)
-    cap_color.data[vert.index].color=rgba(tuple(c*streak*fade for c in (.023,.013,.008)))
+# Texture is the sole scalp albedo. Do not export an unused dark COLOR_0.
 # Bake an opaque, high-resolution directional root texture. Unlike sparse
 # vertex colors, its fine strands survive GLB export at close-up.
 CW,CH=1024,512
@@ -552,11 +547,11 @@ cv=np.linspace(0,1,CH,dtype=np.float32)[:,None]
 phase=2*np.pi*(cu*126+.11*np.sin(cv*5+cu*2*np.pi*4))
 fine=.5+.5*np.sin(phase)
 bundles=.5+.5*np.sin(2*np.pi*(cu*17+.12*np.sin(cv*4)))
-root_value=.62+.42*fine+.38*bundles
+root_value=.73+.27*fine+.35*bundles
 # Fade root color variation near the polar UV singularity.
 root_value=1+(root_value-1)*np.clip(cv*5,0,1)
 root_pixels=np.ones((CH,CW,4),dtype=np.float32)
-for channel,color in enumerate((.045,.027,.016)):
+for channel,color in enumerate((.052,.032,.020)):
     root_pixels[:,:,channel]=color*root_value
 root_atlas=bpy.data.images.new("JUNI opaque directional root texture",width=CW,height=CH,alpha=False)
 root_atlas.pixels.foreach_set(root_pixels.ravel())
@@ -569,7 +564,8 @@ root_node=capmat.node_tree.nodes.new("ShaderNodeTexImage")
 root_node.image=root_atlas
 cap_shader=capmat.node_tree.nodes.get("Principled BSDF")
 capmat.node_tree.links.new(root_node.outputs["Color"],cap_shader.inputs["Base Color"])
-cap_shader.inputs["Roughness"].default_value=.74
+cap_shader.inputs["Roughness"].default_value=.64
+cap_shader.inputs["Specular IOR Level"].default_value=.23
 tiemat=hair_material("JUNI V3 matte hair tie",(.012,.008,.006))
 outward=sum(p.normal.dot(p.center-cranial)>0 for p in cap.data.polygons)
 assert outward/len(cap.data.polygons)>.95, ("scalp winding",outward)
@@ -637,12 +633,12 @@ for sign in (-1,1):
         pts=[]
         for j in range(21):
             t=j/20
-            theta=sign*((.72+.65*q)*(1-t)+(math.pi-.08-.32*q)*t)
-            phi0=edge_phi(sign*(.72+.65*q))-.015
-            phi=phi0*(1-t)+(1.10+.17*q)*t-.12*math.sin(math.pi*t)
+            theta=sign*((.62+.83*q)*(1-t)+(math.pi-.08-.32*q)*t)
+            phi0=edge_phi(sign*(.62+.83*q))-.015
+            phi=phi0*(1-t)+(1.10+.17*q)*t-.08*math.sin(math.pi*t)+.025*math.sin(t*math.pi*2+i*.63)
             phi=min(phi,edge_phi(theta)-.005)
             pts.append(skull(theta,max(.01,phi),.0042+.0025*math.sin(math.pi*t)+.0008*math.sin(i*1.4+t*4)**2))
-        crown.append((pts,.0036+.0017*q))
+        crown.append((pts,.0044+.0019*q))
 hair_objects.append(card_mesh("JUNI V3 swept crown cards",crown,protect=True))
 assert max(v.co.z for v in hair_objects[-1].data.vertices)>max(v.co.z for v in cap.data.vertices), "crown does not cover top"
 # See-through fringe: separate tapered locks, with a deliberate central break.
@@ -652,14 +648,14 @@ for s in (-1,1):
         q=i/29
         t=.06+1.00*q
         root=skull(s*t,.74+.14*q,.0055+.0012*math.sin(i*1.7)**2)
-        x=s*(.004+.048*q+.004*math.sin(i*.69))
-        z=eye_z+.010+.027*q*q+.005*math.sin(i*.69)+hair_rng.uniform(-.003,.003)
+        x=s*(.005+.047*q+.005*math.sin(i*.69))
+        z=eye_z+.014+.024*q*q+.005*math.sin(i*.69)+hair_rng.uniform(-.003,.003)
         hit,n=surface(x,z)
         if hit is None: continue
         end=hit+Vector((0,-.0045-hair_rng.uniform(0,.002),.001))
-        b=root+Vector((s*(.013+.019*q),-.021,-.004))
-        c=end+Vector((-s*(.010+.009*q),-.011,.019))
-        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00135,.00265)))
+        b=root+Vector((s*(.013+.019*q),-.026,.001))
+        c=end+Vector((-s*(.013+.009*q),-.013,.021))
+        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00120,.00235)))
 hair_objects.append(card_mesh("JUNI V3 see through fringe cards",fringe,protect=True,twist=.13))
 side_paths=[]
 for s in (-1,1):
@@ -755,13 +751,23 @@ bpy.context.view_layer.objects.active=head
 bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2i-head.glb"),export_format="GLB",use_selection=True,export_apply=True)
 glb=OUT/"juni-v3-2i-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
+# Check the exported GLB itself, not only Blender's material graph.
+import struct
+raw_glb=glb.read_bytes()
+json_size=struct.unpack_from("<I",raw_glb,12)[0]
+gltf=json.loads(raw_glb[20:20+json_size])
+scalp_mesh=next(m for m in gltf["meshes"] if "fitted scalp" in m["name"])
+for primitive in scalp_mesh["primitives"]:
+    assert "COLOR_0" not in primitive["attributes"], "Scalp albedo multiplied by obsolete vertex colors"
+    assert "baseColorTexture" in gltf["materials"][primitive["material"]]["pbrMetallicRoughness"]
+(OUT/"scalp-export-proof.json").write_text(json.dumps({"textureOnly":True,"scalpColor0":False,"visualApproval":False},indent=2))
 report={
-    "stage":"2I-5","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2I-6","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
     "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes), "eyeFit":eye_report, "hairCards":hair_counts, "hairTriangles":hair_triangles, "makeup":groom, "skinVertexColors":len(colors.data),
-    "limitations":["Unapproved 2I-5 candidate; swept temple locks, fuller curved fringe, warm strand shading and iris/lip refinement; static hair, visual review, rig and garments pending",
+    "limitations":["Unapproved 2I-6 candidate; swept temple locks, fuller curved fringe, warm strand shading and iris/lip refinement; static hair, visual review, rig and garments pending",
                    "Preview head has deliberate open crop; complete body retained separately in blend"],
     "faceSculpt":sculpt_proof,
     "renders":["face-"+name+".png" for name in views]

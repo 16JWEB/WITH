@@ -78,26 +78,39 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    const lens=sheet('Raised molded blue-gray optical lens',lp,li,lc,new T.MeshPhysicalMaterial({vertexColors:true,transparent:true,opacity:.38,roughness:.21,metalness:0,clearcoat:.65,clearcoatRoughness:.17,ior:1.46,toneMapped:false,depthWrite:false,depthTest:true,side:T.FrontSide}));lens.renderOrder=4;
    // A short clear blue wall connects the optical face to its textile seat.
    const wall=grid('Clear lens mounting wall',segments,3,(u,v)=>{const [x,y]=outline(center,u*tau,-.029);return front(x,y,.017+(lensEdge-.017)*v);},(u,v)=>outer.clone().lerp(middle,v*.55),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.48,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));wall.renderOrder=3;
-   // The plush reference has little dark compression marks on the outer side
-   // of each eye. These are printed strokes inside the lens, not raised geometry.
-   const creaseMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide});
-   const ink=new T.Color(0x29383c);
-   const strokes=[
-    [[.125,.067],[.146,.061],[.151,.048],.0052],
-    [[.157,.025],[.169,.014],[.161,.002],.0055],
-    [[.155,-.025],[.152,-.041],[.136,-.055],.0050]
+   // Pressure shading must read as squeezed fabric around the eye rather
+   // than isolated black tattoos. Blend a broad contact shadow into two
+   // tapered eyelid folds, preserving the original animated eye texture.
+   const foldMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide});
+   const foldInk=new T.Color(0x55443a),shadowInk=new T.Color(0x796653);
+   function pressurePatch(name,nu,nv,point,alpha,color,order){
+    const p=[],idx=[],rgba=[];
+    for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+     const u=i/nu,v=j/nv;p.push(...point(u,v));rgba.push(color.r,color.g,color.b,alpha(u,v));
+     if(i<nu&&j<nv){const q=i*(nv+1)+j;idx.push(q,q+1,q+nv+1,q+1,q+nv+2,q+nv+1);}
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgba,4));geo.setIndex(idx);geo.computeVertexNormals();
+    const patch=mesh(geo,foldMat);patch.name=name;patch.renderOrder=order;
+   }
+   // Broad, feathered crescent inside the outer seal; no hard outline.
+   pressurePatch('Soft outer seal contact shadow '+side,40,8,(u,v)=>{
+    const a=(u-.5)*1.65,w=-.067+.035*v;
+    return front(center+side*(rx+w)*Math.cos(a),cy+(ry+w)*Math.sin(a),.008);
+   },(u,v)=>.30*Math.pow(Math.sin(Math.PI*u),.8)*Math.sin(Math.PI*v),shadowInk,1);
+   // Two curved folds radiate from the outer eyelid toward the compressed
+   // cheek. The proximal ends meet the natural pupil/eye boundary visually.
+   const eyeScale=refined?1:1.10;
+   const folds=[
+    [[.092,.040],[.124,.052],[.164,.068],.013],
+    [[.094,-.037],[.132,-.045],[.164,-.061],.014]
    ];
-   // A slightly asymmetric count follows the photographed plush rather than
-   // a perfectly mirrored cartoon face. Native eye texture is unchanged.
-   const visible=side<0?strokes:strokes.slice(1);
-   for(const [i,[p0,p1,p2,width]] of visible.entries()){
-    const crease=grid('Lens pressure crease '+side+' '+i,12,2,(u,v)=>{
+   for(const [i,[p0,p1,p2,width]] of folds.entries()){
+    pressurePatch('Soft tapered eye pressure fold '+side+' '+i,24,8,(u,v)=>{
      const t=1-u,x=t*t*p0[0]+2*t*u*p1[0]+u*u*p2[0],y=t*t*p0[1]+2*t*u*p1[1]+u*u*p2[1];
      const dx=2*t*(p1[0]-p0[0])+2*u*(p2[0]-p1[0]),dy=2*t*(p1[1]-p0[1])+2*u*(p2[1]-p1[1]),len=Math.hypot(dx,dy)||1;
-     const w=(v*2-1)*width*(.12+.88*Math.sin(Math.PI*u));
-     return front(center+side*(x-dy/len*w),cy+y+dx/len*w,.013);
-    },()=>ink,creaseMat);
-    crease.renderOrder=2;
+     const w=(2*v-1)*width*(.45+.55*Math.sin(Math.PI*u));
+     return front(center+side*(x*eyeScale-dy/len*w),cy+y+dx/len*w,.009);
+    },(u,v)=>.76*Math.pow(Math.sin(Math.PI*u),.65)*Math.pow(Math.sin(Math.PI*v),2),foldInk,2);
    }
 
   }

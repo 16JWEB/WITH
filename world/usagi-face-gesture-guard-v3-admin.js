@@ -94,6 +94,13 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
    if(!safe && penalty(metric)<penalty(after) && metric.max<=Math.max(before.max,.13)){part.bones.forEach((b,i)=>b.quaternion.copy(current[i]));after=inspect(l);}
    if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15 && after.visible/Math.max(1,after.fingers)>.65)break;}}
   }
+  // Fade the constraint correction in with gesture activation, rather than
+  // switching to a fully projected pose at the first nonzero gesture frame.
+  const correctionWeight=smooth(u/.65);
+  if(correctionWeight<1){
+   part.bones.forEach((b,i)=>{const corrected=b.quaternion.clone();b.quaternion.copy(out[i]).slerp(corrected,correctionWeight);});
+   after=inspect(l);
+  }
   return {before:before.max,after:after.max,samples:after.count,fingerDepth:after.fingerMax,fingerVisible:after.fingers?after.visible/after.fingers:0,meanY:after.meanY,meanZ:after.meanZ,anchorShift:part.group.position.distanceTo(rest)};
  }
  return {apply,inspect,reset};

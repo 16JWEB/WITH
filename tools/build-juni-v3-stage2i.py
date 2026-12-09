@@ -134,8 +134,8 @@ def sculpt(p):
     upper=bell(x,0,.021)*bell(z,1.495,.004)*anterior
     lower_lip=bell(x,0,.021)*bell(z,1.483,.005)*anterior
     corner=bell(ax,.021,.005)*bell(z,1.490,.007)*anterior
-    dy+=.00045*upper+.00015*lower_lip
-    dz+=.00115*corner+.0005*upper-.0002*lower_lip
+    dy+=.00095*upper+.00055*lower_lip
+    dz+=.00140*corner+.0005*upper-.0002*lower_lip
     eye_outer=bell(ax,eye_x+.011,.0045)*bell(z,eye_z,.007)*anterior
     dz+=.00045*eye_outer
     fade=smooth(1.40,1.445,z)
@@ -236,9 +236,9 @@ def make_eye(side):
         color=(.78,.73,.69)
         if y<ctr.y-.007:
             t=math.atan2(z-ctr.z,x-ctr.x)
-            r=radius/.0063
-            iris=mix((.055,.025,.012),(.012,.007,.004),smooth(.72,1.0,r))
-            fiber=.90+.10*math.sin(t*31+radius*1600)
+            r=radius/.0068
+            iris=mix((.083,.045,.023),(.016,.009,.005),smooth(.73,1.0,r))
+            fiber=.87+.13*math.sin(t*31+radius*1600)
             iris=tuple(k*fiber for k in iris)
             color=mix(iris,color,smooth(.94,1.10,r))
             color=mix((.009,.006,.005),color,smooth(.40,.50,r))
@@ -312,7 +312,7 @@ shader.inputs["Roughness"].default_value=.48
 shader.inputs["Subsurface Weight"].default_value=.045
 shader.inputs["Specular IOR Level"].default_value=.30
 shader.inputs["Metallic"].default_value=0
-base=(.64,.455,.393)
+base=(.64,.466,.417)
 skin.diffuse_color=rgba(base)
 colors=head.data.color_attributes.new(name="SkinMakeup",type="FLOAT_COLOR",domain="POINT")
 head.data.color_attributes.active_color=colors
@@ -329,11 +329,11 @@ for v in head.data.vertices:
     top_lip=bell(z,1.495+.0018*bell(ax,.008,.005),.0048)
     bottom_lip=bell(z,1.483,.0062)
     lip=max(top_lip,bottom_lip)*smooth(0,.38,lip_width)*(1-smooth(-.147,-.131,y))
-    c=mix(base,(.62,.27,.29),.25*blush)
-    c=mix(c,(.39,.21,.23),.24*eyeshadow)
+    c=mix(base,(.64,.34,.35),.22*blush)
+    c=mix(c,(.43,.26,.25),.20*eyeshadow)
     c=mix(c,(.72,.48,.39),.12*tear)
     c=mix(c,(.68,.39,.30),.12*nose)
-    c=mix(c,(.54,.205,.265),.77*lip)
+    c=mix(c,(.56,.25,.29),.70*lip)
     # Soft underlying brow pigment unifies the individually groomed strands.
     bt=(ax-.014)/.037
     if 0<bt<1:
@@ -470,11 +470,11 @@ for i in range(96):
     tone+=mask*hair_rng.uniform(.025,.10)
 edge=np.clip(np.minimum(u,1-u)*18,0,1)
 tip=np.clip((1-v)*13,0,1)
-atlas[:,:,3]=np.clip(coverage*1.8,0,1)*edge*tip
-shade=np.clip(.045+tone*.66+.020*np.sin(v*4+u*19)**2,0,1)
-atlas[:,:,0]=shade*.65
-atlas[:,:,1]=shade*.43
-atlas[:,:,2]=shade*.32
+atlas[:,:,3]=np.clip(coverage*2.25,0,1)*edge*tip
+shade=np.clip(.075+tone*.95+.030*np.sin(v*4+u*19)**2,0,1)
+atlas[:,:,0]=shade*.78
+atlas[:,:,1]=shade*.53
+atlas[:,:,2]=shade*.37
 # numpy row zero is the UV bottom/root, not the file's top.
 tex=bpy.data.images.new("JUNI original espresso strand atlas",width=W,height=H,alpha=True)
 tex.pixels.foreach_set(atlas.ravel())
@@ -531,7 +531,7 @@ for j in range(R+1):
     for i in range(N+1):
         t=2*math.pi*i/N
         phi=.003+(edge_phi(t)-.003)*j/R
-        p=skull(t,phi,.0025+.0010*math.sin(phi)+.00045*math.cos(t*16)*math.sin(phi)**2)
+        p=skull(t,phi,.0022+.0008*math.sin(phi)+.00065*math.cos(t*16)*math.sin(phi)**2)
         pp.append(tuple(p));uvs.append((i/N,j/R))
         if j<R and i<N:
             a=j*(N+1)+i
@@ -552,11 +552,11 @@ cv=np.linspace(0,1,CH,dtype=np.float32)[:,None]
 phase=2*np.pi*(cu*126+.11*np.sin(cv*5+cu*2*np.pi*4))
 fine=.5+.5*np.sin(phase)
 bundles=.5+.5*np.sin(2*np.pi*(cu*17+.12*np.sin(cv*4)))
-root_value=.76+.20*fine+.25*bundles
+root_value=.62+.42*fine+.38*bundles
 # Fade root color variation near the polar UV singularity.
 root_value=1+(root_value-1)*np.clip(cv*5,0,1)
 root_pixels=np.ones((CH,CW,4),dtype=np.float32)
-for channel,color in enumerate((.027,.016,.010)):
+for channel,color in enumerate((.045,.027,.016)):
     root_pixels[:,:,channel]=color*root_value
 root_atlas=bpy.data.images.new("JUNI opaque directional root texture",width=CW,height=CH,alpha=False)
 root_atlas.pixels.foreach_set(root_pixels.ravel())
@@ -626,7 +626,23 @@ for i in range(144):
         phi=math.acos(max(-1,min(1,d.z)))
         phi=min(phi,edge_phi(theta)-.025)
         pts.append(skull(theta,max(.002,phi),.0048+.0022*math.sin(math.pi*q)+.0011*(.5+.5*math.sin(i*1.71+q*5))+hair_rng.uniform(0,.0005)))
-    crown.append((pts,.0026+hair_rng.uniform(0,.0027)))
+    crown.append((pts,.0035+hair_rng.uniform(0,.0030)))
+# Reallocate existing crown-card budget: 112 meridians plus 32 side-swept locks.
+# The temple locks follow the scalp toward the ponytail instead of cutting
+# across the ear as a hard opaque band. Paths use the same fitted surface.
+crown=crown[:0]+[crown[round(i*143/111)] for i in range(112)]
+for sign in (-1,1):
+    for i in range(16):
+        q=i/15
+        pts=[]
+        for j in range(21):
+            t=j/20
+            theta=sign*((.72+.65*q)*(1-t)+(math.pi-.08-.32*q)*t)
+            phi0=edge_phi(sign*(.72+.65*q))-.015
+            phi=phi0*(1-t)+(1.10+.17*q)*t-.12*math.sin(math.pi*t)
+            phi=min(phi,edge_phi(theta)-.005)
+            pts.append(skull(theta,max(.01,phi),.0042+.0025*math.sin(math.pi*t)+.0008*math.sin(i*1.4+t*4)**2))
+        crown.append((pts,.0036+.0017*q))
 hair_objects.append(card_mesh("JUNI V3 swept crown cards",crown,protect=True))
 assert max(v.co.z for v in hair_objects[-1].data.vertices)>max(v.co.z for v in cap.data.vertices), "crown does not cover top"
 # See-through fringe: separate tapered locks, with a deliberate central break.
@@ -636,14 +652,14 @@ for s in (-1,1):
         q=i/29
         t=.06+1.00*q
         root=skull(s*t,.74+.14*q,.0055+.0012*math.sin(i*1.7)**2)
-        x=s*(.001+.051*q)
-        z=eye_z+.013+.023*q*q+.0035*math.sin(i*1.43)+hair_rng.uniform(-.004,.004)
+        x=s*(.004+.048*q+.004*math.sin(i*.69))
+        z=eye_z+.010+.027*q*q+.005*math.sin(i*.69)+hair_rng.uniform(-.003,.003)
         hit,n=surface(x,z)
         if hit is None: continue
         end=hit+Vector((0,-.0045-hair_rng.uniform(0,.002),.001))
-        b=root+Vector((s*(.008+.014*q),-.017,-.008))
-        c=end+Vector((-s*(.007+.009*q),-.007,.021))
-        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00075,.00155)))
+        b=root+Vector((s*(.013+.019*q),-.021,-.004))
+        c=end+Vector((-s*(.010+.009*q),-.011,.019))
+        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00135,.00265)))
 hair_objects.append(card_mesh("JUNI V3 see through fringe cards",fringe,protect=True,twist=.13))
 side_paths=[]
 for s in (-1,1):
@@ -695,7 +711,7 @@ for o in hair_objects[:4]:
 (OUT/"hair-clearance.json").write_text(json.dumps({"method":"nearest evaluated skin point and normal, vertex samples only","scalpOutwardRatio":outward/len(cap.data.polygons),"parts":clearance_report,"visualApproval":False},indent=2))
 assert all(r["negativeOver0_5mm"]==0 for r in clearance_report.values()), clearance_report
 
-(OUT/"hair-proof.json").write_text(json.dumps({"cards":hair_counts,"triangles":hair_triangles,"atlasSize":[W,H],"originalAtlas":True,"rootAtlasSize":[CW,CH],"visualApproval":False,"staticOnly":True},indent=2),encoding="utf-8")
+(OUT/"hair-proof.json").write_text(json.dumps({"cards":hair_counts,"triangles":hair_triangles,"atlasSize":[W,H],"originalAtlas":True,"rootAtlasSize":[CW,CH],"crownMeridians":112,"templeSweepCards":32,"visualApproval":False,"staticOnly":True},indent=2),encoding="utf-8")
 
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
@@ -740,12 +756,12 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2i-head.glb"),export_format=
 glb=OUT/"juni-v3-2i-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
 report={
-    "stage":"2I-4","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2I-5","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
     "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes), "eyeFit":eye_report, "hairCards":hair_counts, "hairTriangles":hair_triangles, "makeup":groom, "skinVertexColors":len(colors.data),
-    "limitations":["Unapproved 2I-4 candidate; directional root texture, staggered face-framing locks and refined face; static hair, visual review, rig and garments pending",
+    "limitations":["Unapproved 2I-5 candidate; swept temple locks, fuller curved fringe, warm strand shading and iris/lip refinement; static hair, visual review, rig and garments pending",
                    "Preview head has deliberate open crop; complete body retained separately in blend"],
     "faceSculpt":sculpt_proof,
     "renders":["face-"+name+".png" for name in views]

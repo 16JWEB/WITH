@@ -1,4 +1,4 @@
-name: Arrest R11 M3 identity anchor render review
+name: Arrest R12 correct performer 3.7s render review
 on:
   workflow_dispatch:
   push:
@@ -59,7 +59,7 @@ jobs:
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,anchorCount:Number(stage.dataset.manualAnchorCount),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
               await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
@@ -76,12 +76,12 @@ jobs:
             }
             await frame.locator('#m3Manual').click();
             await frame.waitForFunction(()=>document.querySelector('#stage').dataset.manualIdentityReview==='true',{}, {timeout:60000});
-            assert.equal(await frame.locator('#seek').getAttribute('min'),'792');
-            assert.equal(await frame.locator('#seek').getAttribute('max'),'804');
+            assert.equal(await frame.locator('#seek').getAttribute('min'),'774');
+            assert.equal(await frame.locator('#seek').getAttribute('max'),'885');
             report.manualSamples=[];
-            for (let f=792;f<=804;f++){
+            for (let f=774;f<=885;f++){
               const m=await capture(f,'m3-'+f+'.png');
-              assert.equal(m.manual,'true');report.manualSamples.push(m);
+              assert.equal(m.manual,'true');assert.equal(m.anchorCount,20);report.manualSamples.push(m);
             }
             assert.equal(errors.length,0,errors.join('\n'));
             report.status='rendered';report.errors=errors;
@@ -96,6 +96,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r11-juni-render
+          name: arrest-r12-juni-render
           path: /tmp/arrest-r7/output/
           retention-days: 3

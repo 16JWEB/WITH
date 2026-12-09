@@ -1,4 +1,4 @@
-name: Arrest R13 source optical flow and actual JUNI review
+name: Arrest R14 bidirectional bend and actual JUNI review
 on:
   workflow_dispatch:
   push:
@@ -94,10 +94,10 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/m3-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R13_focus_25.8_29.5.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/m3-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R14_focus_25.8_29.5.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r13-juni-render
+          name: arrest-r14-juni-render
           path: /tmp/arrest-r7/output/
           retention-days: 3

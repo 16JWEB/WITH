@@ -4,10 +4,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 const origin='http://127.0.0.1:8765', out='moon-evidence';
 await fs.mkdir(out,{recursive:true});
+const target=process.env.MOON_TARGET||'all';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const results=[];
 try{
  for(const [label,viewport,mobile] of [['desktop',{width:1366,height:900},false],['mobile',{width:412,height:915},true]]){
+  if(target!=='all'&&target!==label)continue;
+  console.log('Starting Moon fitting',label);
   const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
   await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{
    const rel=new URL(route.request().url()).pathname.split('three@0.170.0/')[1];
@@ -49,7 +52,7 @@ try{
    for(let attempt=0;attempt<30&&pixels.blue<=baseline.blue+20;attempt++){await page.waitForTimeout(1000);pixels=await count();}
    assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
    assert.ok(pixels.yellow>baseline.yellow+20,JSON.stringify({pixels,baseline}));
-   await save('front');
+   await save('front');console.log(label,'front captured',pixels);
    for(const [view,steps] of [['side',4],['back',4]]){const before=await png();for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await waitChanged(before);await page.waitForTimeout(2500);await save(view);}
    await dialog.locator('[data-preview=reset]').click();
    await dialog.locator('[data-clear]').click();
@@ -64,4 +67,4 @@ try{
   await context.close();
  }
 }finally{await browser.close();await fs.writeFile(out+'/report.json',JSON.stringify(results,null,2));}
-assert.ok(results.length===2&&results.every(r=>r.ok),JSON.stringify(results));
+assert.ok(results.length===(target==='all'?2:1)&&results.every(r=>r.ok),JSON.stringify(results));

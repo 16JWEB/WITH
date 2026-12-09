@@ -20,6 +20,8 @@ function wrist(c,side){
 }
 export function wristRows(rows,enabled=false){
  if(!enabled)return rows;
+ // Ignore any externally supplied candidate fields; recompute from source pose coordinates.
+ rows=rows.map(r=>({...r,motion_candidates:(r.motion_candidates||[]).map(c=>{const {v8_wrist_candidates,...base}=c;return base;})}));
  const maps=rows.map(r=>new Map((r.motion_candidates||[]).map(c=>[c.track_id,c])));
  return rows.map((r,i)=>{
   const p=rows[i-1],n=rows[i+1];
@@ -41,7 +43,9 @@ export function wristSwing(T,candidate,ref,parent,restAxis){
  const inv=parent.clone().invert();
  const f=new T.Vector3(...candidate.forearm).applyQuaternion(ref).applyQuaternion(inv).normalize();
  const p=new T.Vector3(...candidate.palm).applyQuaternion(ref).applyQuaternion(inv).normalize();
- const axis=restAxis.clone().normalize(),transport=new T.Quaternion().setFromUnitVectors(f,axis);
+ const axis=restAxis.clone().normalize();
+ if(f.angleTo(axis)>60*Math.PI/180)return null;
+ const transport=new T.Quaternion().setFromUnitVectors(f,axis);
  p.applyQuaternion(transport).normalize();
  const q=new T.Quaternion().setFromUnitVectors(axis,p),id=new T.Quaternion();
  return id.slerp(q,Math.min(1,25*Math.PI/180/Math.max(1e-8,id.angleTo(q)))).normalize();

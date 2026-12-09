@@ -39,10 +39,12 @@ try{
    const baseline=await count();
    await canvas.screenshot({path:out+'/'+label+'-baseline.png'});
    await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');
-   await page.waitForTimeout(700);
-   const pixels=await count();assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
+   // Software WebGL can take multiple seconds per full world frame. Wait for actual changed pixels, not elapsed time.
+   let pixels=await count();
+   for(let attempt=0;attempt<30&&pixels.blue<=baseline.blue+20;attempt++){await page.waitForTimeout(1000);pixels=await count();}
+   assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
    await canvas.screenshot({path:out+'/'+label+'-front.png'});
-   for(const [view,steps] of [['side',4],['back',4]]){for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await page.waitForTimeout(350);await canvas.screenshot({path:out+'/'+label+'-'+view+'.png'});}
+   for(const [view,steps] of [['side',4],['back',4]]){for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await page.waitForTimeout(2500);await canvas.screenshot({path:out+'/'+label+'-'+view+'.png'});}
    await dialog.locator('[data-preview=reset]').click();
    await dialog.locator('[data-clear]').click();
    assert.equal(await set.getAttribute('aria-pressed'),'false');

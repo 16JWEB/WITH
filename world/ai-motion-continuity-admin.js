@@ -50,13 +50,26 @@ export function continuityRows(rows,enabled=false){
 }
 // Distal chain centerline diagnostic only. Intentional finger contact is not a fault.
 // Uses actual world-space bone positions, not a claim of mesh collision.
+export function segmentDistance(a,b,c,d){
+ const u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[d.x-c.x,d.y-c.y,d.z-c.z],w=[a.x-c.x,a.y-c.y,a.z-c.z];
+ const A=dot(u,u),B=dot(u,v),C=dot(v,v),D=dot(u,w),E=dot(v,w),den=A*C-B*B;
+ let s=0,t=0;
+ if(A<=1e-12)t=C>1e-12?clamp(E/C,0,1):0;
+ else if(C<=1e-12)s=clamp(-D/A,0,1);
+ else{
+  s=den>1e-12?clamp((B*E-C*D)/den,0,1):0;
+  t=(B*s+E)/C;
+  if(t<0){t=0;s=clamp(-D/A,0,1);}
+  else if(t>1){t=1;s=clamp((B-D)/A,0,1);}
+ }
+ return Math.hypot(...w.map((x,i)=>x+s*u[i]-t*v[i]));
+}
 export function digitProximity(T,chains,threshold){
  const hits=[];let min=Infinity;
  for(let i=0;i<chains.length;i++)for(let j=i+1;j<chains.length;j++){
   const a=chains[i],b=chains[j];let gap=Infinity;
   for(let k=1;k<a.points.length-1;k++)for(let l=1;l<b.points.length-1;l++)
-   for(let u=0;u<=4;u++)for(let v=0;v<=4;v++)
-    gap=Math.min(gap,a.points[k].clone().lerp(a.points[k+1],u/4).distanceTo(b.points[l].clone().lerp(b.points[l+1],v/4)));
+   gap=Math.min(gap,segmentDistance(a.points[k],a.points[k+1],b.points[l],b.points[l+1]));
   if(!Number.isFinite(gap))continue;
   min=Math.min(min,gap);if(gap<threshold)hits.push([a.name,b.name,gap]);
  }

@@ -22,6 +22,15 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
   else{assert(Math.abs(Number(a.pelvisYaw)+64)<2,'whole body turns to side');assert(Math.abs(Number(a.chestYaw)-Number(a.pelvisYaw))<15,'chest follows pelvis');assert(Math.abs(Number(a.headYaw)-Number(a.pelvisYaw))<20,'head follows pelvis');}
   await page.screenshot({path:'artifacts/juni-recovery/'+name+'-palmturn-'+ms+'.png'});
  }
+ await d.locator('#shellDanceMode').selectOption('wristturn');await f.locator('#shellDanceDialog[data-mode="wristturn"]').waitFor();
+ await d.locator('#shellDanceSeek').fill('7900');await f.locator('#shellDanceDialog[data-frame="948"][data-wrist-repair="true"]').waitFor();
+ const fit=Number(await d.getAttribute('data-camera-distance'));
+ await d.locator('#shellDanceZoom').selectOption('left');await f.locator('#shellDanceDialog[data-zoom="left"]').waitFor();
+ assert(Number(await d.getAttribute('data-camera-distance'))<fit*.3);
+ await page.screenshot({path:'artifacts/juni-recovery/'+name+'-wrist-7900-close.png'});
+ await d.locator('#shellDanceZoom').selectOption('large');await f.locator('#shellDanceDialog[data-zoom="large"]').waitFor();assert(Number(await d.getAttribute('data-camera-distance'))<fit);
+ await page.screenshot({path:'artifacts/juni-recovery/'+name+'-wrist-7900-full.png'});
+ await d.locator('#shellDanceZoom').selectOption('fit');await f.locator('#shellDanceDialog[data-zoom="fit"]').waitFor();
  await d.locator('#shellDanceMode').selectOption('recovery');await f.locator('#shellDanceDialog[data-mode="recovery"]').waitFor();
  await d.locator('#shellDanceSeek').fill('13850');await f.locator('#shellDanceDialog[data-frame="1662"]').waitFor();await page.screenshot({path:'artifacts/juni-recovery/'+name+'-floor.png'});
  await d.locator('#shellDanceSeek').fill('17500');await f.locator('#shellDanceDialog[data-frame="2100"]').waitFor();

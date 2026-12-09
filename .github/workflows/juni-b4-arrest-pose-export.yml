@@ -18,8 +18,9 @@ jobs:
       - name: Export actual full R21 bone transforms, no video
         run: |
           mkdir -p /tmp/b4poses
+          npm install --prefix /tmp/b4deps --no-save three@0.170.0
           node --input-type=module <<'JS'
-          import * as T from './vendor/three.module.js';
+          import * as T from '/tmp/b4deps/node_modules/three/build/three.module.js';
           import {createArrestReference} from './world/human-arrest-reference-v2-admin.mjs';
           import fs from 'node:fs';
           const d=JSON.parse(fs.readFileSync('world/assets/motion/arrest-reference-10hz-v2.json','utf8'));

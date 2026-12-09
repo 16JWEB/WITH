@@ -23,20 +23,24 @@ try{
   const frame=page.frameLocator('#world');
   try{
    await frame.locator('#avatarToggle').waitFor({state:'attached',timeout:90000});
+   await frame.locator('#loading').waitFor({state:'hidden',timeout:90000});
    // The inventory button can be in the collapsed world menu. I is the existing shortcut.
    await frame.locator('body').press('i');
    const dialog=frame.locator('#avatarInventory');
-   if(!await dialog.isVisible())await frame.locator('#avatarToggle').click({force:true});
+   if(!await dialog.isVisible())await frame.locator('#avatarToggle').evaluate(b=>b.click());
    await dialog.waitFor({state:'visible',timeout:15000});
    const set=dialog.getByRole('button',{name:/감스트 우사기 세트/});
-   await set.click();
-   assert.equal(await set.getAttribute('aria-pressed'),'true');
+   await dialog.locator('[data-clear]').click();
    const canvas=dialog.locator('.avatar-preview canvas');
    await canvas.waitFor({state:'visible',timeout:15000});
    const count=()=>canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let blue=0,yellow=0;for(let i=0;i<a.length;i+=4){const [r,g,b]=[a[i],a[i+1],a[i+2]];if(b>r+25&&g>r+20&&g>80)blue++;if(r>130&&g>110&&b<g-25)yellow++;}return {blue,yellow,width:c.width,height:c.height};});
    await dialog.locator('[data-preview=reset]').click();
    await page.waitForTimeout(700);
-   const pixels=await count();assert.ok(pixels.blue>30&&pixels.yellow>30,JSON.stringify(pixels));
+   const baseline=await count();
+   await canvas.screenshot({path:out+'/'+label+'-baseline.png'});
+   await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');
+   await page.waitForTimeout(700);
+   const pixels=await count();assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
    await canvas.screenshot({path:out+'/'+label+'-front.png'});
    for(const [view,steps] of [['side',4],['back',4]]){for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await page.waitForTimeout(350);await canvas.screenshot({path:out+'/'+label+'-'+view+'.png'});}
    await dialog.locator('[data-preview=reset]').click();
@@ -47,7 +51,7 @@ try{
    await page.waitForTimeout(500);
    await page.screenshot({path:out+'/'+label+'-world.png'});
    assert.ok(!errors.some(x=>/Gamst|WebGL|Avatar inventory unavailable/i.test(x)),errors.join('\n'));
-   results.push({label,ok:true,pixels,errors});
+   results.push({label,ok:true,pixels,baseline,errors});
   }catch(e){results.push({label,ok:false,error:String(e),errors});await page.screenshot({path:out+'/'+label+'-failure.png'}).catch(()=>{});}
   await context.close();
  }

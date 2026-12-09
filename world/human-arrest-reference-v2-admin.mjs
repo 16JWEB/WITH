@@ -1,6 +1,6 @@
 // Reference-video diagnostic only. The 10Hz file contains NEW AI candidates, not the old skeleton.
 // All missing coordinates are marked; depth, foot alignment, hand rotations are estimates.
-import {createArrestQuick} from './human-arrest-quick-admin.mjs';
+import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=9';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
 export const DATA_SHA='fe1927f26800883616561b3d325d3275cc009f7fde4bc5f675b2c04450e827a1';
@@ -46,7 +46,7 @@ export function stabilizeReference(d){
  });
 }
 export function createArrestReference(T,d){
- const rows=validateReference(d),filtered=stabilizeReference(d),base=createArrestQuick(T,adaptReference({...d,frames:filtered})),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const rows=validateReference(d),filtered=stabilizeReference(d),base=createArrestQuick(T,adaptReference({...d,frames:filtered}),{connected:true}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.
@@ -73,6 +73,7 @@ export function createArrestReference(T,d){
   }
   handRest[s]={basis:restBasis,joints};
  }
+ const skeletonRest=target.rig.skeleton.bones.map(n=>({n,parent:n.parent,p:n.position.clone(),s:n.scale.clone()}));
  const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
  const restFeet=Object.fromEntries(['L','R'].map(s=>[s,b['foot'+s].quaternion.clone()]));
  const rad=Math.PI/180,sameCut=(i,j)=>(i<117)===(j<117);
@@ -164,7 +165,10 @@ export function createArrestReference(T,d){
   }
   target.rig.skeleton.update();
   if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y-=low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
-  return {...result,activeHands:active,activeFeet:feet,palmProxies,palmFrames,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
+  const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
+  const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
+  if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
+  return {...result,rigError,finiteRig,activeHands:active,activeFeet:feet,palmProxies,palmFrames,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

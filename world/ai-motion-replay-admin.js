@@ -1,6 +1,7 @@
 // Stage 6: isolated source-PTS retarget candidate, existing 67-bone V2 rig.
 // No calibrated root, absolute heading, wrist twist or physical laterality claim.
 import {createMasterMotionV2,anatomy} from './master-motion-v2-admin.js?v=2';
+import {wristSwing} from './ai-motion-wrist-admin.js';
 const F=['thumb','index','middle','ring','pinky'], S=['L','R'];
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
 export function createAIMotionReplay(T){
@@ -16,7 +17,7 @@ export function createAIMotionReplay(T){
  ]);
  function character(){return engine.character();}
  function validQ(a){return finite(a,4)&&Math.abs(Math.hypot(...a)-1)<.001;}
- function build(rows,trackId){
+ function build(rows,trackId,{wristBend=false}={}){
   if(!Array.isArray(rows)||!rows.length||!trackId)throw Error('Invalid input');
   let prev=-Infinity;const keys=[];
   for(const [i,r] of rows.entries()){
@@ -33,9 +34,9 @@ export function createAIMotionReplay(T){
   let finish=scoped.length-1;
   while(finish>begin&&!(scoped[finish].c&&validQ(scoped[finish].c.torso_quaternion_xyzw)))finish--;
   const segment=scoped.slice(begin,finish+1);
-  return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t};
+  return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t,wristBend};
  }
- function applyKey(r,key,ref){
+ function applyKey(r,key,ref,wristBend=false){
   const c=key?.c,missing=[],applied={},I=Q();
   engine.apply(r,{}); // deterministic neutral preview; no invented observations
   if(!c||!validQ(c.torso_quaternion_xyzw))return {available:false,missing:['torso'],applied:[]};
@@ -55,7 +56,14 @@ export function createAIMotionReplay(T){
    engine.apply(r,applied);
   }
   for(const [name,id,child] of map)aim(name,c.bone_direction_vectors?.[id],child);
+  const wristApplied=[];
   for(const s of S){
+   const side=s==='L'?'pose_left':'pose_right',name='hand'+s;
+   if(wristBend&&applied['forearm'+s]){
+    const bone=r.bones[name],axis=V(anatomy.rules[name].axis);
+    const q=wristSwing(T,c.v8_wrist_candidates?.[side],ref,bone.parent.getWorldQuaternion(Q()),axis);
+    if(q){applied[name]=anatomy.constrain(name,q.toArray()).q;wristApplied.push(side);}
+   }
    const h=c.hand_geometry_separate_model_space?.find(h=>h.side===(s==='L'?'pose_left':'pose_right'));
    for(const f of F)for(let i=1;i<=3;i++){
     const name=f+i+s,a=h?.finger_angles_deg?.[f]?.[i-1];
@@ -66,12 +74,12 @@ export function createAIMotionReplay(T){
    }
   }
   engine.apply(r,applied);
-  return {available:true,missing,applied:Object.keys(applied),wristTwist:'unresolved',root:'stationary_preview_only'};
+  return {available:true,missing,applied:Object.keys(applied),wristApplied,wristTwist:'unresolved',root:'stationary_preview_only'};
  }
  function bake(clip){
   const r=character();
   try{return {...clip,keys:clip.keys.map(k=>{
-   const status=applyKey(r,k,clip.reference);
+   const status=applyKey(r,k,clip.reference,clip.wristBend);
    return {...k,status,q:Object.fromEntries(r.skeleton.bones.map(b=>[b.name,b.quaternion.toArray()]))};
   })};}finally{r.dispose();}
  }

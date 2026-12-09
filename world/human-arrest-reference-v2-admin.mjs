@@ -28,34 +28,84 @@ export function adaptReference(d){
  // Legacy renderer compatibility envelope only. This is NOT a claim that the original 30fps file was inferred.
  return {schema:'WITH_ARREST_QUICK_V1',source_sha256:'7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb',source_fps:30,source_frames:1236,primary:'M3',cut_frame:350,frames:result};
 }
+// R6: bounded, cut-aware offline filtering. No new measurements are inferred by this filter.
+export function stabilizeReference(d){
+ const rows=validateReference(d),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ return rows.map((r,i)=>{
+  if(i===0||i===116||i===117||i===411)return r;
+  const a=rows[i-1],z=rows[i+1],points=r.points.map((p,j)=>{
+   const p0=a.points[j],p1=z.points[j],motion=dist(p0,p1),err=dist(p,[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2]);
+   // Preserve high-speed changes and strong measured peaks; damp small stationary jitter.
+   const stationary=motion<=8&&err<=12,weak=r.flags[j]!==0||r.confidence[j]<.7;
+   const strength=stationary?(weak?.58:.32):(weak&&motion<=20&&err>12?.28:0);
+   const maxShift=stationary?4:5;
+   const dx=((p0[0]+p1[0])/2-p[0])*strength,dy=((p0[1]+p1[1])/2-p[1])*strength,k=Math.min(1,maxShift/Math.max(.001,Math.hypot(dx,dy)));
+   return [p[0]+dx*k,p[1]+dy*k];
+  });
+  return {...r,points};
+ });
+}
 export function createArrestReference(T,d){
- const rows=validateReference(d),base=createArrestQuick(T,adaptReference(d)),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const rows=validateReference(d),filtered=stabilizeReference(d),base=createArrestQuick(T,adaptReference({...d,frames:filtered})),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
+ const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
+ const restFeet=Object.fromEntries(['L','R'].map(s=>[s,b['foot'+s].quaternion.clone()]));
+ const rad=Math.PI/180,sameCut=(i,j)=>(i<117)===(j<117);
+ const weight=(r,j)=>r.flags[j]===0?clamp(r.confidence[j],0,1):r.flags[j]===1?.35:.10;
+ function poseHead(r){
+  const h=r.R4_head?.smoothed_deg??r.R4_head;
+  if(h&&[h.yaw_deg,h.pitch_deg,h.roll_deg].every(Number.isFinite))return [clamp(h.pitch_deg*rad,-.35,.35),clamp(h.yaw_deg*rad,-.65,.65),clamp(-h.roll_deg*rad,-.4,.4),r.R4_head.source==='model_face_plane_estimate'?.8:.35];
+  const p=r.points,ears=Math.hypot(p[7][0]-p[8][0],p[7][1]-p[8][1]);
+  if(ears<8||[0,7,8,9,10].some(j=>weight(r,j)<.55))return [0,0,0,0];
+  const ex=(p[7][0]+p[8][0])/2,ey=(p[7][1]+p[8][1])/2,mx=(p[9][0]+p[10][0])/2,my=(p[9][1]+p[10][1])/2;
+  return [clamp(((p[0][1]-ey)/Math.max(8,my-ey)-.45)*.45,-.3,.3),clamp((p[0][0]-ex)/ears*1.6,-.6,.6),clamp(-Math.atan2(p[7][1]-p[8][1],Math.max(1,Math.abs(p[7][0]-p[8][0]))),-.35,.35),.65];
+ }
+ const heads=filtered.map(poseHead);
+ function sample(frame){
+  const x=clamp(frame/3,0,411),lo=frame<350?Math.min(116,Math.floor(x)):Math.max(117,Math.floor(x)),hi=frame<350?Math.min(116,lo+1):Math.min(411,lo+1),u=clamp(x-lo,0,1);
+  return {x,lo,hi,u,r:rows[u<.5?lo:hi]};
+ }
  function apply(frame){
-  const result=base.apply(frame),sample=clamp(frame/3,0,411),idx=Math.round(sample),r=rows[idx];let active=0;
-  // Do not transfer hand ownership across gaps/camera cut. Fade candidates to neutral outside a short measured neighborhood.
+  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0;
+  const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3];
+  b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
+  if(restNeck)b.neck.quaternion.copy(restNeck).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.2,ang[1]*w*.2,ang[2]*w*.2,'YXZ'))).normalize();
+  target.group.updateMatrixWorld(true);
   for(const [side,s] of [[0,'R'],[1,'L']]){
-   let nearest=null;
-   for(let i=Math.max(0,idx-1);i<=Math.min(411,idx+1);i++){
-    if((i<117)!==(sample<350/3))continue;
-    const h=rows[i].hands.find(h=>h.side===side),dt=Math.abs(i-sample);
-    if(h&&dt<=1&&(!nearest||dt<nearest.dt))nearest={h,dt};
+   // Each side remains independent. Blend consecutive hand candidates rather than restarting at every 10Hz sample.
+   const near=[];
+   for(let i=Math.max(0,lo-1);i<=Math.min(411,hi+1);i++){
+    if(!sameCut(i,lo))continue;const dt=Math.abs(i-x);if(dt>=1.5)continue;
+    const row=rows[i],h=row.hands.find(h=>h.side===side),donor=row.transferred_hands?.find(h=>h.side===side);
+    const candidate=h??donor;if(!candidate||candidate.points?.length!==21||!candidate.points.every(p=>finite(p,3)))continue;
+    const w=(1-dt/1.5)*(h?1:.35);near.push({p:candidate.points,w,direct:!!h});
    }
-   if(!nearest)continue;
-   const {h,dt}=nearest,w=clamp(1-dt,0,1)*.8,p=h.points,dir=V().set(p[9][0]-p[0][0],p[0][1]-p[9][1],(p[9][2]-p[0][2])*.25),node=b['hand'+s],axis=handAxes[s];
-   if(dir.length()<1e-5||axis.length()<1e-5||w<=0)continue;
-   const before=node.quaternion.clone();aimFixedBone(T,node,axis,node.parent.getWorldQuaternion(Q()),dir.normalize().multiplyScalar(axis.length()).toArray());node.quaternion.slerpQuaternions(before,node.quaternion.clone(),w).normalize();
-   for(const [j,name] of fingers.entries())for(let k=1;k<=3;k++){
-    const i=1+4*j+k-1,A=p[k===1?0:i-1],B=p[i],C=p[i+1],a=V().set(B[0]-A[0],A[1]-B[1],B[2]-A[2]),c=V().set(C[0]-B[0],B[1]-C[1],C[2]-B[2]),bone=b[name+k+s];
-    if(!bone||a.length()<1e-5||c.length()<1e-5)continue;
-    // Hand model flex proxy, not independently measured anatomical angle.
-    bone.quaternion.multiply(Q().setFromAxisAngle(V().set(0,0,1),(s==='L'?1:-1)*clamp(a.angleTo(c),0,1.1)*w)).normalize();
+   const total=near.reduce((a,c)=>a+c.w,0),node=b['hand'+s],axis=handAxes[s];
+   let p=null,blend=0,dir=null;
+   if(total>1e-5){p=Array.from({length:21},(_,j)=>Array.from({length:3},(_,k)=>near.reduce((a,c)=>a+c.p[j][k]*c.w,0)/total));blend=Math.min(.82,total*.82);dir=V().set(p[9][0]-p[0][0],p[0][1]-p[9][1],(p[9][2]-p[0][2])*.25);if(near.some(n=>n.direct))active++;else palmProxies++;}
+   else {
+    // Body-model wrist/finger landmarks are a palm direction proxy only, never 21 measured fingers.
+    const j=side===0?15:16,ids=[j,j+2,j+4,j+6],p0=filtered[lo].points,p1=filtered[hi].points;
+    const get=k=>p0[k].map((v,n)=>v+(p1[k][n]-v)*u),a=get(j),c=get(j+4);
+    if(ids.every(k=>weight(rows[lo],k)>.5&&weight(rows[hi],k)>.5)){dir=V().set(c[0]-a[0],a[1]-c[1],0);blend=.28;palmProxies++;}
    }
-   active++;
+   if(dir&&dir.length()>1e-5&&axis.length()>1e-5&&blend>0){
+    const before=node.quaternion.clone();aimFixedBone(T,node,axis,node.parent.getWorldQuaternion(Q()),dir.normalize().multiplyScalar(axis.length()).toArray());node.quaternion.slerpQuaternions(before,node.quaternion.clone(),blend).normalize();
+    if(p)for(const [j,name] of fingers.entries())for(let k=1;k<=3;k++){
+     const i=1+4*j+k-1,A=p[k===1?0:i-1],B=p[i],C=p[i+1],a=V().set(B[0]-A[0],A[1]-B[1],B[2]-A[2]),c=V().set(C[0]-B[0],B[1]-C[1],C[2]-B[2]),bone=b[name+k+s];
+     if(bone&&a.length()>1e-5&&c.length()>1e-5)bone.quaternion.multiply(Q().setFromAxisAngle(V().set(0,0,1),(s==='L'?1:-1)*clamp(a.angleTo(c),0,1.1)*blend)).normalize();
+    }
+   }
+   // Heel/toe image-plane direction informs limited shoe roll, not measured depth or foot contact.
+   const j=side===0?29:30,foot=b['foot'+s],shoeAngle=i=>{const row=filtered[i],a=row.points[j],c=row.points[j+2];if(weight(row,j)<.55||weight(row,j+2)<.55||Math.hypot(c[0]-a[0],c[1]-a[1])<5)return null;return clamp(Math.atan2(c[0]-a[0],Math.max(4,Math.abs(c[1]-a[1]))),-.42,.42);};
+   const a=shoeAngle(lo),c=shoeAngle(hi);foot.quaternion.copy(restFeet[s]);
+   if(a!==null&&c!==null){foot.quaternion.multiply(Q().setFromEuler(new T.Euler(0,0,(a+(c-a)*u)*.55))).normalize();feet++;}
+   target.group.updateMatrixWorld(true);
   }
-  target.group.updateMatrixWorld(true);target.rig.skeleton.update();
-  return {...result,activeHands:active,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
+  target.rig.skeleton.update();
+  if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y-=low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
+  return {...result,activeHands:active,activeFeet:feet,palmProxies,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

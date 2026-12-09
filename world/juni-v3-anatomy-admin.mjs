@@ -4,7 +4,7 @@
 export function buildJuniCage(){
  const p=[],f=[],add=(x,y,z)=>{p.push([x,y,z]);return p.length-1;},quad=(a,b,c,d)=>f.push([a,b,c,d]),N=24,TAU=Math.PI*2;
  const rows=[
- [.825,.151,.100,-.018],[.885,.167,.117,-.019],[.945,.157,.105,-.010],
+ [.825,.170,.111,-.016],[.885,.169,.113,-.016],[.945,.160,.104,-.010],
  [1.015,.133,.087,-.001],[1.085,.122,.081,.003],[1.155,.131,.090,.005],
  [1.215,.148,.105,.010],[1.265,.164,.110,.012],[1.325,.173,.101,.005],
  [1.385,.177,.084,-.003],[1.480,.173,.061,-.007],[1.501,.111,.053,-.005],
@@ -17,7 +17,8 @@ export function buildJuniCage(){
   const pec=(i===7?.019:i===8?.013:0)*front*Math.exp(-((Math.abs(s)-.46)**2)/.075);
   const scap=(i===8||i===9?.009:0)*back*Math.exp(-((Math.abs(s)-.55)**2)/.10);
   const trap=(i===10?.008:i===11?.004:0)*(1-Math.abs(s));
-  const glute=(i===0||i===1?.012:0)*back*Math.exp(-((Math.abs(s)-.54)**2)/.13);
+  // Spread the posterior pelvic fullness over both junction rings instead of creating a separate bulb.
+  const glute=(i===0?.010:i===1?.011:i===2?.004:0)*back*Math.exp(-((Math.abs(s)-.54)**2)/.16);
   return add(rx*s,y-clav+trap,zc+rz*c+pec-scap-glute);
  }));
  const hole=(i,j)=>i>=8&&i<10&&((j>=4&&j<8)||(j>=16&&j<20));
@@ -49,11 +50,11 @@ export function buildJuniCage(){
   extend(loop,0,[[.199,1.436,-.006,.054,.064],[.225,1.433,-.006,.056,.060],[.260,1.433,-.005,.052,.055],[.305,1.433,-.004,.048,.048],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
  }
  // Pelvis bifurcation: both upper-leg openings share one crotch seam.
- const bottom=rings[0],bridge=[bottom[0],add(0,.795,.038),add(0,.778,-.008),add(0,.795,-.054),bottom[12]];
+ const bottom=rings[0],bridge=[bottom[0],add(0,.801,.038),add(0,.790,-.008),add(0,.801,-.054),bottom[12]];
  const right=[...bottom.slice(0,13),...bridge.slice(1,-1).reverse()];
  const left=[...Array.from({length:13},(_,j)=>bottom[(N-j)%N]),...bridge.slice(1,-1).reverse()];
  for(const [s,loop] of [[1,right],[-1,left]])extend(loop,1,[
- [.775,s*.093,-.017,.081,.101],[.710,s*.095,-.009,.076,.087],[.625,s*.098,-.001,.066,.072],[.535,s*.100,.004,.052,.055],
+ [.775,s*.092,-.013,.076,.093],[.710,s*.094,-.008,.069,.082],[.625,s*.097,-.001,.061,.071],[.535,s*.100,.004,.052,.055],
  [.465,s*.100,.009,.043,.046],[.423,s*.101,.002,.044,.046],[.345,s*.100,-.012,.052,.054],[.245,s*.098,-.013,.047,.047],
  [.145,s*.095,-.005,.034,.034],[.084,s*.095,0,.029,.029],[.052,s*.095,.042,.037,.077],[.022,s*.095,.050,.042,.100],[.006,s*.095,.050,.037,.094]]);
  // Orient faces consistently using shared-edge adjacency, then outward volume.

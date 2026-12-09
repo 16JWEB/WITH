@@ -1,4 +1,4 @@
-"""WITH-ANIME-A-7: reference eye expression, sculpted hair flow and mobile head budget, designed from private reference observations.
+"""WITH-ANIME-A-8: single-surface illustrated eyes and sculpted anime hair contours, designed from private reference observations.
 No copied game mesh/texture or previous anatomical head. Reference files stay local.
 A static visual candidate, not a rig or visual approval.
 """
@@ -16,9 +16,9 @@ def mat(name,c,rough=.8,emission=.0):
     p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*c,1); p.inputs["Roughness"].default_value=rough
     p.inputs["Emission Color"].default_value=(*c,1);p.inputs["Emission Strength"].default_value=emission
     return m
-skin=mat("warm peach cel skin",(.93,.66,.58),.94,.85)
+skin=mat("warm peach cel skin",(.94,.70,.63),.94,.75)
 skinlight=mat("soft cheek",(.85,.43,.38),.9,.32)
-hair=[mat("peach blonde tone "+str(i),c,.94,.48) for i,c in enumerate([(.64,.38,.34),(.87,.57,.49),(.83,.52,.44),(.93,.66,.56),(.55,.30,.27)])]
+hair=[mat("peach blonde tone "+str(i),c,.94,.48) for i,c in enumerate([(.56,.32,.29),(.85,.53,.45),(.80,.46,.39),(.91,.63,.53),(.49,.25,.23)])]
 ink=mat("espresso anime contour",(.065,.020,.023),.9,.12)
 mouth=mat("warm rose mouth",(.45,.14,.14),.9,.20)
 white=mat("warm ivory sclera",(.94,.90,.87),.9,.25)
@@ -110,61 +110,88 @@ def stroke(name,points,r,m):
     bpy.ops.object.select_all(action="DESELECT");o.select_set(True);bpy.context.view_layer.objects.active=o
     bpy.ops.object.convert(target="MESH")
     return bpy.context.object
-def disk(name,cx,cz,rx,rz,depth,m,clip=None,tilt=0):
-    # Conformal UV disc follows face curvature; the eyes are illustrated surface meshes.
-    n=48;v=[P(cx,cz,depth)];f=[]
-    # Conform each radial ring, rather than spanning the convex cheek with a fan.
-    radial=5
-    for i in range(1,radial+1):
-        q=i/radial
-        for k in range(n):
-            a=2*pi*k/n;u=q*rx*cos(a);w=q*rz*sin(a)
-            x=cx+u;z=cz+w+tilt*u
-            if clip:z=clip(x,z)
-            v.append(P(x,z,depth))
-            if i==1:f.append((0,1+k,1+(k+1)%n))
-            else:
-                a0=1+(i-2)*n+k;b0=1+(i-2)*n+(k+1)%n
-                f.append((a0,a0+n,b0+n,b0))
-    return mesh(name,v,f,m)
+# Original hand-authored procedural iris atlas, no source game textures.
+# UVs map the entire almond surface. All color/glints are on one mesh, not
+# stacked transparent disks, eliminating layer gaps and duplicate geometry.
+def make_eye_atlas():
+    import zlib
+    N=384
+    def mix(a,b,t):return tuple(x+(y-x)*t for x,y in zip(a,b))
+    def smooth(a,b,x):
+        t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)
+    rows=[]
+    for iy in range(N):
+        z=1-2*(iy+.5)/N
+        row=bytearray([0])
+        for ix in range(N):
+            x=2*(ix+.5)/N-1
+            # UV x extent +/-34mm, z extent +/-22mm.
+            u=x/.61;v=(z-.13)/.90
+            rr=sqrt(u*u+v*v);a=math.atan2(v,u)
+            sclera=mix((245,235,229),(209,188,190),smooth(.24,.95,z)*.68)
+            c=sclera
+            if rr<1.04:
+                # Dark blue limbal ring, sky blue lower band, dark upper lid shadow.
+                low=smooth(.10,.92,-v)
+                ci=mix((43,80,122),(101,187,214),low)
+                rays=(.5+.5*sin(a*37+rr*10+sin(a*11)*1.8))*(.5+.5*sin(a*19-rr*18))
+                ci=mix(ci,(172,211,229),rays*.13*smooth(.35,.85,rr))
+                ci=mix(ci,(27,36,65),smooth(-.15,.85,v)*.80)
+                ci=mix(ci,(29,43,70),smooth(.85,1.01,rr))
+                pr=sqrt((u/.48)**2+((v-.10)/.73)**2)
+                ci=mix(ci,(21,28,48),1-smooth(.88,1.03,pr))
+                c=mix(sclera,ci,1-smooth(.99,1.04,rr))
+            for gx,gz,rx,rz,brightness in [(-.20,.34,.100,.145,1),(.22,-.25,.055,.078,.91),(.31,-.09,.024,.035,.65)]:
+                d=sqrt(((x-gx)/rx)**2+((z-gz)/rz)**2)
+                c=mix(c,(255,251,247),(1-smooth(.82,1.08,d))*brightness)
+            row.extend(int(max(0,min(255,k))+.5) for k in c)
+        rows.append(bytes(row))
+    def chunk(k,b):return struct.pack(">I",len(b))+k+b+struct.pack(">I",zlib.crc32(k+b)&0xffffffff)
+    p=OUT/"original-blue-eye-atlas.png"
+    p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",N,N,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows),9))+chunk(b"IEND",b""))
+    im=bpy.data.images.load(str(p),check_existing=False);im.name="A8 original blue eye atlas";im.pack()
+    m=mat("A8 illustrated blue eye atlas",(.4,.5,.7),.92,.60)
+    m.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value=.12
+    tex=m.node_tree.nodes.new("ShaderNodeTexImage");tex.image=im;tex.extension="EXTEND"
+    shader=m.node_tree.nodes.get("Principled BSDF")
+    m.node_tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
+    m.node_tree.links.new(tex.outputs["Color"],shader.inputs["Emission Color"])
+    return m
+eye_atlas=make_eye_atlas()
 for s in (-1,1):
-    cx=s*.047;cz=1.539;w=.033;h=.0148
+    cx=s*.046;cz=1.540;w=.034;h=.0162
     def bound(x,z):
         u=max(-1,min(1,(x-cx)/w))
-        mid=cz+s*.11*(x-cx)
+        mid=cz+s*.14*(x-cx)
         base=(max(0,1-u*u)**.70)*h
         upper=max(0,base*(1-.13*s*u)-.0005)
         lower=max(0,base*.66-.0005)
         return min(mid+upper,max(mid-lower,z))
-    n=64;v=[];f=[]
+    n=72;v=[];f=[]
     outline=[]
     for k in range(n):
         a=2*pi*k/n;u=cos(a);x=cx+w*u
-        z=cz+s*.11*(x-cx)+h*math.copysign(abs(sin(a))**1.40,sin(a))*((1-.13*s*u) if sin(a)>=0 else .66)
+        z=cz+s*.14*(x-cx)+h*math.copysign(abs(sin(a))**1.40,sin(a))*((1-.13*s*u) if sin(a)>=0 else .66)
         outline.append((x,z))
     v=[P(cx,cz,.0014)]
-    for i in range(1,7):
-        q=i/6
+    for i in range(1,9):
+        q=i/8
         for k,(x,z) in enumerate(outline):
             v.append(P(cx+(x-cx)*q,cz+(z-cz)*q,.0014))
             if i==1:f.append((0,1+k,1+(k+1)%n))
             else:
                 a0=1+(i-2)*n+k;b0=1+(i-2)*n+(k+1)%n
                 f.append((a0,a0+n,b0+n,b0))
-    mesh("conformal almond sclera "+str(s),v,f,white)
-    icx=cx-s*.001;icz=cz+.0015
-    for i,(rx,rz,d) in enumerate([(.022,.022,.0018),(.0205,.020,.0021),(.0185,.018,.0024)]):
-        disk("layered blue iris "+str(s)+" "+str(i),icx,icz,rx,rz,d,iris[i],bound)
-    disk("upper iris shadow "+str(s),icx,icz+.010,.020,.009,.0027,iris[0],bound)
-    disk("lower turquoise crescent "+str(s),icx,icz-.007,.017,.0045,.0030,iris[3],bound)
-    disk("pupil "+str(s),icx,icz+.002,.010,.012,.0034,pupil,bound)
-    disk("large eye glint "+str(s),icx-.006,icz+.007,.0030,.0033,.0038,shine,bound)
-    disk("small eye glint "+str(s),icx+.006,icz-.005,.0017,.0016,.0038,shine,bound)
+    eye=mesh("A8 single illustrated eye "+str(s),v,f,eye_atlas)
+    uv=eye.data.uv_layers.new(name="EyeAtlasUV")
+    for loop in eye.data.loops:
+        p=eye.data.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv=(.5+(p.x-cx)/(.068),.5+(p.z-cz)/(.044))
     # A flat tapered eyeliner ribbon rather than a cylindrical brown eyebrow-like lid.
     upper=outline[:n//2+1];vv=[];ff=[]
     for j,(x,z) in enumerate(upper):
         q=j/(len(upper)-1)
-        thick=.0007+.0028*sin(pi*q)**.75+.0022*(q if s<0 else 1-q)
+        thick=.0008+.0032*sin(pi*q)**.85+.0028*(q if s<0 else 1-q)
         vv.extend([P(x,z-.0005,.0036),P(x,z+thick,.0036)])
         if j:ff.append((2*j-2,2*j-1,2*j+1,2*j))
     mesh("tapered black upper eyeliner "+str(s),vv,ff,ink)
@@ -180,7 +207,7 @@ col=head.data.color_attributes.new(name="FaceTone",type="FLOAT_COLOR",domain="PO
 for vert,c in zip(head.data.vertices,col.data):
     x,y,z=vert.co
     g=math.exp(-((abs(x)-.065)/.018)**2-((z-1.508)/.009)**2)*max(0,min(1,(-y-.015)/.035))
-    c.color=(.93+.015*g,.66-.095*g,.58-.09*g,1)
+    c.color=(.94+.015*g,.70-.095*g,.63-.09*g,1)
 nodes=bm.node_tree.nodes;attr=nodes.new("ShaderNodeVertexColor");attr.layer_name=col.name
 bm.node_tree.links.new(attr.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
 bm.node_tree.links.new(attr.outputs["Color"],nodes.get("Principled BSDF").inputs["Emission Color"])
@@ -230,7 +257,7 @@ def lock(name,controls,width,depth,m,flat=False):
             t=(idx//n)/max(1,len(pts)-1)
             a=2*pi*(idx%n)/n
             # Narrow dark edges and broad pale central highlight; avoid alternating stripes.
-            f=.86+.13*sin(pi*t)+.09*max(0,cos(a))
+            f=.79+.12*sin(pi*t)+.18*abs(sin(a))**.55
             c.color=(*(min(1,k*f) for k in base),1)
         key=m.name+" flow"
         hm=bpy.data.materials.get(key)
@@ -293,15 +320,20 @@ for j,(x,y,z,rootx,w) in enumerate(fringe):
     root=(rootx,-.067+abs(rootx)*.10,1.620)
     b=(rootx-.009,-.090+abs(rootx)*.10,1.602)
     c=(x-.026,-.094+abs(x)*.08,z+.022)
-    lock("A7 swept sculpted fringe "+str(j),[root,b,c,(x,y,z)],w,.0043,hair[[1,2,1,2,3,1,2,1,2][j]],flat=True)
+    # Slightly varying strand direction and a thin sculpted shadow seam.
+    o=lock("A8 swept sculpted fringe "+str(j),[root,b,c,(x,y,z)],w,.0043,hair[[1,2,1,2,3,1,2,1,2][j]],flat=True)
+    if j in (1,3,5,7):
+        pts=list(interpolate_bezier(*[Vector(p) for p in [root,b,c,(x,y,z)]],18))
+        detail=[(p.x+.004*sin(pi*i/17),p.y-.0044*sin(pi*i/17),p.z) for i,p in enumerate(pts) if 4<=i<=15]
+        stroke("subtle fringe flow seam "+str(j),detail,.00040,hair[0])
 # Offset side ponytail from reference summer outfit.
-uvball("side pony tie",(.100,.046,1.579),(.008,.009,.011),hair[0])
+uvball("side pony tie",(.097,.046,1.565),(.008,.009,.011),hair[0])
 for j in range(8):
     q=j/7
-    lock("side pony lock "+str(j),[(.100,.046,1.579),(.129+.020*q,.063,1.591-.008*q),(.141+.019*q,.054,1.517),(.096+.025*q,.019+.014*q,1.444+.021*q)],.014,.007,hair[[1,2,1,3,2,1,2,0][j]],flat=True)
+    lock("side pony lock "+str(j),[(.097,.046,1.565),(.125+.020*q,.063,1.574-.008*q),(.141+.019*q,.054,1.517),(.096+.025*q,.019+.014*q,1.444+.021*q)],.014,.007,hair[[1,2,1,3,2,1,2,0][j]],flat=True)
 # Cap dome made of rings and a shallow projecting curved visor.
-caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.122,.109,.020,1),
-(1.683,.103,.090,.023,1),(1.704,.069,.060,.025,1),(1.711,.003,.003,.025,1)]
+caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.123,.110,.020,1),
+(1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
 ringmesh("charcoal bunny cap crown",densify(caprings,5),hat)
 ringmesh("cap stitched band",[(1.612,.123,.109,.015,1),(1.620,.126,.110,.015,1)],hatband)
 v=[];f=[]
@@ -317,7 +349,7 @@ for j in range(5):
 visor=mesh("curved cap visor",v,f,hat)
 mod=visor.modifiers.new("visor thickness","SOLIDIFY");mod.thickness=.0035
 bpy.context.view_layer.objects.active=visor;visor.select_set(True);bpy.ops.object.modifier_apply(modifier=mod.name)
-stroke("curved cap front seam",[(.119*sin(a),.014-.114*cos(a),1.627+.010*cos(a)) for a in [-1.35,-1.15,-.95,-.75,-.55,-.35,-.15,0,.15,.35,.55,.75,.95,1.15,1.35]],.0015,hatband)
+stroke("curved cap front seam",[(.119*sin(a),.014-.114*cos(a),1.627+.018*cos(a)) for a in [-1.35,-1.15,-.95,-.75,-.55,-.35,-.15,0,.15,.35,.55,.75,.95,1.15,1.35]],.0015,hatband)
 lock("left slanted rabbit ear",[(-.068,.026,1.690),(-.106,.027,1.737),(-.159,.030,1.754),(-.196,.029,1.774)],.033,.013,hat)
 lock("right upright rabbit ear",[(.060,.034,1.690),(.092,.032,1.755),(.070,.035,1.806),(.034,.035,1.847)],.035,.014,hat)
 # Small stylized golden bear charm, separate from head and hat.
@@ -354,9 +386,15 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-7","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"conformal almond blue iris layers","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.9,"referenceFitChanges":["reference narrower upper-lid shape and less sclera","deeper blue iris and smaller glints","nine asymmetrical diagonal fringe locks","baked directional hair tones","corrugated temple shell","curved cap seam","reduced radial and lock mesh subdivision"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; illustrative eyes not yet blink-ready; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
-proof["previousHeadTriangles"]=103942
-proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/103942),2)
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-8","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"one conformal UV-textured surface per eye; original procedural blue atlas","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.9,"referenceFitChanges":["single UV eye surface with procedural radial iris gradient and glints","reduced eye geometry layers","soft warm skin","stronger subtle hair directional color","fine selected fringe seams","lower pony roots","rounder cap crown and arched front seam"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; illustrative eyes not yet blink-ready; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof["previousHeadTriangles"]=64154
+proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/64154),2)
+proof["originalEyeAtlas"]=True
+proof["singleEyeSurfaceCount"]=sum(o.name.startswith("A8 single illustrated eye") for o in meshes)
+assert proof["singleEyeSurfaceCount"]==2
+assert len(gltf.get("images",[]))>=1 and len(gltf.get("textures",[]))>=1
+proof["exportedImages"]=len(gltf["images"])
+assert proof["triangles"]<64154,proof["triangles"]
 assert proof["triangles"]<85000, proof["triangles"]
 (OUT/"style-proof.json").write_text(json.dumps(proof,indent=2))
 (OUT/"manifest.json").write_text(json.dumps(proof,indent=2))

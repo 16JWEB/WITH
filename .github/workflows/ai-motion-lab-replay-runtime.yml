@@ -37,11 +37,13 @@ jobs:
                   pending.append(p.parent/spec.split('?')[0])
           print('Public replay modules:',len(seen))
           PY
+          mkdir -p replay-runtime/tools
+          cp tools/audit-ai-motion-wrist-private.mjs tools/test-ai-motion-wrist.mjs replay-runtime/tools/
           cd replay-runtime
           printf '{"type":"module","private":true}\n' > package.json
           npm install --no-save --no-package-lock --ignore-scripts three@0.170.0
           git rev-parse HEAD > COMMIT
-          find world node_modules/three -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          find world tools node_modules/three -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: public-replay-runtime

@@ -17,11 +17,16 @@ try{
   await d.locator('canvas').waitFor();
   assert.equal(await d.getAttribute('data-usagi-shell'),'true','reference body, ears and tail mounted');
   await frame.locator('#aiMotionCompare[data-rendered="true"]').waitFor();
+  await d.locator('#aiChoose:enabled').waitFor();
+  assert.equal(await d.getAttribute('data-camera'),'front');
+  assert(Number(await d.getAttribute('data-usagi-camera-z'))>0,'authored face is +Z');
+  assert(await d.locator('#aiRestore').isDisabled(),'no automatic persistence');
+  await page.screenshot({path:'lab-evidence/browser/'+name+'-mobile-ui-initial-front.png'});
   await d.locator('#aiFile').setInputFiles(process.argv[2]||'lab-evidence/two-person/motion.jsonl');
   await frame.locator('#aiMotionCompare[data-available="true"]').waitFor();
   assert.equal(await d.locator('#aiTrack option').count(),2);
   if(process.argv[2]?.includes('unified/preview.jsonl')){
-   await d.locator('summary').click();
+   await d.locator('#aiSource summary').click();
    await d.locator('#aiReport').setInputFiles('lab-evidence/unified/pipeline-report.json');
    await d.locator('#aiVideo').setInputFiles('/tmp/ai-motion-lab/fixture.mp4');
    await d.locator('#aiSourceStatus').filter({hasText:'해시 불일치'}).waitFor();
@@ -30,7 +35,7 @@ try{
    await frame.locator('#aiMotionCompare[data-source-verified="true"]').waitFor();
    await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#aiOriginal')?.readyState>=1);
    assert((await d.locator('#aiOriginal').getAttribute('src')).startsWith('blob:'));
-   await d.locator('summary').click();
+   await d.locator('#aiSource summary').click();
   }
   const collisionRows=[];
   for(let i=0;i<8;i++){
@@ -63,10 +68,41 @@ try{
   await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#aiMotionCompare')?.dataset.time)>0);
   await d.locator('#aiPlay').click();
   const paused=await d.getAttribute('data-time');await page.waitForTimeout(150);assert.equal(await d.getAttribute('data-time'),paused);
-  const layout=await d.evaluate(el=>{const c=el.querySelector('.controls'),v=el.querySelector('.views');const y=v.getBoundingClientRect().y;c.scrollTop=0;const top=v.getBoundingClientRect().y;c.scrollTop=c.scrollHeight;return {before:top,after:v.getBoundingClientRect().y,scroll:c.scrollTop,overflow:c.scrollHeight-c.clientHeight,width:el.scrollWidth,client:el.clientWidth};});
-  assert(Math.abs(layout.before-layout.after)<1,'3D viewport remains fixed while controls scroll');
+  await d.locator('#aiDiagnostics summary').click();
+  const layout=await d.evaluate(el=>{const c=el.querySelector('.controls'),v=el.querySelector('.views'),dock=el.querySelector('.dock');c.scrollTop=0;const before=v.getBoundingClientRect().y,dockBefore=dock.getBoundingClientRect().y;c.scrollTop=c.scrollHeight;return {before,after:v.getBoundingClientRect().y,dockBefore,dockAfter:dock.getBoundingClientRect().y,dockBottom:dock.getBoundingClientRect().bottom,dialogBottom:el.getBoundingClientRect().bottom,scroll:c.scrollTop,overflow:c.scrollHeight-c.clientHeight,width:el.scrollWidth,client:el.clientWidth};});
+  assert(Math.abs(layout.before-layout.after)<1&&Math.abs(layout.dockBefore-layout.dockAfter)<1,'3D viewport and playback dock remain fixed while controls scroll');
+  assert(layout.dockBottom<=layout.dialogBottom,'playback dock fits');
   if(name==='mobile')assert(layout.overflow>0&&layout.scroll>0,'mobile controls scroll');
   assert(layout.width<=layout.client+1,'no horizontal overflow');
+  await d.locator('#aiDiagnostics summary').click();
+  await d.locator('#aiZoom').selectOption('body');
+  await d.locator('#aiFront').click();await frame.locator('#aiMotionCompare[data-camera="front"]').waitFor();
+  const bodyDistance=Number(await d.getAttribute('data-usagi-camera-z'));
+  await d.locator('#aiFocus').selectOption('usagi');await frame.locator('#aiMotionCompare[data-focus="usagi"]').waitFor();
+  await d.locator('#aiZoom').selectOption('large');
+  await page.waitForFunction(v=>Number(document.querySelector('iframe').contentDocument.querySelector('#aiMotionCompare')?.dataset.usagiCameraZ)<v,bodyDistance);
+  await page.screenshot({path:'lab-evidence/browser/'+name+'-usagi-large-front.png'});
+  await d.locator('#aiFocus').selectOption('both');await d.locator('#aiZoom').selectOption('body');
+  if(name==='mobile'){
+   await page.setViewportSize({width:844,height:390});
+   await page.waitForTimeout(150);
+   const short=await d.evaluate(el=>{const dock=el.querySelector('.dock').getBoundingClientRect(),c=el.querySelector('.controls').getBoundingClientRect();return {dockBottom:dock.bottom,dialogBottom:el.getBoundingClientRect().bottom,controlsHeight:c.height};});
+   assert(short.dockBottom<=short.dialogBottom&&short.controlsHeight>20,'landscape fixed controls fit');
+   await page.screenshot({path:'lab-evidence/browser/mobile-landscape-dock.png'});
+   await page.setViewportSize(viewport);await page.waitForTimeout(150);
+  }
+  await d.locator('#aiLocal summary').click();
+  await d.locator('#aiSave').click();await d.locator('#aiRestore:enabled').waitFor();
+  await d.locator('#aiLocalStatus').filter({hasText:'1개 저장됨'}).waitFor();
+  await d.locator('#aiClose').click();await d.waitFor({state:'detached'});
+  await frame.locator('#aiCompare').click();await d.locator('#aiRestore:enabled').waitFor();
+  assert(await d.locator('#aiPlay').isDisabled(),'stored file is not auto-loaded');
+  await d.locator('#aiRestore').click();await frame.locator('#aiMotionCompare[data-available="true"]').waitFor();
+  assert.equal(await d.locator('#aiTrack option').count(),2);
+  assert((await d.locator('#aiFilename').textContent()).includes('.jsonl'));
+  await d.locator('#aiLocal summary').click();await d.locator('#aiDelete').click();await d.locator('#aiLocalStatus').filter({hasText:'삭제 완료'}).waitFor();
+  assert(await d.locator('#aiRestore').isDisabled());
+  console.log(name+' PASS: fixed dock, explicit front, focus/zoom, local save, reopen, restore and delete');
   // Controlled replay fixture with a single missing hand and an explicit estimate.
   const rows=(await readFile(process.argv[2]||'lab-evidence/two-person/motion.jsonl','utf8')).trim().split(/\r?\n/).map(JSON.parse);
   const id=rows[0].motion_candidates[0].track_id,find=i=>rows[i].motion_candidates.find(c=>c.track_id===id);

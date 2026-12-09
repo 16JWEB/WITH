@@ -4,6 +4,7 @@ on:
     branches: ['admin/juni-v3-human-rebuild']
     paths:
       - 'tools/build-juni-v3-stage2g.py'
+      - 'tools/juni-eye-multiview.py'
       - '.github/workflows/juni-v3-stage2g.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +30,37 @@ jobs:
         run: |
           python3 -m py_compile tools/build-juni-v3-stage2g.py
           xvfb-run -a blender -b --factory-startup --python-exit-code 1 --python tools/build-juni-v3-stage2g.py
+      - name: Compare exported eye exposure in seven directions at two resolutions
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import importlib.util, json
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("eye_review", "tools/juni-eye-multiview.py")
+          review = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(review)
+          out = Path("artifacts/juni-v3-stage2g")
+          glb = out / "juni-v3-2g-head.glb"
+          # Measured from the previously exported 2G GLB, not hypothetical data.
+          baseline = {0.3: 1, 0.15: 3}
+          failures = []
+          for grid, previous in baseline.items():
+              result = review.review(glb, step=grid/1000)
+              total = sum(e["outsideSkinProjection"] for v in result["views"] for e in v["eyes"].values())
+              frontal = result["views"][0]["eyes"]
+              result["baselineOutsideSamples"] = previous
+              result["outsideSamples"] = total
+              result["outsideAreaMm2"] = total*grid*grid
+              result["visualApproval"] = False
+              (out / ("eye-multiview-"+str(grid)+"mm.json")).write_text(json.dumps(result, indent=2))
+              print("grid",grid,"outside samples",total,"baseline",previous,"front",frontal)
+              if total > previous or any(e["outsideSkinProjection"] for e in frontal.values()):
+                  failures.append("outside projection regression at "+str(grid)+" mm")
+              if any(not (17 <= e["widthMm"] <= 27 and 6 <= e["heightMm"] <= 13) for e in frontal.values()):
+                  failures.append("front aperture range at "+str(grid)+" mm")
+              if abs(frontal["l"]["widthMm"]-frontal["r"]["widthMm"])>.6 or abs(frontal["l"]["heightMm"]-frontal["r"]["heightMm"])>.6:
+                  failures.append("asymmetric aperture at "+str(grid)+" mm")
+          assert not failures, failures
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

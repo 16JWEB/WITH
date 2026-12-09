@@ -76,7 +76,26 @@ function r21Norm(p){
  const h=r21Mid(p[6],p[9]),s=r21Mid(p[0],p[3]),n=Math.max(1,Math.hypot(s[0]-h[0],s[1]-h[1]));
  return p.map(q=>q.map((v,k)=>(v-h[k])/n));
 }
-export function applyR21Annotations(data){
+// R22: only correct isolated low-confidence spikes in the unannotated tail.
+ // Keep real motion peaks, donor estimates and camera-cut boundaries unchanged.
+ export function stabilizeR22Tail(data){
+  const rows=data.frames;
+  return {...data,frames:rows.map((r,f)=>{
+   if(f<446||f>=1233||f>=772&&f<=887)return r;
+   const a=rows[f-2],z=rows[f+2];
+   let count=0;
+   const points=r.points.map((p,j)=>{
+    if(r.flags[j]===0||a.flags[j]===2||z.flags[j]===2)return p;
+    const near=Math.hypot(a.points[j][0]-z.points[j][0],a.points[j][1]-z.points[j][1]);
+    const goal=r21Mid(a.points[j],z.points[j]);
+    const err=Math.hypot(p[0]-goal[0],p[1]-goal[1]);
+    if(near>8||err<8||err>45)return p;
+    count++;return p.map((x,k)=>r21Mix(x,goal[k],.65));
+   });
+   return count?{...r,points,provenance:'legacy_tail_spike_estimate',r22Filtered:count}:r;
+  })};
+ }
+ export function applyR21Annotations(data){
  const marks=R21_MARKS.map(([f,p])=>[f,r21Norm(p)]);
  const shotScale=[false,true].map(after=>{
   const a=data.frames.filter(r=>(r.frame>=350)===after&&r.frame<450).map(r=>{
@@ -111,7 +130,7 @@ function r21Head(f){
 }
 
 export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=fullPositionLock}={}){
- const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR21Annotations(composeFullR19(adapted)):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?stabilizeR22Tail(applyR21Annotations(composeFullR19(adapted))):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.
@@ -269,13 +288,20 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
    const ramp=(f,a,z)=>r21Smooth((f-a)/3)*r21Smooth((z-f)/3);
    for(const s of ['L','R']){
     const waist=Math.max(1-r21Smooth((frame-185)/12),ramp(frame,293,405),s==='L'?ramp(frame,399,436):0);
-    const gun=s==='L'?ramp(frame,216,293):0;
+    const gun=s==='L'?ramp(frame,210,293):0;
     const pinky=s==='R'?ramp(frame,399,435):0;
     const amount=Math.max(waist,gun,pinky)*reviewW;if(amount<=0)continue;
     const hand=b['hand'+s],rest=handRest[s];
     let forward,normal;
     if(waist>=gun&&waist>=pinky){forward=V().set(s==='L'?1:-1,-.12,0);normal=V().set(0,0,1);}
-    else {forward=gun>pinky?V().set(frame<248?1:-1,frame>=281&&frame<=287?.18:0,0):V().set(0,1,0);normal=V().set(0,0,1);}
+    else {
+     // Follow the actual posed forearm; avoid an abrupt synthetic 180-degree wrist flip.
+     const fore=b['forearm'+s].getWorldPosition(V()),wrist=hand.getWorldPosition(V());
+     forward=wrist.sub(fore).normalize();
+     if(gun>pinky&&frame>=281&&frame<=287)forward.y+=.24*Math.sin(Math.PI*(frame-281)/6);
+     if(pinky>gun&&frame<415)forward.lerp(V().set(0,1,0),.65);
+     forward.normalize();normal=V().set(0,0,1);
+    }
     const world=basis(forward,forward.clone().cross(normal));
     if(world){
      const goal=hand.parent.getWorldQuaternion(Q()).invert().multiply(world).multiply(rest.basis.clone().invert()).normalize();

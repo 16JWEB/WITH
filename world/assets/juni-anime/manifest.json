@@ -1,0 +1,9 @@
+{
+  "stage": "WITH-ANIME-A-BODY-2",
+  "sourceCommit": "c245e01c57d481f01695449ea6bcf155c8e238b3",
+  "sourceRun": 48371755033,
+  "triangles": 157726,
+  "sha256": "c5b1a19dd33602cb99d8914838057d75dbdc62c01ec66a2ab5fa58c992881136",
+  "runtimeRetargetValidated": false,
+  "adminOnlyPreview": true
+}

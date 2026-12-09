@@ -1,11 +1,16 @@
 """Diagnostic only: do not promote a coordinate hypothesis to measured truth."""
 import argparse,json
 import cv2,numpy as np
-from v6_hand import PeCLR,mirror_candidates
+from v6_hand import PeCLR,mirror_candidates,select_v8_candidate
 from mediapipe.tasks.python import BaseOptions,vision
 import mediapipe as mp
 
 def main():
+    baseline=dict(mirror=False,rgb=True,pad=1.3,owner_gate=True,median_reference_error=.3,wrist_ratio=.1)
+    better=dict(baseline,mirror=True,median_reference_error=.15)
+    assert select_v8_candidate([baseline,better])['mirror']
+    assert select_v8_candidate([baseline,dict(better,owner_gate=False)]) is None
+    assert select_v8_candidate([baseline,dict(better,median_reference_error=.28)]) is None
     ap=argparse.ArgumentParser()
     for k in ('image','mp','peclr'):ap.add_argument('--'+k,required=True)
     a=ap.parse_args()

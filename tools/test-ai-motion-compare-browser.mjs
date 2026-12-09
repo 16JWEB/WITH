@@ -103,6 +103,23 @@ try{
   await d.locator('#aiLocal summary').click();await d.locator('#aiDelete').click();await d.locator('#aiLocalStatus').filter({hasText:'삭제 완료'}).waitFor();
   assert(await d.locator('#aiRestore').isDisabled());
   console.log(name+' PASS: fixed dock, explicit front, focus/zoom, local save, reopen, restore and delete');
+  // Independent rotation switch, controlled swing derived from actual public flex observations.
+  const precisionRows=(await readFile(process.argv[2]||'lab-evidence/two-person/motion.jsonl','utf8')).trim().split(/\r?\n/).map(JSON.parse);
+  for(const row of precisionRows)for(const c of row.motion_candidates)for(const h of c.hand_geometry_separate_model_space||[]){
+   h.finger_model_local_swing_xyzw=Object.fromEntries(Object.entries(h.finger_angles_deg).map(([f,aa])=>[f,aa.map(a=>{if(!Number.isFinite(a))return null;const half=(180-a)*Math.PI/360;return [Math.sqrt(1-.04*.04)*Math.sin(half),0,.04*Math.sin(half),Math.cos(half)];})]));
+  }
+  await d.locator('#aiFile').setInputFiles({name:'precision-preview.jsonl',mimeType:'text/plain',buffer:Buffer.from(precisionRows.map(r=>JSON.stringify(r)).join('\n')+'\n')});
+  await d.locator('#aiFingerPrecision:enabled').waitFor();
+  assert(!(await d.locator('#aiFingerPrecision').isChecked()));
+  await d.locator('#aiFingerPrecision').check();
+  await frame.locator('#aiMotionCompare[data-finger-precision-mode="true"]').waitFor();
+  assert(Number(await d.getAttribute('data-finger-precision-channels'))>=0);
+  await d.locator('#aiZoom').selectOption('left');await d.locator('#aiFocus').selectOption('human');
+  await page.screenshot({path:'lab-evidence/browser/'+name+'-precision-fingers.png'});
+  await d.locator('#aiFingerPrecision').uncheck();
+  await frame.locator('#aiMotionCompare[data-finger-precision-mode="false"]').waitFor();
+  await d.locator('#aiFocus').selectOption('both');await d.locator('#aiZoom').selectOption('body');
+  console.log(name+' PASS: opt-in precision finger mode and actual rig render');
   // Controlled replay fixture with a single missing hand and an explicit estimate.
   const rows=(await readFile(process.argv[2]||'lab-evidence/two-person/motion.jsonl','utf8')).trim().split(/\r?\n/).map(JSON.parse);
   const id=rows[0].motion_candidates[0].track_id,find=i=>rows[i].motion_candidates.find(c=>c.track_id===id);

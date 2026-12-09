@@ -40,12 +40,12 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const edgeTint=(u,v)=>textile(u*tau,v*.06).lerp(dark,.28);
   const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
   // Closed, rounded rectangular silicone band: retain the original .083 width
-  // and conform to the scalp at every sample, but give the strap real volume.
+  // and conform to the scalp at every sample. V14 reduces radial thickness by 40%.
   const strapSections=compact?16:24,strapPos=[],strapIdx=[],strapColors=[];
   const strapMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:0});
   const rubberBase=new T.Color(0x49afd0),rubberEdge=new T.Color(0x3694b0);
   const rounded=x=>Math.sign(x)*Math.pow(Math.abs(x),.50);
-  const strapPoint=(u,theta)=>project(cy+.0415*rounded(Math.sin(theta)),a0+(tau-2*a0)*u,.021+.015*rounded(Math.cos(theta)));
+  const strapPoint=(u,theta)=>project(cy+.0415*rounded(Math.sin(theta)),a0+(tau-2*a0)*u,.015+.009*rounded(Math.cos(theta)));
   for(let i=0;i<=segments;i++){
    const u=i/segments;
    for(let j=0;j<strapSections;j++){
@@ -59,7 +59,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // Seal both ends at the existing frame connection; no exposed hollow edges.
   for(const end of [0,1]){
    const center=strapPos.length/3,ring=end*segments*strapSections;
-   strapPos.push(...project(cy,a0+(tau-2*a0)*end,.021));
+   strapPos.push(...project(cy,a0+(tau-2*a0)*end,.015));
    strapColors.push(rubberBase.r,rubberBase.g,rubberBase.b);
    for(let j=0;j<strapSections;j++){
     const q=ring+j,r=ring+(j+1)%strapSections;
@@ -72,17 +72,17 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.006+.011*v),edgeTint);
   for(const side of [-1,1]){
    const center=side*cx;
-   // Narrow beveled front with a flat middle and real, thin inner/outer walls.
-   const rimPoint=(u,v,lift)=>{const [x,y]=outline(center,u*tau,-.030+.060*v);return front(x,y,lift);};
-   const rimLift=v=>.019+.005*Math.min(1,v*5,(1-v)*5);
-   grid('Thin sewn eyepiece',segments,rows,(u,v)=>rimPoint(u,v,rimLift(v)),(u,v)=>textile(u*tau,v*.060).lerp(dark,.11*(1-Math.min(1,v*5,(1-v)*5))));
-   for(const edge of [0,1])grid('Eyepiece sidewall '+edge,segments,2,(u,v)=>rimPoint(u,edge,.006+.013*v),edgeTint);
+   // V14: widen the rim outward 20% and raise its wall thickness 20%; keep lens aperture fixed.
+   const rimPoint=(u,v,lift)=>{const [x,y]=outline(center,u*tau,-.030+.072*v);return front(x,y,lift);};
+   const rimLift=v=>.0216+.006*Math.min(1,v*5,(1-v)*5);
+   grid('Thin sewn eyepiece',segments,rows,(u,v)=>rimPoint(u,v,rimLift(v)),(u,v)=>textile(u*tau,v*.072).lerp(dark,.11*(1-Math.min(1,v*5,(1-v)*5))));
+   for(const edge of [0,1])grid('Eyepiece sidewall '+edge,segments,2,(u,v)=>rimPoint(u,edge,.006+.0156*v),edgeTint);
    // Flat stitch markings, not raised thread geometry.
    const stitchColor=new T.Color(0x398fa9),p=[],idx=[],colors=[],count=compact?32:48;
    for(let i=0;i<count;i++){
     const q=p.length/3,a=i/count*tau;
     for(const [da,dw] of [[-.023,-.0015],[.023,-.0015],[.023,.0015],[-.023,.0015]]){
-     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,rimLift((.030-.019+dw)/.060)+.001));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
+     const [x,y]=outline(center,a+da,-.0168+dw);p.push(...front(x,y,rimLift((.030-.0168+dw)/.072)+.001));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
     }
     idx.push(q,q+1,q+2,q,q+2,q+3);
    }

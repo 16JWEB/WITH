@@ -90,10 +90,11 @@ def sculpt(p):
     ax=abs(x)
     front=1-smooth(-.115,-.075,y)
     jaw=bell(z,1.474,.026)*smooth(.016,.052,ax)
-    dx=-x*.045*jaw*front
+    dx=-x*.070*jaw*front
     # Larger but natural almond eye opening. Keep globe centers unchanged.
     eye=bell(ax,eye_x,.015)*bell(z,eye_z,.012)*front
-    dz=(z-eye_z)*.14*eye
+    dz=(z-eye_z)*.25*eye + .0007*eye*max(-1,min(1,(ax-eye_x)/.011))
+    dx+=math.copysign(1,x)*(ax-eye_x)*.075*eye
     # Subtle bridge, tip, lip contour and cheek definition, localized to front.
     bridge=bell(x,0,.010)*bell(z,1.543,.026)
     tip=bell(x,0,.012)*bell(z,1.523,.009)
@@ -101,7 +102,7 @@ def sculpt(p):
     lip=bell(x,0,.025)*(bell(z,1.497,.005)+.7*bell(z,1.481,.006))
     cheek=bell(ax,.045,.017)*bell(z,1.534,.020)
     chin=bell(x,0,.020)*bell(z,1.462,.012)
-    dy=front*(-.0028*bridge-.0014*tip+.0008*alar-.0013*lip-.0014*cheek+.0007*chin)
+    dy=front*(-.0035*bridge-.0015*tip+.0011*alar-.0018*lip-.0017*cheek+.0011*chin)
     dx-=x*.025*bell(z,1.515,.013)*bell(x,0,.021)*front
     # Only the outer ear contour is tucked slightly, never replaced.
     ear=smooth(.070,.086,ax)*bell(z,1.546,.037)
@@ -165,22 +166,22 @@ def make_eye(side):
     bpy.ops.object.modifier_apply(modifier=mod.name)
     # A small anterior adjustment compensates for subdivision shrinkage.
     for v in obj.data.vertices:
-        v.co.y-=.0012
+        v.co.y-=.0008
     ctr=eye_centers[side]
     colors=obj.data.color_attributes.new(name="EyeColor",type="FLOAT_COLOR",domain="POINT")
     obj.data.color_attributes.active_color=colors
     for v in obj.data.vertices:
         x,y,z=v.co
         radius=math.hypot(x-ctr.x,z-ctr.z)
-        color=(.88,.84,.80)
+        color=(.78,.73,.69)
         if y<ctr.y-.007:
             t=math.atan2(z-ctr.z,x-ctr.x)
-            r=radius/.0057
-            iris=mix((.115,.058,.030),(.029,.015,.009),smooth(.72,1.0,r))
+            r=radius/.0063
+            iris=mix((.055,.025,.012),(.012,.007,.004),smooth(.72,1.0,r))
             fiber=.90+.10*math.sin(t*31+radius*1600)
             iris=tuple(k*fiber for k in iris)
             color=mix(iris,color,smooth(.94,1.10,r))
-            color=mix((.009,.006,.005),color,smooth(.37,.47,r))
+            color=mix((.009,.006,.005),color,smooth(.40,.50,r))
         colors.data[v.index].color=rgba(color)
     mat=bpy.data.materials.new("JUNI V3 iris-sclera "+side)
     mat.use_nodes=True
@@ -198,6 +199,45 @@ eyes=[make_eye(s) for s in ("l","r")]
 sub=head.modifiers.new("Close-up surface refinement","SUBSURF")
 sub.levels=1
 sub.render_levels=1
+
+
+# Quantify eye exposure on evaluated surfaces, rather than using draw calls as
+# an anatomical validation. Skin/eye contact around the lid is intentional;
+# this front-projection gate cannot certify absence of every 3D intersection.
+from mathutils.bvhtree import BVHTree
+deps=bpy.context.evaluated_depsgraph_get()
+skin_bvh=BVHTree.FromObject(head,deps)
+eye_report={}
+for side,obj in zip(("l","r"),eyes):
+    tree=BVHTree.FromObject(obj,deps)
+    ctr=eye_centers[side]
+    visible=[]
+    outside=0
+    for i in range(121):
+        for j in range(101):
+            x=ctr.x-.018+i*.0003
+            z=ctr.z-.015+j*.0003
+            origin=Vector((x,-.30,z))
+            direction=Vector((0,1,0))
+            hit,_,_,d=tree.ray_cast(origin,direction,.50)
+            if hit is None:
+                continue
+            skin_hit,_,_,sd=skin_bvh.ray_cast(origin,direction,.50)
+            if skin_hit is None or d+.00005<sd:
+                visible.append((x,z))
+                if skin_hit is None:
+                    outside+=1
+    assert visible, "No visible eyeball: "+side
+    width=max(x for x,z in visible)-min(x for x,z in visible)
+    height=max(z for x,z in visible)-min(z for x,z in visible)
+    eye_report[side]={"widthMm":round(width*1000,3),"heightMm":round(height*1000,3),
+                      "visibleSamples":len(visible),"outsideSkinProjection":outside}
+    assert .017<=width<=.027 and .006<=height<=.013, eye_report
+    assert outside==0, eye_report
+assert abs(eye_report["l"]["widthMm"]-eye_report["r"]["widthMm"])<=.6,eye_report
+assert abs(eye_report["l"]["heightMm"]-eye_report["r"]["heightMm"])<=.6,eye_report
+(OUT/"eye-fit-proof.json").write_text(json.dumps({"method":"front orthographic depth rays, 0.3 mm grid","baselineWidthMm":21.9,"baselineHeightMm":8.7,"eyes":eye_report,"full3DIntersectionCertified":False},indent=2),encoding="utf-8")
+print("Eye fit:",json.dumps(eye_report))
 
 scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
@@ -242,11 +282,11 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2g-head.glb"),export_format=
 glb=OUT/"juni-v3-2g-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
 report={
-    "stage":"2G","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2G-2","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
-    "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes),
+    "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes), "eyeFit":eye_report,
     "limitations":["Unapproved 2G candidate; source eyeballs and localized face sculpt; skin textures, brow/lash refinement, hair, rig and garments pending",
                    "Preview head has deliberate open crop; complete body retained separately in blend"],
     "renders":["face-"+name+".png" for name in views]

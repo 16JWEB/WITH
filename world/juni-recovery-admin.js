@@ -15,7 +15,7 @@ export function createJuniRecovery(T,target,clip){
  const lower=[target.group,...['root','pelvis','thighL','thighTwistL','shinL','shinTwistL','footL','toeL','thighR','thighTwistR','shinR','shinTwistR','footR','toeR'].map(n=>target.rig.bones[n])];
  const snapshot=()=>lower.map(n=>({p:n.position.clone(),q:n.quaternion.clone()}));
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
- function profilePose(t){
+ function filteredProfilePose(t){
   const w=smooth((t-205/30)/.15)*smooth((335/30-t)/.15);
   if(w<=0)return candidate.apply(t,true);
   // 11 samples, centered +/- 5 source frames. Average quaternions in
@@ -36,6 +36,25 @@ export function createJuniRecovery(T,target,clip){
   const heading=n=>{const a=new T.Vector3(0,0,1).applyQuaternion(n.getWorldQuaternion(new T.Quaternion()));return Math.atan2(a.x,a.z)*180/Math.PI;};
   state.pelvisYaw=heading(target.rig.bones.pelvis);state.chestYaw=heading(target.rig.bones.upperChest);state.headYaw=heading(target.rig.bones.head);
   return state;
+ }
+ // R3 CI: worst left-foot step at frame 334 (0.32866m).
+ // Bridge the actual filtered pose to the exact untouched endpoint over
+ // the final 13 source intervals rather than letting the correction snap
+ // back during the last few frames. Deterministic random access.
+ const exitStart=322/30,exitEnd=335/30;
+ filteredProfilePose(exitStart);const exitA=snapshot();
+ candidate.apply(exitEnd,true);const exitB=snapshot();
+ function profilePose(t){
+  if(t<=exitStart||t>=exitEnd)return filteredProfilePose(t);
+  const state=candidate.apply(t,true),u=(t-exitStart)/(exitEnd-exitStart);
+  for(let j=0;j<lower.length;j++){
+   lower[j].position.copy(exitA[j].p).lerp(exitB[j].p,u);
+   lower[j].quaternion.copy(exitA[j].q).slerp(exitB[j].q,u).normalize();
+  }
+  target.group.updateMatrixWorld(true);target.rig.skeleton.update();
+  const heading=n=>{const a=new T.Vector3(0,0,1).applyQuaternion(n.getWorldQuaternion(new T.Quaternion()));return Math.atan2(a.x,a.z)*180/Math.PI;};
+  state.pelvisYaw=heading(target.rig.bones.pelvis);state.chestYaw=heading(target.rig.bones.upperChest);state.headYaw=heading(target.rig.bones.head);
+  state.profileExitBridge=true;return state;
  }
  const mesh=target.mesh,p=mesh.geometry.attributes.position,v=new T.Vector3();
  function apply(t,mode='recovery'){

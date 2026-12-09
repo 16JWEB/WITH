@@ -1,0 +1,33 @@
+name: AI Motion Lab public offline rig bundle
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['.github/workflows/ai-motion-lab-offline-rig.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-rig:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package public source and browser libraries only
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+          mkdir -p offline-rig/world offline-rig/tools offline-rig/node_modules
+          cp world/*.js world/master-motion-v2-preview.html offline-rig/world/
+          cp tools/test-ai-motion-finger-swing.mjs offline-rig/tools/
+          cp -a node_modules/three node_modules/playwright node_modules/playwright-core offline-rig/node_modules/
+          git rev-parse HEAD > offline-rig/COMMIT
+          (cd offline-rig && find . -type f -print0 | sort -z | xargs -0 sha256sum >/tmp/rig-sha && mv /tmp/rig-sha SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-motion-public-offline-rig
+          path: offline-rig/
+          retention-days: 7

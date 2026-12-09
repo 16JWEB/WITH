@@ -25,4 +25,25 @@ for(const x of [.09,.12,.15,.18,.21,.24,.27,.30]){
 let saddle=0;for(let i=0;i<silhouette.length;i++)for(let j=i+1;j<silhouette.length;j++)saddle=Math.max(saddle,silhouette[j].top-silhouette[i].top);
 console.log(JSON.stringify({shoulderSilhouette:silhouette,maxOutwardRise:saddle,criterionMet:saddle<=.012}));
 assert(saddle<=.012,'shoulder upper contour rises again by more than 12 mm');
+// Check the hip/thigh outer envelope and posterior depth independently.
+const hipProfile=[];
+for(const y of [.70,.73,.76,.79,.82,.85,.88,.91,.94]){
+ const p=g.attributes.position;let outer=-Infinity,posterior=Infinity;
+ for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-y)<.015){
+  outer=Math.max(outer,Math.abs(p.getX(i)));posterior=Math.min(posterior,p.getZ(i));
+ }
+ assert(Number.isFinite(outer)&&Number.isFinite(posterior),'hip profile sample');
+ hipProfile.push({y,outer,posterior});
+}
+// Moving from the upper thigh toward the hip, prevent a sharp inward waist-like notch.
+let inwardNotch=0,outerKink=0,posteriorKink=0;
+for(let i=0;i<5;i++)inwardNotch=Math.max(inwardNotch,hipProfile[i].outer-hipProfile[i+1].outer);
+for(let i=1;i<hipProfile.length-1;i++){
+ const a=hipProfile[i-1],b=hipProfile[i],c=hipProfile[i+1];
+ outerKink=Math.max(outerKink,Math.abs(a.outer-2*b.outer+c.outer));
+ posteriorKink=Math.max(posteriorKink,Math.abs(a.posterior-2*b.posterior+c.posterior));
+}
+console.log(JSON.stringify({hipProfile,inwardNotch,outerKink,posteriorKink}));
+assert(inwardNotch<=.008,'hip-to-thigh outer contour notch exceeds 8 mm');
+assert(outerKink<=.015&&posteriorKink<=.020,'abrupt hip contour change');
 g.computeBoundingBox();const b=g.boundingBox;assert(g.index.count/3<40000,'triangle budget');assert(b.min.y>=0&&b.max.y<1.56);assert(b.max.x>.70&&b.min.x<-.70);assert(Math.abs(b.max.x+b.min.x)<.005);for(const a of Object.values(g.attributes))assert(a.array.every(Number.isFinite),'finite attributes');console.log(JSON.stringify({reports,triangles:g.index.count/3,bounds:{min:b.min.toArray(),max:b.max.toArray()},note:'Topology only; visual anatomy and skinning not certified'},null,2));g.dispose();

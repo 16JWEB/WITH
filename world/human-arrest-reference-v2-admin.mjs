@@ -133,6 +133,26 @@ export function applyR21Annotations(data){
   const w=clamp(reviewWeight,0,1)*clamp(primaryWeight,0,1);
   return {waist:waist*(1-Math.max(gun,pinky))*w,gun:gun*w,pinky:pinky*w};
  }
+ // R24: use the same palm-orientation rejection for the finger candidates.
+ // A 180-degree outlier may have valid 21 landmarks but must not distort the
+ // finger shape by averaging with its opposite-facing neighbours.
+ export function r24HandCandidateWeight(error,dt,rejectedFlip=false){
+  if(rejectedFlip||!Number.isFinite(error)||error<0||error>24||!Number.isFinite(dt)||dt<0||dt>=1.5)return 0;
+  return (1-dt/1.5)*clamp(1-error/48,.5,1);
+ }
+ export function r24CoherentHands(candidates){
+  const valid=candidates.filter(c=>Number.isFinite(c.w)&&c.w>0&&finite(c.q,4)&&Math.abs(Math.hypot(...c.q)-1)<.002);
+  if(!valid.length)return [];
+  // Prefer the closest reliable sample; no dependence on playback direction.
+  const center=valid.reduce((a,b)=>b.w>a.w?b:a);
+  return valid.flatMap(c=>{
+   const dot=Math.abs(c.q.reduce((v,x,i)=>v+x*center.q[i],0));
+   const angle=2*Math.acos(clamp(dot,0,1)),limit=105*Math.PI/180;
+   // Continuous taper, rather than switching from full strength to zero.
+   const w=c.w*(1-r21Smooth((angle-45*Math.PI/180)/(limit-45*Math.PI/180)));
+   return w>1e-8?[{...c,w}]:[];
+  });
+ }
  function r21Head(f){
  const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
  let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
@@ -205,7 +225,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   return {x,lo,hi,u,r:rows[u<.5?lo:hi]};
  }
  function apply(frame){
-  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0;
+  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0,handOrientationFiltered=0;
   const donorWeight=fullPositionLock?donorWeightAt(frame):0,primaryWeight=1-donorWeight;
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3]*primaryWeight;
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
@@ -230,17 +250,24 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     const cp=candidate.points,origin=cp[0],size=Math.hypot(cp[9][0]-origin[0],cp[9][1]-origin[1],(cp[9][2]-origin[2])*.25);
     if(!Number.isFinite(size)||size<2)continue;
     const error=Number.isFinite(candidate.wrist_error_px)?candidate.wrist_error_px:24;
-    const reliability=h?clamp(1-error/48,.5,1):.35;
-    const w=(1-dt/1.5)*reliability,relative=cp.map(p=>p.map((v,k)=>(v-origin[k])/size));
-    near.push({p:relative,w,direct:!!h});
+    const w=r24HandCandidateWeight(error,dt,!!palms[side][i]?.rejectedFlip)*(h?1:.35);
+    if(w<=0)continue;
+    const relative=cp.map(p=>p.map((v,k)=>(v-origin[k])/size));
+    const v=k=>V().set(relative[k][0],-relative[k][1],relative[k][2]*.25);
+    const forward=v(9).sub(v(0)),across=v(5).sub(v(17));
+    if(across.length()<forward.length()*.13)continue;
+    const orientation=basis(forward,across);
+    if(!orientation)continue;
+    near.push({p:relative,w,direct:!!h,q:orientation.toArray()});
    }
-   const total=near.reduce((a,c)=>a+c.w,0),node=b['hand'+s],axis=handAxes[s];
+   const coherent=r24CoherentHands(near);handOrientationFiltered+=near.length-coherent.length;
+   const total=coherent.reduce((a,c)=>a+c.w,0),node=b['hand'+s],axis=handAxes[s];
    let p=null,blend=0,dir=null;
    if(total>1e-5){
-    p=Array.from({length:21},(_,j)=>Array.from({length:3},(_,k)=>near.reduce((a,c)=>a+c.p[j][k]*c.w,0)/total));
+    p=Array.from({length:21},(_,j)=>Array.from({length:3},(_,k)=>coherent.reduce((a,c)=>a+c.p[j][k]*c.w,0)/total));
     // Opposite-facing hand candidates can cancel; do not drive the wrist with a near-zero blended axis.
     blend=Math.min(.82,total*.82);dir=V().set(p[9][0]-p[0][0],p[0][1]-p[9][1],(p[9][2]-p[0][2])*.25);
-    if(dir.length()<.45){dir=null;blend=0;}else{if(near.some(n=>n.direct))active++;else palmProxies++;}
+    if(dir.length()<.45){dir=null;blend=0;}else{if(coherent.some(n=>n.direct))active++;else palmProxies++;}
    }
    else {
     // Body-model wrist/finger landmarks are a palm direction proxy only, never 21 measured fingers.
@@ -339,7 +366,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

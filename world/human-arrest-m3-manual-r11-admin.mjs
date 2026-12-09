@@ -1,17 +1,25 @@
 // R12 manual identity recovery: 20 reference poses on the clean source video.
 // 15 visually readable anchors, 5 affected by stage lighting. All are manual estimates,
 // NOT AI detections. Only 25.8–29.5s is accessible; no reuse of wrong-person data.
-import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=10';
+import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=13';
 export const anchors=[{"frame":774,"points":[[440,184],[454,220],[466,181],[510,186],[514,230],[544,198],[443,283],[420,347],[390,438],[505,285],[521,346],[565,435]],"uncertain":false},{"frame":780,"points":[[447,176],[436,208],[463,193],[508,175],[504,224],[547,207],[449,278],[428,349],[400,439],[507,278],[527,338],[552,432]],"uncertain":false},{"frame":786,"points":[[451,179],[437,229],[414,274],[515,178],[518,235],[516,275],[445,282],[424,344],[395,440],[506,285],[526,347],[548,439]],"uncertain":true},{"frame":792,"points":[[461,183],[430,203],[450,245],[552,184],[572,222],[584,248],[485,280],[474,336],[444,418],[533,282],[538,337],[542,424]],"uncertain":false},{"frame":795,"points":[[472,176],[427,182],[464,194],[552,179],[580,204],[590,174],[482,278],[488,333],[477,416],[535,284],[539,337],[541,431]],"uncertain":false},{"frame":798,"points":[[481,170],[435,163],[469,149],[562,174],[602,178],[579,150],[501,283],[507,335],[512,422],[537,287],[538,340],[547,424]],"uncertain":false},{"frame":804,"points":[[495,200],[446,193],[477,164],[577,186],[608,164],[572,150],[510,285],[502,352],[512,425],[545,281],[534,353],[549,429]],"uncertain":false},{"frame":810,"points":[[491,198],[451,190],[481,161],[568,194],[598,176],[576,153],[501,282],[504,349],[523,430],[554,280],[536,355],[554,437]],"uncertain":true},{"frame":816,"points":[[474,179],[450,166],[480,149],[567,179],[602,164],[571,144],[501,278],[510,347],[515,434],[553,281],[543,348],[542,437]],"uncertain":true},{"frame":822,"points":[[478,185],[451,169],[495,148],[571,183],[608,167],[578,147],[503,280],[510,350],[506,438],[554,281],[546,349],[545,437]],"uncertain":false},{"frame":828,"points":[[482,190],[457,171],[495,151],[567,196],[604,198],[579,171],[507,288],[515,352],[509,443],[554,289],[549,351],[546,438]],"uncertain":false},{"frame":834,"points":[[483,193],[464,174],[502,149],[570,195],[608,197],[581,171],[509,282],[516,351],[511,441],[560,285],[550,352],[546,438]],"uncertain":false},{"frame":840,"points":[[484,193],[461,174],[486,155],[570,195],[594,179],[570,159],[512,286],[521,354],[516,438],[558,284],[552,354],[549,441]],"uncertain":true},{"frame":846,"points":[[477,188],[461,178],[500,166],[570,185],[610,174],[582,165],[506,282],[520,352],[512,441],[556,286],[552,351],[548,439]],"uncertain":true},{"frame":852,"points":[[496,185],[491,230],[493,197],[571,183],[582,160],[566,137],[508,281],[514,348],[522,437],[558,279],[550,348],[548,440]],"uncertain":false},{"frame":858,"points":[[493,190],[460,176],[486,149],[568,187],[580,230],[575,194],[508,278],[515,326],[520,435],[553,279],[520,324],[548,389]],"uncertain":false},{"frame":864,"points":[[493,190],[463,174],[494,146],[557,191],[567,229],[563,195],[507,282],[498,305],[549,355],[551,284],[519,354],[520,438]],"uncertain":false},{"frame":870,"points":[[493,190],[465,171],[495,146],[559,190],[568,230],[565,195],[509,282],[508,324],[559,370],[551,284],[518,355],[520,437]],"uncertain":false},{"frame":876,"points":[[495,191],[466,174],[500,149],[563,199],[565,245],[561,201],[509,282],[493,346],[517,432],[553,286],[574,341],[602,407]],"uncertain":false},{"frame":885,"points":[[495,190],[466,172],[500,148],[562,191],[567,239],[562,193],[506,281],[504,343],[515,430],[551,282],[549,341],[598,402]],"uncertain":false}];
+// R13 residuals: original video 774–885, bidirectional LK, round-trip <1.8px,
+// two anchor paths within 8px, capped correction 5px. No measured Z.
+const residualBytes=Uint8Array.from(atob('AQcJCgIHCgoDBAkIAwcKCgQECQgEBwoKBQcJCRMGBwgTBwcIFAcJBxYKCAcXCgcHFwsGCBkBCQkZBAoDGQUKBBkHCgwZCgkKGgEJCRoECgMaBQoEGgcKCxoKCQobAQgGGwQKBBsFCwQbBwoKGwoKCRwBCQccBAkFHAUJBRwHCQgcCgkJHQEICh0ECQYdBQgHHQcICR0KCAkxAAgHMQEJBzECBgcxBQcIMgAIBjIBCQYyAgUEMgUHCDMACAYzAQgGMwIGBDMFCAc0AAgHNAEIBzQCBwY0BQcJNAoJCDUCCAc1BQcJNwQICjcHCAk4BAgKOAcICTkECAo5BwgJOgQICTsECAlPCgoKUAYHB1AKCwtRBgcHUQoLC1IGBwdSCgoKUwEFCFMGBwdTCgkJVQAJBVUCCgRWAgoFVwIKBlgCCgZZAgkHYQIIB2EECAdiAAgHYgIIB2IECAdjAAgHYwIJCGMECQdkAgkIZAQJB2cDCAlnBQgJZwgIB2gCCQloAwgJaAUICWgICAdpAQkIaQIJCWkDCAlpBQcKaQgIB2oBCQhqAgoJagMHCmoFBwpqCAgHawEJCGsCCglrAwcKawUHCmsICAdsAQkIbAIKCWwDBwpsBQcKbAgIB20BCQhtAgoJbQMHCm0FBwpuAQgHbgIJCW4DBwluBQcJ'),c=>c.charCodeAt(0));
+const flow=new Map();
+for(let i=0;i<residualBytes.length;i+=4){const [f,j,x,y]=residualBytes.slice(i,i+4),frame=f+774;if(j>=12||frame<774||frame>885||Math.hypot(x-8,y-8)>5.7)throw Error('R13 flow residual');const a=flow.get(frame)??[];a.push([j,x-8,y-8]);flow.set(frame,a);}
+if(residualBytes.length!==504||flow.size!==46)throw Error('R13 flow count');
 export function createM3ManualR11(T){
- const times=[...Array.from({length:412},(_,i)=>i*3),349,350,1235].sort((a,b)=>a-b);
+ const times=Array.from({length:1236},(_,i)=>i);
  const first=anchors[0].frame,last=anchors.at(-1).frame;
  function sample(f){
   if(f<=first)return {points:anchors[0].points.map(p=>p.slice()),flags:Array(12).fill(f<first?2:1)};
   if(f>=last)return {points:anchors.at(-1).points.map(p=>p.slice()),flags:Array(12).fill(f>last?2:1)};
   const i=anchors.findIndex(a=>a.frame>=f),a=anchors[i-1],z=anchors[i],u=(f-a.frame)/(z.frame-a.frame);
   const uncertain=f===z.frame?z.uncertain:a.uncertain||z.uncertain;
-  return {points:a.points.map((p,j)=>p.map((v,k)=>v+(z.points[j][k]-v)*u)),flags:Array(12).fill(uncertain?2:1)};
+  const points=a.points.map((p,j)=>p.map((v,k)=>v+(z.points[j][k]-v)*u)),flags=Array(12).fill(uncertain?2:1);
+  if(!uncertain)for(const [j,x,y] of flow.get(f)??[]){points[j][0]+=x;points[j][1]+=y;}
+  return {points,flags};
  }
  const frames=times.map(frame=>({frame,...sample(frame)}));
  const base=createArrestQuick(T,{schema:'WITH_ARREST_QUICK_V1',source_sha256:'7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb',source_fps:30,source_frames:1236,primary:'M3',cut_frame:350,frames},{connected:true});
@@ -19,6 +27,6 @@ export function createM3ManualR11(T){
   if(!Number.isFinite(frame)||frame<first||frame>last)throw Error('R12 manual identity trial range only');
   const r=base.apply(frame);
   if(!Number.isFinite(r.lengthError)||r.lengthError>1e-6)throw Error('manual skeleton length invariant');
-  return {...r,manualIdentityReview:true,manualAnchorCount:anchors.length,manualLightingUncertain:sample(frame).flags[0]===2};
+  return {...r,manualIdentityReview:true,manualAnchorCount:anchors.length,manualLightingUncertain:sample(frame).flags[0]===2,flowCorrections:(flow.get(Math.round(frame))??[]).length};
  }};
 }

@@ -38,7 +38,23 @@ export function manualBendTrack(rows,range){
  }
  return out;
 }
-export function createArrestQuick(T,data,{connected=false,manualReviewRange=null}={}){
+// R15: a rigid planar chain can preserve both its bend and its best-fit
+// segment bearings without inheriting the different source limb proportions.
+// Rotate both segments together; the minimum of the weighted chord loss is
+// atan2(sum of cross products, sum of dot products). Low-confidence inputs
+// have a bounded effect. This does not infer depth.
+export function fitChainBearing(upper,lower,ab,bc,wa=1,wb=1,maxRotation=Math.PI){
+ const norm=v=>Math.hypot(v[0],v[1]),na=norm(ab),nb=norm(bc),nu=norm(upper),nl=norm(lower);
+ let x=0,y=0,terms=0;
+ for(const [u,v,n,m,w] of [[upper,ab,nu,na,wa],[lower,bc,nl,nb,wb]]){
+  if(!Number.isFinite(n)||!Number.isFinite(m)||!Number.isFinite(w)||n<1e-8||m<3||w<=0)continue;
+  x+=w*(u[0]*v[0]+u[1]*v[1])/(n*m);
+  y+=w*(u[0]*v[1]-u[1]*v[0])/(n*m);terms++;
+ }
+ if(!terms||Math.hypot(x,y)<1e-8)return 0;
+ return clamp(Math.atan2(y,x),-maxRotation,maxRotation);
+}
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -101,10 +117,17 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
    let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
    let lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
+   if(fitObservedBearing&&Number.isFinite(manualBend)){
+    const conf=v=>v===2?.18:v===1?.8:1;
+    const wa=Math.min(conf(row.flags[j]),conf(row.flags[k])),wb=Math.min(conf(row.flags[k]),conf(row.flags[l]));
+    const observed=fitChainBearing([upper.x,upper.y],[lower.x,lower.y],[ab.x,ab.y],[bc.x,bc.y],wa,wb,Math.min(wa,wb)<.5?Math.PI/8:Math.PI/2);
+    const rotate=Q().setFromAxisAngle(V().set(0,0,1),observed);
+    forward.applyQuaternion(rotate);pole.applyQuaternion(rotate);upper.applyQuaternion(rotate);lower.applyQuaternion(rotate);
+   }
    // Stabilize the whole chain as one unit, not two independent directions.
    // A capped change of endpoint bearing cannot create artificial knee flex.
    if(previous){
-    const limit=Math.max(1,row.frame-previous.frame)*Math.PI/9;
+    const limit=Math.max(1,row.frame-previous.frame)*(fitObservedBearing&&Number.isFinite(manualBend)&&reliable?Math.PI/6:Math.PI/9);
     const nextForward=limitedDirection(previous.forward,forward,limit);
     const rot=Q().setFromUnitVectors(forward,nextForward);
     forward=nextForward;pole.applyQuaternion(rot);upper.applyQuaternion(rot);lower.applyQuaternion(rot);
@@ -170,7 +193,11 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   const lengthError=Math.max(...plan.map(([n,c],i)=>Math.abs(b[n].getWorldPosition(V()).distanceTo(b[c].getWorldPosition(V()))-lengths[i])));
   const uncertain=a.flags.filter(x=>x!==0).length;
   const bendDegrees=chains.map((_,i)=>{const a=b[plan[i*2][0]].getWorldPosition(V()),c=b[plan[i*2][1]].getWorldPosition(V()),d=b[plan[i*2+1][1]].getWorldPosition(V());return c.clone().sub(a).angleTo(d.sub(c))*180/Math.PI;});
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees};
+  const bearingErrorDegrees=plan.map(([n,c,j,k])=>{
+   const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
+   v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
+  });
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

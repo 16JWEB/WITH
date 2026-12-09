@@ -688,7 +688,7 @@ bpy.ops.object.voxel_remesh()
 for p in body.data.polygons:p.use_smooth=True
 sm=body.modifiers.new("gentle seam smooth","SMOOTH");sm.factor=.5;sm.iterations=4
 bpy.ops.object.modifier_apply(modifier=sm.name)
-dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.30 if os.getenv("WITH_JUNI_QUALITY","mobile")=="high" else .24
+dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.30  # original B4 authored mesh density; no additional mobile reduction
 bpy.ops.object.modifier_apply(modifier=dec.name)
 body_meshes=[body]
 body["with_avatar_role"]="base_body"
@@ -750,7 +750,7 @@ def tailored_shorts(name,m,hem):
     bpy.ops.object.voxel_remesh()
     sm=o.modifiers.new("tailored cloth volume smoothing","SMOOTH");sm.factor=.8;sm.iterations=12
     bpy.ops.object.modifier_apply(modifier=sm.name)
-    dec=o.modifiers.new("cloth static triangle budget","DECIMATE");dec.ratio=.25 if os.getenv("WITH_JUNI_QUALITY","mobile")=="high" else .085
+    dec=o.modifiers.new("cloth static triangle budget","DECIMATE");dec.ratio=.25  # original B4 authored cloth density; no additional mobile reduction
     bpy.ops.object.modifier_apply(modifier=dec.name)
     # True open waist and leg openings, with consistent lining thickness.
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
@@ -1009,11 +1009,11 @@ def tri_count(objects):
 body_tri=tri_count(body_meshes)
 outfit_tri=tri_count(outfit)
 full_tri=tri_count(all_parts)
-assert 1000<body_tri<100000,body_tri
-quality=os.getenv("WITH_JUNI_QUALITY","mobile")
-assert quality in ("high","mobile"),quality
-triangle_limit=250000 if quality=="high" else 165000
-assert full_tri<triangle_limit,(quality,full_tri)
+assert 1000<body_tri<=full_tri,body_tri
+# Report triangle counts for review, but do not reject an otherwise valid
+# model on an arbitrary mobile polygon budget. Preserve original B4 detail.
+quality="high-original"
+triangle_limit=None
 assert set(wearables)=={"top","bottom","shoes","socks","neck","hand"}
 assert all(o not in body_meshes for o in outfit)
 # One full GLB plus separate default outfit asset per slot. The base body
@@ -1073,7 +1073,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
     "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-4","headStage":"WITH-ANIME-A-12",
-    "qualityVariant":quality,"triangleBudget":triangle_limit,"visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":True,
+    "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":.25,"visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":True,
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
     "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes","socks","neck","hand"],

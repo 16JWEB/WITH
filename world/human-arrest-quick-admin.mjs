@@ -12,7 +12,33 @@ export function validateQuick(d){
  for(let i=0;i<frames.length;i++){const r=frames[i];if(!Number.isInteger(r.frame)||(i&&(r.frame<=frames[i-1].frame||r.frame-frames[i-1].frame>3))||!Array.isArray(r.points)||r.points.length!==12||!r.points.every(point)||!Array.isArray(r.flags)||r.flags.length!==12||!r.flags.every(x=>[0,1,2].includes(x)))throw Error('Invalid quick sample');}
  return frames;
 }
-export function createArrestQuick(T,data,{connected=false}={}){
+// R14 offline confidence-aware filter: use both sides of an occlusion, rather
+// than dragging the previous bend through the next visible movement.
+// This is a planar estimate, not an AI re-detection.
+export function manualBendTrack(rows,range){
+ const out=new Map(),chains=[[0,1,2],[3,4,5],[6,7,8],[9,10,11]],rad=Math.PI/180;
+ const rr=rows.filter(r=>r.frame>=range[0]&&r.frame<=range[1]);
+ for(let i=0;i<rr.length;i++)out.set(rr[i].frame,[]);
+ for(let c=0;c<4;c++){
+  const [j,k,l]=chains[c],raw=rr.map(r=>{
+   const [a,b,z]=[r.points[j],r.points[k],r.points[l]],x=[b[0]-a[0],b[1]-a[1]],y=[z[0]-b[0],z[1]-b[1]],n=Math.hypot(...x)*Math.hypot(...y);
+   return n>9?clamp(Math.acos(clamp((x[0]*y[0]+x[1]*y[1])/n,-1,1)),0,(c<2?150:145)*rad):null;
+  });
+  const known=rr.map((r,i)=>raw[i]!==null&&[j,k,l].every(k=>r.flags[k]!==2));
+  const goal=raw.map((v,i)=>{
+   if(known[i])return v;
+   let lo=i-1,hi=i+1;while(lo>=0&&!known[lo])lo--;while(hi<rr.length&&!known[hi])hi++;
+   const prior=lo>=0&&hi<rr.length?raw[lo]+(raw[hi]-raw[lo])*(rr[i].frame-rr[lo].frame)/(rr[hi].frame-rr[lo].frame):lo>=0?raw[lo]:hi<rr.length?raw[hi]:v??0;
+   return v===null?prior:.65*v+.35*prior;
+  });
+  // Symmetric speed limit avoids a causal lag at either end of the interval.
+  const filter=reverse=>{const result=goal.slice();for(let step=1;step<rr.length;step++){const i=reverse?rr.length-1-step:step,p=reverse?i+1:i-1,lim=(known[i]&&known[p]?35:25)*rad*Math.abs(rr[i].frame-rr[p].frame);result[i]=clamp(goal[i],result[p]-lim,result[p]+lim);}return result;};
+  const f=filter(false),b=filter(true);
+  rr.forEach((r,i)=>out.get(r.frame).push((f[i]+b[i])/2));
+ }
+ return out;
+}
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -39,10 +65,11 @@ export function createArrestQuick(T,data,{connected=false}={}){
  function unit(v,fallback){return v.lengthSq()>1e-9?v.normalize():fallback.clone();}
  function vector(a,c){return V().set(c[0]-a[0],a[1]-c[1],0);}
  function limitedDirection(a,c,max){const angle=a.angleTo(c);if(angle<1e-7)return c.clone();const q=Q().setFromUnitVectors(a,c);return a.clone().applyQuaternion(Q().slerp(q,Math.min(1,max/angle))).normalize();}
+ const manualBends=manualReviewRange?manualBendTrack(rows,manualReviewRange):null;
  const track=connected?chains.map(([j,k,l],chain)=>{
   const L=lengths[chain*2],M=lengths[chain*2+1],poses=[];let previous=null;
   for(const row of rows){
-   if(previous&&(previous.frame<350)!==(row.frame<350))previous=null;
+   if(previous&&((previous.frame<350)!==(row.frame<350)||row.frame===manualReviewRange?.[0]))previous=null;
    const A=row.points[j],B=row.points[k],C=row.points[l],ab=vector(A,B),ac=vector(A,C),bc=vector(B,C),px=pxPerUnit[row.frame>=350?1:0];
    const defaultDir=V().set(chain<2?(chain===0?-1:1):0,chain<2?0:-1,0);
    let forward=unit(ac,previous?.forward??defaultDir),pole=ab.clone().addScaledVector(forward,-ab.dot(forward));
@@ -62,12 +89,14 @@ export function createArrestQuick(T,data,{connected=false}={}){
    // The measured 2D angle is only a planar proxy, not inferred depth.
    const valid=ab.length()>3&&bc.length()>3;
    let bend=valid?ab.angleTo(bc):(previous?.bend??0);
-   if(row.flags[j]===2||row.flags[k]===2||row.flags[l]===2){
+   const manualBend=manualBends?.get(row.frame)?.[chain];
+   if(Number.isFinite(manualBend))bend=manualBend;
+   else if(row.flags[j]===2||row.flags[k]===2||row.flags[l]===2){
     bend=previous?previous.bend+(bend-previous.bend)*.18:Math.min(bend,Math.PI/4);
    }
    bend=clamp(bend,0,chain<2?150*Math.PI/180:145*Math.PI/180);
    if(bend<3*Math.PI/180)bend=0;
-   if(previous){const maxBend=(row.frame-previous.frame)*Math.PI/12;bend=clamp(bend,previous.bend-maxBend,previous.bend+maxBend);}
+   if(previous&&!Number.isFinite(manualBend)){const maxBend=(row.frame-previous.frame)*Math.PI/12;bend=clamp(bend,previous.bend-maxBend,previous.bend+maxBend);}
    const reach=Math.min(L+M-1e-8,Math.max(Math.abs(L-M)+1e-8,Math.sqrt(L*L+M*M+2*L*M*Math.cos(bend))));
    const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
    let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();

@@ -1,7 +1,8 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
-const root='http://127.0.0.1:8765';await mkdir('artifacts/juni-v3-stage2d',{recursive:true});
+import {mkdir,stat,writeFile} from 'node:fs/promises';
+const root='http://127.0.0.1:8765',output='artifacts/juni-v3-stage2d';await mkdir(output,{recursive:true});
+const captures=[];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  for(const [name,width,height] of [['desktop',1200,850],['mobile',390,844]]){
@@ -16,8 +17,9 @@ try{
  </script>`}));
  await page.goto(root+'/juni-stage2a-fixture.html');await page.locator('body[data-ready="1"]').waitFor({timeout:30000});
  for(const [a,mode,label] of [[0,'face','face-front'],[45,'face','face-three-quarter'],[90,'face','face-side'],[180,'bust','hair-back'],[135,'bust','hair-three-quarter'],[0,'bust','neck-front'],[0,'full','full-front']]){
- const stats=await page.evaluate(([a,m])=>window.turn(a,m),[a,mode]);assert(stats.triangles>32384&&stats.triangles<65000);assert(stats.calls>1&&stats.calls<41);await page.screenshot({path:'artifacts/juni-v3-stage2a/'+name+'-'+label+'.png'});console.log(name,label,stats);
+ const stats=await page.evaluate(([a,m])=>window.turn(a,m),[a,mode]);assert(stats.triangles>32384&&stats.triangles<65000);assert(stats.calls>1&&stats.calls<41);const file=output+'/'+name+'-'+label+'.png';await page.screenshot({path:file});const bytes=(await stat(file)).size;assert(bytes>10000,'nonempty render capture');captures.push({name,label,file,bytes,...stats});console.log(name,label,stats);
  }
  assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}
+assert.equal(captures.length,14,'all desktop/mobile captures present');await writeFile(output+'/manifest.json',JSON.stringify({stage:'2D',captures},null,2));

@@ -93,6 +93,8 @@ jobs:
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
           ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R26_opening_14.83s.mp4
+      - name: Verify review video exists before upload
+        run: test -s /tmp/arrest-r7/output/JUNI_R26_opening_14.83s.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,5 +102,5 @@ jobs:
           path: |
             /tmp/arrest-r7/output/report.json
             /tmp/arrest-r7/output/sample-*.png
-            /tmp/arrest-r7/output/JUNI_R21_opening_14.83s.mp4
+            /tmp/arrest-r7/output/JUNI_R26_opening_14.83s.mp4
           retention-days: 3

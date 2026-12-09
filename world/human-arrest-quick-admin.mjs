@@ -201,7 +201,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
     // projection is the secondary constraint; unmeasured depth remains marked.
     const fit=lockChain2D([v.x,v.y],[e.x,e.y],L,M,c<2?-1:1,[upper.x,upper.y,0]);
     upper=V().fromArray(fit.upper);lower=V().fromArray(fit.lower);
-    lockStats.push({chain:c,reachable:fit.reachable,endError:fit.endError,jointError:fit.jointError,depthAssumed:true});
+    lockStats.push({chain:c,reachable:fit.reachable,endError:fit.endError,jointError:fit.jointError,depthAssumed:true,targetJoint:[v.x,v.y],targetEnd:[e.x,e.y]});
    }
    // A real joint chain shares the same bend plane; orient the proximal bone
    // to it, then aim the distal bone in that parent frame.
@@ -269,6 +269,12 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   for(let i=0;i<pos.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(target.mesh.matrixWorld);low=Math.min(low,v.y);}
   if(!Number.isFinite(low))throw Error('nonfinite mesh');target.group.position.y+=sourcePositionLock?Math.max(0,-low):-low;target.group.updateMatrixWorld(true);rig.skeleton.update();
   const lengthError=Math.max(...plan.map(([n,c],i)=>Math.abs(b[n].getWorldPosition(V()).distanceTo(b[c].getWorldPosition(V()))-lengths[i])));
+  for(const stat of lockStats){
+   const i=stat.chain*2,A=b[plan[i][0]].getWorldPosition(V()),B=b[plan[i][1]].getWorldPosition(V()).sub(A),C=b[plan[i+1][1]].getWorldPosition(V()).sub(A);
+   stat.actualEndError=Math.hypot(C.x-stat.targetEnd[0],C.y-stat.targetEnd[1]);
+   stat.actualJointError=Math.hypot(B.x-stat.targetJoint[0],B.y-stat.targetJoint[1]);
+   if(!Number.isFinite(stat.actualEndError)||Math.abs(stat.actualEndError-stat.endError)>1e-5||Math.abs(stat.actualJointError-stat.jointError)>1e-5)throw Error('R18 actual rig position differs from solved constraint');
+  }
   const uncertain=a.flags.filter(x=>x!==0).length;
   const bendDegrees=chains.map((_,i)=>{const a=b[plan[i*2][0]].getWorldPosition(V()),c=b[plan[i*2][1]].getWorldPosition(V()),d=b[plan[i*2+1][1]].getWorldPosition(V());return c.clone().sub(a).angleTo(d.sub(c))*180/Math.PI;});
   const bearingErrorDegrees=plan.map(([n,c,j,k])=>{

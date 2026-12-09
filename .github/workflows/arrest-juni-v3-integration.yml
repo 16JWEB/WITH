@@ -1,0 +1,27 @@
+name: Arrest JUNI V3 integration preview
+on:
+  push:
+    branches: ['admin/arrest-juni-v3-integration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  skin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-arrest-juni-v3-integration.mjs
+      - name: Check admin page module syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('world/human-arrest-preview.html').read_text()
+          code=s.split('<script type="module">',1)[1].split('</script>',1)[0]
+          Path('/tmp/arrest-preview.mjs').write_text(code)
+          PY
+          node --check /tmp/arrest-preview.mjs

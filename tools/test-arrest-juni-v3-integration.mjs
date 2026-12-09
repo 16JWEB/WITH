@@ -9,12 +9,12 @@ function check(trial,frames){
  const preview=attachJuniV3Preview(T,t);
  try{
   assert.equal(sk.bones.length,67);assert.equal(preview.mesh.skeleton,sk);assert.equal(preview.hands.skeleton,sk);
-  assert.equal(t.mesh.visible,false);assert.equal(preview.head.parent,t.rig.bones.head);
+  assert.equal(t.mesh.visible,false);assert.equal(preview.head.parent,t.mesh.parent);assert.notEqual(preview.head.parent,t.rig.bones.head);
   const g=preview.mesh.geometry,p=g.attributes.position,w=g.attributes.skinWeight,v=new T.Vector3();
   assert(p.count>1000);assert(preview.hands.geometry.index.count>100);
   for(let i=0;i<w.count;i++){let sum=0;for(let k=0;k<4;k++)sum+=w.getComponent(i,k);assert(Math.abs(sum-1)<1e-5);}
   for(const f of frames){
-   const r=trial.apply(f);assert(Number.isFinite(r.lengthError)&&r.lengthError<1e-5);
+   const r=trial.apply(f);preview.syncHead();assert(preview.head.matrixWorld.elements.every(Number.isFinite));assert(Number.isFinite(r.lengthError)&&r.lengthError<1e-5);
    assert(sk.bones.every((b,i)=>b.position.equals(initial[i])));
    for(let i=0;i<p.count;i++){preview.mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(preview.mesh.matrixWorld);assert(Number.isFinite(v.x+v.y+v.z));}
   }

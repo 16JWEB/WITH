@@ -85,7 +85,7 @@ eye_centers={s:center(eye_groups["joint-"+s+"-eye"]) for s in ("l","r")}
 eye_x=abs(eye_centers["l"].x)
 eye_z=eye_centers["l"].z
 assert .025<eye_x<.040 and 1.54<eye_z<1.58
-def sculpt(p):
+def sculpt_2i2(p):
     x,y,z=p
     ax=abs(x)
     front=1-smooth(-.115,-.075,y)
@@ -108,7 +108,67 @@ def sculpt(p):
     ear=smooth(.070,.086,ax)*bell(z,1.546,.037)
     dx-=x*.035*ear
     return (x+dx,y+dy,z+dz)
+# 2I-3: secondary sculpt on the 2I-2 topology, smooth bilateral fields.
+# Eye helpers and neck/body are preserved.
+def sculpt(p):
+    bx,by,bz=sculpt_2i2(p)
+    x,y,z=p
+    ax=abs(x)
+    anterior=1-smooth(-.115,-.069,y)
+    cheek_side=1-smooth(-.090,-.042,y)
+    jaw=bell(z,1.481,.026)*smooth(.019,.059,ax)*cheek_side
+    lower=bell(z,1.465,.018)*smooth(.012,.045,ax)*anterior
+    dx=-x*(.075*jaw+.038*lower)
+    chin=bell(x,0,.022)*bell(z,1.463,.012)*anterior
+    dz=.0018*chin+.0010*bell(z,1.490,.019)*anterior*bell(x,0,.047)
+    dy=-.0012*chin
+    cheek=bell(ax,.046,.018)*bell(z,1.529,.020)*anterior
+    hollow=bell(ax,.042,.017)*bell(z,1.499,.017)*anterior
+    dy+=-.0018*cheek-.0008*hollow
+    bridge=bell(x,0,.009)*bell(z,1.542,.017)*anterior
+    tip=bell(x,0,.010)*bell(z,1.523,.0075)*anterior
+    alar=bell(ax,.013,.006)*bell(z,1.516,.007)*anterior
+    dz+=.0014*tip+.0011*alar
+    dy+=-.0011*bridge-.0007*tip+.0005*alar
+    dx-=x*.055*alar
+    upper=bell(x,0,.021)*bell(z,1.495,.004)*anterior
+    lower_lip=bell(x,0,.021)*bell(z,1.483,.005)*anterior
+    corner=bell(ax,.021,.005)*bell(z,1.490,.007)*anterior
+    dy-=.0008*upper+.0009*lower_lip
+    dz+=.0008*corner+.0004*upper-.0003*lower_lip
+    eye_outer=bell(ax,eye_x+.011,.0045)*bell(z,eye_z,.007)*anterior
+    dz+=.00045*eye_outer
+    fade=smooth(1.40,1.445,z)
+    return (bx+dx*fade,by+dy*fade,bz+dz*fade)
+
 original_position=position
+region_bounds={
+    "jaw":(1.450,1.505,.020,.075),
+    "midface":(1.505,1.545,.025,.065),
+    "nose":(1.510,1.550,0,.018),
+    "mouth":(1.477,1.502,0,.025),
+    "outerEye":(eye_z-.010,eye_z+.010,eye_x+.005,eye_x+.018)
+}
+regional={k:[] for k in region_bounds}
+delta=[]
+for i in sorted(used):
+    p=original_position(i)
+    a=Vector(sculpt_2i2(p)); b=Vector(sculpt(p))
+    d=(b-a).length
+    if p[2]>=1.40:
+        delta.append(d)
+        for name,(lo,hi,xlo,xhi) in region_bounds.items():
+            if lo<=p[2]<=hi and xlo<=abs(p[0])<=xhi and p[1]<-.075:
+                regional[name].append(d)
+    else:
+        assert d<.00005, ("body changed",i,d)
+assert delta and max(delta)<.007, max(delta)
+sculpt_proof={"baseline":"2I-2 de86edc","method":"original source vertices; Euclidean displacement before subdivision",
+              "maxMm":max(delta)*1000,"changedHeadVertices":sum(d>.00005 for d in delta),
+              "regions":{k:{"samples":len(v),"maxMm":max(v,default=0)*1000} for k,v in regional.items()},
+              "visualApproval":False}
+(OUT/"face-sculpt-proof.json").write_text(json.dumps(sculpt_proof,indent=2))
+assert all(r["samples"]>0 and r["maxMm"]>.05 for r in sculpt_proof["regions"].values()), sculpt_proof
 def position(i):
     p=original_position(i)
     return sculpt(p) if i in used else p
@@ -427,8 +487,8 @@ hairmat=hair_material("JUNI V3 strand alpha PBR",(.036,.021,.014))
 hairmat.blend_method="HASHED"
 hairmat.shadow_method="HASHED"
 shader=hairmat.node_tree.nodes.get("Principled BSDF")
-shader.inputs["Roughness"].default_value=.60
-shader.inputs["Specular IOR Level"].default_value=.26
+shader.inputs["Roughness"].default_value=.68
+shader.inputs["Specular IOR Level"].default_value=.19
 shader.inputs["Anisotropic IOR Level" if "Anisotropic IOR Level" in shader.inputs else "Anisotropic"].default_value=.28
 image=hairmat.node_tree.nodes.new("ShaderNodeTexImage")
 image.image=tex
@@ -448,7 +508,7 @@ def skull(theta,phi,offset=.002):
 def edge_phi(t):
     front=max(0,math.cos(t))
     back=max(0,-math.cos(t))
-    return 1.57-.42*front+.64*back+.035*math.cos(t*4)-.045*math.cos(t*2)
+    return 1.57-.42*front+.64*back+.035*math.cos(t*4)-.045*math.cos(t*2)+.045*front*math.cos(t*3)+.025*math.sin(t*2)**2
 def create_hair_mesh(name,pp,ff,uvs,mat):
     m=bpy.data.meshes.new(name)
     m.from_pydata(pp,[],ff)
@@ -551,13 +611,13 @@ for s in (-1,1):
         t=.06+1.00*q
         root=skull(s*t,.78+.10*q,.007)
         x=s*(.001+.051*q)
-        z=eye_z+.012+.018*q*q+hair_rng.uniform(-.003,.003)
+        z=eye_z+.015+.016*q*q+hair_rng.uniform(-.004,.004)
         hit,n=surface(x,z)
         if hit is None: continue
         end=hit+Vector((0,-.0045-hair_rng.uniform(0,.002),.001))
-        b=root+Vector((s*.004,-.016,-.015))
-        c=end+Vector((-s*.005,-.005,.019))
-        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00095,.00185)))
+        b=root+Vector((s*(.004+.009*q),-.019,-.012))
+        c=end+Vector((-s*(.005+.005*q),-.007,.019))
+        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00075,.00155)))
 hair_objects.append(card_mesh("JUNI V3 see through fringe cards",fringe,protect=True,twist=.13))
 side_paths=[]
 for s in (-1,1):
@@ -651,13 +711,14 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2i-head.glb"),export_format=
 glb=OUT/"juni-v3-2i-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
 report={
-    "stage":"2I-2","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2I-3","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
     "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes), "eyeFit":eye_report, "hairCards":hair_counts, "hairTriangles":hair_triangles, "makeup":groom, "skinVertexColors":len(colors.data),
-    "limitations":["Unapproved 2I-2 candidate; refined crown, fringe, side and ponytail; static hair, visual review, rig and garments pending",
+    "limitations":["Unapproved 2I-3 candidate; secondary facial sculpt and hair refinement; static hair, visual review, rig and garments pending",
                    "Preview head has deliberate open crop; complete body retained separately in blend"],
+    "faceSculpt":sculpt_proof,
     "renders":["face-"+name+".png" for name in views]
 }
 (OUT/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")

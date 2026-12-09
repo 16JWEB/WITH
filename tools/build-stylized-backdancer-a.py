@@ -161,14 +161,14 @@ for s in (-1,1):
     disk("large eye glint "+str(s),icx-.006,icz+.007,.0030,.0033,.0038,shine,bound)
     disk("small eye glint "+str(s),icx+.006,icz-.005,.0017,.0016,.0038,shine,bound)
     # A flat tapered eyeliner ribbon rather than a cylindrical brown eyebrow-like lid.
-    upper=outline[:41];vv=[];ff=[]
+    upper=outline[:n//2+1];vv=[];ff=[]
     for j,(x,z) in enumerate(upper):
         q=j/(len(upper)-1)
         thick=.0007+.0028*sin(pi*q)**.75+.0022*(q if s<0 else 1-q)
         vv.extend([P(x,z-.0005,.0036),P(x,z+thick,.0036)])
         if j:ff.append((2*j-2,2*j-1,2*j+1,2*j))
     mesh("tapered black upper eyeliner "+str(s),vv,ff,ink)
-    stroke("thin lower lid "+str(s),[P(x,z,.0028) for x,z in outline[40:]+outline[:1]],.00065,ink)
+    stroke("thin lower lid "+str(s),[P(x,z,.0028) for x,z in outline[n//2:]+outline[:1]],.00065,ink)
     for j in range(3):
         x=cx+s*(.025+j*.0028);z=cz+.0065-j*.0025
         mesh("flat pointed outer lash "+str(s)+" "+str(j),[P(x,z,.005),P(x-s*.003,z+.002,.005),P(x+s*.006,z+.006-.001*j,.005)],[(0,1,2)],ink)

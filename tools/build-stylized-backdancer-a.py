@@ -688,7 +688,7 @@ bpy.ops.object.voxel_remesh()
 for p in body.data.polygons:p.use_smooth=True
 sm=body.modifiers.new("gentle seam smooth","SMOOTH");sm.factor=.5;sm.iterations=4
 bpy.ops.object.modifier_apply(modifier=sm.name)
-dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.30
+dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.24
 bpy.ops.object.modifier_apply(modifier=dec.name)
 body_meshes=[body]
 body["with_avatar_role"]="base_body"
@@ -750,7 +750,7 @@ def tailored_shorts(name,m,hem):
     bpy.ops.object.voxel_remesh()
     sm=o.modifiers.new("tailored cloth volume smoothing","SMOOTH");sm.factor=.8;sm.iterations=12
     bpy.ops.object.modifier_apply(modifier=sm.name)
-    dec=o.modifiers.new("cloth static triangle budget","DECIMATE");dec.ratio=.25
+    dec=o.modifiers.new("cloth static triangle budget","DECIMATE");dec.ratio=.085
     bpy.ops.object.modifier_apply(modifier=dec.name)
     # True open waist and leg openings, with consistent lining thickness.
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)

@@ -1462,22 +1462,18 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.delt
 // Use stable CSS viewport heights; only resize the drawing buffer when the actual stage changes.
 // Apply resize within the render loop to avoid a cleared buffer between frames.
 let resizePending=true,renderWidth=0,renderHeight=0;
-// Admin group performance only: adapt drawing-buffer resolution, never pose quality.
+// Keep the normal world rendering quality throughout group dances.
 let groupRenderSession=null,groupRenderReport=null;
 function endGroupRender(){
  if(!groupRenderSession)return;
- renderer.setPixelRatio(groupRenderSession.base);groupRenderSession.restored=true;
+ groupRenderSession.restored=true;
  groupRenderReport=groupRenderSession;groupRenderSession=null;
 }
 function updateGroupRender(now,active){
  if(!active){endGroupRender();return;}
  if(!groupRenderSession){const base=renderer.getPixelRatio();groupRenderSession={base,ratio:base,minRatio:base,last:now,slow:0,changes:0,restored:false};groupRenderReport=groupRenderSession;return;}
- const q=groupRenderSession,dt=now-q.last;q.last=now;
- if(!Number.isFinite(dt)||dt<=0)return;
- q.slow=dt>50?q.slow+1:0;
- if(q.slow>=3&&q.changes<2){q.slow=0;const next=Math.max(.65,q.base*(q.changes===0?.8:.65));q.changes++;
-  if(next<q.ratio){renderer.setPixelRatio(next);q.ratio=next;q.minRatio=Math.min(q.minRatio,next);}
- }
+ // Diagnostics only: do not reduce pixel ratio or avatar quality when a dance slows.
+ groupRenderSession.last=now;
 }
 function groupRenderDiagnostics(){const q=groupRenderReport;return q?{basePixelRatio:q.base,minPixelRatio:q.minRatio,currentPixelRatio:renderer.getPixelRatio(),restored:q.restored}:null;}
 function requestResize(){resizePending=true}

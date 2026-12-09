@@ -1,6 +1,8 @@
+import {rewardBreakdown} from './arcade-combo-reward.js?v=1';
 // Separate public and admin learning history; no mutation of JINI or other game stores.
 export const MODES=Object.freeze({normal:Object.freeze({size:4,coin:1}),hard:Object.freeze({size:6,coin:2}),hell:Object.freeze({size:8,coin:3})});
-export function rewardFor(mode,score,completed){return completed===true&&Object.hasOwn(MODES,mode)&&Number.isSafeInteger(score)&&score>=0?score*MODES[mode].coin:0;}
+export function matchingBreakdown(mode,score,completed,best=0,feverHits=0){return rewardBreakdown(Number.isSafeInteger(score)&&score>=0?score:0,best,feverHits,MODES[mode]?.coin??0,completed===true&&Object.hasOwn(MODES,mode)&&Number.isSafeInteger(score)&&score>=0);}
+export function rewardFor(mode,score,completed,best=0,feverHits=0){return matchingBreakdown(mode,score,completed,best,feverHits).amount;}
 export function updateLearning(old,word,event,now=Date.now()){
  if(!['seen','correct','wrong'].includes(event))throw Error('invalid learning event');
  const count=k=>Number.isSafeInteger(old?.[k])&&old[k]>=0?old[k]:0;

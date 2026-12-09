@@ -1,3 +1,4 @@
+import {isFever,rewardBreakdown} from './arcade-combo-reward.js?v=1';
 // WORD CATCH: deterministic round rules, data normalization and per-word history.
 export const MODES=Object.freeze({normal:{label:'노말',count:20,life:5,fall:12,coin:1},hard:{label:'하드',count:30,life:5,fall:8,coin:1.5},hell:{label:'헬',count:40,life:3,fall:6,coin:2}});
 export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고등'});
@@ -11,7 +12,7 @@ export function selectWord(pool,active,history,random=Math.random){
 }
 export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{}}){
  const m=MODES[mode];if(!m||!pool.length)throw Error('Invalid round');
- const state={mode,elapsed:0,life:m.life,spawned:0,caught:0,missed:0,wrong:0,combo:0,best:0,active:[],done:false,reason:null,newWords:0,repeat:0,results:[]};
+ const state={mode,elapsed:0,life:m.life,spawned:0,caught:0,missed:0,wrong:0,combo:0,best:0,feverHits:0,active:[],done:false,reason:null,newWords:0,repeat:0,results:[]};
  // All regular words get full fall time within 60s; up to 3s for longer final words.
  const interval=(60-m.fall)/(m.count-1);
  const known=new Set(Object.keys(history).filter(id=>history[id]?.caught>0));
@@ -34,13 +35,14 @@ export function createRound({mode,pool,history={},random=Math.random,onEvent=()=
  function type(value){
   if(state.done)return null;const answer=normalize(value);if(!answer)return null;
   const card=state.active.find(c=>c.word.answer===answer);if(!card)return null;
-  state.active=state.active.filter(c=>c!==card);state.caught++;state.combo++;state.best=Math.max(state.best,state.combo);
+  state.active=state.active.filter(c=>c!==card);state.caught++;state.combo++;state.best=Math.max(state.best,state.combo);if(isFever(state.combo))state.feverHits++;
   const fresh=!known.has(card.word.id);known.add(card.word.id);if(fresh)state.newWords++;else state.repeat++;
   const ms=Math.round((state.elapsed-card.created)*1000);state.results.push({word:card.word,kind:'caught',ms});emit('caught',card,{ms,clean:!card.wrong,fresh});
   if(state.spawned===m.count&&!state.active.length)finish('clear');return card;
  }
- function wrong(prefix){if(state.done)return;state.wrong++;const c=state.active.find(a=>a.word.answer.startsWith(normalize(prefix)));if(c)c.wrong++;}
- return {state,advance,type,wrong,abort:()=>finish('abort'),reward:()=>state.reason==='clear'||state.reason==='gameover'?Math.floor(state.caught*m.coin):0};
+ function wrong(prefix){if(state.done)return;state.wrong++;state.combo=0;const c=state.active.find(a=>a.word.answer.startsWith(normalize(prefix)));if(c)c.wrong++;}
+ const breakdown=(preview=false)=>rewardBreakdown(state.caught,state.best,state.feverHits,m.coin,preview||state.reason==='clear'||state.reason==='gameover');
+ return {state,advance,type,wrong,abort:()=>finish('abort'),breakdown,reward:()=>breakdown().amount};
 }
 export function updateRecord(old,event){
  const r=old?{...old}:{id:event.word.id,appeared:0,caught:0,missed:0,cancelled:0,clean:0,totalMs:0,bestMs:null};

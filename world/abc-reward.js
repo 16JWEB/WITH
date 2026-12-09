@@ -1,3 +1,4 @@
+import {rewardBreakdown} from './arcade-combo-reward.js?v=1';
 // Local arcade reward policy. Wallet transactions commit the reward exactly once per run ID.
 export const ABC_BASE=Object.freeze({practice:10,normal:20,hard:35,hell:50});
 const known=m=>Object.prototype.hasOwnProperty.call(ABC_BASE,m);
@@ -5,10 +6,10 @@ export function calculateAbcReward(mode,s){
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
  if(!known(mode)||!s||!valid(s.hits)||!valid(s.misses)||!valid(s.wrong)||!valid(s.best)||s.hits+s.misses!==26||s.best>s.hits||s.wrong>Number.MAX_SAFE_INTEGER-26||(mode==='practice'&&s.misses!==0))return {ok:false,code:'invalid'};
  const accuracy=Math.round(100*s.hits/(26+s.wrong));
- const eligible=s.hits>=13&&accuracy>=50;
- const bonus=eligible?(accuracy===100?20:accuracy>=90?10:accuracy>=80?5:0):0;
- const base=eligible?ABC_BASE[mode]:0;
- return {ok:true,accuracy,base,bonus,amount:base+bonus,eligible};
+ const feverHits=s.feverHits??0;
+ if(!valid(feverHits)||feverHits>s.hits||(s.best<10&&feverHits>0))return {ok:false,code:'invalid'};
+ const breakdown=rewardBreakdown(s.hits,s.best,feverHits,ABC_BASE[mode]/26);
+ return {ok:true,accuracy,...breakdown,bonus:breakdown.comboBonus+breakdown.feverBonus,eligible:breakdown.amount>0};
 }
 export function createAbcRewardSession({wallet,canAccess,newId=()=>globalThis.crypto.randomUUID()}){
  let run=null;
@@ -22,7 +23,7 @@ export function createAbcRewardSession({wallet,canAccess,newId=()=>globalThis.cr
   if(!access()||!run||run.id!==id)return Promise.resolve({ok:false,code:'denied'});
   const r=run,score=calculateAbcReward(r.mode,s);
   if(!score.ok)return Promise.resolve(score);
-  const key=JSON.stringify([s.hits,s.misses,s.wrong,s.best]);
+  const key=JSON.stringify([s.hits,s.misses,s.wrong,s.best,s.feverHits??0]);
   if(r.score!==null&&r.score!==key)return Promise.resolve({ok:false,code:'conflict'});
   r.score=key;
   if(r.result)return Promise.resolve(r.result);

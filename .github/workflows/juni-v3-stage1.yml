@@ -17,14 +17,22 @@ jobs:
       - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
       - run: node --check world/juni-v3-anatomy-admin.mjs
       - run: node tools/test-juni-v3-anatomy.mjs
+      - run: node tools/test-juni-v3-face-hair.mjs
       - run: google-chrome --version || npx playwright install --with-deps chrome
       - run: |
           python3 -m http.server 8765 >/tmp/juni-v3.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tools/test-juni-v3-stage1-browser.mjs
+          node tools/test-juni-v3-stage2-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: juni-v3-stage1-renders
           path: artifacts/juni-v3-stage1/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-v3-stage2a-renders
+          path: artifacts/juni-v3-stage2a/
           if-no-files-found: warn

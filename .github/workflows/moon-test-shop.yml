@@ -1,0 +1,25 @@
+name: Moon test shop verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/moon-costume-admin.js'
+      - 'world/with-fashion-products.js'
+      - 'world/with-fashion-shop-admin.js'
+      - 'world/with-coin.js'
+      - 'world/avatar-set-shortcuts.js'
+      - 'tools/test-moon-fashion-shop.mjs'
+      - '.github/workflows/moon-test-shop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-default-type=module tools/test-moon-fashion-shop.mjs
+      - run: node --experimental-default-type=module --check world/moon-costume-admin.js

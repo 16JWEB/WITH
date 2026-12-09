@@ -1,4 +1,4 @@
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts} from './with-fashion-products.js?v=5';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=6';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);
@@ -140,14 +140,14 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  async function readFashionOwnership(){
   if(disposed||!access())return fail('denied');
   try{const d=await getDB(),r=await transaction(d,'readonly',(tx,run,done)=>{
-   const ids=Object.keys(PAID_FASHION_PRICES),owned=[],w=tx.objectStore('wallet').get('wallet'),store=tx.objectStore('receipts');let remaining=ids.length+1;
+   const ids=Object.keys(PAID_FASHION_PRICES).filter(id=>database===ADMIN_WALLET_DB||!TEST_ONLY_FASHION(id)),owned=[],w=tx.objectStore('wallet').get('wallet'),store=tx.objectStore('receipts');let remaining=ids.length+1;
    const finish=()=>{if(--remaining===0){if(!validWallet(w.result))throw Error('corrupt');done({ok:true,ids:owned,balance:w.result.balance,revision:w.result.revision});}};
    w.onsuccess=run(finish);
    for(const id of ids){const q=store.get('shop:fashion-v1:'+id);q.onsuccess=run(()=>{if(q.result!==undefined){if(!validFashionReceipt(q.result,id))throw Error('corrupt');owned.push(id);}finish();});}
   });return access()&&!disposed?r:fail('denied');}catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
  async function purchaseFashion(id,expected=null){
-  if(disposed||!access())return fail('denied');if(!FASHION_PURCHASES_ENABLED)return fail('preview-only');const parts=fashionPurchaseParts(id);if(!parts)return fail('invalid');
+  if(disposed||!access())return fail('denied');if(!FASHION_PURCHASES_ENABLED)return fail('preview-only');const parts=fashionPurchaseParts(id);if(!parts)return fail('invalid');if(database!==ADMIN_WALLET_DB&&parts.some(TEST_ONLY_FASHION))return fail('denied');
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{
     const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),qs=parts.map(p=>receipts.get('shop:fashion-v1:'+p));let n=0;

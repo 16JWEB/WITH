@@ -1,0 +1,7 @@
+# R8 female proportion offline review
+
+Opt-in proportion trial on existing JUNI V3 2E 67-bone rig. Rest shoulder joint span 0.400 m -> 0.336 m (16% reduction); clavicle/scapula horizontal rest offsets scaled, forearm and upper arm lengths unchanged, 30 finger joints retained. Rest-space geometry warped and normals and inverse binds recalculated; original R7 pose stream cached before activation. The 16% value is a design trial, not a measured anatomical dimension from the source performer.
+
+Actual offline render: 481 frames, 33,382 vertices, 64,050 triangles, H.264 16.033333 s and original AAC 16.000 s. Same projected direction mean 10.730374315 degrees and max local angular step 30 degrees. New minimum visible vertex Y -1.1e-16 m (numerical precision). Frame 360 opposing hand nearest vertex gap R7 1.069 mm -> R8 1.203 mm. Both hands within 5 cm across frames 420–480: R7 60/61, R8 59/61. Frame 420 hand minima R8 25.16 mm and 1.74 mm. Not evidence of force-bearing support or absence of finger self-intersection. Source screenshots at frames 22, 50, 55 show pose and depth mismatches remain; this change is a proportion-only candidate, not a correction of those pose targets. No deployment. Existing world, other character models and automation unchanged. Original footage and private observations remain local.
+
+Local tested module Git blob d80ead28e973acdb32f45de01809757a2e736459. Code commit 5435eb211df07c4aba934c6a3b4dce250f9a3681.

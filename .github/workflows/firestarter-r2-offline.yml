@@ -1,0 +1,30 @@
+name: FIRESTARTER R2 offline review bundle
+on:
+  push:
+    branches: [admin/juni-firestarter-source-pose-r1]
+    paths: ['.github/workflows/firestarter-r2-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - name: Package current administrator preview and its dependencies
+        run: |
+          mkdir -p offline/world/assets/firestarter/recovery-integrated offline/vendor
+          cp world/*.js world/*.mjs offline/world/
+          cp world/assets/firestarter/recovery-integrated/v4floor-repaired* offline/world/assets/firestarter/recovery-integrated/
+          cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js offline/vendor/
+          git rev-parse HEAD > offline/revision.txt
+          du -sh offline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firestarter-r2-offline-runtime
+          path: offline
+          retention-days: 7

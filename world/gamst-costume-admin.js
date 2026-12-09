@@ -38,10 +38,35 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // Each piece has a shallow front surface and a real side wall. The band
   // stays flexible around the head and does not look like a rigid temple arm.
   const edgeTint=(u,v)=>textile(u*tau,v*.06).lerp(dark,.28);
-  const strapPoint=(u,v,lift)=>project(cy+(v-.5)*.083,a0+(tau-2*a0)*u,lift);
   const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
-  grid('Thin textile strap',segments,4,(u,v)=>strapPoint(u,v,.014),(u,v)=>textile(u*tau,v*.083));
-  for(const side of [0,1])grid('Strap sewn edge '+side,segments,2,(u,v)=>strapPoint(u,side,.006+.008*v),edgeTint);
+  // Closed, rounded rectangular silicone band: retain the original .083 width
+  // and conform to the scalp at every sample, but give the strap real volume.
+  const strapSections=compact?16:24,strapPos=[],strapIdx=[],strapColors=[];
+  const strapMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:0});
+  const rubberBase=new T.Color(0x49afd0),rubberEdge=new T.Color(0x3694b0);
+  const rounded=x=>Math.sign(x)*Math.pow(Math.abs(x),.50);
+  const strapPoint=(u,theta)=>project(cy+.0415*rounded(Math.sin(theta)),a0+(tau-2*a0)*u,.021+.015*rounded(Math.cos(theta)));
+  for(let i=0;i<=segments;i++){
+   const u=i/segments;
+   for(let j=0;j<strapSections;j++){
+    const theta=j/strapSections*tau;
+    strapPos.push(...strapPoint(u,theta));
+    const tint=rubberBase.clone().lerp(rubberEdge,.10+.16*Math.abs(Math.sin(theta))+.10*Math.max(0,-Math.cos(theta)));
+    strapColors.push(tint.r,tint.g,tint.b);
+    if(i<segments){const q=i*strapSections+j,r=i*strapSections+(j+1)%strapSections;strapIdx.push(q,q+strapSections,r,r,q+strapSections,r+strapSections);}
+   }
+  }
+  // Seal both ends at the existing frame connection; no exposed hollow edges.
+  for(const end of [0,1]){
+   const center=strapPos.length/3,ring=end*segments*strapSections;
+   strapPos.push(...project(cy,a0+(tau-2*a0)*end,.021));
+   strapColors.push(rubberBase.r,rubberBase.g,rubberBase.b);
+   for(let j=0;j<strapSections;j++){
+    const q=ring+j,r=ring+(j+1)%strapSections;
+    if(end===0)strapIdx.push(center,q,r);else strapIdx.push(center,r,q);
+   }
+  }
+  sheet('Volumetric rounded silicone head strap',strapPos,strapIdx,strapColors,strapMaterial);
   const bridgePoint=(u,v,lift)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,lift);};
   grid('Thin nose bridge',24,5,(u,v)=>bridgePoint(u,v,.017),(u,v)=>textile(u*tau,v*.048));
   for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.006+.011*v),edgeTint);

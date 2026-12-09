@@ -1,0 +1,44 @@
+name: WITH stylized backdancer A candidate
+on:
+  push:
+    branches: ['admin/stylized-backdancer-base']
+    paths:
+      - 'tools/build-stylized-backdancer-a.py'
+      - '.github/workflows/stylized-backdancer-a.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
+      - name: Compile and render independent head
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          python3 -m py_compile tools/build-stylized-backdancer-a.py
+          xvfb-run -a blender -b --factory-startup --python-exit-code 1 --python tools/build-stylized-backdancer-a.py
+      - name: Verify candidate artifacts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('artifacts/stylized-backdancer-a')
+          assert (p/'with-stylized-a-head.glb').read_bytes()[:4]==b'glTF'
+          for v in ('front','three-quarter','side','back','top'):
+              assert (p/f'face-{v}.png').stat().st_size>1000
+          proof=json.loads((p/'style-proof.json').read_text())
+          assert proof['profile']=='WITH-ANIME-A' and proof['visualApproval'] is False
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: with-stylized-backdancer-a-candidate
+          path: artifacts/stylized-backdancer-a/
+          if-no-files-found: warn

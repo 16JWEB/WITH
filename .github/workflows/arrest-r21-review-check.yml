@@ -25,7 +25,7 @@ jobs:
           const end=source.indexOf('export function createArrestReference',start);
           assert(start>=0&&end>start);
           const ctx=vm.createContext({});
-          vm.runInContext('const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+source.slice(start,end).replace('export function applyR21Annotations','function applyR21Annotations')+'\nglobalThis.correct=applyR21Annotations;globalThis.head=r21Head;',ctx);
+          vm.runInContext('const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+source.slice(start,end).replaceAll('export function ','function ')+'\nglobalThis.correct=applyR21Annotations;globalThis.head=r21Head;',ctx);
           const template=[[310,150],[290,190],[310,210],[350,150],[370,190],[350,210],[315,230],[300,280],[290,350],[345,230],[360,280],[370,350]];
           const input={frames:Array.from({length:1236},(_,frame)=>({frame,points:template.map(([x,y],j)=>[x+Math.sin(frame*.7+j)*2,y]),flags:Array(12).fill(0),provenance:'test'}))};
           const out=ctx.correct(input);

@@ -60,7 +60,7 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,q
  function clearTransition(l){
   let m=guard.inspect(l);
   if(m.fingerMax<=.003||!m.fingers)return m;
-  for(const j of [1,2]){
+  for(const j of [1,2,1,2]){
    const bone=l.arm.bones[j],base=bone.quaternion.clone(),gradient=new T.Vector3(),probe=.045;
    const cost=x=>x.fingerMax*x.fingerMax+Math.max(0,x.max-.13)**2*.25;
    for(let k=0;k<3;k++){

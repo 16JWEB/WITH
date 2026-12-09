@@ -71,8 +71,11 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
    // Project the actual skinned pose onto the clearance/height constraints.
    // Unlike target sampling, this operates on final joint rotations after blending.
    const penalty=m=>Math.pow(Math.max(0,m.fingerMax-.0015),2)*10000+Math.pow(Math.max(0,1.17-m.meanY),2)*200+Math.pow(Math.max(0,.70-m.visible/Math.max(1,m.fingers)),2)*10;
-   let current=out.map(q=>q.clone()),metric=after;
-   for(const step of [.12,.06,.03]){
+   // Start projection from the best measured constraint violation, not the
+   // blended pose alone. Preserve the original as a candidate.
+   const seed=variants.reduce((best,v)=>penalty(v.m)<penalty(best.m)?v:best,{qs:out,m:after});
+   let current=seed.qs.map(q=>q.clone()),metric=seed.m;
+   for(const step of [.24,.12,.06,.03]){
     for(let pass=0;pass<2;pass++){
      let winner=current,wm=metric,score=penalty(metric);
      for(let j=0;j<3;j++)for(const axis of [new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1)])for(const sign of [-1,1]){
@@ -88,7 +91,8 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
    variants.push({qs:current,m:metric,cost:3500*metric.fingerMax**2+4*metric.max**2+metric.sum*.04+.02*(1-metric.visible/Math.max(1,metric.fingers))+40*Math.max(0,1.25-metric.meanY)**2});
    part.bones.forEach((b,i)=>b.quaternion.copy(out[i]));after=inspect(l);
    const safe=variants.filter(v=>v.m.fingerMax<.002&&v.m.visible/Math.max(1,v.m.fingers)>.65&&v.m.meanY>1.15).sort((a,b)=>a.cost-b.cost)[0];
-   if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15)break;}}
+   if(!safe && penalty(metric)<penalty(after) && metric.max<=Math.max(before.max,.13)){part.bones.forEach((b,i)=>b.quaternion.copy(current[i]));after=inspect(l);}
+   if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15 && after.visible/Math.max(1,after.fingers)>.65)break;}}
   }
   return {before:before.max,after:after.max,samples:after.count,fingerDepth:after.fingerMax,fingerVisible:after.fingers?after.visible/after.fingers:0,meanY:after.meanY,meanZ:after.meanZ,anchorShift:part.group.position.distanceTo(rest)};
  }

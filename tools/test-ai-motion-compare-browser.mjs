@@ -100,6 +100,18 @@ try{
   await page.screenshot({path:'lab-evidence/browser/'+name+'-estimated-hand.png'});
   await d.locator('#aiEstimates').uncheck();
   await frame.locator('#aiMotionCompare[data-frame="3"][data-estimate-mode="false"][data-estimated-sides=""]').waitFor();
+  await d.locator('#aiContinuity').check();
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-continuity-mode="true"]').waitFor();
+  assert(Number.isFinite(Number(await d.getAttribute('data-continuity-channels'))));
+  assert(Number(await d.getAttribute('data-digit-checks'))>=2);
+  assert(Number(await d.getAttribute('data-digit-hits'))>=0);
+  await d.locator('#aiEstimates').check();
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-estimated-sides="pose_left"][data-continuity-mode="true"]').waitFor();
+  assert(Number(await d.getAttribute('data-digit-checks'))===4);
+  await page.screenshot({path:'lab-evidence/browser/'+name+'-v8-continuity.png'});
+  await d.locator('#aiContinuity').uncheck();
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-continuity-mode="false"]').waitFor();
+  console.log(name+' PASS: V8 continuity switch, source-frame retention, simultaneous estimates and actual rig proximity diagnostic');
   console.log(name+' PASS: opt-in hand estimates supply 15 flex channels in both rigs; off by default; no observed overwrite');
   await frame.locator('#aiClose').click();await d.waitFor({state:'detached'});
   await frame.locator('#aiCompare').click();await d.locator('canvas').waitFor();

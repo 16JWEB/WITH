@@ -31,19 +31,21 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    mesh(new T.TubeGeometry(new T.CatmullRomCurve3(inner,true,'centripetal'),n,.008,k,true),edge);
    // Concentric surface samples keep the transparent lens above the curved cheek/eye surface.
    // A single triangle fan can cut through the convex face between center and rim.
-   const p=[center,cy,front(center,cy)+.042],idx=[],rings=compact?4:7;
+   const p=[center,cy,front(center,cy)+.047],idx=[],rings=compact?4:7;
    for(let ring=1;ring<=rings;ring++){
     const radius=.86*ring/rings,start=1+(ring-1)*n;
     for(let i=0;i<n;i++){
      const a=i/n*tau,x=center+rx*radius*Math.cos(a),y=cy+ry*radius*Math.sin(a);
-     p.push(x,y,front(x,y)+.042);
+     p.push(x,y,front(x,y)+.047);
      const j=start+i,next=start+(i+1)%n;
      if(ring===1)idx.push(0,j,next);
      else idx.push(j-n,j,next,j-n,next,next-n);
     }
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
-   const lens=mesh(g,new T.MeshStandardMaterial({color:0x8bd3de,transparent:true,opacity:.22,roughness:.22,depthWrite:false,side:T.DoubleSide}));lens.renderOrder=3;
+   // Unlit tint stays visibly sky-blue under bright daylight and the preview's tone mapping.
+   // Keep depth testing on so the frame occludes the lens and rear views never show it through the head.
+   const lens=mesh(g,new T.MeshBasicMaterial({color:0x69cbe5,transparent:true,opacity:.48,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.name='Gamst sky-blue tinted lens';lens.renderOrder=3;
   }
   const bridge=[];for(let i=0;i<=12;i++){const q=i/12,x=(q-.5)*2*(cx-rx+.015),y=cy+.025*Math.sin(Math.PI*q);bridge.push(new T.Vector3(x,y,front(x,y)+.053));}
   const bridgeGeo=new T.TubeGeometry(new T.CatmullRomCurve3(bridge),12,.027,k,false);mesh(bridgeGeo,blue);

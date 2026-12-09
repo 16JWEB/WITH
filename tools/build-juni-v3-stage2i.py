@@ -317,9 +317,6 @@ def ribbons(name,strands,material):
             if side.length<1e-8:
                 side=Vector((1,0,0))
             side.normalize()
-            if twist and tangent.length>1e-6:
-                from mathutils import Quaternion
-                side=Quaternion(tangent.normalized(),twist*math.sin(idx*2.399963+t*1.4))@side
             w=width*max(.08,1-t)**.7
             pp.extend([tuple(p-side*w),tuple(p+side*w)])
             if j:
@@ -510,6 +507,9 @@ def card_mesh(name,paths,protect=False,twist=0.0):
             if side.length<1e-6:
                 side=Vector((1,0,0))
             side.normalize()
+            if twist and tangent.length>1e-6:
+                from mathutils import Quaternion
+                side=Quaternion(tangent.normalized(),twist*math.sin(idx*2.399963+t*1.4))@side
             w=width*(.64+.50*math.sin(math.pi*t))*max(.055,(1-t)**.37)
             for k in range(3):
                 s=k-1
@@ -603,8 +603,8 @@ for o in hair_objects[:4]:
         hit,n,_,_=skin_bvh.find_nearest(vtx.co)
         if hit is not None: signed.append((vtx.co-hit).dot(n))
     clearance_report[o.name]={"samples":len(signed),"negativeOver0_5mm":sum(d<-.0005 for d in signed),"minimumMm":round(min(signed)*1000,3)}
-assert all(r["negativeOver0_5mm"]==0 for r in clearance_report.values()), clearance_report
 (OUT/"hair-clearance.json").write_text(json.dumps({"method":"nearest evaluated skin point and normal, vertex samples only","scalpOutwardRatio":outward/len(cap.data.polygons),"parts":clearance_report,"visualApproval":False},indent=2))
+assert all(r["negativeOver0_5mm"]==0 for r in clearance_report.values()), clearance_report
 
 (OUT/"hair-proof.json").write_text(json.dumps({"cards":hair_counts,"triangles":hair_triangles,"atlasSize":[W,H],"originalAtlas":True,"visualApproval":False,"staticOnly":True},indent=2),encoding="utf-8")
 

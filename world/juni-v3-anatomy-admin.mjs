@@ -4,21 +4,23 @@
 export function buildJuniCage(){
  const p=[],f=[],add=(x,y,z)=>{p.push([x,y,z]);return p.length-1;},quad=(a,b,c,d)=>f.push([a,b,c,d]),N=24,TAU=Math.PI*2;
  const rows=[
- [.825,.146,.092,-.016],[.885,.165,.105,-.014],[.945,.154,.099,-.004],
- [1.015,.130,.084,.002],[1.085,.115,.077,.004],[1.155,.123,.084,.004],
- [1.215,.145,.100,.007],[1.265,.160,.103,.008],[1.325,.171,.094,.003],
- [1.385,.183,.080,-.003],[1.438,.177,.064,-.008],[1.465,.095,.050,-.006],
+ [.825,.151,.100,-.018],[.885,.167,.117,-.019],[.945,.157,.105,-.010],
+ [1.015,.133,.087,-.001],[1.085,.122,.081,.003],[1.155,.131,.090,.005],
+ [1.215,.148,.105,.010],[1.265,.164,.110,.012],[1.325,.173,.101,.005],
+ [1.385,.177,.084,-.003],[1.455,.173,.061,-.007],[1.480,.111,.053,-.005],
  [1.500,.049,.045,-.004],[1.550,.046,.043,0]];
  const rings=rows.map(([y,rx,rz,zc],i)=>Array.from({length:N},(_,j)=>{
   const a=j*TAU/N,s=Math.sin(a),c=Math.cos(a);
   // Front rib plane, subtle paired pectoral contours, rear scapular plane.
-  const clav=(i===10?.009:i===9?.003:0)*Math.abs(s);
+  const clav=(i===10?.002:i===9?.001:0)*Math.abs(s);
   const front=Math.max(0,c),back=Math.max(0,-c);
-  const pec=(i===7||i===8?.009:0)*front*Math.exp(-((Math.abs(s)-.48)**2)/.09);
-  const scap=(i===8||i===9?.005:0)*back*Math.exp(-((Math.abs(s)-.58)**2)/.10);
-  return add(rx*s,y-clav,zc+rz*c+pec-scap);
+  const pec=(i===7||i===8?.015:0)*front*Math.exp(-((Math.abs(s)-.46)**2)/.09);
+  const scap=(i===8||i===9?.009:0)*back*Math.exp(-((Math.abs(s)-.55)**2)/.10);
+  const trap=(i===10?.011:i===11?.005:0)*(1-Math.abs(s));
+  const glute=(i===0||i===1?.012:0)*back*Math.exp(-((Math.abs(s)-.54)**2)/.13);
+  return add(rx*s,y-clav+trap,zc+rz*c+pec-scap-glute);
  }));
- const hole=(i,j)=>i>=7&&i<10&&((j>=4&&j<8)||(j>=16&&j<20));
+ const hole=(i,j)=>i>=8&&i<10&&((j>=4&&j<8)||(j>=16&&j<20));
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++)if(!hole(i,j))quad(rings[i][j],rings[i][(j+1)%N],rings[i+1][(j+1)%N],rings[i+1][j]);
  const cap=loop=>{const c=loop.reduce((a,k)=>a.map((v,d)=>v+p[k][d]/loop.length),[0,0,0]),m=add(...c);for(let j=0;j<loop.length;j++)f.push([loop[j],loop[(j+1)%loop.length],m]);};
  cap(rings.at(-1));
@@ -35,18 +37,18 @@ export function buildJuniCage(){
  }
  for(const side of [1,-1]){
   const lo=side===1?4:16,hi=lo+4,loop=[];
-  for(let j=lo;j<=hi;j++)loop.push(rings[7][j]);
-  for(let i=8;i<=10;i++)loop.push(rings[i][hi]);
+  for(let j=lo;j<=hi;j++)loop.push(rings[8][j]);
+  for(let i=9;i<=10;i++)loop.push(rings[i][hi]);
   for(let j=hi-1;j>=lo;j--)loop.push(rings[10][j]);
-  for(let i=9;i>=8;i--)loop.push(rings[i][lo]);
-  extend(loop,0,[[.205,1.381,-.006,.074,.067],[.246,1.411,-.006,.065,.059],[.305,1.425,-.004,.058,.051],[.385,1.433,-.002,.047,.044],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
+  loop.push(rings[9][lo]);
+  extend(loop,0,[[.205,1.418,-.006,.055,.064],[.246,1.425,-.006,.054,.057],[.305,1.430,-.004,.051,.049],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
  }
  // Pelvis bifurcation: both upper-leg openings share one crotch seam.
  const bottom=rings[0],bridge=[bottom[0],add(0,.795,.038),add(0,.778,-.008),add(0,.795,-.054),bottom[12]];
  const right=[...bottom.slice(0,13),...bridge.slice(1,-1).reverse()];
  const left=[...bottom.slice(12),bottom[0],...bridge.slice(1,-1)];
  for(const [s,loop] of [[1,right],[-1,left]])extend(loop,1,[
- [.775,s*.091,-.012,.083,.094],[.710,s*.094,-.008,.079,.084],[.625,s*.097,-.001,.068,.071],[.535,s*.100,.004,.052,.055],
+ [.775,s*.093,-.017,.081,.101],[.710,s*.095,-.009,.076,.087],[.625,s*.098,-.001,.066,.072],[.535,s*.100,.004,.052,.055],
  [.465,s*.100,.009,.043,.046],[.423,s*.101,.002,.044,.046],[.345,s*.100,-.012,.052,.054],[.245,s*.098,-.013,.047,.047],
  [.145,s*.095,-.005,.034,.034],[.084,s*.095,0,.029,.029],[.052,s*.095,.042,.037,.077],[.022,s*.095,.050,.042,.100],[.006,s*.095,.050,.037,.094]]);
  // Orient faces consistently using shared-edge adjacency, then outward volume.

@@ -742,7 +742,7 @@ startupStep='캐릭터 모델';
 const {createWorldRig}=await import('./world-rig-v3.js?v=4');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
- const ear=new T.Group();ear.position.set(side*.32,1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
+ const ear=new T.Group();ear.position.set(side*(adminWorld?.22:.32),1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
  const arm=new T.Group();arm.name='Legacy arm channel';arm.position.set(side*.63,.685,.015);rig.add(arm);arms.push(arm);
  const foot=new T.Group();foot.name='Legacy foot channel';foot.position.set(side*.265,.155,.035);rig.add(foot);feet.push(foot);
 }

@@ -71,8 +71,9 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const halo=mesh(new T.SphereGeometry(.12,16,10),new T.MeshBasicMaterial({color:0xffbafa,transparent:true,opacity:.12,depthWrite:false}),wand);halo.position.copy(crystal.position);
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
-  surface(18,n*2,(v,a)=>fit(.54+.24*v,a,.035+.012*Math.sin(v*Math.PI)),white);
-  surface(3,n*2,(v,a)=>fit(.54+.018*v,a,.043),white);
+  // 20% longer blouse, extending down while retaining the shoulder line.
+  surface(18,n*2,(v,a)=>fit(.492+.288*v,a,.035+.012*Math.sin(v*Math.PI)),white);
+  surface(3,n*2,(v,a)=>fit(.492+.018*v,a,.043),white);
   const collarY=(v,a)=>.77-v*(.075+.14*Math.pow(Math.max(0,Math.cos(a)),3)+.06*Math.max(0,-Math.cos(a)));
   surface(12,n*2,(v,a)=>fit(collarY(v,a),a,.037),blue);
   for(const v of [.65,.83])surface(2,n*2,(t,a)=>fit(collarY(v+t*.06,a),a,.042),white);
@@ -101,7 +102,8 @@ export function createMoonItem(T,id,model,sample,compact=false){
  }else if(id==='moon-skirt'){
   // High-waisted sailor mini: preserve native legs and show the whole boot silhouette.
   // Sample the real body at each height so a narrow skirt cannot intersect the belly.
-  const waist=.56,hem=.425,skirt=(v,a,lift=0)=>{
+  // 20% longer skirt, with the waist aligned to the extended blouse.
+  const waist=.512,hem=.350,skirt=(v,a,lift=0)=>{
    const y=waist+(hem-waist)*v+.004*v*Math.cos(a*16);
    const pleat=(2/Math.PI)*Math.asin(.94*Math.sin(a*16));
    return fit(y,a,.044+.062*v+.027*smooth(v)*pleat+lift);

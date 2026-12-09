@@ -72,7 +72,7 @@ export function solveDonorBearings(ab,bc,bend,previous=null,uncertain=false){
  const upper=previous?previous.upper+clamp(wrap(goal-previous.upper),-limit,limit):goal;
  return {upper,lower:upper+delta};
 }
-export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false,donorDirectBearing=false,sourcePositionLock=false}={}){
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false,donorDirectBearing=false,sourcePositionLock=false,fullSourceLock=false}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -109,6 +109,25 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   return ratios.length?median(ratios):donorScale;
  }):null;
  const sourceFloor=sourcePositionLock&&donorRows.length?median(donorRows.filter(r=>r.flags[8]!==2&&r.flags[11]!==2).map(r=>Math.max(r.points[8][1],r.points[11][1]))):null;
+ // R19 uses a separate calibration for each camera shot. Exclude donor
+ // frames from scale/floor calibration; never interpolate across the cut.
+ const fullCal=fullSourceLock?[false,true].map(after=>{
+  const section=rows.filter(r=>(r.frame>=350)===after&&!(r.frame>=774&&r.frame<=885));
+  const valid=section.filter(r=>[0,3,6,9].every(j=>r.flags[j]!==2));
+  const torso=(valid.length?valid:section).map(r=>{
+   const h=midpoint(r.points[6],r.points[9]),a=midpoint(r.points[0],r.points[3]);
+   return Math.hypot(a[0]-h[0],a[1]-h[1])/Math.max(.1,torsoLength);
+  }).filter(n=>Number.isFinite(n)&&n>5);
+  const scale=torso.length?median(torso):Math.max(20,pxPerUnit[after?1:0]);
+  const scales=chains.map(([j,k,l],i)=>{
+   const values=section.filter(r=>[j,k,l].every(n=>r.flags[n]!==2)).map(r=>(vector(r.points[j],r.points[k]).length()+vector(r.points[k],r.points[l]).length())/(lengths[2*i]+lengths[2*i+1])).filter(n=>Number.isFinite(n)&&n>5);
+   return values.length?median(values):scale;
+  });
+  const feet=section.filter(r=>r.flags[8]!==2&&r.flags[11]!==2).map(r=>Math.max(r.points[8][1],r.points[11][1])).sort((a,b)=>a-b);
+  const floor=feet.length?feet[Math.floor((feet.length-1)*.90)]:Math.max(...section.map(r=>Math.max(r.points[8][1],r.points[11][1])));
+  const origin=midpoint(section[0].points[6],section[0].points[9]);
+  return {scale,scales,floor,origin};
+ }):null;
  const groupRestQ=target.group.quaternion.clone();
  const track=connected?chains.map(([j,k,l],chain)=>{
   const L=lengths[chain*2],M=lengths[chain*2+1],poses=[];let previous=null;
@@ -172,7 +191,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   return poses;
  }):null;
  const index=new Map(rows.map((r,i)=>[r,i]));
- function aimConnected(a,z,u,p,lockStats){
+ function aimConnected(a,z,u,p,lockStats,cal){
   for(let c=0;c<chains.length;c++){
    const from=track[c][index.get(a)],to=track[c][index.get(z)];
    // Rebuild the two connected directions from interpolated bend and bearing.
@@ -195,8 +214,8 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
     upper=V().set(Math.cos(a),Math.sin(a),0);
     lower=V().set(Math.cos(a+d),Math.sin(a+d),0);
    }
-   if(sourcePositionLock&&lockScales&&p){
-    const [j,k,l]=chains[c],px=lockScales[c],v=vector(p[j],p[k]).multiplyScalar(1/px),e=vector(p[j],p[l]).multiplyScalar(1/px);
+   if(sourcePositionLock&&(cal?.scales??lockScales)&&p){
+    const [j,k,l]=chains[c],px=(cal?.scales??lockScales)[c],v=vector(p[j],p[k]).multiplyScalar(1/px),e=vector(p[j],p[l]).multiplyScalar(1/px);
     // The observed endpoint is the primary constraint. Intermediate joint
     // projection is the secondary constraint; unmeasured depth remains marked.
     const fit=lockChain2D([v.x,v.y],[e.x,e.y],L,M,c<2?-1:1,[upper.x,upper.y,0]);
@@ -246,7 +265,9 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    b.chest.quaternion.setFromEuler(new T.Euler(0,0,clamp(shoulderRoll-lean,-.35,.35)));
    target.group.position.set(clamp((hip[0]-donorRoot[0])/donorScale,-.7,.7),0,0);
   }else target.group.position.set(clamp((hip[0]-base[0])/Math.max(scale,1),-.7,.7),0,0);
-  if(sourcePositionLock&&donorRoot){
+  const cal=fullCal?.[f<350?0:1];
+  if(cal)target.group.position.set(clamp((hip[0]-cal.origin[0])/cal.scale,-1.5,1.5),0,0);
+  if(sourcePositionLock&&(donorRoot||cal)){
    // Rotate the entire hierarchy rather than forcing the torso upright.
    const roll=torsoRoll2D(hip,shoulder);
    if(Number.isFinite(roll)){
@@ -257,13 +278,13 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    }
   }
   target.group.updateMatrixWorld(true);
-  if(sourcePositionLock&&Number.isFinite(sourceFloor)){
-   const observedHipY=(sourceFloor-hip[1])/donorScale;
+  if(sourcePositionLock&&Number.isFinite(cal?.floor??sourceFloor)){
+   const observedHipY=((cal?.floor??sourceFloor)-hip[1])/(cal?.scale??donorScale);
    const worldHip=b.thighL.getWorldPosition(V()).add(b.thighR.getWorldPosition(V())).multiplyScalar(.5);
    target.group.position.y+=observedHipY-worldHip.y;target.group.updateMatrixWorld(true);
   }
   const lockStats=[];
-  if(connected)aimConnected(a,z,u,p,lockStats);else for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
+  if(connected)aimConnected(a,z,u,p,lockStats,cal);else for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
   // Approximate floor alignment via actual deformed mesh, not measured contact.
   rig.skeleton.update();const pos=target.mesh.geometry.attributes.position,v=V();let low=Infinity;
   for(let i=0;i<pos.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(target.mesh.matrixWorld);low=Math.min(low,v.y);}
@@ -281,7 +302,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
    v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
   });
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,lockStats};
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,fullSourceLock:!!fullSourceLock,lockStats};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

@@ -18,6 +18,7 @@ jobs:
       - run: node --check world/juni-v3-anatomy-admin.mjs
       - run: node tools/test-juni-v3-anatomy.mjs
       - run: node tools/test-juni-v3-face-hair.mjs
+      - run: node tools/test-juni-v3-joined.mjs
       - run: google-chrome --version || npx playwright install --with-deps chrome
       - run: |
           python3 -m http.server 8765 >/tmp/juni-v3.log 2>&1 &
@@ -33,6 +34,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: juni-v3-stage2a-renders
-          path: artifacts/juni-v3-stage2a/
+          name: juni-v3-stage2d-renders
+          path: artifacts/juni-v3-stage2d/
           if-no-files-found: warn

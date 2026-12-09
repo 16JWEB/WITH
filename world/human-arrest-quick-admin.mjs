@@ -12,7 +12,7 @@ export function validateQuick(d){
  for(let i=0;i<frames.length;i++){const r=frames[i];if(!Number.isInteger(r.frame)||(i&&(r.frame<=frames[i-1].frame||r.frame-frames[i-1].frame>3))||!Array.isArray(r.points)||r.points.length!==12||!r.points.every(point)||!Array.isArray(r.flags)||r.flags.length!==12||!r.flags.every(x=>[0,1,2].includes(x)))throw Error('Invalid quick sample');}
  return frames;
 }
-export function createArrestQuick(T,data){
+export function createArrestQuick(T,data,{connected=false}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -24,6 +24,79 @@ export function createArrestQuick(T,data){
  const projected=plan.map(([, ,j,k])=>median(rows.map(r=>Math.hypot(r.points[k][0]-r.points[j][0],r.points[k][1]-r.points[j][1]))));
  const scale=median(rows.map(r=>Math.max(1,Math.hypot(r.points[9][0]-r.points[6][0],r.points[9][1]-r.points[6][1]))))/.19;
  const midpoint=(a,c)=>[(a[0]+c[0])/2,(a[1]+c[1])/2];
+ // R9 connected two-link reconstruction. Image data does not determine depth.
+ // Work in the observed projection plane and preserve lengths, endpoint reach,
+ // and a continuous bend plane instead of assigning opposite depth signs per bone.
+ const chains=[[0,1,2],[3,4,5],[6,7,8],[9,10,11]];
+ const torsoRest=b.chest.getWorldPosition(V()).distanceTo(b.pelvis.getWorldPosition(V()));
+ const hipRest=b.thighL.getWorldPosition(V()).distanceTo(b.thighR.getWorldPosition(V()));
+ const pxPerUnit=[false,true].map(after=>{
+  const rr=rows.filter(r=>(r.frame>=350)===after&&[0,3,6,9].every(j=>r.flags[j]!==2));
+  const ratios=rr.map(r=>{const a=midpoint(r.points[0],r.points[3]),c=midpoint(r.points[6],r.points[9]);return Math.hypot(a[0]-c[0],a[1]-c[1])/Math.max(.1,torsoRest);}).filter(x=>x>20);
+  const hips=rr.map(r=>Math.hypot(r.points[6][0]-r.points[9][0],r.points[6][1]-r.points[9][1])/Math.max(.1,hipRest)).filter(x=>x>20);
+  return Math.max(20,ratios.length?median(ratios):hips.length?median(hips):scale);
+ });
+ function unit(v,fallback){return v.lengthSq()>1e-9?v.normalize():fallback.clone();}
+ function vector(a,c){return V().set(c[0]-a[0],a[1]-c[1],0);}
+ function limitedDirection(a,c,max){const angle=a.angleTo(c);if(angle<1e-7)return c.clone();const q=Q().setFromUnitVectors(a,c);return a.clone().applyQuaternion(Q().slerp(q,Math.min(1,max/angle))).normalize();}
+ const track=connected?chains.map(([j,k,l],chain)=>{
+  const L=lengths[chain*2],M=lengths[chain*2+1],poses=[];let previous=null;
+  for(const row of rows){
+   if(previous&&(previous.frame<350)!==(row.frame<350))previous=null;
+   const A=row.points[j],B=row.points[k],C=row.points[l],ab=vector(A,B),ac=vector(A,C),bc=vector(B,C),px=pxPerUnit[row.frame>=350?1:0];
+   const defaultDir=V().set(chain<2?(chain===0?-1:1):0,chain<2?0:-1,0);
+   let forward=unit(ac,previous?.forward??defaultDir),pole=ab.clone().addScaledVector(forward,-ab.dot(forward));
+   // The projected elbow/knee chooses the side. Near-collinear/low-quality
+   // candidates use the prior plane, never flip across a missing landmark.
+   const reliable=row.flags[j]!==2&&row.flags[k]!==2&&row.flags[l]!==2&&pole.length()>Math.max(3,ab.length()*.08);
+   if(!reliable&&previous)pole=previous.pole.clone().addScaledVector(forward,-previous.pole.dot(forward));
+   if(pole.lengthSq()<1e-8)pole=V().set(-forward.y,forward.x,0);
+   pole.normalize();
+   if(previous&&row.flags.some((flag,i)=>[j,k,l].includes(i)&&flag===2)){
+    forward=limitedDirection(previous.forward,forward,Math.PI/6);
+    pole.addScaledVector(forward,-pole.dot(forward));
+    pole=unit(pole,previous.pole);
+   }
+   const reach=Math.min(L+M-.0005,Math.max(Math.abs(L-M)+.001,ac.length()/px));
+   const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
+   let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
+   let lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
+   // Keep the original observed directions for very reliable near-full reach,
+   // but cap implausible sample-to-sample swings without altering bone offsets.
+   if(previous){const dt=Math.max(1,row.frame-previous.frame),limit=dt*Math.PI/9;
+    upper=limitedDirection(previous.upper,upper,limit);lower=limitedDirection(previous.lower,lower,limit);
+   }
+   previous={frame:row.frame,forward,pole,upper,lower};poses.push(previous);
+  }
+  return poses;
+ }):null;
+ const index=new Map(rows.map((r,i)=>[r,i]));
+ function aimConnected(a,z,u){
+  for(let c=0;c<chains.length;c++){
+   const from=track[c][index.get(a)],to=track[c][index.get(z)];
+   const upper=limitedDirection(from.upper,to.upper,from.upper.angleTo(to.upper)*u),lower=limitedDirection(from.lower,to.lower,from.lower.angleTo(to.lower)*u);
+   // A real joint chain shares the same bend plane; orient the proximal bone
+   // to it, then aim the distal bone in that parent frame.
+   const i=c*2,[name,child]=plan[i],node=b[name],next=b[child],parent=node.parent.getWorldQuaternion(Q()),localUp=upper.clone().applyQuaternion(parent.clone().invert());
+   const restUp=axes[i].clone().normalize(),swing=Q().setFromUnitVectors(restUp,localUp);
+   const normal=upper.clone().cross(lower);
+   if(normal.lengthSq()>1e-5){
+    normal.normalize();
+    const restNormal=c<2?V().set(0,c===0?1:-1,0):V().set(1,0,0);
+    const localNormal=normal.applyQuaternion(parent.clone().invert());
+    const swungNormal=restNormal.applyQuaternion(swing);
+    swungNormal.addScaledVector(localUp,-swungNormal.dot(localUp));localNormal.addScaledVector(localUp,-localNormal.dot(localUp));
+    if(swungNormal.lengthSq()>1e-6&&localNormal.lengthSq()>1e-6){
+     swungNormal.normalize();localNormal.normalize();
+     const twist=Math.atan2(localUp.dot(swungNormal.clone().cross(localNormal)),swungNormal.dot(localNormal));
+     // Inferred axial rotation is bounded; avoid a 180-degree inversion.
+     swing.premultiply(Q().setFromAxisAngle(localUp,clamp(twist,-Math.PI/2,Math.PI/2)*.75)).normalize();
+    }
+   }
+   node.quaternion.copy(swing);target.group.updateMatrixWorld(true);
+   aimFixedBone(T,next,axes[i+1],next.parent.getWorldQuaternion(Q()),lower.multiplyScalar(lengths[i+1]).toArray());target.group.updateMatrixWorld(true);
+  }
+ }
  function bracket(f){let lo=0,hi=rows.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(rows[m].frame<=f)lo=m;else hi=m-1;}const a=rows[lo],z=rows[Math.min(lo+1,rows.length-1)];if(a.frame<350&&z.frame>=350)return [a,a,0];return [a,z,z.frame===a.frame?0:(f-a.frame)/(z.frame-a.frame)];}
  function apply(frame){
   if(!Number.isFinite(frame)||frame<0||frame>1236)throw Error('outside quick timeline');
@@ -35,14 +108,14 @@ export function createArrestQuick(T,data){
   b.pelvis.quaternion.setFromEuler(new T.Euler(0,0,clamp(-Math.atan2(p[9][1]-p[6][1],Math.max(20,Math.abs(p[9][0]-p[6][0]))),-.22,.22)));
   b.spine.quaternion.setFromEuler(new T.Euler(0,0,lean*.4));b.chest.quaternion.setFromEuler(new T.Euler(0,0,lean*.35));
   target.group.position.set(clamp((hip[0]-base[0])/Math.max(scale,1),-.7,.7),0,0);target.group.updateMatrixWorld(true);
-  for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
+  if(connected)aimConnected(a,z,u);else for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
   // Approximate floor alignment via actual deformed mesh, not measured contact.
   rig.skeleton.update();const pos=target.mesh.geometry.attributes.position,v=V();let low=Infinity;
   for(let i=0;i<pos.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(target.mesh.matrixWorld);low=Math.min(low,v.y);}
   if(!Number.isFinite(low))throw Error('nonfinite mesh');target.group.position.y=-low;target.group.updateMatrixWorld(true);rig.skeleton.update();
   const lengthError=Math.max(...plan.map(([n,c],i)=>Math.abs(b[n].getWorldPosition(V()).distanceTo(b[c].getWorldPosition(V()))-lengths[i])));
   const uncertain=a.flags.filter(x=>x!==0).length;
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true};
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

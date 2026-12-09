@@ -4,7 +4,7 @@ export const PAID_FASHION_ITEMS=Object.freeze([
  Object.freeze({id:'fashion-ivory-hat',slot:'head',name:'아이보리 산타 모자',shortName:'아이보리 모자',icon:'🤍',description:'따뜻한 아이보리 원단과 샴페인 색상의 테두리.',price:300,color:0xe7d5ae,trim:0xfff7e6})
 ]);
 // The existing two free seasonal items are not converted to paid ownership.
-export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress':600,'elsa-cape':400,'elsa-shoes':200,'pikachu-outfit':1500,'pikachu-tail':500,'mojiri-hair':500,'mojiri-marker':200,'mojiri-top':600,'mojiri-bottom':400,'mojiri-feet':300});
+export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress':600,'elsa-cape':400,'elsa-shoes':200,'pikachu-outfit':1500,'pikachu-tail':500,'mojiri-hair':500,'mojiri-marker':200,'mojiri-top':600,'mojiri-bottom':400,'mojiri-feet':300,'gamst-goggles':1000});
 export const PAID_FASHION_PRICES=Object.freeze({...CHARACTER_FASHION_PRICES,...Object.fromEntries(PAID_FASHION_ITEMS.map(p=>[p.id,p.price]))});
 export const PURCHASABLE_SETS=Object.freeze({'elsa-preview-set':Object.freeze(['elsa-hair','elsa-dress','elsa-cape','elsa-shoes']),'pikachu-preview-set':Object.freeze(['pikachu-outfit','pikachu-tail']),'mojiri-preview-set':Object.freeze(['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet'])});
 export const fashionPurchaseParts=id=>PURCHASABLE_SETS[id]||(Object.hasOwn(PAID_FASHION_PRICES,id)?[id]:null);

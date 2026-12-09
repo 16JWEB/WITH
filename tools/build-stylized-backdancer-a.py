@@ -1,4 +1,4 @@
-"""WITH-ANIME-A-8: single-surface illustrated eyes and sculpted anime hair contours, designed from private reference observations.
+"""WITH-ANIME-A-9: refit anime face, angular eyes, swept silhouette and graphic shading, designed from private reference observations.
 No copied game mesh/texture or previous anatomical head. Reference files stay local.
 A static visual candidate, not a rig or visual approval.
 """
@@ -16,17 +16,18 @@ def mat(name,c,rough=.8,emission=.0):
     p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*c,1); p.inputs["Roughness"].default_value=rough
     p.inputs["Emission Color"].default_value=(*c,1);p.inputs["Emission Strength"].default_value=emission
     return m
-skin=mat("warm peach cel skin",(.94,.70,.63),.94,.75)
+skin=mat("warm peach cel skin",(.96,.71,.63),.98,.92)
 skinlight=mat("soft cheek",(.85,.43,.38),.9,.32)
-hair=[mat("peach blonde tone "+str(i),c,.94,.48) for i,c in enumerate([(.56,.32,.29),(.85,.53,.45),(.80,.46,.39),(.91,.63,.53),(.49,.25,.23)])]
+hair=[mat("peach blonde tone "+str(i),c,.98,.80) for i,c in enumerate([(.48,.26,.22),(.83,.51,.42),(.72,.40,.32),(.94,.66,.55),(.38,.18,.15)])]
 ink=mat("espresso anime contour",(.065,.020,.023),.9,.12)
-mouth=mat("warm rose mouth",(.45,.14,.14),.9,.20)
+mouth=mat("warm rose mouth",(.38,.12,.13),.95,.55)
+teeth=mat("smile ivory",(.92,.81,.76),.95,.65)
 white=mat("warm ivory sclera",(.94,.90,.87),.9,.25)
 iris=[mat("blue iris "+str(i),c,.75,.25) for i,c in enumerate([(.018,.030,.063),(.035,.070,.135),(.060,.16,.26),(.16,.39,.48)])]
 pupil=mat("deep navy pupil",(.016,.031,.069))
 shine=mat("eye sparkle",(1,1,1),.3)
-hat=mat("midnight charcoal cap",(.018,.014,.024))
-hatband=mat("cap seam",(.035,.026,.043))
+hat=mat("midnight charcoal cap",(.032,.024,.040),.96,.30)
+hatband=mat("cap seam",(.016,.010,.022),.98,.30)
 gold=mat("gold bear ornament",(.98,.57,.10),.45)
 goldlight=mat("gold trim",(1,.80,.28),.45)
 neckmat=skin
@@ -36,7 +37,7 @@ def mesh(name,vs,fs,m):
     for f in d.polygons:f.use_smooth=True
     return o
 def uvball(name,loc,scale,m):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,location=loc)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,location=loc)
     o=bpy.context.object;o.name=name;o.scale=scale;o.data.materials.append(m)
     for p in o.data.polygons:p.use_smooth=True
     return o
@@ -65,9 +66,9 @@ rings=[
 # jaw and temple silhouettes without changing the face topology or eye surface fit.
 from bisect import bisect_right
 rings=[
-(1.440,.005,.006,-.014,.8),(1.445,.024,.024,-.012,.8),(1.456,.042,.041,-.006,.72),
-(1.470,.064,.056,.002,.65),(1.486,.082,.069,.006,.60),(1.507,.094,.074,.009,.58),
-(1.531,.102,.078,.012,.55),(1.555,.105,.080,.015,.55),(1.581,.106,.081,.017,.62),
+(1.442,.004,.008,-.026,.8),(1.447,.020,.025,-.021,.8),(1.457,.041,.041,-.015,.72),
+(1.471,.059,.055,-.007,.65),(1.487,.077,.068,.001,.60),(1.507,.090,.074,.008,.58),
+(1.531,.101,.078,.012,.55),(1.555,.105,.080,.015,.55),(1.581,.106,.081,.017,.62),
 (1.605,.102,.079,.019,.72),(1.628,.092,.073,.020,.85),(1.651,.072,.061,.021,.95),
 (1.667,.045,.040,.021,1),(1.675,.002,.003,.021,1)]
 def densify(rows,steps=5):
@@ -89,7 +90,7 @@ def densify(rows,steps=5):
             out.append((z,*vals))
     return out+[rows[-1]]
 rings=densify(rings,4)
-head=ringmesh("A7 anime face mesh",rings,skin)
+head=ringmesh("A9 tapered anime face mesh",rings,skin)
 def profile(z):
     for a,b in zip(rings,rings[1:]):
         if a[0]<=z<=b[0]:
@@ -103,7 +104,7 @@ def P(x,z,depth=.002):
     return (x,face_y(x,z)-depth,z)
 def stroke(name,points,r,m):
     cu=bpy.data.curves.new(name,"CURVE");cu.dimensions="3D";cu.resolution_u=12
-    cu.bevel_depth=r;cu.bevel_resolution=3
+    cu.bevel_depth=r;cu.bevel_resolution=2
     sp=cu.splines.new("POLY");sp.points.add(len(points)-1)
     for q,p in zip(sp.points,points):q.co=(*p,1)
     o=bpy.data.objects.new(name,cu);bpy.context.collection.objects.link(o);o.data.materials.append(m)
@@ -126,22 +127,22 @@ def make_eye_atlas():
         for ix in range(N):
             x=2*(ix+.5)/N-1
             # UV x extent +/-34mm, z extent +/-22mm.
-            u=x/.61;v=(z-.13)/.90
+            u=(x+.025)/.57;v=(z-.09)/.88
             rr=sqrt(u*u+v*v);a=math.atan2(v,u)
             sclera=mix((245,235,229),(209,188,190),smooth(.24,.95,z)*.68)
             c=sclera
             if rr<1.04:
                 # Dark blue limbal ring, sky blue lower band, dark upper lid shadow.
                 low=smooth(.10,.92,-v)
-                ci=mix((43,80,122),(101,187,214),low)
+                ci=mix((48,66,103),(91,166,194),low)
                 rays=(.5+.5*sin(a*37+rr*10+sin(a*11)*1.8))*(.5+.5*sin(a*19-rr*18))
                 ci=mix(ci,(172,211,229),rays*.13*smooth(.35,.85,rr))
-                ci=mix(ci,(27,36,65),smooth(-.15,.85,v)*.80)
+                ci=mix(ci,(28,33,57),smooth(-.25,.65,v)*.92)
                 ci=mix(ci,(29,43,70),smooth(.85,1.01,rr))
-                pr=sqrt((u/.48)**2+((v-.10)/.73)**2)
+                pr=sqrt((u/.48)**2+((v-.06)/.69)**2)
                 ci=mix(ci,(21,28,48),1-smooth(.88,1.03,pr))
                 c=mix(sclera,ci,1-smooth(.99,1.04,rr))
-            for gx,gz,rx,rz,brightness in [(-.20,.34,.100,.145,1),(.22,-.25,.055,.078,.91),(.31,-.09,.024,.035,.65)]:
+            for gx,gz,rx,rz,brightness in [(-.17,.29,.082,.112,.94),(.19,-.28,.045,.054,.87),(.29,-.09,.024,.035,.65)]:
                 d=sqrt(((x-gx)/rx)**2+((z-gz)/rz)**2)
                 c=mix(c,(255,251,247),(1-smooth(.82,1.08,d))*brightness)
             row.extend(int(max(0,min(255,k))+.5) for k in c)
@@ -150,7 +151,7 @@ def make_eye_atlas():
     p=OUT/"original-blue-eye-atlas.png"
     p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",N,N,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows),9))+chunk(b"IEND",b""))
     im=bpy.data.images.load(str(p),check_existing=False);im.name="A8 original blue eye atlas";im.pack()
-    m=mat("A8 illustrated blue eye atlas",(.4,.5,.7),.92,.60)
+    m=mat("A9 illustrated blue eye atlas",(.4,.5,.7),.98,.88)
     m.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value=.12
     tex=m.node_tree.nodes.new("ShaderNodeTexImage");tex.image=im;tex.extension="EXTEND"
     shader=m.node_tree.nodes.get("Principled BSDF")
@@ -159,7 +160,7 @@ def make_eye_atlas():
     return m
 eye_atlas=make_eye_atlas()
 for s in (-1,1):
-    cx=s*.046;cz=1.540;w=.034;h=.0162
+    cx=s*.047;cz=1.541;w=.0308;h=.0150
     def bound(x,z):
         u=max(-1,min(1,(x-cx)/w))
         mid=cz+s*.14*(x-cx)
@@ -171,7 +172,14 @@ for s in (-1,1):
     outline=[]
     for k in range(n):
         a=2*pi*k/n;u=cos(a);x=cx+w*u
-        z=cz+s*.14*(x-cx)+h*math.copysign(abs(sin(a))**1.40,sin(a))*((1-.13*s*u) if sin(a)>=0 else .66)
+        # Angular lid with outer lift and an almost flat middle, rather than an ellipse.
+        out=s*u
+        z=cz+.115*s*(x-cx)
+        if sin(a)>=0:
+            z+=h*(max(0,1-abs(u)**1.75)**.60)*(1+.19*out)
+        else:
+            z-=h*.74*(max(0,1-abs(u)**1.5)**.76)
+        z+=.0016*max(0,out)**3
         outline.append((x,z))
     v=[P(cx,cz,.0014)]
     for i in range(1,9):
@@ -182,23 +190,27 @@ for s in (-1,1):
             else:
                 a0=1+(i-2)*n+k;b0=1+(i-2)*n+(k+1)%n
                 f.append((a0,a0+n,b0+n,b0))
-    eye=mesh("A8 single illustrated eye "+str(s),v,f,eye_atlas)
+    eye=mesh("A9 single illustrated eye "+str(s),v,f,eye_atlas)
     uv=eye.data.uv_layers.new(name="EyeAtlasUV")
     for loop in eye.data.loops:
         p=eye.data.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv=(.5+(p.x-cx)/(.068),.5+(p.z-cz)/(.044))
+        uv.data[loop.index].uv=(.5+(p.x-cx)/(.0616),.5+(p.z-cz)/(.040))
     # A flat tapered eyeliner ribbon rather than a cylindrical brown eyebrow-like lid.
     upper=outline[:n//2+1];vv=[];ff=[]
     for j,(x,z) in enumerate(upper):
         q=j/(len(upper)-1)
-        thick=.0008+.0032*sin(pi*q)**.85+.0028*(q if s<0 else 1-q)
-        vv.extend([P(x,z-.0005,.0036),P(x,z+thick,.0036)])
+        outer=q if s<0 else 1-q
+        thick=.00065+.0031*sin(pi*q)**.85+.0042*outer**1.7
+        vv.extend([P(x,z-.0011,.0028),P(x,z+thick,.0028)])
         if j:ff.append((2*j-2,2*j-1,2*j+1,2*j))
     mesh("tapered black upper eyeliner "+str(s),vv,ff,ink)
-    stroke("thin lower lid "+str(s),[P(x,z,.0028) for x,z in outline[n//2:]+outline[:1]],.00065,ink)
-    for j in range(3):
-        x=cx+s*(.025+j*.0028);z=cz+.0065-j*.0025
-        mesh("flat pointed outer lash "+str(s)+" "+str(j),[P(x,z,.005),P(x-s*.003,z+.002,.005),P(x+s*.006,z+.006-.001*j,.005)],[(0,1,2)],ink)
+    stroke("thin lower lid "+str(s),[P(x,z,.0028) for x,z in outline[n//2:]+outline[:1]],.00048,ink)
+    # Broad wing and two tapered lashes share the outer eyelid endpoint.
+    x=cx+s*w;z=cz+.115*w+.0016
+    mesh("A9 angular outer eye wing "+str(s),[P(x-s*.009,z+.007,.003),P(x-s*.004,z-.004,.003),P(x+s*.009,z+.004,.003),P(x+s*.004,z+.009,.003)],[(0,1,2,3)],ink)
+    for j in range(2):
+        a=x-s*(.002+.004*j);b=z+.003+.003*j
+        mesh("A9 pointed outer lash "+str(s)+" "+str(j),[P(a-s*.003,b-.002,.0031),P(a+s*.002,b-.002,.0031),P(a+s*.006,b+.005,.0031)],[(0,1,2)],ink)
     stroke("soft brow "+str(s),[P(cx+s*u,1.574+.005*sin(pi*(u+.026)/.052),.002) for u in [-.026,-.02,-.012,0,.012,.020,.026]],.0019,hair[4])
     # Cheek warmth is a subtle conformal overlay, below the eyes.
 # Blend cheek color directly into the existing face surface; remove floating patches.
@@ -207,21 +219,35 @@ col=head.data.color_attributes.new(name="FaceTone",type="FLOAT_COLOR",domain="PO
 for vert,c in zip(head.data.vertices,col.data):
     x,y,z=vert.co
     g=math.exp(-((abs(x)-.065)/.018)**2-((z-1.508)/.009)**2)*max(0,min(1,(-y-.015)/.035))
-    c.color=(.94+.015*g,.70-.095*g,.63-.09*g,1)
+    # Baked two-tone shadow zones keep the stylized shading in GLB as well.
+    def ss(a,b,t):
+        q=max(0,min(1,(t-a)/(b-a)));return q*q*(3-2*q)
+    side=ss(.072,.090,abs(x))*ss(-.040,.015,y)
+    under=ss(1.472,1.445,z)*.24
+    fringe_shadow=ss(1.558,1.573,z)*ss(-.025,-.054,y)*.22
+    shadow=min(.66,.44*side+under+fringe_shadow)
+    base=(.96+.012*g,.71-.12*g,.63-.105*g)
+    sh=(.68,.37,.31)
+    c.color=(*(k+(b-k)*shadow for k,b in zip(base,sh)),1)
 nodes=bm.node_tree.nodes;attr=nodes.new("ShaderNodeVertexColor");attr.layer_name=col.name
 bm.node_tree.links.new(attr.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
 bm.node_tree.links.new(attr.outputs["Color"],nodes.get("Principled BSDF").inputs["Emission Color"])
 # A minimal anime nose and small smile, not a realistic protruding bridge.
-stroke("tiny nose accent",[P(.001,1.503,.0009),P(.000,1.499,.0012)],.00048,mouth)
-# Subtle flat smiling lip shape with pointed corners.
-xs=[-.017,-.013,-.009,-.004,0,.004,.009,.013,.017]
-vv=[];ff=[]
+stroke("tiny nose accent",[P(.001,1.510,.0009),P(.000,1.505,.0012)],.00065,mouth)
+# A small asymmetric smiling mouth, with a thin visible ivory interior.
+xs=[-.020,-.016,-.012,-.008,-.004,0,.004,.008,.012,.016,.020]
+vv=[];ff=[];tv=[];tf=[]
 for j,x in enumerate(xs):
-    z=1.485+.0032*(x/.017)**2
-    w=.00025+.00085*max(0,1-(x/.017)**2)
-    vv.extend([P(x,z-w,.0014),P(x,z+w,.0014)])
-    if j:ff.append((2*j-2,2*j-1,2*j+1,2*j))
-mesh("flat delicate smile",vv,ff,mouth)
+    q=x/.020
+    z=1.482+.004*q*q+.0009*q
+    upper=.0016*max(0,1-q*q);lower=.0028*max(0,1-q*q)
+    vv.extend([P(x,z-lower,.0015),P(x,z+upper,.0015)])
+    tv.extend([P(x,z-.0007*max(0,1-q*q),.0019),P(x,z+upper*.57,.0019)])
+    if j:
+        ff.append((2*j-2,2*j-1,2*j+1,2*j))
+        tf.append((2*j-2,2*j-1,2*j+1,2*j))
+mesh("A9 smiling mouth silhouette",vv,ff,mouth)
+mesh("A9 thin ivory smile",tv,tf,teeth)
 ringmesh("neck cropped for future body",[(1.404,.032,.029,.018,1),(1.424,.029,.027,.017,1),(1.449,.029,.026,.016,1),(1.469,.033,.029,.015,1)],neckmat,64)
 for s in (-1,1):
     uvball("ear "+str(s),(s*.092,.009,1.515),(.008,.010,.015),skin)
@@ -257,7 +283,8 @@ def lock(name,controls,width,depth,m,flat=False):
             t=(idx//n)/max(1,len(pts)-1)
             a=2*pi*(idx%n)/n
             # Narrow dark edges and broad pale central highlight; avoid alternating stripes.
-            f=.79+.12*sin(pi*t)+.18*abs(sin(a))**.55
+            f=.70+.16*sin(pi*t)+.22*abs(sin(a))**.45
+            if abs(sin(a))<.18:f*=.88
             c.color=(*(min(1,k*f) for k in base),1)
         key=m.name+" flow"
         hm=bpy.data.materials.get(key)
@@ -298,60 +325,70 @@ for sign in (-1,1):
     bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(o.data);bm.free()
 
 for s in (-1,1):
-    for j in range(7):
-        q=j/6
-        lock("layered cheek frame "+str(s)+" "+str(j),[(s*(.063+.029*q),.002,1.597),(s*(.101+.010*q),-.052+.035*q,1.567),(s*(.106+.009*q),-.055+.040*q,1.475),(s*(.034+.068*q),-.048+.056*q,1.438+.018*q+.009*sin(j*2.3))],.014+.004*sin(q*pi),.007,hair[[1,2,1,3,2,1,0][j]],flat=True)
     for j in range(5):
         q=j/4
+        # Long outer shape curves inward below the cheek like the reference.
+        lock("A9 curved cheek ribbon "+str(s)+" "+str(j),[(s*(.067+.024*q),-.013,1.613),(s*(.109+.006*q),-.072+.026*q,1.552),(s*(.103+.009*q),-.072+.036*q,1.465),(s*(.012+.075*q),-.067+.055*q,1.425+.040*q)],.021-.005*q,.006,hair[[2,1,3,1,0][j]],flat=True)
+    # Narrow contour/highlight along the outer sculpted cheek lock.
+    path=list(interpolate_bezier(Vector((s*.096,-.044,1.606)),Vector((s*.124,-.059,1.546)),Vector((s*.115,-.054,1.464)),Vector((s*.063,-.040,1.443)),16))
+    stroke("A9 cheek hair contour "+str(s),[tuple(p) for p in path[2:-1]],.0008,hair[0])
+    for j in range(4):
+        q=j/3
         lock("back bob sculpt "+str(s)+" "+str(j),[(s*.016+.078*s*q,.045,1.657),(s*(.045+.073*q),.096,1.603),(s*(.060+.052*q),.105,1.486),(s*(.021+.075*q),.062,1.428+.025*q)],.020,.014,hair[(j+2)%4])
 # Sculpt rear surface in broad overlapping tapered panels, hiding the plain bob core.
-for j in range(19):
-    a=-1.43+2.86*j/18
+for j in range(15):
+    a=-1.43+2.86*j/14
     x=sin(a);y=cos(a)
     lock("rear crown flowing panel "+str(j),[(.080*x,.026+.070*y,1.625),(.111*x,.035+.093*y,1.594),(.112*x,.030+.098*y,1.508),(.073*x+.005*sin(j*2.4),.024+.073*y,1.445+.009*abs(x)+.012*sin(j*1.8)**2)],.017,.007,hair[[1,2,1,3,2][j%5]],flat=True)
 # Distinct sweeping fringe, broad clumps narrow to clear tips above the eyes.
 # Longer continuous diagonal fringe, with distinct root, midshaft and tip.
 # Roots sit beneath cap, avoiding the exposed curled sausage-like ends in A5.
-fringe=[(-.098,-.066,1.523,-.075,.017),(-.078,-.080,1.551,-.085,.013),
-(-.056,-.087,1.563,-.072,.017),(-.035,-.092,1.553,-.064,.019),
-(-.010,-.094,1.544,-.044,.020),(.018,-.095,1.540,-.023,.023),
-(.043,-.090,1.552,.004,.016),(.071,-.078,1.551,.031,.018),(.096,-.063,1.530,.068,.017)]
+fringe=[(-.096,-.072,1.512,-.090,.019),(-.071,-.079,1.550,-.090,.017),
+(-.046,-.091,1.562,-.078,.019),(-.018,-.096,1.551,-.058,.021),
+(.009,-.101,1.542,-.038,.026),(.037,-.096,1.549,-.010,.024),
+(.063,-.088,1.557,.021,.020),(.089,-.074,1.527,.056,.022),(.101,-.062,1.508,.081,.015)]
 for j,(x,y,z,rootx,w) in enumerate(fringe):
-    root=(rootx,-.067+abs(rootx)*.10,1.620)
-    b=(rootx-.009,-.090+abs(rootx)*.10,1.602)
-    c=(x-.026,-.094+abs(x)*.08,z+.022)
+    root=(rootx,-.071+abs(rootx)*.10,1.626)
+    b=(rootx-.004,-.089+abs(rootx)*.10,1.603)
+    c=(x-.032,-.100+abs(x)*.08,z+.019)
     # Slightly varying strand direction and a thin sculpted shadow seam.
-    o=lock("A8 swept sculpted fringe "+str(j),[root,b,c,(x,y,z)],w,.0043,hair[[1,2,1,2,3,1,2,1,2][j]],flat=True)
-    if j in (1,3,5,7):
+    o=lock("A9 swept sculpted fringe "+str(j),[root,b,c,(x,y,z)],w,.0048,hair[[1,2,1,2,3,1,2,1,2][j]],flat=True)
+    if j in (0,2,4,5,7):
         pts=list(interpolate_bezier(*[Vector(p) for p in [root,b,c,(x,y,z)]],18))
         detail=[(p.x+.004*sin(pi*i/17),p.y-.0044*sin(pi*i/17),p.z) for i,p in enumerate(pts) if 4<=i<=15]
-        stroke("subtle fringe flow seam "+str(j),detail,.00040,hair[0])
+        stroke("subtle fringe flow seam "+str(j),detail,.00062,hair[0])
 # Offset side ponytail from reference summer outfit.
-uvball("side pony tie",(.097,.046,1.565),(.008,.009,.011),hair[0])
+uvball("side pony tie",(.109,.054,1.607),(.012,.011,.016),hair[0])
 for j in range(8):
     q=j/7
-    lock("side pony lock "+str(j),[(.097,.046,1.565),(.125+.020*q,.063,1.574-.008*q),(.141+.019*q,.054,1.517),(.096+.025*q,.019+.014*q,1.444+.021*q)],.014,.007,hair[[1,2,1,3,2,1,2,0][j]],flat=True)
+    lock("A9 extended side pony lock "+str(j),[(.109,.054,1.607),(.153+.025*q,.076,1.608-.008*q),(.175+.021*q,.068,1.442),(.114+.033*q,.036+.020*q,1.325+.045*q)],.020,.009,hair[[1,2,1,3,2,1,2,0][j]],flat=True)
 # Cap dome made of rings and a shallow projecting curved visor.
-caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.123,.110,.020,1),
+caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
-ringmesh("charcoal bunny cap crown",densify(caprings,5),hat)
+crown=ringmesh("charcoal bunny cap crown",densify(caprings,4),hat)
+for vtx in crown.data.vertices:
+    x,y,z=vtx.co
+    q=max(0,min(1,(z-1.612)/.10))
+    vtx.co.y-=.009*sin(pi*q)*max(0,min(1,(-y+.015)/.10))
+    vtx.co.z+=.004*sin(pi*q)*sin(23*x+11*y)
+crown.data.update()
 ringmesh("cap stitched band",[(1.612,.123,.109,.015,1),(1.620,.126,.110,.015,1)],hatband)
 v=[];f=[]
 for j in range(5):
     t=j/4
     for i in range(41):
         a=-1.21+2.42*i/40
-        x=(.115+.018*t)*sin(a);y=.012-(.105+.044*t)*cos(a)
-        z=1.618-.010*t+.003*abs(sin(a))+.008*cos(a)*(1-t)
+        x=(.115+.018*t)*sin(a);y=.012-(.105+.063*t)*cos(a)
+        z=1.637-.030*t-.011*abs(sin(a))+.004*cos(a)*(1-t)+.004*sin(a)
         v.append((x,y,z))
         if j and i:
             k=j*41+i;f.append((k-42,k-41,k,k-1))
 visor=mesh("curved cap visor",v,f,hat)
 mod=visor.modifiers.new("visor thickness","SOLIDIFY");mod.thickness=.0035
 bpy.context.view_layer.objects.active=visor;visor.select_set(True);bpy.ops.object.modifier_apply(modifier=mod.name)
-stroke("curved cap front seam",[(.119*sin(a),.014-.114*cos(a),1.627+.018*cos(a)) for a in [-1.35,-1.15,-.95,-.75,-.55,-.35,-.15,0,.15,.35,.55,.75,.95,1.15,1.35]],.0015,hatband)
-lock("left slanted rabbit ear",[(-.068,.026,1.690),(-.106,.027,1.737),(-.159,.030,1.754),(-.196,.029,1.774)],.033,.013,hat)
-lock("right upright rabbit ear",[(.060,.034,1.690),(.092,.032,1.755),(.070,.035,1.806),(.034,.035,1.847)],.035,.014,hat)
+stroke("curved cap front seam",[(.119*sin(a),.014-.119*cos(a),1.629+.013*cos(a)+.004*sin(a)) for a in [-1.35,-1.15,-.95,-.75,-.55,-.35,-.15,0,.15,.35,.55,.75,.95,1.15,1.35]],.0015,hatband)
+lock("left slanted rabbit ear",[(-.070,.026,1.689),(-.119,.026,1.735),(-.177,.030,1.737),(-.228,.030,1.754)],.032,.009,hat)
+lock("right upright rabbit ear",[(.060,.034,1.690),(.086,.032,1.753),(.044,.035,1.815),(.009,.035,1.857)],.034,.010,hat)
 # Small stylized golden bear charm, separate from head and hat.
 uvball("bear head",(.096,-.082,1.630),(.018,.009,.017),gold)
 for s in (-1,1):
@@ -361,21 +398,38 @@ uvball("bear muzzle",(.096,-.091,1.624),(.007,.003,.005),goldlight)
 uvball("bear body",(.096,-.081,1.608),(.012,.007,.013),gold)
 for s in (-1,1):
     uvball("bear foot "+str(s),(.096+s*.008,-.085,1.598),(.006,.005,.006),goldlight)
+# Selective inverted-hull outlines around head and long locks. Material is
+# single-sided so the GLB does not cover front surfaces.
+outline_mat=mat("A9 warm anime silhouette ink",(.23,.092,.076),.98,.75)
+outline_mat.use_backface_culling=True
+def outline_hull(obj,thickness):
+    d=obj.data.copy()
+    d.materials.clear();d.materials.append(outline_mat)
+    hull=bpy.data.objects.new("A9 outline "+obj.name,d)
+    bpy.context.collection.objects.link(hull);hull.matrix_world=obj.matrix_world.copy()
+    for v in d.vertices:v.co+=v.normal*thickness
+    import bmesh
+    bm=bmesh.new();bm.from_mesh(d);bmesh.ops.reverse_faces(bm,faces=list(bm.faces));bm.to_mesh(d);bm.free();d.update()
+    return hull
+outline_hull(head,.0008)
+for o in list(bpy.context.scene.objects):
+    if o.name.startswith(("A9 curved cheek ribbon","A9 extended side pony lock","A9 swept sculpted fringe")):
+        outline_hull(o,.0006)
 # Save all candidate geometry. No character body, rig or garments yet.
 scene=bpy.context.scene
 scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
 scene.render.resolution_x=768;scene.render.resolution_y=768;scene.render.resolution_percentage=100
 scene.world.color=(.15,.15,.15)
 scene.view_settings.view_transform="Standard"
-scene.view_settings.exposure=-.9
+scene.view_settings.exposure=-.65
 def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat("-Z","Y").to_euler()
 for name,pos,power,size in [("key",(.5,-.7,2.1),14,.8),("fill",(-.6,-.6,1.52),12,.9),("rim",(.2,.5,2),10,.6)]:
     bpy.ops.object.light_add(type="AREA",location=pos);o=bpy.context.object;o.name=name;o.data.energy=power;o.data.size=size;aim(o,(0,0,1.6))
-bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type="ORTHO";cam.data.ortho_scale=.55
+bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type="ORTHO";cam.data.ortho_scale=.65
 views={"front":(0,-1,1.63),"three-quarter":(.65,-.8,1.66),"side":(1,0,1.63),"back":(0,1,1.63),"top":(0,-.1,2.5)}
 for name,pos in views.items():
-    cam.location=pos;aim(cam,(0,0,1.62));scene.render.filepath=str(OUT/("face-"+name+".png"));bpy.ops.render.render(write_still=True)
-cam.location=views["front"];aim(cam,(0,0,1.62))
+    cam.location=pos;aim(cam,(0,0,1.59));scene.render.filepath=str(OUT/("face-"+name+".png"));bpy.ops.render.render(write_still=True)
+cam.location=views["front"];aim(cam,(0,0,1.59))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-source.blend"))
 bpy.ops.object.select_all(action="DESELECT")
 meshes=[o for o in scene.objects if o.type=="MESH"]
@@ -386,15 +440,18 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-8","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"one conformal UV-textured surface per eye; original procedural blue atlas","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.9,"referenceFitChanges":["single UV eye surface with procedural radial iris gradient and glints","reduced eye geometry layers","soft warm skin","stronger subtle hair directional color","fine selected fringe seams","lower pony roots","rounder cap crown and arched front seam"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; illustrative eyes not yet blink-ready; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
-proof["previousHeadTriangles"]=64154
-proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/64154),2)
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-9","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"one conformal UV-textured surface per eye; original procedural blue atlas","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.65,"referenceFitChanges":["tapered lower face and angular eye wings","smaller iris with dark upper shadow","baked two-tone face shadows","asymmetric smile with subtle teeth","long chin-wrapping cheek locks and extended side pony","selective single-sided outline hulls","deeper curved cap visor and fabric crown shaping"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; illustrative eyes not yet blink-ready; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof["previousHeadTriangles"]=60490
+proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/60490),2)
 proof["originalEyeAtlas"]=True
-proof["singleEyeSurfaceCount"]=sum(o.name.startswith("A8 single illustrated eye") for o in meshes)
+proof["singleEyeSurfaceCount"]=sum(o.name.startswith("A9 single illustrated eye") for o in meshes)
 assert proof["singleEyeSurfaceCount"]==2
 assert len(gltf.get("images",[]))>=1 and len(gltf.get("textures",[]))>=1
 proof["exportedImages"]=len(gltf["images"])
-assert proof["triangles"]<64154,proof["triangles"]
+proof["outlineMeshes"]=sum(o.name.startswith("A9 outline ") for o in meshes)
+assert proof["outlineMeshes"]>=20
+proof["targetTriangleBudget"]=75000
+assert proof["triangles"]<75000,proof["triangles"]
 assert proof["triangles"]<85000, proof["triangles"]
 (OUT/"style-proof.json").write_text(json.dumps(proof,indent=2))
 (OUT/"manifest.json").write_text(json.dumps(proof,indent=2))

@@ -7,7 +7,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use
 try{
  for(const [name,width,height] of [['desktop',1200,850],['mobile',390,844]]){
  const page=await browser.newPage({viewport:{width,height},isMobile:name==='mobile',hasTouch:name==='mobile'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route(root+'/juni-stage2a-fixture.html',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#1d2635;color:white;font:14px system-ui}canvas{display:block}h2,p{margin:8px}</style><h2>JUNI V3 · stage 2D</h2><p>Static facial and hair prototype · animation, hands and final garment pending</p><script type="module">
+ await page.route(root+'/juni-stage2a-fixture.html',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#1d2635;color:white;font:14px system-ui}canvas{display:block}h2,p{margin:8px}</style><h2>JUNI V3 · stage 2E</h2><p>Static facial and hair prototype · animation, hands and final garment pending</p><script type="module">
  import * as T from '/node_modules/three/build/three.module.js';import {createJuniV3Joined} from '/world/juni-v3-joined-admin.mjs';
  const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight-100);document.body.append(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0x1d2635);scene.add(new T.HemisphereLight(0xfff3e8,0x8190a5,2.2));const key=new T.DirectionalLight(0xfff1e4,2.4);key.position.set(3,4,5);scene.add(key);const rim=new T.DirectionalLight(0xc5d9ff,1.2);rim.position.set(-3,2,-3);scene.add(rim);
@@ -22,4 +22,4 @@ try{
  assert.deepEqual(errors,[]);await page.close();
  }
 }finally{await browser.close();}
-assert.equal(captures.length,14,'all desktop/mobile captures present');await writeFile(output+'/manifest.json',JSON.stringify({stage:'2D',captures},null,2));
+assert.equal(captures.length,14,'all desktop/mobile captures present');await writeFile(output+'/manifest.json',JSON.stringify({stage:'2E',captures},null,2));

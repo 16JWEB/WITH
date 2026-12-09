@@ -2,7 +2,7 @@
 // Retarget weights from the old shell's rest-space body surface; old palms/fingers are temporary.
 // The motion trial owns the original skeleton and contact proxy. This adapter never changes its bone offsets.
 import {createJuniV3Joined} from './juni-v3-joined-admin.mjs';
-export function attachJuniV3Preview(T,target){
+export function attachJuniV3Preview(T,target,headAsset=null){
  const old=target.mesh,sk=target.rig.skeleton,src=old.geometry,bodyCount=target.bodyCount;
  if(sk.bones.length!==67||!bodyCount||!old.isSkinnedMesh)throw Error('JUNI preview requires 67-bone connected shell');
  const visual=createJuniV3Joined(T),body=visual.getObjectByName('juni-v3-joined-body-face');
@@ -30,6 +30,11 @@ export function attachJuniV3Preview(T,target){
   while(pairs.length<4)pairs.push([0,0]);ids.push(...pairs.map(a=>a[0]));weights.push(...pairs.map(a=>a[1]/sum));
  }
  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+ // 2I-5 is a head-only asset: keep the proven body and hand binding.
+ if(headAsset){
+  const idx=[];for(let i=0;i<g.index.count;i+=3){const a=g.index.getX(i),b=g.index.getX(i+1),c=g.index.getX(i+2);if([a,b,c].every(j=>p.getY(j)<=1.54271))idx.push(a,b,c);}
+  if(!idx.length)throw Error('2I5 body neck boundary missing');g.setIndex(idx);
+ }
  const mesh=new T.SkinnedMesh(g,mat);mesh.name='JUNI V3 2E experimental skin';mesh.frustumCulled=false;
  // Reuse the exact bind-space transform; never recalculate skeleton inverse matrices from an animated pose.
  old.parent.add(mesh);mesh.bind(sk,old.bindMatrix);mesh.normalizeSkinWeights();
@@ -40,7 +45,28 @@ export function attachJuniV3Preview(T,target){
  if(!indices.length)throw Error('Missing temporary hand geometry');
  handsGeo.setIndex(indices);const hands=new T.SkinnedMesh(handsGeo,old.material);hands.name='JUNI temporary articulated hands';hands.frustumCulled=false;old.parent.add(hands);hands.bind(sk,old.bindMatrix);
  // The 2E facial accessories are rigid to the head in rest space; the continuous skin remains skinned.
- const head=visual.children.find(o=>o!==body),bone=target.rig.bones.head;
+ const previousHead=visual.children.find(o=>o!==body),bone=target.rig.bones.head;
+ let head=previousHead;
+ if(headAsset){
+  // GLB is in metres, Y up, +Z forward. Measured native neck at Y=1.44.
+  // Clip the shoulder crop; approximate registration to existing neck ring.
+  head=headAsset.clone(true);
+  head.traverse(o=>{
+   if(!o.isMesh)return;
+   o.geometry=o.geometry.clone();o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
+   if(/head and neck|head_and_neck/i.test(o.name)){
+    const geo=o.geometry,src=geo.index,pos=geo.attributes.position,ix=[];
+    const count=src?.count??pos.count;
+    for(let k=0;k<count;k+=3){const ids=[0,1,2].map(i=>src?src.getX(k+i):k+i);if(ids.every(i=>pos.getY(i)>=1.437))ix.push(...ids);}
+    if(!ix.length)throw Error('2I5 head crop empty');geo.setIndex(ix);
+   }
+  });
+  const skin=[];head.traverse(o=>{if(o.isMesh&&/head and neck|head_and_neck/i.test(o.name))skin.push(o);});
+  if(skin.length!==1)throw Error('2I5 head skin not identified');
+  head.scale.set(.86,.98,.86);head.position.set(0,1.5427-1.44*.98,-.028);
+  previousHead.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
+ }
+
  if(!head||!bone)throw Error('Missing head accessory group');
  head.updateMatrix();const local=sk.boneInverses[sk.bones.indexOf(bone)].clone().multiply(old.bindMatrix).multiply(head.matrix);
  // The skeleton's debug group is hidden by showRig(false). Parenting visible hair
@@ -52,5 +78,5 @@ export function attachJuniV3Preview(T,target){
  syncHead();
  old.visible=false;target.group.updateMatrixWorld(true);sk.update();
  let disposed=false;
- return {mesh,hands,head,stage:'2E',syncHead,dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
+ return {mesh,hands,head,stage:headAsset?'2I-5-head/2E-body':'2E',syncHead,dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
 }

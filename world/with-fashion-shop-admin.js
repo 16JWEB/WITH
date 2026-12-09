@@ -1,5 +1,5 @@
 // Stage 4 · purchased cosmetics, legacy items stay owned.
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=4';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=5';
 // Original Santa hat and winter scarf are gifts, not shop products.
 export const FASHION_PRICES=Object.freeze({...PAID_FASHION_PRICES});
 export const PIKACHU_SET=Object.freeze({id:'pikachu-preview-set',slot:'costume',name:'피카츄 풀세트',icon:'⚡',description:'피카츄 옷과 번개 꼬리를 동시에 착용하는 세트.',previewOnly:false});
@@ -28,7 +28,7 @@ export function fittingToggle(state,item){const next={...state};if(item.id===CHR
  if(next.costume==='elsa-dress'&&['neck','top','bottom'].includes(item.slot))delete next.costume;
  next[item.slot]=item.id;return next;
 }
-export const FASHION_CATEGORIES=Object.freeze([['set','세트'],['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발']].map(Object.freeze));
+export const FASHION_CATEGORIES=Object.freeze([['set','세트'],['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손']].map(Object.freeze));
 // Bundle entries only in Set; standalone one-piece costumes remain accessible under Top.
 export function fashionCategoryProducts(products,category){return products.filter(p=>{const bundle=Object.hasOwn(FASHION_MENU_SET_PARTS,p.id);return category==='set'?bundle:!bundle&&!Object.values(CHRISTMAS_PARTS).includes(p.id)&&(p.slot===category||(category==='top'&&p.slot==='costume'));});}
 export function createFashionShop({items,slots,canAccess,canOpen,previewSection,onOpen,onClose,onFit,getEquipped,ownership={has:()=>false,hasPurchased:()=>false,ready:false,refresh:async()=>{},subscribe:()=>{}},wallet}){

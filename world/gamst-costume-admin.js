@@ -1,6 +1,6 @@
 // Gamst Usagi accessories: fitted to the native body and wrist; no character mesh edits.
 export const GAMST_ITEMS=Object.freeze([
- Object.freeze({id:'gamst-goggles',slot:'face',name:'감스트 물안경',shortName:'물안경',icon:'🥽',description:'입체 하늘색 테두리와 회청색 반투명 렌즈, 짧은 안경다리와 밀착 고무띠. 1,000 위드코인.'}),
+ Object.freeze({id:'gamst-goggles',slot:'face',name:'감스트 물안경',shortName:'물안경',icon:'🥽',description:'입체 하늘색 테두리와 회청색 반투명 렌즈, 작은 중앙 코 연결부와 밀착 고무띠. 1,000 위드코인.'}),
  Object.freeze({id:'gamst-watergun',slot:'hands',name:'감스트 물총',shortName:'물총',icon:'💦',description:'노랑·하늘색 장난감 물총. 관리자 테스트.'})
 ]);
 const tau=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -38,8 +38,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // Each piece has a shallow front surface and a real side wall. The band
   // stays flexible around the head and does not look like a rigid temple arm.
   const edgeTint=(u,v)=>textile(u*tau,v*.06).lerp(dark,.28);
-  const templeAngle=Math.asin(clamp((cx+rx+.042)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
-  const a0=templeAngle+.065;
+  const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
   // Closed, rounded rectangular silicone band: retain the original .083 width
   // and conform to the scalp at every sample. V14 reduces radial thickness by 40%.
   const strapSections=compact?16:24,strapPos=[],strapIdx=[],strapColors=[];
@@ -68,16 +67,12 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    }
   }
   sheet('Volumetric rounded silicone head strap',strapPos,strapIdx,strapColors,strapMaterial);
-  const bridgePoint=(u,v,lift)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,lift);};
-  grid('Thin nose bridge',24,5,(u,v)=>bridgePoint(u,v,.023),(u,v)=>textile(u*tau,v*.048));
-  for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.012+.011*v),edgeTint);
+  // A tiny raised cyan bridge only between the two eyepieces.
+  const bridgeWidth=2*(cx-rx+.012),bridgePoint=(u,v,lift)=>{const x=(u-.5)*bridgeWidth,y=cy+.006*Math.sin(Math.PI*u)+(v-.5)*.030;return front(x,y,lift);};
+  grid('Small raised cyan central nose bridge',24,5,(u,v)=>bridgePoint(u,v,.032+.005*Math.sin(Math.PI*v)),(u,v)=>textile(u*tau,v*.030));
+  for(const side of [0,1])grid('Central bridge edge '+side,24,3,(u,v)=>bridgePoint(u,side,.012+.020*v),edgeTint);
   for(const side of [-1,1]){
    const center=side*cx;
-   // Very short cyan temple link between the slightly raised rim and the strap.
-   const start=new T.Vector3(...project(cy,side*(templeAngle-.018),.031));
-   const end=new T.Vector3(...project(cy,side*(a0+.018),.017));
-   const direction=end.clone().sub(start),length=direction.length();
-   if(length>.001){const link=mesh(new T.CapsuleGeometry(.015,Math.max(.004,length-.018),4,compact?8:12),mat(0x49afd0,.65));link.name='Short cyan goggle temple '+side;link.position.copy(start).add(end).multiplyScalar(.5);link.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize());}
    // V14: widen the rim outward 20% and raise its wall thickness 20%; keep lens aperture fixed.
    const rimPoint=(u,v,lift)=>{const [x,y]=outline(center,u*tau,-.030+.072*v);return front(x,y,lift);};
    const rimLift=v=>.0276+.006*Math.min(1,v*5,(1-v)*5);
@@ -150,36 +145,38 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The reference's toy is held at the character's right paw (viewer left).
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');
   if(!wrist)throw new Error('Gamst watergun: wrist missing');
-  const toy=new T.Group();root.add(toy);// Keep the old grip contact in wrist space while widening and tilting the toy.
-  const gripAnchor=new T.Vector3(.065,-.005,-.105);
-  toy.position.set(-.074,.025,.18);toy.rotation.set(.06,0,-.46);toy.scale.setScalar(1.34);toy.updateMatrix();
-  const contact=gripAnchor.clone().applyMatrix4(toy.matrix);
-  toy.rotation.set(.06,0,-.65);toy.scale.set(1.53,1.45,1.45);toy.updateMatrix();
-  toy.position.add(contact.sub(gripAnchor.clone().applyMatrix4(toy.matrix)));
+  // Reference-style horizontal toy: muzzle points toward viewer left in neutral stance.
+  // The grip origin is in wrist space, so the gun follows the hand during motion.
+  const toy=new T.Group();toy.name='Horizontal reference watergun';root.add(toy);
+  const oldGrip=new T.Vector3(.065,-.005,-.105).multiplyScalar(1.34).applyEuler(new T.Euler(.06,0,-.46)).add(new T.Vector3(-.074,.025,.18));
+  toy.position.copy(oldGrip);
+  const neutralShoulder=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY'));
+  const neutralElbow=new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0));
+  toy.quaternion.copy(neutralShoulder.multiply(neutralElbow)).invert();
+  toy.scale.setScalar(1.18);
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};
   const cylinder=(x,y,z,r1,r2,h,m)=>{const a=mesh(new T.CylinderGeometry(r1,r2,h,compact?12:20),m,toy);a.position.set(x,y,z);return a;};
-  // Rounded reservoir, contrasting middle bands and a small orange nozzle.
-  ball(0,-.13,0,.203,.225,.155,yellow);
-  // Surface-following band on the rounded tank, avoiding a floating straight cylinder.
-  const bandPos=[],bandIdx=[],segments=compact?24:40;
+  const tankX=-.105,tankY=.155,rx=.192,ry=.112,rz=.100;
+  const reservoir=ball(tankX,tankY,0,rx,ry,rz,yellow);reservoir.name='Rounded yellow horizontal reservoir';
+  // Two fitted blue bands: one at the muzzle neck and one across the tank equator.
+  const stripePos=[],stripeIdx=[],segments=compact?24:40;
   for(let j=0;j<=4;j++){
-   const y=-.163+j*.071/4,q=(y+.13)/.225,f=Math.sqrt(Math.max(0,1-q*q));
-   for(let i=0;i<=segments;i++){const a=i/segments*tau;bandPos.push((.203*f+.005)*Math.cos(a),y,(.155*f+.005)*Math.sin(a));if(j<4&&i<segments){const v=j*(segments+1)+i;bandIdx.push(v,v+1,v+segments+1,v+1,v+segments+2,v+segments+1);}}
+   const theta=-.18+.36*j/4;
+   for(let i=0;i<=segments;i++){
+    const a=i/segments*tau;
+    stripePos.push(tankX+(rx+.004)*Math.cos(a)*Math.cos(theta),tankY+(ry+.004)*Math.sin(theta),(rz+.004)*Math.sin(a)*Math.cos(theta));
+    if(j<4&&i<segments){const q=j*(segments+1)+i;stripeIdx.push(q,q+1,q+segments+1,q+1,q+segments+2,q+segments+1);}
+   }
   }
-  const bandGeo=new T.BufferGeometry();bandGeo.setAttribute('position',new T.Float32BufferAttribute(bandPos,3));bandGeo.setIndex(bandIdx);bandGeo.computeVertexNormals();const bandMat=blue.clone();bandMat.side=T.DoubleSide;mesh(bandGeo,bandMat,toy);
-  ball(0,.075,0,.13,.17,.112,blue);
-  cylinder(0,.21,0,.09,.12,.09,yellow);
-  ball(.13,.045,-.018,.066,.10,.065,red);
-  const grip=cylinder(.065,-.005,-.105,.043,.050,.17,red);grip.rotation.z=-.4;
-  // Rounded grip caps avoid sharp cylinder edges on the native paw.
-  ball(.065+.085*Math.sin(.4),.080,-.105,.043,.032,.043,red);
-  ball(.065-.085*Math.sin(.4),-.090,-.105,.050,.032,.050,red);
-  ball(.173,-.19,.018,.115,.090,.092,blue);
-  const barrel=cylinder(.205,-.19,.018,.056,.065,.10,blue);barrel.rotation.z=Math.PI/2;
-  // Make the toy nozzle legible in the small mobile preview without scaling the entire accessory.
-  const collar=cylinder(.225,-.19,.018,.052,.052,.045,yellow);collar.rotation.z=Math.PI/2;
-  const tip=cylinder(.277,-.19,.018,.039,.043,.078,orange);tip.rotation.z=Math.PI/2;
-  const cap=cylinder(.321,-.19,.018,.029,.037,.015,red);cap.rotation.z=Math.PI/2;
+  const stripeGeo=new T.BufferGeometry();stripeGeo.setAttribute('position',new T.Float32BufferAttribute(stripePos,3));stripeGeo.setIndex(stripeIdx);stripeGeo.computeVertexNormals();const stripeMat=blue.clone();stripeMat.side=T.DoubleSide;mesh(stripeGeo,stripeMat,toy).name='Sky blue tank belt';
+  const neck=ball(-.265,tankY,0,.057,.097,.088,blue);neck.name='Blue muzzle neck';
+  const barrel=cylinder(-.304,tankY,0,.057,.062,.075,yellow);barrel.rotation.z=Math.PI/2;
+  const tip=cylinder(-.351,tankY,0,.034,.040,.038,orange);tip.rotation.z=Math.PI/2;tip.name='Outward horizontal orange nozzle';
+  const muzzle=cylinder(-.373,tankY,0,.017,.017,.008,edge);muzzle.rotation.z=Math.PI/2;
+  const grip=cylinder(.015,-.020,0,.048,.050,.165,blue);grip.rotation.z=.22;grip.name='Paw-held grip';
+  ball(.033,-.096,0,.050,.032,.049,blue);
+  ball(-.002,.064,0,.050,.041,.049,blue);
+  const trigger=ball(-.045,.049,.010,.030,.040,.027,red);trigger.name='Red trigger beside grip';
   wrist.add(root);
  }else throw new Error('Unknown Gamst accessory');
  return root;

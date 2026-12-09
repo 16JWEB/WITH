@@ -49,6 +49,30 @@ export function createArrestReference(T,d){
  const rows=validateReference(d),filtered=stabilizeReference(d),base=createArrestQuick(T,adaptReference({...d,frames:filtered})),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
+ // R8: palm orientation and individual finger directions share the same wrist transform.
+ function basis(forward,across){
+  const y=forward.clone().normalize(),x=across.clone().addScaledVector(y,-across.dot(y));
+  if(forward.lengthSq()<1e-8||x.lengthSq()<1e-6)return null;
+  x.normalize();const z=x.clone().cross(y).normalize();
+  return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)).normalize();
+ }
+ const handRest={};
+ for(const s of ['L','R']){
+  const hand=b['hand'+s],inv=hand.getWorldQuaternion(Q()).invert(),wrist=hand.getWorldPosition(V());
+  const loc=n=>b[n+s].getWorldPosition(V()).sub(wrist).applyQuaternion(inv);
+  const restBasis=basis(loc('middle1'),loc('index1').sub(loc('pinky1')));
+  if(!restBasis)throw Error('invalid rest palm basis '+s);
+  const joints=[];
+  for(const [j,name] of fingers.entries())for(let k=1;k<=3;k++){
+   const bone=b[name+k+s],child=k<3?b[name+(k+1)+s]:null;
+   if(!bone)throw Error('missing finger '+name+k+s);
+   // Distal tip has no separate bone; its rest outgoing axis is approximated from the previous phalanx.
+   const offset=(child?.position??bone.position).clone();
+   if(offset.lengthSq()<1e-10)throw Error('invalid finger axis '+bone.name);
+   joints.push({bone,offset:offset.normalize(),rest:bone.quaternion.clone(),index:1+4*j+k-1,limit:(k===1?100:k===2?110:80)*Math.PI/180});
+  }
+  handRest[s]={basis:restBasis,joints};
+ }
  const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
  const restFeet=Object.fromEntries(['L','R'].map(s=>[s,b['foot'+s].quaternion.clone()]));
  const rad=Math.PI/180,sameCut=(i,j)=>(i<117)===(j<117);
@@ -67,7 +91,7 @@ export function createArrestReference(T,d){
   return {x,lo,hi,u,r:rows[u<.5?lo:hi]};
  }
  function apply(frame){
-  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0;
+  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0;
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3];
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
   if(restNeck)b.neck.quaternion.copy(restNeck).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.2,ang[1]*w*.2,ang[2]*w*.2,'YXZ'))).normalize();
@@ -103,10 +127,33 @@ export function createArrestReference(T,d){
     const palm=rows[lo].R4_palms?.find(h=>h.side===side),nextPalm=rows[hi].R4_palms?.find(h=>h.side===side);if(palm&&nextPalm&&palm.points?.length===4&&nextPalm.points?.length===4){const d0=palm.points[2].map((v,k)=>v-palm.points[0][k]),d1=nextPalm.points[2].map((v,k)=>v-nextPalm.points[0][k]);dir=V().set(d0[0]+(d1[0]-d0[0])*u,-(d0[1]+(d1[1]-d0[1])*u),0);blend=.22;palmProxies++;}else if(ids.every(k=>weight(rows[lo],k)>.5&&weight(rows[hi],k)>.5)){dir=V().set(c[0]-a[0],a[1]-c[1],0);blend=.28;palmProxies++;}
    }
    if(dir&&dir.length()>1e-5&&axis.length()>1e-5&&blend>0){
-    const before=node.quaternion.clone();aimFixedBone(T,node,axis,node.parent.getWorldQuaternion(Q()),dir.normalize().multiplyScalar(axis.length()).toArray());node.quaternion.slerpQuaternions(before,node.quaternion.clone(),blend).normalize();
-    if(p)for(const [j,name] of fingers.entries())for(let k=1;k<=3;k++){
-     const i=1+4*j+k-1,A=p[k===1?0:i-1],B=p[i],C=p[i+1],a=V().set(B[0]-A[0],A[1]-B[1],B[2]-A[2]),c=V().set(C[0]-B[0],B[1]-C[1],C[2]-B[2]),bone=b[name+k+s];
-     if(bone&&a.length()>1e-5&&c.length()>1e-5)bone.quaternion.multiply(Q().setFromAxisAngle(V().set(0,0,1),(s==='L'?1:-1)*clamp(a.angleTo(c),0,1.1)*blend)).normalize();
+    const before=node.quaternion.clone(),parentInv=node.parent.getWorldQuaternion(Q()).invert(),rest=handRest[s];
+    const point=i=>V().set(p[i][0],-p[i][1],p[i][2]*.25);
+    const across=p?point(5).sub(point(17)):null;
+    // Reject degenerate palms and very narrow side projections rather than inventing axial twist.
+    const sourceBasis=p&&across.length()>.13?basis(dir,across):null;
+    let goal;
+    if(sourceBasis){
+     goal=parentInv.clone().multiply(sourceBasis).multiply(rest.basis.clone().invert()).normalize();palmFrames++;
+    }else{
+     const from=axis.clone().normalize().applyQuaternion(before),to=dir.clone().normalize().applyQuaternion(parentInv);
+     goal=Q().setFromUnitVectors(from,to).multiply(before).normalize();
+    }
+    const delta=before.angleTo(goal),amount=blend*Math.min(1,(105*rad)/Math.max(1e-6,delta));
+    node.quaternion.slerpQuaternions(before,goal,amount).normalize();target.group.updateMatrixWorld(true);
+    if(p&&sourceBasis){
+     // Express all 15 segments in the observed palm frame, then re-express them in
+     // the actual posed wrist frame. This keeps spread, curl and thumb opposition
+     // attached to the wrist even when the wrist rotation is partially blended.
+     const palmToWorld=node.getWorldQuaternion(Q()).multiply(rest.basis).multiply(sourceBasis.clone().invert());
+     for(const j of rest.joints){
+      const v=point(j.index+1).sub(point(j.index));
+      if(v.lengthSq()<1e-6)continue;
+      v.normalize().applyQuaternion(palmToWorld).applyQuaternion(j.bone.parent.getWorldQuaternion(Q()).invert());
+      const restDir=j.offset.clone().applyQuaternion(j.rest),swing=Q().setFromUnitVectors(restDir,v);
+      const angle=Q().angleTo(swing),goal=Q().slerp(swing,Math.min(1,j.limit/Math.max(1e-6,angle))).multiply(j.rest).normalize();
+      j.bone.quaternion.slerpQuaternions(j.rest,goal,blend).normalize();j.bone.updateMatrixWorld(true);fingerJoints++;
+     }
     }
    }
    // Heel/toe image-plane direction informs limited shoe roll, not measured depth or foot contact.
@@ -117,7 +164,7 @@ export function createArrestReference(T,d){
   }
   target.rig.skeleton.update();
   if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y-=low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
-  return {...result,activeHands:active,activeFeet:feet,palmProxies,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
+  return {...result,activeHands:active,activeFeet:feet,palmProxies,palmFrames,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

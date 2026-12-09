@@ -1,4 +1,4 @@
-name: Arrest R14 bidirectional bend and actual JUNI review
+name: Arrest R15 limb bearing and actual JUNI review
 on:
   workflow_dispatch:
   push:
@@ -59,7 +59,7 @@ jobs:
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
               await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
@@ -81,7 +81,7 @@ jobs:
             report.manualSamples=[];
             for (let f=774;f<=885;f++){
               const m=await capture(f,'m3-'+f+'.png');
-              assert.equal(m.manual,'true');assert.equal(m.anchorCount,20);assert(Number.isFinite(m.flowCorrections));report.manualSamples.push(m);
+              assert.equal(m.manual,'true');assert.equal(m.anchorCount,20);assert(Number.isFinite(m.flowCorrections));assert.equal(m.bearingErrorDegrees.length,8);assert(m.bearingErrorDegrees.every(v=>v===null||(Number.isFinite(v)&&v>=0&&v<=180)));report.manualSamples.push(m);
             }
             assert.equal(report.manualSamples.reduce((n,m)=>n+m.flowCorrections,0),126);
             assert.equal(report.manualSamples.filter(m=>m.flowCorrections>0).length,46);
@@ -94,10 +94,10 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/m3-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R14_focus_25.8_29.5.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/m3-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R15_focus_25.8_29.5.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r14-juni-render
+          name: arrest-r15-juni-render
           path: /tmp/arrest-r7/output/
           retention-days: 3

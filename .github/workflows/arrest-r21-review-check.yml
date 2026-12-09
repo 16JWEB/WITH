@@ -1,0 +1,42 @@
+name: R21 screenshot correction checks
+on:
+  push:
+    branches: [admin/arrest-r21-user-review]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and annotation invariants
+        run: |
+          node --check world/human-arrest-reference-v2-admin.mjs
+          node --check world/human-arrest-quick-admin.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const source=fs.readFileSync('world/human-arrest-reference-v2-admin.mjs','utf8');
+          const start=source.indexOf('const R21_MARKS=');
+          const end=source.indexOf('export function createArrestReference',start);
+          assert(start>=0&&end>start);
+          const ctx=vm.createContext({});
+          vm.runInContext('const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+source.slice(start,end).replace('export function applyR21Annotations','function applyR21Annotations')+'\nglobalThis.correct=applyR21Annotations;globalThis.head=r21Head;',ctx);
+          const template=[[310,150],[290,190],[310,210],[350,150],[370,190],[350,210],[315,230],[300,280],[290,350],[345,230],[360,280],[370,350]];
+          const input={frames:Array.from({length:1236},(_,frame)=>({frame,points:template.map(([x,y],j)=>[x+Math.sin(frame*.7+j)*2,y]),flags:Array(12).fill(0),provenance:'test'}))};
+          const out=ctx.correct(input);
+          assert.equal(out.frames.length,1236);
+          assert.equal(JSON.stringify(out.frames[0].points),JSON.stringify(out.frames[185].points));
+          assert.notEqual(JSON.stringify(out.frames[309].points),JSON.stringify(out.frames[318].points));
+          assert.equal(out.frames[432].reviewWeight,1);
+          assert.equal(out.frames[444].reviewWeight,0);
+          assert.equal(out.frames[445],input.frames[445]);
+          assert.equal(out.frames[1235],input.frames[1235]);
+          assert.equal(ctx.head(185)[2],-.28);
+          for(const r of out.frames) assert(r.points.every(p=>p.every(Number.isFinite)));
+          console.log('Synthetic annotation invariants passed; no source-video or render accuracy claim.');
+          NODE

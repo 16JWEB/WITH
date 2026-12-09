@@ -53,6 +53,35 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,q
   }
   return knots.get(index);
  }
+ // Continuous, bounded clearance correction on the already interpolated arm.
+ // Use symmetric finite differences of the real skinned finger penetration.
+ // No winner switching, root translation, finger scaling or hidden geometry.
+ const axes=[new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1)];
+ function clearTransition(l){
+  let m=guard.inspect(l);
+  if(m.fingerMax<=.003||!m.fingers)return m;
+  for(const j of [1,2]){
+   const bone=l.arm.bones[j],base=bone.quaternion.clone(),gradient=new T.Vector3(),probe=.045;
+   const cost=x=>x.fingerMax*x.fingerMax+Math.max(0,x.max-.13)**2*.25;
+   for(let k=0;k<3;k++){
+    bone.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axes[k],probe));const plus=cost(guard.inspect(l));
+    bone.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axes[k],-probe));const minus=cost(guard.inspect(l));
+    gradient.setComponent(k,(minus-plus)/(2*probe));
+   }
+   bone.quaternion.copy(base);
+   const magnitude=gradient.length();if(magnitude<1e-9)continue;
+   // The correction vanishes continuously at the existing full-pose tolerance.
+   const angle=Math.min(.085,Math.max(0,m.fingerMax-.003)*2.4)*magnitude/(magnitude+.002);
+   const axis=gradient.divideScalar(magnitude);
+   for(const fraction of [1,.5,.25]){
+    bone.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axis,angle*fraction));
+    const candidate=guard.inspect(l);
+    if(candidate.fingerMax<m.fingerMax&&candidate.max<=Math.max(.13,m.max)){m=candidate;break;}
+    bone.quaternion.copy(base);
+   }
+  }
+  return guard.inspect(l);
+ }
  function apply(t){
   if(!guard||quality==='legacy')return applyRaw(t);
   const time=Math.max(0,Math.min(5,Number.isFinite(t)?t:0)),x=time*knotRate,lo=Math.floor(x),hi=Math.min(5*knotRate,lo+1),mix=x-lo;
@@ -67,7 +96,7 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,q
   });
   rig.updateMatrixWorld(true);
   // Measure the actual interpolated mesh, not the cached endpoint metrics.
-  diagnostics=limbs.map((l,i)=>{const m=guard.inspect(l);return {before:before[i].metric.max,after:m.max,samples:m.count,fingerDepth:m.fingerMax,fingerVisible:m.fingers?m.visible/m.fingers:0,meanY:m.meanY,meanZ:m.meanZ,anchorShift:l.arm.group.position.distanceTo(before[i].position)};});
+  diagnostics=limbs.map((l,i)=>{const m=clearTransition(l);return {before:before[i].metric.max,after:m.max,samples:m.count,fingerDepth:m.fingerMax,fingerVisible:m.fingers?m.visible/m.fingers:0,meanY:m.meanY,meanZ:m.meanZ,anchorShift:l.arm.group.position.distanceTo(before[i].position)};});
   return cue;
  }
  function reset(){guard?.reset?.();motion.reset();hands.forEach(h=>h.reset());rig.position.copy(origin);rig.quaternion.copy(q);rig.updateMatrixWorld(true);}

@@ -20,7 +20,7 @@ jobs:
           mkdir -p offline/world/assets/firestarter/recovery-integrated offline/vendor
           cp world/*.js world/*.mjs offline/world/
           cp world/assets/firestarter/recovery-integrated/v4floor-repaired* offline/world/assets/firestarter/recovery-integrated/
-          cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js offline/vendor/
+          cp node_modules/three/build/*.js offline/vendor/
           git rev-parse HEAD > offline/revision.txt
           du -sh offline
       - uses: actions/upload-artifact@v4

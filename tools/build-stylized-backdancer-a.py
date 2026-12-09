@@ -579,7 +579,7 @@ assert proof["triangles"]<85000, proof["triangles"]
 print(json.dumps(proof))
 
 
-# WITH-ANIME-A-BODY-3: clean tailored shorts, basic athletic outfit and clothing fit.
+# WITH-ANIME-A-BODY-4: concept clothing detail and modular JUNI successor candidate.
 # Head A12 was rendered/exported above unchanged. The body has no costume
 # details baked into its surface; modest default fitting garments are separate.
 # This is a static A-pose construction, not yet a skinned game-ready rig.
@@ -830,10 +830,30 @@ for sign in (-1,1):
     wear("top",ball("B2 dropped shoulder panel "+str(sign),(sign*.137,.015,1.284),(.059,.057,.066),jacket))
     wear("top",tube("B2 rib cuff "+str(sign),[
         ((sign*.354,-.007,.937),.030,.027),((sign*.369,-.009,.913),.026,.024)],jacket_light,24))
-    # Dual lemon stripes on upper outer sleeve, formed as textile strips.
+    # Follow the actual sleeve surface with flat cloth panels instead of
+    # raised cylindrical stripes that can disappear inside the arm.
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    sv=[sleeve.matrix_world@v.co for v in sleeve.data.vertices]
+    sbvh=BVHTree.FromPolygons(sv,[list(p.vertices) for p in sleeve.data.polygons])
     for k in range(2):
-        pts=[(sign*(x+.009*k),y-.004*k,z+.006*k) for x,y,z in [(.161,-.041,1.263),(.188,-.037,1.224),(.220,-.032,1.158),(.252,-.025,1.105)]]
-        wear("top",stroke("B2 yellow sleeve stripe "+str(sign)+" "+str(k),pts,.0065,yellow))
+        vv=[];ff=[]
+        for i in range(35):
+            t=i/34
+            z=1.246-.126*t
+            xc=sign*(.170+(.247-.170)*t+(.011 if k else -.011))
+            for j in range(5):
+                x=xc+sign*(j/4-.5)*.009
+                hit,n,idx,dist=sbvh.ray_cast(Vector((x,-.35,z)),Vector((0,1,0)),.7)
+                if hit is None:
+                    hit,n,idx,dist=sbvh.find_nearest(Vector((x,-.025,z)))
+                    if hit is None:raise ValueError(("sleeve stripe projection missed",sign,k,x,z))
+                    x=hit.x;z=hit.z
+                vv.append((x,hit.y-.0024,z))
+            if i:
+                for j in range(4):
+                    a=(i-1)*5+j;b=i*5+j;ff.append((a,a+1,b+1,b))
+        wear("top",mesh("B4 fitted lemon sleeve panel "+str(sign)+" "+str(k),vv,ff,yellow))
 # The diagonal panels are projected onto actual jacket geometry by ray
 # casting, so they follow the torso rather than float in front of it.
 from mathutils.bvhtree import BVHTree
@@ -871,7 +891,33 @@ panel("B2 fine aqua diagonal trim",[(-.090,1.196),(-.028,1.168),(.087,1.117)],aq
 for sign in (-1,1):
     panel("B2 pocket opening "+str(sign),[(sign*.035,1.065),(sign*.079,1.082)],jacket_light,.012)
     panel("B2 pocket pink piping "+str(sign),[(sign*.038,1.062),(sign*.077,1.078)],pink,.003)
-# Back emblem: original geometric bunny silhouette, not a copied logo.
+# Tailored raised back emblem, projected onto the back textile.
+# Original stylized rabbit badge; not a copied game asset.
+def jacket_back(x,z):
+    hit,n,idx,dist=jbvh.ray_cast(Vector((x,.4,z)),Vector((0,-1,0)),.8)
+    if hit is None:raise ValueError(("back badge ray missed",x,z))
+    return (x,hit.y+.0028,z)
+def ellipse_badge(name,cx,cz,rx,rz,tilt,m):
+    vv=[jacket_back(cx,cz)];ff=[]
+    n=32
+    for r in range(1,5):
+        q=r/4
+        for i in range(n):
+            a=2*pi*i/n;u=rx*q*cos(a);v=rz*q*sin(a)
+            x=cx+u*cos(tilt)-v*sin(tilt);z=cz+u*sin(tilt)+v*cos(tilt)
+            vv.append(jacket_back(x,z))
+            if r==1:ff.append((0,1+(i+1)%n,1+i))
+            else:
+                k=1+(r-2)*n+i;l=1+(r-2)*n+(i+1)%n
+                ff.append((k,l,l+n,k+n))
+    return wear("top",mesh(name,vv,ff,m))
+ellipse_badge("B4 pink rabbit back emblem",0,1.173,.035,.026,0,pink)
+ellipse_badge("B4 left rabbit emblem ear",-.018,1.215,.010,.032,.30,pink)
+ellipse_badge("B4 right rabbit emblem ear",.018,1.215,.010,.032,-.30,pink)
+# Fine front zipper, on the fabric rather than through the color panels.
+# Break the zipper into upper and lower segments to avoid z-fighting.
+for za,zb in [(1.25,1.342),(1.018,1.108)]:
+    wear("top",stroke("B4 fitted graphite zipper "+str(za),[jacket_front(0,za+(zb-za)*i/24,.0049) for i in range(25)],.0017,jacket_light))
 # Keep socks and sneakers as independent slots.
 for sign in (-1,1):
     smat=pink if sign<0 else dark
@@ -882,7 +928,22 @@ for sign in (-1,1):
     wear("socks",tube("B2 sock contrast band "+str(sign),[
         ((sign*.089,-.002,.394),.044,.041),((sign*.089,-.002,.410),.044,.041)],jacket_light if sign<0 else pink,32))
     x=sign*.091
-    wear("shoes",boxpart("B2 thick sneaker sole "+str(sign),(x,-.047,.025),(.094,.180,.037),sole,.012))
+    # Rounded shoe-shaped outsole with tapered heel and wider forefoot.
+    def sole_layer(name,z0,z1,m,scale=1):
+        vv=[];ff=[];n=48
+        for z,r in [(z0,.94),(z0+.003,1),(z1-.003,1),(z1,.95)]:
+            for i in range(n):
+                a=2*pi*i/n
+                width=.046*(1+.14*sin(a))*scale
+                vv.append((x+width*cos(a)*r,-.046+.090*scale*sin(a)*r,z))
+        for j in range(3):
+            for i in range(n):
+                a=j*n+i;b=j*n+(i+1)%n;ff.append((a,b,b+n,a+n))
+        ff.extend([tuple(reversed(range(n))),tuple(3*n+i for i in range(n))])
+        return wear("shoes",normals_out(mesh(name,vv,ff,m)))
+    sole_layer("B4 curved charcoal outsole "+str(sign),.007,.018,dark)
+    sole_layer("B4 sculpted ivory midsole "+str(sign),.018,.043,sole)
+    sole_layer("B4 rose midsole trim "+str(sign),.037,.043,pink,1.015)
     wear("shoes",ball("B2 sneaker upper "+str(sign),(x,-.048,.062),(.046,.084,.042),dark))
     wear("shoes",ball("B2 ivory toe cap "+str(sign),(x,-.104,.050),(.045,.035,.030),ivory))
     wear("shoes",ball("B2 padded ankle collar "+str(sign),(x,-.001,.089),(.036,.040,.040),jacket_light))
@@ -890,6 +951,8 @@ for sign in (-1,1):
     for i in range(4):
         wear("shoes",stroke("B2 ivory lace "+str(sign)+" "+str(i),[(x-.022,-.060-.009*i,.090-.004*i),(x+.022,-.066-.009*i,.090-.004*i)],.0022,ivory))
     wear("shoes",stroke("B2 pink sneaker accent "+str(sign),[(x+sign*.040,-.078,.052),(x+sign*.042,-.036,.063),(x+sign*.035,.008,.065)],.004,pink))
+    wear("shoes",stroke("B4 gold heel piping "+str(sign),[(x+sign*.030,.017,.053),(x+sign*.027,.027,.073),(x+sign*.020,.029,.089)],.0025,yellow))
+    wear("shoes",boxpart("B4 heel pull tab "+str(sign),(x,.030,.091),(.020,.007,.028),pink,.002))
 # Collar/choker and lanyard are independent neck accessories.
 wear("neck",open_ringmesh("B2 black choker",[(1.391,.034,.031,.018,1),(1.409,.033,.030,.018,1)],dark,40))
 for sign in (-1,1):
@@ -934,7 +997,13 @@ for o in head_meshes:
 # Collect and tag separate default outfit meshes, with no baked costume details.
 outfit=[o for items in wearables.values() for o in items]
 for o in outfit:o["with_avatar_role"]="wearable"
+headwear_objects=[o for o in head_meshes if o.get("with_avatar_slot")=="headwear"]
+assert headwear_objects
+for o in headwear_objects:o["with_avatar_role"]="wearable"
 all_parts=head_meshes+body_meshes+outfit
+# Explicit standalone headwear asset and separate fully clothed fallback model.
+# These exports are still static candidates, not a replacement of live JUNI.
+basic_full_parts=[o for o in head_meshes if o not in headwear_objects]+body_meshes+basic_objects+wearables["shoes"]
 def tri_count(objects):
     return sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objects)
 body_tri=tri_count(body_meshes)
@@ -948,13 +1017,17 @@ assert all(o not in body_meshes for o in outfit)
 # remains distinct inside the full GLB; no inventory or commerce is implemented.
 select_only(all_parts)
 bpy.ops.export_scene.gltf(filepath=str(OUT/"with-stylized-a-full-body.glb"),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
+select_only(headwear_objects)
+bpy.ops.export_scene.gltf(filepath=str(OUT/"default-headwear.glb"),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
+select_only(basic_full_parts)
+bpy.ops.export_scene.gltf(filepath=str(OUT/"with-stylized-a-basic-full.glb"),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
 for slot,objects in wearables.items():
     select_only(objects)
     bpy.ops.export_scene.gltf(filepath=str(OUT/("default-"+slot+".glb")),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
 for slot,objects in basic_items.items():
     select_only(objects)
     bpy.ops.export_scene.gltf(filepath=str(OUT/("basic-"+slot+".glb")),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
-for name in ["with-stylized-a-full-body.glb"]+["default-"+slot+".glb" for slot in wearables]+["basic-"+slot+".glb" for slot in basic_items]:
+for name in ["with-stylized-a-full-body.glb","with-stylized-a-basic-full.glb","default-headwear.glb"]+["default-"+slot+".glb" for slot in wearables]+["basic-"+slot+".glb" for slot in basic_items]:
     assert (OUT/name).read_bytes()[:4]==b"glTF"
 # Verify slot tags in exported GLB, not only the Blender scene.
 rawfull=(OUT/"with-stylized-a-full-body.glb").read_bytes()
@@ -978,14 +1051,16 @@ for name,pos in {"front":(0,-4,.94),"three-quarter":(2.3,-3.5,1.15),"side":(4,0,
     bpy.ops.render.render(write_still=True)
     assert (OUT/("body-"+name+".png")).stat().st_size>1000
 # Dedicated clothed basic-set and garment detail renders.
-for slot in ("top","bottom","neck","hand"):
+for slot in ("top","bottom","neck","hand","socks"):
     for o in wearables[slot]:o.hide_render=True
+for o in headwear_objects:o.hide_render=True
 for o in basic_objects:o.hide_render=False
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 scene.render.filepath=str(OUT/"basic-front.png");bpy.ops.render.render(write_still=True)
 for o in basic_objects:o.hide_render=True
-for slot in ("top","bottom","neck","hand"):
+for slot in ("top","bottom","neck","hand","socks"):
     for o in wearables[slot]:o.hide_render=False
+for o in headwear_objects:o.hide_render=False
 cam.data.ortho_scale=.60;scene.render.resolution_x=768;scene.render.resolution_y=768
 for name,pos in {"front":(0,-4,.86),"side":(4,0,.86),"back":(0,4,.86)}.items():
     cam.location=pos;aim(cam,(0,0,.86))
@@ -994,7 +1069,7 @@ cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-3","headStage":"WITH-ANIME-A-12",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-4","headStage":"WITH-ANIME-A-12",
     "visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":True,
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1005,11 +1080,12 @@ body_proof={
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
     "basicOutfitPreview":"basic-front.png","shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
-    "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(wearables)],
-    "fullAsset":"with-stylized-a-full-body.glb","rigged":False,
+    "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
+    "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,
     "limitations":["static A-pose only","voxel-fused body is a fitting candidate, not deforming topology","garment clipping and actual visual resemblance not certified","concept-inspired outfit candidate; purchases and equip/unequip are future work"]
 }
 (OUT/"body-proof.json").write_text(json.dumps(body_proof,indent=2))
 (OUT/"avatar-slots.json").write_text(json.dumps({"version":1,"character":"WITH-ANIME-A","baseAsset":body_proof["fullAsset"],"slots":body_proof["wearableSlots"],"defaultItems":body_proof["defaultWearables"],"basicItems":body_proof["basicWearables"],"futureSlots":body_proof["plannedSlots"],"ownershipAndEquipImplemented":False},indent=2))
+(OUT/"juni-successor-candidate.json").write_text(json.dumps({"displayName":"JUNI anime successor candidate","asset":body_proof["fullAsset"],"fallbackClothedAsset":body_proof["basicFullAsset"],"liveReplacementAllowed":False,"legacyJuniPreserved":True,"requirementsBeforeReplacement":["approved visual comparison","compatible existing 67-bone skeleton and skin weights","finger and blink control mapping","FIRESTARTER and Arrest animation retarget validation","mobile performance and garment collision review","rollback-ready administrator preview"]},indent=2))
 print(json.dumps(body_proof))

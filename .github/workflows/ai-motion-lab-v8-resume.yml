@@ -1,0 +1,119 @@
+name: AI Motion Lab V8 private runner public integration
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths:
+      - 'tools/ai_motion_lab/private_resume_v8.py'
+      - '.github/workflows/ai-motion-lab-v8-resume.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21 onnxruntime==1.20.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-motion-lab-public-rtmpose-cpu
+          run-id: 47981587125
+          github-token: ${{ github.token }}
+          path: /tmp/rtm
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-motion-lab-v6-public-hand3d
+          run-id: 47982093115
+          github-token: ${{ github.token }}
+          path: /tmp/peclr
+      - name: Public input only and dependency integrity
+        run: |
+          (cd /tmp/rtm && sha256sum -c SHA256SUMS)
+          (cd /tmp/peclr && sha256sum -c SHA256SUMS)
+          mkdir -p /tmp/v8-public/v3 /tmp/v8-public/v4
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o /tmp/v8-public/pose.jpg
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task -o /tmp/v8-public/pose.task
+          curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o /tmp/v8-public/hand.task
+          command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python tools/ai_motion_lab/private_resume_v8.py --self-test
+      - name: Build 31-frame public positive and blank fixture
+        run: |
+          python - <<'PY'
+          import cv2,numpy as np
+          from pathlib import Path
+          p=Path('/tmp/v8-public')
+          im=cv2.imread(str(p/'pose.jpg')); assert im is not None
+          s=min(620/im.shape[1],620/im.shape[0])
+          im=cv2.resize(im,(round(im.shape[1]*s),round(im.shape[0]*s)))
+          h,w=im.shape[:2]; canvas=np.zeros((640,640,3),np.uint8)
+          y,x=(640-h)//2,(640-w)//2
+          canvas[y:y+h,x:x+w]=im
+          wr=cv2.VideoWriter(str(p/'fixture.mp4'),cv2.VideoWriter_fourcc(*'mp4v'),30,(640,640)); assert wr.isOpened()
+          for i in range(31): wr.write(canvas if i in (0,30) else np.zeros_like(canvas))
+          wr.release()
+          PY
+          python tools/ai_motion_lab/extract_video.py --source /tmp/v8-public/fixture.mp4 --pose-model /tmp/v8-public/pose.task --hand-model /tmp/v8-public/hand.task --max-people 1 --output /tmp/v8-public/raw
+          PYTHONPATH=tools/ai_motion_lab python - <<'PY'
+          import json
+          from pathlib import Path
+          from extract_video import digest
+          from refine_hands import make_slots, assign, merge
+          p=Path('/tmp/v8-public'); a=p/'v3'; b=p/'v4'
+          raw=[json.loads(l) for l in (p/'raw/frames.jsonl').open()]
+          assert len(raw)==31
+          prev=[]; retry=[]; positive=0
+          for r in raw:
+              i=r['frame']
+              for j,pose in enumerate(r['poses']): pose['track_id']='fixture-'+str(j)
+              slots=make_slots(r,640,640)
+              r['refined_hands']=assign(slots,merge(r['hands'],640,640),640,640)
+              found={(h['owner_track_id'],h['owner_pose_side']) for h in r['refined_hands']}
+              r['missing_hand_slots']=[{'track_id':s['track_id'],'side':s['side']} for s in slots if (s['track_id'],s['side']) not in found]
+              positive+=len(slots)
+              if i not in (0,30): assert not slots
+              prev.append(dict(frame=i,source_pts_seconds=r['source_pts_seconds'],motion_candidates=[]))
+              retry.append(dict(frame=i,additions=[],alternates=[]))
+          assert positive>0, 'public pose has no usable wrist slots'
+          def write(path,rows): path.write_text(''.join(json.dumps(r,allow_nan=False)+'\n' for r in rows))
+          write(a/'roi-observations.jsonl',raw);write(b/'preview.jsonl',prev);write(b/'retry-observations.jsonl',retry)
+          (b/'pipeline-report.json').write_text(json.dumps(dict(source_sha256=digest(p/'fixture.mp4'),baseline_sha256={'roi-observations.jsonl':digest(a/'roi-observations.jsonl')},files_sha256={n:digest(b/n) for n in ('preview.jsonl','retry-observations.jsonl')},scope='public fixture schema adapter, not private dance evidence')))
+          PY
+      - name: Run three actual CPU models, stop and resume
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=/tmp/v8-public
+          rtm=/tmp/rtm/models/hand.onnx
+          peclr=/tmp/peclr/peclr.onnx
+          hash(){ sha256sum "$1" | cut -d' ' -f1; }
+          args=(--source "$p/fixture.mp4" --v3 "$p/v3" --v4 "$p/v4" --mp "$p/hand.task" --rtm "$rtm" --peclr "$peclr" --output "$p/checkpoints" --frames 31 --mp-sha256 "$(hash "$p/hand.task")" --rtm-sha256 "$(hash "$rtm")" --peclr-sha256 "$(hash "$peclr")")
+          python tools/ai_motion_lab/private_resume_v8.py "${args[@]}" --stop-after-chunks 1 | tee "$p/first.log"
+          test -f "$p/checkpoints/000000.json"
+          test ! -e "$p/checkpoints/000030.json"
+          first=$(hash "$p/checkpoints/000000.json")
+          python tools/ai_motion_lab/private_resume_v8.py "${args[@]}" | tee "$p/resume.log"
+          test "$first" = "$(hash "$p/checkpoints/000000.json")"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/v8-public')
+          a,b=[json.loads((p/'checkpoints'/f'{i:06d}.json').read_text()) for i in (0,30)]
+          rows=a['rows']+b['rows']; assert [r['frame'] for r in rows]==list(range(31))
+          hands=[h for r in rows for h in r['hands']]
+          assert hands
+          for h in hands:
+              assert len(h['rtm']['points_xy'])==len(h['peclr']['xyz_model'])==len(h['peclr']['joint_review_v7'])==21
+              assert len(h['v8_candidates'])==8
+          summary=json.loads((p/'resume.log').read_text().splitlines()[-1])
+          assert summary['complete'] and summary['frames']==31 and summary['slots']==len(hands)
+          assert summary['reused_chunks']==1 and summary['new_chunks']==1
+          assert not summary['physical_depth_verified']
+          print(json.dumps(dict(summary,scope='public image-derived video, not private source')))
+          PY

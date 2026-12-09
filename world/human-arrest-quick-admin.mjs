@@ -54,7 +54,24 @@ export function fitChainBearing(upper,lower,ab,bc,wa=1,wb=1,maxRotation=Math.PI)
  if(!terms||Math.hypot(x,y)<1e-8)return 0;
  return clamp(Math.atan2(y,x),-maxRotation,maxRotation);
 }
-export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false}={}){
+// R17: for the annotated donor, fit the proximal and distal bearings directly.
+// A folded limb's shoulder-to-wrist vector can be nearly zero or reverse
+// even though the upper arm remains steady. Do not use that unstable vector
+// as the temporal constraint. All angles are projected 2D estimates.
+export function solveDonorBearings(ab,bc,bend,previous=null,uncertain=false){
+ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),norm=v=>Math.hypot(v[0],v[1]);
+ if(norm(ab)<3||norm(bc)<3)return previous??{upper:0,lower:bend};
+ const a=Math.atan2(ab[1],ab[0]),c=Math.atan2(bc[1],bc[0]),raw=wrap(c-a);
+ const sign=raw<0?-1:1,delta=sign*bend;
+ const other=c-delta,wa=.55,wb=.45;
+ const goal=Math.atan2(wa*Math.sin(a)+wb*Math.sin(other),wa*Math.cos(a)+wb*Math.cos(other));
+ // Near-folded measured segments are prioritized over endpoint direction.
+ // Limits operate on the stable proximal bearing and permit rapid visible dance changes.
+ const limit=(uncertain?30:70)*Math.PI/180;
+ const upper=previous?previous.upper+clamp(wrap(goal-previous.upper),-limit,limit):goal;
+ return {upper,lower:upper+delta};
+}
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false,donorDirectBearing=false}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
@@ -121,7 +138,14 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
    let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
    let lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
-   if(fitObservedBearing&&Number.isFinite(manualBend)){
+   let direct=null;
+   if(donorDirectBearing&&Number.isFinite(manualBend)){
+    direct=solveDonorBearings([ab.x,ab.y],[bc.x,bc.y],bend,previous?.direct??null,!reliable);
+    upper=V().set(Math.cos(direct.upper),Math.sin(direct.upper),0);
+    lower=V().set(Math.cos(direct.lower),Math.sin(direct.lower),0);
+    forward=unit(upper.clone().multiplyScalar(L).addScaledVector(lower,M),previous?.forward??defaultDir);
+    pole=unit(upper.clone().addScaledVector(forward,-upper.dot(forward)),V().set(-forward.y,forward.x,0));
+   }else if(fitObservedBearing&&Number.isFinite(manualBend)){
     const conf=v=>v===2?.18:v===1?.8:1;
     const wa=Math.min(conf(row.flags[j]),conf(row.flags[k])),wb=Math.min(conf(row.flags[k]),conf(row.flags[l]));
     const observed=fitChainBearing([upper.x,upper.y],[lower.x,lower.y],[ab.x,ab.y],[bc.x,bc.y],wa,wb,Math.min(wa,wb)<.5?Math.PI/8:Math.PI/2);
@@ -130,13 +154,13 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    }
    // Stabilize the whole chain as one unit, not two independent directions.
    // A capped change of endpoint bearing cannot create artificial knee flex.
-   if(previous){
+   if(previous&&!direct){
     const limit=Math.max(1,row.frame-previous.frame)*(fitObservedBearing&&Number.isFinite(manualBend)&&reliable?Math.PI/6:Math.PI/9);
     const nextForward=limitedDirection(previous.forward,forward,limit);
     const rot=Q().setFromUnitVectors(forward,nextForward);
     forward=nextForward;pole.applyQuaternion(rot);upper.applyQuaternion(rot);lower.applyQuaternion(rot);
    }
-   previous={frame:row.frame,forward,pole,upper,lower,bend};poses.push(previous);
+   previous={frame:row.frame,forward,pole,upper,lower,bend,direct};poses.push(previous);
   }
   return poses;
  }):null;
@@ -154,8 +178,16 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const L=lengths[c*2],M=lengths[c*2+1],bend=from.bend+(to.bend-from.bend)*u;
    const reach=Math.min(L+M-1e-8,Math.max(Math.abs(L-M)+1e-8,Math.sqrt(L*L+M*M+2*L*M*Math.cos(bend))));
    const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
-   const upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
-   const lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
+   let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
+   let lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
+   if(from.direct&&to.direct){
+    const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+    const a=from.direct.upper+wrap(to.direct.upper-from.direct.upper)*u;
+    const delta0=from.direct.lower-from.direct.upper,delta1=to.direct.lower-to.direct.upper;
+    const d=delta0+(delta1-delta0)*u;
+    upper=V().set(Math.cos(a),Math.sin(a),0);
+    lower=V().set(Math.cos(a+d),Math.sin(a+d),0);
+   }
    // A real joint chain shares the same bend plane; orient the proximal bone
    // to it, then aim the distal bone in that parent frame.
    const i=c*2,[name,child]=plan[i],node=b[name],next=b[child],parent=node.parent.getWorldQuaternion(Q()),localUp=upper.clone().applyQuaternion(parent.clone().invert());
@@ -211,7 +243,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
    v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
   });
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot};
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

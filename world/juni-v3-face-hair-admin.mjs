@@ -1,10 +1,10 @@
-// JUNI V3 stage 2B: original facial surface and lightweight styled hair.
+// JUNI V3 stage 2C: original facial surface and lightweight styled hair.
 // Static prototype; no existing character mesh, textures, or third-party assets.
-// All dimensions in metres, +Z forward. Neck join at stage-1 body y=1.55.
+// All dimensions in metres, +Z forward. Neck join at stage-1 body y=1.559 after group offset.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),gauss=(x,s)=>Math.exp(-((x/s)**2));
 const profile=[
- [1.535,.043,.043,-.002],[1.555,.046,.045,-.002],[1.572,.043,.044,.004],
- [1.583,.045,.047,.009],[1.598,.056,.057,.010],[1.617,.067,.065,.003],
+ [1.535,.041,.040,0],[1.555,.041,.041,.001],[1.572,.037,.043,.006],
+ [1.583,.043,.049,.012],[1.598,.055,.058,.011],[1.617,.067,.065,.003],
  [1.637,.073,.070,-.001],[1.655,.077,.074,-.003],[1.677,.078,.077,-.007],
  [1.700,.076,.077,-.009],[1.726,.069,.069,-.011],[1.746,.049,.049,-.012],
  [1.758,.015,.020,-.013],[1.761,.002,.003,-.014]];
@@ -66,8 +66,9 @@ export function createJuniV3Head(T){
    if(i<K){const a=i*2;ei.push(a,a+1,a+3,a,a+3,a+2);}
   }
   const eyeMat=white.clone();eyeMat.side=T.DoubleSide;mesh(indexed(T,ep,ei),eyeMat,'eye-opening');
+  // Place the iris on the same curved eye-opening surface, rather than a floating bead.
   const z=front(x0,y0)+.0051;
-  oval('iris',x0,y0,z,.0052,.0052,.0013,iris);oval('pupil',x0,y0,z+.001,.0025,.0027,.0008,pupil);
+  oval('iris',x0,y0,z,.0056,.0049,.0008,iris);oval('pupil',x0,y0,z+.0006,.0026,.0027,.00045,pupil);
   line('upper-lid',upper,.00085,lash);line('lower-lid',lower,.00075,ear);
   const bp=[];for(let i=0;i<=8;i++){const t=-1+2*i/8,x=x0+s*.018*t,y=1.677+.0035*(1-t*t)+.0018*t;bp.push([x,y,front(x,y)+.0015]);}
   line('brow',bp,.00125,brow);
@@ -100,6 +101,7 @@ export function createJuniV3Head(T){
  oval('pony-tie',0,1.716,-.079,.030,.025,.021,lash);
  lock('ponytail-main',[[0,1.722,-.085],[0,1.714,-.122],[.014,1.644,-.146],[.026,1.555,-.155],[.019,1.473,-.155]],[.025,.030,.027,.015,.002],.67,hairMat);
  for(let j=0;j<3;j++)lock('ponytail-layer',[[(-1+j)*.014,1.713,-.105],[(-1+j)*.017,1.658,-.160],[.012+j*.009,1.562,-.171],[.025+j*.005,1.487,-.158]],[.011,.014,.011,.0015],.5,j===1?highlight:hairMat);
- group.userData.stage='2B static face and hair prototype';
+ group.position.y=.009;
+ group.userData.stage='2C static face and hair prototype; neck join shifted +9 mm';
  return group;
 }

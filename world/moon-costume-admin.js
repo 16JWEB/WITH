@@ -70,8 +70,8 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const halo=mesh(new T.SphereGeometry(.12,16,10),new T.MeshBasicMaterial({color:0xffbafa,transparent:true,opacity:.12,depthWrite:false}),wand);halo.position.copy(crystal.position);
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
-  surface(18,n*2,(v,a)=>fit(.43+.35*v,a,.035+.012*Math.sin(v*Math.PI)),white);
-  surface(3,n*2,(v,a)=>fit(.43+.018*v,a,.043),white);
+  surface(18,n*2,(v,a)=>fit(.54+.24*v,a,.035+.012*Math.sin(v*Math.PI)),white);
+  surface(3,n*2,(v,a)=>fit(.54+.018*v,a,.043),white);
   const collarY=(v,a)=>.77-v*(.075+.14*Math.pow(Math.max(0,Math.cos(a)),3)+.06*Math.max(0,-Math.cos(a)));
   surface(12,n*2,(v,a)=>fit(collarY(v,a),a,.037),blue);
   for(const v of [.65,.83])surface(2,n*2,(t,a)=>fit(collarY(v+t*.06,a),a,.042),white);
@@ -79,7 +79,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
   for(const sign of [-1,1]){
    const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.12,.11,.26,.16,.30,.11);shape.bezierCurveTo(.34,.055,.32,-.10,.27,-.12);shape.bezierCurveTo(.17,-.13,.08,-.06,0,0);shape.closePath();
    const bow=mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3,steps:1,curveSegments:12}),red);bow.position.set(0,.59,z);bow.scale.x=sign;
-   const tail=new T.Shape();tail.moveTo(-.035,0);tail.lineTo(.055,0);tail.lineTo(.105,-.19);tail.lineTo(.035,-.17);tail.lineTo(-.015,-.22);tail.closePath();
+   const tail=new T.Shape();tail.moveTo(-.035,0);tail.lineTo(.055,0);tail.lineTo(.09,-.085);tail.lineTo(.03,-.071);tail.lineTo(-.015,-.105);tail.closePath();
    const ribbon=mesh(new T.ExtrudeGeometry(tail,{depth:.018,bevelEnabled:true,bevelThickness:.007,bevelSize:.007,bevelSegments:2,steps:1}),red);ribbon.position.set(sign*.035,.55,z-.014);ribbon.scale.x=sign;
    tube([[sign*.04,.59,z+.059],[sign*.13,.615,z+.054],[sign*.24,.64,z+.047]],.007,mat(0xe74560));
   }
@@ -98,17 +98,26 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const sleeve=new T.SkinnedMesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide}));sleeve.name='Moon puff sleeve '+name[0];sleeve.position.copy(source.parent.position);sleeve.quaternion.copy(source.parent.quaternion);sleeve.scale.copy(source.parent.scale);sleeve.bind(source.skeleton,source.bindMatrix);sleeve.bindMode=source.bindMode;sleeve.frustumCulled=false;root.add(sleeve);
   }
  }else if(id==='moon-skirt'){
-  // Use a continuous elliptical waist to keep the pleats outside the native belly.
-  const skirt=(v,a,lift=0)=>{const q=sample(.47,0),r=sample(.47,Math.PI/2),pleat=(2/Math.PI)*Math.asin(.94*Math.sin(a*16)),f=.035+.095*v+.029*smooth(v)*pleat+lift;return [(Math.abs(r[0])+f)*Math.sin(a),.47-.18*v+.006*v*Math.cos(a*16),(Math.abs(q[2])+f)*Math.cos(a)];};
-  surface(20,compact?96:160,skirt,blue);surface(3,compact?96:160,(v,a)=>skirt(.94+.06*v,a,.006),gold);surface(3,compact?96:160,(v,a)=>skirt(1,a,-.009+.015*v),blue);surface(3,n*2,(v,a)=>fit(.43+.045*v,a,.045),blue);
+  // High-waisted sailor mini: preserve native legs and show the whole boot silhouette.
+  // Sample the real body at each height so a narrow skirt cannot intersect the belly.
+  const waist=.56,hem=.425,skirt=(v,a,lift=0)=>{
+   const y=waist+(hem-waist)*v+.004*v*Math.cos(a*16);
+   const pleat=(2/Math.PI)*Math.asin(.94*Math.sin(a*16));
+   return fit(y,a,.044+.062*v+.027*smooth(v)*pleat+lift);
+  };
+  const segs=compact?96:160;
+  surface(20,segs,(v,a)=>skirt(v,a),blue).name='High waist short sailor pleats';
+  surface(3,segs,(v,a)=>skirt(.91+.09*v,a,.006),gold).name='Fine gold hem';
+  surface(3,segs,(v,a)=>skirt(1,a,-.010+.016*v),blue);
+  surface(4,n*2,(v,a)=>fit(waist-.025+.034*v,a,.051),blue).name='Separate high waist band';
  }else if(id==='moon-boots'){
   for(const name of ['L leg skin','R leg skin']){
    const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Moon boots require articulated paws');
-   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*15/32;
+   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*16/32;
    for(let i=0;i<indices.length;i+=3){const f=[indices[i],indices[i+1],indices[i+2]];if(f.every(j=>pos.getY(j)<=cut+1e-6))faces.push(...f);}
    if(!faces.length)throw Error('Moon boots: no foot rings');
    const colors=new Float32Array(pos.count*3),cuff=new T.Color(0xfff2db),body=new T.Color(0xc72243),sole=new T.Color(0x862036),moonGold=new T.Color(0xffcc65);
-   for(const i of new Set(faces)){const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(cut-y)/(cut+.43)));const q=smooth((-y/.43-.58)/.42),toe=.036*q,dz=z-toe,radial=Math.hypot(x,dz),scale=radial>1e-7?1.08+.007/radial:1;pos.setXYZ(i,x*scale,y-.007*smooth(t),toe+dz*scale);const yy=(t-.28)*.22,outer=Math.hypot(x,yy),inner=Math.hypot(x,yy-.025),moon=dz>.035&&outer<.047&&inner>.030;(t<.13?cuff:t>.88?sole:moon?moonGold:body).toArray(colors,i*3);}
+   for(const i of new Set(faces)){const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(cut-y)/(cut+.43)));const q=smooth((-y/.43-.58)/.42),toe=.036*q,dz=z-toe,radial=Math.hypot(x,dz),scale=radial>1e-7?1.10+.010/radial:1;pos.setXYZ(i,x*scale,y-.007*smooth(t),toe+dz*scale+.012*smooth(t));const yy=(t-.28)*.22,outer=Math.hypot(x,yy),inner=Math.hypot(x,yy-.025),moon=dz>.035&&outer<.047&&inner>.030;(t<.13?cuff:t>.88?sole:moon?moonGold:body).toArray(colors,i*3);}
    pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();
    const o=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.40,side:T.DoubleSide}));o.name='Moon boot '+name[0];o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;root.add(o);
   }

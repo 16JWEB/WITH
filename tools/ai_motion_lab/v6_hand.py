@@ -93,6 +93,15 @@ def mirror_candidates(model,frame,box,slot,slots,old,w,h):
                 rows.append(dict(mirror=mirror,rgb=rgb,pad=pad,wrist_ratio=wrist,owner_gate=bool(wrist<=.38 and (not rivals or min(rivals)-wrist>=.12)),median_reference_error=err,xy_source=xy.tolist(),physical_depth_verified=False))
     return rows
 
+def select_v8_candidate(rows):
+    """Return only a reference-supported 2D diagnostic, never replace raw 3D."""
+    eligible=[r for r in rows if r['owner_gate'] and r['median_reference_error'] is not None and r['median_reference_error']<=.25]
+    baseline=next((r for r in rows if not r['mirror'] and r['rgb'] and r['pad']==1.3),None)
+    if not eligible or baseline is None:return None
+    best=min(eligible,key=lambda r:(r['median_reference_error'],r['wrist_ratio']))
+    if baseline['median_reference_error'] is None or baseline['median_reference_error']-best['median_reference_error']<.05:return None
+    return dict(best,diagnostic_only=True,physical_depth_verified=False)
+
 def evidence(model,frame,box,slot,slots,old,rtm,w,h):
     p,u=model.infer(frame,box,1.3);q,v=model.infer(frame,box,1.55);a=normalized(p);b=normalized(q);s=float(np.linalg.norm(u[9]-u[0]));s2=float(np.linalg.norm(v[9]-v[0]));scale=max(s,s2,1.)
     err2=float(np.median(np.linalg.norm(u-v,axis=1))/scale);err3=float(np.median(np.linalg.norm(a-b,axis=1))) if a is not None and b is not None else None
@@ -114,7 +123,7 @@ def evidence(model,frame,box,slot,slots,old,rtm,w,h):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ('source','v3','v4','v5','model','output'):p.add_argument('--'+k,type=Path,required=True)
-    p.add_argument('--model-sha256',required=True);p.add_argument('--start',type=int,default=0);p.add_argument('--end',type=int,default=1000000);a=p.parse_args()
+    p.add_argument('--v8-diagnostics',action='store_true');p.add_argument('--model-sha256',required=True);p.add_argument('--start',type=int,default=0);p.add_argument('--end',type=int,default=1000000);a=p.parse_args()
     if a.output.exists() or digest(a.model)!=a.model_sha256:raise ValueError('output/model')
     m,base,raw,hands,flags,bt,missing,w,h=load(a.source,a.v3,a.v4)
     m5=json.loads((a.v5/'pipeline-report.json').read_text());assert m5['source_sha256']==m['source_sha256']
@@ -137,7 +146,12 @@ def main():
                 old=hands.get(k);box=hand_box(s,old,w,h);r=rtm.get(k)
                 if old is None and r is not None:
                     xy=np.asarray(r['points_xy']);center=(xy[0]+xy[9])/2;rad=max(12.,1.35*r['quality']['palm_pixels']);box=[*(center-rad),*(center+rad)]
-                rows.append(evidence(model,f,box,s,slots,old,r,w,h));done.add(k)
+                row=evidence(model,f,box,s,slots,old,r,w,h)
+                if a.v8_diagnostics:
+                    candidates=mirror_candidates(model,f,box,s,slots,old,w,h)
+                    row['v8_candidates']=candidates
+                    row['v8_selected_2d_diagnostic']=select_v8_candidate(candidates)
+                rows.append(row);done.add(k)
             out.append({'frame':i,'shot_id':base[i]['shot_id'],'source_pts_seconds':base[i]['source_pts_seconds'],'hands':rows});print('frame',i,'count',len(done),flush=True)
     finally:cap.release()
     if digest(a.source)!=m['source_sha256']:raise ValueError('source changed')

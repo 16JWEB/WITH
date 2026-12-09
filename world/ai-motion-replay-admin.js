@@ -76,7 +76,7 @@ export function createAIMotionReplay(T){
    }
   }
   engine.apply(r,applied);
-  const precisionApplied=[],precisionRejected=[];
+  const precisionApplied=[],precisionRejected=[],precisionBaseline=fingerPrecision?Object.fromEntries(fingers.map(n=>[n,r.bones[n].quaternion.toArray()])):null;
   if(fingerPrecision)for(const s of S){
    const h=c.hand_geometry_separate_model_space?.find(v=>v.side===(s==='L'?'pose_left':'pose_right'));
    if(precisionBlocked(c,h)){precisionRejected.push({side:s,reason:'source_continuity_review'});continue;}
@@ -88,7 +88,7 @@ export function createAIMotionReplay(T){
    if(worseProximity(before,after)){engine.apply(r,applied);precisionRejected.push({side:s,reason:'new_or_worse_centerline_proximity'});}
    else{Object.assign(applied,trial);precisionApplied.push(...Object.keys(trial));}
   }
-  return {available:true,missing,applied:Object.keys(applied),wristApplied,precisionApplied,precisionRejected,wristTwist:'unresolved',root:'stationary_preview_only'};
+  return {available:true,missing,applied:Object.keys(applied),wristApplied,precisionApplied,precisionRejected,precisionBaseline,wristTwist:'unresolved',root:'stationary_preview_only'};
  }
  function bake(clip){
   const r=character();
@@ -117,7 +117,23 @@ export function createAIMotionReplay(T){
    if(blend)bone.quaternion.slerp(Q(b.q[n]),u).normalize();
   }
   r.group.updateMatrixWorld(true);r.skeleton.update();
-  return {available:true,missing:[...new Set([...a.status.missing,...(blend?b.status.missing:[])])],frame:a.frame,alpha:u};
+  const precisionMidpointFallback=[];
+  if(blend&&clip.fingerPrecision&&a.status.precisionBaseline&&b.status.precisionBaseline){
+   for(const s of S){
+    const side=s==='L'?'pose_left':'pose_right',names=fingers.filter(n=>n.endsWith(s));
+    if(![a,b].some(k=>k.status.precisionApplied?.some(n=>n.endsWith(s))))continue;
+    const proposed=Object.fromEntries(names.map(n=>[n,r.bones[n].quaternion.clone()]));
+    const after=digitProximity(T,humanHandChains(T,r,s),.012);
+    for(const n of names)r.bones[n].quaternion.fromArray(a.status.precisionBaseline[n]).slerp(Q(b.status.precisionBaseline[n]),u).normalize();
+    r.group.updateMatrixWorld(true);r.skeleton.update();
+    const before=digitProximity(T,humanHandChains(T,r,s),.012);
+    const flagged=[a,b].some(k=>precisionBlocked(k.c,k.c?.hand_geometry_separate_model_space?.find(h=>h.side===side)));
+    if(flagged||worseProximity(before,after))precisionMidpointFallback.push({side:s,reason:flagged?'source_continuity_review':'new_or_worse_centerline_proximity'});
+    else for(const n of names)r.bones[n].quaternion.copy(proposed[n]);
+    r.group.updateMatrixWorld(true);r.skeleton.update();
+   }
+  }
+  return {available:true,precisionMidpointFallback,missing:[...new Set([...a.status.missing,...(blend?b.status.missing:[])])],frame:a.frame,alpha:u};
  }
  return {character,build,bake,sample,fingers};
 }

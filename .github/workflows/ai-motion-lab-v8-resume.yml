@@ -93,7 +93,7 @@ jobs:
           rtm=/tmp/rtm/models/hand.onnx
           peclr=/tmp/peclr/peclr.onnx
           hash(){ sha256sum "$1" | cut -d' ' -f1; }
-          args=(--source "$p/fixture.mp4" --v3 "$p/v3" --v4 "$p/v4" --mp "$p/hand.task" --rtm "$rtm" --peclr "$peclr" --output "$p/checkpoints" --frames 31 --mp-sha256 "$(hash "$p/hand.task")" --rtm-sha256 "$(hash "$rtm")" --peclr-sha256 "$(hash "$peclr")")
+          args=(--source "$p/fixture.mp4" --v3 "$p/v3" --v4 "$p/v4" --mp "$p/hand.task" --rtm "$rtm" --peclr "$peclr" --output "$p/checkpoints" --frames 31 --rtm-rgb-roi --mp-sha256 "$(hash "$p/hand.task")" --rtm-sha256 "$(hash "$rtm")" --peclr-sha256 "$(hash "$peclr")")
           python tools/ai_motion_lab/private_resume_v8.py "${args[@]}" --stop-after-chunks 1 | tee "$p/first.log"
           test -f "$p/checkpoints/000000.json"
           test ! -e "$p/checkpoints/000030.json"
@@ -111,6 +111,12 @@ jobs:
           for h in hands:
               assert len(h['rtm']['points_xy'])==len(h['peclr']['xyz_model'])==len(h['peclr']['joint_review_v7'])==21
               assert len(h['v8_candidates'])==8
+              review=h['rtm_rgb_review']
+              assert review['rgb_roi_pads']==[1.5,1.75] and len(review['points_xy'])==len(review['second_scale_xy'])==21
+              assert not review['physical_depth_verified']
+              if review['status']=='independent_2d_candidate':
+                  assert review['quality']['both_owner_gate'] and review['quality']['shared_points']>=15
+                  assert review['quality']['reference_median_error']<=.25
           summary=json.loads((p/'resume.log').read_text().splitlines()[-1])
           assert summary['complete'] and summary['frames']==31 and summary['slots']==len(hands)
           assert summary['reused_chunks']==1 and summary['new_chunks']==1

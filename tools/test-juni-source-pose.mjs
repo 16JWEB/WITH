@@ -13,7 +13,7 @@ const p=createShellDance(T,{shellFactory:createConnectedShell}).createPair();
 try{
  const r=createJuniRecovery(T,p.target,clip),snap=()=>[p.target.group,...p.target.rig.skeleton.bones].flatMap(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
  let before=0,after=0,frames=0,maxLift=0,maxStep=0,prev=null;
- for(let f=0;f<=218;f++){
+ for(let f=0;f<=398;f++){
   const t=f/30,a=r.apply(t,'sourcepose'),now=snap();
   assert(now.every(Number.isFinite));assert(a.low>=-1e-6);
   if(a.sourceWeight>.9){before+=a.sourceArmErrorBefore;after+=a.sourceArmErrorAfter;frames++;}
@@ -24,9 +24,10 @@ try{
  }
  assert(frames>100);assert(after<before*.65,'projected arm direction must improve vs annotated targets');
  const kick=r.apply(6.5,'sourcepose');console.log(JSON.stringify({kickHeight:kick.sourceKickHeight,kickWeight:kick.sourceKickWeight}));assert(kick.sourceKickWeight>.95);assert(kick.sourceKickHeight>.15,'right foot must rise above pelvis at live high kick');
- for(const t of [7.25,7.9,13.85,16,17.5]){
+ const second=r.apply(12.5,'sourcepose');console.log(JSON.stringify({secondKickHeight:second.sourceKickHeight,kickWeight:second.sourceKickWeight}));assert(second.sourceKickWeight>.95);assert(second.sourceKickHeight>.15,'second kick above pelvis');
+ for(const t of [13.25,13.85,16,17.5]){
   r.apply(t,'profileturn');const old=snap();r.apply(t,'sourcepose');assert.deepEqual(snap(),old,'outside cue preserved');
  }
- assert.equal(SOURCE_KEYS.length,30);assert.equal(sourceWeight(7.25),0);assert(sampleSource(3.75)[1]<-130);
+ assert.equal(SOURCE_KEYS.length,54);assert.equal(sourceWeight(13.25),0);assert(sampleSource(3.75)[1]<-130);
  console.log(JSON.stringify({frames,meanBefore:before/frames,meanAfter:after/frames,maxLift,maxWristStep:maxStep,scope:'manual screen directions, not original 3D error'}));
 }finally{p.dispose();}

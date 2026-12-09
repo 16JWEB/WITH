@@ -1,4 +1,4 @@
-// FIRESTARTER original live reference 30 fps, first 0–7.25s.
+// FIRESTARTER original live reference 30 fps, first 0–13.25s.
 // Hand-observed screen-plane direction keys, NOT AI 3D measurements.
 // angles from downward vertical: positive = screen right; camera faces +Z.
 // R/L are anatomical; yaw and depth are hypotheses for a frontal review.
@@ -34,17 +34,44 @@ export const SOURCE_KEYS=[
  [6.5,3,-5,12,9,-12,-151,-169,2,0],
  [6.75,5,-12,17,8,-16,-92,-95,3,0],
  [7,4,-92,-66,55,-40,-3,5,3,-2],
- [7.25,-44,-35,-50,49,63,-35,32,7,-12]
+ [7.25,-44,-35,-50,49,63,-35,32,7,-12],
+ // Side-profile asymmetry: near arm alternates between raised and trailing,
+ // knees pulse forward independently of the chest. Occluded joints estimated.
+ [7.5,-62,-15,-100,22,155,-43,37,-24,28],
+ [7.75,-69,-12,-30,26,50,-34,38,-18,33],
+ [8,-65,-13,-37,34,48,-44,46,-22,30],
+ [8.25,-60,-9,-60,24,150,-37,38,-25,29],
+ [8.5,-75,-9,-20,22,68,-79,19,-14,34],
+ [8.75,-66,-10,-30,37,67,-42,41,-29,35],
+ [9,-65,-113,-130,137,-151,-76,42,-16,29],
+ [9.25,-67,-8,-22,39,62,-37,45,-22,30],
+ [9.5,-66,-134,-160,151,174,-39,40,-25,31],
+ [9.75,-65,-132,-152,141,171,-41,41,-25,32],
+ [10,-69,-8,-25,42,62,-39,44,-26,35],
+ [10.25,-70,-75,-58,56,79,-44,47,-30,35],
+ // Heel flick and overhead reach, turn into second high kick.
+ [10.5,-72,-145,-166,151,171,4,114,8,-4],
+ [10.75,-35,-143,-161,149,165,-19,118,6,-8],
+ [11,-9,-81,-83,88,80,-30,15,20,5],
+ [11.25,-71,-119,-112,120,-123,-17,9,23,5],
+ [11.5,-125,-144,-164,145,166,-21,17,18,-3],
+ [11.75,5,-160,167,161,-165,-10,12,10,-4],
+ [12,2,-165,170,165,-170,-3,4,6,-2],
+ [12.25,5,-22,-12,24,8,-68,35,5,-3],
+ [12.5,3,-10,-5,13,9,-167,-175,4,0],
+ [12.75,6,-125,145,12,151,-15,10,5,-3],
+ [13,5,-130,150,16,155,-10,6,3,-4],
+ [13.25,-105,-72,-103,53,112,-7,8,2,-3]
 ];
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export function sampleSource(t){
  if(!Number.isFinite(t))throw Error('invalid source time');
- const x=clamp(t,0,7.25)*4,i=Math.min(SOURCE_KEYS.length-2,Math.floor(x)),u=smooth(x-i);
+ const x=clamp(t,0,13.25)*4,i=Math.min(SOURCE_KEYS.length-2,Math.floor(x)),u=smooth(x-i);
  return SOURCE_KEYS[i].slice(1).map((a,k)=>a+delta(SOURCE_KEYS[i+1][k+1]*rad,a*rad)/rad*u);
 }
-export function sourceWeight(t){return t<0||t>=7.25?0:1-smooth((t-7)/.25);}
-export function kickWeight(t){return smooth((t-6.05)/.20)*smooth((7.05-t)/.25);}
+export function sourceWeight(t){return t<0||t>=13.25?0:1-smooth((t-12.75)/.5);}
+export function kickWeight(t){return Math.max(smooth((t-6.05)/.20)*smooth((7.05-t)/.25),smooth((t-12.15)/.18)*smooth((12.80-t)/.20));}
 export function createSourcePoseRepair(T,target){
  const g=target.group,b=target.rig.bones,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),up=V(0,1,0);
  const pos=n=>n.getWorldPosition(V()),wq=n=>n.getWorldQuaternion(Q());
@@ -71,6 +98,9 @@ export function createSourcePoseRepair(T,target){
   // Preserve baked depth where it is ambiguous; stronger weights for visible arms.
   const kick=kickWeight(t);
   segments.forEach(([n,c],i)=>aim(b[n],b[c],keys[i+1]*rad,w*(i<4?.92:i<6?.48+.49*kick:.48),i>=4&&i<6?kick:0));
+  // On the side-profile phrase, gaze returns toward the frontal camera while hips remain turned.
+  const gaze=w*smooth((t-7.3)/.2)*smooth((10.35-t)/.25),head=b.head;
+  if(gaze>0){const f=V(0,0,1).applyQuaternion(wq(head)),a=Math.atan2(f.x,f.z),turn=clamp(delta(0,a),-40*rad,40*rad)*gaze*.7;setWorld(head,Q().setFromAxisAngle(up,turn).multiply(wq(head)));}
   update();return {sourceWeight:w,sourceArmErrorBefore:before,sourceArmErrorAfter:error(keys),sourceYawTarget:keys[0],sourceKickWeight:kick,sourceKickHeight:pos(b.footR).y-pos(b.pelvis).y};
  }
  return {apply};

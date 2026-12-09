@@ -72,7 +72,7 @@ try{
  for(const t of [0,5.25,7.18,8.01,13.85,17.5]){r.apply(t,'palmturn');const old=snapshot();r.apply(t,'wristturn');assert.deepEqual(snapshot(),old);}
  stats.wristRepair={beforeStep,afterStep,before30,after30,changed,nearOld,nearNew,extraLift,scope:'local authored wrist transition, original motion not available'};
  // New opt-in profile retarget must preserve baseline outside the shared cue.
- let profileFrames=0,maxLift=0,previousProfile=null,maxProfileStep=0,maxFootStep=0;
+ let profileFrames=0,maxLift=0,previousProfile=null,maxProfileStep=0,maxFootStep=0,worstFoot=null;
  const profileSnapshot=()=>({pose:snapshot(),rotation:pair.target.group.quaternion.toArray()});
  for(let f=0;f<=525;f++){
   const t=f/30;r.apply(t,'wristturn');const baseline=profileSnapshot();
@@ -81,10 +81,10 @@ try{
   else {assert(a.profileWeight>0);profileFrames++;assert(Number.isFinite(a.pelvisYaw+a.headYaw));}
   assert(a.low>=-1e-6);maxLift=Math.max(maxLift,a.juniClearance);
   const poses=[pair.target.group.quaternion.clone(),...sk.bones.map(b=>b.quaternion.clone())],feet=['footL','footR'].map(n=>pair.target.rig.bones[n].getWorldPosition(new T.Vector3()));
-  if(previousProfile&&f>=205&&f<=335){poses.forEach((q,i)=>maxProfileStep=Math.max(maxProfileStep,angle(q,previousProfile.poses[i])));feet.forEach((v,i)=>maxFootStep=Math.max(maxFootStep,v.distanceTo(previousProfile.feet[i])));}
+  if(previousProfile&&f>=205&&f<=335){poses.forEach((q,i)=>maxProfileStep=Math.max(maxProfileStep,angle(q,previousProfile.poses[i])));feet.forEach((v,i)=>{const step=v.distanceTo(previousProfile.feet[i]);if(step>maxFootStep){maxFootStep=step;worstFoot={frame:f,side:i===0?'L':'R',step};}});}
   previousProfile={poses,feet};
  }
- console.log(JSON.stringify({profileFrames,maxLift,maxProfileStep,maxFootStep,stage:'profile pre-assert'}));
+ console.log(JSON.stringify({profileFrames,maxLift,maxProfileStep,maxFootStep,worstFoot,stage:'profile pre-assert'}));
  assert.equal(profileFrames,129);assert(maxLift<.15,'profile clearance bounded');assert(maxProfileStep<90,'profile no large per-frame turn');assert(maxFootStep<.25,'profile foot movement bounded');
  for(const t of [7.5,8,8.5,9,10]){const a=r.apply(t,'profileturn');assert(a.pelvisYaw<0,'corrected side');}
  stats.profile={profileFrames,maxLift,maxProfileStep,maxFootStep,scope:'same-second authored candidate, original video alignment unverified'};

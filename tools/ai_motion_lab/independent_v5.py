@@ -46,11 +46,12 @@ class Model:
         opt=ort.SessionOptions();opt.intra_op_num_threads=1;opt.inter_op_num_threads=1
         self.s=ort.InferenceSession(str(path),sess_options=opt,providers=['CPUExecutionProvider']);self.w=w;self.h=h;self.n=n
         if self.s.get_providers()!=['CPUExecutionProvider']:raise ValueError('CPU provider required')
-    def infer(self,frame,box,pad=1.25):
+    def infer(self,frame,box,pad=1.25,rgb=False):
         x,y,X,Y=map(float,box);cx=(x+X)/2;cy=(y+Y)/2
         width=max(2.,X-x,(Y-y)*self.w/self.h)*pad;height=width*self.h/self.w;left=cx-width/2;top=cy-height/2
         affine=np.array([[self.w/width,0,-left*self.w/width],[0,self.h/height,-top*self.h/height]],np.float32)
         tile=cv2.warpAffine(frame,affine,(self.w,self.h),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
+        if rgb:tile=tile[:,:,::-1]
         z=((tile.astype(np.float32)-MEAN)/STD).transpose(2,0,1)[None].copy();sx,sy=self.s.run(None,{self.s.get_inputs()[0].name:z})
         if sx.shape!=(1,self.n,self.w*2) or sy.shape!=(1,self.n,self.h*2) or not np.isfinite(sx).all() or not np.isfinite(sy).all():raise ValueError('SimCC output shape')
         p=np.column_stack([sx[0].argmax(1)/2/self.w*width+left,sy[0].argmax(1)/2/self.h*height+top]);score=np.minimum(sx[0].max(1),sy[0].max(1));return p,score
@@ -76,6 +77,29 @@ def hand_evidence(model,frame,slot,slots,old,w,h):
         a=points(old,w,h);v=(s>=.35)&np.isfinite(a).all(1);scale=max(1,float(np.linalg.norm(a[9]-a[0])))
         r['mediapipe_comparison']={'common_points':int(v.sum()),'normalized_median_distance':float(np.median(np.linalg.norm(p[v]-a[v],axis=1))/scale) if v.any() else None,'palm_image_direction_difference_deg':vecangle(p[9]-p[0],a[9]-a[0])}
     return r
+
+
+def hand_evidence_v8_rgb(model,frame,slot,slots,old,w,h):
+    """Opt-in paired RGB ROI evidence. No thresholds relaxed; no missing MP reference promoted."""
+    box=hand_box(slot,old,w,h)
+    p,s=model.infer(frame,box,1.5,rgb=True)
+    q,t=model.infer(frame,box,1.75,rgb=True)
+    valid=(s>=.35)&(t>=.35)
+    scale=float(np.linalg.norm(p[9]-p[0]));scale2=float(np.linalg.norm(q[9]-q[0]))
+    err=float(np.median(np.linalg.norm(p[valid]-q[valid],axis=1)))/max(scale,scale2,1) if valid.any() else None
+    def owner(x):
+        d=float(np.linalg.norm(x-slot['wrist'])/max(1.,slot['radius']))
+        rivals=[float(np.linalg.norm(x-v['wrist'])/max(1.,v['radius'])) for v in slots if (v['track_id'],v['side'])!=(slot['track_id'],slot['side'])]
+        return bool(d<=.38 and (not rivals or min(rivals)-d>=.12)),d
+    g1,d1=owner(p[0]);g2,d2=owner(q[0])
+    in_frame=bool(np.all((p>=0)&(p<[w,h])) and np.all((q>=0)&(q<[w,h])))
+    referr=None
+    if old is not None:
+        a=points(old,w,h)
+        if np.isfinite(a).all():
+            referr=float(np.median(np.maximum(np.linalg.norm(p-a,axis=1),np.linalg.norm(q-a,axis=1)))/max(1.,float(np.linalg.norm(a[9]-a[0]))))
+    good=bool(g1 and g2 and in_frame and 5<=scale<=1.4*slot['radius'] and .6<=scale2/scale<=1.6 and valid.sum()>=15 and valid[PALM].all() and err is not None and err<=.25 and referr is not None and referr<=.25)
+    return {'track_id':slot['track_id'],'side':slot['side'],'status':'independent_2d_candidate' if good else 'unconfirmed','quality':{'shared_points':int(valid.sum()),'mean_score':float(s.mean()),'median_scale_agreement':err,'wrist_distance_ratio':d1,'second_wrist_distance_ratio':d2,'palm_pixels':scale,'both_owner_gate':g1 and g2,'reference_median_error':referr},'points_xy':p.tolist(),'simcc_scores':s.tolist(),'second_scale_xy':q.tolist(),'second_scale_scores':t.tolist(),'rgb_roi_pads':[1.5,1.75],'physical_depth_verified':False}
 
 def body_evidence(model,frame,pose,w,h):
     a=points(pose,w,h);box=pose.get('source_roi_xyxy')

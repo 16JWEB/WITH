@@ -269,11 +269,11 @@ for v in head.data.vertices:
     top_lip=bell(z,1.495+.0018*bell(ax,.008,.005),.0048)
     bottom_lip=bell(z,1.483,.0062)
     lip=max(top_lip,bottom_lip)*smooth(0,.38,lip_width)*(1-smooth(-.147,-.131,y))
-    c=mix(base,(.53,.22,.20),.19*blush)
-    c=mix(c,(.30,.16,.145),.30*eyeshadow)
+    c=mix(base,(.62,.27,.29),.25*blush)
+    c=mix(c,(.39,.21,.23),.24*eyeshadow)
     c=mix(c,(.72,.48,.39),.12*tear)
     c=mix(c,(.68,.39,.30),.12*nose)
-    c=mix(c,(.45,.17,.185),.66*lip)
+    c=mix(c,(.52,.19,.24),.72*lip)
     # Soft underlying brow pigment unifies the individually groomed strands.
     bt=(ax-.014)/.037
     if 0<bt<1:
@@ -317,6 +317,9 @@ def ribbons(name,strands,material):
             if side.length<1e-8:
                 side=Vector((1,0,0))
             side.normalize()
+            if twist and tangent.length>1e-6:
+                from mathutils import Quaternion
+                side=Quaternion(tangent.normalized(),twist*math.sin(idx*2.399963+t*1.4))@side
             w=width*max(.08,1-t)**.7
             pp.extend([tuple(p-side*w),tuple(p+side*w)])
             if j:
@@ -393,16 +396,16 @@ for s,eye_obj in zip(("l","r"),eyes):
 import numpy as np
 from mathutils.geometry import interpolate_bezier
 hair_rng=random.Random(4311)
-W,H=256,512
+W,H=512,1024
 u=np.linspace(0,1,W,dtype=np.float32)[None,:]
 v=np.linspace(0,1,H,dtype=np.float32)[:,None]
 atlas=np.zeros((H,W,4),dtype=np.float32)
 coverage=np.zeros((H,W),dtype=np.float32)
 tone=np.zeros((H,W),dtype=np.float32)
-for i in range(72):
-    pos=(i+.5)/72+hair_rng.uniform(-.004,.004)
+for i in range(96):
+    pos=(i+.5)/96+hair_rng.uniform(-.004,.004)
     wav=.0035*np.sin(v*7.5+hair_rng.uniform(0,6.28))
-    w=hair_rng.uniform(.0035,.007)
+    w=hair_rng.uniform(.0024,.0050)
     mask=np.exp(-((u-pos-wav)/w)**2)
     end=hair_rng.uniform(.80,1.12)
     mask*=np.clip((end-v)*16,0,1)
@@ -411,7 +414,7 @@ for i in range(72):
 edge=np.clip(np.minimum(u,1-u)*18,0,1)
 tip=np.clip((1-v)*13,0,1)
 atlas[:,:,3]=np.clip(coverage*1.8,0,1)*edge*tip
-shade=np.clip(.07+tone+.045*np.sin(v*5+u*14)**2,0,1)
+shade=np.clip(.045+tone*.66+.020*np.sin(v*4+u*19)**2,0,1)
 atlas[:,:,0]=shade*.65
 atlas[:,:,1]=shade*.43
 atlas[:,:,2]=shade*.32
@@ -427,13 +430,15 @@ hairmat=hair_material("JUNI V3 strand alpha PBR",(.036,.021,.014))
 hairmat.blend_method="HASHED"
 hairmat.shadow_method="HASHED"
 shader=hairmat.node_tree.nodes.get("Principled BSDF")
-shader.inputs["Roughness"].default_value=.46
-shader.inputs["Anisotropic IOR Level" if "Anisotropic IOR Level" in shader.inputs else "Anisotropic"].default_value=.45
+shader.inputs["Roughness"].default_value=.60
+shader.inputs["Specular IOR Level"].default_value=.26
+shader.inputs["Anisotropic IOR Level" if "Anisotropic IOR Level" in shader.inputs else "Anisotropic"].default_value=.28
 image=hairmat.node_tree.nodes.new("ShaderNodeTexImage")
 image.image=tex
 hairmat.node_tree.links.new(image.outputs["Color"],shader.inputs["Base Color"])
 hairmat.node_tree.links.new(image.outputs["Alpha"],shader.inputs["Alpha"])
-capmat=hair_material("JUNI V3 scalp espresso",(.035,.020,.013))
+capmat=hair_material("JUNI V3 scalp espresso",(.018,.010,.007))
+capmat.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value=.18
 # Locate scalp by casting inwards along actual head normals from a measured
 # cranial center. At the front, stop above eyebrows; behind, cover the nape.
 cranial=Vector((0,-.050,1.580))
@@ -446,7 +451,7 @@ def skull(theta,phi,offset=.002):
 def edge_phi(t):
     front=max(0,math.cos(t))
     back=max(0,-math.cos(t))
-    return 1.54-.47*front+.60*back+.035*math.cos(t*4)
+    return 1.57-.42*front+.64*back+.035*math.cos(t*4)-.045*math.cos(t*2)
 def create_hair_mesh(name,pp,ff,uvs,mat):
     m=bpy.data.meshes.new(name)
     m.from_pydata(pp,[],ff)
@@ -466,15 +471,34 @@ for j in range(R+1):
     for i in range(N+1):
         t=2*math.pi*i/N
         phi=.003+(edge_phi(t)-.003)*j/R
-        p=skull(t,phi,.0024)
+        p=skull(t,phi,.0035+.0010*math.sin(phi))
         pp.append(tuple(p));uvs.append((i/N,j/R))
         if j<R and i<N:
             a=j*(N+1)+i
-            ff.append((a,a+1,a+N+2,a+N+1))
+            ff.append((a,a+N+1,a+N+2,a+1))
 hair_objects=[create_hair_mesh("JUNI V3 fitted scalp",pp,ff,uvs,capmat)]
-def card_mesh(name,paths):
+cap=hair_objects[0]
+cap_color=cap.data.color_attributes.new(name="RootStrands",type="FLOAT_COLOR",domain="POINT")
+cap.data.color_attributes.active_color=cap_color
+for vert,(u0,v0) in zip(cap.data.vertices,uvs):
+    streak=.80+.20*math.sin(u0*math.tau*91+.8*math.sin(v0*7))**2
+    fade=.84+.16*math.sin(math.pi*v0)
+    cap_color.data[vert.index].color=rgba(tuple(c*streak*fade for c in (.023,.013,.008)))
+root_color=capmat.node_tree.nodes.new("ShaderNodeVertexColor")
+root_color.layer_name="RootStrands"
+capmat.node_tree.links.new(root_color.outputs["Color"],capmat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+tiemat=hair_material("JUNI V3 matte hair tie",(.012,.008,.006))
+outward=sum(p.normal.dot(p.center-cranial)>0 for p in cap.data.polygons)
+assert outward/len(cap.data.polygons)>.95, ("scalp winding",outward)
+def clearance(p, margin=.0018):
+    hit,n,_,_=skin_bvh.find_nearest(p)
+    if hit is not None and (p-hit).dot(n)<margin:
+        return hit+n*margin
+    return p
+
+def card_mesh(name,paths,protect=False,twist=0.0):
     pp,ff,uvs=[],[],[]
-    for pts,width in paths:
+    for idx,(pts,width) in enumerate(paths):
         a=len(pp)
         for j,p in enumerate(pts):
             t=j/(len(pts)-1)
@@ -493,6 +517,7 @@ def card_mesh(name,paths):
                 # A crowned cross-section makes the ribbon less flat.
                 if k==1 and radial.length>1e-6:
                     q+=radial.normalized()*w*.12
+                if protect: q=clearance(q)
                 pp.append(tuple(q));uvs.append((k/2,t))
             if j:
                 for k in range(2):
@@ -501,61 +526,63 @@ def card_mesh(name,paths):
     return create_hair_mesh(name,pp,ff,uvs,hairmat)
 def bez(a,b,c,d,n=17):
     return list(interpolate_bezier(Vector(a),Vector(b),Vector(c),Vector(d),n))
-# Crown cards flow backwards over the fitted shell toward the tie.
+# Crown meridians traverse the actual top rather than orbiting below it.
 crown=[]
-for i in range(128):
-    t=2*math.pi*i/128
-    edge=edge_phi(t)
+for i in range(144):
+    lat=-1.14+2.28*(i+.5)/144
     pts=[]
     for j in range(21):
         q=j/20
-        theta=t+(math.pi-t)*q*.86 if t<=math.pi else t+(math.pi-t)*q*.86
-        phi=edge*(1-q)+1.36*q
-        # Curve over the skull instead of passing through it.
-        phi-=.53*math.sin(math.pi*q)
-        pts.append(skull(theta,max(.02,phi),.0033+.0025*math.sin(math.pi*q)+hair_rng.uniform(0,.0006)))
-    crown.append((pts,.0055+hair_rng.uniform(0,.0025)))
-hair_objects.append(card_mesh("JUNI V3 swept crown cards",crown))
+        a=(1.12+.22*abs(lat))*(1-q)-1.87*q
+        l=lat*(.96+.07*math.sin(math.pi*q))*(1-.35*smooth(.55,1,q))
+        d=Vector((math.sin(l),-math.cos(l)*math.sin(a),math.cos(l)*math.cos(a)))
+        theta=math.atan2(d.x,-d.y)
+        phi=math.acos(max(-1,min(1,d.z)))
+        phi=min(phi,edge_phi(theta)-.025)
+        pts.append(skull(theta,max(.002,phi),.006+.0035*math.sin(math.pi*q)+hair_rng.uniform(0,.0009)))
+    crown.append((pts,.0038+hair_rng.uniform(0,.0022)))
+hair_objects.append(card_mesh("JUNI V3 swept crown cards",crown,protect=True))
+assert max(v.co.z for v in hair_objects[-1].data.vertices)>max(v.co.z for v in cap.data.vertices), "crown does not cover top"
 # See-through fringe: separate tapered locks, with a deliberate central break.
 fringe=[]
 for s in (-1,1):
-    for i in range(24):
-        t=.12+1.05*i/23
-        root=skull(s*t,.58+.16*i/23,.006)
-        x=s*(.004+.045*i/23)
-        z=eye_z+.010+.027*(1-i/23)
-        # Keep the tips in front of the measured skin and above the eye line.
+    for i in range(30):
+        q=i/29
+        t=.06+1.00*q
+        root=skull(s*t,.78+.10*q,.007)
+        x=s*(.001+.051*q)
+        z=eye_z+.012+.018*q*q+hair_rng.uniform(-.003,.003)
         hit,n=surface(x,z)
         if hit is None: continue
-        end=hit+Vector((0,-.004-hair_rng.uniform(0,.003),.001))
-        b=root+Vector((s*.004,-.020,-.013))
-        c=end+Vector((-s*.008,-.005,.014))
-        fringe.append((bez(root,b,c,end),hair_rng.uniform(.0015,.0030)))
-hair_objects.append(card_mesh("JUNI V3 see through fringe cards",fringe))
+        end=hit+Vector((0,-.0045-hair_rng.uniform(0,.002),.001))
+        b=root+Vector((s*.004,-.016,-.015))
+        c=end+Vector((-s*.005,-.005,.019))
+        fringe.append((bez(root,b,c,end),hair_rng.uniform(.00095,.00185)))
+hair_objects.append(card_mesh("JUNI V3 see through fringe cards",fringe,protect=True,twist=.13))
 side_paths=[]
 for s in (-1,1):
-    for i in range(18):
-        q=i/17
-        root=skull(s*(.98+.40*q),.78+.19*q,.005)
-        end=Vector((s*(.066+.010*q),-.097+.022*q,1.454+.035*q))
-        b=root+Vector((s*.020,-.012,-.023))
-        c=end+Vector((s*.006,-.012,.045))
-        side_paths.append((bez(root,b,c,end),.0022+.0015*q))
-hair_objects.append(card_mesh("JUNI V3 face framing side cards",side_paths))
+    for i in range(22):
+        q=i/21
+        root=skull(s*(.88+.46*q),.81+.22*q,.007)
+        end=Vector((s*(.058+.017*q),-.112+.027*q,1.463+.042*q))
+        b=root+Vector((s*.017,-.025,-.022))
+        c=end+Vector((s*.018,-.008,.040))
+        side_paths.append((bez(root,b,c,end,21),.0015+.0015*q))
+hair_objects.append(card_mesh("JUNI V3 face framing side cards",side_paths,protect=True,twist=.22))
 # Layered ponytail, attached at the real rear scalp. Tapered long strand cards
 # follow a curved gravity-driven centerline; no solid tube or old hair mesh.
 tie=skull(math.pi,1.15,.012)
 pony=[]
-for i in range(112):
+for i in range(128):
     angle=i*2.399963229728653
-    radius=.004+.019*math.sqrt((i+.5)/112)
-    off=Vector((math.cos(angle)*radius,math.sin(angle)*radius,0))
+    radius=.005+.028*math.sqrt((i+.5)/128)
+    off=Vector((math.cos(angle)*radius,math.sin(angle)*radius*.80,0))
     root=tie+off*.28
-    b=tie+Vector((off.x*.8,.042+off.y*.50,.012))
-    c=tie+Vector((off.x*1.3,.070+off.y*.7,-.080))
-    end=tie+Vector((off.x*.42,.042+off.y*.30,-.225+hair_rng.uniform(-.022,.025)))
-    pony.append((bez(root,b,c,end,25),hair_rng.uniform(.0038,.0065)))
-hair_objects.append(card_mesh("JUNI V3 layered ponytail cards",pony))
+    b=tie+Vector((off.x*1.05,.045+off.y*.70,.020))
+    c=tie+Vector((off.x*1.35,.090+off.y*.95,-.080))
+    end=tie+Vector((off.x*.56,.065+off.y*.45,-.235+hair_rng.uniform(-.035,.030)))
+    pony.append((bez(root,b,c,end,25),hair_rng.uniform(.0032,.0055)))
+hair_objects.append(card_mesh("JUNI V3 layered ponytail cards",pony,twist=1.0))
 # Small dark tie band generated as a ribbon ring, separate from the strands.
 pp,ff,uvs=[],[],[]
 for j in range(2):
@@ -564,11 +591,21 @@ for j in range(2):
         p=tie+Vector((.012*math.cos(a),.005+j*.008,.010*math.sin(a)))
         pp.append(tuple(p));uvs.append((i/48,j))
         if j==0 and i<48: ff.append((i,i+1,i+50,i+49))
-hair_objects.append(create_hair_mesh("JUNI V3 ponytail tie",pp,ff,uvs,capmat))
+hair_objects.append(create_hair_mesh("JUNI V3 ponytail tie",pp,ff,uvs,tiemat))
 hair_counts={"crown":len(crown),"fringe":len(fringe),"side":len(side_paths),"ponytail":len(pony)}
 assert hair_counts["fringe"]>=40 and sum(hair_counts.values())>=300
 hair_triangles=sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in hair_objects)
 assert hair_triangles<40000
+clearance_report={}
+for o in hair_objects[:4]:
+    signed=[]
+    for vtx in o.data.vertices:
+        hit,n,_,_=skin_bvh.find_nearest(vtx.co)
+        if hit is not None: signed.append((vtx.co-hit).dot(n))
+    clearance_report[o.name]={"samples":len(signed),"negativeOver0_5mm":sum(d<-.0005 for d in signed),"minimumMm":round(min(signed)*1000,3)}
+assert all(r["negativeOver0_5mm"]==0 for r in clearance_report.values()), clearance_report
+(OUT/"hair-clearance.json").write_text(json.dumps({"method":"nearest evaluated skin point and normal, vertex samples only","scalpOutwardRatio":outward/len(cap.data.polygons),"parts":clearance_report,"visualApproval":False},indent=2))
+
 (OUT/"hair-proof.json").write_text(json.dumps({"cards":hair_counts,"triangles":hair_triangles,"atlasSize":[W,H],"originalAtlas":True,"visualApproval":False,"staticOnly":True},indent=2),encoding="utf-8")
 
 scene = bpy.context.scene
@@ -596,7 +633,7 @@ cam=bpy.context.object
 scene.camera=cam
 cam.data.type="ORTHO"
 cam.data.ortho_scale=.48
-views={"front":(0,-1.0,1.55),"three-quarter":(.65,-.8,1.58),"side":(1.0,-.06,1.55),"back":(0,.9,1.55)}
+views={"front":(0,-1.0,1.55),"three-quarter":(.65,-.8,1.58),"side":(1.0,-.06,1.55),"back":(0,.9,1.55),"top":(0,-.12,2.40)}
 for name,pos in views.items():
     cam.location=pos
     aim(cam,(0,-.015,1.53))
@@ -614,12 +651,12 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2i-head.glb"),export_format=
 glb=OUT/"juni-v3-2i-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
 report={
-    "stage":"2I-1","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2I-2","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
     "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes), "eyeFit":eye_report, "hairCards":hair_counts, "hairTriangles":hair_triangles, "makeup":groom, "skinVertexColors":len(colors.data),
-    "limitations":["Unapproved 2I candidate; original strand atlas and static hair cards; visual review, rig and garments pending",
+    "limitations":["Unapproved 2I-2 candidate; refined crown, fringe, side and ponytail; static hair, visual review, rig and garments pending",
                    "Preview head has deliberate open crop; complete body retained separately in blend"],
     "renders":["face-"+name+".png" for name in views]
 }

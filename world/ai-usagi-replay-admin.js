@@ -66,7 +66,7 @@ export function createAIUsagiReplay(T){
   }
   return {available:true,body:body.toArray(),pose,hands,missing};
  }
- function build(rows,id){
+ function build(rows,id,{softHands=false}={}){
   const clip=human.build(rows,id);
   const r=character();
   try{
@@ -76,7 +76,7 @@ export function createAIUsagiReplay(T){
     if(status.available){r.rig.quaternion.fromArray(status.body);r.motion.apply(status.pose);}
     return {...k,status,limbs:r.parts.map(p=>p.bones.map(b=>b.quaternion.toArray())),body:r.rig.quaternion.toArray()};
    });
-   return {...clip,keys};
+   return {...clip,keys,softHands};
   }finally{r.dispose();}
  }
  function reset(r){r.motion.reset();r.rig.quaternion.identity();r.hands.forEach(h=>h.reset());r.rig.updateMatrixWorld(true);}
@@ -95,8 +95,9 @@ export function createAIUsagiReplay(T){
   }
   for(const [i,h] of r.hands.entries()){
    const x=a.status.hands[i],y=blend?b.status.hands[i]:x;
-   const amount=x.amount&&y.amount?1:0;
-   const angles=x.angles.map((v,j)=>v.map((n,k)=>n+(y.angles[j][k]-n)*u));
+   // Optional visual fade at observed/missing hand boundaries. It does not fill missing data.
+   const f=u*u*(3-2*u),amount=clip.softHands?x.amount+(y.amount-x.amount)*f:(x.amount&&y.amount?1:0);
+   const angles=clip.softHands&&x.amount!==y.amount?(x.amount?x.angles:y.angles):x.angles.map((v,j)=>v.map((n,k)=>n+(y.angles[j][k]-n)*u));
    h.applyJointPose(amount,angles);
   }
   r.rig.updateMatrixWorld(true);for(const p of r.parts)p.skin.skeleton.update();

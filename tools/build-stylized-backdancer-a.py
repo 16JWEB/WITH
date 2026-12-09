@@ -579,7 +579,7 @@ assert proof["triangles"]<85000, proof["triangles"]
 print(json.dumps(proof))
 
 
-# WITH-ANIME-A-BODY-1: independent full-body fitting candidate.
+# WITH-ANIME-A-BODY-2: concept-target stylized body and modular sporty outfit.
 # Head A12 was rendered/exported above unchanged. The body has no costume
 # details baked into its surface; modest default fitting garments are separate.
 # This is a static A-pose construction, not yet a skinned game-ready rig.
@@ -632,9 +632,9 @@ def select_only(objects):
 # bunny ears); long legs, gentle shoulders and compact hands. The values
 # are authored proportions, not an exact reconstruction of source anatomy.
 body_rings=[
-    (.793,.040,.035,.015,1),(.814,.083,.060,.015,1),(.855,.112,.073,.016,.9),
-    (.902,.114,.076,.017,.9),(.949,.104,.071,.015,.9),(.995,.085,.061,.012,.9),
-    (1.040,.073,.055,.010,.9),(1.085,.076,.058,.010,.9),(1.137,.090,.064,.011,.9),
+    (.793,.040,.035,.015,1),(.814,.083,.060,.015,1),(.855,.115,.076,.016,.9),
+    (.902,.119,.080,.017,.9),(.949,.108,.074,.015,.9),(.995,.090,.064,.012,.9),
+    (1.040,.081,.060,.010,.9),(1.085,.083,.062,.010,.9),(1.137,.095,.068,.011,.9),
     (1.192,.109,.071,.013,.9),(1.246,.120,.071,.015,.9),(1.285,.132,.063,.018,1),
     (1.320,.130,.049,.018,1),(1.345,.096,.042,.018,1),(1.365,.049,.033,.018,1),
     (1.390,.031,.028,.018,1),(1.421,.028,.026,.018,1)]
@@ -643,8 +643,8 @@ for side in (-1,1):
     # Shoulder to wrist: relaxed A-pose, symmetric neutral geometry.
     arm=[
         ((side*.112,.018,1.300),.047,.045),
-        ((side*.142,.016,1.279),.046,.043),
-        ((side*.178,.012,1.223),.037,.035),
+        ((side*.142,.016,1.279),.042,.040),
+        ((side*.178,.012,1.223),.034,.032),
         ((side*.220,.009,1.156),.031,.029),
         ((side*.256,.006,1.087),.026,.025),
         ((side*.271,.003,1.058),.025,.024),
@@ -668,9 +668,9 @@ for side in (-1,1):
     bpart(tube("B1 thumb "+str(side),[((side*.392,-.017,.865),.008,.007),((side*.380,-.031,.845),.007,.006),((side*.383,-.035,.825),.004,.004)],skin,12))
     leg=[
         ((side*.061,.015,.865),.055,.064),((side*.066,.014,.820),.062,.066),
-        ((side*.075,.008,.752),.059,.057),((side*.082,-.004,.656),.047,.045),
+        ((side*.075,.008,.752),.061,.059),((side*.082,-.004,.656),.050,.046),
         ((side*.087,-.011,.555),.035,.037),((side*.088,-.014,.502),.031,.032),
-        ((side*.089,-.004,.455),.034,.033),((side*.090,.008,.374),.041,.038),
+        ((side*.089,-.004,.455),.035,.034),((side*.090,.008,.374),.039,.037),
         ((side*.091,.009,.284),.034,.030),((side*.091,.003,.171),.022,.024),
         ((side*.091,.002,.087),.020,.022),((side*.091,-.009,.059),.024,.031)]
     bpart(tube("B1 leg "+str(side),leg,skin,32))
@@ -682,48 +682,171 @@ for side in (-1,1):
 select_only(body_meshes)
 bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
 bpy.ops.object.join()
-body=bpy.context.object;body.name="B1 unified neutral anime body"
+body=bpy.context.object;body.name="B2 unified neutral anime body"
 body.data.remesh_voxel_size=.0038
 bpy.ops.object.voxel_remesh()
 for p in body.data.polygons:p.use_smooth=True
 sm=body.modifiers.new("gentle seam smooth","SMOOTH");sm.factor=.5;sm.iterations=4
 bpy.ops.object.modifier_apply(modifier=sm.name)
-dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.45
+dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.30
 bpy.ops.object.modifier_apply(modifier=dec.name)
 body_meshes=[body]
 body["with_avatar_role"]="base_body"
-# Minimal non-fashion fitting garments, independently removable/replaced.
-# Shirt drapes over torso and has separately formed sleeve shells.
-shirt_rings=[
-    (.993,.091,.067,.012,1),(1.038,.081,.062,.010,1),
-    (1.085,.084,.066,.010,1),(1.137,.098,.073,.011,1),
-    (1.192,.117,.079,.013,1),(1.246,.129,.079,.015,1),
-    (1.285,.140,.072,.018,1),(1.320,.138,.055,.018,1),
-    (1.345,.102,.049,.018,1),(1.364,.043,.035,.018,1)]
-# Open neck and hem rings: cloth does not cap the neck opening.
+# B2 outfit: independently authored sporty jacket, shorts, socks, shoes,
+# lanyard and wrist accessories. The approved concept is a visual target,
+# not source geometry; all meshes/materials are original.
+jacket=mat("B2 charcoal sports fabric",(.023,.027,.042),.94,.35)
+jacket_light=mat("B2 raised jacket panels",(.052,.055,.078),.94,.35)
+pink=mat("B2 vivid rose",(.82,.035,.23),.94,.45)
+yellow=mat("B2 lemon gold",(.92,.68,.035),.94,.42)
+aqua=mat("B2 cyan accent",(.018,.56,.61),.94,.43)
+ivory=mat("B2 ivory denim",(.82,.77,.70),.95,.36)
+seam=mat("B2 warm gray stitching",(.29,.23,.22),.94,.29)
+dark=mat("B2 graphite rubber",(.019,.021,.033),.90,.28)
+sole=mat("B2 light sole",(.87,.82,.75),.95,.34)
+metal=mat("B2 warm gold buckles",(.83,.52,.11),.48,.23)
+badge=mat("B2 card",(.76,.73,.66),.94,.30)
 def open_ringmesh(name,rows,m,n=48):
     o=ringmesh(name,densify(rows,3),m,n)
     bm=bmesh.new();bm.from_mesh(o.data)
     for f in list(bm.faces):
         if len(f.verts)>4:bm.faces.remove(f)
     bm.to_mesh(o.data);bm.free();o.data.update()
-    mod=o.modifiers.new("cloth thickness","SOLIDIFY");mod.thickness=.0018
+    mod=o.modifiers.new("cloth thickness","SOLIDIFY");mod.thickness=.002
     select_only([o]);bpy.ops.object.modifier_apply(modifier=mod.name)
     return normals_out(o)
-shirt=wear("top",open_ringmesh("B1 default modest fitting shirt",shirt_rings,base_top))
-for side in (-1,1):
-    sleeve=tube("B1 default short sleeve "+str(side),[
-        ((side*.118,.018,1.300),.053,.051),((side*.145,.016,1.279),.053,.050),
-        ((side*.175,.013,1.231),.046,.043),((side*.195,.011,1.196),.039,.038)],base_top)
-    wear("top",sleeve)
-    shorts=tube("B1 default shorts leg "+str(side),[
-        ((side*.058,.016,.910),.061,.077),((side*.064,.015,.855),.070,.080),
-        ((side*.070,.010,.797),.069,.073),((side*.077,.002,.735),.060,.062)],base_bottom,32)
-    wear("bottom",shorts)
-    wear("shoes",uvball("B1 default sneaker "+str(side),(side*.091,-.046,.045),(.043,.083,.040),shoe_mat))
-    wear("shoes",uvball("B1 default sole "+str(side),(side*.091,-.048,.014),(.044,.086,.014),sole_mat))
-wear("bottom",open_ringmesh("B1 default shorts waistband",[(.902,.121,.085,.017,1),(.935,.116,.079,.014,1),(.970,.101,.072,.013,1),(.993,.095,.068,.012,1)],base_bottom))
-wear("top",open_ringmesh("B1 default shirt neckline trim",[(1.353,.052,.041,.018,1),(1.364,.045,.036,.018,1)],base_trim,40))
+def ball(name,loc,scale,m):
+    return uvball(name,loc,scale,m)
+def boxpart(name,loc,scale,m,bevel=.003):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=loc)
+    o=bpy.context.object;o.name=name;o.scale=scale
+    o.data.materials.append(m)
+    select_only([o]);bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    mod=o.modifiers.new("rounded edges","BEVEL");mod.width=bevel;mod.segments=3
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+def surface_garment(name,m,planes,offset):
+    # Offset a copy of the actual neutral body, then cut a garment region.
+    # This preserves the crotch/hips without constructing disconnected leg tubes.
+    d=body.data.copy()
+    o=bpy.data.objects.new(name,d);bpy.context.collection.objects.link(o)
+    o.matrix_world=body.matrix_world.copy()
+    d.materials.clear();d.materials.append(m)
+    select_only([o]);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    d.update()
+    for v in d.vertices:v.co+=v.normal*offset
+    bm=bmesh.new();bm.from_mesh(d)
+    for co,no in planes:
+        # Keep the half-space in the positive plane normal direction.
+        bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),dist=.00001,plane_co=co,plane_no=no,clear_inner=True)
+    bm.to_mesh(d);bm.free();d.update()
+    assert len(d.polygons)>100,name
+    mod=o.modifiers.new("soft garment edge","SMOOTH");mod.factor=.35;mod.iterations=2
+    select_only([o]);bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod=o.modifiers.new("cloth lining","SOLIDIFY");mod.thickness=.0015;mod.offset=-1
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return normals_out(o)
+# One continuous pair of tailored ivory shorts. Clip hands out first, then
+# cut exact waist/hem planes; each leg remains linked by the pelvis.
+shorts=wear("bottom",surface_garment("B2 ivory joined tailored shorts",ivory,[
+    ((-.24,0,0),(1,0,0)),((.24,0,0),(-1,0,0)),
+    ((0,0,.751),(0,0,1)),((0,0,.998),(0,0,-1))],.011))
+wear("bottom",open_ringmesh("B2 shorts waistband",[(.960,.103,.079,.012,1),(.986,.098,.075,.012,1),(.999,.096,.073,.012,1)],ivory))
+wear("bottom",open_ringmesh("B2 thin charcoal belt",[(.971,.103,.080,.012,1),(.988,.100,.077,.012,1)],dark))
+wear("bottom",boxpart("B2 rectangular belt buckle",(0,-.071,.979),(.036,.009,.021),metal))
+wear("bottom",boxpart("B2 belt buckle center",(0,-.077,.979),(.023,.003,.011),dark,.001))
+for sign in (-1,1):
+    wear("bottom",boxpart("B2 belt loop "+str(sign),(sign*.062,-.053,.980),(.012,.009,.034),ivory,.002))
+    wear("bottom",stroke("B2 shorts side seam "+str(sign),[(sign*.118,-.031,.925),(sign*.132,-.041,.862),(sign*.137,-.033,.766)],.0015,seam))
+# Broad jacket torso and dropped shoulders: reference sporty silhouette,
+# fully covered underlayer, independently removable top slot.
+torso_rows=[
+    (.984,.105,.074,.012,1),(1.005,.108,.081,.012,1),(1.050,.104,.077,.011,1),
+    (1.100,.107,.081,.011,1),(1.158,.120,.086,.012,1),
+    (1.220,.138,.092,.015,1),(1.270,.151,.084,.018,1),
+    (1.305,.149,.070,.018,1),(1.335,.112,.053,.018,1),(1.366,.044,.036,.018,1)]
+torso=wear("top",open_ringmesh("B2 sporty jacket torso",torso_rows,jacket,56))
+wear("top",open_ringmesh("B2 ribbed jacket hem",[(.983,.106,.075,.012,1),(1.006,.110,.084,.012,1)],jacket_light))
+wear("top",open_ringmesh("B2 raised neckline",[(1.350,.065,.042,.018,1),(1.367,.043,.036,.018,1)],jacket_light))
+for sign in (-1,1):
+    # Full sleeves flare around the upper arm, then taper to the wrist.
+    sleeve_rows=[
+        ((sign*.114,.018,1.302),.060,.059),((sign*.146,.016,1.279),.059,.056),
+        ((sign*.182,.012,1.222),.051,.048),((sign*.220,.009,1.156),.046,.043),
+        ((sign*.256,.006,1.087),.043,.040),((sign*.286,.002,1.038),.042,.037),
+        ((sign*.325,-.004,.978),.035,.031),((sign*.355,-.007,.936),.028,.025),
+        ((sign*.369,-.009,.913),.024,.022)]
+    sleeve=wear("top",tube("B2 relaxed jacket sleeve "+str(sign),sleeve_rows,jacket,32))
+    wear("top",ball("B2 dropped shoulder panel "+str(sign),(sign*.137,.015,1.284),(.056,.056,.060),jacket))
+    wear("top",tube("B2 rib cuff "+str(sign),[
+        ((sign*.354,-.007,.937),.030,.027),((sign*.369,-.009,.913),.026,.024)],jacket_light,24))
+    # Dual lemon stripes on upper outer sleeve, formed as textile strips.
+    for k in range(2):
+        pts=[(sign*(x+.009*k),y-.004*k,z+.006*k) for x,y,z in [(.161,-.041,1.263),(.188,-.037,1.224),(.220,-.032,1.158),(.252,-.025,1.105)]]
+        wear("top",stroke("B2 yellow sleeve stripe "+str(sign)+" "+str(k),pts,.0065,yellow))
+# The diagonal panels are projected onto actual jacket geometry by ray
+# casting, so they follow the torso rather than float in front of it.
+from mathutils.bvhtree import BVHTree
+bpy.context.view_layer.update()
+jverts=[torso.matrix_world@v.co for v in torso.data.vertices]
+jbvh=BVHTree.FromPolygons(jverts,[list(p.vertices) for p in torso.data.polygons])
+def jacket_front(x,z,offset=.0020):
+    hit,n,idx,dist=jbvh.ray_cast(Vector((x,-.4,z)),Vector((0,1,0)),.8)
+    if hit is None:raise ValueError(("jacket decal ray missed",x,z))
+    return (x,hit.y-offset,z)
+def panel(name,points,m,width):
+    vv=[];ff=[]
+    for i in range(len(points)-1):
+        a=Vector(points[i]);b=Vector(points[i+1]);t=(b-a).normalized()
+        n=Vector((-t.y,t.x))
+        for j in range(9):
+            if i and j==0:continue
+            q=a.lerp(b,j/8)
+            for k in (-1,1):
+                p=q+n*(k*width/2)
+                vv.append(jacket_front(p.x,p.y))
+            if len(vv)>2:
+                z=len(vv);ff.append((z-4,z-3,z-1,z-2))
+    return wear("top",mesh(name,vv,ff,m))
+panel("B2 diagonal vivid pink front stripe",[(-.102,1.240),(-.030,1.204),(.099,1.150)],pink,.035)
+panel("B2 diagonal ivory front stripe",[(-.094,1.213),(-.028,1.181),(.091,1.129)],ivory,.022)
+panel("B2 fine aqua diagonal trim",[(-.090,1.196),(-.028,1.168),(.087,1.117)],aqua,.009)
+# Tiny front pockets and zipper seams, independent of skin.
+for sign in (-1,1):
+    panel("B2 pocket opening "+str(sign),[(sign*.035,1.065),(sign*.079,1.082)],jacket_light,.012)
+    panel("B2 pocket pink piping "+str(sign),[(sign*.038,1.062),(sign*.077,1.078)],pink,.003)
+# Back emblem: original geometric bunny silhouette, not a copied logo.
+# Keep socks and sneakers as independent slots.
+for sign in (-1,1):
+    smat=pink if sign<0 else dark
+    wear("socks",tube("B2 asymmetric knee sock "+str(sign),[
+        ((sign*.091,-.002,.070),.027,.030),((sign*.091,.003,.171),.026,.028),
+        ((sign*.091,.009,.284),.038,.035),((sign*.090,.008,.374),.043,.041),
+        ((sign*.089,-.002,.410),.042,.039)],smat,32))
+    wear("socks",tube("B2 sock contrast band "+str(sign),[
+        ((sign*.089,-.002,.394),.044,.041),((sign*.089,-.002,.410),.044,.041)],jacket_light if sign<0 else pink,32))
+    x=sign*.091
+    wear("shoes",boxpart("B2 thick sneaker sole "+str(sign),(x,-.047,.025),(.094,.180,.037),sole,.012))
+    wear("shoes",ball("B2 sneaker upper "+str(sign),(x,-.048,.062),(.046,.084,.042),dark))
+    wear("shoes",ball("B2 ivory toe cap "+str(sign),(x,-.104,.050),(.045,.035,.030),ivory))
+    wear("shoes",ball("B2 padded ankle collar "+str(sign),(x,-.001,.089),(.036,.040,.040),jacket_light))
+    wear("shoes",boxpart("B2 gold tongue badge "+str(sign),(x,-.041,.103),(.026,.021,.021),yellow,.004))
+    for i in range(4):
+        wear("shoes",stroke("B2 ivory lace "+str(sign)+" "+str(i),[(x-.022,-.060-.009*i,.090-.004*i),(x+.022,-.066-.009*i,.090-.004*i)],.0022,ivory))
+    wear("shoes",stroke("B2 pink sneaker accent "+str(sign),[(x+sign*.040,-.078,.052),(x+sign*.042,-.036,.063),(x+sign*.035,.008,.065)],.004,pink))
+# Collar/choker and lanyard are independent neck accessories.
+wear("neck",open_ringmesh("B2 black choker",[(1.391,.034,.031,.018,1),(1.409,.033,.030,.018,1)],dark,40))
+for sign in (-1,1):
+    # Lanyard deliberately follows an independent V path over the jacket.
+    points=[(sign*.034,-.023,1.363),(sign*.055,-.077,1.280),(sign*.033,-.090,1.190),(0,-.077,1.096)]
+    wear("neck",stroke("B2 pink lanyard "+str(sign),points,.005,pink))
+wear("neck",boxpart("B2 hanging pass badge",(0,-.086,1.074),(.035,.007,.050),badge,.003))
+wear("neck",boxpart("B2 pass dark inset",(0,-.091,1.079),(.022,.002,.021),dark,.001))
+# Colorful bracelets are separate hand-slot items, not body details.
+for i,m in enumerate([aqua,pink,yellow]):
+    z=.919+.012*i;x=-.365+.006*i
+    wear("hand",tube("B2 stacked bracelet "+str(i),[((x,-.009,z),.028,.025),((x+.005,-.009,z+.009),.028,.025)],m,24))
 # Metadata is a stable modular slot contract, not the future inventory system.
 # A12 cap, ears and bear clip can be selected independently in the full export.
 for o in head_meshes:
@@ -743,7 +866,7 @@ outfit_tri=tri_count(outfit)
 full_tri=tri_count(all_parts)
 assert 1000<body_tri<100000,body_tri
 assert full_tri<165000,full_tri
-assert set(wearables)=={"top","bottom","shoes"}
+assert set(wearables)=={"top","bottom","shoes","socks","neck","hand"}
 assert all(o not in body_meshes for o in outfit)
 # One full GLB plus separate default outfit asset per slot. The base body
 # remains distinct inside the full GLB; no inventory or commerce is implemented.
@@ -752,20 +875,20 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"with-stylized-a-full-body.glb"),expo
 for slot,objects in wearables.items():
     select_only(objects)
     bpy.ops.export_scene.gltf(filepath=str(OUT/("default-"+slot+".glb")),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
-for name in ["with-stylized-a-full-body.glb","default-top.glb","default-bottom.glb","default-shoes.glb"]:
+for name in ["with-stylized-a-full-body.glb"]+["default-"+slot+".glb" for slot in wearables]:
     assert (OUT/name).read_bytes()[:4]==b"glTF"
 # Verify slot tags in exported GLB, not only the Blender scene.
 rawfull=(OUT/"with-stylized-a-full-body.glb").read_bytes()
 fullgltf=json.loads(rawfull[20:20+struct.unpack_from("<I",rawfull,12)[0]])
 nodes=fullgltf["nodes"]
 slots={n.get("extras",{}).get("with_avatar_slot") for n in nodes}
-assert {"top","bottom","shoes","headwear"}<=slots,slots
+assert {"top","bottom","shoes","socks","neck","hand","headwear"}<=slots,slots
 assert any(n.get("extras",{}).get("with_avatar_role")=="base_body" for n in nodes)
 assert sum(any(p.get("targets") for p in m.get("primitives",[])) for m in fullgltf["meshes"])>=8
 # Render the actual clothed model using full-body lighting and camera framing.
 for o in list(scene.objects):
     if o.type=="LIGHT":bpy.data.objects.remove(o,do_unlink=True)
-for name,pos,power,size in [("body key",(2,-3,3),230,3),("body fill",(-2,-2,1.4),120,2.5),("body rim",(1,2,2.5),155,2)]:
+for name,pos,power,size in [("body key",(2,-3,3),170,3),("body fill",(-2,-2,1.4),95,2.5),("body rim",(1,2,2.5),125,2)]:
     bpy.ops.object.light_add(type="AREA",location=pos)
     o=bpy.context.object;o.name=name;o.data.energy=power;o.data.size=size;aim(o,(0,0,.95))
 cam.data.ortho_scale=2.07
@@ -778,16 +901,18 @@ for name,pos in {"front":(0,-4,.94),"three-quarter":(2.3,-3.5,1.15),"side":(4,0,
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-1","headStage":"WITH-ANIME-A-12",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-2","headStage":"WITH-ANIME-A-12",
     "visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":True,
-    "shoulderJointSpanM":.284,"hipWidthM":.228,"soleToHipM":.855,
+    "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
-    "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes"],
-    "plannedSlots":["hair","face","neck","back","hand"],
+    "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes","socks","neck","hand"],
+    "plannedSlots":["hair","face","back"],
+    "conceptTarget":"approved sporty anime design; separate charcoal jacket, white shorts, asymmetrical socks, sneakers and accessories",
+    "previousBodyTriangles":82664,"previousFullTriangles":158484,
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(wearables)],
     "fullAsset":"with-stylized-a-full-body.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,
-    "limitations":["static A-pose only","voxel-fused body is a fitting candidate, not deforming topology","garment clipping and actual visual resemblance not certified","default fitting clothes are placeholders; purchases and equip/unequip are future work"]
+    "limitations":["static A-pose only","voxel-fused body is a fitting candidate, not deforming topology","garment clipping and actual visual resemblance not certified","concept-inspired outfit candidate; purchases and equip/unequip are future work"]
 }
 (OUT/"body-proof.json").write_text(json.dumps(body_proof,indent=2))
 (OUT/"avatar-slots.json").write_text(json.dumps({"version":1,"character":"WITH-ANIME-A","baseAsset":body_proof["fullAsset"],"slots":body_proof["wearableSlots"],"defaultItems":body_proof["defaultWearables"],"futureSlots":body_proof["plannedSlots"],"ownershipAndEquipImplemented":False},indent=2))

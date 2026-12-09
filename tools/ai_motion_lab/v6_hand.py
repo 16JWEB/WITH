@@ -42,6 +42,24 @@ def finger_flex(p):
             a=unit(c[j-1]-c[j]);b=unit(c[j+1]-c[j]);out.append(float(np.degrees(np.arccos(np.clip(np.dot(a,b),-1,1)))) if a is not None and b is not None else None)
     return out
 
+def joint_review(u,v,p,q,old,rtm,w,h,scale):
+    """Per-joint image agreement; scores are gates, not calibrated probabilities."""
+    mp=points(old,w,h) if old is not None else None
+    rp=np.asarray(rtm['points_xy']) if rtm is not None else None
+    rq=np.asarray(rtm['second_scale_xy']) if rtm is not None else None
+    mask=(np.asarray(rtm['simcc_scores'])>=.35)&(np.asarray(rtm['second_scale_scores'])>=.35) if rtm is not None else np.zeros(21,bool)
+    a,b=normalized(p),normalized(q)
+    rows=[]
+    for i in range(21):
+        crop=float(np.linalg.norm(u[i]-v[i])/scale)
+        m=float(np.linalg.norm(u[i]-mp[i])/scale) if mp is not None and np.isfinite(mp[i]).all() else None
+        r=float(max(np.linalg.norm(u[i]-rp[i]),np.linalg.norm(u[i]-rq[i]))/scale) if mask[i] and np.isfinite(rp[i]).all() and np.isfinite(rq[i]).all() else None
+        errors=[x for x in (m,r) if x is not None]
+        status='disagreement' if crop>.20 or any(x>.25 for x in errors) else ('three_model_2d_agreement' if len(errors)==2 else 'two_model_2d_agreement' if errors else 'uncorroborated')
+        dz=float(abs(a[i,2]-b[i,2])) if a is not None and b is not None else None
+        rows.append({'joint':i,'status':status,'crop_2d_error':crop,'mediapipe_2d_error':m,'rtmpose_2d_error':r,'peclr_relative_depth_scale_error':dz,'physical_depth_verified':False})
+    return rows
+
 def evidence(model,frame,box,slot,slots,old,rtm,w,h):
     p,u=model.infer(frame,box,1.3);q,v=model.infer(frame,box,1.55);a=normalized(p);b=normalized(q);s=float(np.linalg.norm(u[9]-u[0]));s2=float(np.linalg.norm(v[9]-v[0]));scale=max(s,s2,1.)
     err2=float(np.median(np.linalg.norm(u-v,axis=1))/scale);err3=float(np.median(np.linalg.norm(a-b,axis=1))) if a is not None and b is not None else None
@@ -56,7 +74,9 @@ def evidence(model,frame,box,slot,slots,old,rtm,w,h):
         if valid.sum()>=5:rtm_err=float(np.median(np.linalg.norm(u[valid]-r[valid],axis=1))/max(1,float(rtm['quality']['palm_pixels'])))
     corroboration=mp_err is not None and mp_err<=.25 if old is not None else rtm_err is not None and rtm_err<=.25
     good=bool(5<=s<=1.4*slot['radius'] and .65<=s2/s<=1.55 and err2<=.20 and err3 is not None and err3<=.18 and rotation is not None and rotation<=25 and wrist<=.38 and (not rivals or min(rivals)-wrist>=.12) and np.all((u[:,0]>=0)&(u[:,0]<w)&(u[:,1]>=0)&(u[:,1]<h)) and corroboration)
-    return {'track_id':slot['track_id'],'side':slot['side'],'status':'corroborated_model_local_candidate' if good else 'unconfirmed','xyz_model':p.tolist(),'xy_source':u.tolist(),'second_xyz_model':q.tolist(),'second_xy_source':v.tolist(),'quality':{'scale_agreement_2d':err2,'scale_agreement_3d_root_normalized':err3,'scale_palm_rotation_deg':rotation,'wrist_distance_ratio':wrist,'palm_pixels':s,'mediapipe_2d_median_distance':mp_err,'rtmpose_2d_median_distance':rtm_err,'finger_flex_median_disagreement_deg':flex_mae},'root_relative_depth_normalized':a[:,2].tolist() if a is not None else None,'palm_quaternion_model_xyzw':palm_q(p).tolist() if palm_q(p) is not None else None,'finger_flex_deg':finger_flex(p)}
+    joints=joint_review(u,v,p,q,old,rtm,w,h,scale)
+    good=good and all(joints[i]['status'] in ('three_model_2d_agreement','two_model_2d_agreement') for i in (0,5,9,13,17)) and sum(j['status']=='disagreement' for j in joints)<=3
+    return {'joint_review_v7':joints,'physical_rotation_verified':False,'track_id':slot['track_id'],'side':slot['side'],'status':'corroborated_model_local_candidate' if good else 'unconfirmed','xyz_model':p.tolist(),'xy_source':u.tolist(),'second_xyz_model':q.tolist(),'second_xy_source':v.tolist(),'quality':{'scale_agreement_2d':err2,'scale_agreement_3d_root_normalized':err3,'scale_palm_rotation_deg':rotation,'wrist_distance_ratio':wrist,'palm_pixels':s,'mediapipe_2d_median_distance':mp_err,'rtmpose_2d_median_distance':rtm_err,'finger_flex_median_disagreement_deg':flex_mae},'root_relative_depth_normalized':a[:,2].tolist() if a is not None else None,'palm_quaternion_model_xyzw':palm_q(p).tolist() if palm_q(p) is not None else None,'finger_flex_deg':finger_flex(p)}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

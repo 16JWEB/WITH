@@ -20,10 +20,32 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const fit=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];};
  function crescent(r,p){const s=new T.Shape();s.moveTo(0,r);s.bezierCurveTo(-r*1.2,r,-r*1.2,-r,0,-r);s.bezierCurveTo(r*.55,-r,r*.88,-r*.48,r*.86,-r*.03);s.bezierCurveTo(r*.45,-r*.58,-r*.48,-r*.46,-r*.48,r*.12);s.bezierCurveTo(-r*.48,r*.66,-r*.14,r*.90,0,r);s.closePath();return mesh(new T.ExtrudeGeometry(s,{depth:r*.14,bevelEnabled:true,bevelSize:r*.035,bevelThickness:r*.035,bevelSegments:2,steps:1,curveSegments:n}),gold,p);}
  if(id==='moon-hair'){
-  surface(16,n*2,(v,a)=>{const line=1.53+.30*Math.max(0,Math.cos(a))-.09*Math.max(0,-Math.cos(a));return fit(2.12-(2.12-line)*v,a,.035+.035*Math.sin(Math.PI*v)+.010*Math.sin(Math.PI*v)*Math.cos(a*24));},hair);
-  for(let j=0;j<17;j++){const a=(j-8)*.18+Math.PI,pts=[];for(let i=0;i<=12;i++){const v=.16+.83*i/12,az=a+.07*Math.sin(v*Math.PI),line=1.53+.30*Math.max(0,Math.cos(az))-.09*Math.max(0,-Math.cos(az));pts.push(fit(2.12-(2.12-line)*v,az,.041+.035*Math.sin(Math.PI*v)+.010*Math.sin(Math.PI*v)*Math.cos(az*24)));}tube(pts,.006,j%2?hair:light);}
+  // Thick sculpted rear hair, retaining the existing face and ears.
+  const rearWeight=a=>smooth((.35-Math.cos(a))/1.35);
+  const hairPoint=(v,a,extra=0)=>{
+   const rear=rearWeight(a),front=Math.max(0,Math.cos(a));
+   const line=1.49+.34*front-.37*rear+.025*rear*Math.cos(a*8);
+   const y=2.12-(2.12-line)*v;
+   const fullness=Math.sin(Math.PI*v)**.7;
+   const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
+   const lift=(.034+.063*fullness+.17*rear*fullness+.055*rear*Math.sin(Math.PI*v/2)+(.013+.021*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
+   return fit(y,a,lift);
+  };
+  surface(compact?32:48,compact?112:192,(v,a)=>hairPoint(v,a),hair).name='Full golden rear hair volume';
+  const midGold=mat(0xf4bb4c,.46);
+  for(let j=0;j<13;j++){
+   const center=Math.PI+(j-6)*.205;
+   const lock=surface(compact?18:28,12,(v,angle)=>{
+    const u=angle/tau,progress=.25+.75*v;
+    const width=(.12+.055*Math.sin(Math.PI*v))*(1-.63*v);
+    const az=center+.10*Math.sin(Math.PI*v)*Math.sin(center)+(u-.5)*width*2;
+    return hairPoint(progress,az,.025*Math.sin(Math.PI*u)**.85*Math.sin(Math.PI*v)**.7+.006);
+   },j%3===0?midGold:hair);
+   lock.name='Curved rear hair lock '+j;
+  }
   for(const sign of [-1,1]){
-   ell(sign*.65,1.94,.08,.26,.25,.25,hair);
+   ell(sign*.65,1.94,.08,.29,.27,.29,hair);
+   ell(sign*.68,1.87,-.16,.26,.25,.28,hair);
    for(let j=0;j<5;j++){const a=(j-2)*.37;const lock=ell(sign*.65+.17*Math.sin(a),1.94+.035*Math.cos(a),.12,.072,.235,.205,j%2?hair:light);lock.rotation.z=-a*.45;}ell(sign*.67,1.98,.28,.14,.14,.075,gold);ell(sign*.67,1.98,.332,.105,.105,.05,red);
    const tail=new T.Group();tail.position.set(sign*.73,1.86,-.12);tail.userData.moonTail=sign;root.add(tail);
    const c=new T.CatmullRomCurve3([[0,0,0],[sign*.32,-.31,-.15],[sign*.39,-.72,-.20],[sign*.34,-1.08,-.09],[sign*.38,-1.34,.08],[sign*.52,-1.28,.18]].map(v=>new T.Vector3(...v))),steps=compact?20:36,frames=c.computeFrenetFrames(steps,false);

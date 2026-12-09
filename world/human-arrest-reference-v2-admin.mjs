@@ -4,7 +4,10 @@ import {createArrestQuick} from './human-arrest-quick-admin.mjs';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
 export const DATA_SHA='fe1927f26800883616561b3d325d3275cc009f7fde4bc5f675b2c04450e827a1';
-const core=[11,13,15,12,14,16,23,25,27,24,26,28], fingers=['thumb','index','middle','ring','pinky'];
+// MediaPipe uses anatomical side; WITH's rest rig labels L at negative X, R at positive X.
+// Front-facing reference: subject right (12/14/16,24/26/28) belongs to rig L.
+// Keep identity fixed through crossing poses rather than sorting joints per frame.
+const core=[12,14,16,11,13,15,24,26,28,23,25,27], fingers=['thumb','index','middle','ring','pinky'];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const finite=(p,n)=>Array.isArray(p)&&p.length===n&&p.every(Number.isFinite);
 export function validateReference(d){
@@ -32,7 +35,7 @@ export function createArrestReference(T,d){
  function apply(frame){
   const result=base.apply(frame),sample=clamp(frame/3,0,411),idx=Math.round(sample),r=rows[idx];let active=0;
   // Do not transfer hand ownership across gaps/camera cut. Fade candidates to neutral outside a short measured neighborhood.
-  for(const [side,s] of [[0,'L'],[1,'R']]){
+  for(const [side,s] of [[0,'R'],[1,'L']]){
    let nearest=null;
    for(let i=Math.max(0,idx-1);i<=Math.min(411,idx+1);i++){
     if((i<117)!==(sample<350/3))continue;

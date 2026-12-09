@@ -1,7 +1,7 @@
 name: Administrator preview navigation validation
 on:
   push:
-    branches: ['fix/admin-preview-navigation']
+    branches: ['fix/admin-preview-navigation', 'admin/dance-playback-priority']
   workflow_dispatch:
 permissions:
   contents: read

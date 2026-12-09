@@ -12,11 +12,11 @@ export function buildJuniCage(){
  const rings=rows.map(([y,rx,rz,zc],i)=>Array.from({length:N},(_,j)=>{
   const a=j*TAU/N,s=Math.sin(a),c=Math.cos(a);
   // Front rib plane, subtle paired pectoral contours, rear scapular plane.
-  const clav=(i===10?.002:i===9?.001:0)*Math.abs(s);
+  const clav=(i===10?-.010:i===9?-.004:0)*Math.abs(s);
   const front=Math.max(0,c),back=Math.max(0,-c);
   const pec=(i===7||i===8?.015:0)*front*Math.exp(-((Math.abs(s)-.46)**2)/.09);
   const scap=(i===8||i===9?.009:0)*back*Math.exp(-((Math.abs(s)-.55)**2)/.10);
-  const trap=(i===10?.011:i===11?.005:0)*(1-Math.abs(s));
+  const trap=(i===10?.013:i===11?.009:0)*(1-Math.abs(s));
   const glute=(i===0||i===1?.012:0)*back*Math.exp(-((Math.abs(s)-.54)**2)/.13);
   return add(rx*s,y-clav+trap,zc+rz*c+pec-scap-glute);
  }));
@@ -30,23 +30,28 @@ export function buildJuniCage(){
   const angles=loop.map(k=>Math.atan2(p[k][d[1]]-center[d[1]],p[k][d[0]]-center[d[0]]));
   let winding=0;for(let j=0;j<angles.length;j++){let q=angles[(j+1)%angles.length]-angles[j];while(q>Math.PI)q-=TAU;while(q< -Math.PI)q+=TAU;winding+=q;}
   if(Math.abs(winding)<Math.PI)throw Error('Degenerate opening');
-  const sign=Math.sign(winding),start=angles[0];let prev=loop;
-  for(const [along,u,v,ru,rv] of sections){const next=loop.map((_,j)=>{const a=start+sign*j*TAU/loop.length,q=[0,0,0];q[axis]=along;q[d[0]]=u+ru*Math.cos(a);q[d[1]]=v+rv*Math.sin(a);return add(...q);});
+  const sign=Math.sign(winding),start=angles[0];let prev=loop,section=0;
+  // Follow the actual angular spacing at the branch opening, then relax to an even ring.
+  const unwrapped=[start];for(let j=1;j<angles.length;j++){let delta=angles[j]-angles[j-1];while(delta>Math.PI)delta-=TAU;while(delta< -Math.PI)delta+=TAU;unwrapped.push(unwrapped[j-1]+delta);}
+  for(const [along,u,v,ru,rv] of sections){const blend=Math.min(1,(++section)/3);const next=loop.map((_,j)=>{const a=unwrapped[j]*(1-blend)+(start+sign*j*TAU/loop.length)*blend,q=[0,0,0];q[axis]=along;q[d[0]]=u+ru*Math.cos(a);q[d[1]]=v+rv*Math.sin(a);return add(...q);});
    for(let j=0;j<prev.length;j++)quad(prev[j],prev[(j+1)%prev.length],next[(j+1)%prev.length],next[j]);prev=next;
   }cap(prev);
  }
+ // Build one opening and reflect its ordered boundary for the other shoulder.
+ // Matching phase eliminates different left/right diagonal twists at the deltoid.
+ const armBoundary=[];
+ for(let j=4;j<=8;j++)armBoundary.push([8,j]);
+ for(let i=9;i<=10;i++)armBoundary.push([i,8]);
+ for(let j=7;j>=4;j--)armBoundary.push([10,j]);
+ armBoundary.push([9,4]);
  for(const side of [1,-1]){
-  const lo=side===1?4:16,hi=lo+4,loop=[];
-  for(let j=lo;j<=hi;j++)loop.push(rings[8][j]);
-  for(let i=9;i<=10;i++)loop.push(rings[i][hi]);
-  for(let j=hi-1;j>=lo;j--)loop.push(rings[10][j]);
-  loop.push(rings[9][lo]);
-  extend(loop,0,[[.205,1.418,-.006,.055,.064],[.246,1.425,-.006,.054,.057],[.305,1.430,-.004,.051,.049],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
+  const loop=armBoundary.map(([i,j])=>rings[i][side===1?j:(N-j)%N]);
+  extend(loop,0,[[.199,1.427,-.006,.052,.063],[.225,1.435,-.006,.057,.060],[.260,1.435,-.005,.054,.054],[.305,1.434,-.004,.050,.048],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
  }
  // Pelvis bifurcation: both upper-leg openings share one crotch seam.
  const bottom=rings[0],bridge=[bottom[0],add(0,.795,.038),add(0,.778,-.008),add(0,.795,-.054),bottom[12]];
  const right=[...bottom.slice(0,13),...bridge.slice(1,-1).reverse()];
- const left=[...bottom.slice(12),bottom[0],...bridge.slice(1,-1)];
+ const left=[...Array.from({length:13},(_,j)=>bottom[(N-j)%N]),...bridge.slice(1,-1).reverse()];
  for(const [s,loop] of [[1,right],[-1,left]])extend(loop,1,[
  [.775,s*.093,-.017,.081,.101],[.710,s*.095,-.009,.076,.087],[.625,s*.098,-.001,.066,.072],[.535,s*.100,.004,.052,.055],
  [.465,s*.100,.009,.043,.046],[.423,s*.101,.002,.044,.046],[.345,s*.100,-.012,.052,.054],[.245,s*.098,-.013,.047,.047],

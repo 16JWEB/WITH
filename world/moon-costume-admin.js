@@ -24,11 +24,12 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const rearWeight=a=>smooth((.35-Math.cos(a))/1.35);
   const hairPoint=(v,a,extra=0)=>{
    const rear=rearWeight(a),front=Math.max(0,Math.cos(a));
-   const line=1.49+.34*front-.37*rear+.025*rear*Math.cos(a*8);
+   // Extend the back hair to the lower head/upper back, without lowering the front hairline.
+   const line=1.49+.34*front-.67*rear+.038*rear*Math.cos(a*8);
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
-   const lift=(.034+.063*fullness+.17*rear*fullness+.055*rear*Math.sin(Math.PI*v/2)+(.013+.021*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
+   const lift=(.034+.063*fullness+.17*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.013+.021*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
    return fit(y,a,lift);
   };
   surface(compact?32:48,compact?112:192,(v,a)=>hairPoint(v,a),hair).name='Full golden rear hair volume';
@@ -37,11 +38,11 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const center=Math.PI+(j-6)*.205;
    const lock=surface(compact?18:28,12,(v,angle)=>{
     const u=angle/tau,progress=.25+.75*v;
-    const width=(.12+.055*Math.sin(Math.PI*v))*(1-.63*v);
+    const width=(.12+.055*Math.sin(Math.PI*v))*(1-.44*v);
     const az=center+.10*Math.sin(Math.PI*v)*Math.sin(center)+(u-.5)*width*2;
     return hairPoint(progress,az,.025*Math.sin(Math.PI*u)**.85*Math.sin(Math.PI*v)**.7+.006);
    },j%3===0?midGold:hair);
-   lock.name='Curved rear hair lock '+j;
+   lock.name='Extended curved rear hair lock '+j;
   }
   for(const sign of [-1,1]){
    ell(sign*.65,1.94,.08,.29,.27,.29,hair);

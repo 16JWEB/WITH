@@ -64,7 +64,7 @@ jobs:
             await frame.waitForFunction(()=>document.querySelector('#seek')?.max==='1236'&&document.querySelector('#stage canvas')&&!document.querySelector('#play')?.disabled,{},{timeout:120000});
             await frame.locator('#front').click();
             await frame.locator('#trackOverlay').uncheck();
-            await frame.locator('#rigOverlay').check();
+            await frame.locator('#rigOverlay').uncheck();
             await frame.locator('#stage').scrollIntoViewIfNeeded();
             const capture=async(f,name)=>{
               const state=await frame.evaluate(async f=>{
@@ -96,7 +96,7 @@ jobs:
             }
             assert.equal(report.fullSamples.length,1236);
             assert.equal(errors.length,0,errors.join('\n'));
-            report.status='rendered';report.errors=errors;report.model='2I-5 head/hair on 2E body, experimental neck seam';report.sourceVideoUploaded=false;
+            report.rigOverlay=false;report.status='rendered';report.errors=errors;report.model='2I-5 head/hair on 2E body, experimental neck seam';report.sourceVideoUploaded=false;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
           finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
           JS
@@ -104,12 +104,12 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R22_2I5_full_41.2s.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R22_2I5_clean_41.2s.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r22-full-juni-2i5
+          name: arrest-r22-clean-juni-2i5
           path: |
             /tmp/arrest-r7/output/report.json
-            /tmp/arrest-r7/output/JUNI_R22_2I5_full_41.2s.mp4
+            /tmp/arrest-r7/output/JUNI_R22_2I5_clean_41.2s.mp4
           retention-days: 3

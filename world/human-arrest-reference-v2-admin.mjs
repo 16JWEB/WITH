@@ -4,6 +4,7 @@ import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=19';
 import {composeFullR19,donorWeightAt} from './human-arrest-full-r19-admin.mjs?v=19';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 import {stabilizePalmTrack} from './human-arrest-source-lock-r18-admin.mjs';
+import {anatomy} from './master-motion-v2-admin.js?v=1';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
 export const DATA_SHA='fe1927f26800883616561b3d325d3275cc009f7fde4bc5f675b2c04450e827a1';
 // MediaPipe uses anatomical side; WITH's rest rig labels L at negative X, R at positive X.
@@ -177,6 +178,12 @@ export function applyR21Annotations(data){
   }
   return result;
  }
+ // R26: use the existing rig's authored anatomical limits in local rest space.
+ // These are animation safety limits, not clinical anatomy or collision detection.
+ export function r26ConstrainFinger(name,offset){
+  if(!/^(thumb|index|middle|ring|pinky)[123][LR]$/.test(name)||!finite(offset,4)||Math.hypot(...offset)<1e-8)throw Error('invalid finger rotation');
+  return anatomy.constrain(name,offset).q;
+ }
  function r21Head(f){
  const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
  let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
@@ -211,6 +218,13 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
    joints.push({bone,offset:offset.normalize(),rest:bone.quaternion.clone(),index:1+4*j+k-1,limit:(k===1?100:k===2?110:80)*Math.PI/180});
   }
   handRest[s]={basis:restBasis,joints};
+ }
+ function constrainFinger(j){
+  const q=j.bone.quaternion.clone().normalize(),relative=j.rest.clone().invert().multiply(q).normalize();
+  const limited=j.rest.clone().multiply(Q().fromArray(r26ConstrainFinger(j.bone.name,relative.toArray()))).normalize();
+  const change=q.angleTo(limited);
+  j.bone.quaternion.copy(limited);
+  return change;
  }
  const skeletonRest=target.rig.skeleton.bones.map(n=>({n,parent:n.parent,p:n.position.clone(),s:n.scale.clone()}));
  const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
@@ -249,7 +263,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   return {x,lo,hi,u,r:rows[u<.5?lo:hi]};
  }
  function apply(frame){
-  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0,handOrientationFiltered=0,ambiguousFingerJoints=0;
+  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0,handOrientationFiltered=0,ambiguousFingerJoints=0,fingerLimitCorrections=0,maxFingerLimitCorrection=0;
   const donorWeight=fullPositionLock?donorWeightAt(frame):0,primaryWeight=1-donorWeight;
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3]*primaryWeight;
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
@@ -332,7 +346,9 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
       const restDir=j.offset.clone().applyQuaternion(j.rest),swing=Q().setFromUnitVectors(restDir,v);
       const angle=Q().angleTo(swing),goal=Q().slerp(swing,Math.min(1,j.limit/Math.max(1e-6,angle))).multiply(j.rest).normalize();
       const fingerWeight=Math.min(blend,segment.support*.82)*segment.coherence;
-      j.bone.quaternion.slerpQuaternions(j.rest,goal,fingerWeight).normalize();j.bone.updateMatrixWorld(true);fingerJoints++;
+      j.bone.quaternion.slerpQuaternions(j.rest,goal,fingerWeight).normalize();
+      const correction=constrainFinger(j);if(correction>1e-6)fingerLimitCorrections++;maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);
+      j.bone.updateMatrixWorld(true);fingerJoints++;
      }
     }
    }
@@ -378,6 +394,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
       return [Q().slerp(swing,Math.min(1,j.limit/Math.max(1e-6,Q().angleTo(swing)))).multiply(j.rest).normalize(),w];
      }));
      if(goal)j.bone.quaternion.slerp(goal,Math.min(1,amount)).normalize();
+     const correction=constrainFinger(j);if(correction>1e-6)fingerLimitCorrections++;maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);
      j.bone.updateMatrixWorld(true);
     }
    }
@@ -388,7 +405,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

@@ -38,7 +38,14 @@ jobs:
           curl -fL --retry 2 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o /tmp/hand.task
           set -o pipefail
           python tools/ai_motion_lab/test_hand_v8.py --image /tmp/hand.jpg --mp /tmp/hand.task --peclr /tmp/peclr/peclr.onnx | tee v8-evidence.txt
+      - name: Independent public hand fixture
+        run: |
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-assets/right_hands.jpg -o /tmp/hand2.jpg
+          set -o pipefail
+          python tools/ai_motion_lab/test_hand_v8.py --image /tmp/hand2.jpg --mp /tmp/hand.task --peclr /tmp/peclr/peclr.onnx | tee v8-independent-evidence.txt
       - uses: actions/upload-artifact@v4
         with:
           name: v8-coordinate-evidence
-          path: v8-evidence.txt
+          path: |
+            v8-evidence.txt
+            v8-independent-evidence.txt

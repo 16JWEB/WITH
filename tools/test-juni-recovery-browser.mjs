@@ -22,6 +22,14 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
   else{assert(Math.abs(Number(a.pelvisYaw)+64)<2,'whole body turns to side');assert(Math.abs(Number(a.chestYaw)-Number(a.pelvisYaw))<15,'chest follows pelvis');assert(Math.abs(Number(a.headYaw)-Number(a.pelvisYaw))<20,'head follows pelvis');}
   await page.screenshot({path:'artifacts/juni-recovery/'+name+'-palmturn-'+ms+'.png'});
  }
+ await d.locator('#shellDanceMode').selectOption('profileturn');
+ for(const ms of [7180,7530,7900,8500,9000,10000,10800,11200]){
+  await d.locator('#shellDanceSeek').fill(String(ms));await f.locator('#shellDanceDialog[data-mode="profileturn"][data-frame="'+Math.round(ms*.12)+'"]').waitFor();
+  const a=await d.evaluate(el=>({...el.dataset}));
+  if(ms>=7530&&ms<=10000)assert(Number(a.pelvisYaw)<0);
+  if(ms===7900)assert.equal(a.wristRepair,'true');
+  await page.screenshot({path:'artifacts/juni-recovery/'+name+'-profile-'+ms+'.png'});
+ }
  await d.locator('#shellDanceMode').selectOption('wristturn');await f.locator('#shellDanceDialog[data-mode="wristturn"]').waitFor();
  await d.locator('#shellDanceSeek').fill('7900');await f.locator('#shellDanceDialog[data-frame="948"][data-wrist-repair="true"]').waitFor();
  const fit=Number(await d.getAttribute('data-camera-distance'));

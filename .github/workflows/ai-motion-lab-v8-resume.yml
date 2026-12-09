@@ -7,6 +7,7 @@ on:
       - 'tools/ai_motion_lab/extract_video.py'
       - 'tools/ai_motion_lab/test_wrist_roi_v8.py'
       - 'tools/ai_motion_lab/v8_local_track.py'
+      - 'tools/ai_motion_lab/audit_private_v8_coverage.py'
       - '.github/workflows/ai-motion-lab-v8-resume.yml'
   workflow_dispatch:
 permissions:
@@ -128,3 +129,13 @@ jobs:
           assert not summary['physical_depth_verified']
           print(json.dumps(dict(summary,scope='public image-derived video, not private source')))
           PY
+
+      - name: Verify complete checkpoint coverage and unconfirmed joint accounting
+        shell: bash
+        run: |
+          p=/tmp/v8-public
+          python tools/ai_motion_lab/audit_private_v8_coverage.py "$p/checkpoints" --frames 31 --require-complete
+          mv "$p/checkpoints/000030.json" "$p/last.json"
+          if python tools/ai_motion_lab/audit_private_v8_coverage.py "$p/checkpoints" --frames 31 --require-complete; then exit 1; fi
+          mv "$p/last.json" "$p/checkpoints/000030.json"
+          python tools/ai_motion_lab/audit_private_v8_coverage.py "$p/checkpoints" --frames 31 --require-complete

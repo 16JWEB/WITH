@@ -91,9 +91,39 @@ def merge_poses(candidates,w,h,max_people):
     for i,c in enumerate(accepted):c["candidate_index"]=i
     return accepted
 
-def detect_poses(det,mp,cv2,frame,max_people,tiled):
+def wrist_support(c):
+    """Count visible elbow/wrist pairs without fabricating a hidden landmark."""
+    p=c['normalized']
+    return sum(all(p[i] is not None and min(p[i].get('visibility') or 0,p[i].get('presence') or 0)>=.5 for i in pair)
+               for pair in ((13,15),(14,16)))
+
+def merge_wrist_roi(full,crops,w,h,max_people):
+    """Conservative V8 supplemental ROI selection; retain full-frame candidates unless a torso-matched crop adds visible wrists."""
+    import numpy as np
+    selected=list(full)
+    for q in crops:
+        a=torso_signature(q,w,h)
+        if a is None:continue
+        matches=[]
+        for j,v in enumerate(selected):
+            b=torso_signature(v,w,h)
+            if b is None:continue
+            s=max(a[2],b[2])
+            if .5<=a[2]/b[2]<=2 and np.linalg.norm(a[1]-b[1])<.22*s and np.linalg.norm(a[0]-b[0],axis=1).mean()<.30*s:
+                matches.append(j)
+        if len(matches)>1:continue
+        if matches:
+            j=matches[0]
+            if wrist_support(q)>wrist_support(selected[j]):selected[j]=q
+        elif len(selected)<max_people:selected.append(q)
+    for i,c in enumerate(selected):c['candidate_index']=i
+    return selected[:max_people]
+
+def detect_poses(det,mp,cv2,frame,max_people,tiled,wrist_tiles=False):
     h,w=frame.shape[:2];candidates=[]
-    for box in pose_regions(w,h,tiled):
+    full_count=0
+    for box in pose_regions(w,h,tiled or wrist_tiles):
+        if wrist_tiles and box!=(0,0,w,h) and full_count>=3 and any(wrist_support(c) for c in candidates[:full_count]):continue
         x,y,x1,y1=box
         rgb=cv2.cvtColor(frame[y:y1,x:x1],cv2.COLOR_BGR2RGB)
         p=det.detect(mp.Image(image_format=mp.ImageFormat.SRGB,data=rgb))
@@ -103,6 +133,8 @@ def detect_poses(det,mp,cv2,frame,max_people,tiled):
             # Cropped detections must have reliable torso support; full-frame raw behavior is preserved.
             if box!=(0,0,w,h) and torso_signature(c,w,h) is None:continue
             candidates.append(c)
+        if box==(0,0,w,h):full_count=len(candidates)
+    if wrist_tiles:return merge_wrist_roi(candidates[:full_count],candidates[full_count:],w,h,max_people)
     if tiled:return merge_poses(candidates,w,h,max_people)
     for i,c in enumerate(candidates):c["candidate_index"]=i
     return candidates
@@ -149,7 +181,7 @@ def run(a):
                     if idx>=len(ts) or bgr.shape[:2]!=(stream["height"],stream["width"]):raise ValueError("Decode/probe mismatch")
                     h,w=bgr.shape[:2]
                     im=mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB))
-                    poses=detect_poses(pose,mp,cv2,bgr,a.max_people,a.pose_tiles);q=hand.detect(im)
+                    poses=detect_poses(pose,mp,cv2,bgr,a.max_people,a.pose_tiles,a.pose_wrist_tiles);q=hand.detect(im)
                     if not len(q.hand_landmarks)==len(q.hand_world_landmarks)==len(q.handedness):raise ValueError("Incomplete hand result")
                     hands=[{"candidate_index":i,"normalized":points(n,21),"model_world":points(m,21),"handedness":[{"label":c.category_name,"score":finite(c.score)} for c in sides]} for i,(n,m,sides) in enumerate(zip(q.hand_landmarks,q.hand_world_landmarks,q.handedness))]
                     row={"frame":idx,"source_pts_seconds":ts[idx],"relative_seconds":ts[idx]-ts[0],"poses":poses,"hands":hands,"identity_status":"unassociated_frame_candidates"}
@@ -169,7 +201,7 @@ def run(a):
             if writer:writer.release();writer=None
             if counts["frames"]!=len(ts):raise RuntimeError(f"Truncated decode: {counts['frames']}/{len(ts)}")
             if digest(a.source)!=source_hash:raise RuntimeError("Source changed during inference")
-            report={"status":"raw_candidates_complete","source_sha256":source_hash,"pose_model_sha256":digest(a.pose_model),"hand_model_sha256":digest(a.hand_model),"width":stream["width"],"height":stream["height"],"nominal_fps":fps,"pose_tiles":a.pose_tiles,"counts":counts,"elapsed_seconds":time.perf_counter()-start,"timestamp_source":"ffprobe best_effort_timestamp_time","limitations":["landmarks are model estimates, not calibrated world coordinates","handedness is model output; mirror status unknown","candidate order is not identity; hands are not assigned to bodies","no interpolation or invented missing detections","overlay uses constant nominal FPS, JSONL source timestamps are authoritative","no game motion validation"]}
+            report={"status":"raw_candidates_complete","source_sha256":source_hash,"pose_model_sha256":digest(a.pose_model),"hand_model_sha256":digest(a.hand_model),"width":stream["width"],"height":stream["height"],"nominal_fps":fps,"pose_tiles":a.pose_tiles,"pose_wrist_tiles":a.pose_wrist_tiles,"counts":counts,"elapsed_seconds":time.perf_counter()-start,"timestamp_source":"ffprobe best_effort_timestamp_time","limitations":["landmarks are model estimates, not calibrated world coordinates","handedness is model output; mirror status unknown","candidate order is not identity; hands are not assigned to bodies","no interpolation or invented missing detections","overlay uses constant nominal FPS, JSONL source timestamps are authoritative","no game motion validation"]}
             (root/"manifest.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
             os.rename(root,a.output)
             print(json.dumps(report,indent=2))
@@ -183,6 +215,7 @@ def main():
     p.add_argument("--source-sha256")
     p.add_argument("--max-people",type=int,choices=range(1,9),default=5)
     p.add_argument("--pose-tiles",action="store_true",help="Supplement full-frame detection with overlapping square crops")
+    p.add_argument("--pose-wrist-tiles",action="store_true",help="Optional conservative torso-matched tile recovery for visible elbow/wrist pairs")
     p.add_argument("--overlay",action="store_true")
     run(p.parse_args())
 

@@ -1,4 +1,4 @@
-name: Arrest R7 actual JUNI render review
+name: Arrest R8 actual JUNI hand render review
 on:
   workflow_dispatch:
   push:
@@ -20,6 +20,8 @@ jobs:
           node-version: '22'
       - name: Install pinned browser and Three.js
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
           npm install --prefix /tmp/arrest-r7 --no-save three@0.170.0 playwright@1.51.1
           /tmp/arrest-r7/node_modules/.bin/playwright install --with-deps chromium
           mkdir -p /tmp/arrest-r7/output/frames
@@ -55,7 +57,7 @@ jobs:
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,legend:document.querySelector('#overlayLegend').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert(state.width>0&&state.height>0);
               await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
@@ -64,6 +66,7 @@ jobs:
             for (const f of [0,90,180,349,350,510,690,774,780,795,804,825,885,1080,1235]) report.samples.push(await capture(f,'sample-'+f+'.png'));
             for(let f=774,n=0;f<=885;f+=3,n++) await capture(f,'frames/'+String(n).padStart(4,'0')+'.png');
             assert.equal(errors.length,0,errors.join('\n'));
+            assert(report.samples.every(s=>s.detail.includes('손가락 관절')),'R8 diagnostics missing');
             report.status='rendered';report.errors=errors;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
           finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}

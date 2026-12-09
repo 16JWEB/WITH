@@ -1,0 +1,63 @@
+name: Publish verified JUNI anime preview asset
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/juni-anime-preview-asset.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: juni-anime-preview-asset
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve last verified B2 model
+        uses: actions/download-artifact@v4
+        with:
+          name: with-stylized-backdancer-a-candidate
+          path: /tmp/juni-candidate
+          github-token: ${{ github.token }}
+          repository: 16JWEB/WITH
+          run-id: '48371755033'
+      - name: Verify model and stage
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,struct,hashlib
+          p=pathlib.Path('/tmp/juni-candidate')
+          proof=json.loads((p/'body-proof.json').read_text())
+          assert proof['stage']=='WITH-ANIME-A-BODY-2'
+          assert proof['bodySeparate'] and proof['fullTriangles']<165000
+          raw=(p/'with-stylized-a-full-body.glb').read_bytes()
+          assert raw[:4]==b'glTF' and len(raw)==struct.unpack_from('<I',raw,8)[0]
+          doc=json.loads(raw[20:20+struct.unpack_from('<I',raw,12)[0]])
+          assert any(n.get('extras',{}).get('with_avatar_role')=='base_body' for n in doc['nodes'])
+          assert len(doc['meshes'])>20
+          info={'stage':proof['stage'],'sourceCommit':'c245e01c57d481f01695449ea6bcf155c8e238b3','sourceRun':48371755033,'triangles':proof['fullTriangles'],'sha256':hashlib.sha256(raw).hexdigest(),'runtimeRetargetValidated':False,'adminOnlyPreview':True}
+          pathlib.Path('/tmp/juni-candidate/preview-manifest.json').write_text(json.dumps(info,indent=2)+'\n')
+          print(info)
+          PY
+      - name: Publish preview asset without replacing animation data
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          target=world/assets/juni-anime
+          if test -e "$target/current.glb"; then
+            echo "Existing preview asset retained; upgrade explicitly."
+            exit 0
+          fi
+          mkdir -p "$target"
+          cp /tmp/juni-candidate/with-stylized-a-full-body.glb "$target/current.glb"
+          cp /tmp/juni-candidate/preview-manifest.json "$target/manifest.json"
+          git add "$target/current.glb" "$target/manifest.json"
+          git commit -m "Publish verified B2 JUNI anime administrator preview asset"
+          git push origin HEAD:main

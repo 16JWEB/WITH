@@ -17,7 +17,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const cloth=new T.Color(0x49afd0),dark=new T.Color(0x3694b0),light=new T.Color(0x68bed6);
   const fabric=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
   const textile=(a,w)=>cloth.clone().lerp(dark,.07+.04*Math.sin(a*21+w*90)).lerp(light,.05+.04*Math.cos(a*29-w*80));
-  // Small radial offsets are in model units. The thin rim has a maximum lift of .019.
+  // Small radial offsets are in model units. The thin rim has a maximum lift of .024.
   const project=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),p[1],p[2]+lift*Math.cos(a)];};
   const front=(x,y,lift)=>{const radius=Math.max(.001,Math.abs(sample(y,Math.PI/2)[0]));return project(y,Math.asin(clamp(x/radius,-.998,.998)),lift);};
   const outline=(center,a,w=0)=>{const f=v=>Math.sign(v)*Math.pow(Math.abs(v),.91);return [center+(rx+w)*f(Math.cos(a)),cy+(ry+w)*f(Math.sin(a))];};
@@ -40,24 +40,24 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const edgeTint=(u,v)=>textile(u*tau,v*.06).lerp(dark,.28);
   const strapPoint=(u,v,lift)=>project(cy+(v-.5)*.083,a0+(tau-2*a0)*u,lift);
   const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
-  grid('Thin textile strap',segments,4,(u,v)=>strapPoint(u,v,.012),(u,v)=>textile(u*tau,v*.083));
-  for(const side of [0,1])grid('Strap sewn edge '+side,segments,2,(u,v)=>strapPoint(u,side,.006+.006*v),edgeTint);
+  grid('Thin textile strap',segments,4,(u,v)=>strapPoint(u,v,.014),(u,v)=>textile(u*tau,v*.083));
+  for(const side of [0,1])grid('Strap sewn edge '+side,segments,2,(u,v)=>strapPoint(u,side,.006+.008*v),edgeTint);
   const bridgePoint=(u,v,lift)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,lift);};
-  grid('Thin nose bridge',24,5,(u,v)=>bridgePoint(u,v,.014),(u,v)=>textile(u*tau,v*.048));
-  for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.006+.008*v),edgeTint);
+  grid('Thin nose bridge',24,5,(u,v)=>bridgePoint(u,v,.017),(u,v)=>textile(u*tau,v*.048));
+  for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.006+.011*v),edgeTint);
   for(const side of [-1,1]){
    const center=side*cx;
    // Narrow beveled front with a flat middle and real, thin inner/outer walls.
    const rimPoint=(u,v,lift)=>{const [x,y]=outline(center,u*tau,-.030+.060*v);return front(x,y,lift);};
-   const rimLift=v=>.015+.004*Math.min(1,v*5,(1-v)*5);
+   const rimLift=v=>.019+.005*Math.min(1,v*5,(1-v)*5);
    grid('Thin sewn eyepiece',segments,rows,(u,v)=>rimPoint(u,v,rimLift(v)),(u,v)=>textile(u*tau,v*.060).lerp(dark,.11*(1-Math.min(1,v*5,(1-v)*5))));
-   for(const edge of [0,1])grid('Eyepiece sidewall '+edge,segments,2,(u,v)=>rimPoint(u,edge,.006+.009*v),edgeTint);
+   for(const edge of [0,1])grid('Eyepiece sidewall '+edge,segments,2,(u,v)=>rimPoint(u,edge,.006+.013*v),edgeTint);
    // Flat stitch markings, not raised thread geometry.
    const stitchColor=new T.Color(0x398fa9),p=[],idx=[],colors=[],count=compact?32:48;
    for(let i=0;i<count;i++){
     const q=p.length/3,a=i/count*tau;
     for(const [da,dw] of [[-.023,-.0015],[.023,-.0015],[.023,.0015],[-.023,.0015]]){
-     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,.020));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
+     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,rimLift((.030-.019+dw)/.060)+.001));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
     }
     idx.push(q,q+1,q+2,q,q+2,q+3);
    }

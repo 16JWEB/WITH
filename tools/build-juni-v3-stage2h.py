@@ -248,11 +248,11 @@ bpy.context.view_layer.objects.active=head
 bpy.ops.object.modifier_apply(modifier=sub.name)
 skin.name="JUNI V3 2H skin PBR"
 shader=skin.node_tree.nodes.get("Principled BSDF")
-shader.inputs["Roughness"].default_value=.52
-shader.inputs["Subsurface Weight"].default_value=.065
+shader.inputs["Roughness"].default_value=.48
+shader.inputs["Subsurface Weight"].default_value=.045
 shader.inputs["Specular IOR Level"].default_value=.30
 shader.inputs["Metallic"].default_value=0
-base=(.58,.37,.29)
+base=(.61,.43,.365)
 skin.diffuse_color=rgba(base)
 colors=head.data.color_attributes.new(name="SkinMakeup",type="FLOAT_COLOR",domain="POINT")
 head.data.color_attributes.active_color=colors
@@ -269,11 +269,17 @@ for v in head.data.vertices:
     top_lip=bell(z,1.495+.0018*bell(ax,.008,.005),.0048)
     bottom_lip=bell(z,1.483,.0062)
     lip=max(top_lip,bottom_lip)*smooth(0,.38,lip_width)*(1-smooth(-.147,-.131,y))
-    c=mix(base,(.48,.18,.15),.23*blush)
-    c=mix(c,(.27,.13,.105),.22*eyeshadow)
+    c=mix(base,(.53,.22,.20),.19*blush)
+    c=mix(c,(.30,.16,.145),.30*eyeshadow)
     c=mix(c,(.72,.48,.39),.12*tear)
     c=mix(c,(.68,.39,.30),.12*nose)
-    c=mix(c,(.44,.11,.125),.78*lip)
+    c=mix(c,(.45,.17,.185),.66*lip)
+    # Soft underlying brow pigment unifies the individually groomed strands.
+    bt=(ax-.014)/.037
+    if 0<bt<1:
+        bz=eye_z+.014+.0038*math.sin(math.pi*bt)-.0015*bt+.0012
+        brow_mask=bell(z,bz,.0017)*smooth(0,.14,bt)*(1-smooth(.78,1,bt))*face
+        c=mix(c,(.10,.055,.035),.34*brow_mask)
     grain=.994+.006*math.sin(x*2100+z*2300)*math.sin(y*1900-z*1300)
     colors.data[v.index].color=rgba(tuple(a*grain for a in c))
 vc=skin.node_tree.nodes.new("ShaderNodeVertexColor")
@@ -298,7 +304,7 @@ def hair_material(name,color):
     m.diffuse_color=rgba(color)
     m.use_backface_culling=False
     return m
-brow_mat=hair_material("JUNI V3 espresso brow",(.040,.022,.015))
+brow_mat=hair_material("JUNI V3 espresso brow",(.027,.014,.009))
 lash_mat=hair_material("JUNI V3 dark lash",(.012,.008,.006))
 def ribbons(name,strands,material):
     pp,ff=[],[]
@@ -329,11 +335,11 @@ for s,eye_obj in zip(("l","r"),eyes):
     sign=1 if eye_centers[s].x>0 else -1
     ctr=eye_centers[s]
     brow=[]
-    for i in range(88):
-        t=i/87
+    for i in range(176):
+        t=i/175
         ax=.014+.037*t
-        z=eye_z+.014+.0055*math.sin(math.pi*t)-.003*t+rng.uniform(-.001,.001)
-        length=.0036*(1-.50*t)+rng.uniform(0,.0006)
+        z=eye_z+.014+.0038*math.sin(math.pi*t)-.0015*t+rng.uniform(-.00135,.00135)
+        length=.0039*(1-.54*t)+rng.uniform(0,.00065)
         pts=[]
         for j in range(5):
             q=j/4
@@ -343,11 +349,12 @@ for s,eye_obj in zip(("l","r"),eyes):
             if p is not None:
                 pts.append(p+n*.00023)
         if len(pts)==5:
-            brow.append((pts,.00014))
+            brow.append((pts,.000105))
     eye_tree=BVHTree.FromObject(eye_obj,deps)
     lash=[]
-    for i in range(28):
-        t=(i+1)/29
+    liner=[]
+    for i in range(42):
+        t=(i+1)/43
         x=ctr.x+sign*(-.0104+.0208*t)
         visible=[]
         for j in range(70):
@@ -363,13 +370,21 @@ for s,eye_obj in zip(("l","r"),eyes):
         p,n=surface(x,z)
         if p is None:
             continue
-        root=p+n*.00017
-        length=.0033+.0020*t
+        root=p+n*.00023
+        liner.append(root)
+        length=.0027+.0018*t+.00045*math.sin(math.pi*t)
         points=[root+Vector((sign*.0018*t*q,-length*(.73*q-.23*q*q),length*(.35*q+.65*q*q))) for q in (0,.25,.5,.75,1)]
-        lash.append((points,.00012))
-    assert len(brow)>=70 and len(lash)>=18,(s,len(brow),len(lash))
-    cosmetics.extend([ribbons("JUNI V3 brow "+s,brow,brow_mat),ribbons("JUNI V3 lashes "+s,lash,lash_mat)])
-    groom[s]={"browStrands":len(brow),"lashStrands":len(lash)}
+        lash.append((points,.000095))
+    assert len(brow)>=150 and len(lash)>=30,(s,len(brow),len(lash))
+    # Continuous thin upper liner follows the sampled eyelid. Break it at
+    # any missing samples rather than bridging across unsupported geometry.
+    liner_segments=[]
+    for a,b in zip(liner,liner[1:]):
+        if (b-a).length<.0015:
+            liner_segments.append(([a,b],.00022))
+    assert len(liner_segments)>=25,(s,len(liner_segments))
+    cosmetics.extend([ribbons("JUNI V3 brow "+s,brow,brow_mat),ribbons("JUNI V3 lashes "+s,lash,lash_mat),ribbons("JUNI V3 liner "+s,liner_segments,lash_mat)])
+    groom[s]={"browStrands":len(brow),"lashStrands":len(lash),"linerSegments":len(liner_segments)}
 (OUT/"makeup-proof.json").write_text(json.dumps({"skinVertexColors":len(colors.data),"groom":groom,"geometryChanged":False,"visualApproval":False},indent=2),encoding="utf-8")
 
 scene = bpy.context.scene
@@ -389,9 +404,9 @@ def area(name, pos, energy, size):
     obj.data.shape="DISK"
     obj.data.size=size
     aim(obj,(0,-.06,1.55))
-area("Key",(.45,-.65,2.0),45,.50)
-area("Fill",(-.50,-.50,1.65),24,.45)
-area("Rim",(.20,.40,1.9),35,.35)
+area("Key",(.45,-.65,2.0),28,.50)
+area("Fill",(-.50,-.50,1.65),15,.45)
+area("Rim",(.20,.40,1.9),24,.35)
 bpy.ops.object.camera_add()
 cam=bpy.context.object
 scene.camera=cam
@@ -415,7 +430,7 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2h-head.glb"),export_format=
 glb=OUT/"juni-v3-2h-head.glb"
 assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
 report={
-    "stage":"2H-1","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "stage":"2H-2","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
     "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
     "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
     "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,

@@ -34,17 +34,22 @@ try{
    const canvas=dialog.locator('.avatar-preview canvas');
    await canvas.waitFor({state:'visible',timeout:15000});
    const count=()=>canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let blue=0,yellow=0;for(let i=0;i<a.length;i+=4){const [r,g,b]=[a[i],a[i+1],a[i+2]];if(b>r+25&&g>r+20&&g>80)blue++;if(r>130&&g>110&&b<g-25)yellow++;}return {blue,yellow,width:c.width,height:c.height};});
+   // Read the actual composited preview pixels directly. This avoids Playwright's
+   // layout-stability requirement on a live, software-rendered world.
+   const png=()=>canvas.evaluate(c=>c.toDataURL('image/png'));
+   const save=async name=>{const data=await png();assert.ok(data.startsWith('data:image/png;base64,'));await fs.writeFile(out+'/'+label+'-'+name+'.png',Buffer.from(data.split(',')[1],'base64'));return data;};
+   const waitChanged=async before=>{for(let i=0;i<30;i++){const next=await png();if(next!==before)return next;await page.waitForTimeout(500);}throw Error('Preview pixels did not change');};
    await dialog.locator('[data-preview=reset]').click();
    await page.waitForTimeout(700);
    const baseline=await count();
-   await canvas.screenshot({path:out+'/'+label+'-baseline.png'});
+   await save('baseline');
    await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');
    // Software WebGL can take multiple seconds per full world frame. Wait for actual changed pixels, not elapsed time.
    let pixels=await count();
    for(let attempt=0;attempt<30&&pixels.blue<=baseline.blue+20;attempt++){await page.waitForTimeout(1000);pixels=await count();}
    assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
-   await canvas.screenshot({path:out+'/'+label+'-front.png'});
-   for(const [view,steps] of [['side',4],['back',4]]){for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await page.waitForTimeout(2500);await canvas.screenshot({path:out+'/'+label+'-'+view+'.png'});}
+   await save('front');
+   for(const [view,steps] of [['side',4],['back',4]]){const before=await png();for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await waitChanged(before);await page.waitForTimeout(2500);await save(view);}
    await dialog.locator('[data-preview=reset]').click();
    await dialog.locator('[data-clear]').click();
    assert.equal(await set.getAttribute('aria-pressed'),'false');

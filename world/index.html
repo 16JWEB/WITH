@@ -2414,7 +2414,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   // Gamst accessories are deliberately limited to the authenticated administrator wardrobe.
   let gamstCostume=null;
-  if(adminWorld&&hasAdminAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=5');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=6');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();

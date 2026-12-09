@@ -1,4 +1,4 @@
-name: Arrest R8 actual JUNI hand render review
+name: Arrest R9 connected skeleton and JUNI render review
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/arrest-r7-render-review.yml'
       - 'world/human-arrest-reference-v2-admin.mjs'
+      - 'world/human-arrest-quick-admin.mjs'
       - 'world/human-arrest-preview.html'
 permissions:
   contents: read
@@ -34,7 +35,7 @@ jobs:
           import assert from 'node:assert/strict';
           const root=process.env.GITHUB_WORKSPACE, out='/tmp/arrest-r7/output';
           const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-          const errors=[], report={samples:[],sourceVideoUploaded:false,sourceFPS:30,renderSampleFPS:10};
+          const errors=[], report={samples:[],sourceVideoUploaded:false,sourceFPS:30,renderSampleFPS:30};
           try {
             const page=await browser.newPage({viewport:{width:1100,height:900},deviceScaleFactor:1});
             page.on('pageerror',e=>errors.push(e.message));
@@ -49,24 +50,24 @@ jobs:
             const iframe=await page.locator('#review').elementHandle(), frame=await iframe.contentFrame();
             await frame.waitForFunction(()=>document.querySelector('#seek')?.max==='1236'&&document.querySelector('#stage canvas')&&!document.querySelector('#play')?.disabled,{},{timeout:120000});
             await frame.locator('#front').click();
-            await frame.locator('#trackOverlay').check();
-            await frame.locator('#rigOverlay').uncheck();
+            await frame.locator('#trackOverlay').uncheck();
+            await frame.locator('#rigOverlay').check();
             await frame.locator('#stage').scrollIntoViewIfNeeded();
             const capture=async(f,name)=>{
               const state=await frame.evaluate(async f=>{
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
-              assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert(state.width>0&&state.height>0);
+              assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
               await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
               return state;
             };
             for (const f of [0,90,180,349,350,510,690,774,780,795,804,825,885,1080,1235]) report.samples.push(await capture(f,'sample-'+f+'.png'));
-            for(let f=774,n=0;f<=885;f+=3,n++) await capture(f,'frames/'+String(n).padStart(4,'0')+'.png');
+            for(let f=774,n=0;f<=885;f++,n++) await capture(f,'frames/'+String(n).padStart(4,'0')+'.png');
             assert.equal(errors.length,0,errors.join('\n'));
-            assert(report.samples.every(s=>s.detail.includes('손가락 관절')),'R8 diagnostics missing');
+            assert(report.samples.every(s=>s.detail.includes('R9 연결형 골격')),'R9 connected skeleton diagnostics missing');
             report.status='rendered';report.errors=errors;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
           finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
@@ -75,10 +76,10 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 10 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R7_focus_25.8_29.5.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R9_focus_25.8_29.5.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r7-juni-render
+          name: arrest-r9-juni-render
           path: /tmp/arrest-r7/output/
           retention-days: 3

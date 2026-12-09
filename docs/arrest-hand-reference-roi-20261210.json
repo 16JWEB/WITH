@@ -1,0 +1,212 @@
+{
+  "schema": "WITH_ARREST_REFERENCE_HAND_ROI_V1",
+  "reference_sha256": "950e297035091491badb669f0fc08777411583ce2639f8c933e1d596e0af1ea9",
+  "size": [
+    1080,
+    2316
+  ],
+  "mirrored_section": true,
+  "displayed_speed": 0.75,
+  "alignment": "unresolved",
+  "notes": "Manual visible regions on decoded reference frames. Screen-side only, not anatomical handedness. Boxes are approximate; no 3D or hidden finger claims. Reference timestamps are not M3 timestamps.",
+  "rows": [
+    {
+      "seek_ms": 10000,
+      "decoded_ms": 10055.2,
+      "frame": 318,
+      "regions": [
+        {
+          "view": "near_back",
+          "screen_side": "right",
+          "box": [
+            908,
+            740,
+            1010,
+            844
+          ],
+          "gesture": "index_point_up_diagonal",
+          "wrist": [
+            925,
+            825
+          ],
+          "visible_tip": [
+            990,
+            752
+          ]
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "right",
+          "box": [
+            516,
+            856,
+            584,
+            928
+          ],
+          "gesture": "index_point_up_diagonal"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "left",
+          "box": [
+            318,
+            1125,
+            382,
+            1181
+          ],
+          "gesture": "open_hand_on_hip"
+        }
+      ]
+    },
+    {
+      "seek_ms": 22000,
+      "decoded_ms": 22024.956,
+      "frame": 699,
+      "regions": [
+        {
+          "view": "near_back",
+          "screen_side": "left",
+          "box": [
+            327,
+            1092,
+            411,
+            1168
+          ],
+          "gesture": "open_palm_up"
+        },
+        {
+          "view": "near_back",
+          "screen_side": "right",
+          "box": [
+            841,
+            1013,
+            949,
+            1068
+          ],
+          "gesture": "open_palm_up"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "left",
+          "box": [
+            145,
+            1065,
+            197,
+            1110
+          ],
+          "gesture": "open_palm_up"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "right",
+          "box": [
+            455,
+            1026,
+            537,
+            1068
+          ],
+          "gesture": "open_palm_up"
+        }
+      ]
+    },
+    {
+      "seek_ms": 25000,
+      "decoded_ms": 25090.311,
+      "frame": 794,
+      "regions": [
+        {
+          "view": "near_back",
+          "screen_side": "left",
+          "box": [
+            581,
+            803,
+            669,
+            893
+          ],
+          "gesture": "raised_hand_blurred"
+        },
+        {
+          "view": "near_back",
+          "screen_side": "right",
+          "box": [
+            722,
+            825,
+            819,
+            899
+          ],
+          "gesture": "raised_hand_near_head"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "left",
+          "box": [
+            297,
+            908,
+            337,
+            964
+          ],
+          "gesture": "raised_finger"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "right",
+          "box": [
+            380,
+            919,
+            436,
+            961
+          ],
+          "gesture": "raised_hand_near_head"
+        }
+      ]
+    },
+    {
+      "seek_ms": 34000,
+      "decoded_ms": 34019.289,
+      "frame": 1080,
+      "regions": [
+        {
+          "view": "near_back",
+          "screen_side": "left",
+          "box": [
+            330,
+            1051,
+            428,
+            1162
+          ],
+          "gesture": "extended_index_thumb_shape",
+          "wrist": [
+            422,
+            1144
+          ],
+          "visible_tip": [
+            362,
+            1063
+          ]
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "left",
+          "box": [
+            224,
+            1054,
+            299,
+            1131
+          ],
+          "gesture": "extended_index_thumb_shape"
+        },
+        {
+          "view": "mirror_front",
+          "screen_side": "center",
+          "box": [
+            305,
+            1034,
+            362,
+            1087
+          ],
+          "gesture": "fingers_near_chin"
+        }
+      ]
+    }
+  ]
+}

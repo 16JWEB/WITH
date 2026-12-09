@@ -11,72 +11,60 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
  const mesh=(geo,material,parent=root)=>{const m=new T.Mesh(geo,material);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
  const n=compact?32:56,k=compact?8:12;
  if(id==='gamst-goggles'){
+  // The plush reference is an applique, not a tubular 3-D goggle.
+  // All pieces are single surface sheets, with no extruded or rounded rim volume.
   const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.225,ry=.163;
-  // Separate textile palette: the existing water toy retains its original materials.
-  const cloth=new T.Color(0x43b0d0),clothShade=new T.Color(0x3197b5),clothLight=new T.Color(0x76c8db);
-  const clothMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,side:T.DoubleSide});
-  const textile=(a,t)=>cloth.clone().lerp(clothShade,.12+.10*Math.sin(a*13+t*9)).lerp(clothLight,.09+.08*Math.sin(a*31-t*7));
-  function front(x,y){const r=Math.max(.001,Math.abs(sample(y,Math.PI/2)[0]));return sample(y,Math.asin(clamp(x/r,-.998,.998)))[2];}
-  // Thin flat textile frame with a gently squared oval outline and a narrow bevel.
-  // Separate the two eyepieces so the bridge and temple tabs remain readable.
-  const outline=(center,a,w=0)=>{const f=v=>Math.sign(v)*Math.pow(Math.abs(v),.87);return [center+(rx+w)*f(Math.cos(a)),cy+(ry+w)*f(Math.sin(a))];};
-  for(const side of [-1,1]){
-   const center=side*cx,pos=[],indices=[],colors=[];
-   for(let i=0;i<=n;i++){
-    const a=i/n*tau;
-    for(let j=0;j<=k;j++){
-     const t=j/k*tau,w=.031*Math.cos(t),[x,y]=outline(center,a,w);
-     pos.push(x,y,front(x,y)+.026+.012*Math.sin(t));
-     const color=textile(a,t);colors.push(color.r,color.g,color.b);
-     if(i<n&&j<k){const q=i*(k+1)+j;indices.push(q,q+k+1,q+1,q+1,q+k+1,q+k+2);}
-    }
-   }
-   const rim=new T.BufferGeometry();rim.setAttribute('position',new T.Float32BufferAttribute(pos,3));rim.setIndex(indices);rim.computeVertexNormals();
-   rim.setAttribute('color',new T.Float32BufferAttribute(colors,3));mesh(rim,clothMat);
-   // Fine, intermittent fabric stitches around the inner edge, not a shiny plastic lip.
-   const stitches=[],stitchIndex=[],count=compact?28:44;
-   for(let i=0;i<count;i++){
-    const a=i/count*tau,q=stitches.length/3;
-    for(const [da,dw] of [[-.025,-.002],[.025,-.002],[.025,.002],[-.025,.002]]){
-     const t=a+da,w=-.020+dw,[x,y]=outline(center,t,w);
-     stitches.push(x,y,front(x,y)+.038);
-    }
-    stitchIndex.push(q,q+1,q+2,q,q+2,q+3);
-   }
-   const seam=new T.BufferGeometry();seam.setAttribute('position',new T.Float32BufferAttribute(stitches,3));seam.setIndex(stitchIndex);seam.computeVertexNormals();
-   mesh(seam,new T.MeshBasicMaterial({color:0x348fa8,side:T.DoubleSide}));
-   // Concentric surface samples keep the transparent lens above the curved cheek/eye surface.
-   // A single triangle fan can cut through the convex face between center and rim.
-   const p=[center,cy,front(center,cy)+.034],idx=[],rings=compact?4:7;
-   const centerTint=new T.Color(0x9ccbd0),outerTint=new T.Color(0x639ca8),lensColors=[centerTint.r,centerTint.g,centerTint.b];
-   for(let ring=1;ring<=rings;ring++){
-    const radius=ring/rings,start=1+(ring-1)*n;
-    for(let i=0;i<n;i++){
-     const a=i/n*tau,[ox,oy]=outline(center,a,-.027),x=center+(ox-center)*radius,y=cy+(oy-cy)*radius;
-     p.push(x,y,front(x,y)+.034);
-     const tint=centerTint.clone().lerp(outerTint,Math.pow(radius,3)*.8);lensColors.push(tint.r,tint.g,tint.b);
-     const j=start+i,next=start+(i+1)%n;
-     if(ring===1)idx.push(0,j,next);
-     else idx.push(j-n,j,next,j-n,next,next-n);
-    }
-   }
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
-   // Unlit tint stays visibly sky-blue under bright daylight and the preview's tone mapping.
-   // Keep depth testing on so the frame occludes the lens and rear views never show it through the head.
-   g.setAttribute('color',new T.Float32BufferAttribute(lensColors,3));
-   const lens=mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.50,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.name='Gamst sky-blue tinted lens';lens.renderOrder=3;
+  const cloth=new T.Color(0x49afd0),dark=new T.Color(0x3694b0),light=new T.Color(0x68bed6);
+  const fabric=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
+  const textile=(a,w)=>cloth.clone().lerp(dark,.07+.04*Math.sin(a*21+w*90)).lerp(light,.05+.04*Math.cos(a*29-w*80));
+  // Offset radially by only 0.006--0.009 model units to avoid z fighting.
+  const project=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),p[1],p[2]+lift*Math.cos(a)];};
+  const front=(x,y,lift)=>{const radius=Math.max(.001,Math.abs(sample(y,Math.PI/2)[0]));return project(y,Math.asin(clamp(x/radius,-.998,.998)),lift);};
+  const outline=(center,a,w=0)=>{const f=v=>Math.sign(v)*Math.pow(Math.abs(v),.91);return [center+(rx+w)*f(Math.cos(a)),cy+(ry+w)*f(Math.sin(a))];};
+  const segments=compact?64:96,rows=compact?5:8;
+  function sheet(label,pos,indices,colors,material=fabric){
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(indices);
+   if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+   const m=mesh(g,material);m.name=label;return m;
   }
-  // A flat, narrow arch rather than a round knot across the nose.
-  const bridgePos=[],bridgeIdx=[];
-  for(let i=0;i<=16;i++){const q=i/16,x=(q-.5)*2*(cx-rx+.012),y=cy+.018*Math.sin(Math.PI*q);for(const dy of [-.017,.017])bridgePos.push(x,y+dy,front(x,y+dy)+.036);if(i<16){const j=i*2;bridgeIdx.push(j,j+1,j+2,j+1,j+3,j+2);}}
-  const bridgeGeo=new T.BufferGeometry();bridgeGeo.setAttribute('position',new T.Float32BufferAttribute(bridgePos,3));bridgeGeo.setIndex(bridgeIdx);bridgeGeo.computeVertexNormals();const tabMat=mat(0x43b0d0,1);tabMat.side=T.DoubleSide;mesh(bridgeGeo,tabMat);
-  // Visible flat temple tabs taper from each rim into the narrower textile band.
-  const templeX=cx+rx+.018,templeAngle=Math.asin(clamp((templeX+.085)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
-  for(const side of [-1,1]){const p=[],idx=[];for(let i=0;i<=12;i++){const q=i/12,x=side*(templeX+.085*q),half=.027+.009*q;for(const dy of [-half,half])p.push(x,cy+dy,front(x,cy+dy)+.037-.010*q);if(i<12){const j=i*2;idx.push(j,j+1,j+2,j+1,j+3,j+2);}}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(idx);geo.computeVertexNormals();mesh(geo,tabMat);}
-  // Strap follows the rear half and connects to the outside edges of each lens.
-  const pos=[],indices=[],strapColors=[],a0=templeAngle;
-  for(let i=0;i<=n;i++){const a=a0+(tau-2*a0)*i/n;for(const dy of [-.037,.037]){const b=sample(cy+dy,a);pos.push(b[0]+.021*Math.sin(a),b[1],b[2]+.021*Math.cos(a));const tint=textile(a,dy*10);strapColors.push(tint.r,tint.g,tint.b);}if(i<n){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}}
-  const strap=new T.BufferGeometry();strap.setAttribute('position',new T.Float32BufferAttribute(pos,3));strap.setIndex(indices);strap.computeVertexNormals();strap.setAttribute('color',new T.Float32BufferAttribute(strapColors,3));mesh(strap,clothMat);
+  const grid=(label,nu,nv,point,tint,material=fabric)=>{
+   const p=[],idx=[],colors=[];
+   for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+    const u=i/nu,v=j/nv;p.push(...point(u,v));const col=tint(u,v);colors.push(col.r,col.g,col.b);
+    if(i<nu&&j<nv){const q=i*(nv+1)+j;idx.push(q,q+1,q+nv+1,q+1,q+nv+2,q+nv+1);}
+   }
+   return sheet(label,p,idx,colors,material);
+  };
+  // Continuous flat fabric strap around the head, joined directly to the outer rim.
+  const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
+  grid('Flat textile strap',segments,4,(u,v)=>project(cy+(v-.5)*.083,a0+(tau-2*a0)*u,.006),(u,v)=>textile(u*tau,v*.083));
+  grid('Flat nose bridge',24,5,(u,v)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,.007);},(u,v)=>textile(u*tau,v*.048));
+  for(const side of [-1,1]){
+   const center=side*cx;
+   // A planar annular fabric patch, sampled across its entire width.
+   grid('Flat sewn eyepiece',segments,rows,(u,v)=>{const [x,y]=outline(center,u*tau,-.030+.060*v);return front(x,y,.009);},(u,v)=>textile(u*tau,v*.060));
+   // Flat stitch markings, not raised thread geometry.
+   const stitchColor=new T.Color(0x398fa9),p=[],idx=[],colors=[],count=compact?32:48;
+   for(let i=0;i<count;i++){
+    const q=p.length/3,a=i/count*tau;
+    for(const [da,dw] of [[-.023,-.0015],[.023,-.0015],[.023,.0015],[-.023,.0015]]){
+     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,.010));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
+    }
+    idx.push(q,q+1,q+2,q,q+2,q+3);
+   }
+   sheet('Printed stitch detail',p,idx,colors);
+   // A translucent printed tint laid directly over the native eye texture.
+   const middle=new T.Color(0x9ccbd0),outer=new T.Color(0x679fa9);
+   const lp=front(center,cy,.006),li=[],lc=[middle.r,middle.g,middle.b],rings=compact?8:12;
+   for(let j=1;j<=rings;j++)for(let i=0;i<segments;i++){
+    const t=j/rings,a=i/segments*tau,[ox,oy]=outline(center,a,-.029);
+    lp.push(...front(center+(ox-center)*t,cy+(oy-cy)*t,.006));
+    const color=middle.clone().lerp(outer,Math.pow(t,3)*.75);lc.push(color.r,color.g,color.b);
+    const q=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
+    if(j===1)li.push(0,q,next);else li.push(q-segments,q,next,q-segments,next,next-segments);
+   }
+   const lens=sheet('Flat blue-gray lens applique',lp,li,lc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.renderOrder=3;
+  }
   model.add(root);
  }else if(id==='gamst-watergun'){
   // The reference's toy is held at the character's right paw (viewer left).

@@ -1,0 +1,10 @@
+import * as T from 'three';
+import assert from 'node:assert/strict';
+import {createJuniV3Head} from '../world/juni-v3-face-hair-admin.mjs';
+const h=createJuniV3Head(T);h.updateMatrixWorld(true);let triangles=0,calls=0;const names={};
+h.traverse(o=>{if(!o.isMesh)return;calls++;names[o.name]=(names[o.name]||0)+1;const g=o.geometry,p=g.attributes.position;
+ assert(p.array.every(Number.isFinite));assert(g.attributes.normal.array.every(Number.isFinite));assert(o.matrixWorld.elements.every(Number.isFinite));triangles+=(g.index?.count||p.count)/3;
+});
+assert.equal(names['juni-v3-face'],1);assert.equal(names['eye-opening'],2);assert.equal(names['iris'],2);assert.equal(names['pupil'],2);assert.equal(names['ear'],2);assert.equal(names['ponytail-main'],1);assert(triangles<28000,'head triangle budget');assert(calls<40,'prototype draw-call ceiling');
+const bounds=new T.Box3().setFromObject(h);assert(bounds.max.y>1.75&&bounds.max.y<1.80);assert(bounds.min.y<1.55);assert(bounds.min.z<-.12);
+console.log(JSON.stringify({triangles,calls,names,bounds:{min:bounds.min.toArray(),max:bounds.max.toArray()},note:'static prototype only; facial visual review and animation not certified'},null,2));

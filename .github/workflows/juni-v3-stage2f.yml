@@ -20,8 +20,9 @@ jobs:
       - name: Install Blender and software graphics
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender xvfb libgl1-mesa-dri
+          sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
           blender --version
+          blender -b --factory-startup --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
       - name: Build verified CC0 head in Blender
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -53,7 +54,7 @@ jobs:
           const bounds=new T.Box3().setFromObject(gltf.scene),center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
           let triangles=0;gltf.scene.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3});
           const camera=new T.PerspectiveCamera(32,innerWidth/(innerHeight-24),.01,10);
-          window.renderAngle=(a)=>{camera.position.copy(center).add(new T.Vector3(Math.sin(a),.05,Math.cos(a)).multiplyScalar(Math.max(.70,size.length()*2.3)));camera.lookAt(center);r.render(scene,camera);return r.info.render.triangles};
+          window.renderAngle=(a)=>{camera.position.copy(center).add(new T.Vector3(Math.sin(a),.05,Math.cos(a)).multiplyScalar(Math.max(.70,size.length()*2.3,size.length()/(2*Math.tan(T.MathUtils.degToRad(16))*Math.min(1,camera.aspect))*1.15)));camera.lookAt(center);r.render(scene,camera);return r.info.render.triangles};
           window.proof={size:size.toArray(),triangles,drawn:window.renderAngle(0)};
           </script>
           HTML
@@ -68,7 +69,7 @@ jobs:
               const p=await browser.newPage({viewport:{width,height},isMobile:name==='mobile',hasTouch:name==='mobile'});
               const errors=[];p.on('pageerror',e=>errors.push(e.message));
               await p.goto('http://127.0.0.1:8765/juni-stage2f-fixture.html');
-              await p.waitForFunction(()=>window.proof,{timeout:30000});
+              await p.waitForFunction(()=>window.proof,undefined,{timeout:30000});
               const result=await p.evaluate(()=>window.proof);
               assert(result.triangles>1000 && result.drawn>1000);
               assert(result.size[1]>.15 && result.size[1]<.40);

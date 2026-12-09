@@ -7,27 +7,28 @@ const tau=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createGamstItem(T,id,model,sample,compact=false,refined=true){
  const root=new T.Group();root.name='Avatar · '+id;
  const mat=(color,roughness=.64)=>new T.MeshStandardMaterial({color,roughness,metalness:0});
- const blue=mat(0x52c7e4),edge=mat(0x279ebf),yellow=mat(0xffe18b),red=mat(0xe95339),orange=mat(0xf68b39);
+ const blue=mat(0x299fc2,.76),edge=mat(0x2188a9,.8),yellow=mat(0xffdc83,.7),red=mat(0xe95339),orange=mat(0xf68b39);
  const mesh=(geo,material,parent=root)=>{const m=new T.Mesh(geo,material);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
  const n=compact?32:56,k=compact?8:12;
  if(id==='gamst-goggles'){
-  const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.244,ry=.191;
+  const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.249,ry=.174;
   function front(x,y){const r=Math.max(.001,Math.abs(sample(y,Math.PI/2)[0]));return sample(y,Math.asin(clamp(x/r,-.998,.998)))[2];}
-  function tube(points,r,material){
-   const curve=new T.CatmullRomCurve3(points,true,'centripetal');
-   return mesh(new T.TubeGeometry(curve,n,r,k,true),material);
-  }
+  // Flattened oval rim: radial width stays broad, but the front relief is shallow.
+  // Sample the native face for every cross-section vertex instead of using a round tube.
   for(const side of [-1,1]){
-   const center=side*cx,points=[];
-   // Each rim follows the actual surface, not a flat plane; eyes remain the original face texture.
-   for(let i=0;i<n;i++){const a=i/n*tau,x=center+rx*Math.cos(a),y=cy+ry*Math.sin(a);points.push(new T.Vector3(x,y,front(x,y)+.042));}
-   tube(points,.046,blue);
-   const inner=points.map(p=>{const x=center+(p.x-center)*.86,y=cy+(p.y-cy)*.86;return new T.Vector3(x,y,front(x,y)+.047);});
-   tube(inner,.014,edge);
-   // Small raised temple connectors distinguish the goggle frame from a simple headband.
-   const x=center+side*rx*.94,y=cy+.006;
-   const connector=mesh(new T.SphereGeometry(1,compact?12:20,compact?8:12),edge);
-   connector.position.set(x,y,front(x,y)+.049);connector.scale.set(.052,.055,.033);
+   const center=side*cx,pos=[],indices=[];
+   for(let i=0;i<=n;i++){
+    const a=i/n*tau,ca=Math.cos(a),sa=Math.sin(a);
+    for(let j=0;j<=k;j++){
+     const t=j/k*tau,w=.041*Math.cos(t),x=center+(rx+w)*ca,y=cy+(ry+w)*sa;
+     pos.push(x,y,front(x,y)+.031+.019*Math.sin(t));
+     if(i<n&&j<k){const q=i*(k+1)+j;indices.push(q,q+k+1,q+1,q+1,q+k+1,q+k+2);}
+    }
+   }
+   const rim=new T.BufferGeometry();rim.setAttribute('position',new T.Float32BufferAttribute(pos,3));rim.setIndex(indices);rim.computeVertexNormals();
+   const rimMat=blue.clone();rimMat.side=T.DoubleSide;mesh(rim,rimMat);
+   const inner=[];for(let i=0;i<n;i++){const a=i/n*tau,x=center+(rx-.031)*Math.cos(a),y=cy+(ry-.031)*Math.sin(a);inner.push(new T.Vector3(x,y,front(x,y)+.043));}
+   mesh(new T.TubeGeometry(new T.CatmullRomCurve3(inner,true,'centripetal'),n,.008,k,true),edge);
    // Concentric surface samples keep the transparent lens above the curved cheek/eye surface.
    // A single triangle fan can cut through the convex face between center and rim.
    const p=[center,cy,front(center,cy)+.042],idx=[],rings=compact?4:7;
@@ -42,10 +43,10 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
     }
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
-   const lens=mesh(g,new T.MeshStandardMaterial({color:0xc2f1f7,transparent:true,opacity:.13,roughness:.22,depthWrite:false,side:T.DoubleSide}));lens.renderOrder=3;
+   const lens=mesh(g,new T.MeshStandardMaterial({color:0x8bd3de,transparent:true,opacity:.22,roughness:.22,depthWrite:false,side:T.DoubleSide}));lens.renderOrder=3;
   }
   const bridge=[];for(let i=0;i<=12;i++){const q=i/12,x=(q-.5)*2*(cx-rx+.015),y=cy+.025*Math.sin(Math.PI*q);bridge.push(new T.Vector3(x,y,front(x,y)+.053));}
-  mesh(new T.TubeGeometry(new T.CatmullRomCurve3(bridge),12,.041,k,false),blue);
+  const bridgeGeo=new T.TubeGeometry(new T.CatmullRomCurve3(bridge),12,.027,k,false);mesh(bridgeGeo,blue);
   // Strap follows the rear half and connects to the outside edges of each lens.
   const pos=[],indices=[],a0=Math.asin(clamp((cx+rx)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
   for(let i=0;i<=n;i++){const a=a0+(tau-2*a0)*i/n;for(const dy of [-.052,.052]){const b=sample(cy+dy,a);pos.push(b[0]+.018*Math.sin(a),b[1],b[2]+.018*Math.cos(a));}if(i<n){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}}
@@ -55,12 +56,23 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The reference's toy is held at the character's right paw (viewer left).
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');
   if(!wrist)throw new Error('Gamst watergun: wrist missing');
-  const toy=new T.Group();root.add(toy);toy.position.set(-.074,.025,.18);toy.rotation.set(.06,0,-.46);toy.scale.set(1.34,1.34,1.34);
+  const toy=new T.Group();root.add(toy);// Keep the old grip contact in wrist space while widening and tilting the toy.
+  const gripAnchor=new T.Vector3(.065,-.005,-.105);
+  toy.position.set(-.074,.025,.18);toy.rotation.set(.06,0,-.46);toy.scale.setScalar(1.34);toy.updateMatrix();
+  const contact=gripAnchor.clone().applyMatrix4(toy.matrix);
+  toy.rotation.set(.06,0,-.65);toy.scale.set(1.53,1.45,1.45);toy.updateMatrix();
+  toy.position.add(contact.sub(gripAnchor.clone().applyMatrix4(toy.matrix)));
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};
   const cylinder=(x,y,z,r1,r2,h,m)=>{const a=mesh(new T.CylinderGeometry(r1,r2,h,compact?12:20),m,toy);a.position.set(x,y,z);return a;};
   // Rounded reservoir, contrasting middle bands and a small orange nozzle.
-  ball(0,-.13,0,.185,.225,.145,yellow);
-  cylinder(0,-.12,0,.184,.185,.075,blue);
+  ball(0,-.13,0,.203,.225,.155,yellow);
+  // Surface-following band on the rounded tank, avoiding a floating straight cylinder.
+  const bandPos=[],bandIdx=[],segments=compact?24:40;
+  for(let j=0;j<=4;j++){
+   const y=-.163+j*.071/4,q=(y+.13)/.225,f=Math.sqrt(Math.max(0,1-q*q));
+   for(let i=0;i<=segments;i++){const a=i/segments*tau;bandPos.push((.203*f+.005)*Math.cos(a),y,(.155*f+.005)*Math.sin(a));if(j<4&&i<segments){const v=j*(segments+1)+i;bandIdx.push(v,v+1,v+segments+1,v+1,v+segments+2,v+segments+1);}}
+  }
+  const bandGeo=new T.BufferGeometry();bandGeo.setAttribute('position',new T.Float32BufferAttribute(bandPos,3));bandGeo.setIndex(bandIdx);bandGeo.computeVertexNormals();const bandMat=blue.clone();bandMat.side=T.DoubleSide;mesh(bandGeo,bandMat,toy);
   ball(0,.075,0,.13,.17,.112,blue);
   cylinder(0,.21,0,.09,.12,.09,yellow);
   ball(.13,.045,-.018,.066,.10,.065,red);
@@ -68,7 +80,8 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // Rounded grip caps avoid sharp cylinder edges on the native paw.
   ball(.065+.085*Math.sin(.4),.080,-.105,.043,.032,.043,red);
   ball(.065-.085*Math.sin(.4),-.090,-.105,.050,.032,.050,red);
-  const barrel=cylinder(.18,-.19,.018,.047,.057,.13,blue);barrel.rotation.z=Math.PI/2;
+  ball(.173,-.19,.018,.115,.090,.092,blue);
+  const barrel=cylinder(.205,-.19,.018,.056,.065,.10,blue);barrel.rotation.z=Math.PI/2;
   // Make the toy nozzle legible in the small mobile preview without scaling the entire accessory.
   const collar=cylinder(.225,-.19,.018,.052,.052,.045,yellow);collar.rotation.z=Math.PI/2;
   const tip=cylinder(.277,-.19,.018,.039,.043,.078,orange);tip.rotation.z=Math.PI/2;

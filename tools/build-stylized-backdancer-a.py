@@ -577,3 +577,218 @@ assert proof["triangles"]<85000, proof["triangles"]
 (OUT/"style-proof.json").write_text(json.dumps(proof,indent=2))
 (OUT/"manifest.json").write_text(json.dumps(proof,indent=2))
 print(json.dumps(proof))
+
+
+# WITH-ANIME-A-BODY-1: independent full-body fitting candidate.
+# Head A12 was rendered/exported above unchanged. The body has no costume
+# details baked into its surface; modest default fitting garments are separate.
+# This is a static A-pose construction, not yet a skinned game-ready rig.
+import bmesh
+head_meshes=list(meshes)
+body_meshes=[]
+wearables={}
+body_ink=mat("B1 warm contour",(.16,.055,.045),.95,.22)
+base_top=mat("B1 default slate fitting tee",(.070,.078,.105),.96,.24)
+base_bottom=mat("B1 default slate fitting shorts",(.044,.049,.068),.96,.24)
+base_trim=mat("B1 default blue-gray seam",(.16,.21,.25),.95,.28)
+shoe_mat=mat("B1 default graphite sneakers",(.040,.044,.061),.95,.25)
+sole_mat=mat("B1 default ivory soles",(.61,.58,.55),.96,.23)
+def normals_out(o):
+    bm=bmesh.new();bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bm.to_mesh(o.data);bm.free();o.data.update()
+    return o
+def tube(name,rows,m,n=28):
+    # rows: center xyz, transverse half-width, AP half-depth. Smooth rings.
+    vs=[];fs=[]
+    for i,(p,rx,ry) in enumerate(rows):
+        p=Vector(p)
+        tang=(Vector(rows[min(i+1,len(rows)-1)][0])-Vector(rows[max(i-1,0)][0])).normalized()
+        ap=Vector((0,-1,0))
+        transverse=ap.cross(tang)
+        if transverse.length<1e-5:transverse=Vector((1,0,0))
+        transverse.normalize()
+        ap=tang.cross(transverse).normalized()
+        for j in range(n):
+            a=2*pi*j/n
+            vs.append(tuple(p+transverse*(rx*cos(a))+ap*(ry*sin(a))))
+    for i in range(len(rows)-1):
+        for j in range(n):
+            a=i*n+j;b=i*n+(j+1)%n;fs.append((a,b,b+n,a+n))
+    fs.extend([tuple(reversed(range(n))),tuple((len(rows)-1)*n+j for j in range(n))])
+    return normals_out(mesh(name,vs,fs,m))
+def bpart(o):
+    body_meshes.append(o);return o
+def wear(slot,o):
+    wearables.setdefault(slot,[]).append(o)
+    o["with_avatar_slot"]=slot
+    o["with_default_item"]=True
+    return o
+def select_only(objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:o.select_set(True)
+    bpy.context.view_layer.objects.active=objects[0]
+# Stylized proportions in metres. Approx. 6.5 heads including hair (without
+# bunny ears); long legs, gentle shoulders and compact hands. The values
+# are authored proportions, not an exact reconstruction of source anatomy.
+body_rings=[
+    (.793,.040,.035,.015,1),(.814,.083,.060,.015,1),(.855,.112,.073,.016,.9),
+    (.902,.114,.076,.017,.9),(.949,.104,.071,.015,.9),(.995,.085,.061,.012,.9),
+    (1.040,.073,.055,.010,.9),(1.085,.076,.058,.010,.9),(1.137,.090,.064,.011,.9),
+    (1.192,.109,.071,.013,.9),(1.246,.120,.071,.015,.9),(1.285,.132,.063,.018,1),
+    (1.320,.130,.049,.018,1),(1.345,.096,.042,.018,1),(1.365,.049,.033,.018,1),
+    (1.390,.031,.028,.018,1),(1.421,.028,.026,.018,1)]
+bpart(normals_out(ringmesh("B1 independent torso surface",densify(body_rings,3),skin,56)))
+for side in (-1,1):
+    # Shoulder to wrist: relaxed A-pose, symmetric neutral geometry.
+    arm=[
+        ((side*.112,.018,1.300),.047,.045),
+        ((side*.142,.016,1.279),.046,.043),
+        ((side*.178,.012,1.223),.037,.035),
+        ((side*.220,.009,1.156),.031,.029),
+        ((side*.256,.006,1.087),.026,.025),
+        ((side*.271,.003,1.058),.025,.024),
+        ((side*.301,-.001,1.012),.029,.024),
+        ((side*.340,-.005,.958),.024,.020),
+        ((side*.371,-.010,.909),.017,.015),
+        ((side*.382,-.011,.893),.016,.014)]
+    bpart(tube("B1 arm "+str(side),arm,skin))
+    palm=[((side*.379,-.011,.898),.017,.014),
+          ((side*.396,-.013,.874),.023,.013),
+          ((side*.412,-.015,.851),.025,.011),
+          ((side*.419,-.015,.840),.022,.010)]
+    bpart(tube("B1 palm "+str(side),palm,skin,20))
+    # Four individual simplified fingers and thumb; static reference only.
+    for j,length in enumerate([.046,.051,.047,.037]):
+        u=(j-1.5)*.010
+        start=Vector((side*(.420+u*.79),-.015,.840+u*.62))
+        end=start+Vector((side*length*.50,-.005,-length*.866))
+        mid=start.lerp(end,.5)
+        bpart(tube("B1 finger "+str(side)+" "+str(j),[(tuple(start),.0056,.0048),(tuple(mid),.0051,.0042),(tuple(end),.0036,.0032),(tuple(end+Vector((side*.001,0,-.003))),.0018,.0018)],skin,12))
+    bpart(tube("B1 thumb "+str(side),[((side*.392,-.017,.865),.008,.007),((side*.380,-.031,.845),.007,.006),((side*.383,-.035,.825),.004,.004)],skin,12))
+    leg=[
+        ((side*.061,.015,.865),.055,.064),((side*.066,.014,.820),.062,.066),
+        ((side*.075,.008,.752),.059,.057),((side*.082,-.004,.656),.047,.045),
+        ((side*.087,-.011,.555),.035,.037),((side*.088,-.014,.502),.031,.032),
+        ((side*.089,-.004,.455),.034,.033),((side*.090,.008,.374),.041,.038),
+        ((side*.091,.009,.284),.034,.030),((side*.091,.003,.171),.022,.024),
+        ((side*.091,.002,.087),.020,.022),((side*.091,-.009,.059),.024,.031)]
+    bpart(tube("B1 leg "+str(side),leg,skin,32))
+    foot=uvball("B1 foot "+str(side),(side*.091,-.044,.042),(.035,.073,.033),skin)
+    bpart(foot)
+# Join and voxel-fuse neutral anatomy at shoulder, hip and palm seams.
+# Preserve original articulated topology for a later retopology/rig stage;
+# do not claim that this static mesh has correct deforming edge loops.
+select_only(body_meshes)
+bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+bpy.ops.object.join()
+body=bpy.context.object;body.name="B1 unified neutral anime body"
+body.data.remesh_voxel_size=.0038
+bpy.ops.object.voxel_remesh()
+for p in body.data.polygons:p.use_smooth=True
+sm=body.modifiers.new("gentle seam smooth","SMOOTH");sm.factor=.5;sm.iterations=4
+bpy.ops.object.modifier_apply(modifier=sm.name)
+dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.45
+bpy.ops.object.modifier_apply(modifier=dec.name)
+body_meshes=[body]
+body["with_avatar_role"]="base_body"
+# Minimal non-fashion fitting garments, independently removable/replaced.
+# Shirt drapes over torso and has separately formed sleeve shells.
+shirt_rings=[
+    (.993,.091,.067,.012,1),(1.038,.081,.062,.010,1),
+    (1.085,.084,.066,.010,1),(1.137,.098,.073,.011,1),
+    (1.192,.117,.079,.013,1),(1.246,.129,.079,.015,1),
+    (1.285,.140,.072,.018,1),(1.320,.138,.055,.018,1),
+    (1.345,.102,.049,.018,1),(1.364,.043,.035,.018,1)]
+# Open neck and hem rings: cloth does not cap the neck opening.
+def open_ringmesh(name,rows,m,n=48):
+    o=ringmesh(name,densify(rows,3),m,n)
+    bm=bmesh.new();bm.from_mesh(o.data)
+    for f in list(bm.faces):
+        if len(f.verts)>4:bm.faces.remove(f)
+    bm.to_mesh(o.data);bm.free();o.data.update()
+    mod=o.modifiers.new("cloth thickness","SOLIDIFY");mod.thickness=.0018
+    select_only([o]);bpy.ops.object.modifier_apply(modifier=mod.name)
+    return normals_out(o)
+shirt=wear("top",open_ringmesh("B1 default modest fitting shirt",shirt_rings,base_top))
+for side in (-1,1):
+    sleeve=tube("B1 default short sleeve "+str(side),[
+        ((side*.118,.018,1.300),.053,.051),((side*.145,.016,1.279),.053,.050),
+        ((side*.175,.013,1.231),.046,.043),((side*.195,.011,1.196),.039,.038)],base_top)
+    wear("top",sleeve)
+    shorts=tube("B1 default shorts leg "+str(side),[
+        ((side*.058,.016,.910),.061,.077),((side*.064,.015,.855),.070,.080),
+        ((side*.070,.010,.797),.069,.073),((side*.077,.002,.735),.060,.062)],base_bottom,32)
+    wear("bottom",shorts)
+    wear("shoes",uvball("B1 default sneaker "+str(side),(side*.091,-.046,.045),(.043,.083,.040),shoe_mat))
+    wear("shoes",uvball("B1 default sole "+str(side),(side*.091,-.048,.014),(.044,.086,.014),sole_mat))
+wear("bottom",open_ringmesh("B1 default shorts waistband",[(.902,.121,.085,.017,1),(.935,.116,.079,.014,1),(.970,.101,.072,.013,1),(.993,.095,.068,.012,1)],base_bottom))
+wear("top",open_ringmesh("B1 default shirt neckline trim",[(1.353,.052,.041,.018,1),(1.364,.045,.036,.018,1)],base_trim,40))
+# Metadata is a stable modular slot contract, not the future inventory system.
+# A12 cap, ears and bear clip can be selected independently in the full export.
+for o in head_meshes:
+    if o.name.startswith(("charcoal bunny cap","cap stitched","curved cap visor","A10 fitted fabric fold","left slanted rabbit ear","right upright rabbit ear","bear ")):
+        o["with_avatar_slot"]="headwear"
+    elif any(k in o.name.lower() for k in ("hair","fringe","pony","cheek ribbon","back bob","temple mantle","rear crown")) and not o.name.startswith("A9 outline A10 tapered"):
+        o["with_avatar_role"]="hair"
+    else:o["with_avatar_role"]="head"
+# Collect and tag separate default outfit meshes, with no baked costume details.
+outfit=[o for items in wearables.values() for o in items]
+for o in outfit:o["with_avatar_role"]="wearable"
+all_parts=head_meshes+body_meshes+outfit
+def tri_count(objects):
+    return sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objects)
+body_tri=tri_count(body_meshes)
+outfit_tri=tri_count(outfit)
+full_tri=tri_count(all_parts)
+assert 1000<body_tri<100000,body_tri
+assert full_tri<165000,full_tri
+assert set(wearables)=={"top","bottom","shoes"}
+assert all(o not in body_meshes for o in outfit)
+# One full GLB plus separate default outfit asset per slot. The base body
+# remains distinct inside the full GLB; no inventory or commerce is implemented.
+select_only(all_parts)
+bpy.ops.export_scene.gltf(filepath=str(OUT/"with-stylized-a-full-body.glb"),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
+for slot,objects in wearables.items():
+    select_only(objects)
+    bpy.ops.export_scene.gltf(filepath=str(OUT/("default-"+slot+".glb")),export_format="GLB",use_selection=True,export_apply=True,export_extras=True)
+for name in ["with-stylized-a-full-body.glb","default-top.glb","default-bottom.glb","default-shoes.glb"]:
+    assert (OUT/name).read_bytes()[:4]==b"glTF"
+# Verify slot tags in exported GLB, not only the Blender scene.
+rawfull=(OUT/"with-stylized-a-full-body.glb").read_bytes()
+fullgltf=json.loads(rawfull[20:20+struct.unpack_from("<I",rawfull,12)[0]])
+nodes=fullgltf["nodes"]
+slots={n.get("extras",{}).get("with_avatar_slot") for n in nodes}
+assert {"top","bottom","shoes","headwear"}<=slots,slots
+assert any(n.get("extras",{}).get("with_avatar_role")=="base_body" for n in nodes)
+assert sum(any(p.get("targets") for p in m.get("primitives",[])) for m in fullgltf["meshes"])>=8
+# Render the actual clothed model using full-body lighting and camera framing.
+for o in list(scene.objects):
+    if o.type=="LIGHT":bpy.data.objects.remove(o,do_unlink=True)
+for name,pos,power,size in [("body key",(2,-3,3),230,3),("body fill",(-2,-2,1.4),120,2.5),("body rim",(1,2,2.5),155,2)]:
+    bpy.ops.object.light_add(type="AREA",location=pos)
+    o=bpy.context.object;o.name=name;o.data.energy=power;o.data.size=size;aim(o,(0,0,.95))
+cam.data.ortho_scale=2.07
+scene.render.resolution_x=768;scene.render.resolution_y=960
+for name,pos in {"front":(0,-4,.94),"three-quarter":(2.3,-3.5,1.15),"side":(4,0,.94),"back":(0,4,.94)}.items():
+    cam.location=pos;aim(cam,(0,0,.94))
+    scene.render.filepath=str(OUT/("body-"+name+".png"))
+    bpy.ops.render.render(write_still=True)
+    assert (OUT/("body-"+name+".png")).stat().st_size>1000
+cam.location=(0,-4,.94);aim(cam,(0,0,.94))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
+body_proof={
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-1","headStage":"WITH-ANIME-A-12",
+    "visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":True,
+    "shoulderJointSpanM":.284,"hipWidthM":.228,"soleToHipM":.855,
+    "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
+    "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes"],
+    "plannedSlots":["hair","face","neck","back","hand"],
+    "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(wearables)],
+    "fullAsset":"with-stylized-a-full-body.glb","rigged":False,
+    "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,
+    "limitations":["static A-pose only","voxel-fused body is a fitting candidate, not deforming topology","garment clipping and actual visual resemblance not certified","default fitting clothes are placeholders; purchases and equip/unequip are future work"]
+}
+(OUT/"body-proof.json").write_text(json.dumps(body_proof,indent=2))
+(OUT/"avatar-slots.json").write_text(json.dumps({"version":1,"character":"WITH-ANIME-A","baseAsset":body_proof["fullAsset"],"slots":body_proof["wearableSlots"],"defaultItems":body_proof["defaultWearables"],"futureSlots":body_proof["plannedSlots"],"ownershipAndEquipImplemented":False},indent=2))
+print(json.dumps(body_proof))

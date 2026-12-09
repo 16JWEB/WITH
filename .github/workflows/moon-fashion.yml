@@ -14,7 +14,13 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [desktop, mobile]
+    env:
+      MOON_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,5 +35,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: moon-render-evidence
+          name: moon-render-evidence-${{ matrix.target }}
           path: moon-evidence/

@@ -55,8 +55,9 @@ export function openAIComparison(T,canAccess){
  <div class="line"><label><input type="checkbox" id="aiEstimates" disabled> 추정 손가락 동작 포함 (검수용)</label></div>
  <div class="line"><label><input type="checkbox" id="aiContinuity" disabled> V8 연결 보정 (검수용)</label></div>
  <div class="line"><label><input type="checkbox" id="aiWrist" disabled> 손목 굽힘 후보 (검수용)</label></div>
+ <div class="line"><label><input type="checkbox" id="aiFingerPrecision" disabled> 독립 손가락 회전 (인간형 검수용)</label></div>
  <div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
- <details id="aiDiagnostics"><summary>세부 진단 펼치기</summary><p id="aiContinuityStatus" role="status">연결 보정 OFF</p><p id="aiWristStatus" role="status">손목 굽힘 OFF · 축 비틀림 미검증</p><p id="aiDigitStatus" role="status">손가락 간격 진단 대기</p><p id="aiEstimateStatus" role="status">관측 기반 후보만 재생 · 추정 손가락 OFF</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지 · 추적 ID는 실제 멤버 수가 아닙니다. 우사기는 과거 전신 참고 외형입니다. 근접 진단은 실제 메시 관통 확정이 아닙니다.</p></details>
+ <details id="aiDiagnostics"><summary>세부 진단 펼치기</summary><p id="aiContinuityStatus" role="status">연결 보정 OFF</p><p id="aiWristStatus" role="status">손목 굽힘 OFF · 축 비틀림 미검증</p><p id="aiFingerStatus" role="status">독립 회전 OFF</p><p id="aiDigitStatus" role="status">손가락 간격 진단 대기</p><p id="aiEstimateStatus" role="status">관측 기반 후보만 재생 · 추정 손가락 OFF</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지 · 추적 ID는 실제 멤버 수가 아닙니다. 우사기는 과거 전신 참고 외형입니다. 근접 진단은 실제 메시 관통 확정이 아닙니다.</p></details>
  <details id="aiLocal"><summary>이 기기에 분석 파일 저장 / 삭제</summary><p>저장 버튼을 직접 누르면 JSONL 한 개를 현재 브라우저의 IndexedDB에 저장합니다. 자동 저장하지 않으며 서버 전송도 없습니다. 같은 브라우저를 사용하는 다른 사람에게도 노출될 수 있습니다. 원본 영상과 보고서는 저장하지 않습니다.</p><div class="line"><button id="aiSave" disabled>현재 분석 파일 저장</button><button id="aiDelete" disabled>저장 파일 삭제</button></div><p id="aiLocalStatus" role="status">저장 파일 확인 중</p></details>
  <details id="aiSource"><summary>원본 영상 교차검증 (선택)</summary><p>분석 보고서와 원본 영상의 SHA256 일치 확인 후 로컬 영상만 표시합니다. 영상은 서버로 전송하지 않습니다.</p><label for="aiReport">pipeline-report.json</label><input id="aiReport" type="file" accept=".json,application/json"><label for="aiVideo">원본 영상</label><input id="aiVideo" type="file" accept="video/*"><p id="aiSourceStatus" role="status">원본 미선택</p><video id="aiOriginal" playsinline muted preload="metadata" hidden style="max-width:100%;width:100%;max-height:240px;object-fit:contain"></video></details>
  </section>`;
@@ -130,7 +131,7 @@ export function openAIComparison(T,canAccess){
  function selectTrack(id,preserveTime=false){
   const oldTime=t;setPlaying(false);clips=null;
   const continuity=$("aiContinuity").checked,wristBend=$("aiWrist").checked,activeRows=wristRows(continuityRows(withEstimatedHands(rows,$("aiEstimates").checked),continuity),wristBend);
-  const h=human.bake(human.build(activeRows,id,{wristBend})),u=usagi.build(activeRows,id,{softHands:continuity,wristBend});
+  const h=human.bake(human.build(activeRows,id,{wristBend,fingerPrecision:$("aiFingerPrecision").checked})),u=usagi.build(activeRows,id,{softHands:continuity,wristBend});
   clips={h,u};t=preserveTime?Math.min(h.end,Math.max(h.start,oldTime)):h.start;loop=0;d.dataset.loops='0';
   $('aiSeek').max=String(h.keys.length-1);$('aiSeek').value='0';
   for(const n of ['aiSeek','aiPlay','aiPrev','aiNext'])$(n).disabled=false;
@@ -170,6 +171,9 @@ export function openAIComparison(T,canAccess){
    const wristHuman=k.status?.wristApplied||[],wristUsagi=clips.u.keys[index]?.status?.wristApplied||[];
    d.dataset.wristMode=String($('aiWrist').checked);d.dataset.wristHuman=String(wristHuman.length);d.dataset.wristUsagi=String(wristUsagi.length);
    $('aiWristStatus').textContent=$('aiWrist').checked?'손목 굽힘 후보 · 인간형 '+wristHuman.length+' / 우사기 '+wristUsagi.length+'손 · 최대 25° · 실제 축 비틀림 아님':'손목 굽힘 OFF · 축 비틀림 미검증';
+   const prec=k.status?.precisionApplied||[],rejected=k.status?.precisionRejected||[];
+   d.dataset.fingerPrecisionMode=String($('aiFingerPrecision').checked);d.dataset.fingerPrecisionChannels=String(a.available?prec.length:0);d.dataset.fingerPrecisionRejected=String(rejected.length);
+   $('aiFingerStatus').textContent=$('aiFingerPrecision').checked?'인간형 독립 회전 후보 '+(a.available?prec.length:0)+' / 30관절 · 보수적 제외 '+rejected.length+'손 · 축 비틀림 미검증':'독립 회전 OFF';
    const adjustments=k.c?.v8_replay_adjustments||[];
    d.dataset.continuityMode=String($('aiContinuity').checked);d.dataset.continuityChannels=String(adjustments.length);
    $('aiContinuityStatus').textContent=$('aiContinuity').checked?'V8 연결 보정 · 현재 프레임 '+adjustments.length+'채널 · 최대 4° · 손 전환 완화 · 손목 비틀림 미적용':'연결 보정 OFF';
@@ -231,10 +235,10 @@ export function openAIComparison(T,canAccess){
   loadFile=async function(file){const token=++loadToken;sourceToken++;clearSource();setPlaying(false);clips=null;activeFile=null;localButtons();try{
    if(!guard()||!file)return;
    $('aiFilename').textContent=file.name;
-   for(const n of ['aiSeek','aiPlay','aiPrev','aiNext','aiContinuity','aiWrist','aiEstimates'])$(n).disabled=true;
+   for(const n of ['aiSeek','aiPlay','aiPrev','aiNext','aiContinuity','aiWrist','aiEstimates','aiFingerPrecision'])$(n).disabled=true;
    if(file.size>80*1024*1024)throw Error('80MB 이하 JSONL 파일을 선택하세요');
    status.textContent='분석 데이터 읽는 중';const text=await file.text();if(!guard()||token!==loadToken)return;
-   rows=text.trim().split(/\r?\n/).map(JSON.parse);$('aiWrist').checked=false;$('aiWrist').disabled=false;$('aiContinuity').checked=false;$('aiContinuity').disabled=false;$('aiEstimates').checked=false;$('aiEstimates').disabled=!rows.some(r=>r.motion_candidates?.some(c=>c.estimated_hand_geometry?.length));if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
+   rows=text.trim().split(/\r?\n/).map(JSON.parse);$('aiFingerPrecision').checked=false;$('aiFingerPrecision').disabled=!rows.some(r=>r.motion_candidates?.some(c=>c.hand_geometry_separate_model_space?.some(h=>h.finger_model_local_swing_xyzw)));$('aiWrist').checked=false;$('aiWrist').disabled=false;$('aiContinuity').checked=false;$('aiContinuity').disabled=false;$('aiEstimates').checked=false;$('aiEstimates').disabled=!rows.some(r=>r.motion_candidates?.some(c=>c.estimated_hand_geometry?.length));if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
    const coverage=new Map();
    for(const row of rows)for(const c of row.motion_candidates||[]){
     const q=c.torso_quaternion_xyzw;
@@ -255,6 +259,7 @@ export function openAIComparison(T,canAccess){
   $('aiTrack').onchange=()=>{try{selectTrack($('aiTrack').value);}catch(e){fail(e);}};
   $('aiEstimates').onchange=()=>{try{if(clips&&guard())selectTrack($('aiTrack').value,true);}catch(e){fail(e);}};
   $('aiContinuity').onchange=()=>{try{if(clips&&guard())selectTrack($('aiTrack').value,true);}catch(e){fail(e);}};
+  $('aiFingerPrecision').onchange=()=>{try{if(clips&&guard())selectTrack($('aiTrack').value,true);}catch(e){fail(e);}};
   $('aiWrist').onchange=()=>{try{if(clips&&guard())selectTrack($('aiTrack').value,true);}catch(e){fail(e);}};
   $('aiPlay').onclick=()=>{if(clips){if(!playing&&t>=clips.h.end)t=clips.h.start;setPlaying(!playing);dirty=true;}};
   $('aiPrev').onclick=()=>seek(frameIndex()-1);$('aiNext').onclick=()=>seek(frameIndex()+1);

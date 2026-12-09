@@ -101,6 +101,15 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
    part.bones.forEach((b,i)=>{const corrected=b.quaternion.clone();b.quaternion.copy(out[i]).slerp(corrected,correctionWeight);});
    after=inspect(l);
   }
+  // When the digits retract, the finger metrics become undefined (zero).
+  // Fade the entire cheek reach back to the authored arm pose before that
+  // topology transition, rather than allowing the candidate solver to snap.
+  const release=smooth(amount/.55);
+  if(release<1){
+   part.bones.forEach((b,i)=>{const corrected=b.quaternion.clone();b.quaternion.copy(base[i]).slerp(corrected,release);});
+   part.group.position.lerp(rest,1-release);
+   after=inspect(l);
+  }
   return {before:before.max,after:after.max,samples:after.count,fingerDepth:after.fingerMax,fingerVisible:after.fingers?after.visible/after.fingers:0,meanY:after.meanY,meanZ:after.meanZ,anchorShift:part.group.position.distanceTo(rest)};
  }
  return {apply,inspect,reset};

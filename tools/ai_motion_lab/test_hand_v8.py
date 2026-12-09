@@ -1,7 +1,7 @@
 """Diagnostic only: do not promote a coordinate hypothesis to measured truth."""
 import argparse,json
 import cv2,numpy as np
-from v6_hand import PeCLR
+from v6_hand import PeCLR,mirror_candidates
 from mediapipe.tasks.python import BaseOptions,vision
 import mediapipe as mp
 
@@ -22,6 +22,13 @@ def main():
             xy=np.array([[p.x*w,p.y*h] for p in obs.hand_landmarks[0]])
             lo,hi=xy.min(0),xy.max(0);c=(lo+hi)/2
             scale=max(1.,np.linalg.norm(xy[9]-xy[0]))
+            slot={'track_id':'fixture','side':'observed','wrist':xy[0],'radius':scale*2}
+            old={'normalized':[{'xyz':[float(x/w),float(y/h),0.]} for x,y in xy]}
+            candidates=mirror_candidates(model,frame,[*lo,*hi],slot,[slot],old,w,h)
+            assert len(candidates)==8
+            rival=dict(slot,track_id='rival')
+            blocked=mirror_candidates(model,frame,[*lo,*hi],slot,[slot,rival],old,w,h)
+            assert not any(x['owner_gate'] for x in blocked)
             for pad in (1.3,1.55):
                 edge=max(10.,*(hi-lo))*pad
                 A=np.column_stack((np.eye(2)*224/edge,112-c*224/edge)).astype(np.float32)

@@ -3,6 +3,7 @@ import {makeLimb} from './rig-v3.js';
 import {createUsagiMotionV2} from './usagi-motion-v2-admin.js';
 import {createDynamicHand,DIGITS} from './usagi-dynamic-hand-admin.js';
 import {createAIMotionReplay} from './ai-motion-replay-admin.js';
+import {wristSwing} from './ai-motion-wrist-admin.js';
 const S=['left','right'],D=180/Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite);
@@ -66,17 +67,26 @@ export function createAIUsagiReplay(T){
   }
   return {available:true,body:body.toArray(),pose,hands,missing};
  }
- function build(rows,id,{softHands=false}={}){
+ function build(rows,id,{softHands=false,wristBend=false}={}){
   const clip=human.build(rows,id);
   const r=character();
   try{
    const keys=clip.keys.map(k=>{
     const status=keyPose(k,clip.reference);
     r.motion.reset();r.rig.quaternion.identity();
-    if(status.available){r.rig.quaternion.fromArray(status.body);r.motion.apply(status.pose);}
+    if(status.available){
+     r.rig.quaternion.fromArray(status.body);r.motion.apply(status.pose);r.rig.updateMatrixWorld(true);
+     status.wristApplied=[];
+     if(wristBend)for(const [i,l] of r.limbs.entries()){
+      const side='pose_'+S[i],bone=l.arm.bones[2];
+      if(!status.pose[S[i]].arm)continue;
+      const q=wristSwing(T,k.c.v8_wrist_candidates?.[side],clip.reference,bone.parent.getWorldQuaternion(Q()),down);
+      if(q){bone.quaternion.copy(q);status.wristApplied.push(side);}
+     }
+    }
     return {...k,status,limbs:r.parts.map(p=>p.bones.map(b=>b.quaternion.toArray())),body:r.rig.quaternion.toArray()};
    });
-   return {...clip,keys,softHands};
+   return {...clip,keys,softHands,wristBend};
   }finally{r.dispose();}
  }
  function reset(r){r.motion.reset();r.rig.quaternion.identity();r.hands.forEach(h=>h.reset());r.rig.updateMatrixWorld(true);}

@@ -4,6 +4,8 @@ on:
     branches: [admin/ai-motion-lab-v1]
     paths:
       - 'tools/ai_motion_lab/private_resume_v8.py'
+      - 'tools/ai_motion_lab/extract_video.py'
+      - 'tools/ai_motion_lab/test_wrist_roi_v8.py'
       - '.github/workflows/ai-motion-lab-v8-resume.yml'
   workflow_dispatch:
 permissions:
@@ -43,6 +45,7 @@ jobs:
           curl -fL --retry 3 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o /tmp/v8-public/hand.task
           command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python tools/ai_motion_lab/private_resume_v8.py --self-test
+          python tools/ai_motion_lab/test_wrist_roi_v8.py
       - name: Build 31-frame public positive and blank fixture
         run: |
           python - <<'PY'
@@ -59,7 +62,7 @@ jobs:
           for i in range(31): wr.write(canvas if i in (0,30) else np.zeros_like(canvas))
           wr.release()
           PY
-          python tools/ai_motion_lab/extract_video.py --source /tmp/v8-public/fixture.mp4 --pose-model /tmp/v8-public/pose.task --hand-model /tmp/v8-public/hand.task --max-people 1 --output /tmp/v8-public/raw
+          python tools/ai_motion_lab/extract_video.py --source /tmp/v8-public/fixture.mp4 --pose-model /tmp/v8-public/pose.task --hand-model /tmp/v8-public/hand.task --max-people 1 --pose-wrist-tiles --output /tmp/v8-public/raw
           PYTHONPATH=tools/ai_motion_lab python - <<'PY'
           import json
           from pathlib import Path

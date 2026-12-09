@@ -1,0 +1,45 @@
+name: AI Motion Lab V7 three-model hand gate
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['tools/ai_motion_lab/v6_hand.py','tools/ai_motion_lab/test_hand_v7.py','.github/workflows/ai-motion-lab-v7.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  hand:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 opencv-contrib-python==4.10.0.84 mediapipe==0.10.21 onnxruntime==1.20.1
+      - run: python tools/ai_motion_lab/test_hand_v7.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-motion-lab-public-rtmpose-cpu
+          run-id: 47981587125
+          github-token: ${{ github.token }}
+          path: /tmp/rtm
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-motion-lab-v6-public-hand3d
+          run-id: 47982093115
+          github-token: ${{ github.token }}
+          path: /tmp/peclr
+      - run: |
+          (cd /tmp/rtm && sha256sum -c SHA256SUMS)
+          (cd /tmp/peclr && sha256sum -c SHA256SUMS)
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o /tmp/hand.jpg
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o /tmp/hand.task
+          set -o pipefail
+          python tools/ai_motion_lab/test_hand_v7.py --image /tmp/hand.jpg --mp /tmp/hand.task --rtm /tmp/rtm/models/hand.onnx --peclr /tmp/peclr/peclr.onnx | tee v7-evidence.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v7-public-hand-evidence
+          path: v7-evidence.txt

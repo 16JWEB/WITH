@@ -7,6 +7,7 @@ on:
       - 'world/ai-motion-replay-admin.js'
       - 'world/ai-usagi-replay-admin.js'
       - 'world/ai-motion-compare-admin.js'
+      - 'world/ai-motion-estimates-admin.js'
       - 'world/ai-usagi-reference-shell-admin.js'
       - 'world/master-motion-v2-preview.html'
       - 'tools/test-ai-motion-compare-browser.mjs'
@@ -346,7 +347,7 @@ jobs:
           python tools/ai_motion_lab/audit_precision.py --source /tmp/ai-motion-lab/two-person-browser.webm --baseline lab-evidence/formation-batch --result lab-evidence/precision-v4 --output lab-evidence/precision-audit.json
       - name: Verify temporal optical flow and wrong endpoint rejection
         run: |
-          python -m py_compile tools/ai_motion_lab/temporal_v7.py
+          python -m py_compile tools/ai_motion_lab/temporal_v7.py tools/ai_motion_lab/v7_remaining.py tools/ai_motion_lab/v7_finalize.py
           python tools/ai_motion_lab/test_temporal_v7.py
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash

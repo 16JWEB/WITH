@@ -47,6 +47,18 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
   // Soft averaging can reintroduce penetration even when a candidate is clear.
   // Prefer a clearance-safe solution only when the blended pose fails the existing gate.
   if(after.fingerMax>=.003 || after.meanY<=1.15){
+   // Refine the best measured candidates in wrist orientation and target space.
+   const seeds=variants.slice().sort((a,b)=>a.cost-b.cost).slice(0,3);
+   for(const seed of seeds){
+    for(const pitch of [-.24,.24])for(const yaw of [-.28,0,.28]){
+     const qs=seed.qs.map(q=>q.clone());
+     qs[2].multiply(new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0)));
+     part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
+     const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-m.visible/Math.max(1,m.fingers))+40*Math.max(0,1.25-m.meanY)**2;
+     variants.push({qs,m,cost});
+    }
+   }
+   part.bones.forEach((b,i)=>b.quaternion.copy(out[i]));after=inspect(l);
    const safe=variants.filter(v=>v.m.fingerMax<.002&&v.m.visible/Math.max(1,v.m.fingers)>.65&&v.m.meanY>1.15).sort((a,b)=>a.cost-b.cost)[0];
    if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15)break;}}
   }

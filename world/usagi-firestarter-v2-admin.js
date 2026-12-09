@@ -8,7 +8,14 @@ export function reviewedFirestarterPose(t){
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  const w=smooth((f-205)/11)*smooth((329-f)/16);
  if(!w)return p;
- return {...p,yaw:p.yaw*(1-2*w),torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],p.neck[1]*(1-2*w),p.neck[2]],earFollow:p.earFollow*(1-2*w)};
+ // Frames 220–265: reference keeps a side-on pelvis while the face
+ // looks back toward the camera. Keep the head counter-turn independent.
+ const yaw=p.yaw*(1-2*w);
+ const faceWindow=smooth((f-216)/7)*smooth((270-f)/5);
+ const neckYaw=p.neck[1]*(1-2*w);
+ const cameraFacing=Math.max(-45,Math.min(45,-yaw*180/Math.PI));
+ const head=neckYaw+(cameraFacing-neckYaw)*faceWindow*.65;
+ return {...p,yaw,torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],head,p.neck[2]],earFollow:Math.max(-4,Math.min(4,head*.12))};
 }
 export function createUsagiFirestarter(T,{rig,limbs,ears,hands,bodyClearance,bodyGroundPoints,floorMeshes,player,groundAt=()=>0}){
  const origin=player.position.clone();

@@ -20,6 +20,7 @@ try{
   await page.locator('#adminWorldView').waitFor();
   const f=page.frameLocator('#adminWorldSlot iframe');await f.locator('#aiCompare').click();
   await f.locator('#aiMotionCompare[data-rendered="true"]').waitFor();
+  await f.locator('#aiChoose:enabled').waitFor();
   await f.locator('#aiFile').setInputFiles('lab-evidence/unified/preview.jsonl');
   await f.locator('#aiMotionCompare[data-available="true"]').waitFor();
   await f.locator('#aiClose').click();await f.locator('#aiMotionCompare').waitFor({state:'detached'});

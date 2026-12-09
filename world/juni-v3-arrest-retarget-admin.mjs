@@ -43,8 +43,14 @@ export function attachJuniV3Preview(T,target){
  const head=visual.children.find(o=>o!==body),bone=target.rig.bones.head;
  if(!head||!bone)throw Error('Missing head accessory group');
  head.updateMatrix();const local=sk.boneInverses[sk.bones.indexOf(bone)].clone().multiply(old.bindMatrix).multiply(head.matrix);
- bone.add(head);local.decompose(head.position,head.quaternion,head.scale);
+ // The skeleton's debug group is hidden by showRig(false). Parenting visible hair
+ // there hides every facial accessory. Keep accessories in the visible shell and
+ // reproduce the bone world transform after every pose, without exposing debug meshes.
+ old.parent.add(head);head.matrixAutoUpdate=false;
+ const inverseParent=new T.Matrix4();
+ function syncHead(){target.group.updateMatrixWorld(true);inverseParent.copy(old.parent.matrixWorld).invert();head.matrix.copy(inverseParent).multiply(bone.matrixWorld).multiply(local);head.matrixWorldNeedsUpdate=true;head.updateMatrixWorld(true);}
+ syncHead();
  old.visible=false;target.group.updateMatrixWorld(true);sk.update();
  let disposed=false;
- return {mesh,hands,head,stage:'2E',dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
+ return {mesh,hands,head,stage:'2E',syncHead,dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
 }

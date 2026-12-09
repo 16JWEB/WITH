@@ -1,6 +1,7 @@
 // Reference-video diagnostic only. The 10Hz file contains NEW AI candidates, not the old skeleton.
 // All missing coordinates are marked; depth, foot alignment, hand rotations are estimates.
-import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=10';
+import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=19';
+import {composeFullR19,donorWeightAt} from './human-arrest-full-r19-admin.mjs?v=19';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 import {stabilizePalmTrack} from './human-arrest-source-lock-r18-admin.mjs';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
@@ -46,8 +47,8 @@ export function stabilizeReference(d){
   return {...r,points};
  });
 }
-export function createArrestReference(T,d){
- const rows=validateReference(d),filtered=stabilizeReference(d),base=createArrestQuick(T,adaptReference({...d,frames:filtered}),{connected:true}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+export function createArrestReference(T,d,{fullPositionLock=false}={}){
+ const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?composeFullR19(adapted):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.
@@ -112,17 +113,19 @@ export function createArrestReference(T,d){
  }
  function apply(frame){
   const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0;
-  const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3];
+  const donorWeight=fullPositionLock?donorWeightAt(frame):0,primaryWeight=1-donorWeight;
+  const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3]*primaryWeight;
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
   if(restNeck)b.neck.quaternion.copy(restNeck).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.2,ang[1]*w*.2,ang[2]*w*.2,'YXZ'))).normalize();
   target.group.updateMatrixWorld(true);
   for(const [side,s] of [[0,'R'],[1,'L']]){
+   if(primaryWeight<=1e-6)continue; // donor palm/face/foot rotation unmeasured
    // Each side remains independent. Blend consecutive hand candidates rather than restarting at every 10Hz sample.
    const near=[];
    for(let i=Math.max(0,lo-1);i<=Math.min(411,hi+1);i++){
     if(!sameCut(i,lo))continue;const dt=Math.abs(i-x);if(dt>=1.5)continue;
     const row=rows[i],canonical=row.R4_hands;const h=canonical?canonical.find(h=>h.side===side&&h.source!=='donor_hand_transfer'):row.hands.find(h=>h.side===side),donor=canonical?.find(h=>h.side===side&&h.source==='donor_hand_transfer');
-    const candidate=h??donor;if(!candidate||candidate.points?.length!==21||!candidate.points.every(p=>finite(p,3)))continue;
+    const candidate=h??(fullPositionLock?null:donor);if(!candidate||candidate.points?.length!==21||!candidate.points.every(p=>finite(p,3)))continue;
     // Keep each candidate wrist-relative and normalize by its palm scale before blending.
     // A moving wrist or a donor ROI scale must not distort finger angles.
     const cp=candidate.points,origin=cp[0],size=Math.hypot(cp[9][0]-origin[0],cp[9][1]-origin[1],(cp[9][2]-origin[2])*.25);
@@ -152,6 +155,7 @@ export function createArrestReference(T,d){
     blend=Math.max(blend,.72*stable.weight);
     if(!stable.observed)palmEstimated++;
    }
+   blend*=primaryWeight;
    if(dir&&dir.length()>1e-5&&axis.length()>1e-5&&blend>0){
     const before=node.quaternion.clone(),parentInv=node.parent.getWorldQuaternion(Q()).invert(),rest=handRest[s];
     const point=i=>V().set(p[i][0],-p[i][1],p[i][2]*.25);
@@ -187,15 +191,15 @@ export function createArrestReference(T,d){
    // Heel/toe image-plane direction informs limited shoe roll, not measured depth or foot contact.
    const j=side===0?29:30,foot=b['foot'+s],shoeAngle=i=>{const row=filtered[i],shoe=row.shoe_orientation?.find(h=>h.side===side);if(shoe&&finite(shoe.direction_xy,2)&&shoe.source!=='unresolved'){const [x,y]=shoe.direction_xy;return clamp(Math.atan2(x,Math.max(.15,Math.abs(y))),-.42,.42);}const a=row.points[j],c=row.points[j+2];if(weight(row,j)<.55||weight(row,j+2)<.55||Math.hypot(c[0]-a[0],c[1]-a[1])<5)return null;return clamp(Math.atan2(c[0]-a[0],Math.max(4,Math.abs(c[1]-a[1]))),-.42,.42);};
    const a=shoeAngle(lo),c=shoeAngle(hi);foot.quaternion.copy(restFeet[s]);
-   if(a!==null&&c!==null){foot.quaternion.multiply(Q().setFromEuler(new T.Euler(0,0,(a+(c-a)*u)*.55))).normalize();feet++;}
+   if(a!==null&&c!==null){foot.quaternion.multiply(Q().setFromEuler(new T.Euler(0,0,(a+(c-a)*u)*.55*primaryWeight))).normalize();feet++;}
    target.group.updateMatrixWorld(true);
   }
   target.rig.skeleton.update();
-  if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y-=low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
+  if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y+=fullPositionLock?Math.max(0,-low):-low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

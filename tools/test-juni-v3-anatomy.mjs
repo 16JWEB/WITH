@@ -7,5 +7,12 @@ function topology(p,f){
  const a=new T.Vector3(...p[face[0]]);for(let j=1;j<face.length-1;j++){const b=new T.Vector3(...p[face[j]]),c=new T.Vector3(...p[face[j+1]]);assert(b.clone().sub(a).cross(c.clone().sub(a)).length()>1e-10,'degenerate face');volume+=a.dot(b.cross(c))/6;}}
  assert.equal(seen.size,p.length);for(const s of e.values()){assert.equal(s.length,2,'closed edge');assert.equal(s[0]+s[1],0,'orientation');}const visited=new Set([0]),queue=[0];for(let i=0;i<queue.length;i++)for(const n of adj[queue[i]])if(!visited.has(n)){visited.add(n);queue.push(n);}assert.equal(visited.size,p.length,'one connected mesh');assert.equal(p.length-e.size+f.length,2,'genus-zero body');assert(volume>0,'outward volume');return {vertices:p.length,faces:f.length,edges:e.size,volume};
 }
-let cage=buildJuniCage();const reports=[];for(let level=0;level<=2;level++){reports.push({level,...topology(cage.positions,cage.faces)});if(level<2)cage=subdivideJuni(cage);}
+// Verify reflected vertex correspondence rather than only bounding-box symmetry.
+function mirrorCheck(p){
+ const key=(x,y,z)=>[x,y,z].map(v=>Math.round(v*1e5)).join(':');
+ const lookup=new Set(p.map(([x,y,z])=>key(x,y,z)));
+ let missing=0;for(const [x,y,z] of p)if(!lookup.has(key(-x,y,z)))missing++;
+ assert.equal(missing,0,'reflected body geometry');
+}
+let cage=buildJuniCage();mirrorCheck(cage.positions);const reports=[];for(let level=0;level<=2;level++){reports.push({level,...topology(cage.positions,cage.faces)});if(level<2)cage=subdivideJuni(cage);}
 const g=createJuniV3Body(T);g.computeBoundingBox();const b=g.boundingBox;assert(g.index.count/3<40000,'triangle budget');assert(b.min.y>=0&&b.max.y<1.56);assert(b.max.x>.70&&b.min.x<-.70);assert(Math.abs(b.max.x+b.min.x)<.005);for(const a of Object.values(g.attributes))assert(a.array.every(Number.isFinite),'finite attributes');console.log(JSON.stringify({reports,triangles:g.index.count/3,bounds:{min:b.min.toArray(),max:b.max.toArray()},note:'Topology only; visual anatomy and skinning not certified'},null,2));g.dispose();

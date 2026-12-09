@@ -2,6 +2,7 @@
 import {createAIMotionReplay} from './ai-motion-replay-admin.js';
 import {createAIUsagiReplay} from './ai-usagi-replay-admin.js';
 import {createUsagiReferenceShell} from './ai-usagi-reference-shell-admin.js';
+import {withEstimatedHands,estimatedSides} from './ai-motion-estimates-admin.js';
 
 export function openAIComparison(T,canAccess){
  if(!canAccess())throw Error('Administrator required');
@@ -34,7 +35,7 @@ export function openAIComparison(T,canAccess){
  <label>확대 <select id="aiZoom"><option value="body">전신</option><option value="left">왼손</option><option value="right">오른손</option></select></label></div>
  <div class="line"><button id="aiPlay" disabled>재생</button><button id="aiPrev" disabled>이전 프레임</button><button id="aiNext" disabled>다음 프레임</button><label>속도 <select id="aiSpeed"><option>.25</option><option>.5</option><option>.75</option><option selected>1</option></select></label></div>
  <label for="aiSeek">원본 프레임 탐색</label><input id="aiSeek" type="range" min="0" max="0" value="0" disabled>
- <p id="aiTime">—</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
+ <div class="line"><label><input type="checkbox" id="aiEstimates" disabled> 추정 손가락 동작 포함 (검수용)</label></div><p id="aiEstimateStatus" role="status">관측 기반 후보만 재생 · 추정 손가락 OFF</p><p id="aiTime">—</p><p id="aiCollision" role="status">우사기 몸체 관통 진단 대기</p><div class="line"><label><input type="checkbox" id="aiBones"> 관절선 표시</label></div>
  <p>제자리 재생 · 원본 타임스탬프 사용 · 불확실한 채널은 중립 자세로 표시 · 카메라 컷 사이 보간 금지 · 추적 ID는 실제 멤버 수가 아닙니다. 우사기는 기존 팔다리·손 메시와 과거 전신 외형 스냅샷을 결합합니다. 정식 외형 일치 및 관통은 별도 검수 대상입니다.</p></section>`;
  document.body.append(d);
  const $=id=>d.querySelector('#'+id),views=d.querySelector('.views'),status=$('aiStatus');
@@ -73,10 +74,11 @@ export function openAIComparison(T,canAccess){
  function guard(){if(!canAccess()){clean();return false;}return !closed;}
  function frameIndex(){if(!clips)return 0;const k=clips.h.keys;let lo=0,hi=k.length-1;while(lo<hi){const m=Math.ceil((lo+hi)/2);if(k[m].t<=t)lo=m;else hi=m-1;}return lo;}
  function seek(i){if(!clips)return;setPlaying(false);const k=clips.h.keys;i=Math.max(0,Math.min(k.length-1,i));t=k[i].t;dirty=true;}
- function selectTrack(id){
-  setPlaying(false);clips=null;
-  const h=human.bake(human.build(rows,id)),u=usagi.build(rows,id);
-  clips={h,u};t=h.start;loop=0;d.dataset.loops='0';
+ function selectTrack(id,preserveTime=false){
+  const oldTime=t;setPlaying(false);clips=null;
+  const activeRows=withEstimatedHands(rows,$("aiEstimates").checked);
+  const h=human.bake(human.build(activeRows,id)),u=usagi.build(activeRows,id);
+  clips={h,u};t=preserveTime?Math.min(h.end,Math.max(h.start,oldTime)):h.start;loop=0;d.dataset.loops='0';
   $('aiSeek').max=String(h.keys.length-1);$('aiSeek').value='0';
   for(const n of ['aiSeek','aiPlay','aiPrev','aiNext'])$(n).disabled=false;
   status.textContent='분석 후보 '+h.keys.length+'프레임 · '+id;
@@ -107,6 +109,11 @@ export function openAIComparison(T,canAccess){
   if(clips){const a=human.sample(hr,clips.h,t),b=usagi.sample(ur,clips.u,t);
    if(sourceVerified){const v=$('aiOriginal');if(v.readyState>=1&&Number.isFinite(v.duration)&&!v.seeking&&Math.abs(v.currentTime-t)>.015)v.currentTime=Math.max(0,Math.min(v.duration,t));}
    $('aiSeek').value=String(index);$('aiTime').textContent='원본 '+clips.h.keys[index].frame+' 프레임 · '+t.toFixed(3)+'초';
+   const k=clips.h.keys[index],next=clips.h.keys[index+1];
+   const blend=next&&t>k.t&&next.frame===k.frame+1&&next.shot===k.shot&&next.t-k.t<=.1;
+   const estimates=a.available&&b.available?[...new Set([...estimatedSides(k.c),...(blend?estimatedSides(next.c):[])])]:[];
+   d.dataset.estimateMode=String($('aiEstimates').checked);d.dataset.estimatedSides=estimates.join(',');
+   $('aiEstimateStatus').textContent=estimates.length?'추정 손가락 사용: '+estimates.map(s=>s==='pose_left'?'왼손':'오른손').join(', ')+' · 관측값 아님 · 손목 비틀림 미적용':$('aiEstimates').checked?'추정 포함 모드 · 현재 구간에 추정 손 없음':'관측 기반 후보만 재생 · 추정 손가락 OFF';
    d.dataset.frame=String(clips.h.keys[index].frame);d.dataset.time=String(t);d.dataset.available=String(a.available&&b.available);
    status.textContent=a.available&&b.available?'분석 후보 · 누락 채널 '+(a.missing?.length||0)+' / '+(b.missing?.length||0):'관절 누락 또는 컷 구간 — 중립 자세';
   }
@@ -147,7 +154,7 @@ export function openAIComparison(T,canAccess){
    if(!guard())return;const file=$('aiFile').files[0];if(!file)return;
    if(file.size>80*1024*1024)throw Error('80MB 이하 JSONL 파일을 선택하세요');
    status.textContent='분석 데이터 읽는 중';const text=await file.text();if(!guard()||token!==loadToken)return;
-   rows=text.trim().split(/\r?\n/).map(JSON.parse);if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
+   rows=text.trim().split(/\r?\n/).map(JSON.parse);$('aiEstimates').checked=false;$('aiEstimates').disabled=!rows.some(r=>r.motion_candidates?.some(c=>c.estimated_hand_geometry?.length));if(rows.length>12000||rows.length<2)throw Error('2~12000프레임만 지원');
    const coverage=new Map();
    for(const row of rows)for(const c of row.motion_candidates||[]){
     const q=c.torso_quaternion_xyzw;
@@ -160,6 +167,7 @@ export function openAIComparison(T,canAccess){
    selectTrack(ids[0]);if($('aiReport').files[0]&&$('aiVideo').files[0])void verifySource();
   }catch(e){if(!closed&&token===loadToken)fail(e);}};
   $('aiTrack').onchange=()=>{try{selectTrack($('aiTrack').value);}catch(e){fail(e);}};
+  $('aiEstimates').onchange=()=>{try{if(clips&&guard())selectTrack($('aiTrack').value,true);}catch(e){fail(e);}};
   $('aiPlay').onclick=()=>{if(clips){if(!playing&&t>=clips.h.end)t=clips.h.start;setPlaying(!playing);dirty=true;}};
   $('aiPrev').onclick=()=>seek(frameIndex()-1);$('aiNext').onclick=()=>seek(frameIndex()+1);
   $('aiSeek').oninput=()=>seek(Number($('aiSeek').value));

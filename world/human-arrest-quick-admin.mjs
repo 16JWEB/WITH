@@ -2,6 +2,7 @@
 import {createConnectedShell} from './human-shell-connected-v1-admin.js';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 import {lockChain2D,torsoRoll2D} from './human-arrest-source-lock-r18-admin.mjs';
+import {prepareArrestHandTrack} from './human-arrest-hand-reference-admin.mjs';
 const SOURCE='7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb';
 const plan=[['upperArmL','forearmL',0,1],['forearmL','handL',1,2],['upperArmR','forearmR',3,4],['forearmR','handR',4,5],['thighL','shinL',6,7],['shinL','footL',7,8],['thighR','shinR',9,10],['shinR','footR',10,11]];
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -72,13 +73,14 @@ export function solveDonorBearings(ab,bc,bend,previous=null,uncertain=false){
  const upper=previous?previous.upper+clamp(wrap(goal-previous.upper),-limit,limit):goal;
  return {upper,lower:upper+delta};
 }
-export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false,donorDirectBearing=false,sourcePositionLock=false,fullSourceLock=false}={}){
+export function createArrestQuick(T,data,{connected=false,manualReviewRange=null,fitObservedBearing=false,donorBodyFit=false,donorDirectBearing=false,sourcePositionLock=false,fullSourceLock=false,handTrack=null}={}){
  const rows=validateQuick(data),target=createConnectedShell(T).character(),rig=target.rig,b=rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  if(rig.skeleton.bones.length!==67){target.dispose();throw Error('67-bone mismatch');}
  target.group.updateMatrixWorld(true);
  const rest=rig.skeleton.bones.map(n=>({n,p:n.position.clone(),s:n.scale.clone(),q:n.quaternion.clone()}));
  const axes=plan.map(([n,c])=>b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())).applyQuaternion(b[n].getWorldQuaternion(Q()).invert()));
  const lengths=axes.map(v=>v.length());
+ const handLayer=prepareArrestHandTrack(T,b,handTrack);
  // Use normalized image-plane vectors; depth remains explicitly inferred, not model Z.
  const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
  const projected=plan.map(([, ,j,k])=>median(rows.map(r=>Math.hypot(r.points[k][0]-r.points[j][0],r.points[k][1]-r.points[j][1]))));
@@ -285,6 +287,9 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   }
   const lockStats=[];
   if(connected)aimConnected(a,z,u,p,lockStats,cal);else for(let i=0;i<plan.length;i++){const [n,c,j,k]=plan[i],dx=p[k][0]-p[j][0],dy=p[k][1]-p[j][1],len=Math.hypot(dx,dy);if(len<1e-3)continue;const depth=clamp(1-len/Math.max(projected[i],1),0,.45)*(i%2===0?1:-1);const planar=Math.sqrt(1-depth*depth)*lengths[i];aimFixedBone(T,b[n],axes[i],b[n].parent.getWorldQuaternion(Q()),[dx/len*planar,-dy/len*planar,depth*lengths[i]]);target.group.updateMatrixWorld(true);}
+  // Keep the M3 hand layer separate from the donor exception; no guessed alignment.
+  const hands=(f>=774&&f<886?null:handLayer?.apply(f))??{activeHands:0,inferredHands:0};
+  target.group.updateMatrixWorld(true);
   // Approximate floor alignment via actual deformed mesh, not measured contact.
   rig.skeleton.update();const pos=target.mesh.geometry.attributes.position,v=V();let low=Infinity;
   for(let i=0;i<pos.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(target.mesh.matrixWorld);low=Math.min(low,v.y);}
@@ -302,7 +307,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
    v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
   });
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,fullSourceLock:!!fullSourceLock,lockStats};
+  return {frame,lengthError,...hands,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,fullSourceLock:!!fullSourceLock,lockStats};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

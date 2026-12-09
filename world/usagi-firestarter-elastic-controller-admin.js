@@ -331,7 +331,18 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
    const sample=()=>{group.updateMatrixWorld(true);return meshLow(limb.skin,palmIndices(limb.skin.geometry),Infinity);};
    const baseline=sample(),basePen=clearanceScore(limb,true);
    handBase.copy(node.quaternion);reachBase.copy(group.position);reachBest.copy(reachBase);reachRotation.copy(handBase);
-   const attached=()=>{palmV.copy(group.position);if(headRig?.active)headRig.unpose(palmV);return !bodyClearance||bodyClearance(palmV.x,palmV.y,palmV.z,0)>=(elasticLimbs?.065:-.015);};
+   const attached=()=>{
+    if(!bodyClearance)return true;
+    palmV.copy(group.position);if(headRig?.active)headRig.unpose(palmV);
+    if(bodyClearance(palmV.x,palmV.y,palmV.z,0)<(elasticLimbs?.065:-.015))return false;
+    if(!elasticLimbs)return true;
+    // Check the rendered proximal cap as well as the invisible joint anchor.
+    // A rotated shoulder can expose the cap even when its anchor is buried.
+    group.updateMatrixWorld(true);
+    limb.skin.getVertexPosition(0,palmV).applyMatrix4(limb.skin.matrixWorld);
+    rig.worldToLocal(palmV);if(headRig?.active)headRig.unpose(palmV);
+    return bodyClearance(palmV.x,palmV.y,palmV.z,0)>=.015;
+   };
    const score=()=>{const gap=sample()-low,pen=clearanceScore(limb,true);return gap*gap*(gap<0?8:1)+Math.max(0,pen-basePen)*8+pen*.3;};
    const baselineCost=(baseline-low)**2*(baseline<low?8:1)+basePen*.3;
    let best=baselineCost;

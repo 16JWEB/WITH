@@ -1,6 +1,6 @@
 // Reference-video diagnostic only. The 10Hz file contains NEW AI candidates, not the old skeleton.
 // All missing coordinates are marked; depth, foot alignment, hand rotations are estimates.
-import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=9';
+import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=10';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
 export const DATA_SHA='fe1927f26800883616561b3d325d3275cc009f7fde4bc5f675b2c04450e827a1';

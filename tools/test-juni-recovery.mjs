@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {digitProximity,humanHandChains} from '../world/ai-motion-continuity-admin.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createConnectedShell} from '../world/juni-shell-connected-v2-admin.js';
@@ -31,5 +32,26 @@ try{
  }
  const palm=r.apply(5.25,'palmturn');assert(palm.palm>.95);
  for(const t of [7.18,7.53,7.79,8.01]){const a=r.apply(t,'palmturn');assert(Math.abs(a.pelvisYaw+64)<2);assert(Math.abs(a.chestYaw-a.pelvisYaw)<15);}
+ // Reuse AI MOTION LAB proximity diagnostics on the actual existing dance.
+ // Measure candidate deltas and preserve every non-cue frame, rather than
+ // blending new estimates across the full motion.
+ const snapshot=()=>({group:pair.target.group.position.toArray(),q:sk.bones.map(b=>b.quaternion.toArray())});
+ let untouched=0,nearBase=0,nearCandidate=0,maxAsymmetry=0,maxNewStep=0,worst=null,prev=null;
+ const wrist=side=>pair.target.rig.bones['hand'+side].getWorldPosition(new T.Vector3());
+ const proximity=()=>['L','R'].reduce((sum,s)=>sum+digitProximity(T,humanHandChains(T,pair.target.rig,s),.012).hits.length,0);
+ for(let f=0;f<=525;f++){
+  const t=f/30;r.apply(t,'recovery');const base=snapshot(),x=proximity(),baseL=wrist('L'),baseR=wrist('R');
+  const state=r.apply(t,'palmturn'),candidate=snapshot(),y=proximity();
+  if(!state.palm&&!state.turn){assert.deepEqual(candidate,base,'non-cue frame preserved '+f);untouched++;}
+  if(state.palm>0||state.turn>0){nearBase+=x;nearCandidate+=y;maxAsymmetry=Math.max(maxAsymmetry,wrist('L').distanceTo(baseL),wrist('R').distanceTo(baseR));}
+  if(prev){for(let j=0;j<candidate.q.length;j++){const delta=new T.Quaternion().fromArray(prev.q[j]).angleTo(new T.Quaternion().fromArray(candidate.q[j]))*180/Math.PI;if(delta>maxNewStep){maxNewStep=delta;worst={frame:f,bone:sk.bones[j].name};}}}
+  prev=candidate;
+ }
+ assert(untouched>400,'preserve unaffected choreography');
+ assert(maxAsymmetry>.01,'cue changes actual wrist positions');
+ // Intermediate floor poses: independent actual surface evaluation.
+ let floorMidpoints=0,minFloor=Infinity;
+ for(let i=1501;i<2100;i+=2){const state=r.apply(i/120,'palmturn');assert(state.low>=-1e-6);minFloor=Math.min(minFloor,state.low);floorMidpoints++;}
+ stats.integration={untouched,nearBase,nearCandidate,maxCueWristDisplacement:maxAsymmetry,maxNewStep,worst,floorMidpoints,minFloor,scope:'centerline proximity is diagnostic; no original video comparison'};
  console.log(JSON.stringify(stats,null,2));
 }finally{pair.dispose();}

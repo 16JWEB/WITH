@@ -2,6 +2,7 @@
 // All missing coordinates are marked; depth, foot alignment, hand rotations are estimates.
 import {createArrestQuick} from './human-arrest-quick-admin.mjs?v=10';
 import {aimFixedBone} from './human-dance-fixed-limb-depth-v2-admin.mjs';
+import {stabilizePalmTrack} from './human-arrest-source-lock-r18-admin.mjs';
 export const REFERENCE_SHA='04f29b1305df9c56b56da784b906d72c8724143c4d447157226da24e4d5e752f';
 export const DATA_SHA='fe1927f26800883616561b3d325d3275cc009f7fde4bc5f675b2c04450e827a1';
 // MediaPipe uses anatomical side; WITH's rest rig labels L at negative X, R at positive X.
@@ -87,12 +88,30 @@ export function createArrestReference(T,d){
   return [clamp(((p[0][1]-ey)/Math.max(8,my-ey)-.45)*.45,-.3,.3),clamp((p[0][0]-ex)/ears*1.6,-.6,.6),clamp(-Math.atan2(p[7][1]-p[8][1],Math.max(1,Math.abs(p[7][0]-p[8][0]))),-.35,.35),.65];
  }
  const heads=filtered.map(poseHead);
+ // Orientation samples must belong to the same anatomical side. No donor
+ // palm is substituted into the primary track. Local Z remains estimated.
+ const palms=[0,1].map(side=>stabilizePalmTrack(rows.map((row,i)=>{
+  const h=(row.R4_hands??row.hands).find(h=>h.side===side&&h.source!=='donor_hand_transfer');
+  if(!h||h.points?.length!==21||!h.points.every(p=>finite(p,3)))return {q:null,segment:i<117?0:1};
+  const point=k=>V().set(h.points[k][0],-h.points[k][1],h.points[k][2]*.25);
+  const forward=point(9).sub(point(0)),across=point(5).sub(point(17));
+  if(forward.length()<2||across.length()<forward.length()*.13)return {q:null,segment:i<117?0:1};
+  const q=basis(forward,across);
+  return {q:q?.toArray()??null,segment:i<117?0:1};
+ }),3));
+ function palmAt(side,lo,hi,u){
+  const a=palms[side][lo],z=palms[side][hi];
+  if(!a&&!z)return null;
+  const q=Q().fromArray((a??z).q);
+  if(a&&z)q.slerp(Q().fromArray(z.q),u);
+  return {q:q.normalize(),weight:(a?.weight??0)*(1-u)+(z?.weight??0)*u,observed:!!(a?.observed&&z?.observed)};
+ }
  function sample(frame){
   const x=clamp(frame/3,0,411),lo=frame<350?Math.min(116,Math.floor(x)):Math.max(117,Math.floor(x)),hi=frame<350?Math.min(116,lo+1):Math.min(411,lo+1),u=clamp(x-lo,0,1);
   return {x,lo,hi,u,r:rows[u<.5?lo:hi]};
  }
  function apply(frame){
-  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0;
+  const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0;
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3];
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
   if(restNeck)b.neck.quaternion.copy(restNeck).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.2,ang[1]*w*.2,ang[2]*w*.2,'YXZ'))).normalize();
@@ -127,14 +146,22 @@ export function createArrestReference(T,d){
     const get=k=>p0[k].map((v,n)=>v+(p1[k][n]-v)*u),a=get(j),c=get(j+4);
     const palm=rows[lo].R4_palms?.find(h=>h.side===side),nextPalm=rows[hi].R4_palms?.find(h=>h.side===side);if(palm&&nextPalm&&palm.points?.length===4&&nextPalm.points?.length===4){const d0=palm.points[2].map((v,k)=>v-palm.points[0][k]),d1=nextPalm.points[2].map((v,k)=>v-nextPalm.points[0][k]);dir=V().set(d0[0]+(d1[0]-d0[0])*u,-(d0[1]+(d1[1]-d0[1])*u),0);blend=.22;palmProxies++;}else if(ids.every(k=>weight(rows[lo],k)>.5&&weight(rows[hi],k)>.5)){dir=V().set(c[0]-a[0],a[1]-c[1],0);blend=.28;palmProxies++;}
    }
+   const stable=palmAt(side,lo,hi,u);
+   if(stable&&stable.weight>0){
+    dir=V().set(0,1,0).applyQuaternion(stable.q);
+    blend=Math.max(blend,.72*stable.weight);
+    if(!stable.observed)palmEstimated++;
+   }
    if(dir&&dir.length()>1e-5&&axis.length()>1e-5&&blend>0){
     const before=node.quaternion.clone(),parentInv=node.parent.getWorldQuaternion(Q()).invert(),rest=handRest[s];
     const point=i=>V().set(p[i][0],-p[i][1],p[i][2]*.25);
     const across=p?point(5).sub(point(17)):null;
     // Reject degenerate palms and very narrow side projections rather than inventing axial twist.
-    const sourceBasis=p&&across.length()>.13?basis(dir,across):null;
+    const sourceBasis=p&&across.length()>.13?basis(point(9).sub(point(0)),across):null;
     let goal;
-    if(sourceBasis){
+    if(stable){
+     goal=parentInv.clone().multiply(stable.q).multiply(rest.basis.clone().invert()).normalize();palmFrames++;
+    }else if(sourceBasis){
      goal=parentInv.clone().multiply(sourceBasis).multiply(rest.basis.clone().invert()).normalize();palmFrames++;
     }else{
      const from=axis.clone().normalize().applyQuaternion(before),to=dir.clone().normalize().applyQuaternion(parentInv);
@@ -168,7 +195,7 @@ export function createArrestReference(T,d){
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,activeHands:active,activeFeet:feet,palmProxies,palmFrames,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:true,uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:core.filter(j=>r.flags[j]===1).length,longGap:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

@@ -27,7 +27,10 @@ export function gestureAt(t){
 }
 export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,quality='v3'}){
  const motion=createUsagiMotionV2(limbs),origin=rig.position.clone(),q=rig.quaternion.clone(),guard=bodyClearance?(quality==='legacy'?createFaceGestureGuard:createFaceGestureGuardV3)(T,{rig,limbs,bodyClearance}):null;let diagnostics=[];
- function apply(t){
+ // Fixed-time pose knots make the nonlinear clearance solver independent of
+ // playback FPS and seeking. Cache only arm transforms, not skinned geometry.
+ const knots=new Map(),knotRate=8;
+ function applyRaw(t,solveGuard=true){
   guard?.reset?.();const cue=gestureAt(t),poses={},reach=[],okAccents=[];
   for(let i=0;i<2;i++){
    const l=limbs[i],a=cue[i],s=l.side;
@@ -39,8 +42,32 @@ export function createArrestGestureStudy(T,{rig,limbs,hands,bodyClearance=null,q
    reach[i]=active;okAccents[i]=accent;const phase=quality==='legacy'?a.mix:a.from==='neutral'?smooth((a.mix-.24)/.76):a.to==='neutral'?smooth(a.mix/.76):a.mix;hands[i].blend(a.from,a.to,phase);
   }
   motion.apply(poses);rig.position.copy(origin);rig.quaternion.copy(q);rig.rotateZ(.035*Math.sin(Math.PI*t)*Math.sin(Math.PI*Math.min(5,Math.max(0,t))/5));rig.updateMatrixWorld(true);
-  diagnostics=guard?limbs.map((l,i)=>guard.apply(l,quality==='legacy'?hands[i].amount:reach[i],okAccents[i])):[];
+  diagnostics=guard&&solveGuard?limbs.map((l,i)=>guard.apply(l,quality==='legacy'?hands[i].amount:reach[i],okAccents[i])):[];
   const low=Math.min(...limbs.map(l=>l.leg.minY()));rig.position.y+=.012-low;rig.updateMatrixWorld(true);
+  return cue;
+ }
+ function knot(index){
+  if(!knots.has(index)){
+   applyRaw(index/knotRate);
+   knots.set(index,limbs.map(l=>({position:l.arm.group.position.clone(),rotations:l.arm.bones.map(b=>b.quaternion.clone())})));
+  }
+  return knots.get(index);
+ }
+ function apply(t){
+  if(!guard||quality==='legacy')return applyRaw(t);
+  const time=Math.max(0,Math.min(5,Number.isFinite(t)?t:0)),x=time*knotRate,lo=Math.floor(x),hi=Math.min(5*knotRate,lo+1),mix=x-lo;
+  const a=knot(lo),b=mix>1e-9?knot(hi):a;
+  // Preserve the continuous authored limb lengths, hand morph and root motion
+  // at the requested time. Only the solved arm orientation/anchor is interpolated.
+  const cue=applyRaw(time,false);
+  const before=limbs.map(l=>({metric:guard.inspect(l),position:l.arm.group.position.clone()}));
+  limbs.forEach((l,i)=>{
+   l.arm.group.position.copy(a[i].position).lerp(b[i].position,mix);
+   l.arm.bones.forEach((bone,j)=>bone.quaternion.copy(a[i].rotations[j]).slerp(b[i].rotations[j],mix));
+  });
+  rig.updateMatrixWorld(true);
+  // Measure the actual interpolated mesh, not the cached endpoint metrics.
+  diagnostics=limbs.map((l,i)=>{const m=guard.inspect(l);return {before:before[i].metric.max,after:m.max,samples:m.count,fingerDepth:m.fingerMax,fingerVisible:m.fingers?m.visible/m.fingers:0,meanY:m.meanY,meanZ:m.meanZ,anchorShift:l.arm.group.position.distanceTo(before[i].position)};});
   return cue;
  }
  function reset(){guard?.reset?.();motion.reset();hands.forEach(h=>h.reset());rig.position.copy(origin);rig.quaternion.copy(q);rig.updateMatrixWorld(true);}

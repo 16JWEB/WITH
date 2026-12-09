@@ -7,16 +7,16 @@ export function buildJuniCage(){
  [.825,.151,.100,-.018],[.885,.167,.117,-.019],[.945,.157,.105,-.010],
  [1.015,.133,.087,-.001],[1.085,.122,.081,.003],[1.155,.131,.090,.005],
  [1.215,.148,.105,.010],[1.265,.164,.110,.012],[1.325,.173,.101,.005],
- [1.385,.177,.084,-.003],[1.455,.173,.061,-.007],[1.480,.111,.053,-.005],
+ [1.385,.177,.084,-.003],[1.480,.173,.061,-.007],[1.501,.111,.053,-.005],
  [1.500,.049,.045,-.004],[1.550,.046,.043,0]];
  const rings=rows.map(([y,rx,rz,zc],i)=>Array.from({length:N},(_,j)=>{
   const a=j*TAU/N,s=Math.sin(a),c=Math.cos(a);
   // Front rib plane, subtle paired pectoral contours, rear scapular plane.
-  const clav=(i===10?-.010:i===9?-.004:0)*Math.abs(s);
+  const clav=(i===10?-.005:i===9?-.004:0)*Math.abs(s);
   const front=Math.max(0,c),back=Math.max(0,-c);
-  const pec=(i===7||i===8?.015:0)*front*Math.exp(-((Math.abs(s)-.46)**2)/.09);
+  const pec=(i===7?.019:i===8?.013:0)*front*Math.exp(-((Math.abs(s)-.46)**2)/.075);
   const scap=(i===8||i===9?.009:0)*back*Math.exp(-((Math.abs(s)-.55)**2)/.10);
-  const trap=(i===10?.013:i===11?.009:0)*(1-Math.abs(s));
+  const trap=(i===10?.008:i===11?.004:0)*(1-Math.abs(s));
   const glute=(i===0||i===1?.012:0)*back*Math.exp(-((Math.abs(s)-.54)**2)/.13);
   return add(rx*s,y-clav+trap,zc+rz*c+pec-scap-glute);
  }));
@@ -46,7 +46,7 @@ export function buildJuniCage(){
  armBoundary.push([9,4]);
  for(const side of [1,-1]){
   const loop=armBoundary.map(([i,j])=>rings[i][side===1?j:(N-j)%N]);
-  extend(loop,0,[[.199,1.427,-.006,.052,.063],[.225,1.435,-.006,.057,.060],[.260,1.435,-.005,.054,.054],[.305,1.434,-.004,.050,.048],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
+  extend(loop,0,[[.199,1.436,-.006,.054,.064],[.225,1.433,-.006,.056,.060],[.260,1.433,-.005,.052,.055],[.305,1.433,-.004,.048,.048],[.385,1.433,-.002,.044,.042],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
  }
  // Pelvis bifurcation: both upper-leg openings share one crotch seam.
  const bottom=rings[0],bridge=[bottom[0],add(0,.795,.038),add(0,.778,-.008),add(0,.795,-.054),bottom[12]];
@@ -77,6 +77,10 @@ export function subdivideJuni({positions:p,faces:f}){
 }
 export function createJuniV3Body(T,{level=2}={}){
  if(![0,1,2].includes(level))throw Error('Subdivision budget');let cage=buildJuniCage();for(let i=0;i<level;i++)cage=subdivideJuni(cage);
+ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ // Local anatomical contour correction on the independent V3 cage, identical across LODs.
+ // The upper transition receives a shallow lift; axillary and arm-center geometry is unchanged.
+ for(const v of cage.positions){const [x,y,z]=v,a=Math.abs(x);if(a>.07&&a<.30&&y>1.435){const lift=.008*Math.exp(-(((a-.158)/.052)**2))*smooth((y-1.435)/.035)*(1-smooth((Math.abs(z+.008)-.025)/.060));v[1]+=lift;}}
  const triangles=[];for(const f of cage.faces)for(let j=1;j<f.length-1;j++)triangles.push(f[0],f[j],f[j+1]);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(cage.positions.flat(),3));g.setIndex(triangles);g.computeVertexNormals();g.computeBoundingSphere();return g;
 }

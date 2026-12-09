@@ -1,0 +1,49 @@
+name: AI Motion Lab private replay runtime
+on:
+  push:
+    branches: [admin/ai-motion-lab-v1]
+    paths: ['.github/workflows/ai-motion-lab-replay-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package public replay dependencies only
+        shell: bash
+        run: |
+          mkdir -p replay-runtime
+          python - <<'PY'
+          import pathlib,re,shutil
+          root=pathlib.Path('.').resolve()
+          target=root/'replay-runtime'
+          pending=[root/'world'/n for n in ['ai-motion-replay-admin.js','ai-usagi-replay-admin.js','ai-motion-wrist-admin.js','ai-motion-continuity-admin.js','ai-motion-estimates-admin.js']]
+          seen=set()
+          while pending:
+              p=pending.pop().resolve()
+              if p in seen: continue
+              assert p.is_relative_to(root/'world') and p.suffix=='.js'
+              seen.add(p)
+              rel=p.relative_to(root);d=target/rel;d.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,d)
+              for spec in re.findall(r"(?:from\s*|import\s*)['\"]([.][^'\"]+)['\"]",p.read_text()):
+                  pending.append(p.parent/spec.split('?')[0])
+          print('Public replay modules:',len(seen))
+          PY
+          cd replay-runtime
+          printf '{"type":"module","private":true}\n' > package.json
+          npm install --no-save --no-package-lock --ignore-scripts three@0.170.0
+          git rev-parse HEAD > COMMIT
+          find world node_modules/three -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-replay-runtime
+          path: replay-runtime/
+          retention-days: 7

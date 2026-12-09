@@ -47,8 +47,70 @@ export function stabilizeReference(d){
   return {...r,points};
  });
 }
-export function createArrestReference(T,d,{fullPositionLock=false}={}){
- const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?composeFullR19(adapted):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+
+// R21: user-marked screenshot review, NOT fresh model inference.
+// Points are approximate screen-space annotations in anatomical chain order.
+// Normalize by the marked shoulder/hip distance; preserve the source shot origin.
+const R21_MARKS=[
+ [0,[[337,158],[307,196],[335,207],[382,158],[408,196],[385,207],[343,235],[326,283],[310,350],[375,235],[389,283],[405,350]]],
+ [185,[[337,158],[307,196],[335,207],[382,158],[408,196],[385,207],[343,235],[326,283],[310,350],[375,235],[389,283],[405,350]]],
+ [197,[[328,166],[321,212],[337,245],[374,167],[389,217],[402,253],[337,242],[323,294],[306,367],[370,242],[385,294],[399,367]]],
+ [210,[[330,151],[350,179],[391,164],[375,151],[367,201],[381,210],[340,226],[330,275],[310,347],[370,226],[388,275],[399,347]]],
+ [222,[[330,148],[352,175],[405,175],[375,150],[366,207],[347,181],[342,229],[329,280],[311,359],[373,229],[389,280],[404,359]]],
+ [271,[[335,145],[322,161],[295,160],[380,145],[359,206],[340,182],[344,229],[330,280],[309,357],[373,229],[390,280],[402,357]]],
+ [284,[[335,145],[320,161],[290,158],[380,145],[359,204],[339,180],[344,229],[330,280],[309,357],[373,229],[390,280],[402,357]]],
+ [296,[[330,154],[307,189],[332,204],[375,154],[403,189],[378,204],[338,233],[321,282],[305,349],[370,233],[386,282],[402,349]]],
+ [309,[[330,154],[304,191],[331,205],[375,154],[405,191],[379,205],[338,233],[320,283],[305,350],[369,233],[377,283],[402,350]]],
+ [349,[[330,154],[304,191],[331,205],[375,154],[405,191],[379,205],[338,233],[320,283],[305,350],[369,233],[377,283],[402,350]]],
+ [350,[[126,147],[101,180],[127,205],[166,147],[192,178],[168,205],[127,230],[127,279],[70,365],[163,230],[194,278],[204,359]]],
+ [358,[[126,147],[101,180],[127,205],[166,147],[192,178],[168,205],[127,230],[127,279],[70,365],[163,230],[194,278],[204,359]]],
+ [383,[[131,160],[113,192],[125,226],[158,160],[168,190],[155,223],[126,246],[123,289],[104,350],[154,246],[191,286],[176,351]]],
+ [395,[[133,177],[114,206],[129,241],[158,177],[169,208],[156,241],[127,256],[122,300],[104,365],[155,256],[191,296],[176,365]]],
+ [407,[[131,126],[93,157],[131,195],[176,126],[207,135],[207,86],[138,224],[134,274],[101,285],[161,224],[161,277],[159,349]]],
+ [432,[[135,141],[108,181],[135,209],[178,141],[182,162],[118,153],[141,238],[143,287],[141,317],[164,238],[165,289],[166,365]]]
+];
+const r21Mix=(a,b,t)=>a+(b-a)*t;
+const r21Smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const r21Mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+function r21Norm(p){
+ const h=r21Mid(p[6],p[9]),s=r21Mid(p[0],p[3]),n=Math.max(1,Math.hypot(s[0]-h[0],s[1]-h[1]));
+ return p.map(q=>q.map((v,k)=>(v-h[k])/n));
+}
+export function applyR21Annotations(data){
+ const marks=R21_MARKS.map(([f,p])=>[f,r21Norm(p)]);
+ const shotScale=[false,true].map(after=>{
+  const a=data.frames.filter(r=>(r.frame>=350)===after&&r.frame<450).map(r=>{
+   const h=r21Mid(r.points[6],r.points[9]),s=r21Mid(r.points[0],r.points[3]);
+   return Math.hypot(h[0]-s[0],h[1]-s[1]);
+  }).filter(x=>x>10).sort((a,b)=>a-b);
+  return a[Math.floor(a.length/2)]??80;
+ });
+ const firstHip=r21Mid(data.frames[0].points[6],data.frames[0].points[9]);
+ return {...data,frames:data.frames.map((r,f)=>{
+  if(f>444)return r;
+  const shot=marks.filter(m=>(m[0]>=350)===(f>=350));
+  let i=0;while(i+1<shot.length&&shot[i+1][0]<=f)i++;
+  const [a,p]=shot[i],[z,q]=shot[Math.min(i+1,shot.length-1)],u=z===a?0:r21Smooth((f-a)/(z-a));
+  const w=f<=432?1:1-r21Smooth((f-432)/12),n=shotScale[f>=350?1:0];
+  const hip=f<=185?firstHip:r21Mid(r.points[6],r.points[9]);
+  const local=p.map((v,j)=>v.map((x,k)=>r21Mix(x,q[j][k],u)));
+  // The user describes the repeated isolated left-knee accent, but no
+  // frame-by-frame video evidence is present. This timing is an estimate.
+  if(f>=309&&f<=349){const t=(f-309)/40,beat=Math.sin(3*Math.PI*t)**2;
+   local[10][0]-=.11*beat;local[10][1]-=.035*beat;local[11][1]-=.025*beat;}
+  const points=r.points.map((v,j)=>v.map((x,k)=>r21Mix(x,clamp(hip[k]+local[j][k]*n,-250,k===0?1500:950),w)));
+  return {...r,points,flags:r.flags.map(v=>w>0?Math.max(1,v===2?1:v):v),provenance:'user_screenshot_pose_estimate',reviewWeight:w};
+ })};
+}
+function r21Head(f){
+ const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
+ let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
+ const a=keys[i],z=keys[Math.min(i+1,keys.length-1)],u=a[0]===z[0]?0:r21Smooth((f-a[0])/(z[0]-a[0]));
+ return a.slice(1).map((v,k)=>r21Mix(v,z[k+1],u));
+}
+
+export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=fullPositionLock}={}){
+ const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR21Annotations(composeFullR19(adapted)):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.
@@ -117,6 +179,12 @@ export function createArrestReference(T,d,{fullPositionLock=false}={}){
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3]*primaryWeight;
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
   if(restNeck)b.neck.quaternion.copy(restNeck).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.2,ang[1]*w*.2,ang[2]*w*.2,'YXZ'))).normalize();
+  const reviewW=userReviewR21?(bodyData.frames[Math.min(1235,Math.round(frame))]?.reviewWeight??0):0;
+  if(reviewW){
+   const h=r21Head(frame);
+   b.head.quaternion.slerp(restHead.clone().multiply(Q().setFromEuler(new T.Euler(h[0]*.8,h[1]*.8,h[2]*.8,'YXZ'))),reviewW).normalize();
+   if(restNeck)b.neck.quaternion.slerp(restNeck.clone().multiply(Q().setFromEuler(new T.Euler(h[0]*.2,h[1]*.2,h[2]*.2,'YXZ'))),reviewW).normalize();
+  }
   target.group.updateMatrixWorld(true);
   for(const [side,s] of [[0,'R'],[1,'L']]){
    if(primaryWeight<=1e-6)continue; // donor palm/face/foot rotation unmeasured
@@ -192,6 +260,44 @@ export function createArrestReference(T,d,{fullPositionLock=false}={}){
    const j=side===0?29:30,foot=b['foot'+s],shoeAngle=i=>{const row=filtered[i],shoe=row.shoe_orientation?.find(h=>h.side===side);if(shoe&&finite(shoe.direction_xy,2)&&shoe.source!=='unresolved'){const [x,y]=shoe.direction_xy;return clamp(Math.atan2(x,Math.max(.15,Math.abs(y))),-.42,.42);}const a=row.points[j],c=row.points[j+2];if(weight(row,j)<.55||weight(row,j+2)<.55||Math.hypot(c[0]-a[0],c[1]-a[1])<5)return null;return clamp(Math.atan2(c[0]-a[0],Math.max(4,Math.abs(c[1]-a[1]))),-.42,.42);};
    const a=shoeAngle(lo),c=shoeAngle(hi);foot.quaternion.copy(restFeet[s]);
    if(a!==null&&c!==null){foot.quaternion.multiply(Q().setFromEuler(new T.Euler(0,0,(a+(c-a)*u)*.55*primaryWeight))).normalize();feet++;}
+   target.group.updateMatrixWorld(true);
+  }
+  // User-described hand gestures are explicit estimated overrides.
+  // Use the same palm basis as the existing 21-joint hand solver.
+  if(reviewW){
+   const ramp=(f,a,z)=>r21Smooth((f-a)/3)*r21Smooth((z-f)/3);
+   for(const s of ['L','R']){
+    const waist=Math.max(frame<=185?1:ramp(frame,185,197),ramp(frame,293,405),s==='L'?ramp(frame,399,436):0);
+    const gun=s==='L'?ramp(frame,216,293):0;
+    const pinky=s==='R'?ramp(frame,399,436):0;
+    const amount=Math.max(waist,gun,pinky)*reviewW;if(amount<=0)continue;
+    const hand=b['hand'+s],rest=handRest[s];
+    let forward,normal;
+    if(waist>=gun&&waist>=pinky){forward=V().set(s==='L'?1:-1,-.12,0);normal=V().set(0,0,1);}
+    else {forward=gun>pinky?V().set(frame<248?1:-1,frame>=281&&frame<=287?.18:0,0):V().set(0,1,0);normal=V().set(0,0,1);}
+    const world=basis(forward,forward.clone().cross(normal));
+    if(world){
+     const goal=hand.parent.getWorldQuaternion(Q()).invert().multiply(world).multiply(rest.basis.clone().invert()).normalize();
+     hand.quaternion.slerp(goal,amount*.85).normalize();target.group.updateMatrixWorld(true);
+    }
+    const gesture=gun>waist&&gun>=pinky?'gun':pinky>waist?'pinky':'waist';
+    // Curl toward the palm in the wrist's current frame, not a fixed Euler axis.
+    const palmWorld=hand.getWorldQuaternion(Q()).multiply(rest.basis);
+    for(const j of rest.joints){
+     const name=fingers[Math.floor((j.index-1)/4)],seg=(j.index-1)%4;
+     const straight=gesture==='gun'&&(name==='index'||name==='thumb')||gesture==='pinky'&&name==='pinky';
+     if(gesture==='waist'||straight){j.bone.quaternion.slerp(j.rest,amount*(straight?.95:.6));}
+     else {
+      const angle=[.68,1.2,1.55][seg]??1.2;
+      const direction=V().set(0,Math.cos(angle),-Math.sin(angle)).applyQuaternion(palmWorld).applyQuaternion(j.bone.parent.getWorldQuaternion(Q()).invert());
+      const from=j.offset.clone().applyQuaternion(j.rest);
+      const swing=Q().setFromUnitVectors(from,direction.normalize());
+      const goal=Q().slerp(swing,Math.min(1,j.limit/Math.max(1e-6,Q().angleTo(swing)))).multiply(j.rest);
+      j.bone.quaternion.slerp(goal,amount).normalize();
+     }
+     j.bone.updateMatrixWorld(true);
+    }
+   }
    target.group.updateMatrixWorld(true);
   }
   target.rig.skeleton.update();

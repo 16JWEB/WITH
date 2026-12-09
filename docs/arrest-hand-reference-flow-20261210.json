@@ -1,0 +1,383 @@
+{
+  "schema": "WITH_REFERENCE_HAND_FLOW_V1",
+  "reference_sha256": "950e297035091491badb669f0fc08777411583ce2639f8c933e1d596e0af1ea9",
+  "alignment": "unresolved",
+  "coordinate_space": "reference pixels, not anatomical side or 3D",
+  "tracks": [
+    {
+      "anchor": 318,
+      "view": "near_back",
+      "rows": [
+        {
+          "seek_frame": 316,
+          "reference_ms": 9989.911,
+          "status": "optical_flow_candidate",
+          "points": {
+            "wrist": [
+              927.82,
+              830.48
+            ],
+            "index_mcp": [
+              957.78,
+              786.65
+            ],
+            "index_pip": [
+              969.54,
+              774.54
+            ],
+            "index_dip": [
+              979.15,
+              765.91
+            ],
+            "index_tip": [
+              984.14,
+              758.94
+            ]
+          },
+          "fb_max": 0.705
+        },
+        {
+          "seek_frame": 317,
+          "reference_ms": 10023.011,
+          "status": "optical_flow_candidate",
+          "points": {
+            "wrist": [
+              930,
+              823
+            ],
+            "index_mcp": [
+              962.02,
+              778.99
+            ],
+            "index_pip": [
+              974.01,
+              766.99
+            ],
+            "index_dip": [
+              982.97,
+              759.05
+            ],
+            "index_tip": [
+              987.96,
+              752.06
+            ]
+          },
+          "fb_max": 0.002
+        },
+        {
+          "seek_frame": 318,
+          "reference_ms": 10055.2,
+          "status": "manual_2d_approximation",
+          "points": {
+            "wrist": [
+              930,
+              823
+            ],
+            "index_mcp": [
+              962,
+              779
+            ],
+            "index_pip": [
+              974,
+              767
+            ],
+            "index_dip": [
+              983,
+              759
+            ],
+            "index_tip": [
+              988,
+              752
+            ]
+          }
+        },
+        {
+          "seek_frame": 319,
+          "reference_ms": 10090.478,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              965.6,
+              761.64
+            ],
+            "index_pip": [
+              977.39,
+              749.7
+            ],
+            "index_dip": [
+              985.35,
+              742.78
+            ],
+            "index_tip": [
+              990.44,
+              735.5
+            ]
+          },
+          "fb_max": 0.252
+        },
+        {
+          "seek_frame": 320,
+          "reference_ms": 10124.6,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              969.36,
+              739.36
+            ],
+            "index_pip": [
+              981.18,
+              727.13
+            ],
+            "index_dip": [
+              989.17,
+              720.34
+            ],
+            "index_tip": [
+              994.25,
+              713.06
+            ]
+          },
+          "fb_max": 0.167
+        },
+        {
+          "seek_frame": 321,
+          "reference_ms": 10156.689,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              971.3,
+              718.67
+            ],
+            "index_pip": [
+              983.12,
+              706
+            ],
+            "index_dip": [
+              991.63,
+              698.21
+            ],
+            "index_tip": [
+              996.71,
+              690.73
+            ]
+          },
+          "fb_max": 0.103
+        },
+        {
+          "seek_frame": 322,
+          "reference_ms": 10192.767,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              970.19,
+              706.85
+            ],
+            "index_pip": [
+              982.38,
+              693.8
+            ],
+            "index_dip": [
+              991.24,
+              685.6
+            ],
+            "index_tip": [
+              996.3,
+              678.27
+            ]
+          },
+          "fb_max": 0.2
+        },
+        {
+          "seek_frame": 323,
+          "reference_ms": 10224.544,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              970.18,
+              706.86
+            ],
+            "index_pip": [
+              982.36,
+              693.81
+            ],
+            "index_dip": [
+              991.24,
+              685.59
+            ],
+            "index_tip": [
+              996.3,
+              678.26
+            ]
+          },
+          "fb_max": 0
+        },
+        {
+          "seek_frame": 324,
+          "reference_ms": 10256.844,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              968.86,
+              704.02
+            ],
+            "index_pip": [
+              980.71,
+              690.81
+            ],
+            "index_dip": [
+              989.66,
+              682.36
+            ],
+            "index_tip": [
+              994.73,
+              675.08
+            ]
+          },
+          "fb_max": 0.023
+        },
+        {
+          "seek_frame": 325,
+          "reference_ms": 10290.011,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              966.34,
+              709.22
+            ],
+            "index_pip": [
+              977.91,
+              696.21
+            ],
+            "index_dip": [
+              986.62,
+              687.85
+            ],
+            "index_tip": [
+              991.69,
+              680.4
+            ]
+          },
+          "fb_max": 0.018
+        },
+        {
+          "seek_frame": 326,
+          "reference_ms": 10322.967,
+          "status": "optical_flow_candidate",
+          "points": {
+            "index_mcp": [
+              962.37,
+              722.32
+            ],
+            "index_pip": [
+              973.44,
+              709.5
+            ],
+            "index_dip": [
+              981.7,
+              701.54
+            ],
+            "index_tip": [
+              986.77,
+              693.92
+            ]
+          },
+          "fb_max": 0.098
+        }
+      ]
+    },
+    {
+      "anchor": 1080,
+      "view": "near_back",
+      "rows": [
+        {
+          "seek_frame": 1080,
+          "reference_ms": 34019.289,
+          "status": "manual_2d_approximation",
+          "points": {
+            "wrist": [
+              420,
+              1141
+            ],
+            "index_mcp": [
+              377,
+              1112
+            ],
+            "index_pip": [
+              368,
+              1090
+            ],
+            "index_dip": [
+              363,
+              1075
+            ],
+            "index_tip": [
+              362,
+              1063
+            ],
+            "thumb_mcp": [
+              365,
+              1127
+            ],
+            "thumb_ip": [
+              350,
+              1123
+            ],
+            "thumb_tip": [
+              337,
+              1118
+            ]
+          }
+        },
+        {
+          "seek_frame": 1081,
+          "reference_ms": 34052.1,
+          "status": "optical_flow_candidate",
+          "points": {
+            "wrist": [
+              420,
+              1140.99
+            ],
+            "index_mcp": [
+              377.12,
+              1112.16
+            ],
+            "index_pip": [
+              368,
+              1089.99
+            ],
+            "index_dip": [
+              363.02,
+              1075
+            ],
+            "index_tip": [
+              362,
+              1063
+            ],
+            "thumb_mcp": [
+              365.28,
+              1127.23
+            ],
+            "thumb_ip": [
+              350.03,
+              1123.03
+            ],
+            "thumb_tip": [
+              337,
+              1118
+            ]
+          },
+          "fb_max": 0.007
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "frames": 13,
+    "manual_frames": 2,
+    "flow_frames": 11,
+    "point_samples": 63,
+    "complete_index_frames": 13,
+    "max_forward_backward_px": 0.705,
+    "warning": "Cycle consistency is not anatomical ground truth. Reference timestamps rounded to 0.001ms. No source frame mapping."
+  }
+}

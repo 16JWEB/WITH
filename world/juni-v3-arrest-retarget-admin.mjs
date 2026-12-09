@@ -43,7 +43,7 @@ export function attachJuniV3Preview(T,target,headAsset=null){
  const handVertex=i=>Math.abs(sp.getX(i))>=.725&&sp.getY(i)>1.28&&sp.getY(i)<1.59;
  for(let k=0;k<src.index.count;k+=3){const a=src.index.getX(k),b=src.index.getX(k+1),c=src.index.getX(k+2);if([a,b,c].every(handVertex))indices.push(a,b,c);}
  if(!indices.length)throw Error('Missing temporary hand geometry');
- handsGeo.setIndex(indices);const hands=new T.SkinnedMesh(handsGeo,old.material);hands.name='JUNI temporary articulated hands';hands.frustumCulled=false;old.parent.add(hands);hands.bind(sk,old.bindMatrix);
+ handsGeo.setIndex(indices);const handMat=new T.MeshStandardMaterial({color:0xd2a68e,roughness:.73});const hands=new T.SkinnedMesh(handsGeo,handMat);hands.name='JUNI temporary articulated hands';hands.frustumCulled=false;old.parent.add(hands);hands.bind(sk,old.bindMatrix);
  // The 2E facial accessories are rigid to the head in rest space; the continuous skin remains skinned.
  const previousHead=visual.children.find(o=>o!==body),bone=target.rig.bones.head;
  let head=previousHead;
@@ -78,5 +78,5 @@ export function attachJuniV3Preview(T,target,headAsset=null){
  syncHead();
  old.visible=false;target.group.updateMatrixWorld(true);sk.update();
  let disposed=false;
- return {mesh,hands,head,stage:headAsset?'2I-5-head/2E-body':'2E',syncHead,dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
+ return {mesh,hands,head,stage:headAsset?'2I-5-head/2E-body':'2E',syncHead,dispose(){if(disposed)return;disposed=true;mesh.removeFromParent();hands.removeFromParent();head.removeFromParent();g.dispose();mat.dispose();handsGeo.dispose();handMat.dispose();const geometries=new Set(),materials=new Set();head.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());old.visible=true;}};
 }

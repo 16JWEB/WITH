@@ -11,8 +11,8 @@ export function createJuniRecovery(T,target,clip){
  candidate.apply(end);const right=hand.quaternion.clone();
  const mesh=target.mesh,p=mesh.geometry.attributes.position,v=new T.Vector3();
  function apply(t,mode='recovery'){
-  const corrected=mode==='wristturn';
-  const state=mode==='palmturn'||corrected?candidate.apply(t):raw.apply(t);
+  const profile=mode==='profileturn',corrected=mode==='wristturn'||profile;
+  const state=mode==='palmturn'||corrected?candidate.apply(t,profile):raw.apply(t);
   if(corrected&&t>start&&t<end){
    const u=(t-start)/(end-start);
    hand.quaternion.copy(left).slerp(right,u).normalize();

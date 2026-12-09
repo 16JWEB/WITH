@@ -79,11 +79,23 @@ export function createArrestReference(T,d){
     if(!sameCut(i,lo))continue;const dt=Math.abs(i-x);if(dt>=1.5)continue;
     const row=rows[i],canonical=row.R4_hands;const h=canonical?canonical.find(h=>h.side===side&&h.source!=='donor_hand_transfer'):row.hands.find(h=>h.side===side),donor=canonical?.find(h=>h.side===side&&h.source==='donor_hand_transfer');
     const candidate=h??donor;if(!candidate||candidate.points?.length!==21||!candidate.points.every(p=>finite(p,3)))continue;
-    const w=(1-dt/1.5)*(h?1:.35);near.push({p:candidate.points,w,direct:!!h});
+    // Keep each candidate wrist-relative and normalize by its palm scale before blending.
+    // A moving wrist or a donor ROI scale must not distort finger angles.
+    const cp=candidate.points,origin=cp[0],size=Math.hypot(cp[9][0]-origin[0],cp[9][1]-origin[1],(cp[9][2]-origin[2])*.25);
+    if(!Number.isFinite(size)||size<2)continue;
+    const error=Number.isFinite(candidate.wrist_error_px)?candidate.wrist_error_px:24;
+    const reliability=h?clamp(1-error/48,.5,1):.35;
+    const w=(1-dt/1.5)*reliability,relative=cp.map(p=>p.map((v,k)=>(v-origin[k])/size));
+    near.push({p:relative,w,direct:!!h});
    }
    const total=near.reduce((a,c)=>a+c.w,0),node=b['hand'+s],axis=handAxes[s];
    let p=null,blend=0,dir=null;
-   if(total>1e-5){p=Array.from({length:21},(_,j)=>Array.from({length:3},(_,k)=>near.reduce((a,c)=>a+c.p[j][k]*c.w,0)/total));blend=Math.min(.82,total*.82);dir=V().set(p[9][0]-p[0][0],p[0][1]-p[9][1],(p[9][2]-p[0][2])*.25);if(near.some(n=>n.direct))active++;else palmProxies++;}
+   if(total>1e-5){
+    p=Array.from({length:21},(_,j)=>Array.from({length:3},(_,k)=>near.reduce((a,c)=>a+c.p[j][k]*c.w,0)/total));
+    // Opposite-facing hand candidates can cancel; do not drive the wrist with a near-zero blended axis.
+    blend=Math.min(.82,total*.82);dir=V().set(p[9][0]-p[0][0],p[0][1]-p[9][1],(p[9][2]-p[0][2])*.25);
+    if(dir.length()<.45){dir=null;blend=0;}else{if(near.some(n=>n.direct))active++;else palmProxies++;}
+   }
    else {
     // Body-model wrist/finger landmarks are a palm direction proxy only, never 21 measured fingers.
     const j=side===0?15:16,ids=[j,j+2,j+4,j+6],p0=filtered[lo].points,p1=filtered[hi].points;

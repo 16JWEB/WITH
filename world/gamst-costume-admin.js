@@ -24,6 +24,10 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    tube(points,.046,blue);
    const inner=points.map(p=>{const x=center+(p.x-center)*.86,y=cy+(p.y-cy)*.86;return new T.Vector3(x,y,front(x,y)+.047);});
    tube(inner,.014,edge);
+   // Small raised temple connectors distinguish the goggle frame from a simple headband.
+   const x=center+side*rx*.94,y=cy+.006;
+   const connector=mesh(new T.SphereGeometry(1,compact?12:20,compact?8:12),edge);
+   connector.position.set(x,y,front(x,y)+.049);connector.scale.set(.052,.055,.033);
    // Concentric surface samples keep the transparent lens above the curved cheek/eye surface.
    // A single triangle fan can cut through the convex face between center and rim.
    const p=[center,cy,front(center,cy)+.042],idx=[],rings=compact?4:7;
@@ -65,7 +69,10 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   ball(.065+.085*Math.sin(.4),.080,-.105,.043,.032,.043,red);
   ball(.065-.085*Math.sin(.4),-.090,-.105,.050,.032,.050,red);
   const barrel=cylinder(.18,-.19,.018,.047,.057,.13,blue);barrel.rotation.z=Math.PI/2;
-  const tip=cylinder(.253,-.19,.018,.032,.038,.055,orange);tip.rotation.z=Math.PI/2;
+  // Make the toy nozzle legible in the small mobile preview without scaling the entire accessory.
+  const collar=cylinder(.225,-.19,.018,.052,.052,.045,yellow);collar.rotation.z=Math.PI/2;
+  const tip=cylinder(.277,-.19,.018,.039,.043,.078,orange);tip.rotation.z=Math.PI/2;
+  const cap=cylinder(.321,-.19,.018,.029,.037,.015,red);cap.rotation.z=Math.PI/2;
   wrist.add(root);
  }else throw new Error('Unknown Gamst accessory');
  return root;

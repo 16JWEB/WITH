@@ -114,6 +114,9 @@ def stroke(name,points,r,m):
 # Original hand-authored procedural iris atlas, no source game textures.
 # UVs map the entire almond surface. All color/glints are on one mesh, not
 # stacked transparent disks, eliminating layer gaps and duplicate geometry.
+# A14: discard previous eye geometry AND atlas. Build a new concept-style
+# eye with a rounded lower lid, asymmetric sweeping brown upper lash,
+# blue-gray illustrated iris with faceted radial reflections, and independent blink.
 def make_eye_atlas():
     import zlib
     N=512
@@ -126,48 +129,50 @@ def make_eye_atlas():
         row=bytearray([0])
         for ix in range(N):
             x=2*(ix+.5)/N-1
-            # UV x extent +/-34mm, z extent +/-22mm.
-            u=(x+.012)/.53;v=(z-.15)/.91
-            rr=sqrt(u*u+v*v);a=math.atan2(v,u)
-            sclera=mix((244,235,231),(189,150,145),smooth(.10,.90,z)*.48)
+            # Centered slightly high, broader iris and restrained ivory sclera.
+            u=(x+.025)/.64;v=(z-.065)/.96
+            rr=sqrt(u*u+v*v);ang=math.atan2(v,u)
+            sclera=mix((250,240,235),(193,150,156),smooth(.16,.96,z)*.43)
             c=sclera
-            if rr<1.04:
-                # Dark blue limbal ring, sky blue lower band, dark upper lid shadow.
-                low=smooth(.10,.92,-v)
-                ci=mix((48,58,88),(117,175,199),low)
-                rays=(.5+.5*sin(a*37+rr*10+sin(a*11)*1.8))*(.5+.5*sin(a*19-rr*18))
-                ci=mix(ci,(160,199,222),rays*.15*smooth(.35,.85,rr))
-                ci=mix(ci,(34,30,45),smooth(-.32,.37,v)*.92)
-                ci=mix(ci,(58,66,86),smooth(.87,1.01,rr)*.80)
-                pr=sqrt((u/.39)**2+((v-.24)/.57)**2)
-                ci=mix(ci,(33,33,48),1-smooth(.78,1.12,pr))
-                c=mix(sclera,ci,1-smooth(.99,1.04,rr))
-            for gx,gz,rx,rz,brightness in [(-.15,.37,.058,.095,.90),(.14,-.25,.046,.061,.78),(.25,-.10,.024,.038,.64),(-.26,-.29,.020,.028,.46)]:
+            if rr<1.025:
+                lo=smooth(-.08,.85,-v)
+                ci=mix((58,71,108),(151,179,211),lo)
+                ci=mix(ci,(101,133,179),.35*math.exp(-((rr-.72)/.16)**2))
+                # Iris radial texture, dark outer edge, bright lower arc.
+                spokes=(.5+.5*sin(ang*31+rr*10+sin(ang*9)))*(.5+.5*sin(ang*17-rr*14))
+                ci=mix(ci,(201,224,241),.30*spokes*smooth(.43,.77,rr)*(1-smooth(.88,.97,rr)))
+                ci=mix(ci,(29,29,46),.82*smooth(-.12,.62,v))
+                ci=mix(ci,(43,48,72),.88*smooth(.86,.99,rr))
+                pupil_r=sqrt((u/.35)**2+((v-.12)/.51)**2)
+                ci=mix(ci,(24,26,45),1-smooth(.83,1.04,pupil_r))
+                ci=mix(ci,(211,225,241),.44*math.exp(-((rr-.73)/.065)**2)*smooth(.22,.87,-v))
+                c=mix(sclera,ci,1-smooth(.985,1.025,rr))
+            # Artwork-style reflection hierarchy: main oval, secondary glint,
+            # small lower reflections. No flat white triangular eye corners.
+            for gx,gz,rx,rz,k in [(-.20,.39,.100,.155,.98),(.22,.14,.044,.075,.87),(.13,-.44,.062,.070,.86),(-.23,-.43,.024,.041,.73)]:
                 d=sqrt(((x-gx)/rx)**2+((z-gz)/rz)**2)
-                c=mix(c,(255,251,247),(1-smooth(.82,1.08,d))*brightness)
+                c=mix(c,(255,252,247),(1-smooth(.77,1.02,d))*k)
             row.extend(int(max(0,min(255,k))+.5) for k in c)
         rows.append(bytes(row))
     def chunk(k,b):return struct.pack(">I",len(b))+k+b+struct.pack(">I",zlib.crc32(k+b)&0xffffffff)
     p=OUT/"original-blue-eye-atlas.png"
     p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",N,N,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(rows),9))+chunk(b"IEND",b""))
-    im=bpy.data.images.load(str(p),check_existing=False);im.name="A12 original blue-gray eye atlas";im.pack()
-    m=mat("A12 illustrated blue-gray eye atlas",(.4,.5,.7),.98,.65)
-    m.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value=.12
-    tex=m.node_tree.nodes.new("ShaderNodeTexImage");tex.image=im;tex.extension="EXTEND"
+    im=bpy.data.images.load(str(p),check_existing=False);im.name="A14 concept iris artwork";im.pack()
+    m=mat("A14 concept blue-gray illustrated iris",(.4,.5,.7),.98,.70)
     shader=m.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Specular IOR Level"].default_value=.08
+    tex=m.node_tree.nodes.new("ShaderNodeTexImage");tex.image=im;tex.extension="EXTEND"
     m.node_tree.links.new(tex.outputs["Color"],shader.inputs["Base Color"])
     m.node_tree.links.new(tex.outputs["Color"],shader.inputs["Emission Color"])
     return m
 eye_atlas=make_eye_atlas()
-lash_dark=mat("A12 warm dark brown lash",(.070,.026,.023),.96,.32)
-lash_soft=mat("A12 rose brown outer lash",(.165,.062,.045),.98,.34)
-# Reference-oriented independent lid profiles. q=-1 is the inner corner,
-# q=+1 is the outer corner on either eye. All dimensions are artistic fits,
-# not measurements inferred from camera perspective.
-eye_parts=[]
-blink_audit=[]
-upper_knots=[(-1,-.0030),(-.85,.0010),(-.60,.0091),(-.25,.0128),(.05,.0138),(.38,.0126),(.64,.0096),(.83,.0053),(1,-.0010)]
-lower_knots=[(-1,-.0030),(-.85,-.0054),(-.60,-.0080),(-.25,-.0107),(.05,-.0119),(.38,-.0107),(.64,-.0075),(.83,-.0040),(1,-.0010)]
+lash_dark=mat("A14 espresso upper eyelash",(.052,.018,.020),.98,.35)
+lash_soft=mat("A14 reddish lower lash",(.26,.092,.080),.98,.34)
+# q=-1 inner corner, q=+1 outer. Softer rounded almond, upper crest
+# biased outward and pronounced upper lashes; no long angular white wedges.
+eye_parts=[];blink_audit=[]
+upper_knots=[(-1,-.0020),(-.94,.0020),(-.82,.0067),(-.62,.0112),(-.35,.0155),(-.05,.0175),(.22,.0174),(.48,.0153),(.70,.0116),(.89,.0060),(1,.0010)]
+lower_knots=[(-1,-.0020),(-.94,-.0050),(-.82,-.0090),(-.62,-.0130),(-.35,-.0155),(-.05,-.0163),(.22,-.0155),(.48,-.0127),(.70,-.0085),(.89,-.0035),(1,.0010)]
 def lid_curve(rows,q):
     q=max(-1,min(1,q))
     for i in range(len(rows)-1):
@@ -180,14 +185,14 @@ def lid_curve(rows,q):
             return (2*t**3-3*t*t+1)*y0+(t**3-2*t*t+t)*m0+(-2*t**3+3*t*t)*y1+(t**3-t*t)*m1
     return rows[-1][1]
 for sign in (-1,1):
-    cx=sign*.047;cz=1.540;w=.0320
+    cx=sign*.0455;cz=1.540;w=.0295
     def point(q,z,depth):
         return P(cx+sign*w*q,cz+z,depth)
     def upper(q):return lid_curve(upper_knots,q)
     def lower(q):return lid_curve(lower_knots,q)
     def closed(q):
         q=max(-1,min(1,q))
-        return -.003+.002*(q+1)/2-.0060*(1-q*q)
+        return -.002+.003*(q+1)/2-.0068*(1-q*q)
     def blink(obj,kind,depth):
         obj.shape_key_add(name="Basis")
         k=obj.shape_key_add(name="Blink_L" if sign<0 else "Blink_R")
@@ -195,80 +200,68 @@ for sign in (-1,1):
         for v,d in zip(obj.data.vertices,k.data):
             x,y,z=v.co;q=(x-cx)/(sign*w);qc=max(-1,min(1,q))
             c=cz+closed(qc)
-            if kind=="surface":
-                nz=c+(z-cz-(upper(qc)+lower(qc))*.5)*.018
-            elif kind=="upper":
-                nz=c+(z-cz-upper(qc))*.72
-            elif kind=="lower":
-                nz=c+(z-cz-lower(qc))*.35
-            else:
-                nz=z+closed(qc)-upper(qc)
+            if kind=="surface":nz=c+(z-cz-(upper(qc)+lower(qc))*.5)*.012
+            elif kind=="upper":nz=c+(z-cz-upper(qc))*.75
+            elif kind=="lower":nz=c+(z-cz-lower(qc))*.25
+            else:nz=z+closed(qc)-upper(qc)
             d.co=P(x,nz,depth)
         eye_parts.append(k)
         blink_audit.append({"mesh":obj.name,"target":k.name,"vertices":len(k.data)})
-    n=72;outline=[]
+    n=96;outline=[]
     for i in range(n):
-        a=2*pi*i/n;q=cos(a)
-        # Generate in a consistent front-facing x/z winding for both eyes.
-        q*=sign
-        z=upper(q) if sin(a)>=0 else lower(q)
+        angle=2*pi*i/n;q=sign*cos(angle)
+        z=upper(q) if sin(angle)>=0 else lower(q)
         outline.append((cx+sign*w*q,cz+z))
-    vv=[P(cx,cz,.0014)];ff=[]
-    for i in range(1,9):
-        t=i/8
+    vv=[P(cx,cz,.0019)];ff=[]
+    for i in range(1,13):
+        t=i/12
         for j,(x,z) in enumerate(outline):
-            vv.append(P(cx+(x-cx)*t,cz+(z-cz)*t,.0014))
+            vv.append(P(cx+(x-cx)*t,cz+(z-cz)*t,.0019))
             if i==1:ff.append((0,1+j,1+(j+1)%n))
             else:
                 a=1+(i-2)*n+j;b=1+(i-2)*n+(j+1)%n
-                ff.append((a,a+n,b+n,b))
-    eye=mesh("A12 single illustrated eye "+str(sign),vv,ff,eye_atlas)
+                ff.append((a,b,b+n,a+n))
+    eye=mesh("A14 concept rounded eye surface "+str(sign),vv,ff,eye_atlas)
     uv=eye.data.uv_layers.new(name="EyeAtlasUV")
     for loop in eye.data.loops:
         p=eye.data.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv=(.5+(p.x-cx)/(.064),.5+(p.z-cz)/(.035))
-    blink(eye,"surface",.0014)
-    # One tapered continuous top eyelash, not separated thick spikes.
+        uv.data[loop.index].uv=(.5+(p.x-cx)/(2*w),.5+(p.z-cz)/.040)
+    blink(eye,"surface",.0019)
+    # Upper line thickens toward the outer third and tapers at both corners.
     vv=[];ff=[]
-    for i in range(49):
-        q=-1+2*i/48
-        z=upper(q)
-        thick=.00050+.0040*(sin(pi*i/48)**.70)+.0027*max(0,q)**1.3
-        vv.extend([point(q,z-.00135,.0028),point(q,z+thick,.0028)])
+    for i in range(73):
+        q=-1+2*i/72;z=upper(q)
+        thick=.00032+.0033*sin(pi*i/72)**.68+.0032*math.exp(-((q-.60)/.44)**2)
+        vv.extend([point(q,z-.0011,.0032),point(q,z+thick,.0032)])
         if i:
             face=(2*i-2,2*i-1,2*i+1,2*i)
             ff.append(face if sign<0 else tuple(reversed(face)))
-    lash=mesh("A12 continuous upper lash "+str(sign),vv,ff,lash_dark)
-    blink(lash,"upper",.0028)
+    lash=mesh("A14 sculpted sweeping upper lash "+str(sign),vv,ff,lash_dark)
+    blink(lash,"upper",.0032)
+    # Thin warm rose lower eyelid framing, tapered inner corner.
     vv=[];ff=[]
-    for i in range(41):
-        q=-.76+1.64*i/40
-        z=lower(q);t=i/40
-        thick=.00010+.00034*sin(pi*t)**.65
-        vv.extend([point(q,z-thick,.0022),point(q,z+thick*.35,.0022)])
+    for i in range(57):
+        q=-.83+1.78*i/56;z=lower(q);t=i/56
+        thick=.00015+.00065*sin(pi*t)**.70
+        vv.extend([point(q,z-thick,.0026),point(q,z+thick*.40,.0026)])
         if i:
             face=(2*i-2,2*i-1,2*i+1,2*i)
             ff.append(face if sign<0 else tuple(reversed(face)))
-    lower_obj=mesh("A12 fine lower lash "+str(sign),vv,ff,lash_soft)
-    blink(lower_obj,"lower",.0022)
-    # Outer corner has a short swept wedge and three non-uniform tapered
-    # lashes, matching the silhouette rather than a single rounded arch.
+    lower_obj=mesh("A14 rose curved lower lash "+str(sign),vv,ff,lash_soft)
+    blink(lower_obj,"lower",.0026)
+    # Five separate tapered curved lash silhouettes integrated into the lid.
+    # Each has a widened root, then a swept sharp tip.
     vv=[];ff=[]
-    patches=[
-        [(.62,upper(.62)+.0015),(.94,upper(.94)-.0020),(1.12,-.0053),(1.20,-.0011),(.99,.0062),(.83,.0090)],
-        [(.40,upper(.40)+.0011),(.66,upper(.66)+.0005),(.72,.0172),(.56,.0130)],
-        [(.65,upper(.65)+.0007),(.86,upper(.86)+.0002),(.96,.0127),(.80,.0120)],
-        [(.88,upper(.88)-.0005),(1.04,-.0010),(1.19,.0043),(1.05,.0060)]
-    ]
-    for patch in patches:
-        j=len(vv)
-        vv.extend(point(q,z,.00305) for q,z in patch)
-        face=tuple(range(j,len(vv)))
-        ff.append(face if sign<0 else tuple(reversed(face)))
-    wing=mesh("A12 pointed layered outer lash "+str(sign),vv,ff,lash_dark)
-    blink(wing,"wing",.00305)
-    # A low, softly slanted brow mostly hidden by the swept fringe.
-    stroke("soft brow "+str(sign),[point(q,.027+.005*sin(pi*(q+1)/2)-.003*q,.0018) for q in [-.80,-.60,-.35,0,.35,.60,.80]],.00135,hair[4])
+    for q,length,lean in [(.18,.0046,.07),(.40,.0068,.10),(.60,.0085,.14),(.78,.0074,.20),(.91,.0058,.26)]:
+        start=q-.11;end=q+.065
+        j=len(vv);z=upper(q)
+        pts=[(start,upper(start)+.0012),(end,upper(end)+.0018),(q+lean*.70,z+length*.63),(q+lean,z+length),(q+.015,z+length*.48)]
+        vv.extend(point(x,h,.0035) for x,h in pts)
+        face=tuple(range(j,len(vv)));ff.append(face if sign<0 else tuple(reversed(face)))
+    wing=mesh("A14 five fine tapered lashes "+str(sign),vv,ff,lash_dark)
+    blink(wing,"wing",.0035)
+    # Soft, curved eyebrows subtly lifted above the outer lid.
+    stroke("A14 soft lifted brow "+str(sign),[point(q,.030+.004*sin(pi*(q+1)/2)+.002*q,.0020) for q in [-.78,-.6,-.35,0,.35,.62,.82]],.0011,hair[4])
 # Blend cheek color directly into the existing face surface; remove floating patches.
 bm=skin.copy();bm.name="A6 face with integrated blush";head.data.materials[0]=bm
 col=head.data.color_attributes.new(name="FaceTone",type="FLOAT_COLOR",domain="POINT")
@@ -571,14 +564,14 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-13","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"asymmetric inner/outer lid curves, blue-gray iris with reduced horizontal span and dark upper shadow, four tapered lash patches per eye, independent blink morphs","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-14","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"sculpted diagonal fringe and baked directional hair tones","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
 proof["upperHairEnvelopeMaxRadius"]=max_radius
 proof["fullCollisionTest"]=False
 proof["originalEyeAtlas"]=True
-proof["singleEyeSurfaceCount"]=sum(o.name.startswith("A12 single illustrated eye") for o in meshes)
+proof["singleEyeSurfaceCount"]=sum(o.name.startswith("A14 concept rounded eye surface") for o in meshes)
 assert proof["singleEyeSurfaceCount"]==2
 proof["blinkTargets"]=blink_audit
 proof["blinkMeshCount"]=len(blink_audit)
@@ -586,10 +579,11 @@ assert len(blink_audit)==8
 proof["exportedMorphMeshCount"]=sum(any(p.get("targets") for p in m.get("primitives",[])) for m in gltf["meshes"])
 assert proof["exportedMorphMeshCount"]>=8
 proof["eyeCloseups"]=["eyes-open.png","eyes-closed.png"]
-proof["irisHorizontalAtlasRatio"]=.53
-proof["previousIrisHorizontalAtlasRatio"]=.59
-proof["irisRelativeWidthReductionPct"]=round(100*(1-.53/.59),2)
-proof["outerLashPatchCountPerEye"]=4
+proof["irisHorizontalAtlasRatio"]=.64
+proof["previousIrisHorizontalAtlasRatio"]=.53
+proof["irisRelativeWidthIncreasePct"]=round(100*(.64/.53-1),2)
+proof["previousEyeGeometryReused"]=False
+proof["outerLashPatchCountPerEye"]=5
 proof["referenceCropUsedForDesignOnly"]=True
 assert len(gltf.get("images",[]))>=1 and len(gltf.get("textures",[]))>=1
 proof["exportedImages"]=len(gltf["images"])
@@ -1130,7 +1124,7 @@ cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-6","headStage":"WITH-ANIME-A-13",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-7","headStage":"WITH-ANIME-A-14",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":.25,"visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,

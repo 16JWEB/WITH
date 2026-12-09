@@ -84,6 +84,7 @@ try{
   if(previousProfile&&f>=205&&f<=335){poses.forEach((q,i)=>maxProfileStep=Math.max(maxProfileStep,angle(q,previousProfile.poses[i])));feet.forEach((v,i)=>maxFootStep=Math.max(maxFootStep,v.distanceTo(previousProfile.feet[i])));}
   previousProfile={poses,feet};
  }
+ console.log(JSON.stringify({profileFrames,maxLift,maxProfileStep,maxFootStep,stage:'profile pre-assert'}));
  assert.equal(profileFrames,129);assert(maxLift<.15,'profile clearance bounded');assert(maxProfileStep<90,'profile no large per-frame turn');assert(maxFootStep<.25,'profile foot movement bounded');
  for(const t of [7.5,8,8.5,9,10]){const a=r.apply(t,'profileturn');assert(a.pelvisYaw<0,'corrected side');}
  stats.profile={profileFrames,maxLift,maxProfileStep,maxFootStep,scope:'same-second authored candidate, original video alignment unverified'};

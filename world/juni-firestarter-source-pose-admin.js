@@ -1,4 +1,4 @@
-// FIRESTARTER original live reference 30 fps, first 0–5s.
+// FIRESTARTER original live reference 30 fps, first 0–7.25s.
 // Hand-observed screen-plane direction keys, NOT AI 3D measurements.
 // angles from downward vertical: positive = screen right; camera faces +Z.
 // R/L are anatomical; yaw and depth are hypotheses for a frontal review.
@@ -23,16 +23,28 @@ export const SOURCE_KEYS=[
  [4.25,-58,-88,-90,12,-20,5,-4,2,1],
  [4.5,6,-8,-6,29,43,-3,6,5,-6],
  [4.75,28,-2,4,34,70,-12,9,7,-5],
- [5,10,-5,-4,25,36,-8,7,5,-6]
+ [5,10,-5,-4,25,36,-8,7,5,-6],
+ // Live source 5.25–7.0: right hand near face, then both overhead,
+ // right high kick (screen-left), then controlled lowering. Manually estimated.
+ [5.25,16,-113,145,11,35,-8,15,5,-7],
+ [5.5,4,-125,112,140,-125,-7,14,5,-10],
+ [5.75,2,-145,158,135,-155,-2,3,4,-5],
+ [6,0,-159,-171,162,174,-6,-9,4,2],
+ [6.25,4,-158,-160,145,160,-88,-35,3,2],
+ [6.5,3,-5,12,9,-12,-151,-169,2,0],
+ [6.75,5,-12,17,8,-16,-92,-95,3,0],
+ [7,4,-92,-66,55,-40,-3,5,3,-2],
+ [7.25,-44,-35,-50,49,63,-35,32,7,-12]
 ];
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export function sampleSource(t){
  if(!Number.isFinite(t))throw Error('invalid source time');
- const x=clamp(t,0,5)*4,i=Math.min(19,Math.floor(x)),u=smooth(x-i);
+ const x=clamp(t,0,7.25)*4,i=Math.min(SOURCE_KEYS.length-2,Math.floor(x)),u=smooth(x-i);
  return SOURCE_KEYS[i].slice(1).map((a,k)=>a+delta(SOURCE_KEYS[i+1][k+1]*rad,a*rad)/rad*u);
 }
-export function sourceWeight(t){return t<0||t>=5?0:1-smooth((t-4.5)/.5);}
+export function sourceWeight(t){return t<0||t>=7.25?0:1-smooth((t-7)/.25);}
+export function kickWeight(t){return smooth((t-6.05)/.20)*smooth((7.05-t)/.25);}
 export function createSourcePoseRepair(T,target){
  const g=target.group,b=target.rig.bones,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),up=V(0,1,0);
  const pos=n=>n.getWorldPosition(V()),wq=n=>n.getWorldQuaternion(Q());
@@ -41,8 +53,8 @@ export function createSourcePoseRepair(T,target){
  const direction=(n,child)=>pos(child).sub(pos(n)).normalize();
  const angle=v=>Math.atan2(v.x,-v.y);
  const segments=[['upperArmR','forearmR'],['forearmR','handR'],['upperArmL','forearmL'],['forearmL','handL'],['thighR','shinR'],['shinR','footR'],['thighL','shinL'],['shinL','footL']];
- function aim(n,child,a,w){
-  const v=direction(n,child),z=clamp(v.z,-.85,.85),xy=Math.sqrt(1-z*z),goal=V(Math.sin(a)*xy,-Math.cos(a)*xy,z);
+ function aim(n,child,a,w,flatten=0){
+  const v=direction(n,child),z=clamp(v.z,-.85,.85)*(1-flatten*.85),xy=Math.sqrt(1-z*z),goal=V(Math.sin(a)*xy,-Math.cos(a)*xy,z);
   const correction=Q().setFromUnitVectors(v,goal);
   setWorld(n,Q().slerp(correction,w).multiply(wq(n)));
  }
@@ -57,8 +69,9 @@ export function createSourcePoseRepair(T,target){
   const l=pos(b.footL),r=pos(b.footR),pivot=r.clone().lerp(l,smooth(.5+(r.y-l.y)/.14));
   g.position.sub(pivot).applyQuaternion(q).add(pivot);g.quaternion.premultiply(q).normalize();update();
   // Preserve baked depth where it is ambiguous; stronger weights for visible arms.
-  segments.forEach(([n,c],i)=>aim(b[n],b[c],keys[i+1]*rad,w*(i<4?.92:.48)));
-  update();return {sourceWeight:w,sourceArmErrorBefore:before,sourceArmErrorAfter:error(keys),sourceYawTarget:keys[0]};
+  const kick=kickWeight(t);
+  segments.forEach(([n,c],i)=>aim(b[n],b[c],keys[i+1]*rad,w*(i<4?.92:i<6?.48+.49*kick:.48),i>=4&&i<6?kick:0));
+  update();return {sourceWeight:w,sourceArmErrorBefore:before,sourceArmErrorAfter:error(keys),sourceYawTarget:keys[0],sourceKickWeight:kick,sourceKickHeight:pos(b.footR).y-pos(b.pelvis).y};
  }
  return {apply};
 }

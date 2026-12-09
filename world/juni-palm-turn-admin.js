@@ -34,9 +34,13 @@ export function createPalmTurnCandidate(T,target,baked){
   const state=baked.apply(t),legacyTurn=fade(t,6.58,7.16,8.06,8.65),palm=fade(t,4.65,5.02,5.42,5.77);
   const shared=profile?fade(t,205/30,216/30,329/30,335/30):0,turn=Math.max(legacyTurn,shared);
   const ref=shared>0?reviewedFirestarterPose(t):null;
+  // The live dancer stays in a negative side profile in this phrase. A raw
+  // mirrored Usagi yaw can jump across the wrap seam; constrain and average
+  // the heading cue before applying it to the full human skeleton.
+  const refHeading=ref?[-2,-1,0,1,2].reduce((sum,k)=>{const r=reviewedFirestarterPose(t+k/30),a=blendYaw(-64*D,r.yaw+r.pelvisYaw*D,1);return sum+clamp(a,-95*D,-38*D);},0)/5:-64*D;
   if(turn>0){
-   const old=yaw(b.pelvis),oldBody=body.map(n=>yaw(b[n])),targetYaw=ref?blendYaw(-64*D,ref.yaw+ref.pelvisYaw*D,shared):-64*D;
-   const l=pos(b.footL),r=pos(b.footR),w=smooth(.5+(r.y-l.y)/.14),pivot=r.clone().lerp(l,w),delta=diff(targetYaw,old)*turn,q=Q().setFromAxisAngle(up,delta);
+   const old=yaw(b.pelvis),oldBody=body.map(n=>yaw(b[n])),targetYaw=ref?blendYaw(-64*D,refHeading,shared):-64*D;
+   const l=pos(b.footL),r=pos(b.footR),w=smooth(.5+(r.y-l.y)/(ref?.30:.14)),pivot=r.clone().lerp(l,w),delta=diff(targetYaw,old)*turn,q=Q().setFromAxisAngle(up,delta);
    // Whole body, including feet: rotate around a continuous support-foot pivot.
    const newPosition=g.position.clone().sub(pivot).applyQuaternion(q).add(pivot);g.position.copy(newPosition);g.quaternion.premultiply(q).normalize();g.updateMatrixWorld(true);
    const offsets=[2,1,-2,-5,-7,-9];

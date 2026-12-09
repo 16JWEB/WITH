@@ -7,7 +7,15 @@ export function reviewedFirestarterPose(t){
  const p=firestarterDancePose(t),f=t*30;
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  const w=smooth((f-205)/11)*smooth((335-f)/6);
- if(!w)return p;
+ // Reference frames 158–173: staggered face-level palm frame.
+ // Preserve the authored arm ownership; adjust only distal joint accents.
+ const frameCue=smooth((f-153)/7)*smooth((177-f)/4);
+ const accent=Math.max(...[222,247,260].map(k=>smooth(1-Math.abs(f-k)/5)));
+ const wristSide=p.wristSide.map((v,i)=>v+frameCue*(i===0?6:-6)+accent*(i===1?-5:0));
+ const wristTwist=p.wristTwist.map((v,i)=>v+frameCue*(i===0?8:-8)+accent*(i===1?-6:0));
+ const arms=p.arms.map((a,i)=>a.map((v,j)=>j===2?v+accent*(i===1?5:-2):v));
+ const distal={...p,arms,wristSide,wristTwist};
+ if(!w)return distal;
  // Frames 220–265: reference keeps a side-on pelvis while the face
  // looks back toward the camera. Keep the head counter-turn independent.
  const yaw=p.yaw*(1-2*w);
@@ -15,7 +23,7 @@ export function reviewedFirestarterPose(t){
  const neckYaw=p.neck[1]*(1-2*w);
  const cameraFacing=Math.max(-45,Math.min(45,-yaw*180/Math.PI));
  const head=neckYaw+(cameraFacing-neckYaw)*faceWindow*.65;
- return {...p,yaw,torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],head,p.neck[2]],earFollow:p.earFollow*(1-2*w)+(Math.max(-4,Math.min(4,head*.12))-p.earFollow*(1-2*w))*faceWindow};
+ return {...distal,yaw,torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],head,p.neck[2]],earFollow:p.earFollow*(1-2*w)+(Math.max(-4,Math.min(4,head*.12))-p.earFollow*(1-2*w))*faceWindow};
 }
 export function createUsagiFirestarter(T,{rig,limbs,ears,hands,bodyClearance,bodyGroundPoints,floorMeshes,player,groundAt=()=>0}){
  const origin=player.position.clone();

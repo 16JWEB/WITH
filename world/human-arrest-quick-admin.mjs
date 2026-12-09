@@ -6,7 +6,7 @@ const plan=[['upperArmL','forearmL',0,1],['forearmL','handL',1,2],['upperArmR','
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=-300&&p[0]<=1532&&p[1]>=-300&&p[1]<=987;
 export function validateQuick(d){
- if(d.schema!=='WITH_ARREST_QUICK_V1'||d.source_sha256!==SOURCE||d.source_fps!==30||d.source_frames!==1236||d.primary!=='M3'||d.cut_frame!==350||!Array.isArray(d.frames)||d.frames.length!==415)throw Error('Invalid quick source or schema');
+ if(d.schema!=='WITH_ARREST_QUICK_V1'||d.source_sha256!==SOURCE||d.source_fps!==30||d.source_frames!==1236||d.primary!=='M3'||d.cut_frame!==350||!Array.isArray(d.frames)||(d.frames.length!==415&&!(d.frames.length===1236&&d.frames.every((r,i)=>r.frame===i))))throw Error('Invalid quick source or schema');
  const frames=d.frames;
  if(frames[0].frame!==0||frames.at(-1).frame!==1235||!frames.some(x=>x.frame===349)||!frames.some(x=>x.frame===350))throw Error('Missing timeline boundaries');
  for(let i=0;i<frames.length;i++){const r=frames[i];if(!Number.isInteger(r.frame)||(i&&(r.frame<=frames[i-1].frame||r.frame-frames[i-1].frame>3))||!Array.isArray(r.points)||r.points.length!==12||!r.points.every(point)||!Array.isArray(r.flags)||r.flags.length!==12||!r.flags.every(x=>[0,1,2].includes(x)))throw Error('Invalid quick sample');}

@@ -92,14 +92,15 @@ export function applyR21Annotations(data){
   let i=0;while(i+1<shot.length&&shot[i+1][0]<=f)i++;
   const [a,p]=shot[i],[z,q]=shot[Math.min(i+1,shot.length-1)],u=z===a?0:r21Smooth((f-a)/(z-a));
   const w=f<=432?1:1-r21Smooth((f-432)/12),n=shotScale[f>=350?1:0];
-  const hip=f<=185?firstHip:r21Mid(r.points[6],r.points[9]);
+  const sourceHip=r21Mid(r.points[6],r.points[9]),hold=1-r21Smooth((f-185)/12);
+  const hip=firstHip.map((v,k)=>r21Mix(sourceHip[k],v,hold));
   const local=p.map((v,j)=>v.map((x,k)=>r21Mix(x,q[j][k],u)));
   // The user describes the repeated isolated left-knee accent, but no
   // frame-by-frame video evidence is present. This timing is an estimate.
   if(f>=309&&f<=349){const t=(f-309)/40,beat=Math.sin(3*Math.PI*t)**2;
    local[10][0]-=.11*beat;local[10][1]-=.035*beat;local[11][1]-=.025*beat;}
   const points=r.points.map((v,j)=>v.map((x,k)=>r21Mix(x,clamp(hip[k]+local[j][k]*n,-250,k===0?1500:950),w)));
-  return {...r,points,flags:r.flags.map(v=>w>0?Math.max(1,v===2?1:v):v),provenance:'user_screenshot_pose_estimate',reviewWeight:w};
+  return {...r,points,flags:r.flags.map(v=>w>0?(w===1?1:Math.max(1,v)):v),provenance:'user_screenshot_pose_estimate',reviewWeight:w};
  })};
 }
 function r21Head(f){
@@ -267,9 +268,9 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   if(reviewW){
    const ramp=(f,a,z)=>r21Smooth((f-a)/3)*r21Smooth((z-f)/3);
    for(const s of ['L','R']){
-    const waist=Math.max(frame<=185?1:ramp(frame,185,197),ramp(frame,293,405),s==='L'?ramp(frame,399,436):0);
+    const waist=Math.max(1-r21Smooth((frame-185)/12),ramp(frame,293,405),s==='L'?ramp(frame,399,436):0);
     const gun=s==='L'?ramp(frame,216,293):0;
-    const pinky=s==='R'?ramp(frame,399,436):0;
+    const pinky=s==='R'?ramp(frame,399,435):0;
     const amount=Math.max(waist,gun,pinky)*reviewW;if(amount<=0)continue;
     const hand=b['hand'+s],rest=handRest[s];
     let forward,normal;

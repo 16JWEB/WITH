@@ -41,8 +41,11 @@ for(const kind of ['human','usagi']){
   assert.deepEqual(offKey.status.wristApplied,[]);
   const from=kind==='human'?offKey.q.handL:offKey.limbs[0][2],to=kind==='human'?onKey.q.handL:onKey.limbs[0][2],delta=Q().fromArray(from).angleTo(Q().fromArray(to));
   assert(delta>.001&&delta<=rad(25)+1e-6,'bounded actual wrist movement '+kind+' '+delta);
-  if(kind==='human')for(const name of Object.keys(offKey.q))if(name!=='handL')assert.deepEqual(offKey.q[name],onKey.q[name],name+' preserved');
-  else for(let a=0;a<4;a++)for(let b=0;b<3;b++)if(a!==0||b!==2)assert.deepEqual(offKey.limbs[a][b],onKey.limbs[a][b]);
+  if(kind==='human'){
+   for(const name of Object.keys(offKey.q))if(name!=='handL')assert.deepEqual(offKey.q[name],onKey.q[name],name+' preserved');
+  }else{
+   for(let a=0;a<4;a++)for(let b=0;b<3;b++)if(a!==0||b!==2)assert.deepEqual(offKey.limbs[a][b],onKey.limbs[a][b]);
+  }
   lab.sample(rig,on,k.t);assert(Math.abs(hand.quaternion.length()-1)<1e-6);
   console.log(kind+' PASS: bounded distal wrist bend, untouched other channels and explicit opt-in');
  }finally{rig.dispose();}

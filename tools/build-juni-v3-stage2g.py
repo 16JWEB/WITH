@@ -1,0 +1,255 @@
+"""Stage 2G: reproducible, CC0-based JUNI V3 head topology candidate.
+No old JUNI geometry or fabricated face primitives. Blender background only.
+This is a base sculpt, NOT approved facial appearance, rig or final hairstyle.
+"""
+import bpy
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+from urllib.request import urlopen
+from mathutils import Vector
+
+REV = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+ROOT = "https://raw.githubusercontent.com/makehumancommunity/makehuman/" + REV + "/"
+SOURCES = {
+    "makehuman/data/3dobjs/base.obj": "d26635e9326e3cca30778fd7b9c00062b03cce09",
+    "makehuman/data/targets/macrodetails/asian-female-young.target": "f862c96add11c31ab1ca75c69e1c67ae5e0e3d5f",
+    "LICENSE.ASSETS.md": "f3ede1fc3318f8d794e2cb51924186c62f02f71a",
+}
+OUT = Path(os.environ.get("JUNI_2G_OUTPUT", "artifacts/juni-v3-stage2g")).resolve()
+OUT.mkdir(parents=True, exist_ok=True)
+
+def acquire(path, sha):
+    with urlopen(ROOT + path, timeout=60) as response:
+        data = response.read()
+    blob = hashlib.sha1(("blob %d\0" % len(data)).encode() + data).hexdigest()
+    if blob != sha:
+        raise ValueError("Source blob mismatch: " + path)
+    return data.decode("utf-8")
+
+raw, target, license_text = [acquire(p, s) for p, s in SOURCES.items()]
+(OUT / "LICENSE.ASSETS.md").write_text(license_text, encoding="utf-8")
+verts, uv, body_faces = [], [], []
+group = ""
+eye_groups = {name: [] for name in ('helper-l-eye','helper-r-eye','joint-l-eye','joint-r-eye')}
+for line in raw.splitlines():
+    parts = line.split()
+    if not parts:
+        continue
+    if parts[0] == "v":
+        verts.append(list(map(float, parts[1:4])))
+    elif parts[0] == "vt":
+        uv.append(tuple(map(float, parts[1:3])))
+    elif parts[0] == "g":
+        group = parts[1]
+    elif parts[0] == "f" and group == "body":
+        body_faces.append([tuple(int(k)-1 for k in p.split("/")[:2]) for p in parts[1:]])
+    elif parts[0] == "f" and group in eye_groups:
+        eye_groups[group].append([tuple(int(k)-1 for k in p.split("/")[:2]) for p in parts[1:]])
+assert len(verts) == 19158 and len(body_faces) == 13378
+morphed = 0
+for line in target.splitlines():
+    parts = line.split()
+    if not parts or parts[0].startswith("#"):
+        continue
+    i, *delta = parts
+    i = int(i)
+    assert 0 <= i < len(verts) and len(delta) == 3
+    for k in range(3):
+        verts[i][k] += float(delta[k])
+    morphed += 1
+assert morphed > 10000
+used = {i for f in body_faces for i, _ in f}
+bottom = min(verts[i][1] for i in used)
+top = max(verts[i][1] for i in used)
+scale = 1.67 / (top-bottom)
+def position(i):
+    x,y,z = verts[i]
+    return (x*scale, -z*scale, (y-bottom)*scale)
+
+
+# Dimensions and feature centers are measured from the morphed CC0 source,
+# not guessed from the old JUNI geometry. All units are metres.
+def smooth(a,b,x):
+    t=max(0.0,min(1.0,(x-a)/(b-a)))
+    return t*t*(3-2*t)
+def bell(v,c,w):
+    return math.exp(-((v-c)/w)**2)
+def center(faces):
+    ids={i for f in faces for i,_ in f}
+    points=[Vector(position(i)) for i in ids]
+    return sum(points,Vector((0,0,0)))/len(points)
+eye_centers={s:center(eye_groups["joint-"+s+"-eye"]) for s in ("l","r")}
+eye_x=abs(eye_centers["l"].x)
+eye_z=eye_centers["l"].z
+assert .025<eye_x<.040 and 1.54<eye_z<1.58
+def sculpt(p):
+    x,y,z=p
+    ax=abs(x)
+    front=1-smooth(-.115,-.075,y)
+    jaw=bell(z,1.474,.026)*smooth(.016,.052,ax)
+    dx=-x*.045*jaw*front
+    # Larger but natural almond eye opening. Keep globe centers unchanged.
+    eye=bell(ax,eye_x,.015)*bell(z,eye_z,.012)*front
+    dz=(z-eye_z)*.14*eye
+    # Subtle bridge, tip, lip contour and cheek definition, localized to front.
+    bridge=bell(x,0,.010)*bell(z,1.543,.026)
+    tip=bell(x,0,.012)*bell(z,1.523,.009)
+    alar=bell(ax,.014,.006)*bell(z,1.515,.008)
+    lip=bell(x,0,.025)*(bell(z,1.497,.005)+.7*bell(z,1.481,.006))
+    cheek=bell(ax,.045,.017)*bell(z,1.534,.020)
+    chin=bell(x,0,.020)*bell(z,1.462,.012)
+    dy=front*(-.0028*bridge-.0014*tip+.0008*alar-.0013*lip-.0014*cheek+.0007*chin)
+    dx-=x*.025*bell(z,1.515,.013)*bell(x,0,.021)*front
+    # Only the outer ear contour is tucked slightly, never replaced.
+    ear=smooth(.070,.086,ax)*bell(z,1.546,.037)
+    dx-=x*.035*ear
+    return (x+dx,y+dy,z+dz)
+original_position=position
+def position(i):
+    p=original_position(i)
+    return sculpt(p) if i in used else p
+
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+def mesh_from_faces(name, faces):
+    ids = sorted({i for f in faces for i,_ in f})
+    remap = {i:j for j,i in enumerate(ids)}
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([position(i) for i in ids], [], [[remap[i] for i,_ in f] for f in faces])
+    if mesh.validate(verbose=True):
+        raise ValueError("Invalid source topology")
+    mesh.update()
+    layer = mesh.uv_layers.new(name="Source UV")
+    for poly, face in zip(mesh.polygons, faces):
+        poly.use_smooth = True
+        for loop, (_, tex) in zip(poly.loop_indices, face):
+            layer.data[loop].uv = uv[tex]
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+skin = bpy.data.materials.new("JUNI V3 provisional skin PBR")
+skin.use_nodes = True
+p = skin.node_tree.nodes.get("Principled BSDF")
+p.inputs["Base Color"].default_value = (.48,.29,.21,1)
+p.inputs["Roughness"].default_value = .56
+p.inputs["Subsurface Weight"].default_value = .07
+skin.diffuse_color = (.48,.29,.21,1)
+
+body = mesh_from_faces("JUNI V3 CC0 body source", body_faces)
+body.data.materials.append(skin)
+# Preserve the complete base in the .blend, but only the neck/head is rendered/exported.
+# The open lower boundary is a deliberate preview crop, not a finished neck seam.
+head_faces = [f for f in body_faces if all(position(i)[2] >= 1.40 for i,_ in f)]
+assert len(head_faces) > 1000
+head = mesh_from_faces("JUNI V3 2G head and neck", head_faces)
+head.data.materials.append(skin)
+body.hide_render = True
+body.hide_set(True)
+
+# Anatomically positioned source eye geometry, not a floating primitive.
+# Subdivide only the original eye helpers; bake iris and pupil into vertex colors
+# so the actual GLB retains their appearance without custom browser shaders.
+def rgba(rgb):
+    return (*rgb,1.0)
+def mix(a,b,t):
+    return tuple(a[i]*(1-t)+b[i]*t for i in range(3))
+def make_eye(side):
+    obj=mesh_from_faces("JUNI V3 source eye "+side,eye_groups["helper-"+side+"-eye"])
+    bpy.context.view_layer.objects.active=obj
+    mod=obj.modifiers.new("Refine original eyeball surface","SUBSURF")
+    mod.levels=2
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    # A small anterior adjustment compensates for subdivision shrinkage.
+    for v in obj.data.vertices:
+        v.co.y-=.0012
+    ctr=eye_centers[side]
+    colors=obj.data.color_attributes.new(name="EyeColor",type="FLOAT_COLOR",domain="POINT")
+    obj.data.color_attributes.active_color=colors
+    for v in obj.data.vertices:
+        x,y,z=v.co
+        radius=math.hypot(x-ctr.x,z-ctr.z)
+        color=(.88,.84,.80)
+        if y<ctr.y-.007:
+            t=math.atan2(z-ctr.z,x-ctr.x)
+            r=radius/.0057
+            iris=mix((.115,.058,.030),(.029,.015,.009),smooth(.72,1.0,r))
+            fiber=.90+.10*math.sin(t*31+radius*1600)
+            iris=tuple(k*fiber for k in iris)
+            color=mix(iris,color,smooth(.94,1.10,r))
+            color=mix((.009,.006,.005),color,smooth(.37,.47,r))
+        colors.data[v.index].color=rgba(color)
+    mat=bpy.data.materials.new("JUNI V3 iris-sclera "+side)
+    mat.use_nodes=True
+    nodes=mat.node_tree.nodes
+    shader=nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value=.23
+    shader.inputs["IOR"].default_value=1.38
+    vc=nodes.new("ShaderNodeVertexColor")
+    vc.layer_name="EyeColor"
+    mat.node_tree.links.new(vc.outputs["Color"],shader.inputs["Base Color"])
+    obj.data.materials.append(mat)
+    return obj
+eyes=[make_eye(s) for s in ("l","r")]
+# Smooth the head for a close-up without changing the preserved source topology.
+sub=head.modifiers.new("Close-up surface refinement","SUBSURF")
+sub.levels=1
+sub.render_levels=1
+
+scene = bpy.context.scene
+scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
+scene.render.resolution_x = 768
+scene.render.resolution_y = 768
+scene.render.resolution_percentage = 100
+scene.world.color = (.12,.12,.12)
+scene.view_settings.view_transform = "AgX"
+def aim(obj, target):
+    obj.rotation_euler = (Vector(target)-obj.location).to_track_quat("-Z","Y").to_euler()
+def area(name, pos, energy, size):
+    bpy.ops.object.light_add(type="AREA", location=pos)
+    obj=bpy.context.object
+    obj.name=name
+    obj.data.energy=energy
+    obj.data.shape="DISK"
+    obj.data.size=size
+    aim(obj,(0,-.06,1.55))
+area("Key",(.45,-.65,2.0),45,.50)
+area("Fill",(-.50,-.50,1.65),24,.45)
+area("Rim",(.20,.40,1.9),35,.35)
+bpy.ops.object.camera_add()
+cam=bpy.context.object
+scene.camera=cam
+cam.data.type="ORTHO"
+cam.data.ortho_scale=.34
+views={"front":(0,-1.0,1.55),"three-quarter":(.65,-.8,1.58),"side":(1.0,-.06,1.55),"back":(0,.9,1.55)}
+for name,pos in views.items():
+    cam.location=pos
+    aim(cam,(0,-.045,1.55))
+    scene.render.filepath=str(OUT/("face-"+name+".png"))
+    bpy.ops.render.render(write_still=True)
+cam.location=views["front"]
+aim(cam,(0,-.045,1.55))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"juni-v3-2g-source.blend"))
+bpy.ops.object.select_all(action="DESELECT")
+head.select_set(True)
+for obj in eyes:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active=head
+bpy.ops.export_scene.gltf(filepath=str(OUT/"juni-v3-2g-head.glb"),export_format="GLB",use_selection=True,export_apply=True)
+glb=OUT/"juni-v3-2g-head.glb"
+assert glb.stat().st_size > 10000 and glb.read_bytes()[:4] == b"glTF"
+report={
+    "stage":"2G","visualApproval":False,"sourceRevision":REV,"sourceLicense":"CC0-1.0",
+    "sourceBlobs":SOURCES,"blender":bpy.app.version_string,"sourceVertexCount":len(verts),
+    "bodyFaceCount":len(body_faces),"morphedVertexCount":morphed,"headVertexCount":len(head.data.vertices),
+    "headFaceCount":len(head.data.polygons),"sourceHeightMetres":1.67,
+    "eyeCenters":{s:list(v) for s,v in eye_centers.items()}, "eyeMeshes":len(eyes),
+    "limitations":["Unapproved 2G candidate; source eyeballs and localized face sculpt; skin textures, brow/lash refinement, hair, rig and garments pending",
+                   "Preview head has deliberate open crop; complete body retained separately in blend"],
+    "renders":["face-"+name+".png" for name in views]
+}
+(OUT/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+print(json.dumps(report))

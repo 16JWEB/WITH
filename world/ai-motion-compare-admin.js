@@ -63,7 +63,7 @@ export function openAIComparison(T,canAccess){
  document.body.append(d);
  const $=id=>d.querySelector('#'+id),views=d.querySelector('.views'),status=$('aiStatus');
  const human=createAIMotionReplay(T),usagi=createAIUsagiReplay(T);
- let renderer,hr,ur,usagiShell,observer,raf=0,closed=false,rows=[],clips=null,t=0,playing=false,last=0,loop=0,loadToken=0,dirty=true,sourceUrl=null,sourceToken=0,sourceVerified=false,activeFile=null,localBusy=false,localPresent=false;
+ let renderer,hr,ur,usagiShell,observer,raf=0,closed=false,rows=[],clips=null,t=0,playing=false,last=0,loop=0,loadToken=0,dirty=true,sourceUrl=null,sourceToken=0,sourceVerified=false,activeFile=null,localBusy=false,localPresent=false,loadFile;
  const scenes=[],cameras=[],helpers=[],extra=[];
  const setPlaying=v=>{playing=v;$('aiPlay').textContent=v?'일시정지':'재생';d.dataset.playing=String(v);last=0;};
  function clean(){if(closed)return;closed=true;loadToken++;sourceToken++;clearSource();cancelAnimationFrame(raf);observer?.disconnect();
@@ -228,7 +228,7 @@ export function openAIComparison(T,canAccess){
    scenes.push(scene);cameras.push(new T.PerspectiveCamera(40,1,.01,30));
   }
   $('aiReport').onchange=verifySource;$('aiVideo').onchange=verifySource;
-  async function loadFile(file){const token=++loadToken;sourceToken++;clearSource();setPlaying(false);clips=null;activeFile=null;localButtons();try{
+  loadFile=async function(file){const token=++loadToken;sourceToken++;clearSource();setPlaying(false);clips=null;activeFile=null;localButtons();try{
    if(!guard()||!file)return;
    $('aiFilename').textContent=file.name;
    for(const n of ['aiSeek','aiPlay','aiPrev','aiNext','aiContinuity','aiWrist','aiEstimates'])$(n).disabled=true;
@@ -245,7 +245,7 @@ export function openAIComparison(T,canAccess){
    if(!ids.length)throw Error('사용 가능한 몸통 관절 후보 없음');
    $('aiTrack').replaceChildren(...ids.map(id=>new Option(id+' · '+coverage.get(id)+'프레임',id)));
    selectTrack(ids[0]);activeFile=file;localButtons();if($('aiReport').files[0]&&$('aiVideo').files[0])void verifySource();
-  }catch(e){if(!closed&&token===loadToken){activeFile=null;fail(e);}}}
+  }catch(e){if(!closed&&token===loadToken){activeFile=null;fail(e);}}};
   $('aiChoose').onclick=()=>{if(guard()&&!localBusy)$('aiFile').click();};
   $('aiFile').onchange=()=>{const f=$('aiFile').files[0];if(f&&!localBusy)void loadFile(f);$('aiFile').value='';};
   $('aiRestore').onclick=()=>void localCommand('restore');

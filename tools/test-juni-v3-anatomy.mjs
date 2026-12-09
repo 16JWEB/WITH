@@ -15,4 +15,14 @@ function mirrorCheck(p){
  assert.equal(missing,0,'reflected body geometry');
 }
 let cage=buildJuniCage();mirrorCheck(cage.positions);const reports=[];for(let level=0;level<=2;level++){reports.push({level,...topology(cage.positions,cage.faces)});if(level<2)cage=subdivideJuni(cage);}
-const g=createJuniV3Body(T);g.computeBoundingBox();const b=g.boundingBox;assert(g.index.count/3<40000,'triangle budget');assert(b.min.y>=0&&b.max.y<1.56);assert(b.max.x>.70&&b.min.x<-.70);assert(Math.abs(b.max.x+b.min.x)<.005);for(const a of Object.values(g.attributes))assert(a.array.every(Number.isFinite),'finite attributes');console.log(JSON.stringify({reports,triangles:g.index.count/3,bounds:{min:b.min.toArray(),max:b.max.toArray()},note:'Topology only; visual anatomy and skinning not certified'},null,2));g.dispose();
+const g=createJuniV3Body(T);// Detect the shoulder saddle seen in stage C via cross-sectional silhouette.
+const silhouette=[];
+for(const x of [.09,.12,.15,.18,.21,.24,.27,.30]){
+ const p=g.attributes.position;let top=-Infinity;
+ for(let i=0;i<p.count;i++)if(Math.abs(Math.abs(p.getX(i))-x)<.015)top=Math.max(top,p.getY(i));
+ assert(Number.isFinite(top),'shoulder silhouette sample');silhouette.push({x,top});
+}
+let saddle=0;for(let i=0;i<silhouette.length;i++)for(let j=i+1;j<silhouette.length;j++)saddle=Math.max(saddle,silhouette[j].top-silhouette[i].top);
+console.log(JSON.stringify({shoulderSilhouette:silhouette,maxOutwardRise:saddle,criterionMet:saddle<=.012}));
+assert(saddle<=.012,'shoulder upper contour rises again by more than 12 mm');
+g.computeBoundingBox();const b=g.boundingBox;assert(g.index.count/3<40000,'triangle budget');assert(b.min.y>=0&&b.max.y<1.56);assert(b.max.x>.70&&b.min.x<-.70);assert(Math.abs(b.max.x+b.min.x)<.005);for(const a of Object.values(g.attributes))assert(a.array.every(Number.isFinite),'finite attributes');console.log(JSON.stringify({reports,triangles:g.index.count/3,bounds:{min:b.min.toArray(),max:b.max.toArray()},note:'Topology only; visual anatomy and skinning not certified'},null,2));g.dispose();

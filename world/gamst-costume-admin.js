@@ -11,7 +11,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
  const mesh=(geo,material,parent=root)=>{const m=new T.Mesh(geo,material);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
  const n=compact?32:56,k=compact?8:12;
  if(id==='gamst-goggles'){
-  // A thin sewn accessory, with real shallow edge walls and a recessed tinted lens.
+  // A thin sewn accessory with independently projecting clear swimming-goggle lenses.
   // Preserve the V8 silhouette; do not return to circular tube cross-sections.
   const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.225,ry=.163;
   const cloth=new T.Color(0x49afd0),dark=new T.Color(0x3694b0),light=new T.Color(0x68bed6);
@@ -62,17 +62,22 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
     idx.push(q,q+1,q+2,q,q+2,q+3);
    }
    sheet('Printed stitch detail',p,idx,colors);
-   // A translucent printed tint laid directly over the native eye texture.
+   // Independent molded lens: a raised edge, shallow domed optical face and clear sidewall.
+   // Keep the fabric frame dimensions and the native eye/crease positions unchanged.
+   const lensEdge=.040,lensCrown=.026;
+   const lensLift=t=>lensEdge+lensCrown*(1-t*t);
    const middle=new T.Color(0x9ccbd0),outer=new T.Color(0x679fa9);
-   const lp=front(center,cy,.012),li=[],lc=[middle.r,middle.g,middle.b],rings=compact?8:12;
+   const lp=front(center,cy,lensLift(0)),li=[],lc=[middle.r,middle.g,middle.b],rings=compact?8:12;
    for(let j=1;j<=rings;j++)for(let i=0;i<segments;i++){
     const t=j/rings,a=i/segments*tau,[ox,oy]=outline(center,a,-.029);
-    lp.push(...front(center+(ox-center)*t,cy+(oy-cy)*t,.010+.002*(1-t*t)));
+    lp.push(...front(center+(ox-center)*t,cy+(oy-cy)*t,lensLift(t)));
     const color=middle.clone().lerp(outer,Math.pow(t,3)*.75);lc.push(color.r,color.g,color.b);
     const q=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
     if(j===1)li.push(0,q,next);else li.push(q-segments,q,next,q-segments,next,next-segments);
    }
-   const lens=sheet('Recessed blue-gray lens',lp,li,lc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.renderOrder=3;
+   const lens=sheet('Raised molded blue-gray optical lens',lp,li,lc,new T.MeshPhysicalMaterial({vertexColors:true,transparent:true,opacity:.38,roughness:.21,metalness:0,clearcoat:.65,clearcoatRoughness:.17,ior:1.46,toneMapped:false,depthWrite:false,depthTest:true,side:T.FrontSide}));lens.renderOrder=4;
+   // A short clear blue wall connects the optical face to its textile seat.
+   const wall=grid('Clear lens mounting wall',segments,3,(u,v)=>{const [x,y]=outline(center,u*tau,-.029);return front(x,y,.017+(lensEdge-.017)*v);},(u,v)=>outer.clone().lerp(middle,v*.55),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.48,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));wall.renderOrder=3;
    // The plush reference has little dark compression marks on the outer side
    // of each eye. These are printed strokes inside the lens, not raised geometry.
    const creaseMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide});
@@ -92,7 +97,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
      const w=(v*2-1)*width*(.12+.88*Math.sin(Math.PI*u));
      return front(center+side*(x-dy/len*w),cy+y+dx/len*w,.013);
     },()=>ink,creaseMat);
-    crease.renderOrder=4;
+    crease.renderOrder=2;
    }
 
   }

@@ -9,6 +9,8 @@ on:
       - 'world/ai-motion-compare-admin.js'
       - 'world/ai-motion-estimates-admin.js'
       - 'world/ai-motion-continuity-admin.js'
+      - 'world/ai-motion-wrist-admin.js'
+      - 'tools/test-ai-motion-wrist.mjs'
       - 'tools/test-ai-motion-continuity.mjs'
       - 'world/ai-usagi-reference-shell-admin.js'
       - 'world/master-motion-v2-preview.html'
@@ -354,6 +356,9 @@ jobs:
       - name: Verify V8 same-shot continuity, hand morph and spacing diagnostics
         run: |
           node --experimental-default-type=module tools/test-ai-motion-continuity.mjs lab-evidence/unified/preview.jsonl
+      - name: Verify optional wrist bend gates and actual rig isolation
+        run: |
+          node --experimental-default-type=module tools/test-ai-motion-wrist.mjs lab-evidence/unified/preview.jsonl
       - name: Verify administrator comparison in desktop and mobile WebGL
         shell: bash
         run: |

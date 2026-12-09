@@ -64,6 +64,28 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
     if(j===1)li.push(0,q,next);else li.push(q-segments,q,next,q-segments,next,next-segments);
    }
    const lens=sheet('Flat blue-gray lens applique',lp,li,lc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.renderOrder=3;
+   // The plush reference has little dark compression marks on the outer side
+   // of each eye. These are printed strokes inside the lens, not raised geometry.
+   const creaseMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide});
+   const ink=new T.Color(0x29383c);
+   const strokes=[
+    [[.125,.067],[.146,.061],[.151,.048],.0052],
+    [[.157,.025],[.169,.014],[.161,.002],.0055],
+    [[.155,-.025],[.152,-.041],[.136,-.055],.0050]
+   ];
+   // A slightly asymmetric count follows the photographed plush rather than
+   // a perfectly mirrored cartoon face. Native eye texture is unchanged.
+   const visible=side<0?strokes:strokes.slice(1);
+   for(const [i,[p0,p1,p2,width]] of visible.entries()){
+    const crease=grid('Lens pressure crease '+side+' '+i,12,2,(u,v)=>{
+     const t=1-u,x=t*t*p0[0]+2*t*u*p1[0]+u*u*p2[0],y=t*t*p0[1]+2*t*u*p1[1]+u*u*p2[1];
+     const dx=2*t*(p1[0]-p0[0])+2*u*(p2[0]-p1[0]),dy=2*t*(p1[1]-p0[1])+2*u*(p2[1]-p1[1]),len=Math.hypot(dx,dy)||1;
+     const w=(v*2-1)*width*(.12+.88*Math.sin(Math.PI*u));
+     return front(center+side*(x-dy/len*w),cy+y+dx/len*w,.008);
+    },()=>ink,creaseMat);
+    crease.renderOrder=4;
+   }
+
   }
   model.add(root);
  }else if(id==='gamst-watergun'){

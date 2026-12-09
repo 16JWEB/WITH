@@ -36,4 +36,4 @@ jobs:
         with:
           name: juni-v3-stage2d-renders
           path: artifacts/juni-v3-stage2d/
-          if-no-files-found: warn
+          if-no-files-found: error

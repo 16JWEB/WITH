@@ -4,9 +4,21 @@ import {createBakedPlayback} from './human-recovery-baked-admin.js';
 import {createPalmTurnCandidate} from './juni-palm-turn-admin.js';
 export function createJuniRecovery(T,target,clip){
  const raw=createBakedPlayback(T,target,clip),candidate=createPalmTurnCandidate(T,target,raw);
+ // A local, opt-in authored repair of the observed 7.90s discontinuity.
+ // Preserve both endpoint poses and all other bone rotations; no original-source claim.
+ const start=7.80,end=8.00,hand=target.rig.bones.handL;
+ candidate.apply(start);const left=hand.quaternion.clone();
+ candidate.apply(end);const right=hand.quaternion.clone();
  const mesh=target.mesh,p=mesh.geometry.attributes.position,v=new T.Vector3();
  function apply(t,mode='recovery'){
-  const state=mode==='palmturn'?candidate.apply(t):raw.apply(t);
+  const corrected=mode==='wristturn';
+  const state=mode==='palmturn'||corrected?candidate.apply(t):raw.apply(t);
+  if(corrected&&t>start&&t<end){
+   const u=(t-start)/(end-start);
+   hand.quaternion.copy(left).slerp(right,u).normalize();
+   target.group.updateMatrixWorld(true);target.rig.skeleton.update();
+   state.phase+=' · 왼손목 연결 보정';state.wristRepair=true;
+  }
   let low=Infinity;
   for(let i=0;i<p.count;i++){
    mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld);

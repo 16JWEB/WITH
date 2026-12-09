@@ -277,6 +277,19 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
     b.pelvis.quaternion.identity();b.spine.quaternion.identity();b.chest.quaternion.identity();
    }
   }
+  // R21 only: user-described anterior/posterior accents are estimated,
+  // not depth recovered from the image. Do not alter non-review candidates.
+  const reviewW=(a.reviewWeight??0)*(1-u)+(z.reviewWeight??0)*u;
+  if(reviewW>0){
+   if(f>=358&&f<=400){
+    const phase=(f-358)/42, envelope=Math.min(1,(f-358)/3,(400-f)/3);
+    const pulse=Math.sin(phase*6*Math.PI)*Math.max(0,envelope)*reviewW;
+    b.pelvis.quaternion.multiply(Q().setFromAxisAngle(V().set(1,0,0),pulse*.07));
+    b.spine.quaternion.multiply(Q().setFromAxisAngle(V().set(1,0,0),pulse*.14));
+    b.chest.quaternion.multiply(Q().setFromAxisAngle(V().set(1,0,0),pulse*.07));
+    target.group.position.z=pulse*.025;
+   }
+  }
   target.group.updateMatrixWorld(true);
   if(sourcePositionLock&&Number.isFinite(cal?.floor??sourceFloor)){
    const observedHipY=((cal?.floor??sourceFloor)-hip[1])/(cal?.scale??donorScale);
@@ -288,7 +301,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   // Approximate floor alignment via actual deformed mesh, not measured contact.
   rig.skeleton.update();const pos=target.mesh.geometry.attributes.position,v=V();let low=Infinity;
   for(let i=0;i<pos.count;i++){target.mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(target.mesh.matrixWorld);low=Math.min(low,v.y);}
-  if(!Number.isFinite(low))throw Error('nonfinite mesh');target.group.position.y+=sourcePositionLock?Math.max(0,-low):-low;target.group.updateMatrixWorld(true);rig.skeleton.update();
+  if(!Number.isFinite(low))throw Error('nonfinite mesh');target.group.position.y+=sourcePositionLock&&!(reviewW>0&&f<=400)?Math.max(0,-low):-low;target.group.updateMatrixWorld(true);rig.skeleton.update();
   const lengthError=Math.max(...plan.map(([n,c],i)=>Math.abs(b[n].getWorldPosition(V()).distanceTo(b[c].getWorldPosition(V()))-lengths[i])));
   for(const stat of lockStats){
    const i=stat.chain*2,A=b[plan[i][0]].getWorldPosition(V()),B=b[plan[i][1]].getWorldPosition(V()).sub(A),C=b[plan[i+1][1]].getWorldPosition(V()).sub(A);

@@ -1,7 +1,7 @@
 // Gamst Usagi accessories: fitted to the native body and wrist; no character mesh edits.
 export const GAMST_ITEMS=Object.freeze([
  Object.freeze({id:'gamst-goggles',slot:'face',name:'감스트 물안경',shortName:'물안경',icon:'🥽',description:'입체 하늘색 테두리와 회청색 반투명 렌즈, 작은 중앙 코 연결부와 밀착 고무띠. 1,000 위드코인.'}),
- Object.freeze({id:'gamst-watergun',slot:'hands',name:'감스트 물총',shortName:'물총',icon:'💦',description:'노랑·하늘색 장난감 물총. 관리자 테스트.'})
+ Object.freeze({id:'gamst-watergun',slot:'hands',name:'감스트 물총',shortName:'물총',icon:'💦',description:'노랑·하늘색 장난감 물총. 손목에 밀착되는 착용형 액세서리.'})
 ]);
 const tau=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createGamstItem(T,id,model,sample,compact=false,refined=true){
@@ -13,7 +13,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
  if(id==='gamst-goggles'){
   // A thin sewn accessory with independently projecting clear swimming-goggle lenses.
   // Preserve the V8 silhouette; do not return to circular tube cross-sections.
-  const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.225,ry=.163;
+  const cy=refined?1.405:1.425,cx=refined?.283:.304,rx=.225,ry=.163;
   const cloth=new T.Color(0x49afd0),dark=new T.Color(0x3694b0),light=new T.Color(0x68bed6);
   const fabric=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
   const textile=(a,w)=>cloth.clone().lerp(dark,.07+.04*Math.sin(a*21+w*90)).lerp(light,.05+.04*Math.cos(a*29-w*80));
@@ -68,9 +68,9 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   }
   sheet('Volumetric rounded silicone head strap',strapPos,strapIdx,strapColors,strapMaterial);
   // A tiny raised cyan bridge only between the two eyepieces.
-  const bridgeWidth=2*(cx-rx+.012),bridgePoint=(u,v,lift)=>{const x=(u-.5)*bridgeWidth,y=cy+.006*Math.sin(Math.PI*u)+(v-.5)*.030;return front(x,y,lift);};
-  grid('Small raised cyan central nose bridge',24,5,(u,v)=>bridgePoint(u,v,.032+.005*Math.sin(Math.PI*v)),(u,v)=>textile(u*tau,v*.030));
-  for(const side of [0,1])grid('Central bridge edge '+side,24,3,(u,v)=>bridgePoint(u,side,.012+.020*v),edgeTint);
+  const bridgeWidth=2*(cx-(rx+.042)+.018),bridgePoint=(u,v,lift)=>{const x=(u-.5)*bridgeWidth,y=cy+.006*Math.sin(Math.PI*u)+(v-.5)*.027;return front(x,y,lift);};
+  grid('Small raised cyan central nose bridge',24,5,(u,v)=>bridgePoint(u,v,.034+.005*Math.sin(Math.PI*v)),(u,v)=>textile(u*tau,v*.030));
+  for(const side of [0,1])grid('Central bridge edge '+side,24,3,(u,v)=>bridgePoint(u,side,.012+.022*v),edgeTint);
   for(const side of [-1,1]){
    const center=side*cx;
    // V14: widen the rim outward 20% and raise its wall thickness 20%; keep lens aperture fixed.
@@ -145,18 +145,19 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The reference's toy is held at the character's right paw (viewer left).
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');
   if(!wrist)throw new Error('Gamst watergun: wrist missing');
-  // Reference-style horizontal toy: muzzle points toward viewer left in neutral stance.
+  // Wrist-relative toy: outward muzzle follows the paw, with a gentle upward tilt at rest.
   // The grip origin is in wrist space, so the gun follows the hand during motion.
-  const toy=new T.Group();toy.name='Horizontal reference watergun';root.add(toy);
-  const oldGrip=new T.Vector3(.065,-.005,-.105).multiplyScalar(1.34).applyEuler(new T.Euler(.06,0,-.46)).add(new T.Vector3(-.074,.025,.18));
-  toy.position.copy(oldGrip);
-  const neutralShoulder=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY'));
-  const neutralElbow=new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0));
-  toy.quaternion.copy(neutralShoulder.multiply(neutralElbow)).invert();
+  const toy=new T.Group();toy.name='Wrist fitted reference watergun';root.add(toy);
+  // No inverse shoulder/elbow compensation: the accessory inherits the live wrist.
+  // At the native -22 degree shoulder rest angle, +8 degrees here gives about 14 degrees of outward lift.
+  toy.rotation.set(.08,0,.14);
   toy.scale.setScalar(1.18);
+  const pawContact=new T.Vector3(-.025,-.065,.065);
+  const handleCenter=new T.Vector3(.015,-.020,0);
+  toy.position.copy(pawContact).sub(handleCenter.multiplyScalar(1.18).applyQuaternion(toy.quaternion));
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};
   const cylinder=(x,y,z,r1,r2,h,m)=>{const a=mesh(new T.CylinderGeometry(r1,r2,h,compact?12:20),m,toy);a.position.set(x,y,z);return a;};
-  const tankX=-.105,tankY=.155,rx=.192,ry=.112,rz=.100;
+  const tankX=-.125,tankY=.145,rx=.192,ry=.112,rz=.100;
   const reservoir=ball(tankX,tankY,0,rx,ry,rz,yellow);reservoir.name='Rounded yellow horizontal reservoir';
   // Two fitted blue bands: one at the muzzle neck and one across the tank equator.
   const stripePos=[],stripeIdx=[],segments=compact?24:40;
@@ -171,8 +172,8 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const stripeGeo=new T.BufferGeometry();stripeGeo.setAttribute('position',new T.Float32BufferAttribute(stripePos,3));stripeGeo.setIndex(stripeIdx);stripeGeo.computeVertexNormals();const stripeMat=blue.clone();stripeMat.side=T.DoubleSide;mesh(stripeGeo,stripeMat,toy).name='Sky blue tank belt';
   const neck=ball(-.265,tankY,0,.057,.097,.088,blue);neck.name='Blue muzzle neck';
   const barrel=cylinder(-.304,tankY,0,.057,.062,.075,yellow);barrel.rotation.z=Math.PI/2;
-  const tip=cylinder(-.351,tankY,0,.034,.040,.038,orange);tip.rotation.z=Math.PI/2;tip.name='Outward horizontal orange nozzle';
-  const muzzle=cylinder(-.373,tankY,0,.017,.017,.008,edge);muzzle.rotation.z=Math.PI/2;
+  const tip=cylinder(-.351,tankY,0,.034,.040,.038,orange);tip.rotation.z=Math.PI/2;tip.name='Outward orange nozzle following paw angle';
+  const muzzle=cylinder(-.368,tankY,0,.017,.017,.008,edge);muzzle.rotation.z=Math.PI/2;
   const grip=cylinder(.015,-.020,0,.048,.050,.165,blue);grip.rotation.z=.22;grip.name='Paw-held grip';
   ball(.033,-.096,0,.050,.032,.049,blue);
   ball(-.002,.064,0,.050,.041,.049,blue);

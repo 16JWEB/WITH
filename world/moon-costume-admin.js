@@ -12,7 +12,8 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const n=compact?20:32,k=compact?10:16;
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const mat=(color,roughness=.48,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
- const hair=mat(0xf8c653),light=mat(0xffdb77),gold=mat(0xffc65d,.28,.55),red=mat(0xc72243,.37),blue=mat(0x2349ad,.57),white=mat(0xfff7ed,.65),pink=mat(0xf05a9d,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
+ const satin=(color,roughness=.46)=>new T.MeshPhysicalMaterial({color,roughness,metalness:0,sheen:0.38,sheenColor:new T.Color(0xffffff),sheenRoughness:.65});
+ const hair=mat(0xeeb33d,.41),light=mat(0xffd16b,.42),gold=mat(0xffbc46,.29,.35),red=satin(0xc0193a,.41),blue=satin(0x163caa,.48),white=satin(0xfff8ee,.63),pink=mat(0xed4994,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
  const mesh=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  const ell=(x,y,z,sx,sy,sz,m,p=root)=>{const o=mesh(new T.SphereGeometry(1,n,k),m,p);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;};
  const tube=(pts,r,m,p=root)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),compact?18:32,r,8,false),m,p);
@@ -29,31 +30,31 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
-   const lift=(.034+.063*fullness+.17*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.013+.021*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
+   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.013+.029*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
    return fit(y,a,lift);
   };
   surface(compact?32:48,compact?112:192,(v,a)=>hairPoint(v,a),hair).name='Full golden rear hair volume';
-  const midGold=mat(0xf4bb4c,.46);
+  const midGold=mat(0xe9a836,.46);
   for(let j=0;j<13;j++){
    const center=Math.PI+(j-6)*.205;
    const lock=surface(compact?18:28,12,(v,angle)=>{
     const u=angle/tau,progress=.25+.75*v;
     const width=(.12+.055*Math.sin(Math.PI*v))*(1-.44*v);
     const az=center+.10*Math.sin(Math.PI*v)*Math.sin(center)+(u-.5)*width*2;
-    return hairPoint(progress,az,.025*Math.sin(Math.PI*u)**.85*Math.sin(Math.PI*v)**.7+.006);
+    return hairPoint(progress,az,.042*Math.sin(Math.PI*u)**.85*Math.sin(Math.PI*v)**.7+.006);
    },j%3===0?midGold:hair);
    lock.name='Extended curved rear hair lock '+j;
   }
   for(const sign of [-1,1]){
    ell(sign*.65,1.94,.08,.29,.27,.29,hair);
    ell(sign*.68,1.87,-.16,.26,.25,.28,hair);
-   for(let j=0;j<5;j++){const a=(j-2)*.37;const lock=ell(sign*.65+.17*Math.sin(a),1.94+.035*Math.cos(a),.12,.072,.235,.205,j%2?hair:light);lock.rotation.z=-a*.45;}ell(sign*.67,1.98,.28,.14,.14,.075,gold);ell(sign*.67,1.98,.332,.105,.105,.05,red);
+   for(let j=0;j<5;j++){const a=(j-2)*.37;const lock=ell(sign*.65+.17*Math.sin(a),1.94+.035*Math.cos(a),.12,.072,.235,.205,j%2?hair:light);lock.rotation.z=-a*.45;}ell(sign*.67,1.98,.28,.14,.14,.075,gold);ell(sign*.67,1.98,.332,.105,.105,.05,red);ell(sign*.695,2.015,.369,.025,.025,.009,white);
    const tail=new T.Group();tail.position.set(sign*.73,1.86,-.12);tail.userData.moonTail=sign;root.add(tail);
-   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.32,-.31,-.15],[sign*.39,-.72,-.20],[sign*.34,-1.08,-.09],[sign*.38,-1.34,.08],[sign*.52,-1.28,.18]].map(v=>new T.Vector3(...v))),steps=compact?20:36,frames=c.computeFrenetFrames(steps,false);
-   surface(steps,12,(v,a)=>{const i=Math.round(v*steps),r=(.19*(1-v)**.76+.009)*(1+.075*Math.cos(a*6));return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray();},hair,tail);
+   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.33,-.31,-.17],[sign*.42,-.76,-.22],[sign*.38,-1.18,-.08],[sign*.43,-1.53,.10],[sign*.60,-1.42,.20]].map(v=>new T.Vector3(...v))),steps=compact?20:36,frames=c.computeFrenetFrames(steps,false);
+   surface(steps,12,(v,a)=>{const i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*(1+.075*Math.cos(a*6));return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray();},hair,tail);
    for(let j=0;j<5;j++){const a=sign*(.09+j*.14);const y=1.86-.045*j/4;const o=ell(...fit(y,a,.067),.135,.18,.067,j%2?hair:light);o.rotation.z=-sign*(.45+j*.09);}
    // Continuous thin gold lock highlights follow the tail curve, attached to its pivot.
-   for(const a of [-.85,.55]){const pts=[];for(let j=1;j<=18;j++){const v=j/20,i=Math.round(v*steps),r=(.19*(1-v)**.76+.009)*1.015;pts.push(c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray());}tube(pts,.006,light,tail);}
+   for(const a of [-.85,.55]){const pts=[];for(let j=1;j<=18;j++){const v=j/20,i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*1.015;pts.push(c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray());}tube(pts,.006,light,tail);}
   }
   tube([fit(1.79,-.43,.09),fit(1.73,0,.10),fit(1.79,.43,.09)],.024,gold);ell(...fit(1.735,0,.12),.064,.075,.033,red);
  }else if(id==='moon-wand'){
@@ -62,9 +63,9 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const cyl=(y,r,h,m)=>{const o=mesh(new T.CylinderGeometry(r,r,h,n),m,wand);o.position.y=y;return o;};
   cyl(.20,.044,.60,pink);cyl(.49,.061,.075,gold);cyl(-.09,.055,.055,gold);ell(0,-.13,0,.061,.063,.061,gold,wand);
   ell(0,.56,0,.092,.072,.061,gold,wand);ell(0,.56,.051,.047,.047,.025,gem,wand);
-  const moon=crescent(.25,wand);moon.position.set(0,.81,0);moon.rotation.z=Math.PI/2;
+  const moon=crescent(.28,wand);moon.position.set(0,.81,0);moon.rotation.z=Math.PI/2;
   const crystalMaterial=new T.MeshPhysicalMaterial({color:0xffc4ff,roughness:.15,metalness:.12,clearcoat:1,emissive:0xb64cf5,emissiveIntensity:.65});
-  const crystal=mesh(new T.IcosahedronGeometry(.095,0),crystalMaterial,wand);crystal.position.set(.015,.86,.045);
+  const crystal=mesh(new T.IcosahedronGeometry(.105,1),crystalMaterial,wand);crystal.position.set(.015,.86,.045);
   for(const y of [.44,.48,-.055]){const ring=mesh(new T.TorusGeometry(.052,.009,8,n),gold,wand);ring.rotation.x=Math.PI/2;ring.position.y=y;}
   for(const side of [-1,1])for(let j=0;j<3;j++){const feather=ell(side*(.075+j*.023),.54+j*.027,.008,.061,.021,.025,gold,wand);feather.rotation.z=side*(.35+j*.13);}
   // Localized translucent halo, no dynamic light or whole-screen effect.
@@ -72,15 +73,17 @@ export function createMoonItem(T,id,model,sample,compact=false){
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
   // 20% longer blouse, extending down while retaining the shoulder line.
-  surface(18,n*2,(v,a)=>fit(.492+.288*v,a,.035+.012*Math.sin(v*Math.PI)),white);
+  surface(24,n*2,(v,a)=>fit(.492+.288*v,a,.046+.015*Math.sin(v*Math.PI)+.005*Math.cos(a*8)*Math.sin(v*Math.PI)),white).name='Tailored ivory blouse';
   surface(3,n*2,(v,a)=>fit(.492+.018*v,a,.043),white);
   const collarY=(v,a)=>.77-v*(.075+.14*Math.pow(Math.max(0,Math.cos(a)),3)+.06*Math.max(0,-Math.cos(a)));
-  surface(12,n*2,(v,a)=>fit(collarY(v,a),a,.037),blue);
-  for(const v of [.65,.83])surface(2,n*2,(t,a)=>fit(collarY(v+t*.06,a),a,.042),white);
-  const z=sample(.59,0)[2]+.108;
+  const collarPoint=(v,a,extra=0)=>fit(collarY(v,a),a,.071+.012*Math.sin(Math.PI*v)+extra);
+  surface(16,n*2,(v,a)=>collarPoint(v,a),blue).name='Raised navy sailor collar';
+  for(const v of [.65,.83])surface(2,n*2,(t,a)=>collarPoint(v+t*.06,a,.004),white);
+  surface(2,n*2,(t,a)=>collarPoint(1,a,-.010+.014*t),blue).name='Folded collar edge';
+  const z=sample(.59,0)[2]+.135;
   for(const sign of [-1,1]){
    const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.12,.11,.26,.16,.30,.11);shape.bezierCurveTo(.34,.055,.32,-.10,.27,-.12);shape.bezierCurveTo(.17,-.13,.08,-.06,0,0);shape.closePath();
-   const bow=mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3,steps:1,curveSegments:12}),red);bow.position.set(0,.59,z);bow.scale.x=sign;
+   const bow=mesh(new T.ExtrudeGeometry(shape,{depth:.034,bevelEnabled:true,bevelThickness:.018,bevelSize:.018,bevelSegments:3,steps:1,curveSegments:12}),red);bow.position.set(0,.59,z);bow.scale.set(sign*1.08,1.12,1.05);
    const tail=new T.Shape();tail.moveTo(-.035,0);tail.lineTo(.055,0);tail.lineTo(.09,-.085);tail.lineTo(.03,-.071);tail.lineTo(-.015,-.105);tail.closePath();
    const ribbon=mesh(new T.ExtrudeGeometry(tail,{depth:.018,bevelEnabled:true,bevelThickness:.007,bevelSize:.007,bevelSegments:2,steps:1}),red);ribbon.position.set(sign*.035,.55,z-.014);ribbon.scale.x=sign;
    tube([[sign*.04,.59,z+.059],[sign*.13,.615,z+.054],[sign*.24,.64,z+.047]],.007,mat(0xe74560));
@@ -105,24 +108,28 @@ export function createMoonItem(T,id,model,sample,compact=false){
   // 20% longer skirt, with the waist aligned to the extended blouse.
   const waist=.512,hem=.350,skirt=(v,a,lift=0)=>{
    const y=waist+(hem-waist)*v+.004*v*Math.cos(a*16);
-   const pleat=(2/Math.PI)*Math.asin(.94*Math.sin(a*16));
-   return fit(y,a,.044+.062*v+.027*smooth(v)*pleat+lift);
+   const pleat=(2/Math.PI)*Math.asin(.97*Math.sin(a*16));
+   const p=sample(y,a),w=sample(waist,a),flare=.044+.105*v+.043*smooth(v)*pleat+lift;
+   return [Math.sign(Math.sin(a))*Math.max(Math.abs(p[0]),Math.abs(w[0])*(.98+.025*v))+flare*Math.sin(a),y,Math.sign(Math.cos(a))*Math.max(Math.abs(p[2]),Math.abs(w[2])*(.98+.025*v))+flare*Math.cos(a)];
   };
   const segs=compact?96:160;
-  surface(20,segs,(v,a)=>skirt(v,a),blue).name='High waist short sailor pleats';
+  const pleats=surface(24,segs,(v,a)=>skirt(v,a),blue);pleats.name='Deep folded sailor pleats';
+  const colors=[];for(let i=0;i<=24;i++)for(let j=0;j<=segs;j++){const v=i/24,a=j/segs*tau,f=(.5+.5*Math.cos(a*16))*smooth(v);const c=new T.Color(0xffffff).lerp(new T.Color(0x9ca9d1),.28*f);colors.push(c.r,c.g,c.b);}
+  pleats.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));pleats.material=blue.clone();pleats.material.vertexColors=true;
   surface(3,segs,(v,a)=>skirt(.91+.09*v,a,.006),gold).name='Fine gold hem';
   surface(3,segs,(v,a)=>skirt(1,a,-.010+.016*v),blue);
-  surface(4,n*2,(v,a)=>fit(waist-.025+.034*v,a,.051),blue).name='Separate high waist band';
+  surface(4,n*2,(v,a)=>fit(waist-.025+.034*v,a,.063),blue).name='Separate high waist band';
+  surface(2,n*2,(v,a)=>fit(waist+.006+.004*v,a,.068),gold).name='Fine waist piping';
  }else if(id==='moon-boots'){
   for(const name of ['L leg skin','R leg skin']){
    const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Moon boots require articulated paws');
-   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*16/32;
+   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*13/32;
    for(let i=0;i<indices.length;i+=3){const f=[indices[i],indices[i+1],indices[i+2]];if(f.every(j=>pos.getY(j)<=cut+1e-6))faces.push(...f);}
    if(!faces.length)throw Error('Moon boots: no foot rings');
    const colors=new Float32Array(pos.count*3),cuff=new T.Color(0xfff2db),body=new T.Color(0xc72243),sole=new T.Color(0x862036),moonGold=new T.Color(0xffcc65);
-   for(const i of new Set(faces)){const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(cut-y)/(cut+.43)));const q=smooth((-y/.43-.58)/.42),toe=.036*q,dz=z-toe,radial=Math.hypot(x,dz),scale=radial>1e-7?1.10+.010/radial:1;pos.setXYZ(i,x*scale,y-.007*smooth(t),toe+dz*scale+.012*smooth(t));const yy=(t-.28)*.22,outer=Math.hypot(x,yy),inner=Math.hypot(x,yy-.025),moon=dz>.035&&outer<.047&&inner>.030;(t<.13?cuff:t>.88?sole:moon?moonGold:body).toArray(colors,i*3);}
+   for(const i of new Set(faces)){const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(cut-y)/(cut+.43)));const q=smooth((-y/.43-.58)/.42),toe=.036*q,dz=z-toe,radial=Math.hypot(x,dz),scale=radial>1e-7?1.15+.015/radial:1;pos.setXYZ(i,x*scale,y-.007*smooth(t),toe+dz*scale+.012*smooth(t));const yy=(t-.28)*.22,outer=Math.hypot(x,yy),inner=Math.hypot(x,yy-.025),moon=dz>.035&&outer<.047&&inner>.030;(t<.13?cuff:t>.88?sole:moon?moonGold:body).toArray(colors,i*3);}
    pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();
-   const o=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.40,side:T.DoubleSide}));o.name='Moon boot '+name[0];o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;root.add(o);
+   const o=new T.SkinnedMesh(geo,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.32,clearcoat:.55,clearcoatRoughness:.3,side:T.DoubleSide}));o.name='Moon boot '+name[0];o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;root.add(o);
   }
  }else throw Error('Unknown Moon cosmetic '+id);
  model.add(root);return root;

@@ -57,16 +57,30 @@ export function createArrestQuick(T,data,{connected=false}={}){
     pole.addScaledVector(forward,-pole.dot(forward));
     pole=unit(pole,previous.pole);
    }
-   const reach=Math.min(L+M-.0005,Math.max(Math.abs(L-M)+.001,ac.length()/px));
+   // R10: match observed inter-segment bend, NOT raw pixel reach / torso scale.
+   // The old scale shortened both legs even when their source knees were straight.
+   // The measured 2D angle is only a planar proxy, not inferred depth.
+   const valid=ab.length()>3&&bc.length()>3;
+   let bend=valid?ab.angleTo(bc):(previous?.bend??0);
+   if(row.flags[j]===2||row.flags[k]===2||row.flags[l]===2){
+    bend=previous?previous.bend+(bend-previous.bend)*.18:Math.min(bend,Math.PI/4);
+   }
+   bend=clamp(bend,0,chain<2?150*Math.PI/180:145*Math.PI/180);
+   if(bend<3*Math.PI/180)bend=0;
+   if(previous){const maxBend=(row.frame-previous.frame)*Math.PI/12;bend=clamp(bend,previous.bend-maxBend,previous.bend+maxBend);}
+   const reach=Math.min(L+M-1e-8,Math.max(Math.abs(L-M)+1e-8,Math.sqrt(L*L+M*M+2*L*M*Math.cos(bend))));
    const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
    let upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
    let lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
-   // Keep the original observed directions for very reliable near-full reach,
-   // but cap implausible sample-to-sample swings without altering bone offsets.
-   if(previous){const dt=Math.max(1,row.frame-previous.frame),limit=dt*Math.PI/9;
-    upper=limitedDirection(previous.upper,upper,limit);lower=limitedDirection(previous.lower,lower,limit);
+   // Stabilize the whole chain as one unit, not two independent directions.
+   // A capped change of endpoint bearing cannot create artificial knee flex.
+   if(previous){
+    const limit=Math.max(1,row.frame-previous.frame)*Math.PI/9;
+    const nextForward=limitedDirection(previous.forward,forward,limit);
+    const rot=Q().setFromUnitVectors(forward,nextForward);
+    forward=nextForward;pole.applyQuaternion(rot);upper.applyQuaternion(rot);lower.applyQuaternion(rot);
    }
-   previous={frame:row.frame,forward,pole,upper,lower};poses.push(previous);
+   previous={frame:row.frame,forward,pole,upper,lower,bend};poses.push(previous);
   }
   return poses;
  }):null;
@@ -74,7 +88,18 @@ export function createArrestQuick(T,data,{connected=false}={}){
  function aimConnected(a,z,u){
   for(let c=0;c<chains.length;c++){
    const from=track[c][index.get(a)],to=track[c][index.get(z)];
-   const upper=limitedDirection(from.upper,to.upper,from.upper.angleTo(to.upper)*u),lower=limitedDirection(from.lower,to.lower,from.lower.angleTo(to.lower)*u);
+   // Rebuild the two connected directions from interpolated bend and bearing.
+   // Independent limb interpolation can create a new, unobserved knee angle.
+   const forward=limitedDirection(from.forward,to.forward,from.forward.angleTo(to.forward)*u);
+   const pole0=from.pole.clone().applyQuaternion(Q().setFromUnitVectors(from.forward,forward));
+   const pole1=to.pole.clone().applyQuaternion(Q().setFromUnitVectors(to.forward,forward));
+   let pole=pole0.clone().lerp(pole1,u);pole.addScaledVector(forward,-pole.dot(forward));
+   if(pole.lengthSq()<1e-8)pole=pole0;pole.normalize();
+   const L=lengths[c*2],M=lengths[c*2+1],bend=from.bend+(to.bend-from.bend)*u;
+   const reach=Math.min(L+M-1e-8,Math.max(Math.abs(L-M)+1e-8,Math.sqrt(L*L+M*M+2*L*M*Math.cos(bend))));
+   const along=(L*L-M*M+reach*reach)/(2*reach),height=Math.sqrt(Math.max(0,L*L-along*along));
+   const upper=forward.clone().multiplyScalar(along).addScaledVector(pole,height).normalize();
+   const lower=forward.clone().multiplyScalar(reach).addScaledVector(upper,-L).normalize();
    // A real joint chain shares the same bend plane; orient the proximal bone
    // to it, then aim the distal bone in that parent frame.
    const i=c*2,[name,child]=plan[i],node=b[name],next=b[child],parent=node.parent.getWorldQuaternion(Q()),localUp=upper.clone().applyQuaternion(parent.clone().invert());
@@ -115,7 +140,8 @@ export function createArrestQuick(T,data,{connected=false}={}){
   if(!Number.isFinite(low))throw Error('nonfinite mesh');target.group.position.y=-low;target.group.updateMatrixWorld(true);rig.skeleton.update();
   const lengthError=Math.max(...plan.map(([n,c],i)=>Math.abs(b[n].getWorldPosition(V()).distanceTo(b[c].getWorldPosition(V()))-lengths[i])));
   const uncertain=a.flags.filter(x=>x!==0).length;
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected};
+  const bendDegrees=chains.map((_,i)=>{const a=b[plan[i*2][0]].getWorldPosition(V()),c=b[plan[i*2][1]].getWorldPosition(V()),d=b[plan[i*2+1][1]].getWorldPosition(V());return c.clone().sub(a).angleTo(d.sub(c))*180/Math.PI;});
+  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

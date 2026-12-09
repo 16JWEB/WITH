@@ -34,7 +34,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const cyl=(y,r,h,m)=>{const o=mesh(new T.CylinderGeometry(r,r,h,n),m,wand);o.position.y=y;return o;};
   cyl(.20,.044,.60,pink);cyl(.49,.061,.075,gold);cyl(-.09,.055,.055,gold);ell(0,-.13,0,.061,.063,.061,gold,wand);
   ell(0,.56,0,.092,.072,.061,gold,wand);ell(0,.56,.051,.047,.047,.025,gem,wand);
-  const moon=crescent(.25,wand);moon.position.set(0,.81,0);moon.rotation.z=-Math.PI/2;
+  const moon=crescent(.25,wand);moon.position.set(0,.81,0);moon.rotation.z=Math.PI/2;
   const crystal=mesh(new T.IcosahedronGeometry(.095,1),gem,wand);crystal.position.set(.015,.83,.045);
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
@@ -48,7 +48,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
  }else if(id==='moon-skirt'){
   const point=(v,a,lift=0)=>{const y=.47-.33*v,p=sample(y,a),q=sample(.47,a),f=.25*v+.045*v*Math.cos(a*16)+lift;return [Math.sign(Math.sin(a))*Math.max(Math.abs(p[0]),Math.abs(q[0])*Math.abs(Math.sin(a)))*1.02+f*Math.sin(a),y,Math.cos(a)*(Math.max(Math.abs(p[2]),Math.abs(q[2]))+Math.abs(f))];};
   // Use a continuous elliptical waist to keep the pleats outside the native belly.
-  const skirt=(v,a,lift=0)=>{const p=sample(.47,a),q=sample(.47,0),r=sample(.47,Math.PI/2),f=.035+.26*v+.047*v*Math.cos(a*16)+lift;return [(Math.abs(r[0])+f)*Math.sin(a),.47-.33*v,(Math.abs(q[2])+f)*Math.cos(a)];};
+  const skirt=(v,a,lift=0)=>{const q=sample(.47,0),r=sample(.47,Math.PI/2),f=.035+.26*v+.047*v*Math.cos(a*16)+lift;return [(Math.abs(r[0])+f)*Math.sin(a),.47-.33*v,(Math.abs(q[2])+f)*Math.cos(a)];};
   surface(20,compact?96:160,skirt,blue);surface(3,compact?96:160,(v,a)=>skirt(.92+.08*v,a,.004),gold);surface(3,n*2,(v,a)=>fit(.43+.045*v,a,.045),blue);
  }else if(id==='moon-boots'){
   for(const name of ['L leg skin','R leg skin']){

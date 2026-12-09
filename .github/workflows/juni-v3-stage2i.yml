@@ -1,0 +1,126 @@
+name: JUNI V3 2I Blender asset acquisition and head candidate
+on:
+  push:
+    branches: ['admin/juni-v3-human-rebuild']
+    paths:
+      - 'tools/build-juni-v3-stage2i.py'
+      - 'tools/juni-eye-multiview.py'
+      - '.github/workflows/juni-v3-stage2i.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: juni-v3-stage2i
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and software graphics
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
+          blender --version
+          blender -b --factory-startup --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
+      - name: Build verified CC0 head in Blender
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          python3 -m py_compile tools/build-juni-v3-stage2i.py
+          xvfb-run -a blender -b --factory-startup --python-exit-code 1 --python tools/build-juni-v3-stage2i.py
+      - name: Compare exported eye exposure in seven directions at two resolutions
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import importlib.util, json
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("eye_review", "tools/juni-eye-multiview.py")
+          review = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(review)
+          out = Path("artifacts/juni-v3-stage2i")
+          glb = out / "juni-v3-2i-head.glb"
+          # Measured from the previously exported 2I GLB, not hypothetical data.
+          baseline = {0.3: 0, 0.15: 0}
+          failures = []
+          for grid, previous in baseline.items():
+              result = review.review(glb, step=grid/1000)
+              total = sum(e["outsideSkinProjection"] for v in result["views"] for e in v["eyes"].values())
+              frontal = result["views"][0]["eyes"]
+              result["baselineOutsideSamples"] = previous
+              result["outsideSamples"] = total
+              result["outsideAreaMm2"] = total*grid*grid
+              result["visualApproval"] = False
+              (out / ("eye-multiview-"+str(grid)+"mm.json")).write_text(json.dumps(result, indent=2))
+              print("grid",grid,"outside samples",total,"baseline",previous,"front",frontal)
+              if total > previous or any(e["outsideSkinProjection"] for e in frontal.values()):
+                  failures.append("outside projection regression at "+str(grid)+" mm")
+              if any(not (17 <= e["widthMm"] <= 27 and 6 <= e["heightMm"] <= 13) for e in frontal.values()):
+                  failures.append("front aperture range at "+str(grid)+" mm")
+              if abs(frontal["l"]["widthMm"]-frontal["r"]["widthMm"])>.6 or abs(frontal["l"]["heightMm"]-frontal["r"]["heightMm"])>.6:
+                  failures.append("asymmetric aperture at "+str(grid)+" mm")
+          assert not failures, failures
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Load exported GLB in Three.js
+        run: |
+          npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+          google-chrome --version || npx playwright install --with-deps chrome
+          cat > juni-stage2i-fixture.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>body{margin:0;background:#232833;color:white;font:15px system-ui}canvas{display:block}</style>
+          <div>JUNI V3 2I • CC0 face with layered hair cards • not visually approved</div>
+          <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+          <script type="module">
+          import * as T from 'three';
+          import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+          const scene=new T.Scene();scene.background=new T.Color(0x232833);
+          const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+          r.setSize(innerWidth,innerHeight-24);document.body.append(r.domElement);
+          scene.add(new T.HemisphereLight(0xffeee1,0x71829a,2.3));
+          const key=new T.DirectionalLight(0xfff4ed,2.5);key.position.set(1,2,3);scene.add(key);
+          const gltf=await new GLTFLoader().loadAsync('/artifacts/juni-v3-stage2i/juni-v3-2i-head.glb');
+          scene.add(gltf.scene);
+          const bounds=new T.Box3().setFromObject(gltf.scene),center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+          let triangles=0,eyeMeshes=0,coloredEyes=0,brows=0,lashes=0,skinColored=0,hairMeshes=0,hairCards=0;gltf.scene.traverse(o=>{if(o.isMesh){triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;if(o.name.includes('_cards')){hairCards++;if(o.geometry.attributes.uv&&o.material.map&&o.material.transparent)hairMeshes++;}if(o.name.includes('brow_'))brows++;if(o.name.includes('lashes_'))lashes++;if(o.name.includes('head_and_neck')&&o.geometry.attributes.color)skinColored++;if(o.name.includes('source_eye')){eyeMeshes++;if(o.geometry.attributes.color)coloredEyes++}}});
+          const aspect=innerWidth/(innerHeight-24),half=Math.max(size.y*0.62,Math.hypot(size.x,size.z)*0.58/aspect);const camera=new T.OrthographicCamera(-half*aspect,half*aspect,half,-half,.01,10);
+          window.renderAngle=(a)=>{camera.position.copy(center).add(new T.Vector3(Math.sin(a),.05,Math.cos(a)).multiplyScalar(.8));camera.lookAt(center);r.render(scene,camera);return r.info.render.triangles};
+          window.proof={size:size.toArray(),triangles,eyeMeshes,coloredEyes,brows,lashes,skinColored,hairMeshes,hairCards,drawn:window.renderAngle(0)};
+          </script>
+          HTML
+          cat > juni-stage2i-check.mjs <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const browser=await chromium.launch({channel:'chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const proof=[];
+          try{
+            for(const [name,width,height] of [['desktop',1000,800],['mobile',390,844]]){
+              const p=await browser.newPage({viewport:{width,height},isMobile:name==='mobile',hasTouch:name==='mobile'});
+              const errors=[];p.on('pageerror',e=>errors.push(e.message));
+              await p.goto('http://127.0.0.1:8765/juni-stage2i-fixture.html');
+              await p.waitForFunction(()=>window.proof,undefined,{timeout:30000});
+              const result=await p.evaluate(()=>window.proof);
+              assert(result.triangles>1000 && result.triangles<85000 && result.drawn>1000);
+              assert.equal(result.eyeMeshes,2);assert.equal(result.coloredEyes,2);assert.equal(result.brows,2);assert.equal(result.lashes,2);assert.equal(result.skinColored,1);assert.equal(result.hairCards,4);assert.equal(result.hairMeshes,4);
+              assert(result.size[1]>.15 && result.size[1]<.55);
+              for(const [view,a] of [['front',0],['three-quarter',Math.PI/4],['side',Math.PI/2],['back',Math.PI]]){
+                await p.evaluate(a=>window.renderAngle(a),a);
+                await p.screenshot({path:'artifacts/juni-v3-stage2i/web-'+name+'-'+view+'.png'});
+              }
+              assert.deepEqual(errors,[]);proof.push({name,...result});await p.close();
+            }
+          }finally{await browser.close()}
+          await writeFile('artifacts/juni-v3-stage2i/webgl-proof.json',JSON.stringify(proof,null,2));
+          JS
+          python3 -m http.server 8765 > /tmp/juni-2i-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node juni-stage2i-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-v3-stage2i-candidate
+          path: artifacts/juni-v3-stage2i/
+          if-no-files-found: warn

@@ -1,5 +1,7 @@
 // Admin-only, opt-in authored crosscheck. NOT recovered source motion.
 // The exact validated baked clip remains the baseline for every seek.
+import {reviewedFirestarterPose} from './usagi-firestarter-v2-admin.js';
+// Shared authored reference, same source-second hypothesis; not video-verified JUNI timing.
 const D=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);},fade=(t,a,b,c,d)=>smooth((t-a)/(b-a))*smooth((d-t)/(d-c));
 export function createPalmTurnCandidate(T,target,baked){
  const b=target.rig.bones,g=target.group,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),up=V(0,1,0),pos=n=>n.getWorldPosition(V()),wq=n=>n.getWorldQuaternion(Q());
@@ -28,15 +30,23 @@ export function createPalmTurnCandidate(T,target,baked){
   }
   g.updateMatrixWorld(true);
  }
- function apply(t){
-  const state=baked.apply(t),turn=fade(t,6.58,7.16,8.06,8.65),palm=fade(t,4.65,5.02,5.42,5.77);
+ function apply(t,profile=false){
+  const state=baked.apply(t),legacyTurn=fade(t,6.58,7.16,8.06,8.65),palm=fade(t,4.65,5.02,5.42,5.77);
+  const shared=profile?fade(t,205/30,216/30,329/30,335/30):0,turn=Math.max(legacyTurn,shared);
+  const ref=shared>0?reviewedFirestarterPose(t):null;
   if(turn>0){
-   const old=yaw(b.pelvis),oldBody=body.map(n=>yaw(b[n])),targetYaw=-64*D;
+   const old=yaw(b.pelvis),oldBody=body.map(n=>yaw(b[n])),targetYaw=ref?blendYaw(-64*D,ref.yaw+ref.pelvisYaw*D,shared):-64*D;
    const l=pos(b.footL),r=pos(b.footR),w=smooth(.5+(r.y-l.y)/.14),pivot=r.clone().lerp(l,w),delta=diff(targetYaw,old)*turn,q=Q().setFromAxisAngle(up,delta);
    // Whole body, including feet: rotate around a continuous support-foot pivot.
    const newPosition=g.position.clone().sub(pivot).applyQuaternion(q).add(pivot);g.position.copy(newPosition);g.quaternion.premultiply(q).normalize();g.updateMatrixWorld(true);
    const offsets=[2,1,-2,-5,-7,-9];
-   body.forEach((n,i)=>setYaw(b[n],blendYaw(oldBody[i],targetYaw+offsets[i]*D,turn)));
+   body.forEach((n,i)=>{
+    const legacyGoal=targetYaw+offsets[i]*D;
+    // Keep the authored human shoulder/chest isolation; add independent head gaze.
+    const refGoal=ref?(i===5?ref.yaw+(ref.torsoYaw+ref.neck[1])*D: i===4?ref.yaw+(ref.torsoYaw+ref.neck[1]*.5)*D:targetYaw+diff(oldBody[i],old)):legacyGoal;
+    const goal=ref?blendYaw(legacyGoal,refGoal,shared):legacyGoal;
+    setYaw(b[n],blendYaw(oldBody[i],goal,turn));
+   });
   }
   if(palm>0){
    const chest=b.upperChest,heading=Q().setFromAxisAngle(up,yaw(chest)),center=pos(chest),local=(x,y,z)=>V(x,y,z).applyQuaternion(heading),front=local(0,0,1);
@@ -46,7 +56,7 @@ export function createPalmTurnCandidate(T,target,baked){
    arm('L',center.clone().add(local(-.125,-.075,.32)),front,local(-.18,.98,0),palm);
   }
   if(turn>0||palm>0)update();
-  return {...state,phase:'교차검증 보정 후보 · '+(palm>0?'손바닥 프레임':turn>0?'전신 측면 회전':'기존 복구 안무'),turn,palm,pelvisYaw:yaw(b.pelvis)/D,chestYaw:yaw(b.upperChest)/D,headYaw:yaw(b.head)/D};
+  return {...state,phase:'교차검증 보정 후보 · '+(palm>0?'손바닥 프레임':turn>0?'전신 측면 회전':'기존 복구 안무'),turn,palm,profileWeight:shared,pelvisYaw:yaw(b.pelvis)/D,chestYaw:yaw(b.upperChest)/D,headYaw:yaw(b.head)/D};
  }
  return {apply};
 }

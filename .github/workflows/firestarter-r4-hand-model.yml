@@ -1,0 +1,24 @@
+name: FIRESTARTER R4 private hand model package
+on:
+  push:
+    branches: [admin/juni-firestarter-source-pose-r1]
+    paths: ['.github/workflows/firestarter-r4-hand-model.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch official MediaPipe Hand Landmarker v1
+        run: |
+          mkdir -p models
+          curl --fail --location --retry 3 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' -o models/hand_landmarker.task
+          cd models
+          sha256sum hand_landmarker.task > SHA256SUMS
+          unzip -t hand_landmarker.task
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firestarter-r4-hand-model
+          path: models
+          retention-days: 7

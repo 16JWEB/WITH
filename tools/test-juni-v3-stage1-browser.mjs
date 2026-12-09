@@ -11,10 +11,10 @@ try{
  const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight-100);document.body.append(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0x1d2635);scene.add(new T.HemisphereLight(0xfff6ed,0x7c879f,2.4));const key=new T.DirectionalLight(0xfff1e4,2.5);key.position.set(3,4,5);scene.add(key);const rim=new T.DirectionalLight(0xc5d9ff,1.6);rim.position.set(-3,2,-3);scene.add(rim);
  const g=createJuniV3Body(T),m=new T.Mesh(g,new T.MeshStandardMaterial({color:0x9daab8,roughness:.78}));scene.add(m);
- const camera=new T.PerspectiveCamera(34,innerWidth/(innerHeight-100),.01,50);window.turn=(angle,close=false)=>{const a=angle*Math.PI/180,look=close?1.36:.78;const d=(close?1.35:3.35)/Math.min(1,camera.aspect);camera.position.set(Math.sin(a)*d,look+.04,Math.cos(a)*d);camera.lookAt(0,look,0);renderer.render(scene,camera);return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls};};window.turn(0);document.body.dataset.ready='1';
+ const camera=new T.PerspectiveCamera(34,innerWidth/(innerHeight-100),.01,50);window.turn=(angle,close=false)=>{const a=angle*Math.PI/180,look=close==='hip'?.86:close?1.36:.78;const d=(close==='hip'?1.05:close?1.35:3.35)/Math.min(1,camera.aspect);camera.position.set(Math.sin(a)*d,look+.04,Math.cos(a)*d);camera.lookAt(0,look,0);renderer.render(scene,camera);return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls};};window.turn(0);document.body.dataset.ready='1';
  </script>`}));
   await page.goto(root+'/juni-stage1-fixture.html');await page.locator('body[data-ready="1"]').waitFor({timeout:30000});
-  for(const [a,label,close] of [[0,'front',false],[90,'side',false],[180,'back',false],[45,'three-quarter',false],[0,'shoulder-front',true],[135,'shoulder-back',true]]){
+  for(const [a,label,close] of [[0,'front',false],[90,'side',false],[180,'back',false],[45,'three-quarter',false],[0,'shoulder-front',true],[135,'shoulder-back',true],[0,'hip-front','hip'],[90,'hip-side','hip'],[180,'hip-back','hip'],[135,'hip-three-quarter','hip']]){
    const stats=await page.evaluate(([a,c])=>window.turn(a,c),[a,close]);assert(stats.triangles>0&&stats.triangles<40000);assert.equal(stats.calls,1);await page.screenshot({path:'artifacts/juni-v3-stage1/'+name+'-'+label+'.png'});console.log(name,label,stats);
   }assert.deepEqual(errors,[]);await page.close();
  }

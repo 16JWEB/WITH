@@ -425,6 +425,26 @@ for j in range(13):
 for j in range(9):
     q=j/8;x=-.080+.160*q
     lock("A13 rear long hair layer "+str(j),[(x,.088,1.602),(x*1.23,.136,1.506),(x*1.52,.127,1.348),(x*1.25+.020*sin(q*pi),.066,1.242+.055*abs(2*q-1))],.023,.010,hair[[1,2,3,1,2][j%5]],flat=True)
+# B6 independent scalp hair shell: hat removal must never reveal bare
+# crown. It is fitted to the actual face profile, not attached to the hat.
+crown_rows=[]
+for i in range(19):
+    z=1.610+(1.675-1.610)*i/18
+    rx,ry,cy,p=profile(z)
+    crown_rows.append((z,rx+.006,ry+.007,cy,p))
+crown_rows.extend([(1.680,.012,.013,.021,1),(1.684,.002,.002,.021,1)])
+scalp_hair=ringmesh("B6 permanent scalp hair crown",crown_rows,hair[1],80)
+# Recalculate normals and keep the crown independent of headwear.
+import bmesh
+bm=bmesh.new();bm.from_mesh(scalp_hair.data)
+bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(scalp_hair.data);bm.free()
+scalp_hair["with_avatar_role"]="hair"
+# Layer slim swept root ribbons over the crown to avoid a smooth bald cap look.
+for j in range(11):
+    q=j/10;x=-.075+.150*q
+    lock("B6 swept crown hair root "+str(j),[(x*.23,.035,1.676),
+        (x*.7,-.002,1.675),(x,-.049,1.654),(x+.008,-.063+abs(x)*.09,1.619)],
+        .010,.003,hair[[1,2,3,1,2][j%5]],flat=True)
 # Cap dome made of rings and a shallow projecting curved visor.
 caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
@@ -748,6 +768,13 @@ def tailored_shorts(name,m,hem):
             ((sign*.068,.013,.843),.084,.098),
             ((sign*.058,.016,.895),.084,.101),
             ((sign*.052,.016,.927),.065,.080)],m,48))
+    # Solid tailored central bridge overlaps both leg patterns, closing the
+    # inverted triangular opening that exposed the base body in B4.
+    parts.append(normals_out(ringmesh(name+" continuous central cloth bridge",densify([
+        (.777,.012,.040,.016,1),(.788,.031,.065,.014,.95),
+        (.802,.045,.095,.012,.90),(.825,.060,.105,.012,.90),
+        (.852,.075,.106,.015,.95),(.885,.084,.102,.016,1),
+        (.919,.067,.083,.015,1)],4),m,64)))
     select_only(parts)
     bpy.ops.object.join()
     o=bpy.context.object;o.name=name
@@ -797,6 +824,20 @@ def tailored_shorts(name,m,hem):
         min_gap=min(min_gap,signed)
         if signed<-.001:outside_count+=1
         else:inside_count+=1
+    # Explicit front/back ray coverage of the central panel. A geometry
+    # count or three opening loops alone cannot detect a visible crotch gap.
+    center_total=center_misses=0
+    for v in body.data.vertices:
+        p=body.matrix_world@v.co
+        if not (.801<p.z<.946 and abs(p.x)<.042):continue
+        for direction in (-1,1):
+            origin=Vector((p.x,direction*.30,p.z))
+            hit,n,idx,dist=tree.ray_cast(origin,Vector((0,-direction,0)),.6)
+            center_total+=1
+            if hit is None or (hit.y-p.y)*direction<.001:center_misses+=1
+    o["with_center_coverage_samples"]=center_total
+    o["with_center_coverage_misses"]=center_misses
+    assert center_total>0 and center_misses==0,(name,"central cloth coverage",center_misses,center_total)
     o["with_static_sample_count"]=inside_count+outside_count
     o["with_static_outside_samples"]=outside_count
     o["with_static_min_signed_gap_m"]=min_gap
@@ -1065,6 +1106,13 @@ for o in headwear_objects:o.hide_render=True
 for o in basic_objects:o.hide_render=False
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 scene.render.filepath=str(OUT/"basic-front.png");bpy.ops.render.render(write_still=True)
+# Dedicated cap-off and basic-shorts closeups for user visual review.
+cam.data.ortho_scale=.35;scene.render.resolution_x=768;scene.render.resolution_y=768
+cam.location=(0,-4,1.60);aim(cam,(0,0,1.60))
+scene.render.filepath=str(OUT/"basic-hair-front.png");bpy.ops.render.render(write_still=True)
+cam.data.ortho_scale=.48;cam.location=(0,-4,.85);aim(cam,(0,0,.85))
+scene.render.filepath=str(OUT/"basic-shorts-front.png");bpy.ops.render.render(write_still=True)
+cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 for o in basic_objects:o.hide_render=True
 for slot in ("top","bottom","neck","hand","socks"):
     for o in wearables[slot]:o.hide_render=False
@@ -1082,7 +1130,7 @@ cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-5","headStage":"WITH-ANIME-A-13",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-6","headStage":"WITH-ANIME-A-13",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":.25,"visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1090,7 +1138,7 @@ body_proof={
     "plannedSlots":["hair","face","back"],
     "conceptTarget":"approved sporty anime design; separate charcoal jacket, white shorts, asymmetrical socks, sneakers and accessories",
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
-    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"]} for o in (shorts,basic_short)],
+    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
     "basicOutfitPreview":"basic-front.png","shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],

@@ -1,4 +1,4 @@
-name: Arrest R16 user-marked donor exception review
+name: Arrest R17 direct bearing and donor regression review
 on:
   workflow_dispatch:
   push:
@@ -60,7 +60,7 @@ jobs:
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,directBearing:stage.dataset.donorDirectBearing,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
               await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
@@ -101,6 +101,23 @@ jobs:
             }
             assert.equal(report.donorSamples.length,112);
             assert.equal(report.donorSamples.filter(m=>m.donorHeld==='true').length,4);
+            await frame.locator('#donorR17').click();
+            await frame.waitForFunction(()=>document.querySelector('#stage').dataset.donorDirectBearing==='true',{}, {timeout:60000});
+            report.directSamples=[];
+            for(let f=774;f<=885;f++){
+              const m=await capture(f,'direct-'+f+'.png');
+              assert.equal(m.donor,'true');assert.equal(m.directBearing,'true');assert.equal(m.anchorCount,19);
+              assert(m.bendDegrees.every(Number.isFinite));assert(m.bearingErrorDegrees.every(Number.isFinite));
+              report.directSamples.push(m);
+            }
+            assert.equal(report.directSamples.length,112);
+            const mean=a=>a.flatMap(m=>m.bearingErrorDegrees).reduce((n,v)=>n+v,0)/(a.length*8);
+            assert(mean(report.directSamples)<mean(report.donorSamples),'R17 mean must improve');
+            for(const f of [798,800,864]){
+              const old=report.donorSamples[f-774],next=report.directSamples[f-774];
+              assert(Math.max(...next.bearingErrorDegrees.slice(0,4))<30,'R17 arm mismatch '+f);
+              assert(Math.max(...next.bearingErrorDegrees.slice(0,4))<Math.max(...old.bearingErrorDegrees.slice(0,4)),'R17 regression '+f);
+            }
             assert.equal(errors.length,0,errors.join('\n'));
             report.status='rendered';report.errors=errors;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
@@ -110,10 +127,10 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/donor-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R16_donor_focus_25.8_29.5.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 774 -i /tmp/arrest-r7/output/direct-%d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R17_donor_focus_25.8_29.5.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r16-donor-render
+          name: arrest-r17-donor-render
           path: /tmp/arrest-r7/output/
           retention-days: 3

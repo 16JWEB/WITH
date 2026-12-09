@@ -24,8 +24,19 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    tube(points,.046,blue);
    const inner=points.map(p=>{const x=center+(p.x-center)*.86,y=cy+(p.y-cy)*.86;return new T.Vector3(x,y,front(x,y)+.047);});
    tube(inner,.014,edge);
-   const p=[center,cy,front(center,cy)+.037],idx=[];
-   for(let i=0;i<n;i++){const a=i/n*tau,x=center+rx*.86*Math.cos(a),y=cy+ry*.86*Math.sin(a);p.push(x,y,front(x,y)+.037);idx.push(0,i+1,(i+1)%n+1);}
+   // Concentric surface samples keep the transparent lens above the curved cheek/eye surface.
+   // A single triangle fan can cut through the convex face between center and rim.
+   const p=[center,cy,front(center,cy)+.042],idx=[],rings=compact?4:7;
+   for(let ring=1;ring<=rings;ring++){
+    const radius=.86*ring/rings,start=1+(ring-1)*n;
+    for(let i=0;i<n;i++){
+     const a=i/n*tau,x=center+rx*radius*Math.cos(a),y=cy+ry*radius*Math.sin(a);
+     p.push(x,y,front(x,y)+.042);
+     const j=start+i,next=start+(i+1)%n;
+     if(ring===1)idx.push(0,j,next);
+     else idx.push(j-n,j,next,j-n,next,next-n);
+    }
+   }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
    const lens=mesh(g,new T.MeshStandardMaterial({color:0xc2f1f7,transparent:true,opacity:.13,roughness:.22,depthWrite:false,side:T.DoubleSide}));lens.renderOrder=3;
   }
@@ -49,7 +60,10 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   ball(0,.075,0,.13,.17,.112,blue);
   cylinder(0,.21,0,.09,.12,.09,yellow);
   ball(.13,.045,-.018,.066,.10,.065,red);
-  const grip=cylinder(.065,-.005,-.105,.043,.050,.17,blue);grip.rotation.z=-.4;
+  const grip=cylinder(.065,-.005,-.105,.043,.050,.17,red);grip.rotation.z=-.4;
+  // Rounded grip caps avoid sharp cylinder edges on the native paw.
+  ball(.065+.085*Math.sin(.4),.080,-.105,.043,.032,.043,red);
+  ball(.065-.085*Math.sin(.4),-.090,-.105,.050,.032,.050,red);
   const barrel=cylinder(.18,-.19,.018,.047,.057,.13,blue);barrel.rotation.z=Math.PI/2;
   const tip=cylinder(.253,-.19,.018,.032,.038,.055,orange);tip.rotation.z=Math.PI/2;
   wrist.add(root);

@@ -58,6 +58,15 @@ export function createFaceGestureGuardV3(T,{rig,limbs,bodyClearance}){
      variants.push({qs,m,cost});
     }
    }
+   // Wrist-only refinement cannot raise the wrist center. Refine the IK
+   // target itself and evaluate the final blended skinned vertices.
+   for(const dx of [.08,.18])for(const dy of [.10,.22])for(const dz of [.10,.24]){
+    const target=solve(l,new T.Vector3(l.side*(1.04+dx),1.24+dy,.48+dz),new T.Vector3(l.side*.32,.94,.18),-l.side*.90*okAccent);
+    const qs=target.map((q,i)=>base[i].clone().slerp(q,u));
+    part.bones.forEach((b,i)=>b.quaternion.copy(qs[i]));const m=inspect(l);
+    const cost=3500*m.fingerMax*m.fingerMax+4*m.max*m.max+m.sum*.04+.02*(1-m.visible/Math.max(1,m.fingers))+40*Math.max(0,1.25-m.meanY)**2;
+    variants.push({qs,m,cost});
+   }
    part.bones.forEach((b,i)=>b.quaternion.copy(out[i]));after=inspect(l);
    const safe=variants.filter(v=>v.m.fingerMax<.002&&v.m.visible/Math.max(1,v.m.fingers)>.65&&v.m.meanY>1.15).sort((a,b)=>a.cost-b.cost)[0];
    if(safe){const blend=out.map(q=>q.clone());for(let k=1;k<=8;k++){part.bones.forEach((b,i)=>b.quaternion.copy(blend[i]).slerp(safe.qs[i],k/8));after=inspect(l);if(after.fingerMax<.002 && after.meanY>1.15)break;}}

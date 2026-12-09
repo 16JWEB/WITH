@@ -11,13 +11,13 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
  const mesh=(geo,material,parent=root)=>{const m=new T.Mesh(geo,material);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
  const n=compact?32:56,k=compact?8:12;
  if(id==='gamst-goggles'){
-  // The plush reference is an applique, not a tubular 3-D goggle.
-  // All pieces are single surface sheets, with no extruded or rounded rim volume.
+  // A thin sewn accessory, with real shallow edge walls and a recessed tinted lens.
+  // Preserve the V8 silhouette; do not return to circular tube cross-sections.
   const cy=refined?1.405:1.425,cx=refined?.267:.288,rx=.225,ry=.163;
   const cloth=new T.Color(0x49afd0),dark=new T.Color(0x3694b0),light=new T.Color(0x68bed6);
   const fabric=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide});
   const textile=(a,w)=>cloth.clone().lerp(dark,.07+.04*Math.sin(a*21+w*90)).lerp(light,.05+.04*Math.cos(a*29-w*80));
-  // Offset radially by only 0.006--0.009 model units to avoid z fighting.
+  // Small radial offsets are in model units. The thin rim has a maximum lift of .019.
   const project=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),p[1],p[2]+lift*Math.cos(a)];};
   const front=(x,y,lift)=>{const radius=Math.max(.001,Math.abs(sample(y,Math.PI/2)[0]));return project(y,Math.asin(clamp(x/radius,-.998,.998)),lift);};
   const outline=(center,a,w=0)=>{const f=v=>Math.sign(v)*Math.pow(Math.abs(v),.91);return [center+(rx+w)*f(Math.cos(a)),cy+(ry+w)*f(Math.sin(a))];};
@@ -35,35 +35,44 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
    }
    return sheet(label,p,idx,colors,material);
   };
-  // Continuous flat fabric strap around the head, joined directly to the outer rim.
+  // Each piece has a shallow front surface and a real side wall. The band
+  // stays flexible around the head and does not look like a rigid temple arm.
+  const edgeTint=(u,v)=>textile(u*tau,v*.06).lerp(dark,.28);
+  const strapPoint=(u,v,lift)=>project(cy+(v-.5)*.083,a0+(tau-2*a0)*u,lift);
   const a0=Math.asin(clamp((cx+rx-.008)/Math.abs(sample(cy,Math.PI/2)[0]),0,.98));
-  grid('Flat textile strap',segments,4,(u,v)=>project(cy+(v-.5)*.083,a0+(tau-2*a0)*u,.006),(u,v)=>textile(u*tau,v*.083));
-  grid('Flat nose bridge',24,5,(u,v)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,.007);},(u,v)=>textile(u*tau,v*.048));
+  grid('Thin textile strap',segments,4,(u,v)=>strapPoint(u,v,.012),(u,v)=>textile(u*tau,v*.083));
+  for(const side of [0,1])grid('Strap sewn edge '+side,segments,2,(u,v)=>strapPoint(u,side,.006+.006*v),edgeTint);
+  const bridgePoint=(u,v,lift)=>{const x=(u-.5)*2*(cx-rx+.025),y=cy+.012*Math.sin(Math.PI*u)+(v-.5)*.048;return front(x,y,lift);};
+  grid('Thin nose bridge',24,5,(u,v)=>bridgePoint(u,v,.014),(u,v)=>textile(u*tau,v*.048));
+  for(const side of [0,1])grid('Bridge edge '+side,24,2,(u,v)=>bridgePoint(u,side,.006+.008*v),edgeTint);
   for(const side of [-1,1]){
    const center=side*cx;
-   // A planar annular fabric patch, sampled across its entire width.
-   grid('Flat sewn eyepiece',segments,rows,(u,v)=>{const [x,y]=outline(center,u*tau,-.030+.060*v);return front(x,y,.009);},(u,v)=>textile(u*tau,v*.060));
+   // Narrow beveled front with a flat middle and real, thin inner/outer walls.
+   const rimPoint=(u,v,lift)=>{const [x,y]=outline(center,u*tau,-.030+.060*v);return front(x,y,lift);};
+   const rimLift=v=>.015+.004*Math.min(1,v*5,(1-v)*5);
+   grid('Thin sewn eyepiece',segments,rows,(u,v)=>rimPoint(u,v,rimLift(v)),(u,v)=>textile(u*tau,v*.060).lerp(dark,.11*(1-Math.min(1,v*5,(1-v)*5))));
+   for(const edge of [0,1])grid('Eyepiece sidewall '+edge,segments,2,(u,v)=>rimPoint(u,edge,.006+.009*v),edgeTint);
    // Flat stitch markings, not raised thread geometry.
    const stitchColor=new T.Color(0x398fa9),p=[],idx=[],colors=[],count=compact?32:48;
    for(let i=0;i<count;i++){
     const q=p.length/3,a=i/count*tau;
     for(const [da,dw] of [[-.023,-.0015],[.023,-.0015],[.023,.0015],[-.023,.0015]]){
-     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,.010));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
+     const [x,y]=outline(center,a+da,-.019+dw);p.push(...front(x,y,.020));colors.push(stitchColor.r,stitchColor.g,stitchColor.b);
     }
     idx.push(q,q+1,q+2,q,q+2,q+3);
    }
    sheet('Printed stitch detail',p,idx,colors);
    // A translucent printed tint laid directly over the native eye texture.
    const middle=new T.Color(0x9ccbd0),outer=new T.Color(0x679fa9);
-   const lp=front(center,cy,.006),li=[],lc=[middle.r,middle.g,middle.b],rings=compact?8:12;
+   const lp=front(center,cy,.012),li=[],lc=[middle.r,middle.g,middle.b],rings=compact?8:12;
    for(let j=1;j<=rings;j++)for(let i=0;i<segments;i++){
     const t=j/rings,a=i/segments*tau,[ox,oy]=outline(center,a,-.029);
-    lp.push(...front(center+(ox-center)*t,cy+(oy-cy)*t,.006));
+    lp.push(...front(center+(ox-center)*t,cy+(oy-cy)*t,.010+.002*(1-t*t)));
     const color=middle.clone().lerp(outer,Math.pow(t,3)*.75);lc.push(color.r,color.g,color.b);
     const q=1+(j-1)*segments+i,next=1+(j-1)*segments+(i+1)%segments;
     if(j===1)li.push(0,q,next);else li.push(q-segments,q,next,q-segments,next,next-segments);
    }
-   const lens=sheet('Flat blue-gray lens applique',lp,li,lc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.renderOrder=3;
+   const lens=sheet('Recessed blue-gray lens',lp,li,lc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.45,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide}));lens.renderOrder=3;
    // The plush reference has little dark compression marks on the outer side
    // of each eye. These are printed strokes inside the lens, not raised geometry.
    const creaseMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88,toneMapped:false,depthWrite:false,depthTest:true,side:T.DoubleSide});
@@ -81,7 +90,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
      const t=1-u,x=t*t*p0[0]+2*t*u*p1[0]+u*u*p2[0],y=t*t*p0[1]+2*t*u*p1[1]+u*u*p2[1];
      const dx=2*t*(p1[0]-p0[0])+2*u*(p2[0]-p1[0]),dy=2*t*(p1[1]-p0[1])+2*u*(p2[1]-p1[1]),len=Math.hypot(dx,dy)||1;
      const w=(v*2-1)*width*(.12+.88*Math.sin(Math.PI*u));
-     return front(center+side*(x-dy/len*w),cy+y+dx/len*w,.008);
+     return front(center+side*(x-dy/len*w),cy+y+dx/len*w,.013);
     },()=>ink,creaseMat);
     crease.renderOrder=4;
    }

@@ -149,10 +149,11 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The grip origin is in wrist space, so the gun follows the hand during motion.
   const toy=new T.Group();toy.name='Wrist fitted reference watergun';root.add(toy);
   // No inverse shoulder/elbow compensation: the accessory inherits the live wrist.
-  // At the native -22 degree shoulder rest angle, +8 degrees here gives about 14 degrees of outward lift.
-  toy.rotation.set(.08,0,.14);
+  // At the native -22 degree shoulder rest angle, -2 degrees here gives about 24 degrees of outward lift. Retain the live wrist rotation.
+  toy.rotation.set(.10,-.08,-.035);
   toy.scale.setScalar(1.18);
-  const pawContact=new T.Vector3(-.025,-.065,.065);
+  // Seat the handle at the visible outer/front paw surface, not behind the belly.
+  const pawContact=new T.Vector3(-.052,-.060,.073);
   const handleCenter=new T.Vector3(.015,-.020,0);
   toy.position.copy(pawContact).sub(handleCenter.multiplyScalar(1.18).applyQuaternion(toy.quaternion));
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};
@@ -174,6 +175,8 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const barrel=cylinder(-.304,tankY,0,.057,.062,.075,yellow);barrel.rotation.z=Math.PI/2;
   const tip=cylinder(-.351,tankY,0,.034,.040,.038,orange);tip.rotation.z=Math.PI/2;tip.name='Outward orange nozzle following paw angle';
   const muzzle=cylinder(-.368,tankY,0,.017,.017,.008,edge);muzzle.rotation.z=Math.PI/2;
+  // Rounded upper grip neck overlaps both the handle and tank, avoiding a detached appearance.
+  ball(-.018,.088,0,.065,.065,.056,blue).name='Integrated handle-to-tank joint';
   const grip=cylinder(.015,-.020,0,.048,.050,.165,blue);grip.rotation.z=.22;grip.name='Paw-held grip';
   ball(.033,-.096,0,.050,.032,.049,blue);
   ball(-.002,.064,0,.050,.041,.049,blue);

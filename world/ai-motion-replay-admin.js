@@ -2,6 +2,8 @@
 // No calibrated root, absolute heading, wrist twist or physical laterality claim.
 import {createMasterMotionV2,anatomy} from './master-motion-v2-admin.js?v=2';
 import {wristSwing} from './ai-motion-wrist-admin.js';
+import {fingerSwing,precisionBlocked,worseProximity} from './ai-motion-finger-swing-admin.js';
+import {digitProximity,humanHandChains} from './ai-motion-continuity-admin.js';
 const F=['thumb','index','middle','ring','pinky'], S=['L','R'];
 const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
 export function createAIMotionReplay(T){
@@ -17,7 +19,7 @@ export function createAIMotionReplay(T){
  ]);
  function character(){return engine.character();}
  function validQ(a){return finite(a,4)&&Math.abs(Math.hypot(...a)-1)<.001;}
- function build(rows,trackId,{wristBend=false}={}){
+ function build(rows,trackId,{wristBend=false,fingerPrecision=false}={}){
   if(!Array.isArray(rows)||!rows.length||!trackId)throw Error('Invalid input');
   let prev=-Infinity;const keys=[];
   for(const [i,r] of rows.entries()){
@@ -34,9 +36,9 @@ export function createAIMotionReplay(T){
   let finish=scoped.length-1;
   while(finish>begin&&!(scoped[finish].c&&validQ(scoped[finish].c.torso_quaternion_xyzw)))finish--;
   const segment=scoped.slice(begin,finish+1);
-  return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t,wristBend};
+  return {trackId,keys:segment,reference:ref,start:segment[0].t,end:segment.at(-1).t,wristBend,fingerPrecision};
  }
- function applyKey(r,key,ref,wristBend=false){
+ function applyKey(r,key,ref,wristBend=false,fingerPrecision=false){
   const c=key?.c,missing=[],applied={},I=Q();
   engine.apply(r,{}); // deterministic neutral preview; no invented observations
   if(!c||!validQ(c.torso_quaternion_xyzw))return {available:false,missing:['torso'],applied:[]};
@@ -74,12 +76,24 @@ export function createAIMotionReplay(T){
    }
   }
   engine.apply(r,applied);
-  return {available:true,missing,applied:Object.keys(applied),wristApplied,wristTwist:'unresolved',root:'stationary_preview_only'};
+  const precisionApplied=[],precisionRejected=[];
+  if(fingerPrecision)for(const s of S){
+   const h=c.hand_geometry_separate_model_space?.find(v=>v.side===(s==='L'?'pose_left':'pose_right'));
+   if(precisionBlocked(c,h)){precisionRejected.push({side:s,reason:'source_continuity_review'});continue;}
+   const trial={};for(const f of F)for(let i=1;i<=3;i++){const n=f+i+s,q=fingerSwing(T,h,f,i,s);if(q&&applied[n])trial[n]=q;}
+   if(!Object.keys(trial).length)continue;
+   const before=digitProximity(T,humanHandChains(T,r,s),.012);
+   engine.apply(r,{...applied,...trial});
+   const after=digitProximity(T,humanHandChains(T,r,s),.012);
+   if(worseProximity(before,after)){engine.apply(r,applied);precisionRejected.push({side:s,reason:'new_or_worse_centerline_proximity'});}
+   else{Object.assign(applied,trial);precisionApplied.push(...Object.keys(trial));}
+  }
+  return {available:true,missing,applied:Object.keys(applied),wristApplied,precisionApplied,precisionRejected,wristTwist:'unresolved',root:'stationary_preview_only'};
  }
  function bake(clip){
   const r=character();
   try{return {...clip,keys:clip.keys.map(k=>{
-   const status=applyKey(r,k,clip.reference,clip.wristBend);
+   const status=applyKey(r,k,clip.reference,clip.wristBend,clip.fingerPrecision);
    return {...k,status,q:Object.fromEntries(r.skeleton.bones.map(b=>[b.name,b.quaternion.toArray()]))};
   })};}finally{r.dispose();}
  }
@@ -94,6 +108,7 @@ export function createAIMotionReplay(T){
   if(!a.status.available||(blend&&(!b.status.available||b.frame!==a.frame+1||b.shot!==a.shot||b.t-a.t>.10))){
    engine.apply(r,{});return {available:false,reason:'missing_or_discontinuous_observation'};
   }
+  if(blend&&clip.fingerPrecision&&[a,b].some(k=>k.c?.v4_track_evidence?.status==='spatial_jump_review')){engine.apply(r,{});return {available:false,reason:'spatial_continuity_review'};}
   const u=blend?(t-a.t)/(b.t-a.t):0;
   for(const bone of r.skeleton.bones){
    const n=bone.name;

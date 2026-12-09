@@ -42,6 +42,19 @@ def finger_flex(p):
             a=unit(c[j-1]-c[j]);b=unit(c[j+1]-c[j]);out.append(float(np.degrees(np.arccos(np.clip(np.dot(a,b),-1,1)))) if a is not None and b is not None else None)
     return out
 
+def local_shape_review(p,old):
+    """Compare intrinsic palm-frame geometry, not camera-space orientation."""
+    if old is None:return None
+    m=np.asarray([x['xyz'] if x is not None else [np.nan]*3 for x in old['model_world']],dtype=float)
+    def local(x):
+        if not np.isfinite(x[[0,5,9,17]]).all():return None
+        n=normalized(x);q=palm_q(x)
+        return n@Rotation.from_quat(q).as_matrix() if n is not None and q is not None else None
+    a,b=local(p),local(m)
+    if a is None or b is None:return None
+    valid=np.isfinite(a).all(1)&np.isfinite(b).all(1)
+    return {'joint_relative_palm_depth_error':[float(abs(a[i,2]-b[i,2])) if valid[i] else None for i in range(21)],'valid_joints':int(valid.sum()),'camera_rotation_comparable':False,'physical_depth_verified':False}
+
 def joint_review(u,v,p,q,old,rtm,w,h,scale):
     """Per-joint image agreement; scores are gates, not calibrated probabilities."""
     mp=points(old,w,h) if old is not None else None
@@ -76,7 +89,7 @@ def evidence(model,frame,box,slot,slots,old,rtm,w,h):
     good=bool(5<=s<=1.4*slot['radius'] and .65<=s2/s<=1.55 and err2<=.20 and err3 is not None and err3<=.18 and rotation is not None and rotation<=25 and wrist<=.38 and (not rivals or min(rivals)-wrist>=.12) and np.all((u[:,0]>=0)&(u[:,0]<w)&(u[:,1]>=0)&(u[:,1]<h)) and corroboration)
     joints=joint_review(u,v,p,q,old,rtm,w,h,scale)
     good=good and all(joints[i]['status'] in ('three_model_2d_agreement','two_model_2d_agreement') for i in (0,5,9,13,17)) and sum(j['status']=='disagreement' for j in joints)<=3
-    return {'joint_review_v7':joints,'physical_rotation_verified':False,'track_id':slot['track_id'],'side':slot['side'],'status':'corroborated_model_local_candidate' if good else 'unconfirmed','xyz_model':p.tolist(),'xy_source':u.tolist(),'second_xyz_model':q.tolist(),'second_xy_source':v.tolist(),'quality':{'scale_agreement_2d':err2,'scale_agreement_3d_root_normalized':err3,'scale_palm_rotation_deg':rotation,'wrist_distance_ratio':wrist,'palm_pixels':s,'mediapipe_2d_median_distance':mp_err,'rtmpose_2d_median_distance':rtm_err,'finger_flex_median_disagreement_deg':flex_mae},'root_relative_depth_normalized':a[:,2].tolist() if a is not None else None,'palm_quaternion_model_xyzw':palm_q(p).tolist() if palm_q(p) is not None else None,'finger_flex_deg':finger_flex(p)}
+    return {'joint_review_v7':joints,'intrinsic_shape_review_v7':local_shape_review(p,old),'physical_rotation_verified':False,'track_id':slot['track_id'],'side':slot['side'],'status':'corroborated_model_local_candidate' if good else 'unconfirmed','xyz_model':p.tolist(),'xy_source':u.tolist(),'second_xyz_model':q.tolist(),'second_xy_source':v.tolist(),'quality':{'scale_agreement_2d':err2,'scale_agreement_3d_root_normalized':err3,'scale_palm_rotation_deg':rotation,'wrist_distance_ratio':wrist,'palm_pixels':s,'mediapipe_2d_median_distance':mp_err,'rtmpose_2d_median_distance':rtm_err,'finger_flex_median_disagreement_deg':flex_mae},'root_relative_depth_normalized':a[:,2].tolist() if a is not None else None,'palm_quaternion_model_xyzw':palm_q(p).tolist() if palm_q(p) is not None else None,'finger_flex_deg':finger_flex(p)}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

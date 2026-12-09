@@ -8,12 +8,17 @@ try{for(const [name,viewport] of [['desktop',{width:1280,height:800}],['mobile',
  await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/build/**',r=>r.fulfill({path:'node_modules/three/build/'+r.request().url().split('/').pop(),contentType:'text/javascript'}));
  await page.route(root+'/recovery-fixture.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><script>window.allowed=true;window.withWorldAccess=w=>window.allowed&&document.querySelector("iframe").contentWindow===w;<\/script><iframe style="width:100%;height:95vh;border:0" src="/world/master-motion-v2-preview.html?admin=1&amp;panel=juni"></iframe>'}));
  await page.goto(root+'/recovery-fixture.html');const f=page.frameLocator('iframe'),d=f.locator('#shellDanceDialog');
- await f.locator('#shellDanceDialog[data-rendered="1"][data-mode="recovery"][data-model="JUNI V2"]').waitFor({timeout:90000});
+ await f.locator('#shellDanceDialog[data-rendered="1"][data-mode="recovery"][data-model="JUNI V3 2E"]').waitFor({timeout:90000});
  assert.equal(await d.locator('#shellDanceSeek').getAttribute('max'),'17500');
  const layout=await d.evaluate(el=>{const stage=el.querySelector('#shellDanceStage'),controls=el.querySelector('#shellDanceControls'),transport=el.querySelector('#shellDanceTransport');const rect=n=>{const r=n.getBoundingClientRect();return [r.top,r.bottom,r.height];};const before=[rect(stage),rect(transport)];controls.scrollTop=controls.scrollHeight;const result={before,after:[rect(stage),rect(transport)],scroll:controls.scrollTop,dialogScroll:el.scrollTop,dialog:rect(el),controls:rect(controls),canvas:rect(stage.querySelector('canvas'))};controls.scrollTop=0;return result;});
  assert.deepEqual(layout.before,layout.after,'3D stage and playback controls must remain fixed while scrolling');
  assert.equal(layout.dialogScroll,0);assert(layout.before[0][0]>=layout.dialog[0]&&layout.before[0][1]<=layout.dialog[1]&&layout.canvas[2]>0,'stage visible inside dialog');assert(layout.before[1][1]<=layout.dialog[1]&&layout.controls[2]>0,'transport and controls visible');
  if(name==='mobile')assert(layout.scroll>0,'mobile controls must scroll independently');
+ await d.locator('#shellDanceMode').selectOption('sourcepose');
+ await d.locator('#shellDanceSeek').fill('4000');
+ await f.locator('#shellDanceDialog[data-mode="sourcepose"][data-frame="480"]').waitFor();
+ const src=await d.evaluate(el=>({...el.dataset}));assert(Number(src.sourceWeight)>.9);assert(Number(src.sourceArmErrorAfter)<Number(src.sourceArmErrorBefore));
+ await page.screenshot({path:'artifacts/juni-recovery/'+name+'-sourcepose-4000.png'});
  await d.locator('#shellDanceMode').selectOption('palmturn');await f.locator('#shellDanceDialog[data-mode="palmturn"]').waitFor();
  for(const ms of [5250,7180,7530,7790,8010]){
   await d.locator('#shellDanceSeek').fill(String(ms));await f.locator('#shellDanceDialog[data-frame="'+Math.round(ms*.12)+'"]').waitFor();

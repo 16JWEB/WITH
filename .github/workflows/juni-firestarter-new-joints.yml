@@ -1,7 +1,7 @@
 name: JUNI FIRESTARTER new joint integration
 on:
   push:
-    branches: ['admin/firestarter-wrist-release', 'admin/motion-verification-hub']
+    branches: ['admin/firestarter-wrist-release', 'admin/motion-verification-hub', 'admin/juni-firestarter-profile-direction']
   workflow_dispatch:
 permissions:
   contents: read

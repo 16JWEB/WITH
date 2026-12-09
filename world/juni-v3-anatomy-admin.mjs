@@ -1,0 +1,75 @@
+// JUNI V3 stage 1: original anatomical quad cage. No V1/V2 surface dependency.
+// Units: metres; +Y up, +Z forward, T-pose for future 67-bone retargeting.
+// Head and articulated hands deliberately deferred; neck/wrist end caps temporary.
+export function buildJuniCage(){
+ const p=[],f=[],add=(x,y,z)=>{p.push([x,y,z]);return p.length-1;},quad=(a,b,c,d)=>f.push([a,b,c,d]),N=24,TAU=Math.PI*2;
+ const rows=[
+ [.825,.146,.092,-.016],[.885,.165,.105,-.014],[.945,.154,.099,-.004],
+ [1.015,.130,.084,.002],[1.085,.115,.077,.004],[1.155,.123,.084,.004],
+ [1.215,.145,.100,.007],[1.265,.160,.103,.008],[1.325,.171,.094,.003],
+ [1.385,.183,.080,-.003],[1.438,.177,.064,-.008],[1.465,.095,.050,-.006],
+ [1.500,.049,.045,-.004],[1.550,.046,.043,0]];
+ const rings=rows.map(([y,rx,rz,zc],i)=>Array.from({length:N},(_,j)=>{
+  const a=j*TAU/N,s=Math.sin(a),c=Math.cos(a);
+  // Front rib plane, subtle paired pectoral contours, rear scapular plane.
+  const clav=(i===10?.009:i===9?.003:0)*Math.abs(s);
+  const front=Math.max(0,c),back=Math.max(0,-c);
+  const pec=(i===7||i===8?.009:0)*front*Math.exp(-((Math.abs(s)-.48)**2)/.09);
+  const scap=(i===8||i===9?.005:0)*back*Math.exp(-((Math.abs(s)-.58)**2)/.10);
+  return add(rx*s,y-clav,zc+rz*c+pec-scap);
+ }));
+ const hole=(i,j)=>i>=7&&i<10&&((j>=4&&j<8)||(j>=16&&j<20));
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++)if(!hole(i,j))quad(rings[i][j],rings[i][(j+1)%N],rings[i+1][(j+1)%N],rings[i+1][j]);
+ const cap=loop=>{const c=loop.reduce((a,k)=>a.map((v,d)=>v+p[k][d]/loop.length),[0,0,0]),m=add(...c);for(let j=0;j<loop.length;j++)f.push([loop[j],loop[(j+1)%loop.length],m]);};
+ cap(rings.at(-1));
+ function extend(loop,axis,sections){
+  // Retain boundary order; phase-align each cross section with its opening.
+  const d=axis===0?[1,2]:[0,2],center=loop.reduce((a,k)=>a.map((v,i)=>v+p[k][i]/loop.length),[0,0,0]);
+  const angles=loop.map(k=>Math.atan2(p[k][d[1]]-center[d[1]],p[k][d[0]]-center[d[0]]));
+  let winding=0;for(let j=0;j<angles.length;j++){let q=angles[(j+1)%angles.length]-angles[j];while(q>Math.PI)q-=TAU;while(q< -Math.PI)q+=TAU;winding+=q;}
+  if(Math.abs(winding)<Math.PI)throw Error('Degenerate opening');
+  const sign=Math.sign(winding),start=angles[0];let prev=loop;
+  for(const [along,u,v,ru,rv] of sections){const next=loop.map((_,j)=>{const a=start+sign*j*TAU/loop.length,q=[0,0,0];q[axis]=along;q[d[0]]=u+ru*Math.cos(a);q[d[1]]=v+rv*Math.sin(a);return add(...q);});
+   for(let j=0;j<prev.length;j++)quad(prev[j],prev[(j+1)%prev.length],next[(j+1)%prev.length],next[j]);prev=next;
+  }cap(prev);
+ }
+ for(const side of [1,-1]){
+  const lo=side===1?4:16,hi=lo+4,loop=[];
+  for(let j=lo;j<=hi;j++)loop.push(rings[7][j]);
+  for(let i=8;i<=10;i++)loop.push(rings[i][hi]);
+  for(let j=hi-1;j>=lo;j--)loop.push(rings[10][j]);
+  for(let i=9;i>=8;i--)loop.push(rings[i][lo]);
+  extend(loop,0,[[.205,1.381,-.006,.074,.067],[.246,1.411,-.006,.065,.059],[.305,1.425,-.004,.058,.051],[.385,1.433,-.002,.047,.044],[.478,1.435,0,.038,.038],[.519,1.435,.002,.043,.042],[.58,1.435,.001,.041,.041],[.66,1.435,0,.032,.034],[.738,1.435,0,.025,.026]].map(([x,...rest])=>[side*x,...rest]));
+ }
+ // Pelvis bifurcation: both upper-leg openings share one crotch seam.
+ const bottom=rings[0],bridge=[bottom[0],add(0,.795,.038),add(0,.778,-.008),add(0,.795,-.054),bottom[12]];
+ const right=[...bottom.slice(0,13),...bridge.slice(1,-1).reverse()];
+ const left=[...bottom.slice(12),bottom[0],...bridge.slice(1,-1)];
+ for(const [s,loop] of [[1,right],[-1,left]])extend(loop,1,[
+ [.775,s*.091,-.012,.083,.094],[.710,s*.094,-.008,.079,.084],[.625,s*.097,-.001,.068,.071],[.535,s*.100,.004,.052,.055],
+ [.465,s*.100,.009,.043,.046],[.423,s*.101,.002,.044,.046],[.345,s*.100,-.012,.052,.054],[.245,s*.098,-.013,.047,.047],
+ [.145,s*.095,-.005,.034,.034],[.084,s*.095,0,.029,.029],[.052,s*.095,.042,.037,.077],[.022,s*.095,.050,.042,.100],[.006,s*.095,.050,.037,.094]]);
+ // Orient faces consistently using shared-edge adjacency, then outward volume.
+ const edges=new Map();for(let i=0;i<f.length;i++)for(let j=0;j<f[i].length;j++){const a=f[i][j],b=f[i][(j+1)%f[i].length],k=Math.min(a,b)+':'+Math.max(a,b);if(!edges.has(k))edges.set(k,[]);edges.get(k).push([i,a<b?1:-1]);}
+ const adj=Array.from({length:f.length},()=>[]);for(const v of edges.values()){if(v.length!==2)throw Error('Open/nonmanifold cage');const [[i,a],[j,b]]=v;adj[i].push([j,-a*b]);adj[j].push([i,-a*b]);}
+ const signs=new Array(f.length).fill(0);signs[0]=1;const q=[0];for(let k=0;k<q.length;k++)for(const [j,s] of adj[q[k]]){const v=signs[q[k]]*s;if(signs[j]&&signs[j]!==v)throw Error('Nonorientable');if(!signs[j]){signs[j]=v;q.push(j);}}if(q.length!==f.length)throw Error('Disconnected cage');
+ for(let i=0;i<f.length;i++)if(signs[i]<0)f[i].reverse();
+ let volume=0;for(const face of f){const a=p[face[0]];for(let j=1;j<face.length-1;j++){const b=p[face[j]],c=p[face[j+1]];volume+=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]);}}
+ if(volume<0)for(const face of f)face.reverse();
+ // Drop orphaned torso vertices inside the shoulder openings.
+ const used=[...new Set(f.flat())],map=new Map(used.map((v,i)=>[v,i]));return {positions:used.map(i=>p[i]),faces:f.map(a=>a.map(v=>map.get(v)))};
+}
+export function subdivideJuni({positions:p,faces:f}){
+ const avg=arr=>arr.reduce((a,b)=>a.map((v,i)=>v+b[i]/arr.length),[0,0,0]),fp=f.map(a=>avg(a.map(i=>p[i]))),edges=new Map(),vf=p.map(()=>[]),ve=p.map(()=>[]);
+ for(let i=0;i<f.length;i++)for(let j=0;j<f[i].length;j++){const a=f[i][j],b=f[i][(j+1)%f[i].length],k=Math.min(a,b)+':'+Math.max(a,b);vf[a].push(i);if(!edges.has(k)){edges.set(k,{a,b,faces:[]});ve[a].push(k);ve[b].push(k);}edges.get(k).faces.push(i);}
+ const out=p.map((v,i)=>{const n=vf[i].length,F=avg(vf[i].map(j=>fp[j])),R=avg(ve[i].map(k=>{const e=edges.get(k);return avg([p[e.a],p[e.b]])}));return v.map((x,d)=>(F[d]+2*R[d]+(n-3)*x)/n);});
+ for(const e of edges.values()){if(e.faces.length!==2)throw Error('Subdivision boundary');e.i=out.length;out.push(avg([p[e.a],p[e.b],...e.faces.map(i=>fp[i])]));}
+ const first=out.length;out.push(...fp);const faces=[];const key=(a,b)=>Math.min(a,b)+':'+Math.max(a,b);
+ for(let i=0;i<f.length;i++)for(let j=0;j<f[i].length;j++){const a=f[i][j],b=f[i][(j+1)%f[i].length],c=f[i][(j+f[i].length-1)%f[i].length];faces.push([a,edges.get(key(a,b)).i,first+i,edges.get(key(c,a)).i]);}
+ return {positions:out,faces};
+}
+export function createJuniV3Body(T,{level=2}={}){
+ if(![0,1,2].includes(level))throw Error('Subdivision budget');let cage=buildJuniCage();for(let i=0;i<level;i++)cage=subdivideJuni(cage);
+ const triangles=[];for(const f of cage.faces)for(let j=1;j<f.length-1;j++)triangles.push(f[0],f[j],f[j+1]);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(cage.positions.flat(),3));g.setIndex(triangles);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}

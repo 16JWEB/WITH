@@ -6,7 +6,7 @@ import {createMojiriDance} from './usagi-firestarter-elastic-controller-admin.js
 export function reviewedFirestarterPose(t){
  const p=firestarterDancePose(t),f=t*30;
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
- const w=smooth((f-205)/11)*smooth((329-f)/16);
+ const w=smooth((f-205)/11)*smooth((335-f)/6);
  if(!w)return p;
  // Frames 220–265: reference keeps a side-on pelvis while the face
  // looks back toward the camera. Keep the head counter-turn independent.
@@ -15,7 +15,7 @@ export function reviewedFirestarterPose(t){
  const neckYaw=p.neck[1]*(1-2*w);
  const cameraFacing=Math.max(-45,Math.min(45,-yaw*180/Math.PI));
  const head=neckYaw+(cameraFacing-neckYaw)*faceWindow*.65;
- return {...p,yaw,torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],head,p.neck[2]],earFollow:Math.max(-4,Math.min(4,head*.12))};
+ return {...p,yaw,torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],head,p.neck[2]],earFollow:p.earFollow*(1-2*w)+(Math.max(-4,Math.min(4,head*.12))-p.earFollow*(1-2*w))*faceWindow};
 }
 export function createUsagiFirestarter(T,{rig,limbs,ears,hands,bodyClearance,bodyGroundPoints,floorMeshes,player,groundAt=()=>0}){
  const origin=player.position.clone();

@@ -6,6 +6,7 @@ on:
       - 'tools/ai_motion_lab/private_resume_v8.py'
       - 'tools/ai_motion_lab/extract_video.py'
       - 'tools/ai_motion_lab/test_wrist_roi_v8.py'
+      - 'tools/ai_motion_lab/v8_local_track.py'
       - '.github/workflows/ai-motion-lab-v8-resume.yml'
   workflow_dispatch:
 permissions:
@@ -46,6 +47,7 @@ jobs:
           command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python tools/ai_motion_lab/private_resume_v8.py --self-test
           python tools/ai_motion_lab/test_wrist_roi_v8.py
+          python tools/ai_motion_lab/v8_local_track.py
       - name: Build 31-frame public positive and blank fixture
         run: |
           python - <<'PY'

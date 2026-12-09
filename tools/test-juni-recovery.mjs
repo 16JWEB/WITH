@@ -53,5 +53,23 @@ try{
  let floorMidpoints=0,minFloor=Infinity;
  for(let i=1501;i<2100;i+=2){const state=r.apply(i/120,'palmturn');assert(state.low>=-1e-6);minFloor=Math.min(minFloor,state.low);floorMidpoints++;}
  stats.integration={untouched,nearBase,nearCandidate,maxCueWristDisplacement:maxAsymmetry,maxNewStep,worst,floorMidpoints,minFloor,scope:'centerline proximity is diagnostic; no original video comparison'};
+ // Compare all 120Hz source samples around the isolated repair, including boundary steps.
+ const hand=pair.target.rig.bones.handL,angle=(a,b)=>a.angleTo(b)*180/Math.PI;
+ let beforeStep=0,afterStep=0,changed=0,nearOld=0,nearNew=0,extraLift=0,previous=null;
+ for(let i=930;i<=966;i++){
+  const t=i/120,baseState=r.apply(t,'palmturn'),baseQ=hand.quaternion.clone(),base=snapshot(),oldNear=proximity();
+  const state=r.apply(t,'wristturn'),q=hand.quaternion.clone(),now=snapshot(),newNear=proximity();
+  for(let j=0;j<sk.bones.length;j++)if(sk.bones[j].name!=='handL')assert.deepEqual(now.q[j],base.q[j],'unrelated bone '+sk.bones[j].name);
+  assert(state.low>=-1e-6);assert.equal(state.palm,baseState.palm);assert.equal(state.turn,baseState.turn);
+  if(t<=7.80||t>=8.00){assert.deepEqual(now,base,'outside interval unchanged');}
+  else {if(angle(q,baseQ)>.001)changed++;nearOld+=oldNear;nearNew+=newNear;extraLift=Math.max(extraLift,Math.abs(state.juniClearance-baseState.juniClearance));}
+  if(previous){beforeStep=Math.max(beforeStep,angle(previous.a,baseQ));afterStep=Math.max(afterStep,angle(previous.b,q));}
+  previous={a:baseQ,b:q};
+ }
+ let before30=0,after30=0,prev30=null;
+ for(let f=232;f<=242;f++){r.apply(f/30,'palmturn');const a=hand.quaternion.clone();r.apply(f/30,'wristturn');const b=hand.quaternion.clone();if(prev30){before30=Math.max(before30,angle(prev30.a,a));after30=Math.max(after30,angle(prev30.b,b));}prev30={a,b};}
+ assert(changed>0&&after30<before30*.65&&after30<=35,'target wrist transition must improve');assert(nearNew<=nearOld,'no increased distal finger proximity');assert(extraLift<.02,'floor preservation');
+ for(const t of [0,5.25,7.18,8.01,13.85,17.5]){r.apply(t,'palmturn');const old=snapshot();r.apply(t,'wristturn');assert.deepEqual(snapshot(),old);}
+ stats.wristRepair={beforeStep,afterStep,before30,after30,changed,nearOld,nearNew,extraLift,scope:'local authored wrist transition, original motion not available'};
  console.log(JSON.stringify(stats,null,2));
 }finally{pair.dispose();}

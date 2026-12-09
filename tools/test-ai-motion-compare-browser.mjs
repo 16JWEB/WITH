@@ -1,6 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
+import {withEstimatedHands,estimatedSides} from '../world/ai-motion-estimates-admin.js';
 const root='http://127.0.0.1:8765';
 const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 await mkdir('lab-evidence/browser',{recursive:true});
@@ -66,6 +67,40 @@ try{
   assert(Math.abs(layout.before-layout.after)<1,'3D viewport remains fixed while controls scroll');
   if(name==='mobile')assert(layout.overflow>0&&layout.scroll>0,'mobile controls scroll');
   assert(layout.width<=layout.client+1,'no horizontal overflow');
+  // Controlled replay fixture with a single missing hand and an explicit estimate.
+  const rows=(await readFile(process.argv[2]||'lab-evidence/two-person/motion.jsonl','utf8')).trim().split(/\r?\n/).map(JSON.parse);
+  const id=rows[0].motion_candidates[0].track_id,find=i=>rows[i].motion_candidates.find(c=>c.track_id===id);
+  const fingers=['thumb','index','middle','ring','pinky'],side='pose_left';
+  const angles=a=>Object.fromEntries(fingers.map(f=>[f,[a,a,a]]));
+  for(const [i,a] of [[2,160],[4,150]]){
+   const h=find(i).hand_geometry_separate_model_space.find(h=>h.side===side);
+   assert(h);h.finger_angles_deg=angles(a);h.model_palm_quaternion_xyzw=[0,0,0,1];
+  }
+  const gap=find(3);gap.hand_geometry_separate_model_space=gap.hand_geometry_separate_model_space.filter(h=>h.side!==side);
+  const t=(rows[3].relative_seconds-rows[2].relative_seconds)/(rows[4].relative_seconds-rows[2].relative_seconds);
+  gap.estimated_hand_geometry=[{side,status:'estimated_temporal_preview_only',physical_rotation_verified:false,bracket_frames:[2,4],pixel_supported_points:21,detector_track_id:'controlled-fixture',finger_angles_deg:angles(160*(1-t)+150*t)}];
+  const unchanged=JSON.stringify(rows),active=withEstimatedHands(rows,true);
+  assert.equal(withEstimatedHands(rows,false),rows);
+  assert.deepEqual(estimatedSides(active[3].motion_candidates.find(c=>c.track_id===id)),[side]);assert.equal(JSON.stringify(rows),unchanged);
+  const invalid=structuredClone(rows);invalid[3].motion_candidates.find(c=>c.track_id===id).estimated_hand_geometry[0].finger_angles_deg.index[0]=181;
+  assert.equal(estimatedSides(withEstimatedHands(invalid,true)[3].motion_candidates.find(c=>c.track_id===id)).length,0);
+  const overlap=structuredClone(rows);overlap[3].motion_candidates.find(c=>c.track_id===id).hand_geometry_separate_model_space.push({side,finger_angles_deg:angles(170)});
+  assert.equal(estimatedSides(withEstimatedHands(overlap,true)[3].motion_candidates.find(c=>c.track_id===id)).length,0);
+  await d.locator('#aiFile').setInputFiles({name:'estimated-preview.jsonl',mimeType:'text/plain',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n')+'\n')});
+  await d.locator('#aiEstimates:enabled').waitFor();await d.locator('#aiTrack').selectOption(id);
+  await d.locator('#aiSeek').fill('3');
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-estimate-mode="false"][data-estimated-sides=""]').waitFor();
+  const before=(await d.locator('#aiStatus').textContent()).match(/누락 채널 (\d+) \/ (\d+)/);
+  assert(before);
+  await d.locator('#aiEstimates').check();
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-estimate-mode="true"][data-estimated-sides="pose_left"]').waitFor();
+  const after=(await d.locator('#aiStatus').textContent()).match(/누락 채널 (\d+) \/ (\d+)/);
+  assert(after&&Number(before[1])-Number(after[1])===15&&Number(before[2])-Number(after[2])===15);
+  assert((await d.locator('#aiEstimateStatus').textContent()).includes('관측값 아님'));
+  await page.screenshot({path:'lab-evidence/browser/'+name+'-estimated-hand.png'});
+  await d.locator('#aiEstimates').uncheck();
+  await frame.locator('#aiMotionCompare[data-frame="3"][data-estimate-mode="false"][data-estimated-sides=""]').waitFor();
+  console.log(name+' PASS: opt-in hand estimates supply 15 flex channels in both rigs; off by default; no observed overwrite');
   await frame.locator('#aiClose').click();await d.waitFor({state:'detached'});
   await frame.locator('#aiCompare').click();await d.locator('canvas').waitFor();
   await page.evaluate(()=>window.allowed=false);await d.waitFor({state:'detached'});

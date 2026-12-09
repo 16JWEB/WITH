@@ -1,0 +1,55 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const origin='http://127.0.0.1:8765', out='gamst-evidence';
+await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const results=[];
+try{
+ for(const [label,viewport,mobile] of [['desktop',{width:1366,height:900},false],['mobile',{width:412,height:915},true]]){
+  const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+  await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{
+   const rel=new URL(route.request().url()).pathname.split('three@0.170.0/')[1];
+   if(!rel||rel.includes('..'))return route.abort();
+   try{await route.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{await route.abort();}
+  });
+  // Ephemeral browser-only harness: never published, no production auth changes.
+  await context.route(origin+'/__gamst_test__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;document.getElementById("world").src="/world/?admin=1&map=meadow&ui=2";</script>'}));
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'||/Gamst costume unavailable|Avatar inventory unavailable/.test(m.text()))errors.push(m.text());});
+  await page.goto(origin+'/__gamst_test__');
+  const frame=page.frameLocator('#world');
+  try{
+   await frame.locator('#avatarToggle').waitFor({state:'attached',timeout:90000});
+   // The inventory button can be in the collapsed world menu. I is the existing shortcut.
+   await frame.locator('body').press('i');
+   const dialog=frame.locator('#avatarInventory');
+   if(!await dialog.isVisible())await frame.locator('#avatarToggle').click({force:true});
+   await dialog.waitFor({state:'visible',timeout:15000});
+   const set=dialog.getByRole('button',{name:/감스트 우사기 세트/});
+   await set.click();
+   assert.equal(await set.getAttribute('aria-pressed'),'true');
+   const canvas=dialog.locator('.avatar-preview canvas');
+   await canvas.waitFor({state:'visible',timeout:15000});
+   const count=()=>canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let blue=0,yellow=0;for(let i=0;i<a.length;i+=4){const [r,g,b]=[a[i],a[i+1],a[i+2]];if(b>r+25&&g>r+20&&g>80)blue++;if(r>130&&g>110&&b<g-25)yellow++;}return {blue,yellow,width:c.width,height:c.height};});
+   await dialog.locator('[data-preview=reset]').click();
+   await page.waitForTimeout(700);
+   const pixels=await count();assert.ok(pixels.blue>30&&pixels.yellow>30,JSON.stringify(pixels));
+   await canvas.screenshot({path:out+'/'+label+'-front.png'});
+   for(const [view,steps] of [['side',4],['back',4]]){for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await page.waitForTimeout(350);await canvas.screenshot({path:out+'/'+label+'-'+view+'.png'});}
+   await dialog.locator('[data-preview=reset]').click();
+   await dialog.locator('[data-clear]').click();
+   assert.equal(await set.getAttribute('aria-pressed'),'false');
+   await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');
+   await dialog.locator('[data-close]').click();
+   await page.waitForTimeout(500);
+   await page.screenshot({path:out+'/'+label+'-world.png'});
+   assert.ok(!errors.some(x=>/Gamst|WebGL|Avatar inventory unavailable/i.test(x)),errors.join('\n'));
+   results.push({label,ok:true,pixels,errors});
+  }catch(e){results.push({label,ok:false,error:String(e),errors});await page.screenshot({path:out+'/'+label+'-failure.png'}).catch(()=>{});}
+  await context.close();
+ }
+}finally{await browser.close();await fs.writeFile(out+'/report.json',JSON.stringify(results,null,2));}
+assert.ok(results.length===2&&results.every(r=>r.ok),JSON.stringify(results));

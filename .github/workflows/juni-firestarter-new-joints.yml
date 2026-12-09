@@ -1,0 +1,38 @@
+name: JUNI FIRESTARTER new joint integration
+on:
+  push:
+    branches: ['admin/dance-playback-priority']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --experimental-default-type=module tools/test-juni-recovery.mjs
+  browser:
+    needs: geometry
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chrome
+      - run: |
+          python3 -m http.server 8765 >/tmp/juni-recovery-server.log 2>&1 &
+          node --experimental-default-type=module tools/test-juni-recovery-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-firestarter-new-joints
+          path: artifacts/juni-recovery/
+          if-no-files-found: warn

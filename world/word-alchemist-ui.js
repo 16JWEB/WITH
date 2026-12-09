@@ -77,7 +77,23 @@ export function createWordAlchemistUI({wallet,canAccess,onOpen,onClose,avatar,pu
  @keyframes waAreaFlash{0%{opacity:0}20%{opacity:.9}60%{opacity:.38}100%{opacity:0}}
  @keyframes waAreaBanner{0%{opacity:0;transform:translate(-50%,-50%) scale(.65)}23%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}38%,72%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
  @media(prefers-reduced-motion:reduce){#wordAlchemistDialog .wa-lab[data-fx]{animation:none!important}#wordAlchemistDialog .wa-fx-layer:before{animation:none!important}#wordAlchemistDialog .wa-result-banner{animation:none!important;top:8px;left:50%;transform:translateX(-50%);font-size:18px;padding:3px 8px;opacity:1}}
- `;document.head.append(css);
+ 
+ /* V13 premium result artwork: layered lettering, rays, dense particles and cloud lobes. */
+ #wordAlchemistDialog .wa-lab[data-fx=success]{border-color:#fff0ad;box-shadow:inset 0 0 0 2px #ffcf65,inset 0 0 35px #ffba4166,0 0 12px #ffd16eaa}
+ #wordAlchemistDialog .wa-lab[data-fx=wrong]{border-color:#ff697d;box-shadow:inset 0 0 0 2px #ff496d,inset 0 0 30px #fa294d88}
+ #wordAlchemistDialog .wa-lab[data-fx=success] .wa-fx-layer:before{background:radial-gradient(ellipse at center,#fffce1dd 0%,#ffd16c88 18%,#ffb83b44 42%,transparent 75%),repeating-conic-gradient(from 8deg at 50% 50%,#ffdc8055 0deg,transparent 7deg,transparent 16deg,#fff3a755 20deg);animation:waAreaFlash .65s ease-out}
+ #wordAlchemistDialog .wa-lab[data-fx=wrong] .wa-fx-layer:before{background:radial-gradient(ellipse at center,#a30f3977 0%,#480e2b44 38%,#ff224f88 100%);animation:waAreaFlash .78s ease-out}
+ #wordAlchemistDialog .wa-result-banner{width:min(79%,410px);max-height:90%;padding:0;background:none;display:grid;place-items:center;z-index:3;line-height:0;animation:waPremiumTitle .65s ease-out forwards}
+ #wordAlchemistDialog .wa-result-banner svg{width:100%;height:auto;max-height:100%;overflow:visible;filter:drop-shadow(0 4px 4px #180a28aa)}
+ #wordAlchemistDialog .wa-lab[data-fx=wrong] .wa-result-banner{background:none;animation-duration:1.05s}
+ #wordAlchemistDialog .wa-result-star{font-size:0;width:var(--size,18px);height:var(--size,18px);background:radial-gradient(ellipse,#fff 0%,#fff4b3 25%,#ffd56d 65%,#f2a43e);clip-path:polygon(50% 0%,60% 37%,100% 50%,60% 63%,50% 100%,40% 63%,0% 50%,40% 37%);filter:drop-shadow(0 0 4px #ffe08d);text-shadow:none}
+ #wordAlchemistDialog .wa-result-star.wa-pink-star{background:radial-gradient(ellipse,#fff 0%,#fce6ff 27%,#ef9dff 68%,#bb74ff)}
+ #wordAlchemistDialog .wa-result-ring{inset:12% 5%;border:2px solid #fff0ac;border-top-width:3px;border-bottom-width:1px;box-shadow:0 0 6px #fff5cb,0 0 13px #ffb93b,inset 0 0 8px #ffd365}
+ #wordAlchemistDialog .wa-area-smoke{width:var(--cloud,130px);height:var(--cloud,130px);border-radius:0;background:radial-gradient(ellipse at 33% 26%,#e8dbe4 0%,#b8aab9 13%,#776b7d 22%,transparent 34%),radial-gradient(ellipse at 62% 27%,#d8c9d5 0%,#a499aa 15%,#6c6075 24%,transparent 37%),radial-gradient(ellipse at 22% 56%,#c1b5c4 0%,#908395 17%,#63566c 25%,transparent 37%),radial-gradient(ellipse at 70% 60%,#d6c8d4 0%,#a196a7 15%,#62546c 28%,transparent 42%),radial-gradient(ellipse at 44% 70%,#afa1b0 0%,#817286 21%,#493e56 36%,transparent 48%);filter:blur(.8px);box-shadow:none}
+ @keyframes waPremiumTitle{0%{opacity:0;transform:translate(-50%,-50%) scale(.48)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.10)}39%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.97)}}
+ @media(orientation:landscape) and (max-height:550px){#wordAlchemistDialog .wa-result-banner{width:min(56%,280px);max-height:100%}#wordAlchemistDialog .wa-result-banner svg{max-height:min(96px,20dvh)}}
+ @media(prefers-reduced-motion:reduce){#wordAlchemistDialog .wa-result-banner{width: min(48%,210px);top:5px;transform:translateX(-50%);animation:none!important}#wordAlchemistDialog .wa-result-banner svg{max-height:65px}}
+`;document.head.append(css);
  d.innerHTML='<header class="wa-head"><h2>✦ WORD ALCHEMIST</h2><button data-close>나가기</button></header><section data-menu><p>흩어진 단어 재료를 올바른 순서로 조합해 문장을 연성하세요!</p><div class="wa-mode"><button data-mode="normal">NORMAL<small>3~5단어 · ×1</small></button><button data-mode="hard">HARD<small>6~10단어 · ×1.5</small></button><button data-mode="hell">HELL<small>방해 단어 3개 · ×2</small></button></div><p>60초 · JINI 예문 기반 · 원본 문장 어순을 완성하세요</p><p>최고 콤보 보너스 · 10콤보마다 5정답 피버 ×2</p><button data-start class="wa-main wa-wide">게임 시작</button><button data-book class="wa-wide">📖 문장 도감 · 복습</button><p data-menu-status role="status"></p></section><section data-play hidden><div class="wa-stats"><b data-time>01:00</b><span data-score>완성 0</span><span data-combo>COMBO 0</span><span data-coins>✦ +0</span><button data-quit>중단</button></div><div data-prompt class="wa-prompt"></div><div class="wa-lab" data-lab><canvas class="wa-avatar" width="256" height="256" aria-label="현재 코스튬을 착용한 우사기"></canvas><div class="wa-tiles" data-tiles aria-label="단어 물약 재료"></div><div class="wa-slots" data-slots aria-label="문장 배열"></div><svg class="wa-pot" viewBox="0 0 220 140" aria-hidden="true"><defs><linearGradient id="waPot" x2="1" y2="1"><stop stop-color="#805399"/><stop offset="1" stop-color="#231d38"/></linearGradient><radialGradient id="waBrew"><stop stop-color="#fff1be"/><stop class="wa-brew-color" offset="1" stop-color="#c479fa"/></radialGradient></defs><ellipse cx="110" cy="125" rx="79" ry="10" fill="#130e2b" opacity=".7"/><path d="M45 64 Q34 120 110 125 Q186 120 175 64Z" fill="url(#waPot)" stroke="#edc46f" stroke-width="4"/><ellipse cx="110" cy="63" rx="65" ry="15" fill="url(#waBrew)" stroke="#ffd78a" stroke-width="5"/><path d="M110 48 C82 34 150 27 113 13" stroke="#e4afff" stroke-width="5" fill="none" stroke-linecap="round"/><g class="wa-bubbles" fill="none" stroke="#fff5d5" stroke-width="1.5"><circle cx="82" cy="56" r="4"/><circle cx="110" cy="48" r="6"/><circle cx="137" cy="58" r="3"/><path d="M98 45v-8m-4 4h8m42 4v-8m-4 4h8"/></g><text x="110" y="106" font-size="30" text-anchor="middle" fill="#ffdf91">✦</text><text x="49" y="26" font-size="18" fill="#ffda8f">✧</text><text x="169" y="35" font-size="22" fill="#fff0be">✧</text></svg><div class="wa-magic" data-magic>단어를 선택해<br>마법을 준비하세요</div><div class="wa-fx-layer" data-pour-layer aria-hidden="true"></div></div><p class="wa-status" data-feedback aria-live="polite"></p><div class="wa-actions"><button data-reset>다시 배열</button><button data-skip>건너뛰기</button></div></section><section data-result hidden><h2 data-result-title></h2><div class="wa-summary" data-total></div><p data-result-text></p><p data-reward role="status"></p><button data-reward-retry hidden class="wa-wide">코인 저장 재시도</button><div class="wa-actions"><button data-retry>다시 하기</button><button data-back>메뉴로 돌아가기</button></div></section><section data-collection hidden><div class="wa-head"><h2>문장 도감</h2><button data-book-back>메뉴</button></div><div data-book-list></div></section>';
  document.body.append(d);const $=s=>d.querySelector(s),modeButtons=[...d.querySelectorAll('[data-mode]')];let mode='normal',phase='menu',round=null,ids=[],deadline=0,pausedAt=null,raf=0,fx=0,locked=false,busy=false,epoch=0,runId='',pending=null,history={},saveError=false,pool=QUESTIONS,loadingPool=false;const mirror=createMirrorLoader();
  const av=$('canvas'),ctx=av.getContext('2d');const sections={menu:$('[data-menu]'),play:$('[data-play]'),result:$('[data-result]'),collection:$('[data-collection]')};function show(name){phase=name;for(const k in sections)sections[k].hidden=k!==name;$('[data-close]').hidden=name==='play';d.scrollTop=0;}
@@ -115,25 +131,41 @@ export function createWordAlchemistUI({wallet,canAccess,onOpen,onClose,avatar,pu
  async function start(){if(busy||loadingPool||pending||!canAccess()||!d.open)return;const gen=epoch,chosenMode=mode;loadingPool=true;busy=true;for(const b of [...modeButtons,$('[data-start]'),$('[data-book]'),$('[data-retry]'),$('[data-back]')])b.disabled=true;$('[data-menu-status]').textContent='JINI 예문 불러오는 중…';if(phase==='result')$('[data-reward]').textContent='새 게임 예문 불러오는 중…';try{const data=await mirror.load();if(gen!==epoch||!d.open||!canAccess())return;pool=data.pool;const count=pool.filter(q=>q.mode===(chosenMode==='normal'?'normal':'hard')).length;$('[data-menu-status]').textContent=(data.fallback?(data.version?'연결 실패 · 이전 검증 데이터 사용':'연결 실패 · 기본 51문장 사용'):'JINI 자동 연동 완료')+' · 현재 난이도 '+count.toLocaleString()+'문장';stop();round=createRound(chosenMode,Math.random,pool);ids=[];locked=false;pending=null;runId=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);deadline=performance.now()+60000;poseAt=-10000;lastAvatar=0;show('play');question();raf=requestAnimationFrame(tick);}finally{loadingPool=false;if(gen===epoch){busy=false;for(const b of [...modeButtons,$('[data-start]'),$('[data-book]'),$('[data-retry]'),$('[data-back]')])b.disabled=false;}}}
 
  
+
+ function premiumBadge(ok){
+  const leaf='M0 0Q-18 -10 -17 -26Q-1 -25 0 0Z',leaves=Array.from({length:6},(_,i)=>'<path d="'+leaf+'" transform="translate('+(64-i*6+i*i*.8)+' '+(115-i*12)+') rotate('+(-15-i*9)+')"/>').join('');
+  const successArt='<g fill="url(#waGold)" stroke="#9e520e" stroke-width="1.4" stroke-linejoin="round"><path d="M147 49L140 21 162 35 180 13 198 35 220 21 213 49Z"/><path d="M147 49Q180 55 213 49L211 57Q180 62 149 57Z"/><circle cx="140" cy="20" r="5"/><circle cx="180" cy="12" r="5"/><circle cx="220" cy="20" r="5"/><g>'+leaves+'<path d="M38 45Q29 99 80 126" fill="none" stroke="#ffcb56" stroke-width="3"/></g><g transform="translate(360 0) scale(-1 1)">'+leaves+'<path d="M38 45Q29 99 80 126" fill="none" stroke="#ffcb56" stroke-width="3"/></g></g>';
+  const burst='<path d="M180 13L196 45 228 15 232 49 281 27 263 65 330 61 296 86 340 105 278 108 303 140 244 124 237 151 205 132 180 158 163 132 128 151 117 121 61 143 80 110 20 108 65 84 30 59 96 66 78 30 130 48 133 15 164 46Z" fill="#630d2c" stroke="#ff3357" stroke-width="3" stroke-linejoin="round" opacity=".9"/>';
+  const label=ok?'성공!':'실패!',outer=ok?'#4c167b':'#510b24',edge=ok?'#8f4611':'#a21639',gradient=ok?'waGold':'waRed';
+  const txt='x="180" y="'+(ok?105:106)+'" text-anchor="middle" font-family="Arial, system-ui, sans-serif" font-weight="900" font-size="65" letter-spacing="-3"';
+  const stars=ok?'<g fill="url(#waGold)" stroke="#a65b13" stroke-width="1.8">'+Array.from({length:5},(_,i)=>'<path transform="translate('+(136+i*22)+' '+(i===2?140:135)+') scale('+(i===2?1.1:.82)+')" d="M0 -12L3 -4 12 -4 5 2 7 11 0 6 -7 11 -5 2 -12 -4 -3 -4Z"/>').join('')+'</g>':'';
+  return '<svg viewBox="0 0 360 160" role="img" aria-label="'+(ok?'연성 성공':'연성 실패')+'" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="waGold" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fffdf1"/><stop offset=".34" stop-color="#fff1a1"/><stop offset=".55" stop-color="#ffcf42"/><stop offset=".57" stop-color="#fff0a4"/><stop offset="1" stop-color="#e89a12"/></linearGradient><linearGradient id="waRed" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdfa"/><stop offset=".39" stop-color="#ffc4be"/><stop offset=".58" stop-color="#ff706e"/><stop offset="1" stop-color="#d9193d"/></linearGradient></defs>'+(ok?successArt:burst)+'<text '+txt+' transform="translate(0 6)" fill="'+outer+'" stroke="#1d102e" stroke-width="10" stroke-linejoin="round" paint-order="stroke fill">'+label+'</text><text '+txt+' fill="url(#'+gradient+')" stroke="'+outer+'" stroke-width="11" stroke-linejoin="round" paint-order="stroke fill">'+label+'</text><text '+txt+' fill="url(#'+gradient+')" stroke="'+edge+'" stroke-width="3" stroke-linejoin="round" paint-order="stroke fill">'+label+'</text>'+stars+'</svg>';
+ }
  function areaResult(ok){
-  const banner=document.createElement('span');banner.className='wa-result-banner';banner.textContent=ok?'✦ 연성 성공! ✦':'연성 실패!';layer.append(banner);
+  const banner=document.createElement('span');banner.className='wa-result-banner';banner.innerHTML=premiumBadge(ok);layer.append(banner);
   if(reduced.matches)return;
   const {width:w,height:h}=layer.getBoundingClientRect();if(!w||!h)return;
   const pos=(x,y,s=1,r=0)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg) scale('+s+')';
   if(ok){
-   const ring=document.createElement('span');ring.className='wa-result-ring';
-   fly(ring,[{transform:'scale(.35) rotate(-12deg)',opacity:0},{transform:'scale(.8) rotate(0deg)',opacity:.85,offset:.3},{transform:'scale(1.25) rotate(12deg)',opacity:0}],640);
-   for(let i=0;i<24;i++){
-    const star=document.createElement('span');star.className='wa-result-star';star.textContent=i%5===0?'★':'✦';
-    const x=w*(.04+.92*((i*37%101)/100)),y=h*(.07+.86*((i*61%103)/102)),dx=(x-w*.5)*.24,dy=(y-h*.5)*.24;
-    fly(star,[{transform:pos(x-dx-12,y-dy-12,.2),opacity:0},{transform:pos(x-12,y-12,.9+(i%4)*.12,15),opacity:1,offset:.35},{transform:pos(x+dx-12,y+dy-12,.35,55),opacity:0}],590+(i%3)*25);
+   for(let i=0;i<2;i++){
+    const ring=document.createElement('span');ring.className='wa-result-ring';
+    fly(ring,[{transform:'scale(.4) rotate('+(-16+i*31)+'deg)',opacity:0},{transform:'scale(.85) rotate('+(-8+i*22)+'deg)',opacity:1,offset:.30},{transform:'scale(1.2) rotate('+(i*12)+'deg)',opacity:0}],640);
+   }
+   const count=w<420?36:52;
+   for(let i=0;i<count;i++){
+    const star=document.createElement('span');star.className='wa-result-star'+(i%7===0?' wa-pink-star':'');
+    const size=i%8===0?31:i%3===0?17:6+i%7;star.style.setProperty('--size',size+'px');
+    const col=i%8,row=Math.floor(i/8),rows=Math.ceil(count/8),x=w*(.035+.93*(col+.16+.66*((i*43%97)/96))/8),y=h*(.04+.92*(row+.1+.8*((i*59%89)/88))/rows),dx=(x-w*.5)*.14,dy=(y-h*.5)*.14;
+    fly(star,[{transform:pos(x-dx-size/2,y-dy-size/2,.25),opacity:0},{transform:pos(x-size/2,y-size/2,1.12,15),opacity:1,offset:.34},{transform:pos(x+dx-size/2,y+dy-size/2,.42,60),opacity:0}],590+(i%3)*25);
    }
   }else{
-   for(let i=0;i<14;i++){
+   const count=w<420?13:20;
+   for(let i=0;i<count;i++){
     const smoke=document.createElement('span');smoke.className='wa-area-smoke';
-    const x=w*(.04+.92*((i*37%97)/96)),y=h*(.23+.70*((i*53%89)/88)),dx=(i%2?1:-1)*(10+i%4*9);
-    const size=Math.max(.7,Math.min(1.9,Math.min(w,h)/115));
-    fly(smoke,[{transform:pos(x-45,y-45,.3),opacity:0},{transform:pos(x-45+dx*.4,y-56,size*.8),opacity:.70,offset:.32},{transform:pos(x-45+dx,y-80,size*1.2),opacity:.44,offset:.66},{transform:pos(x-45+dx*1.4,y-105,size*1.5),opacity:0}],850+(i%3)*60);
+    const side=i%2?1:-1,t=(i*37%97)/96,spread=.06+.36*t;
+    const x=w*(.5+side*spread),y=h*(.26+.69*((i*53%89)/88)),dx=side*(12+i%4*10);
+    const size=Math.max(70,Math.min(165,Math.min(w*.32,h*.64)*( .8+(i%5)*.1)));smoke.style.setProperty('--cloud',size+'px');
+    fly(smoke,[{transform:pos(x-size/2,y-size/2,.35),opacity:0},{transform:pos(x-size/2+dx*.25,y-size/2-8,.95),opacity:.94,offset:.30},{transform:pos(x-size/2+dx,y-size/2-26,1.24),opacity:.68,offset:.65},{transform:pos(x-size/2+dx*1.35,y-size/2-48,1.52),opacity:0}],900+(i%3)*70);
    }
   }
  }

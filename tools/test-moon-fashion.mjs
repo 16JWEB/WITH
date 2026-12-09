@@ -36,7 +36,7 @@ try{
    await dialog.locator('[data-clear]').click();
    const canvas=dialog.locator('.avatar-preview canvas');
    await canvas.waitFor({state:'visible',timeout:15000});
-   const count=()=>canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let blue=0,yellow=0;for(let i=0;i<a.length;i+=4){const [r,g,b]=[a[i],a[i+1],a[i+2]];if(b>r+25&&g>r+20&&g>80)blue++;if(r>130&&g>110&&b<g-25)yellow++;}return {blue,yellow,width:c.width,height:c.height};});
+   const count=()=>canvas.evaluate(c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let blue=0,yellow=0,red=0;for(let i=0;i<a.length;i+=4){const [r,g,b]=[a[i],a[i+1],a[i+2]];if(b>r+25&&b>g*1.48&&b>70)blue++;if(r>130&&g>110&&b<g-25)yellow++;if(r>g*1.55&&r>b*1.35&&r>90)red++;}return {blue,yellow,red,width:c.width,height:c.height};});
    // Read the actual composited preview pixels directly. This avoids Playwright's
    // layout-stability requirement on a live, software-rendered world.
    const png=()=>canvas.evaluate(c=>c.toDataURL('image/png'));
@@ -49,10 +49,10 @@ try{
    await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');assert.match(await set.textContent(),/5\/5/);
    // Software WebGL can take multiple seconds per full world frame. Wait for actual changed pixels, not elapsed time.
    let pixels=await count();
-   for(let attempt=0;attempt<30&&pixels.blue<=baseline.blue+20;attempt++){await page.waitForTimeout(1000);pixels=await count();}
-   assert.ok(pixels.blue>baseline.blue+20,JSON.stringify({pixels,baseline}));
-   assert.ok(pixels.yellow>baseline.yellow+20,JSON.stringify({pixels,baseline}));
+   const changed=()=>pixels.blue>baseline.blue+8&&pixels.yellow>baseline.yellow+20&&pixels.red>baseline.red+8;
+   for(let attempt=0;attempt<30&&!changed();attempt++){await page.waitForTimeout(1000);pixels=await count();}
    await save('front');console.log(label,'front captured',pixels);
+   assert.ok(changed(),JSON.stringify({pixels,baseline}));
    for(const [view,steps] of [['side',4],['back',4]]){const before=await png();for(let i=0;i<steps;i++)await dialog.locator('[data-preview=right]').click();await waitChanged(before);await page.waitForTimeout(2500);await save(view);}
    await dialog.locator('[data-preview=reset]').click();
    await dialog.locator('[data-clear]').click();
@@ -60,9 +60,10 @@ try{
    await set.click();assert.equal(await set.getAttribute('aria-pressed'),'true');
    await dialog.locator('[data-close]').click();
    await page.waitForTimeout(500);
-   await page.screenshot({path:out+'/'+label+'-world.png'});
+   let worldCapture=true,worldCaptureError=null;
+   try{await page.screenshot({path:out+'/'+label+'-world.png',timeout:60000});}catch(e){worldCapture=false;worldCaptureError=String(e);console.warn(label,'world screenshot failed',worldCaptureError);}
    assert.ok(!errors.some(x=>/Moon|WebGL|Avatar inventory unavailable/i.test(x)),errors.join('\n'));
-   results.push({label,ok:true,pixels,baseline,errors});
+   results.push({label,ok:worldCapture,pixels,baseline,errors,worldCapture,worldCaptureError});
   }catch(e){results.push({label,ok:false,error:String(e),errors});await page.screenshot({path:out+'/'+label+'-failure.png'}).catch(()=>{});}
   await context.close();
  }

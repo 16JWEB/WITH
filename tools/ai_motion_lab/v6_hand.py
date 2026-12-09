@@ -11,13 +11,18 @@ class PeCLR:
     def __init__(self,path):
         opt=ort.SessionOptions();opt.intra_op_num_threads=2;opt.inter_op_num_threads=1
         self.s=ort.InferenceSession(str(path),sess_options=opt,providers=['CPUExecutionProvider'])
-    def infer(self,frame,box,pad):
+    def infer(self,frame,box,pad,mirror=False,rgb=True):
         x,y,X,Y=box;c=np.array([(x+X)/2,(y+Y)/2]);edge=max(10.,X-x,Y-y)*pad
         A=np.column_stack((np.eye(2)*224/edge,112-c*224/edge)).astype(np.float32)
-        crop=cv2.warpAffine(frame,A,(224,224));z=((crop[:,:,::-1].astype(np.float32)/255-[.485,.456,.406])/[.229,.224,.225]).transpose(2,0,1)[None].astype(np.float32)
+        crop=cv2.warpAffine(frame,A,(224,224))
+        if mirror:crop=cv2.flip(crop,1)
+        im=crop[:,:,::-1] if rgb else crop
+        z=((im.astype(np.float32)/255-[.485,.456,.406])/[.229,.224,.225]).transpose(2,0,1)[None].astype(np.float32)
         p,q=self.s.run(None,{self.s.get_inputs()[0].name:z})
         if p.shape!=(1,21,3) or q.shape!=(1,21,2) or not np.isfinite(p).all() or not np.isfinite(q).all():raise ValueError('PeCLR output')
-        return p[0],q[0]*edge/224+c-edge/2
+        xy=q[0].copy()
+        if mirror:xy[:,0]=223-xy[:,0]
+        return p[0],cv2.transform(xy[None],cv2.invertAffineTransform(A))[0]
 
 def unit(a):
     n=np.linalg.norm(a);return a/n if n>1e-7 else None
@@ -71,6 +76,21 @@ def joint_review(u,v,p,q,old,rtm,w,h,scale):
         status='disagreement' if crop>.20 or any(x>.25 for x in errors) else ('three_model_2d_agreement' if len(errors)==2 else 'two_model_2d_agreement' if errors else 'uncorroborated')
         dz=float(abs(a[i,2]-b[i,2])) if a is not None and b is not None else None
         rows.append({'joint':i,'status':status,'crop_2d_error':crop,'mediapipe_2d_error':m,'rtmpose_2d_error':r,'peclr_relative_depth_scale_error':dz,'physical_depth_verified':False})
+    return rows
+
+def mirror_candidates(model,frame,box,slot,slots,old,w,h):
+    """Diagnostic candidates only; reflected model-local 3D is not promoted."""
+    ref=points(old,w,h) if old is not None else None
+    rows=[]
+    for mirror in (False,True):
+        for rgb in (True,False):
+            for pad in (1.3,1.55):
+                _,xy=model.infer(frame,box,pad,mirror=mirror,rgb=rgb)
+                wrist=float(np.linalg.norm(xy[0]-slot['wrist'])/max(1.,slot['radius']))
+                rivals=[float(np.linalg.norm(xy[0]-x['wrist'])/max(1.,x['radius'])) for x in slots if (x['track_id'],x['side'])!=(slot['track_id'],slot['side'])]
+                valid=np.isfinite(ref).all(1) if ref is not None else np.zeros(21,bool)
+                err=float(np.median(np.linalg.norm(xy[valid]-ref[valid],axis=1))/max(1.,np.linalg.norm(ref[9]-ref[0]))) if valid.sum()>=15 and valid[0] and valid[9] else None
+                rows.append(dict(mirror=mirror,rgb=rgb,pad=pad,wrist_ratio=wrist,owner_gate=bool(wrist<=.38 and (not rivals or min(rivals)-wrist>=.12)),median_reference_error=err,xy_source=xy.tolist(),physical_depth_verified=False))
     return rows
 
 def evidence(model,frame,box,slot,slots,old,rtm,w,h):

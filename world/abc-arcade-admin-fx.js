@@ -1,6 +1,6 @@
 import {COIN_ICON,coinTier,createBalanceCounter,createCoinEffects} from './with-coin-effects.js?v=2';
 // Released world arcade and authenticated test arcade reward settlement.
-import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=2';
+import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),
@@ -43,7 +43,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  @media(max-height:450px){#abcArcadeDialog:not(.playing){padding:10px}#abcArcadeDialog .arc-mode{min-height:62px;padding:7px;gap:2px}#abcArcadeDialog .arc-copy,#abcArcadeDialog .arc-foot{margin:5px 0}#abcArcadeDialog.playing .arc-head{min-height:38px;padding:3px 10px}}
  `;document.head.append(style);
  const dialog=document.createElement('dialog');dialog.id='abcArcadeDialog';dialog.setAttribute('aria-labelledby','arcadeDialogTitle');
- dialog.innerHTML='<div class="arc-head"><div><h2 id="arcadeDialogTitle">♫ ABC Song 타자연습</h2><span class="arc-status" hidden role="status" aria-live="polite"></span></div><div class="arc-wallet" hidden><img alt=""><span class="arc-wallet-label">인벤토리</span><strong aria-label="보유 위드코인">—</strong></div><button type="button" data-return>닫기</button></div><section data-picker><p class="arc-copy">난이도를 선택하세요.</p><div class="arc-modes"></div><p class="arc-foot">13글자 이상 정답 및 정확도 50% 이상 완료 시 지급. 정확도 80% +5 / 90% +10 / 100% +20 위드코인 (최고 구간만 적용).</p></section><div class="arc-frame" hidden><div class="arc-error" role="status">게임 불러오는 중…</div></div>';
+ dialog.innerHTML='<div class="arc-head"><div><h2 id="arcadeDialogTitle">♫ ABC Song 타자연습</h2><span class="arc-status" hidden role="status" aria-live="polite"></span></div><div class="arc-wallet" hidden><img alt=""><span class="arc-wallet-label">인벤토리</span><strong aria-label="보유 위드코인">—</strong></div><button type="button" data-return>닫기</button></div><section data-picker><p class="arc-copy">난이도를 선택하세요.</p><div class="arc-modes"></div><p class="arc-foot">완료 시 정답 수에 비례한 기본 코인 + 최고 콤보 보너스 + 피버 추가 코인. 10콤보마다 5정답 피버 ×2. 정확도는 학습 기록에만 사용.</p></section><div class="arc-frame" hidden><div class="arc-error" role="status">게임 불러오는 중…</div></div>';
  document.body.append(dialog);
  const picker=dialog.querySelector('[data-picker]'),host=dialog.querySelector('.arc-frame'),error=dialog.querySelector('.arc-error'),status=dialog.querySelector('.arc-status'),title=dialog.querySelector('h2'),back=dialog.querySelector('[data-return]'),grid=dialog.querySelector('.arc-modes');
  let frame=null,mode=null,ready=false,closing=false,gameActive=false,settling=false,shownRun=null;
@@ -62,7 +62,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   try{effects.play({amount:result.amount,from,to:{x:tr.left+tr.width/2,y:tr.top+tr.height/2},audioContext});}catch{}
  }
  const colors=['#397651','#3267a0','#ac631d','#ab3838'];
- for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small><small>기본 '+ABC_BASE[m.id]+' 위드코인</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
+ for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small><small>기본 최대 '+ABC_BASE[m.id]+' 위드코인</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
  const allowed=child=>!!frame&&dialog.open&&!!mode&&canAccess()&&frame.contentWindow===child;
  window.withGameAccess=(kind,child)=>(kind==='arcade'||!publicRelease&&kind==='test')&&allowed(child);
  window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false,publicRelease}:null;
@@ -72,7 +72,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   const f=frame;settling=true;status.textContent='게임 완료 · 보상 확인 중…';
   const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
-  if(frame===f&&allowed(child)){settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';}
+  if(frame===f&&allowed(child)){settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 획득 코인 없음'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';}
   return result;
  };
  window.withArcadeBegin=child=>allowed(child)&&ready?rewards.begin(mode.id):null;
@@ -93,7 +93,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');badge.hidden=false;syncBalance(wallet?.snapshot??latest,false);
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=10&uiTheme=1';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=11&uiTheme=1';host.append(f);return true;
  }
  function cleanup(){
   stopEffects();shownRun=null;badge.hidden=true;

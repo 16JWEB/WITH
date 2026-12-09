@@ -1,9 +1,18 @@
 // Original authored 481-frame Usagi track; no re-interpretation as human mocap.
 import {firestarterDancePose,FIRESTARTER_DURATION} from './firestarter-dance-admin.js';
 import {createMojiriDance} from './usagi-firestarter-elastic-controller-admin.js';
+// User review: profile turn is reversed in the current admin playback.
+// Localized candidate only; preserve all limb keys and the later full spin.
+export function reviewedFirestarterPose(t){
+ const p=firestarterDancePose(t),f=t*30;
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const w=smooth((f-205)/11)*smooth((329-f)/16);
+ if(!w)return p;
+ return {...p,yaw:p.yaw*(1-2*w),torsoYaw:p.torsoYaw*(1-2*w),pelvisYaw:p.pelvisYaw*(1-2*w),neck:[p.neck[0],p.neck[1]*(1-2*w),p.neck[2]],earFollow:p.earFollow*(1-2*w)};
+}
 export function createUsagiFirestarter(T,{rig,limbs,ears,hands,bodyClearance,bodyGroundPoints,floorMeshes,player,groundAt=()=>0}){
  const origin=player.position.clone();
- const ctl=createMojiriDance(T,{rig,limbs,ears,pose:firestarterDancePose,duration:FIRESTARTER_DURATION,oneShot:true,advancedContact:true,elasticLimbs:true,heightAt:groundAt,bodyClearance,bodyGroundPoints,floorMeshes,canFloor:()=>true,moveRoot(x,z){player.position.x+=x;player.position.z+=z;player.updateMatrixWorld(true);return {x,z};}});
+ const ctl=createMojiriDance(T,{rig,limbs,ears,pose:reviewedFirestarterPose,duration:FIRESTARTER_DURATION,oneShot:true,advancedContact:true,elasticLimbs:true,heightAt:groundAt,bodyClearance,bodyGroundPoints,floorMeshes,canFloor:()=>true,moveRoot(x,z){player.position.x+=x;player.position.z+=z;player.updateMatrixWorld(true);return {x,z};}});
  let last=0;
  function start(){hands.forEach(h=>h.reset());last=0;player.position.copy(origin);return ctl.start();}
  function apply(t){if(!Number.isFinite(t))throw Error('Invalid source time');t=Math.max(0,Math.min(16,t));if(t<last||t-last>.25){ctl.stop(true);player.position.copy(origin);ctl.start();last=0; // deterministic replay for seeking and long jumps

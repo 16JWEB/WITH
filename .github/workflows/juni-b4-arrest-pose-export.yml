@@ -1,0 +1,47 @@
+name: Isolated R21 pose export for B4 fitting
+on:
+  push:
+    branches: [admin/juni-b4-arrest-pose-export]
+    paths: ['.github/workflows/juni-b4-arrest-pose-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Export actual full R21 bone transforms, no video
+        run: |
+          mkdir -p /tmp/b4poses
+          node --input-type=module <<'JS'
+          import * as T from './vendor/three.module.js';
+          import {createArrestReference} from './world/human-arrest-reference-v2-admin.mjs';
+          import fs from 'node:fs';
+          const d=JSON.parse(fs.readFileSync('world/assets/motion/arrest-reference-10hz-v2.json','utf8'));
+          const trial=createArrestReference(T,d,{fullPositionLock:true,userReviewR21:true});
+          const t=trial.target,s=t.rig.skeleton;
+          if(s.bones.length!==67)throw Error('unexpected bone count');
+          t.group.updateMatrixWorld(true);
+          const rest=s.bones.map(n=>({name:n.name,parent:s.bones.indexOf(n.parent),world:n.matrixWorld.elements.slice()}));
+          const frames=[];
+          for(let i=0;i<1236;i++){
+            const info=trial.apply(i);t.group.updateMatrixWorld(true);
+            if(!info.fullR19)throw Error('wrong track');
+            const m=s.bones.map(n=>n.matrixWorld.elements.slice());
+            if(!m.flat().every(Number.isFinite))throw Error('nonfinite '+i);
+            frames.push(m);
+          }
+          fs.writeFileSync('/tmp/b4poses/arrest_rest.json',JSON.stringify(rest));
+          fs.writeFileSync('/tmp/b4poses/arrest_bones.json',JSON.stringify(frames));
+          fs.writeFileSync('/tmp/b4poses/provenance.json',JSON.stringify({source:process.env.GITHUB_SHA,frames:1236,fullPositionLock:true,userReviewR21:true,privateVideoIncluded:false}));
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r21-b4-bones
+          path: /tmp/b4poses/
+          retention-days: 3

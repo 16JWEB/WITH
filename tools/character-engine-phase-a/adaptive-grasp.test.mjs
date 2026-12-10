@@ -1,4 +1,4 @@
-import {createAdaptiveGrasp} from './adaptive-grasp.mjs';
+import {createAdaptiveGrasp,expandPalmSamples} from './adaptive-grasp.mjs';
 import {createPalmAlignment} from './palm-alignment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
 import {ikMath} from './limb-ik.mjs';
@@ -70,6 +70,20 @@ for(let j=1;j<=360;j++){
  check(c.every(([a,b])=>a>=0&&a<=90&&b>=0&&b<=90&&a!==30&&b!==40),"bounded pair");
  check(coupledFlexCandidates(0,0,[0,90],[0,90],j/10).length===1,"boundary duplicate exclusion");
 }
+for(let j=1;j<=360;j++){
+ const d=.015+j/10000,seed=[{radial:[0,1,0],curl:.65},{radial:[0,1,0],curl:.35},{radial:[0,1,0],curl:.85}];
+ const before=JSON.stringify(seed),out=expandPalmSamples(seed,d);
+ check(out.length===9,"nine candidates");
+ check(JSON.stringify(out.slice(0,3))===before,"baseline retained");
+ check(JSON.stringify(seed)===before,"input unchanged");
+ check(out.slice(3).every(s=>s.palmFraction>=.20&&s.palmFraction<=.76&&s.clearance<=d*.15),"bounded samples");
+ check(expandPalmSamples(out,d).length===9,"budget preserved");
+}
+const reachRanking=createAdaptiveGrasp({alignment:{plan:s=>({request:{side:s.side,x:s.x}})},grasp:{solve:({requests})=>{
+ const x=requests[0].x;
+ return {allProxyGraspsReady:false,reports:{L:x?{status:"reach-unmet",residual:{positionM:.01,rotationDeg:0}}:{status:"grip-unmet",residual:{positionM:0,rotationDeg:0},proxyCollisionWithinTolerance:false,gaps:{index:.001},maxObjectOverlap:.002}}};
+}}});
+check(reachRanking.solve({object:{},hands:[{side:'L',samples:[{x:0},{x:1}]}]}).selectedIndex===0,'missing collision evidence cannot outrank reached candidate');
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),b=createBodyControls(id),h=createHandControls(id);
@@ -119,6 +133,16 @@ for(const id of ['male','female','usagi']){
   check(Object.values(pr.segmentOverlap).flat().length===15,'all segment diagnostics');
   check(Math.abs(Math.max(...Object.values(pr.segmentOverlap).flat())-pr.maxObjectOverlap)<1e-12,'max segment audit');
   check(!paired.attachmentAuthorized&&!paired.meshVerified,'paired proxy scope');
+  const expandedSamples=expandPalmSamples(samples,d.proportions.digit);
+  const expanded=engine.solve({...opts,hands:[{side,contactDigits,samples:expandedSamples}],maxCandidates:9,graspOptions:{...opts.graspOptions,contactRefinementPasses:10,coupledRefinement:true}});
+  const er=expanded.reports[side];
+  check(expanded.diagnostics.length===9,'all expanded candidates evaluated');
+  check(lexLE(expanded.diagnostics[expanded.selectedIndex].rank,paired.diagnostics[paired.selectedIndex].rank),'baseline rank preserved');
+  check(expanded.reach.stanceWithinTolerance,'expanded stance');
+  check(er.status!=='reach-unmet','reached baseline remains eligible');
+  check(expanded.mutual.checked===256,'expanded mutual audit');
+  check(!expanded.attachmentAuthorized&&!expanded.meshVerified&&!expanded.forceVerified,'expanded proxy scope');
+  console.log('A09c8 palm search fixture',JSON.stringify({profile:id,side,selected:expanded.selectedIndex,priorOverlapMm:pr.maxObjectOverlap*1000,expandedOverlapMm:er.maxObjectOverlap*1000,priorGapMm:maxGap(pr),expandedGapMm:maxGap(er),thumbOverlapMm:er.segmentOverlap["thumb"][0]*1000,palmGapMm:er.palmGap*1000,ready:expanded.allProxyGraspsReady,diagnostics:expanded.diagnostics}));
   console.log('A09c7 coupled fixture',JSON.stringify({profile:id,side,selected:paired.selectedIndex,priorGapMm:maxGap(rr),pairedGapMm:maxGap(pr),priorOverlapMm:rr.maxObjectOverlap*1000,pairedOverlapMm:pr.maxObjectOverlap*1000,segmentsMm:Object.fromEntries(Object.entries(pr.segmentOverlap).map(([k,v])=>[k,v.map(x=>x*1000)])),ready:paired.allProxyGraspsReady,refinement:pf}));
   console.log('A09c6 refined fixture',JSON.stringify({profile:id,side,selected:refined.selectedIndex,previousGapMm:maxGap(r),refinedGapMm:maxGap(rr),ready:refined.allProxyGraspsReady,objectOverlapMm:rr.maxObjectOverlap*1000,selfOverlapMm:rr.maxSelfPenetration*1000,palmPenetrationMm:rr.palmPenetration*1000,palmGapMm:rr.palmGap*1000,palmNormalAlignment:rr.palmNormalAlignment,collisionWithinTolerance:rr.proxyCollisionWithinTolerance,refinement:ref}));
   console.log('A09c5 real solver fixture',JSON.stringify({profile:id,side,selected:result.selectedIndex,baselineGapMm:maxGap(br),selectedGapMm:maxGap(r),baselineStatus:br.status,status:r.status,ready:result.allProxyGraspsReady,reachMm:r.residual.positionM*1000,stanceMm:Math.max(0,...Object.values(result.reach.metrics.feet))*1000,mutualPenetrationMm:result.mutual.maxPenetrationM*1000}));

@@ -1,4 +1,17 @@
 // A09c4: bounded deterministic anchor candidate selection; no physical grasp claim.
+// A09c8: bounded palm-position candidates, original independent policy.
+export function expandPalmSamples(samples,digitLength){
+ if(!Array.isArray(samples)||samples.length<1||samples.length>9||!Number.isFinite(digitLength)||digitLength<=0)throw Error("invalid palm sample budget");
+ const out=samples.map(s=>({...s}));
+ const cap=digitLength*.15;
+ const seed=samples[0],clearance=seed.clearance??.0005,fraction=seed.palmFraction??.48;
+ if(!Number.isFinite(clearance)||clearance<0||!Number.isFinite(fraction)||fraction<.20||fraction>.76)throw Error("invalid palm sample");
+ for(const [f,c] of [[fraction,Math.max(clearance,cap*.5)],[fraction,Math.max(clearance,cap*.9)],[Math.max(.20,fraction-.14),clearance],[Math.min(.76,fraction+.14),clearance],[Math.max(.20,fraction-.14),Math.max(clearance,cap*.9)],[Math.min(.76,fraction+.14),Math.max(clearance,cap*.9)]]){
+  if(out.length===9)break;
+  if(!out.some(s=>(s.palmFraction??.48)===f&&(s.clearance??.0005)===c&&(s.curl??.65)===(seed.curl??.65)&&(s.axisFraction??.5)===(seed.axisFraction??.5)&&JSON.stringify(s.radial??[0,1,0])===JSON.stringify(seed.radial??[0,1,0])&&(s.thumb??.7)===(seed.thumb??.7)&&(s.spread??0)===(seed.spread??0)))out.push({...seed,palmFraction:f,clearance:c});
+ }
+ return out;
+}
 export function createAdaptiveGrasp({alignment,grasp}){
  function solve({object,hands,pose={},root=[0,0,0],stance=[],maxCandidates=9,graspOptions={}}={}){
   if(!Array.isArray(hands)||hands.length<1||hands.length>2||new Set(hands.map(h=>h.side)).size!==hands.length||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>81)throw Error("invalid adaptive request");
@@ -16,14 +29,14 @@ export function createAdaptiveGrasp({alignment,grasp}){
    const missing=reports.some((h,i)=>h.status!=="reach-unmet"&&hands[i].contactDigits?.some(d=>!Number.isFinite(h.gaps?.[d])));
    // Within the solver's collision and reach tolerances, favor contact accuracy over tiny wrist residual differences.
    // For unsafe or unreachable candidates, keep collision and reach priority.
-   const values=[r.allProxyGraspsReady?0:1,unsafe?1:0,unmet,missing?1:0,...(!unsafe&&!unmet&&!missing?[maxGap,sumGap,overlap,reach]:[overlap,reach,maxGap,sumGap])];
+   const values=[r.allProxyGraspsReady?0:1,unmet,unsafe?1:0,missing?1:0,...(!unsafe&&!unmet&&!missing?[maxGap,sumGap,overlap,reach]:[overlap,reach,maxGap,sumGap])];
    if(!values.every(Number.isFinite))throw Error("nonfinite grasp score");return values;
   }
   const better=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-12)return true;if(a[i]>b[i]+1e-12)return false;}return false;};
   let best=null;const diagnostics=[];
   for(const requests of combinations.slice(0,maxCandidates)){
    const result=grasp.solve({...graspOptions,object,requests,pose,root,stance}),rank=score(result);
-   diagnostics.push({rank,ready:result.allProxyGraspsReady});
+   diagnostics.push({rank,ready:result.allProxyGraspsReady,hands:requests.map(q=>({side:q.side,status:result.reports[q.side].status,objectOverlap:result.reports[q.side].maxObjectOverlap??null,palmGap:result.reports[q.side].palmGap??null}))});
    if(!best||better(rank,best.rank))best={result,rank,index:diagnostics.length-1};
   }
   return {...best.result,selectedIndex:best.index,diagnostics,totalCandidates:combinations.length,truncated:combinations.length>maxCandidates,attachmentAuthorized:false,meshVerified:false,forceVerified:false};

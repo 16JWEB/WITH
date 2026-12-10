@@ -1228,14 +1228,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearFashion(){return !!(fashionClerk&&fashionOpen&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
- let motionDialog=null,motionInventoryPanel=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null;
+ let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null;
  function chooseMotionPreview(kind){motionPreviewKind=kind;motionPreviewSerial++;}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
  if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
  function requestAcademy(){if(!nearAcademy())return false;openMotion(true);academyAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshAcademyAction(){if(!academyAction)return;const show=!touchInteractionMedia.matches&&nearAcademy();academyAction.hidden=!show;if(!show)return;const p=academyCoach.label;academyPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(academyPoint.x)<=.85&&Math.abs(academyPoint.y)<=.85&&Math.abs(academyPoint.z)<=1;academyAction.style.left=visible?(academyPoint.x*.5+.5)*100+'%':'50%';academyAction.style.top=visible?(.5-academyPoint.y*.5)*100+'%':'76%';}
- function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
+ function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();academyWindowFit?.();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
  function buildMotionPanel(panel){
   panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
   for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');renderMotion();};
@@ -1259,10 +1259,66 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   }
   const pending=document.createElement('div');pending.setAttribute('role','status');pending.className='motion-pending';pending.textContent='준비 중';list.append(pending);
  }
+ // Shared inventory/academy window drag, independent of preview gestures.
+ function attachMovableWorldWindow(dialog,dragHead,{center=false}={}){
+  dragHead.title='드래그하여 창 이동';
+  let windowPosition=null,windowDrag=null;
+  function clampWindow(x,y,w,h,vw,vh){
+   const clamp=(n,max)=>Math.max(0,Math.min(Math.max(0,max),Number.isFinite(n)?n:0));
+   return {x:clamp(x,vw-w),y:clamp(y,vh-h)};
+  }
+  const touchLayout=matchMedia('(any-pointer:coarse)');
+  function inventoryBottom(vh){
+   if(!touchLayout.matches)return vh;
+   let bottom=vh;
+   for(const control of [stickEl,jumpEl,dashEl]){
+    const r=control.getBoundingClientRect();if(r.width>0&&r.height>0&&r.bottom>0&&r.top<vh)bottom=Math.min(bottom,r.top-8);
+   }
+   // Avoid a zero-height window on unusual very small or partially scrolled viewports.
+   return Math.max(80,bottom);
+  }
+  function placeWindow(x,y){
+   const vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight,bottom=inventoryBottom(vh);
+   const cap=touchLayout.matches?Math.max(72,Math.floor(bottom-8))+'px':'';
+   if(dialog.style.getPropertyValue('--inventory-control-clearance')!==cap){if(cap)dialog.style.setProperty('--inventory-control-clearance',cap);else dialog.style.removeProperty('--inventory-control-clearance');}
+   const r=dialog.getBoundingClientRect();
+   windowPosition=clampWindow(x,y,r.width,r.height,vw,bottom);
+   dialog.style.left=windowPosition.x+'px';dialog.style.top=windowPosition.y+'px';
+  }
+  function fitWindow(){
+   if(!dialog.open)return;
+   const r=dialog.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
+   placeWindow(windowPosition?.x??(touchLayout.matches?Math.max(0,(vw-r.width)/2):(center?Math.max(0,(vw-r.width)/2):Math.max(0,vw-r.width-12))),windowPosition?.y??(touchLayout.matches?8:Math.max(0,(vh-r.height)*.34)));
+  }
+  dragHead.addEventListener('pointerdown',e=>{
+   if(!dialog.open||windowDrag||e.button!==0||e.target.closest('button'))return;
+   const r=dialog.getBoundingClientRect();windowDrag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
+   e.preventDefault();dragHead.setPointerCapture(e.pointerId);dragHead.classList.add('dragging');
+  });
+  dragHead.addEventListener('pointermove',e=>{if(windowDrag?.id!==e.pointerId)return;e.preventDefault();placeWindow(e.clientX-windowDrag.dx,e.clientY-windowDrag.dy);});
+  function endWindowDrag(e){if(!windowDrag||e&&e.pointerId!==windowDrag.id)return;const id=windowDrag.id;windowDrag=null;dragHead.classList.remove('dragging');if(dragHead.hasPointerCapture(id))dragHead.releasePointerCapture(id);}
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])dragHead.addEventListener(event,endWindowDrag);
+  window.addEventListener('resize',fitWindow,{passive:true});
+  window.addEventListener('scroll',()=>{if(touchLayout.matches&&dialog.open)fitWindow();},{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
+  return {fitWindow,endWindowDrag};
+ }
  function mountMotion(){
   if(!worldAccess())return;
   const style=document.createElement('style');style.textContent=`
-   #motionAcademyDialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;box-sizing:border-box;background:#f5effb;color:#392650;border:1px solid #baa7d5;border-radius:16px;overflow:auto}
+   #motionAcademyDialog{position:fixed;inset:auto;margin:0;width:min(460px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:min(520px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh));max-height:calc(100dvh - 16px);padding:10px;box-sizing:border-box;background:#f5effb;color:#392650;border:1px solid #baa7d5;border-radius:12px;overflow:hidden;overscroll-behavior:contain}
+   #motionAcademyDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,150px);gap:6px}
+   #motionAcademyDialog [data-head]{cursor:grab;touch-action:none;user-select:none}
+   #motionAcademyDialog [data-head].dragging{cursor:grabbing}
+   #motionAcademyDialog [data-head] h2::before{content:"⠿ ";color:#9677b9}
+   #motionAcademyDialog [data-academy-preview]{min-height:0;min-width:0;overflow:hidden}
+   #motionAcademyDialog .avatar-preview-section{height:100%;display:flex;flex-direction:column;min-height:0}
+   #motionAcademyDialog .avatar-preview-section>h3,#motionAcademyDialog .preview-tools{flex:0 0 auto}
+   #motionAcademyDialog .preview-status{font-size:11px;margin:0;flex:0 0 auto}
+   #motionAcademyDialog .preview-status:empty{display:none}
+   #motionAcademyDialog .with-motion-panel{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+   #motionAcademyDialog .with-motion-panel [data-tabs]{flex:0 0 auto}
+   #motionAcademyDialog .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
    #motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
    html body #motionAcademyDialog button,html body .with-motion-panel button{border:1px solid #bba8d7;border-radius:8px;background:#e8e0f1;color:#30233f;min-height:32px;padding:4px 6px;font-weight:750;touch-action:manipulation}
    html body #motionAcademyDialog .with-motion-panel [data-tabs] button[aria-pressed=true],html body #avatarInventory .with-motion-panel [data-tabs] button[aria-pressed=true]{background:#705492!important;border-color:#594174!important;color:#fff!important;font-weight:800;box-shadow:inset 0 0 0 1px #ffffff30}
@@ -1274,19 +1330,22 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    html body .with-motion-panel select{flex:1 1 80px;min-width:0;width:0;min-height:32px;background:#fff;color:#30233f;border:1px solid #bba8d7;border-radius:8px;font-size:12px;font-weight:700;padding:3px}
    .with-motion-panel .motion-preview-play{font-size:11px;white-space:nowrap}.with-motion-panel [data-error]{font-size:12px;color:#94344b}.with-motion-panel [data-error]:empty{display:none}
    .motion-pending{padding:20px 4px;text-align:center;font-size:15px;font-weight:800;color:#49325e}
-   #motionAcademyDialog [data-academy-preview] .avatar-preview{position:relative;height:clamp(110px,30dvh,220px);overflow:hidden;border:1px solid #c6b4d9;border-radius:10px;background:#e6dfef;touch-action:none}
+   #motionAcademyDialog [data-academy-preview] .avatar-preview{position:relative;height:auto;min-height:0;flex:1 1 auto;overflow:hidden;border:1px solid #c6b4d9;border-radius:10px;background:#e6dfef;touch-action:none}
    #motionAcademyDialog .avatar-preview canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#motionAcademyDialog .avatar-preview canvas[hidden]{display:none}
    #motionAcademyDialog .avatar-preview-section h3{margin:3px 0;font-size:12px}#motionAcademyDialog .preview-tools{display:flex;gap:3px;margin:4px 0}#motionAcademyDialog .preview-tools button{flex:1;min-height:29px;padding:2px;font-size:12px}
    #motionAcademyDialog .preview-clear,#avatarInventory[data-inventory-tab=motion] .preview-clear{display:none!important}
-   #motionAcademyDialog[data-motion-dance=true] [data-academy-preview],#avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
+   #avatarInventory[data-inventory-tab=motion]{height:min(65dvh,var(--inventory-control-clearance,65dvh))}
+   #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-list]{min-height:110px}
+   @media(max-height:460px) and (orientation:landscape){#avatarInventory[data-inventory-tab=motion]{height:min(70dvh,var(--inventory-control-clearance,70dvh))}}
    #avatarInventory .with-motion-panel[hidden]{display:none!important}#avatarInventory[data-inventory-tab=motion] .avatar-equipment-section,#avatarInventory[data-inventory-tab=motion] .avatar-presets-section{display:none!important}
    #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
-   @media(max-height:460px) and (orientation:landscape){#motionAcademyDialog [data-academy-preview] .avatar-preview{height:clamp(80px,29dvh,125px)}}
+   @media(max-height:560px) and (orientation:landscape){#motionAcademyDialog{width:min(620px,calc(100vw - 16px))}#motionAcademyDialog[open]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#motionAcademyDialog [data-head]{grid-column:1/-1}}
    `;document.head.append(style);
   motionDialog=document.createElement('dialog');motionDialog.id='motionAcademyDialog';motionDialog.setAttribute('aria-labelledby','motionAcademyTitle');motionDialog.innerHTML='<div data-head><h2 id="motionAcademyTitle">모션 아카데미</h2><button type="button" data-close aria-label="닫기">닫기</button></div><div data-academy-preview></div><section data-motion-panel></section>';document.body.append(motionDialog);
   buildMotionPanel(motionDialog.querySelector('[data-motion-panel]'));
+  const academyWindow=attachMovableWorldWindow(motionDialog,motionDialog.querySelector('[data-head]'),{center:true});academyWindowFit=academyWindow.fitWindow;
   motionDialog.querySelector('[data-close]').onclick=()=>motionDialog.close();
-  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());motionDialog.addEventListener('close',()=>{stopAcademyMotionPreview?.();academyMode=false;canvas.focus({preventScroll:true});});
+  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());motionDialog.addEventListener('close',()=>{academyWindow.endWindowDrag();stopAcademyMotionPreview?.();academyMode=false;canvas.focus({preventScroll:true});});
   window.addEventListener('storage',e=>{if(e.key===christmasGiftStore.key||e.key===motionKey){christmasGiftStore.read();motionLoadout.read();if(!skateEffect()){dashTrail.clear();skateWindFX?.clear();}chooseMotionPreview(motionPreviewKind);renderMotion();}});
  }
  // Arcade controls exist only in interiors containing the cabinet.
@@ -3974,48 +4033,7 @@ function makeScarf(){
    window.addEventListener('storage',e=>{if(e.key===portalBook.key){refreshSpellbook();syncPortalSkill();}});
   }
   document.body.append(dialog);
-  // Window drag coordinates are viewport-relative, independent of preview rotation gestures.
-  const dragHead=dialog.querySelector('.avatar-head');
-  dragHead.title='드래그하여 창 이동';
-  let windowPosition=null,windowDrag=null;
-  function clampWindow(x,y,w,h,vw,vh){
-   const clamp=(n,max)=>Math.max(0,Math.min(Math.max(0,max),Number.isFinite(n)?n:0));
-   return {x:clamp(x,vw-w),y:clamp(y,vh-h)};
-  }
-  const touchLayout=matchMedia('(any-pointer:coarse)');
-  function inventoryBottom(vh){
-   if(!touchLayout.matches)return vh;
-   let bottom=vh;
-   for(const control of [stickEl,jumpEl,dashEl]){
-    const r=control.getBoundingClientRect();if(r.width>0&&r.height>0&&r.bottom>0&&r.top<vh)bottom=Math.min(bottom,r.top-8);
-   }
-   // Avoid a zero-height window on unusual very small or partially scrolled viewports.
-   return Math.max(80,bottom);
-  }
-  function placeWindow(x,y){
-   const vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight,bottom=inventoryBottom(vh);
-   const cap=touchLayout.matches?Math.max(72,Math.floor(bottom-8))+'px':'';
-   if(dialog.style.getPropertyValue('--inventory-control-clearance')!==cap){if(cap)dialog.style.setProperty('--inventory-control-clearance',cap);else dialog.style.removeProperty('--inventory-control-clearance');}
-   const r=dialog.getBoundingClientRect();
-   windowPosition=clampWindow(x,y,r.width,r.height,vw,bottom);
-   dialog.style.left=windowPosition.x+'px';dialog.style.top=windowPosition.y+'px';
-  }
-  function fitWindow(){
-   if(!dialog.open)return;
-   const r=dialog.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
-   placeWindow(windowPosition?.x??(touchLayout.matches?Math.max(0,(vw-r.width)/2):Math.max(0,vw-r.width-12)),windowPosition?.y??(touchLayout.matches?8:Math.max(0,(vh-r.height)*.34)));
-  }
-  dragHead.addEventListener('pointerdown',e=>{
-   if(!dialog.open||windowDrag||e.button!==0||e.target.closest('button'))return;
-   const r=dialog.getBoundingClientRect();windowDrag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
-   e.preventDefault();dragHead.setPointerCapture(e.pointerId);dragHead.classList.add('dragging');
-  });
-  dragHead.addEventListener('pointermove',e=>{if(windowDrag?.id!==e.pointerId)return;e.preventDefault();placeWindow(e.clientX-windowDrag.dx,e.clientY-windowDrag.dy);});
-  function endWindowDrag(e){if(!windowDrag||e&&e.pointerId!==windowDrag.id)return;const id=windowDrag.id;windowDrag=null;dragHead.classList.remove('dragging');if(dragHead.hasPointerCapture(id))dragHead.releasePointerCapture(id);}
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])dragHead.addEventListener(event,endWindowDrag);
-  window.addEventListener('resize',fitWindow,{passive:true});
-  window.addEventListener('scroll',()=>{if(touchLayout.matches&&dialog.open)fitWindow();},{passive:true});
-  if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
+  const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'));
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
   for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.textContent=item.shortName||item.name;b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
@@ -4182,7 +4200,8 @@ function makeScarf(){
     if(previewCanvas.width!==pw||previewCanvas.height!==ph){previewCanvas.width=pw;previewCanvas.height=ph;}
     previewCamera.aspect=pw/ph;previewCamera.updateProjectionMatrix();
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
-    const motionView=isMotionPreview(),jumpView=motionView&&motionPreviewKind!=='dash';const d=((jumpView?2.9:motionView?2.15:1.85)/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=jumpView?2.35:1.56;
+    // Keep the same framing for all motion tabs, including the neutral dance placeholder.
+    const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion');const d=((motionView?2.9:1.85)/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=motionView?2.35:1.56;
     previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;

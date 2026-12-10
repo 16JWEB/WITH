@@ -360,8 +360,51 @@ export function applyR40M3LocalPose(data){
   return {...r,points:r.points.map((p,j)=>p.map((x,k)=>r21Mix(x,hip[k]+pose.points[j][k]*scale,w))),flags:r.flags.map(v=>Math.max(1,v)),provenance:'manual_M3_local_pose_root_unverified'};
  })};
 }
+// R44: new audio-aligned reference, manually reviewed 240x514 thumbnails
+// (source seconds = reference PTS +25.07). Approximate 2D arm anchors.
+// Reference is mirrored relative to original M3 for these raised-hand accents.
+// Preserve original hips, shoulders, legs, root, and source torso orientation.
+// Only elbow/wrist offsets are transferred in torso-local coordinates.
+const R44_REF_ARMS=[
+ [903,[[98,236],[75,227],[96,218],[145,228],[162,215],[142,197],[120,288]]],
+ [915,[[101,222],[76,205],[100,180],[143,220],[159,204],[146,169],[121,278]]],
+ [927,[[98,222],[81,209],[103,198],[142,225],[155,219],[137,207],[121,280]]],
+ [939,[[99,222],[82,207],[102,198],[141,229],[150,223],[131,212],[121,280]]],
+ [948,[[97,227],[77,247],[66,243],[136,224],[153,202],[135,176],[116,282]]],
+ [954,[[94,225],[73,215],[91,186],[139,233],[158,248],[143,236],[117,282]]],
+ [963,[[92,225],[72,213],[83,182],[136,234],[154,256],[119,252],[115,286]]],
+ [975,[[92,228],[73,215],[84,184],[136,236],[153,258],[119,255],[116,288]]]
+];
+function r44LocalArm(p,side){
+ const sh=[(p[0][0]+p[3][0])/2,(p[0][1]+p[3][1])/2],hip=p[6],up=[sh[0]-hip[0],sh[1]-hip[1]],n=Math.hypot(...up);
+ const U=[-up[0]/n,up[1]/n],R=[-U[1],U[0]];
+ const j=side===0?3:0; // mirrored reference: exchange sides and horizontal axis
+ return [1,2].map(k=>{const d=[-(p[j+k][0]-p[j][0]),p[j+k][1]-p[j][1]];return [(d[0]*R[0]+d[1]*R[1])/n,(d[0]*U[0]+d[1]*U[1])/n];});
+}
+export function r44ReferenceArmOffsets(f){
+ if(!Number.isFinite(f)||f<=900||f>=979)return null;
+ const K=R44_REF_ARMS;let i=0;while(i+1<K.length&&K[i+1][0]<=f)i++;
+ const [a,p]=K[i],[z,q]=K[Math.min(i+1,K.length-1)],u=a===z?0:r21Smooth(clamp((f-a)/(z-a),0,1));
+ const arms=[0,1].map(s=>{const P=r44LocalArm(p,s),Q=r44LocalArm(q,s);return P.map((v,j)=>v.map((x,k)=>r21Mix(x,Q[j][k],u)));});
+ return {arms,weight:r21Smooth((f-900)/5)*r21Smooth((979-f)/5)};
+}
+export function applyR44ReferenceArms(data){
+ return {...data,frames:data.frames.map(r=>{
+  const pose=r44ReferenceArmOffsets(r.frame);if(!pose)return r;
+  const p=r.points,sh=r21Mid(p[0],p[3]),hip=r21Mid(p[6],p[9]),d=[sh[0]-hip[0],sh[1]-hip[1]],scale=Math.hypot(...d);
+  if(scale<20||!Number.isFinite(scale))return r;
+  const U=d.map(x=>x/scale),R=[-U[1],U[0]],points=p.map(v=>v.slice()),flags=r.flags.slice();
+  for(const s of [0,1])for(const k of [1,2]){
+   const j=s*3+k,[x,y]=pose.arms[s][k-1],shoulder=p[s*3];
+   const target=shoulder.map((v,i)=>v+scale*(x*R[i]+y*U[i]));
+   points[j]=p[j].map((v,i)=>r21Mix(v,clamp(target[i],-250,i===0?1500:950),pose.weight));
+   flags[j]=Math.max(1,flags[j]);
+  }
+  return {...r,points,flags,provenance:'audio_aligned_reference_arm_estimate_source_torso_preserved'};
+ })};
+}
 export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=fullPositionLock}={}){
- const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR40M3LocalPose(applyR21Annotations(composeFullR19(adapted))):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR44ReferenceArms(applyR40M3LocalPose(applyR21Annotations(composeFullR19(adapted)))):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.

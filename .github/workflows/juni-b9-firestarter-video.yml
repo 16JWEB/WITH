@@ -1,0 +1,35 @@
+name: JUNI B9 FIRESTARTER full video review
+on:
+  push:
+    branches: ['admin/juni-b9-firestarter-sync']
+    paths: ['.github/workflows/juni-b9-firestarter-video.yml', 'tools/render-juni-b9-firestarter-video.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chrome
+      - run: |
+          python3 -m http.server 8765 >/tmp/juni-video-server.log 2>&1 &
+          node --experimental-default-type=module tools/render-juni-b9-firestarter-video.mjs
+      - run: |
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -i artifacts/juni-b9-video/frames/%04d.png -i world/assets/firestarter/FIRESTARTER_16s.m4a -map 0:v -map 1:a -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -c:a aac -b:a 192k -t 16 -movflags +faststart artifacts/juni-b9-video/FIRESTARTER_JUNI_B9_16s.mp4
+          ffprobe -v error -show_streams -show_format -of json artifacts/juni-b9-video/FIRESTARTER_JUNI_B9_16s.mp4 > artifacts/juni-b9-video/video-probe.json
+          python3 -c "import json; p=json.load(open('artifacts/juni-b9-video/video-probe.json')); v=next(s for s in p['streams'] if s['codec_type']=='video'); assert int(v['nb_frames'])==480; assert abs(float(p['format']['duration'])-16)<.05; assert any(s['codec_type']=='audio' for s in p['streams'])"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: JUNI-B9-FIRESTARTER-16s-video-review
+          path: |
+            artifacts/juni-b9-video/*.mp4
+            artifacts/juni-b9-video/*.json
+            artifacts/juni-b9-video/endpoint.png
+          if-no-files-found: warn

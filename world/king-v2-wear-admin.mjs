@@ -8,6 +8,11 @@ function attachNativeFashion(T,outfit,rig,metadata,royal){
  const bone=(kind,name,side)=>rig.getObjectByName((side<0?'L':'R')+' '+kind)?.getObjectByName(name);
  const inverse=(name,side)=>new T.Matrix4().fromArray(sourceBone(name,side).matrix).invert();
  const attached=[];
+ for(const side of [-1,1]){
+  for(const name of ['Shoulder','Elbow','Wrist'])if(!bone('arm',name,side)||!sourceBone(name,side))throw Error('Missing native arm '+name);
+  if(!bone('leg','Ankle',side)||!sourceBone('Ankle',side)||!byId[(side<0?'L':'R')+'_TROUSER'])throw Error('Missing native leg');
+ }
+ if(nodes.FAN.children.filter(o=>Number.isFinite(o.userData.open_angle)).length!==16)throw Error('Missing articulated fan pleats');
  function rigid(node,target=rig,neutral=null){
   if(neutral) node.applyMatrix4(neutral);
   target.add(node);
@@ -101,6 +106,7 @@ function attachNativeFashion(T,outfit,rig,metadata,royal){
  driver.setOpen(0);
  control.visible=false;
  return {
+  control,
   tick(dt,eligible){
    control.visible=true;
    royal.stepRoyalItem(T,control,dt,eligible,rig);
@@ -139,5 +145,7 @@ export async function loadKingV2Wear(T,rig,royal,canWear){
  if(!canWear())return null;
  const {scene:outfit}=await new GLTFLoader().loadAsync(new URL('outfit.glb',assets).href);
  if(!canWear()){releaseObjects([outfit]);return null;}
- return attachNativeFashion(T,outfit,rig,metadata,royal);
+ const existing=new Set();rig.traverse(o=>existing.add(o));
+ try{return attachNativeFashion(T,outfit,rig,metadata,royal);}
+ catch(error){const added=[];rig.traverse(o=>{if(!existing.has(o)&&existing.has(o.parent))added.push(o);});releaseObjects([outfit,...added]);for(const node of added)node.removeFromParent();royal.resetRoyalShoulders(rig);throw error;}
 }

@@ -18,7 +18,18 @@ import {createContactRetargeter} from './retarget-contact.mjs';
 import {motionInterpolation} from './motion-sampler.mjs';
 import {adaptationMath,createCharacterAdaptation} from './character-adaptation.mjs';
 import {retargetQualityMath,createRetargetQuality,createRetargetPipeline} from './retarget-quality.mjs';
-import {reconcileGoals,createGoalReconciler} from './retarget-reconcile.mjs';
+import {reconcileGoals,createGoalReconciler,resolveGoalSpace,reachLowerBound} from './retarget-reconcile.mjs';
+function verifyIntent(resolve,bound){
+ const m={finite:(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite),len:v=>Math.hypot(...v),sub:(a,b)=>a.map((v,i)=>v-b[i])};let n=0;
+ const check=(x,s)=>{if(!x)throw Error(s);n++;};
+ for(let i=1;i<=360;i++){
+  const x=i/100;
+  check(resolve("mixed",["armL"],"armL")==="world","anchored");
+  check(resolve("mixed",["armL"],"armR")==="root-relative","free");
+  check(Math.abs(bound(m,[0,0,0],[1,0,0],[1.5,0,0],[x,0,0])-Math.max(0,x-1.5,.5-x))<1e-10,"reach annulus");
+ }
+ return n;
+}
 function verifyGoals(make){
  const m={finite:(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite),add:(a,b)=>a.map((v,i)=>v+b[i]),sub:(a,b)=>a.map((v,i)=>v-b[i])};let n=0;const check=(v,s)=>{if(!v)throw Error(s);n++;};
  for(let i=0;i<360;i++){
@@ -44,7 +55,7 @@ function verifyQuality(make){
  check(m.assess({a:null,b:2},{a:1,b:1}).status==="out-of-tolerance","failure priority");
  return n;
 }
-const m=ikMath(),math=retargetQualityMath();let n=verifyGoals(reconcileGoals);
+const m=ikMath(),math=retargetQualityMath();let n=verifyGoals(reconcileGoals)+verifyIntent(resolveGoalSpace,reachLowerBound);
 const check=(v,s)=>{assert.ok(v,s);n++;},q=d=>[0,0,Math.sin(d*Math.PI/360),Math.cos(d*Math.PI/360)];
 for(const source of ['male','female','usagi'])for(const target of ['male','female','usagi']){
  const a=createProfile(source),d=createProfile(target),s=createSkeleton(a),t=createSkeleton(d),b=createBodyControls(target),h=createHandControls(target),sh=createHandControls(source);
@@ -73,7 +84,17 @@ for(const source of ['male','female','usagi'])for(const target of ['male','femal
  check(v.finalAudit.residuals.contactM<=.005+1e-9,'contact remains protected');
  console.log('A07g',source+'->'+target,'free goal before/after',JSON.stringify(v.reconciliation.before.errors),JSON.stringify(v.reconciliation.after.errors),'world',v.finalAudit.residuals,'goal',v.goalAudit.residuals);
  pipe.reset();const rel=pipe.step({...input,time:0,goalPolicy:'root-relative'});check(rel.reconciliation.goals.policy==='root-relative','explicit alternative policy');
+ const rel2=pipe.step({...input,time:.05,sourceRoot:[.012,0,.004],goalPolicy:'root-relative'});
+ check(rel2.goalAudit.status==='within-tolerance','relative dance intent meets fixture tolerances');
+ check(rel2.finalAudit.limb.count===4,'original absolute audit retained');
+ check(rel2.finalAudit.residuals.contactM<=.005,'relative contact retained');
+ pipe.reset();pipe.step({...input,time:0,goalPolicy:'mixed',worldAnchored:['armL']});
+ const mixed=pipe.step({...input,time:.05,sourceRoot:[.012,0,.004],goalPolicy:'mixed',worldAnchored:['armL']});
+ check(mixed.reconciliation.goals.spaces.armL==='world'&&mixed.reconciliation.goals.spaces.armR==='root-relative','mixed intent');
+ check(mixed.finalAudit.residuals.contactM<=.005,'mixed contact retained');
+ check(mixed.reconciliation.reachBoundsM.armL<=mixed.reconciliation.after.errors.armL+1e-8,'reach lower bound');
+ console.log('A07h',source+'->'+target,'relative',JSON.stringify(rel2.goalAudit.residuals),'original',JSON.stringify(rel2.finalAudit.residuals),'mixed',JSON.stringify(mixed.goalAudit.residuals),'reach',JSON.stringify(mixed.reconciliation.reachBoundsM));
  const bad=quality.audit({pose:v.pose,root:v.root,limbTargets:{armL:[100,100,100]},limits:{limbM:.01}});check(bad.status==='out-of-tolerance','bad target reported');
  console.log(source+'->'+target,'final audit',JSON.stringify(v.finalAudit.residuals),v.finalAudit.status);
 }
-console.log('A07g reconciliation assertions:',n);
+console.log('A07h goal intent assertions:',n);

@@ -8,7 +8,7 @@ export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress
 export const PAID_FASHION_PRICES=Object.freeze({...CHARACTER_FASHION_PRICES,...Object.fromEntries(PAID_FASHION_ITEMS.map(p=>[p.id,p.price]))});
 // Moon cosmetics are now available in both public and test shops.
 export const TEST_ONLY_FASHION=id=>false;
-export const PURCHASABLE_SETS=Object.freeze({'moon-preview-set':Object.freeze(['moon-hair','moon-wand','moon-blouse','moon-skirt','moon-boots']),'elsa-preview-set':Object.freeze(['elsa-hair','elsa-dress','elsa-cape','elsa-shoes']),'pikachu-preview-set':Object.freeze(['pikachu-outfit','pikachu-tail']),'mojiri-preview-set':Object.freeze(['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet'])});
+export const PURCHASABLE_SETS=Object.freeze({'gamst-preview-set':Object.freeze(['gamst-goggles','gamst-watergun']),'moon-preview-set':Object.freeze(['moon-hair','moon-wand','moon-blouse','moon-skirt','moon-boots']),'elsa-preview-set':Object.freeze(['elsa-hair','elsa-dress','elsa-cape','elsa-shoes']),'pikachu-preview-set':Object.freeze(['pikachu-outfit','pikachu-tail']),'mojiri-preview-set':Object.freeze(['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet'])});
 export const fashionPurchaseParts=id=>PURCHASABLE_SETS[id]||(Object.hasOwn(PAID_FASHION_PRICES,id)?[id]:null);
 export const paidFashion=id=>typeof id==='string'&&Object.hasOwn(PAID_FASHION_PRICES,id);
 export const fashionOwned=(id,owned)=>!paidFashion(id)||owned.has(id);

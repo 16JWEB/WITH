@@ -293,7 +293,13 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     const amount=Math.max(waist,gun,pinky)*reviewW;if(amount<=0)continue;
     const hand=b['hand'+s],rest=handRest[s];
     let forward,normal;
-    if(waist>=gun&&waist>=pinky){forward=V().set(s==='L'?1:-1,-.12,0);normal=V().set(0,0,1);}
+    if(waist>=gun&&waist>=pinky){
+     // Estimated back-of-hand waist contact: orient in pelvis space, not camera space.
+     const pelvis=b.pelvis??b.hips??b.hip;
+     const rotation=pelvis?pelvis.getWorldQuaternion(Q()):target.group.getWorldQuaternion(Q());
+     forward=V().set(s==='L'?1:-1,-.12,0).applyQuaternion(rotation);
+     normal=V().set(0,0,1).applyQuaternion(rotation);
+    }
     else {
      // Follow the actual posed forearm; avoid an abrupt synthetic 180-degree wrist flip.
      const fore=b['forearm'+s].getWorldPosition(V()),wrist=hand.getWorldPosition(V());
@@ -305,7 +311,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     const world=basis(forward,forward.clone().cross(normal));
     if(world){
      const goal=hand.parent.getWorldQuaternion(Q()).invert().multiply(world).multiply(rest.basis.clone().invert()).normalize();
-     hand.quaternion.slerp(goal,amount*.85).normalize();target.group.updateMatrixWorld(true);
+     hand.quaternion.slerp(goal,amount*(waist>=gun&&waist>=pinky?1:.85)).normalize();target.group.updateMatrixWorld(true);
     }
     const gesture=gun>waist&&gun>=pinky?'gun':pinky>waist?'pinky':'waist';
     // Curl toward the palm in the wrist's current frame, not a fixed Euler axis.
@@ -313,7 +319,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     for(const j of rest.joints){
      const name=fingers[Math.floor((j.index-1)/4)],seg=(j.index-1)%4;
      const straight=gesture==='gun'&&(name==='index'||name==='thumb')||gesture==='pinky'&&name==='pinky';
-     if(gesture==='waist'||straight){j.bone.quaternion.slerp(j.rest,amount*(straight?.95:.6));}
+     if(gesture==='waist'||straight){j.bone.quaternion.slerp(j.rest,amount*(straight?.95:waist>=gun&&waist>=pinky?1:.6));}
      else {
       const angle=[.68,1.2,1.55][seg]??1.2;
       const direction=V().set(0,Math.cos(angle),-Math.sin(angle)).applyQuaternion(palmWorld).applyQuaternion(j.bone.parent.getWorldQuaternion(Q()).invert());

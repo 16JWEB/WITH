@@ -777,7 +777,7 @@ function earGeo(vivid=vividAppearance,colorsOnly=false){
 const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',vertexColors:true,roughness:vividAppearance?.72:.82,metalness:0});
 const earMesh=earGeo(),pawGeo=new T.SphereGeometry(1,40,28),ears=[],arms=[],feet=[];
 startupStep='캐릭터 모델';
-const {createWorldRig}=await import('./world-rig-v3.js?v=5');
+const {createWorldRig}=await import('./world-rig-v3.js?v=6');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
  const ear=new T.Group();ear.position.set(side*.156,1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
@@ -962,7 +962,7 @@ const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
- function createWindEffects(T,scene,{compact=false,indoors=false}={}){
+ function createWindEffects(T,scene,{compact=false,indoors=false,preview=false}={}){
   const tau=Math.PI*2,rand=Math.random,range=(a,b)=>a+(b-a)*rand(),dummy=new T.Object3D();
   const root=new T.Group();root.name='Jump and dash · air ribbons';scene.add(root);
   const batches=[];
@@ -1002,7 +1002,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z
   }
   function ring(x,y,z,r,life,rx,ry,alpha){put(rings,x,y,z,0,0,0,life,r,rx,ry,0,alpha,1.15);}
   function burst(kind,pos,height,heading,power=1){
-   const x=pos.x,z=pos.z,y=(terrainMesh?pos.y:0)+Math.max(.09,height+.09),hx=Math.sin(heading),hz=Math.cos(heading);
+   const x=pos.x,z=pos.z,y=(!preview&&terrainMesh?pos.y:0)+Math.max(.09,height+.09),hx=Math.sin(heading),hz=Math.cos(heading);
    const air=kind==='double'||kind==='airDash',dash=kind==='airDash'||kind==='groundDash',land=kind==='land';
    const strength=indoors?.65:Math.max(.4,Math.min(1.25,power)),n=compact?5:9;
    if(dash){ring(x,y+.55,z,.66*strength,.26,0,heading,.59);}
@@ -1023,7 +1023,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z
    const hx=dx/dist,hz=dz/dist,h=Math.atan2(hx,hz);carry+=dist*(isAir?(compact?5:8):(compact?2:4));
    const n=Math.min(compact?3:5,Math.floor(carry));carry=Math.min(1,carry-n);
    for(let i=0;i<n;i++){
-    const back=dist*(i+.5)/n+.35,side=range(-.62,.62),x=pos.x-hx*back+hz*side,z=pos.z-hz*back-hx*side,y=(terrainMesh?groundHeightAt(x,z):0)+Math.max(.13,height+range(.18,1.06));
+    const back=dist*(i+.5)/n+.35,side=range(-.62,.62),x=pos.x-hx*back+hz*side,z=pos.z-hz*back-hx*side,y=(!preview&&terrainMesh?groundHeightAt(x,z):0)+Math.max(.13,height+range(.18,1.06));
     put(streaks,x,y,z,-hx*.8,range(-.15,.15),-hz*.8,range(.15,.28),range(.045,.072),Math.PI/2,h,0,isAir?.8:.56,-.45,.28,isAir?10:7,.28);
     if(isAir&&i===0)put(arcs,x,y,z,-hx*.6,.15,-hz*.6,.23,.48,0,h,range(-1.7,1.7),.5,.35,1,1,1);
    }
@@ -1227,40 +1227,64 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearFashion(){return !!(fashionClerk&&fashionOpen&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
- let motionDialog=null,motionToggle=null,academyMode=false,motionTab='move';
+ let motionDialog=null,motionInventoryPanel=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null;
+ function chooseMotionPreview(kind){motionPreviewKind=kind;motionPreviewSerial++;}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
  if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
  function requestAcademy(){if(!nearAcademy())return false;openMotion(true);academyAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshAcademyAction(){if(!academyAction)return;const show=!touchInteractionMedia.matches&&nearAcademy();academyAction.hidden=!show;if(!show)return;const p=academyCoach.label;academyPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(academyPoint.x)<=.85&&Math.abs(academyPoint.y)<=.85&&Math.abs(academyPoint.z)<=1;academyAction.style.left=visible?(academyPoint.x*.5+.5)*100+'%':'50%';academyAction.style.top=visible?(.5-academyPoint.y*.5)*100+'%':'76%';}
- function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();motionToggle.setAttribute('aria-expanded','true');}
+ function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
+ function buildMotionPanel(panel){
+  panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
+  for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');renderMotion();};
+ }
  function renderMotion(){
-  if(!motionDialog)return;
-  motionDialog.querySelector('h2').textContent=academyMode?'모션 아카데미':'모션';
-  motionDialog.querySelector('[data-intro]').textContent=academyMode?'루미: 반가워! 스케이트는 크리스마스 선물상자에서 무료로 받을 수 있어. 신규 강좌는 준비 중이야.':'대시·대시점프·스케이트 이펙트를 각각 장착할 수 있습니다.';
-  for(const b of motionDialog.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
-  const list=motionDialog.querySelector('[data-list]');list.replaceChildren();
+  const panel=academyMode?motionDialog?.querySelector('.with-motion-panel'):motionInventoryPanel;if(!panel)return;
+  const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner)owner.dataset.motionDance=String(motionTab==='dance');
+  panel.querySelector('[data-error]').textContent='';
+  for(const b of panel.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
+  const list=panel.querySelector('[data-list]');list.replaceChildren();
   const owned=motionLoadout.owned,selected=motionLoadout.value;
   if(motionTab!=='dance'){
-   const rows=motionTab==='move'?[['대시','dash','전력 질주'],['대시점프','jump','전방 도약']]:[['대시·대시점프 통합 이펙트','effect','없음']];
+   const rows=motionTab==='move'?[['대시','dash','전력 질주'],['대시점프','jump','전방 도약']]:[['이펙트','effect','없음']];
    for(const [name,key,basic] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;row.append(title);
-    const pick=document.createElement('select');pick.setAttribute('aria-label',name);pick.style.cssText='max-width:55%;min-height:42px;background:#fff;color:#493c60;border:1px solid #bba8d7;border-radius:8px';
-    for(const [v,label] of [[key==='effect'?'none':'basic',basic],['skate',key==='effect'?'스케이트 이펙트':'스케이트']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label+(v==='skate'&&!owned?' · 선물 미획득':'');opt.disabled=v==='skate'&&!owned;pick.append(opt);}
-    pick.value=selected[key];pick.onchange=()=>{if(!worldAccess()||!motionLoadout.select(key,pick.value)){pick.value=motionLoadout.value[key];motionDialog.querySelector('[data-intro]').textContent='장착을 저장하지 못했습니다.';return;}if(key==='effect'&&!skateEffect()){dashTrail.clear();windFX?.clear();}renderMotion();};row.append(pick);list.append(row);}
-   const note=document.createElement('p');note.style.cssText='font-size:12px;line-height:1.6';note.textContent=owned?'스케이트 대시 · 스케이트 대시점프 · 스케이트 이펙트 보유 중':'크리스마스 별빛 환영 선물상자에서 무료 지급';list.append(note);return;
+    const controls=document.createElement('div');controls.className='motion-row-controls';
+    const pick=document.createElement('select');pick.setAttribute('aria-label',name);
+    for(const [v,label] of [[key==='effect'?'none':'basic',basic],['skate',key==='effect'?'스케이트 이펙트':'스케이트']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label+(v==='skate'&&!owned?' · 미습득':'');opt.disabled=v==='skate'&&!owned;pick.append(opt);}
+    pick.value=selected[key];pick.onchange=()=>{if(!worldAccess()||!motionLoadout.select(key,pick.value)){pick.value=motionLoadout.value[key];panel.querySelector('[data-error]').textContent='장착을 저장하지 못했습니다.';return;}if(key==='effect'&&!skateEffect()){dashTrail.clear();windFX?.clear();}chooseMotionPreview(key);renderMotion();};
+    const play=document.createElement('button');play.type='button';play.className='motion-preview-play';play.textContent='미리보기';play.setAttribute('aria-label',name+' 미리보기');play.onclick=()=>chooseMotionPreview(key);controls.append(pick,play);row.append(controls);list.append(row);}
+   return;
   }
-  const pending=document.createElement('div');pending.setAttribute('role','status');pending.style.cssText='padding:24px 8px;text-align:center;color:#49325e';const label=document.createElement('strong');label.textContent='준비 중';label.style.cssText='font-size:16px;font-weight:800';pending.append(label);list.append(pending);
+  const pending=document.createElement('div');pending.setAttribute('role','status');pending.className='motion-pending';pending.textContent='준비 중';list.append(pending);
  }
  function mountMotion(){
   if(!worldAccess())return;
-  const style=document.createElement('style');style.textContent='#motionToggle{min-height:42px;font-weight:750;padding:6px 9px;touch-action:manipulation}#motionAcademyDialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:14px;box-sizing:border-box;background:#f5effb;color:#493c60;border:1px solid #baa7d5;border-radius:16px;overflow:auto}#motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog button{border:1px solid #bba8d7;border-radius:9px;background:#ece3f7;color:#493c60;min-height:40px;padding:6px 10px;font-weight:700;touch-action:manipulation}#motionAcademyDialog button[aria-pressed=true]{background:#8971af;color:white}#motionAcademyDialog [data-tabs]{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;position:sticky;top:0;background:#f5effb;padding:4px 0}#motionAcademyDialog .motion-row{display:flex;align-items:center;gap:8px;padding:10px 5px;border-bottom:1px solid #dcd0eb}#motionAcademyDialog .motion-row strong{flex:1;font-size:14px}#motionAcademyDialog .motion-row span{font-size:12px;color:#675782}#motionAcademyDialog [data-intro]{font-size:13px;line-height:1.5}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px}@media(max-width:650px){#motionToggle{font-size:12px;padding:6px 7px}#stage.has-avatar-menu #hud{max-width:max(40px,calc(100% - 270px))}}';document.head.append(style);
-  motionToggle=document.createElement('button');motionToggle.id='motionToggle';motionToggle.type='button';motionToggle.textContent='모션';motionToggle.setAttribute('aria-haspopup','dialog');motionToggle.setAttribute('aria-controls','motionAcademyDialog');motionToggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(motionToggle);motionToggle.onclick=()=>openMotion(false);
-  motionDialog=document.createElement('dialog');motionDialog.id='motionAcademyDialog';motionDialog.setAttribute('aria-labelledby','motionAcademyTitle');motionDialog.innerHTML='<div data-head><h2 id="motionAcademyTitle">모션</h2><button type="button" data-close aria-label="닫기">닫기</button></div><p data-intro></p><div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-list></div>';document.body.append(motionDialog);
+  const style=document.createElement('style');style.textContent=`
+   #motionAcademyDialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;box-sizing:border-box;background:#f5effb;color:#392650;border:1px solid #baa7d5;border-radius:16px;overflow:auto}
+   #motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+   html body #motionAcademyDialog button,html body .with-motion-panel button{border:1px solid #bba8d7;border-radius:8px;background:#e8e0f1;color:#30233f;min-height:32px;padding:4px 6px;font-weight:750;touch-action:manipulation}
+   html body .with-motion-panel [data-tabs] button[aria-pressed=true]{background:#d8c7ef;border-color:#9677b9;color:#2f1b48;font-weight:800}
+   .with-motion-panel [data-tabs]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px 0}
+   .with-motion-panel .motion-row{display:flex;flex-direction:column;gap:5px;padding:8px 3px;border-bottom:1px solid #dcd0eb;color:#30233f}
+   .with-motion-panel .motion-row strong{font-size:13px;font-weight:750}.motion-row-controls{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+   html body .with-motion-panel select{flex:1 1 80px;min-width:0;width:0;min-height:32px;background:#fff;color:#30233f;border:1px solid #bba8d7;border-radius:8px;font-size:12px;font-weight:700;padding:3px}
+   .with-motion-panel .motion-preview-play{font-size:11px;white-space:nowrap}.with-motion-panel [data-error]{font-size:12px;color:#94344b}.with-motion-panel [data-error]:empty{display:none}
+   .motion-pending{padding:20px 4px;text-align:center;font-size:15px;font-weight:800;color:#49325e}
+   #motionAcademyDialog [data-academy-preview] .avatar-preview{position:relative;height:clamp(110px,30dvh,220px);overflow:hidden;border:1px solid #c6b4d9;border-radius:10px;background:#e6dfef;touch-action:none}
+   #motionAcademyDialog .avatar-preview canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#motionAcademyDialog .avatar-preview canvas[hidden]{display:none}
+   #motionAcademyDialog .avatar-preview-section h3{margin:3px 0;font-size:12px}#motionAcademyDialog .preview-tools{display:flex;gap:3px;margin:4px 0}#motionAcademyDialog .preview-tools button{flex:1;min-height:29px;padding:2px;font-size:12px}
+   #motionAcademyDialog .preview-clear,#avatarInventory[data-inventory-tab=motion] .preview-clear{display:none!important}
+   #motionAcademyDialog[data-motion-dance=true] [data-academy-preview],#avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
+   #avatarInventory .with-motion-panel[hidden]{display:none!important}#avatarInventory[data-inventory-tab=motion] .avatar-equipment-section,#avatarInventory[data-inventory-tab=motion] .avatar-presets-section{display:none!important}
+   #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+   @media(max-height:460px) and (orientation:landscape){#motionAcademyDialog [data-academy-preview] .avatar-preview{height:clamp(80px,29dvh,125px)}}
+   `;document.head.append(style);
+  motionDialog=document.createElement('dialog');motionDialog.id='motionAcademyDialog';motionDialog.setAttribute('aria-labelledby','motionAcademyTitle');motionDialog.innerHTML='<div data-head><h2 id="motionAcademyTitle">모션 아카데미</h2><button type="button" data-close aria-label="닫기">닫기</button></div><div data-academy-preview></div><section data-motion-panel></section>';document.body.append(motionDialog);
+  buildMotionPanel(motionDialog.querySelector('[data-motion-panel]'));
   motionDialog.querySelector('[data-close]').onclick=()=>motionDialog.close();
-  for(const b of motionDialog.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;renderMotion();};
-  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());motionDialog.addEventListener('close',()=>{motionToggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});
-  window.addEventListener('storage',e=>{if(e.key===christmasGiftStore.key||e.key===motionKey){christmasGiftStore.read();motionLoadout.read();if(!skateEffect()){dashTrail.clear();windFX?.clear();}if(motionDialog.open)renderMotion();}});
-  renderMotion();
+  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());motionDialog.addEventListener('close',()=>{stopAcademyMotionPreview?.();academyMode=false;canvas.focus({preventScroll:true});});
+  window.addEventListener('storage',e=>{if(e.key===christmasGiftStore.key||e.key===motionKey){christmasGiftStore.read();motionLoadout.read();if(!skateEffect()){dashTrail.clear();windFX?.clear();}chooseMotionPreview(motionPreviewKind);renderMotion();}});
  }
  // Arcade controls exist only in interiors containing the cabinet.
  const catchArcade=wordCabinets?.catchArcade??null,alchemyArcade=wordCabinets?.cabinetResults?.find(c=>c.kind==='word-alchemist')??null;
@@ -2056,6 +2080,7 @@ function applyMochiElastic(dt,speed){
 const restFeet=feet.map(f=>({x:f.position.x,y:f.position.y,z:f.position.z}));
  const restArms=arms.map(a=>({x:a.position.x,y:a.position.y}));
  // Figure-skating spiral: one planted foot, one trailing foot, spread arms and forward lean.
+ function createPoseDriver({rig,arms,feet,ears,restFeet,restArms,motion,elastic=null}){
  function poseSpiralDash(d){
   const w=smooth01(d.age/.15)*(1-smooth01((d.age-.67)/.23))*(d.releaseAge===null?1:1-smooth01(d.releaseAge/GROUND_DASH_RELEASE));
   if(w<=0)return;
@@ -2136,7 +2161,7 @@ function poseAxelLanding(a){
  }
  // Ground contact is handled by the V3 rig.
 }
-function poseCharacter(dt,actualSpeed){
+function poseCharacter(dt,actualSpeed,{groundDash,axel,axelLanding,jump,vy,jumpCount,dashing,t}){
  const basicGround=groundDash&&(groundDash.prep?groundDash.prep.skin==='basic':groundDash.skin==='basic'),basicLand=axelLanding?.skin==='basic';
  const label=updateMotion(motion,dt,(groundDash&&!basicGround||axelLanding&&!basicLand)?0:actualSpeed,jump,vy,jumpCount,dashing,t,!!basicGround);
  // Squash/tilt occur around the rig base; physical jump remains a separate exact offset.
@@ -2144,7 +2169,7 @@ function poseCharacter(dt,actualSpeed){
  rig.position.y=jump+motion.bodyY;
  rig.scale.set(motion.sx,motion.sy,motion.sz);
  for(let i=0;i<2;i++){const l=motion.limbs[i];feet[i].position.x=restFeet[i].x;arms[i].position.x=restArms[i].x;arms[i].position.y=restArms[i].y;feet[i].position.y=restFeet[i].y+l.fy;feet[i].position.z=restFeet[i].z+l.fz;feet[i].rotation.x=l.fx;arms[i].rotation.x=l.arm;arms[i].rotation.z=l.armZ;ears[i].rotation.x=l.earX;ears[i].rotation.z=l.earZ;}
- if(appearanceMode>=6)applyMochiElastic(dt,actualSpeed);
+ elastic?.(dt,actualSpeed);
  if(axel){if(axel.skin==='basic'){const p=clamp01(axel.age/AXEL_DURATION),lift=smooth01(p/.18),tuck=lift*(1-smooth01((p-.58)/.42)),reach=smooth01((p-.63)/.37);
    rig.rotation.x=mix(.23,-.06,smooth01(p));rig.rotation.z=0;rig.scale.y=mix(rig.scale.y,1.035,tuck);
    for(let i=0;i<2;i++){const lead=i===axel.support?1:-1;feet[i].position.y=restFeet[i].y+.04+.16*tuck;feet[i].position.z=restFeet[i].z+lead*.12*(1-reach)+.10*reach;feet[i].rotation.x=.12+.22*tuck-.24*reach;arms[i].rotation.x=mix(-.75,.20,reach)+lead*.17*(1-tuck);arms[i].rotation.z=(i===0?-1:1)*(.16+.15*reach);ears[i].rotation.x=mix(-.23,.08,reach);}return '기본 · 전방 도약';}poseAxel(axel);return '쿼드러플 악셀 · 4½회전';}
@@ -2152,9 +2177,15 @@ function poseCharacter(dt,actualSpeed){
  if(groundDash){const d=groundDash;if(basicGround){const w=smooth01(Math.max(0,actualSpeed-RUN_SPEED)/(DASH_SPEED-RUN_SPEED)),prep=d.prep?smooth01(d.prep.age/BASIC_TAKEOFF):0;
    rig.rotation.x=mix(rig.rotation.x,.30,w);rig.rotation.z*=1-.35*w;rig.scale.y*=1-.09*prep;
    for(let i=0;i<2;i++){feet[i].position.z=restFeet[i].z+(feet[i].position.z-restFeet[i].z)*(1+.35*w);feet[i].position.y+=.08*prep;feet[i].rotation.x*=1+.14*w;arms[i].rotation.x=mix(arms[i].rotation.x*(1+.45*w),-.50,prep);ears[i].rotation.x=mix(ears[i].rotation.x,-.24,w);}
-   return d.prep?'기본 · 도약 준비':'기본 · 전력 질주';}d.style.apply(d);if(d.prep){poseSkatingPrep(d);return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
+   return d.prep?'기본 · 도약 준비':'기본 · 전력 질주';}poseSpiralDash(d);if(d.prep){poseSkatingPrep(d);return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
  return label;
 }
+
+ return {poseCharacter,poseSpiralDash};
+}
+const livePoseDriver=createPoseDriver({rig,arms,feet,ears,restFeet,restArms,motion,elastic:(dt,speed)=>{if(appearanceMode>=6)applyMochiElastic(dt,speed);}});
+function poseSpiralDash(d){return livePoseDriver.poseSpiralDash(d);}
+function poseCharacter(dt,actualSpeed){return livePoseDriver.poseCharacter(dt,actualSpeed,{groundDash,axel,axelLanding,jump,vy,jumpCount,dashing,t});}
 const focus=new T.Vector3(0,1.25,0),goal=new T.Vector3();let oldStatus='',firstFrame=true;
 // Analytic camera obstruction against the tree canopy and trunk approximations.
 function raySphere(ox,oy,oz,dx,dy,dz,cx,cy,cz,r,protectInside=false){
@@ -3912,7 +3943,8 @@ function makeScarf(){
   let showSpellInventory=()=>{};
   if(portalBook&&worldAccess()){
    const layout=dialog.querySelector('.avatar-layout'),tabs=document.createElement('div');tabs.className='avatar-item-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','인벤토리 분류');
-   const avatarTab=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';generalTab.textContent='일반 아이템';
+   const avatarTab=document.createElement('button'),motionTabButton=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,motionTabButton,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';motionTabButton.textContent='모션';generalTab.textContent='일반 아이템';
+   motionInventoryPanel=document.createElement('section');motionInventoryPanel.hidden=true;buildMotionPanel(motionInventoryPanel);layout.querySelector('.avatar-scroll').append(motionInventoryPanel);
    const spell=document.createElement('section');spell.id='avatarGeneralItems';spell.className='avatar-spellbook';spell.hidden=true;
    const heading=document.createElement('h3');heading.textContent='일반 아이템';
    const card=document.createElement('div');card.className='spellbook-card';card.hidden=true;
@@ -3931,9 +3963,9 @@ function makeScarf(){
    learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
    function showLearned(){clear();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
 
-   function selectTab(tab){active=tab==='general'?'general':'avatar';layout.hidden=active==='general';spell.hidden=active!=='general';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='general')spell.scrollTop=0;else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
+   function selectTab(tab){active=tab==='general'?'general':tab==='motion'?'motion':'avatar';dialog.dataset.inventoryTab=active;layout.hidden=active==='general';spell.hidden=active!=='general';motionInventoryPanel.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active==='general')spell.scrollTop=0;else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
    refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='received'?'마법서를 읽어 스킬을 습득하세요.':portalBook.unlocked?'순간이동 스킬 습득 완료 · 보유한 일반 아이템이 없습니다.':'보유한 일반 아이템이 없습니다.';};
-   avatarTab.onclick=()=>selectTab('avatar');generalTab.onclick=()=>selectTab('general');
+   avatarTab.onclick=()=>selectTab('avatar');motionTabButton.onclick=()=>selectTab('motion');generalTab.onclick=()=>selectTab('general');
    read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
    window.addEventListener('storage',e=>{if(e.key===portalBook.key){refreshSpellbook();syncPortalSkill();}});
@@ -3988,7 +4020,8 @@ function makeScarf(){
 
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
-  const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status');
+  const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status'),previewSection=dialog.querySelector('.avatar-preview-section'),homePreviewLayout=dialog.querySelector('.avatar-layout');
+  let academyPreviewMode=false,motionPreviewState=null,previewMotionWasActive=false,previewMotionAt=0;
   let previewScene=null,previewRig=null,previewCamera=null,previewEar=null,previewActive=false,previewDirty=true,previewAppearanceRevision=-1;
   let previewYaw=0,previewPitch=.06,previewZoom=1,previewPanX=0,previewPanY=0,previewW=0,previewH=0;
   let previewCanvas=null,previewCtx=null;
@@ -4070,16 +4103,64 @@ function makeScarf(){
    previewStatus.textContent='';
   }
   function stopPreview(){
-   previewActive=false;
+   previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
    if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
    previewW=previewH=0;previewDirty=true;
   }
   let moonPreviewAt=0;
+  // One isolated animation driver and two fixed-size particle pools; reuse the world WebGL context.
+  function isMotionPreview(){return !fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion')&&motionTab!=='dance';}
+  function prepareMotionPreview(){
+   if(motionPreviewState)return motionPreviewState;
+   const pa=arms.map(a=>{const o=new T.Object3D();o.position.copy(a.position);return o;}),pf=feet.map(f=>{const o=new T.Object3D();o.position.copy(f.position);return o;});
+   // Use neutral channel coordinates, never the player's current moving pose.
+   pa.forEach((o,i)=>o.position.set(restArms[i].x,restArms[i].y,.015));pf.forEach((o,i)=>o.position.set(restFeet[i].x,restFeet[i].y,restFeet[i].z));
+   const pe=['Ear L','Ear R'].map(n=>previewRig.getObjectByName(n)?.parent);if(pe.some(x=>!x))throw Error('Motion preview ear missing');
+   const bridge=createWorldRig(T,previewRig,plush,pa,pf,{existing:true,heightAt:()=>0});
+   const trail=createDashTrail(T,previewScene,{winter,compact:true,enhanced:true,surfaceHeight:()=>0}),wind=createWindEffects(T,previewScene,{compact:true,preview:true});
+   const state={pa,pf,pe,bridge,trail,wind,driver:null,serial:-1,age:0,stage:'',lastCycle:-1};
+   motionPreviewState=state;return state;
+  }
+  function resetMotionPose(p){
+   p.driver=createPoseDriver({rig:previewRig,arms:p.pa,feet:p.pf,ears:p.pe,restFeet,restArms,motion:makeMotionState()});
+   p.driver.poseCharacter(.04,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:0});p.bridge.sync();p.trail.clear();p.wind.clear();previewDirty=true;
+  }
+  function stepMotionPreview(now){
+   if(!isMotionPreview()){if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}return;}
+   if(previewMotionWasActive&&now-previewMotionAt<32)return;
+   const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
+   if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
+   previewMotionWasActive=true;p.age+=dt;
+   const cfg=motionLoadout.value,kind=motionPreviewKind,showFx=cfg.effect==='skate',jumpDemo=kind==='jump'||kind==='effect',prep=dashJumpPrep(cfg.jump,0,DASH_SPEED),prepTime=prep.turn+prep.hold+prep.forward,landTime=jumpRecovery(prep);
+   const dashTime=.9,lead=.35,cycle=jumpDemo?lead+dashTime+prepTime+AXEL_DURATION+landTime+.55:lead+dashTime+.32+.55;
+   const cycleId=Math.floor(p.age/cycle),time=p.age%cycle;
+   if(cycleId!==p.lastCycle){resetMotionPose(p);p.stage='';p.lastCycle=cycleId;}
+   let d=null,a=null,l=null,h=0,v=0,speed=0,stage='idle';
+   if(time>=lead){const x=time-lead;
+    if(x<dashTime){stage='dash';speed=mix(RUN_SPEED,DASH_SPEED,smooth01(x/.10));d={age:x,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:null,releaseAge:null};}
+    else if(jumpDemo){let q=x-dashTime;
+     if(q<prepTime){stage='prep';speed=DASH_SPEED;d={age:.72,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:{...prep,age:q},releaseAge:null};}
+     else if((q-=prepTime)<AXEL_DURATION){stage='air';speed=DASH_SPEED;a={...prep,age:q,heading:0};v=GRAVITY*(AXEL_DURATION/2-q);h=Math.max(0,GRAVITY*.5*q*(AXEL_DURATION-q));}
+     else if((q-=AXEL_DURATION)<landTime){stage='land';speed=mix(DASH_SPEED,RUN_SPEED,smooth01(q/landTime));l={...prep,age:q,heading:0};}
+    }else if(x<dashTime+.32){stage='release';const q=x-dashTime;speed=mix(DASH_SPEED,0,smooth01(q/.32));d={age:.72,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:null,releaseAge:q};}
+   }
+   p.driver.poseCharacter(dt,speed,{groundDash:d,axel:a,axelLanding:l,jump:h,vy:v,jumpCount:a?1:0,dashing:false,t:p.age});
+   p.bridge.sync({dash:d&&(d.prep?d.prep.skin!=='basic':d.skin!=='basic')?d:null,axel:a?.skin==='basic'?null:a,landing:l?.skin==='basic'?null:l,air:!!a,dt,blendKey:a?a.skin+'-air':l?l.skin+'-land':d?(d.prep?d.prep.skin+'-prep':d.skin+'-dash'):'normal'});
+   const pos={x:0,y:0,z:0};
+   if(showFx){if(stage!==p.stage){if(stage==='dash')p.wind.burst('groundDash',pos,0,0,.75);if(stage==='air')p.wind.burst('jump',pos,h,0,1.15);if(stage==='land')p.wind.burst('land',pos,0,0,1.15);}
+    if(d&&!d.prep||a)p.wind.trail(dt,pos,h,0,speed*dt,!!a);else p.wind.idle();
+    if(d||l)p.trail.emit(dt,p.bridge.contacts,(d||l).support,0,speed*dt,(d?.prep||l)? .45:d.age);else p.trail.idle();
+   }else{p.trail.clear();p.wind.clear();}
+   p.trail.update(dt);p.wind.update(dt);p.stage=stage;previewDirty=true;
+  }
+  startAcademyMotionPreview=()=>{if(previewActive)stopPreview();academyPreviewMode=true;motionDialog.querySelector('[data-academy-preview]').append(previewSection);startPreview();};
+  stopAcademyMotionPreview=()=>{if(!academyPreviewMode)return;stopPreview();academyPreviewMode=false;homePreviewLayout.prepend(previewSection);};
   function previewFrame(){
    if(!previewActive)return;
-   const activeDialog=fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
+   const activeDialog=academyPreviewMode?motionDialog:fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
+   try{stepMotionPreview(performance.now());}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
@@ -4095,7 +4176,7 @@ function makeScarf(){
     if(previewCanvas.width!==pw||previewCanvas.height!==ph){previewCanvas.width=pw;previewCanvas.height=ph;}
     previewCamera.aspect=pw/ph;previewCamera.updateProjectionMatrix();
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
-    const d=(1.85/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=1.56;
+    const motionView=isMotionPreview(),jumpView=motionView&&motionPreviewKind!=='dash';const d=((jumpView?2.9:motionView?2.15:1.85)/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=jumpView?2.35:1.56;
     previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;
@@ -4205,11 +4286,11 @@ function makeScarf(){
   });
   dialog.addEventListener('keyup',e=>{const k=key(e);if(allowed.has(k))release(k);e.stopPropagation();});
   function open(){
-   if(!avatarAccess()||dialog.open||fashionShop?.dialog.open||arcadeUI?.isOpen||rideState)return;
+   if(!avatarAccess()||dialog.open||motionDialog?.open||fashionShop?.dialog.open||arcadeUI?.isOpen||rideState)return;
    if(previewActive)stopPreview();
    // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
    if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
-   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(portalBook.state==='received')showSpellInventory();dialog.querySelector('.avatar-scroll').scrollTop=0;dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
+   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(dialog.dataset.inventoryTab==='motion'){academyMode=false;chooseMotionPreview('dash');renderMotion();}if(portalBook.state==='received')showSpellInventory();dialog.querySelector('.avatar-scroll').scrollTop=0;dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   openSpellInventory=()=>{if(!avatarAccess()||!portalBook)return;if(!dialog.open)open();if(dialog.open){showSpellInventory();dialog.scrollTop=0;}};

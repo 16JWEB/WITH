@@ -1,3 +1,4 @@
+import {PIKACHU_AUDIO_DATA} from './pikachu-original-audio.mjs?v=1';
 // Cosmetic, non-targeted Pikachu idle. No world movement, hits or projectiles.
 export const PIKACHU_IDLE_WAIT=8,PIKACHU_IDLE_DURATION=4.87;
 export const PIKACHU_CHEEK_TAP=.22,PIKACHU_FALL_START=4.39,PIKACHU_LAND=4.74;
@@ -17,26 +18,19 @@ export function samplePikachuElectric(t){
  const flash=ease((t-2.30)/.12)*(1-ease((t-4.22)/.34));
  return {prep,jump,tuck,landing,hands,release,tap,charge,burst,flash,closed:(t>=.16&&t<.60)||(t>=1.06&&t<PIKACHU_FALL_START)};
 }
-// Original, synthesized short cheek-tap SFX; no extracted anime audio.
+// Bundled user-provided reference audio; synthesized tap only as a playback fallback.
 let cheekAudio=null,cheekBuffer=null,originalBuffer=null,originalSource=null,originalStart=0;
-const ORIGINAL_KEY='with.admin.pikachu.original.v1';
-let originalData=null,decodePending=null;
+const originalData=PIKACHU_AUDIO_DATA;
+let decodePending=null;
 function stopOriginal(){if(originalSource){try{originalSource.stop();}catch{}originalSource.disconnect();originalSource=null;}}
 function decodeOriginal(){
  if(!cheekAudio||!originalData||originalBuffer||decodePending)return decodePending;
  const ctx=cheekAudio,data=originalData;
- decodePending=fetch(data).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>{if(data===originalData&&b.duration>4.6&&b.duration<5.2)originalBuffer=b;return !!originalBuffer;}).catch(()=>false).finally(()=>{decodePending=null;});return decodePending;
+ decodePending=Promise.resolve().then(()=>Uint8Array.from(atob(data.slice(data.indexOf(',')+1)),c=>c.charCodeAt(0)).buffer).then(b=>ctx.decodeAudioData(b)).then(b=>{if(data===originalData&&b.duration>4.6&&b.duration<5.2)originalBuffer=b;return !!originalBuffer;}).catch(()=>false).finally(()=>{decodePending=null;});return decodePending;
 }
 function startOriginal(){
  if(!originalBuffer||cheekAudio?.state!=='running')return false;
  stopOriginal();try{const node=cheekAudio.createBufferSource(),gain=cheekAudio.createGain();node.buffer=originalBuffer;gain.gain.value=.75;node.connect(gain);gain.connect(cheekAudio.destination);node.onended=()=>{node.disconnect();gain.disconnect();if(originalSource===node)originalSource=null;};originalStart=cheekAudio.currentTime;originalSource=node;node.start();return true;}catch{return false;}
-}
-export function mountPikachuOriginalAudio(parent){
- const button=document.createElement('button'),input=document.createElement('input');input.type='file';input.accept='audio/*,.m4a,.mp3,.wav';input.hidden=true;
- try{originalData=localStorage.getItem(ORIGINAL_KEY);}catch{}
- button.type='button';button.textContent=originalData?'⚡ 피카츄 원본음원 변경':'⚡ 피카츄 원본음원 등록';button.title='관리자 기기에만 저장 · 4.87초 원본 음원';button.onclick=()=>input.click();
- input.onchange=async()=>{const f=input.files?.[0];input.value='';if(!f||f.size>2*1024*1024)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;cheekAudio??=new AC();try{await cheekAudio.resume();const b=await cheekAudio.decodeAudioData(await f.arrayBuffer());if(b.duration<4.6||b.duration>5.2){button.textContent='⚡ 4.87초 음원 필요';return;}stopOriginal();originalBuffer=b;const reader=new FileReader();reader.onload=()=>{originalData=String(reader.result);try{localStorage.setItem(ORIGINAL_KEY,originalData);button.textContent='⚡ 피카츄 원본음원 등록 완료';}catch{button.textContent='⚡ 원본음원 (이번 접속만)';}};reader.readAsDataURL(f);}catch{button.textContent='⚡ 음원 등록 실패';}};
- parent.append(button,input);
 }
 export function armPikachuCheekAudio(){
  if(typeof window==='undefined')return;

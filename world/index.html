@@ -342,7 +342,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=16');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=17');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -2416,14 +2416,14 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let gamstCostume=null;
   if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=25');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
-  if(adminWorld&&hasAdminAccess())try{moonCostume=await import('./moon-costume-admin.js?v=10');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
+  if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=10');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
-  if(worldAccess())try{const products=await import('./with-fashion-products.js?v=8');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
+  if(worldAccess())try{const products=await import('./with-fashion-products.js?v=9');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-|gamst-)/.test(id)));
   const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=3');
-  const AVATAR_SETS=allAvatarSets.filter(set=>set.id!=='moon'||(adminWorld&&hasAdminAccess()&&moonCostume));
+  const AVATAR_SETS=allAvatarSets.filter(set=>set.id!=='moon'||(worldAccess()&&moonCostume));
   const isHat=item=>item.id==='santa-hat'||item.id==='fashion-lavender-hat'||item.id==='fashion-ivory-hat';
   async function readOwnership(){
    if(!worldAccess()||!withCoinWallet?.readFashionOwnership)return false;
@@ -3351,7 +3351,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
   function buildMojiri(parent,item){if(['mojiri-top','mojiri-bottom','mojiri-feet'].includes(item.id)&&parent!==rig)syncCharacterShape(parent);const root=item.id==='mojiri-feet'?mojiriFeet.createMojiriFeet(T,parent,compact):item.id==='mojiri-bottom'?mojiriBottom.createMojiriBottom(T,parent,pikachuSample,compact):item.id==='mojiri-top'?mojiriTop.createMojiriTop(T,parent,pikachuSample,compact):item.id==='mojiri-marker'?mojiriCostume.createMojiriMarker(T,pikachuSample,compact,appearanceMode>=3):mojiriCostume.createMojiriHair(T,pikachuSample,compact);root.userData.mojiriFitKey=pikachuFitKey();parent.add(root);return root;}
   const isMoon=item=>item.id.startsWith('moon-');
   const isGamst=item=>item.id.startsWith('gamst-')||isMoon(item);
-  const gamstAccess=item=>worldAccess()&&(isMoon(item)?adminWorld&&hasAdminAccess()&&!!moonCostume:item.id==='gamst-goggles'||item.id==='gamst-watergun');
+  const gamstAccess=item=>worldAccess()&&(isMoon(item)?!!moonCostume:item.id==='gamst-goggles'||item.id==='gamst-watergun');
   function buildGamst(parent,item){if(isMoon(item)&&parent!==rig)syncCharacterShape(parent);const root=isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
   const dressOn=()=>equipped.costume==='elsa-dress'&&isOwned('elsa-dress');
   const itemOn=item=>(!isGamst(item)||gamstAccess(item))&&isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
@@ -3534,7 +3534,7 @@ function makeScarf(){
    const floorEase=floor*floor*(3-2*floor),danceGain=firestarter?(dance.recovering?0:1-floorEase):1;
    updateMotionEight(dt,speed,dance,danceGain);
    const drive=dance?dance.speed*danceGain:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8&&floor<.25&&!dance.recovering:!!(groundDash||dashing||axel);
-   moonCostume?.stepMoonHair(cache.get('moon-hair'),dt,drive,!!seat||!!rideState||isCasting()||!hasAdminAccess()||floor>.75);
+   moonCostume?.stepMoonHair(cache.get('moon-hair'),dt,drive,!!seat||!!rideState||isCasting()||!worldAccess()||floor>.75);
    moonCostume?.stepMoonWand(cache.get('moon-wand'),dt);
    if(pikachuCostume){
     syncPikachuLive();
@@ -4039,8 +4039,8 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=23');fashionFittingVisible=fittingVisible;
-   fashionShop=createFashionShop({items,slots,allowMoon:adminWorld&&hasAdminAccess()&&!!moonCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=24');fashionFittingVisible=fittingVisible;
+   fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;

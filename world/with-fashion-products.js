@@ -6,7 +6,8 @@ export const PAID_FASHION_ITEMS=Object.freeze([
 // The existing two free seasonal items are not converted to paid ownership.
 export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress':600,'elsa-cape':400,'elsa-shoes':200,'pikachu-outfit':1000,'pikachu-tail':500,'mojiri-hair':500,'mojiri-marker':200,'mojiri-top':600,'mojiri-bottom':400,'mojiri-feet':300,'gamst-goggles':1000,'gamst-watergun':500,'moon-hair':500,'moon-wand':600,'moon-blouse':400,'moon-skirt':300,'moon-boots':200});
 export const PAID_FASHION_PRICES=Object.freeze({...CHARACTER_FASHION_PRICES,...Object.fromEntries(PAID_FASHION_ITEMS.map(p=>[p.id,p.price]))});
-export const TEST_ONLY_FASHION=id=>typeof id==='string'&&id.startsWith('moon-');
+// Moon cosmetics are now available in both public and test shops.
+export const TEST_ONLY_FASHION=id=>false;
 export const PURCHASABLE_SETS=Object.freeze({'moon-preview-set':Object.freeze(['moon-hair','moon-wand','moon-blouse','moon-skirt','moon-boots']),'elsa-preview-set':Object.freeze(['elsa-hair','elsa-dress','elsa-cape','elsa-shoes']),'pikachu-preview-set':Object.freeze(['pikachu-outfit','pikachu-tail']),'mojiri-preview-set':Object.freeze(['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet'])});
 export const fashionPurchaseParts=id=>PURCHASABLE_SETS[id]||(Object.hasOwn(PAID_FASHION_PRICES,id)?[id]:null);
 export const paidFashion=id=>typeof id==='string'&&Object.hasOwn(PAID_FASHION_PRICES,id);

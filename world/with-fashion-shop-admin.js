@@ -1,5 +1,5 @@
 // Stage 4 · purchased cosmetics, legacy items stay owned.
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=8';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=9';
 // Original Santa hat and winter scarf are gifts, not shop products.
 export const FASHION_PRICES=Object.freeze({...PAID_FASHION_PRICES});
 export const PIKACHU_SET=Object.freeze({id:'pikachu-preview-set',slot:'costume',name:'피카츄 풀세트',icon:'⚡',description:'피카츄 옷과 번개 꼬리를 동시에 착용하는 세트.',previewOnly:false});
@@ -8,7 +8,7 @@ export const MOJIRI_SET=Object.freeze({id:'mojiri-preview-set',slot:'costume',na
 export const ELSA_PARTS=Object.freeze({head:'elsa-hair',costume:'elsa-dress',back:'elsa-cape',feet:'elsa-shoes'});
 export const ELSA_SET=Object.freeze({id:'elsa-preview-set',slot:'costume',name:'엘사 풀세트',icon:'❄️',description:'엘사 땋은 머리, 크리스탈 드레스, 눈꽃 망토와 얼음 구두를 동시에 착용합니다.',previewOnly:false});
 export const MOON_PARTS=Object.freeze({head:'moon-hair',hands:'moon-wand',top:'moon-blouse',bottom:'moon-skirt',feet:'moon-boots'});
-export const MOON_SET=Object.freeze({id:'moon-preview-set',slot:'costume',name:'세일러문 풀세트',icon:'🌙',description:'관리자 테스트 · 헤어, 문 스틱, 블라우스, 치마, 부츠 5종.',previewOnly:false});
+export const MOON_SET=Object.freeze({id:'moon-preview-set',slot:'costume',name:'세일러문 풀세트',icon:'🌙',description:'헤어, 반짝이는 문 스틱, 블라우스, 치마, 부츠 5종.',previewOnly:false});
 export const CHRISTMAS_PARTS=Object.freeze({head:'santa-hat',neck:'winter-scarf'});
 export const CHRISTMAS_SET=Object.freeze({id:'christmas-preview-set',slot:'costume',name:'크리스마스 세트',icon:'🎄',description:'산타 모자와 크리스마스 목도리를 함께 착용하는 세트.',previewOnly:false});
 // Planned set pricing. Receipts, not free test inventory or currently fitted items, determine the deduction.

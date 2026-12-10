@@ -21,6 +21,6 @@ assert(partial.ok);assert.equal(partial.amount,1500);assert.equal(partial.receip
 assert.equal(fashionBatchPlan(w,ids.map(()=>undefined),set,1999).code,'price-changed');
 for(let mask=0;mask<32;mask++){const owned=new Set(ids.filter((_,i)=>mask&(1<<i)));assert.equal(fashionSetQuote(set,id=>owned.has(id)).price,ids.filter(id=>!owned.has(id)).reduce((a,id)=>a+PAID_FASHION_PRICES[id],0));}
 const inv=AVATAR_SETS.find(s=>s.id==='moon');assert.equal(equipOwnedSet({},inv,MOON_ITEMS,()=>true).count,5);assert.equal(equipOwnedSet({},inv,MOON_ITEMS,()=>false),null);
-const publicWallet=createWorldWallet({canAccess:()=>true,channelFactory:()=>null,idb:{open(){throw Error('Must deny before database access');}}});
-for(const id of [...ids,set]){assert(TEST_ONLY_FASHION(id));assert.equal((await publicWallet.purchaseFashion(id)).code,'denied');}publicWallet.dispose();
-console.log('Moon admin shop: 2000 WC, 32 partial ownership quotes, receipts, fitting, public denial passed');
+const publicWallet=createWorldWallet({canAccess:()=>true,channelFactory:()=>null,idb:{open(){throw Error('Simulated storage unavailable');}}});
+for(const id of [...ids,set]){assert.equal(TEST_ONLY_FASHION(id),false);assert.notEqual((await publicWallet.purchaseFashion(id)).code,'denied');}publicWallet.dispose();
+console.log('Moon public and admin shop: 2000 WC, 32 partial ownership quotes, receipts, fitting, public purchase eligibility passed');

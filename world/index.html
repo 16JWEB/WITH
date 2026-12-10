@@ -379,7 +379,7 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,ben
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
+let academyCameraGuard=false,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -401,7 +401,7 @@ let interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashi
  }
 if(indoors){
  let room=null;
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=1');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=2');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=4');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -412,7 +412,7 @@ if(indoors){
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);if(isAcademy)academyCoach=decorateAcademy(room);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
- interiorCameraLimit=room.cameraLimit||roomCameraLimit;
+ interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyCameraGuard=!!room.academyInterior;
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
@@ -2325,10 +2325,15 @@ function followCamera(dt,instant=false){
  const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20*player.scale.y+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
  const towerCameraActive=!!tower?.cameraLimit&&towerMode!=='ground';
  if(towerCameraActive)focus.y=Math.max(focus.y,player.position.y+.65);
- const dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
+ let dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const orbitFloor=towerCameraActive||towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y;
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):viewDistance;
+  // Academy: if a wall or prop would push the camera into the avatar, turn the orbit toward a clear interior angle instead.
+  if(academyCameraGuard){
+   const desired=Math.min(3.6,groundLimited),current=interiorCameraLimit(focus,dx,dy,dz,groundLimited);
+   if(current<desired){let best=current,bestYaw=viewYaw;for(let i=1;i<=12;i++){for(const side of [-1,1]){const angle=viewYaw+side*i*Math.PI/12,ax=Math.sin(angle)*Math.cos(viewPitch),az=Math.cos(angle)*Math.cos(viewPitch),clear=interiorCameraLimit(focus,ax,dy,az,groundLimited);if(clear>best){best=clear;bestYaw=angle;}if(clear>=desired)break;}if(best>=desired)break;}if(best>current+.05){viewYaw=yaw=bestYaw;dx=Math.sin(viewYaw)*Math.cos(viewPitch);dz=Math.cos(viewYaw)*Math.cos(viewPitch);actualCameraDistance=best;}}
+  }
   const obstacleClear=indoors?Math.min(interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const terrainClear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  const clear=towerCameraActive&&towerDeckLevel!=='upper'&&towerDeckLevel!=='stair'?tower.cameraLimit(focus,dx,dy,dz,terrainClear,player.position.y):terrainClear;

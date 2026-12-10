@@ -624,6 +624,18 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   if(!wristCache.has(f)){apply(f);wristCache.set(f,{L:b.handL.quaternion.clone(),R:b.handR.quaternion.clone()});}
   return wristCache.get(f);
  }
+ // R36: actual R34 browser regression found 175.81 degrees at F1002.
+ // Rebuild local wrist rotation over the user-approved replacement with
+ // deterministic shortest-arc keys, including the unmodified boundary poses.
+ // This is a continuity repair, not new measured palm orientation.
+ function r36ReachWrist(frame){
+  if(frame<=998||frame>=1050)return null;
+  const keys=[998,1006,1014,1022,1030,1038,1044,1050];
+  let i=0;while(i+1<keys.length&&keys[i+1]<=frame)i++;
+  const a=keys[i],z=keys[i+1],u=(frame-a)/(z-a);
+  if(!sameRegion(a,z))return null;
+  return rawWrist(a).R.clone().slerp(rawWrist(z).R,u).normalize();
+ }
  function applyR31(frame){
   if(!fullPositionLock||!userReviewR21||!eligible(frame))return apply(frame);
   const center=Math.round(frame),goals={};
@@ -636,9 +648,11 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
    for(const [v,w] of samples){if(w<=0)continue;if(q)q.slerp(v,w/(total+w));else q=v.clone();total+=w;}
    if(q)goals[s]={q:q.normalize(),weight:Math.min(1,(4.5-distance)/2)};
   }
+  const reachWrist=r36ReachWrist(frame);
   const result=apply(frame);
   for(const [s,g] of Object.entries(goals))b['hand'+s].quaternion.slerp(g.q,g.weight).normalize();
-  if(Object.keys(goals).length){target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
+  if(reachWrist)b.handR.quaternion.copy(reachWrist);
+  if(reachWrist||Object.keys(goals).length){target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
   return result;
  }
  return {...base,apply:applyR31};

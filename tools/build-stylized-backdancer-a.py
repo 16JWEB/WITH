@@ -1240,6 +1240,81 @@ def tailored_shorts(name,m,hem,cuff_m,waist_m,athletic=False):
     o["with_pattern_components"]=components
     o["with_pattern_method"]="shared-vertex sewn hip, saddle and leg panels"
     bm.to_mesh(d);bm.free();d.update()
+    # B24: bounded local normal clearance correction for the remaining
+    # side/inner-leg contacts missed by the front/back-only ray fit.
+    # Accept only a candidate that improves the same static sample metric
+    # and does not introduce central-panel coverage misses. Retain original
+    # sewn topology, waistband, cuffs and authored overall silhouette.
+    bpy.context.view_layer.update()
+    world=o.matrix_world.copy();inv=world.inverted()
+    initial=[world@v.co for v in d.vertices]
+    body_samples=[p for p in body_xyz if hem+.012<p.z<.986 and abs(p.x)<.205]
+    center_samples=[p for p in body_xyz if .801<p.z<.946 and abs(p.x)<.042]
+    faces=[list(f.vertices) for f in d.polygons]
+    neighbors=[[] for _ in initial]
+    for e in d.edges:
+        i,j=e.vertices;neighbors[i].append(j);neighbors[j].append(i)
+    def measure(points):
+        tree=BVHTree.FromPolygons(points,faces)
+        outside=0;min_signed=1.0
+        for p in body_samples:
+            hit,normal,idx,dist=tree.find_nearest(p)
+            if hit is None:continue
+            signed=(hit-p).dot(normal)
+            min_signed=min(min_signed,signed)
+            outside+=signed<-.001
+        misses=0
+        for p in center_samples:
+            for direction in (-1,1):
+                hit,n,idx,dist=tree.ray_cast(Vector((p.x,direction*.30,p.z)),Vector((0,-direction,0)),.6)
+                misses+=hit is None or (hit.y-p.y)*direction<.001
+        return int(outside),int(misses),float(min_signed)
+    before=measure(initial)
+    best=before;best_points=[p.copy() for p in initial]
+    accepted=0;attempts=[]
+    # Keep all rim vertices fixed; a smooth taper keeps nearby material
+    # transitions from becoming visible seams.
+    for iteration in range(3):
+        raw=[]
+        for p in best_points:
+            z=p.z
+            if z<=hem+.012 or z>=.987:
+                raw.append(Vector((0,0,0)));continue
+            hit,normal,idx,dist=body_tree.find_nearest(p)
+            if hit is None or normal.length<.5:
+                raw.append(Vector((0,0,0)));continue
+            gap=(p-hit).dot(normal)
+            # Do not inflate cloth everywhere; correct only close/contacting
+            # points. Limit the total movement to 9 mm from authored shape.
+            rim=min(1,(z-hem-.012)/.018,(.987-z)/.012)
+            step=max(0,min(.0045,.0038-gap))*rim
+            raw.append(normal.normalized()*step)
+        trial=[]
+        for i,p in enumerate(best_points):
+            if raw[i].length<1e-8:
+                trial.append(p.copy());continue
+            linked=neighbors[i]
+            mean=sum((raw[j] for j in linked),Vector((0,0,0)))/max(1,len(linked))
+            disp=raw[i]*.83+mean*.17
+            q=p+disp
+            total=q-initial[i]
+            if total.length>.009:q=initial[i]+total.normalized()*.009
+            trial.append(q)
+        score=measure(trial)
+        accept=score[1]==0 and (score[0]<best[0] or (score[0]==best[0] and score[2]>best[2]+.0001))
+        attempts.append({"pass":iteration+1,"outsideSamples":score[0],"centralCoverageMisses":score[1],"minimumSignedGapM":score[2],"accepted":accept})
+        if not accept:break
+        best=score;best_points=trial;accepted+=1
+    for v,p in zip(d.vertices,best_points):v.co=inv@p
+    d.update()
+    o["with_b24_fit_report"]=json.dumps({
+        "beforeOutsideSamples":before[0],"afterOutsideSamples":best[0],
+        "beforeMinimumSignedGapM":before[2],"afterMinimumSignedGapM":best[2],
+        "beforeCentralMisses":before[1],"afterCentralMisses":best[1],
+        "acceptedPasses":accepted,"attempts":attempts,
+        "maxDisplacementM":max((p-q).length for p,q in zip(initial,best_points)),
+        "scope":"static outer surface before lining; signed nearest-surface samples are advisory, not full collision certification"
+    })
     # Audit static coverage against the actual body, excluding the rim.
     from mathutils.bvhtree import BVHTree
     bpy.context.view_layer.update()
@@ -1762,7 +1837,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-23","headStage":"WITH-ANIME-A-26",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-24","headStage":"WITH-ANIME-A-26",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1770,7 +1845,7 @@ body_proof={
     "plannedSlots":["hair","face","back"],
     "conceptTarget":"approved sporty anime design; separate charcoal jacket, white shorts, asymmetrical socks, sneakers and accessories",
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
-    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
+    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"boundedLocalFit":json.loads(o["with_b24_fit_report"]),"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
     "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":9,"rearReduction":{"previousRearLocks":25,"currentRearLocks":9,"curtainAngularSegmentsBefore":72,"curtainAngularSegmentsAfter":58,"nominalCurtainCenterEndZBeforeM":1.225,"nominalCurtainCenterEndZAfterM":1.329,"previousEndHalfWidthM":.142,"currentEndHalfWidthM":.107,"primaryPonytailUnchanged":True,"fringeUnchanged":False,"geometryDecimation":False,"visualAreaReductionMeasured":False},"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],

@@ -58,3 +58,4 @@ jobs:
       - run: node tools/character-engine-phase-a/animation-layers.test.mjs
       - run: node tools/character-engine-phase-a/contact-transition.test.mjs
       - run: node tools/character-engine-phase-a/motion-phase.test.mjs
+      - run: node tools/character-engine-phase-a/cyclic-crossfade.test.mjs

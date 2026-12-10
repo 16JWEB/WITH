@@ -184,6 +184,27 @@ export function applyR21Annotations(data){
   if(!/^(thumb|index|middle|ring|pinky)[123][LR]$/.test(name)||!finite(offset,4)||Math.hypot(...offset)<1e-8)throw Error('invalid finger rotation');
   return anatomy.constrain(name,offset).q;
  }
+ // R27: finite segment distance, including parallel/degenerate cases.
+ // Capsules are rig-space proxies, not actual skinned-surface intersections.
+ export function r27SegmentDistance(a,b,c,d){
+  const sub=(p,q)=>p.map((x,i)=>x-q[i]),dot=(p,q)=>p.reduce((s,x,i)=>s+x*q[i],0),u=sub(b,a),v=sub(d,c),w=sub(a,c);
+  const A=dot(u,u),B=dot(u,v),C=dot(v,v),D=dot(u,w),E=dot(v,w),den=A*C-B*B;
+  const dist=(s,t)=>Math.hypot(...w.map((x,i)=>x+s*u[i]-t*v[i]));
+  const bound=x=>clamp(x,0,1),tests=[dist(0,C>1e-14?bound(E/C):0),dist(1,C>1e-14?bound((E+B)/C):0),dist(A>1e-14?bound(-D/A):0,0),dist(A>1e-14?bound((B-D)/A):0,1)];
+  if(den>1e-20){const s=(B*E-C*D)/den,t=(A*E-B*D)/den;if(s>=0&&s<=1&&t>=0&&t<=1)tests.push(dist(s,t));}
+  return Math.min(...tests);
+ }
+ export function r27CapsuleMetric(segments){
+  let cost=0,pairs=0,maxDepth=0;
+  for(let i=0;i<segments.length;i++)for(let j=i+1;j<segments.length;j++){
+   const a=segments[i],b=segments[j];if(a.finger===b.finger)continue;
+   // Do not penalize intentional fingertip contact; detect deep overlap only.
+   const clearance=(a.distal&&b.distal ? .65 : 1)*(a.radius+b.radius);
+   const depth=Math.max(0,clearance-r27SegmentDistance(a.a,a.b,b.a,b.b));
+   if(depth>1e-6){cost+=depth*depth;pairs++;maxDepth=Math.max(maxDepth,depth);}
+  }
+  return {cost,pairs,maxDepth};
+ }
  function r21Head(f){
  const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
  let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
@@ -226,6 +247,34 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   j.bone.quaternion.copy(limited);
   return change;
  }
+ // Capsule proxies use actual posed bone endpoints. Only the distal tip is
+ // approximated using the existing hand mesh's nominal .022m outgoing axis.
+ function collisionMetric(s){
+  const segments=handRest[s].joints.map(j=>{
+   const finger=fingers[Math.floor((j.index-1)/4)],seg=(j.index-1)%4;
+   const a=j.bone.getWorldPosition(V());
+   const end=seg<2?b[finger+(seg+2)+s].getWorldPosition(V()):a.clone().add(j.offset.clone().multiplyScalar(.022).applyQuaternion(j.bone.getWorldQuaternion(Q())));
+   return {finger,distal:seg===2,a:a.toArray(),b:end.toArray(),radius:[.0075,.0075,.0065][seg]};
+  });
+  return r27CapsuleMetric(segments);
+ }
+ function reduceFingerOverlap(s){
+  const before=collisionMetric(s);let best=before,corrected=0;
+  if(before.cost<1e-9)return {before,after:best,corrected};
+  // Bounded deterministic search. No wrist/arm motion, no scaling, no history.
+  // Keep the reference pose unless a small local correction reduces overlap.
+  for(const j of handRest[s].joints){
+   const old=j.bone.quaternion.clone(),angle=old.angleTo(j.rest);
+   if(angle<1e-5)continue;
+   j.bone.quaternion.slerp(j.rest,Math.min(.20,(8*Math.PI/180)/angle)).normalize();
+   constrainFinger(j);j.bone.updateMatrixWorld(true);
+   const next=collisionMetric(s);
+   if(next.cost<best.cost-1e-9&&next.maxDepth<=best.maxDepth+1e-6&&old.angleTo(j.bone.quaternion)<=8*Math.PI/180+1e-6){best=next;corrected++;}
+   else {j.bone.quaternion.copy(old);j.bone.updateMatrixWorld(true);}
+   if(best.cost<1e-9)break;
+  }
+  return {before,after:best,corrected};
+ }
  const skeletonRest=target.rig.skeleton.bones.map(n=>({n,parent:n.parent,p:n.position.clone(),s:n.scale.clone()}));
  const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
  const restFeet=Object.fromEntries(['L','R'].map(s=>[s,b['foot'+s].quaternion.clone()]));
@@ -264,6 +313,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
  }
  function apply(frame){
   const result=base.apply(frame),{x,lo,hi,u,r}=sample(frame);let active=0,palmProxies=0,feet=0,palmFrames=0,fingerJoints=0,palmEstimated=0,handOrientationFiltered=0,ambiguousFingerJoints=0,fingerLimitCorrections=0,maxFingerLimitCorrection=0;
+  const posedFingerSides=new Set();
   const donorWeight=fullPositionLock?donorWeightAt(frame):0,primaryWeight=1-donorWeight;
   const h0=heads[lo],h1=heads[hi],ang=h0.map((v,k)=>v+(h1[k]-v)*u),w=ang[3]*primaryWeight;
   b.head.quaternion.copy(restHead).multiply(Q().setFromEuler(new T.Euler(ang[0]*w*.8,ang[1]*w*.8,ang[2]*w*.8,'YXZ'))).normalize();
@@ -348,7 +398,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
       const fingerWeight=Math.min(blend,segment.support*.82)*segment.coherence;
       j.bone.quaternion.slerpQuaternions(j.rest,goal,fingerWeight).normalize();
       const correction=constrainFinger(j);if(correction>1e-6)fingerLimitCorrections++;maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);
-      j.bone.updateMatrixWorld(true);fingerJoints++;
+      j.bone.updateMatrixWorld(true);fingerJoints++;posedFingerSides.add(s);
      }
     }
    }
@@ -379,6 +429,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
      return [world?parentInv.clone().multiply(world).multiply(rest.basis.clone().invert()).normalize():null,w];
     }));
     if(wristGoal){hand.quaternion.slerp(wristGoal,Math.min(1,amount)*.85).normalize();target.group.updateMatrixWorld(true);}
+    posedFingerSides.add(s);
     if(weights.gun>0)referenceGestureHands++;
     if(modes.length>1)gestureBlendHands++;
     const palmWorld=hand.getWorldQuaternion(Q()).multiply(rest.basis);
@@ -400,12 +451,14 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
    }
    target.group.updateMatrixWorld(true);
   }
+  let fingerOverlapBefore=0,fingerOverlapAfter=0,fingerOverlapCorrections=0,fingerOverlapPairs=0,fingerOverlapPairsAfter=0;
+  if(donorWeight===0)for(const s of posedFingerSides){const m=reduceFingerOverlap(s);fingerOverlapBefore+=m.before.cost;fingerOverlapAfter+=m.after.cost;fingerOverlapCorrections+=m.corrected;fingerOverlapPairs+=m.before.pairs;fingerOverlapPairsAfter+=m.after.pairs;}
   target.rig.skeleton.update();
   if(feet){const mesh=target.mesh,pos=mesh.geometry.attributes.position,v=V();let low=Infinity;for(let i=0;i<pos.count;i++){mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyMatrix4(mesh.matrixWorld);low=Math.min(low,v.y);}if(Number.isFinite(low)){target.group.position.y+=fullPositionLock?Math.max(0,-low):-low;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}}
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  return {...base,apply};
 }

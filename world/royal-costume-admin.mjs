@@ -1,9 +1,9 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=2';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=3';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'둥근 앞코, 독립 밑창과 입체적인 발목 입구의 검은 왕실 목화'},
- {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'10초 정지 후 얼굴에 살살 네 번 부채질 · 사군자 텍스처 준비 중'}
+ {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'금빛 매화·난초·국화·대나무 · 10초 정지 후 얼굴에 살살 네 번 부채질'}
 ].map(Object.freeze));
 // Procedural test artwork, replaceable with final PC embroidery texture.
 export function royalDragonArtwork(T,compact=false){

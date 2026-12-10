@@ -373,7 +373,7 @@ for i in range(nv+1):
 ff.append(tuple(reversed(range(nu))))
 # A24 continuous crown-to-nape curtain. The first row shares existing
 # crown vertices, not overlapping strips with exposed rectangular roots.
-rear_j0=44;rear_j1=116;rear_steps=48
+rear_j0=51;rear_j1=109;rear_steps=48
 rear_prev=[nv*nu+j for j in range(rear_j0,rear_j1+1)]
 rear_base_colors=[]
 for k in range(1,rear_steps+1):
@@ -385,12 +385,12 @@ for k in range(1,rear_steps+1):
         # Side edges progressively become shorter, while the center
         # extends as a soft scalloped curtain behind the neck.
         edge=abs(2*q-1)
-        end_z=1.225+.055*edge**2+.014*sin(5*pi*q)
-        end_x=.142*sin(a)+.012*sin(4*pi*q)
-        end_y=.096+.038*max(0,-cos(a))
+        end_z=1.329+.037*edge**2+.008*sin(5*pi*q)
+        end_x=.107*sin(a)+.006*sin(4*pi*q)
+        end_y=.075+.026*max(0,-cos(a))
         # Ease from the existing crown rather than inserting a hard seam.
-        x=root.x*(1-t)+end_x*t+.012*sin(2*pi*t)*sin(a)
-        y=root.y*(1-t)+end_y*t+.045*sin(pi*t)*max(.35,-cos(a))
+        x=root.x*(1-t)+end_x*t+.006*sin(2*pi*t)*sin(a)
+        y=root.y*(1-t)+end_y*t+.024*sin(pi*t)*max(.35,-cos(a))
         z=root.z*(1-t)+end_z*t
         ids.append(len(vv));vv.append((x,y,z))
         flow=.90+.045*sin(30*a+1.7*t+1.1*sin(pi*t))**2
@@ -634,28 +634,25 @@ for side in (-1,1):
                 (-.226-.011*q,.090,1.246),(-.250-.009*q,.060,1.208-.012*q)]
         wave_lock("A17 curled flyaway hair "+str(side)+" "+str(j),path,
             .0016+.0004*q,.0010,j%2,.18,.5)
-# Back is a staggered layered wave curtain, not identical narrow hanging rods.
-for j in range(25):
-    q=j/24;x=-.095+.190*q;phase=2*pi*q;side=-1 if x<0 else 1
-    angle=pi+(q-.5)*2.30
-    rt=.77+.06*sin(phase)**2
-    root=crown_point(angle,rt,-.007)
-    # Crown-angle direction is mirrored relative to x; preserve the root's
-    # actual side and derive the following points from it.
-    x=root.x
-    group=j//5;local=(j%5)/4
-    end=1.185+.033*abs(2*q-1)+.028*sin(group*1.27)+.013*sin(pi*local)
-    mid=crown_point(angle,.91,-.006)
-    lower=crown_point(angle,1.0,-.004)
+# A25: a small set of short nape layers supports the high ponytail.
+# The longer side fall and primary right ponytail carry the silhouette.
+# Keep the retained strands fully tessellated, not decimated.
+for j in range(9):
+    q=j/8;phase=2*pi*q
+    angle=pi+(q-.5)*1.78
+    root=crown_point(angle,.80,-.006)
+    mid=crown_point(angle,.93,-.004)
+    lower=crown_point(angle,1.0,-.002)
     x=lower.x
+    group=j//3;local=(j%3)/2
+    end=1.302+.025*abs(2*q-1)+.012*sin(group*1.65)+.006*sin(pi*local)
     wave_lock("A17 layered wavy back hair "+str(j),[
         tuple(root),tuple(mid),tuple(lower),
-        (x*1.16,.142+.010*cos(phase),1.453),
-        (x*1.42+.017*sin(phase),.154+.014*cos(phase),1.380),
-        (x*1.20+.024*sin(phase+.8),.143,1.305),
-        (x*1.48+.024*sin(group*1.25),.136,max(1.247,end+.05)),
-        (x*1.40+.045*sin(group*1.25+.8)+.006*(local-.5),.099,end)],
-        .0145+.004*sin(pi*q),.0038,[0,1,0,0,1][j%5],.19,.42)
+        (x*1.08,.119+.006*cos(phase),1.432),
+        (x*1.15+.008*sin(phase),.128+.007*cos(phase),1.387),
+        (x*1.04+.010*sin(phase+.8),.114,1.346),
+        (x*.99+.013*sin(group*1.25+.8),.094,end)],
+        .0115+.003*sin(pi*q),.0036,[0,1,0][j%3],.16,.43)
 # Cap dome made of rings and a shallow projecting curved visor.
 caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
@@ -788,7 +785,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-24","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A24 shared-vertex crown-to-rear curtain and surface-conforming layered fringe with tapered roots, based on actual A23 images","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-25","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A25 short supporting nape layer, reduced rear width and depth, dominant high right ponytail, unchanged conformal fringe and left side fall","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1749,7 +1746,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-21","headStage":"WITH-ANIME-A-24",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-22","headStage":"WITH-ANIME-A-25",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1759,7 +1756,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":25,"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":9,"rearReduction":{"previousRearLocks":25,"currentRearLocks":9,"curtainAngularSegmentsBefore":72,"curtainAngularSegmentsAfter":58,"nominalCurtainCenterEndZBeforeM":1.225,"nominalCurtainCenterEndZAfterM":1.329,"previousEndHalfWidthM":.142,"currentEndHalfWidthM":.107,"primaryPonytailUnchanged":True,"fringeUnchanged":True,"geometryDecimation":False,"visualAreaReductionMeasured":False},"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,
@@ -1768,7 +1765,7 @@ body_proof={
 # Concept match is a human visual assessment. Geometry checks alone cannot
 # certify likeness to a differently posed, differently lit illustration.
 hair_match_review={
-    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A23 actual hair review 48466640506","baselineFindings":["visible rear crown junction","raised irregular fringe roots","comb-like separated tips"],"newConstruction":{"continuousCrownRearSurface":True,"fringeSurfaceConforming":True,"fringeRootAndTipTaper":True},
+    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A23 actual hair review 48466640506","baselineFindings":["visible rear crown junction","raised irregular fringe roots","comb-like separated tips"],"newConstruction":{"continuousCrownRearSurface":True,"fringeSurfaceConforming":True,"fringeRootAndTipTaper":True,"shortSupportingNapeLayer":True},"userReviewChange":"Reduce excess rear hair; retain high ponytail and side fall as primary silhouette.",
     "method":"Review actual front, side, rear and three-quarter renders against the user-approved concept; score each criterion 0 to 1, then weighted sum. Different pose, camera and lighting are confounders. No automatic claim of perceptual similarity.",
     "criteria":[
         {"name":"overall silhouette and asymmetric high ponytail / loose fall","weight":25,"score":None},
@@ -1784,8 +1781,10 @@ assert sum(c["weight"] for c in hair_match_review["criteria"])==100
 body_proof["hairMatchReview"]=hair_match_review
 # Structural curve metrics are reported separately from the unreviewed visual score.
 body_proof["hairCurveAudit"]={"longLockCount":len(hair_curve_audit),"locksWithLateralReversal":sum(x["lateralTurns"]>0 for x in hair_curve_audit),"authoredPaths":hair_curve_audit,"visualScore":None}
-assert len(hair_curve_audit)==67,len(hair_curve_audit)
-assert sum(x["lateralTurns"]>0 for x in hair_curve_audit)>30
+assert len(hair_curve_audit)==51,len(hair_curve_audit)
+assert sum("S-wave pony hair" in x["name"] for x in hair_curve_audit)==42
+assert sum("layered wavy back hair" in x["name"] for x in hair_curve_audit)==9
+assert sum(x["lateralTurns"]>0 for x in hair_curve_audit if "S-wave pony hair" in x["name"])>15
 (OUT/"hair-curve-audit.json").write_text(json.dumps(body_proof["hairCurveAudit"],indent=2))
 (OUT/"hair-match-review.json").write_text(json.dumps(hair_match_review,indent=2))
 (OUT/"body-proof.json").write_text(json.dumps(body_proof,indent=2))

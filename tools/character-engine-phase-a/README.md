@@ -1,0 +1,30 @@
+# WITH CHARACTER ENGINE — Phase A
+
+Isolated preparation only. No meshes, animations, GPU inference, production imports or Pages deployments. Base main f7eb9667ebcc023c45861281464375bc3a24ab22.
+
+## Existing assets to reuse
+- world/master-motion-v2-admin.js: 67-bone adapter, authored joint swing/twist limits, scapula rhythm and distributed twist. Not clinical ranges or an independently validated anatomical model.
+- world/human-shell-skin-v1-admin.js: weighted skin and 67-bone binding.
+- world/human-dance-fixed-limb-depth-v2-admin.mjs: fixed bone aiming.
+- AI MOTION LAB: offline model evidence, not calibrated ground truth.
+
+## A1 contract
+Right-handed, Y up, +Z semantic forward, meters; local offset in parent coordinates; quaternion xyzw, active rotations; local rotation = rest * delta; world = parent * local. Root translation in world units. Bone length preserved by FK. Skeleton IDs are arbitrary, semantic L/R mapping MUST be explicit per adapter; do not infer from X sign. Single root, acyclic hierarchy, finite transforms. Zero-length helper bones allowed. Scale/shear not supported; importers must handle explicitly. No anatomical limits in this module. Legacy 67-bone adapter is NOT yet implemented.
+
+Run: node tools/character-engine-phase-a/skeleton.test.mjs
+
+## Roadmap (sequential acceptance gates)
+- A01 skeleton contract/FK; next: legacy 67-bone mapping, axis and bind-rest round-trip with synthetic fixtures.
+- A02 joint swing/twist constraints, reuse existing anatomy after isolating pure math.
+- A03 IK: two-link then multi-chain, unreachable targets, singularities and residuals.
+- A04 contact/balance: phase, floor, locks and explicit estimates.
+- A05 deformation contract: weights, bind matrices, synthetic invariants; actual mesh in Phase B.
+- A06 motion schema: timestamps, provenance, root, contact, confidence, versioning.
+- A07 retarget: rest basis, proportions and semantic mapping.
+- A08 blending/state transitions.
+- A09 interaction target constraints.
+- A10 expression/control contracts.
+- A11 AI adapter interfaces, licenses and evidence provenance; GPU inference in Phase B.
+- A12 test and optimization harness throughout.
+
+No visual fidelity claims from synthetic tests. Do not modify main, existing schedules, game assets or deployments. One small reviewed change per iteration; record tests, SHA and blockers. Stop rather than overlap competing writes. No claims of tests that did not execute.

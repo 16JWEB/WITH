@@ -2,7 +2,7 @@ import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fa
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
- {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'검은 전통 신발'},
+ {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'둥근 앞코, 독립 밑창과 입체적인 발목 입구의 검은 왕실 목화'},
  {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'10초 정지 후 얼굴에 살살 네 번 부채질 · 사군자 텍스처 준비 중'}
 ].map(Object.freeze));
 // Procedural test artwork, replaceable with final PC embroidery texture.
@@ -250,14 +250,39 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   }
 
  }else if(id==='royal-shoes'){
-  // New shoe geometry, not a copy of the foot skin: rounded toe box, open cuff and flat separate outsole.
+  // V8: independently sculpted traditional black footwear, not a tinted copy of the paw.
+  // The outsole stays within 0.004 model units of the original foot's rest-space sole.
+  const leather=new T.MeshPhysicalMaterial({color:0x242026,roughness:.55,clearcoat:.28,clearcoatRoughness:.48,side:T.DoubleSide});
+  const soleMat=mat(0x100e13),edgeMat=mat(0x3d302c),lining=mat(0x302529),welt=mat(0xb38a48,.30);
   for(const name of ['L leg skin','R leg skin']){
    const source=model.getObjectByName(name);if(!source?.isSkinnedMesh)throw Error('Royal shoes require articulated feet');
-   const ankle=source.skeleton.bones[2],ankleY=source.skeleton.bones[1].position.y+ankle.position.y;
-   const y=ankleY;const soleMat=mat(0x100e13);
-   rings([[y-.112,.001,.001,.06],[y-.112,.132,.205,.065],[y-.095,.144,.215,.065],[y-.075,.144,.215,.065],[y-.073,.131,.202,.065],[y-.073,.001,.001,.06]],soleMat,'Separate flat outsole '+name,{source,bone:2});
-   rings([[y-.081,.139,.207,.065],[y-.045,.144,.209,.062],[y+.005,.137,.181,.045],[y+.048,.122,.128,.020],[y+.063,.117,.108,.010],[y+.063,.098,.091,.010],[y+.025,.098,.09,.01]],black,'Sculpted black shoe upper '+name,{source,bone:2});
-   rings([[y-.077,.145,.216,.065],[y-.068,.145,.216,.065]],gold,'Fine gold welt '+name,{source,bone:2});
+   const ankleY=source.skeleton.bones[1].position.y+source.skeleton.bones[2].position.y;
+   const pos=source.geometry.attributes.position;
+   let minY=Infinity,maxWidth=0,maxFront=-Infinity,minBack=Infinity;
+   for(let i=0;i<pos.count;i++)if(pos.getY(i)<=ankleY+.065){
+    minY=Math.min(minY,pos.getY(i));maxWidth=Math.max(maxWidth,Math.abs(pos.getX(i)));maxFront=Math.max(maxFront,pos.getZ(i));minBack=Math.min(minBack,pos.getZ(i));
+   }
+   if(!Number.isFinite(minY)||maxWidth<=0)throw Error('Royal shoe fit unavailable');
+   const bottom=minY-.004,y=ankleY;
+   // The long forward toe, broad heel and separate sole use new elliptical profiles.
+   const rx=Math.max(.165,maxWidth+.035),front=Math.max(.285,maxFront+.105),back=Math.min(-.128,minBack-.026);
+   const rz=(front-back)/2,cz=(front+back)/2;
+   const sk={source,bone:2},at=(dy,x,z,c=cz)=>[bottom+dy,rx*x,rz*z,c];
+   rings([at(0,.001,.001),at(0,.92,.94),at(.004,1,1),at(.018,1,1),at(.025,.98,.98),at(.026,.001,.001)],soleMat,'Independent flattened outsole '+name,sk);
+   rings([at(.017,.99,.99),at(.023,.99,.99),at(.027,.97,.97)],edgeMat,'Raised outsole edge '+name,sk);
+   rings([at(.024,.96,.96),at(.040,.98,.98),at(.066,.96,.94,cz-.008),at(.091,.90,.83,cz-.020),at(.115,.81,.64,.025),[y+.044,Math.max(.137,maxWidth+.012),.139,.010],[y+.062,Math.max(.137,maxWidth+.012),.133,.008]],leather,'Sculpted leather toe box and heel '+name,sk);
+   const cuffX=Math.max(.137,maxWidth+.012);
+   rings([[y+.046,cuffX+.004,.143,.010],[y+.060,cuffX+.004,.139,.008],[y+.067,cuffX,.134,.008],[y+.067,cuffX-.013,.121,.008],[y+.048,cuffX-.013,.120,.008],[y+.034,cuffX-.014,.119,.008]],lining,'Open folded shoe collar and lining '+name,sk);
+   rings([at(.025,.982,.982),at(.030,.982,.982)],welt,'Thin warm gold welt '+name,sk);
+   // Narrow raised instep seam follows the designed toe box instead of floating over the paw.
+   const rows=[[bottom+.042,rx*.98,rz*.98,cz],[bottom+.066,rx*.96,rz*.94,cz-.008],[bottom+.091,rx*.90,rz*.83,cz-.020],[bottom+.115,rx*.81,rz*.64,.025],[y+.044,cuffX,.139,.010]];
+   const pts=[],idx=[],si=[],sw=[];
+   for(let i=0;i<rows.length;i++){
+    const [py,xr,zr,c]=rows[i];for(const u of [-.018,.018]){pts.push(xr*Math.sin(u),py,c+zr*Math.cos(u)+.0025);si.push(2,0,0,0);sw.push(1,0,0,0);}
+    if(i<rows.length-1){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
+   const seam=new T.SkinnedMesh(g,edgeMat);seam.name='Subtle stitched instep '+name;seam.position.copy(source.parent.position);seam.quaternion.copy(source.parent.quaternion);seam.scale.copy(source.parent.scale);seam.bind(source.skeleton,source.bindMatrix);seam.bindMode=source.bindMode;seam.frustumCulled=false;root.add(seam);
   }
  }
  else throw Error('Unknown royal item');

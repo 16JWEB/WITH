@@ -310,26 +310,26 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
  const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
- const rest=[-.045,-.245,.135],rim=[.72,-.69,0];
- // Native +Z front camera: +X is screen right, +Y up.
- // The photographed blue rim guide runs upper-left to lower-right.
- // Swing along its perpendicular, up-right on the inward stroke and
- // down-left on the outward return, not along the depth of the face.
- const length=Math.hypot(rim[0],rim[1]);
- const stroke=[-rim[1]/length,rim[0]/length,0];
- const fan=[.045,-.035,.335].map((x,i)=>x+.100*p.wave*stroke[i]);
- // The blade projects out from the gripping paw, away from the cheek.
- // Rock its plane about the fixed diagonal chord while keeping the shaft
- // on the outward side; the hand travels on the perpendicular line.
- const theta=(34+19*p.wave)*Math.PI/180;
- const rockingAxis=[-stroke[0]*Math.sin(theta),-stroke[1]*Math.sin(theta),Math.cos(theta)];
+ const rest=[-.045,-.245,.135];
+ // V21: a real face-fanning gesture. +Z is forward, +Y is up.
+ // Keep the fan upright in front of the chest, with its hinge below the leaf.
+ // The paw follows a short fore/aft arc; the wrist rocks the broad blade
+ // around the nearly horizontal chord, rather than swiping across the face.
+ const tilt=10*Math.PI/180,rim=[Math.cos(tilt),-Math.sin(tilt),0];
+ const stroke=[0,.016,-.075];
+ const wave=Math.max(0,Math.min(1,p.wave??0));
+ const fan=[.055,-.115,.435].map((x,i)=>x+wave*stroke[i]);
+ // The outer return tips the blade away from the head; the inward stroke
+ // brings the blade upright. Positive Z tilt keeps the upper edge clear.
+ const theta=(42-28*wave)*Math.PI/180;
+ const rockingAxis=[Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
  const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
   // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
   axis:rockingAxis,rim,stroke,
   restAxis:[-.10,.10,.99],
-  leftRoot:[.075,-.008,.145+.025*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
+  leftRoot:[.075,-.008,.18-.035*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
 const royalShoulderRest=new WeakMap();
 function applyRoyalShoulder(T,arm,shift,amount){
@@ -406,9 +406,8 @@ export function stepRoyalItem(T,root,dt,eligible,model){
  const palm=()=>localPoint(rw,new T.Vector3(0,-.075,.04));
  model.updateWorldMatrix(true,true);
  const axis=new T.Vector3(...pose.restAxis).lerp(new T.Vector3(...pose.axis),blend).normalize();
- // V15: target the visible outer-rim chord itself, not the shaft pitch.
- // In the avatar frontal plane (+X right, +Y up), the red guide descends
- // from upper right to lower left at roughly 49 degrees (V17 mirrored).
+ // V21: nearly horizontal chord, with the shaft up and the blade
+ // rocking in depth. Keep the existing opposite-paw closing motion.
  const rim=new T.Vector3(...pose.rim).normalize();
  const diagonalAxis=new T.Vector3(...pose.axis);
  diagonalAxis.addScaledVector(rim,-diagonalAxis.dot(rim)).normalize();

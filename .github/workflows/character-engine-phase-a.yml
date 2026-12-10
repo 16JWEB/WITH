@@ -32,3 +32,4 @@ jobs:
       - run: node tools/character-engine-phase-a/balance-estimator.test.mjs
       - run: node tools/character-engine-phase-a/weight-shift.test.mjs
       - run: node tools/character-engine-phase-a/jump-engine.test.mjs
+      - run: node tools/character-engine-phase-a/body-contact.test.mjs

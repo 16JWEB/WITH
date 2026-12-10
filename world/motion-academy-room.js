@@ -1,4 +1,11 @@
 // Dedicated, low-draw-call WITH Motion Academy interior.
+function createAcademyWallBoundary(){
+ // Unit inward clearances measured from the visible interior face.
+ const planes=[[1,0,11.48],[-1,0,11.48],[0,1,11.83],[0,-1,11.83],[Math.SQRT1_2,Math.SQRT1_2,20*Math.SQRT1_2-.17],[Math.SQRT1_2,-Math.SQRT1_2,20*Math.SQRT1_2-.17],[-Math.SQRT1_2,Math.SQRT1_2,20*Math.SQRT1_2-.17],[-Math.SQRT1_2,-Math.SQRT1_2,20*Math.SQRT1_2-.17]];
+ const inside=(p,r)=>planes.every(([x,z,c])=>x*p.x+z*p.z<=c-r+1e-8);
+ function hit(a,b,r){let best=null;for(const [x,z,c] of planes){const v=x*(b.x-a.x)+z*(b.z-a.z);if(v<=1e-9)continue;const t=(c-r-x*a.x-z*a.z)/v;if(t>=-1e-7&&t<1&&(!best||t<best.t))best={t:Math.max(0,t),x:-x,z:-z};}return best;}
+ return {clear:(a,b,r)=>inside(a,r)&&inside(b,r),hit};
+}
 export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
  const root=new T.Group();root.name='WITH Motion Academy interior';
  const obstacles=[],cameraBoxes=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
@@ -19,8 +26,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
  const ceiling=mesh(slab,'dark',0,7.6,0);ceiling.rotation.x=Math.PI/2;
  for(let i=0;i<outline.length;i++){const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz),x=(ax+bx)/2,z=(az+bz)/2,ry=-Math.atan2(dz,dx);
   box('wall',x,3.8,z,L+.13,7.6,.22,ry);box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);
-  // All eight edges are solid, including straight walls; preserve the exit approach.
-  const n=Math.ceil(L/.4);for(let j=0;j<=n;j++){const px=ax+dx*j/n,pz=az+dz*j/n;obstacles.push({x:px,z:pz,r:pz>11.9&&Math.abs(px)<1.55?.48:.83,h:7.6});}
+  // Wall collision is handled by the continuous inward-facing planes, not overlapping circles.
  }
  // Original door and spawn remain compatible with roomDoor().
  box('dark',0,1.48,11.77,2.2,2.96,.20);box('lav',0,1.37,11.63,1.72,2.63,.10);
@@ -69,5 +75,5 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
   }
   return Math.max(.05,max);
  }
- return {root,obstacles,benches:[],benchTargets:[],limit:11,spawn:{x:0,z:9.6,heading:Math.PI},cameraLimit,academyInterior:true,update(){}};
+ return {root,obstacles,benches:[],benchTargets:[],limit:11.5,spawn:{x:0,z:9.6,heading:Math.PI},wallBoundary:createAcademyWallBoundary(),cameraLimit,academyInterior:true,update(){}};
 }

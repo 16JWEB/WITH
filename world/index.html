@@ -379,7 +379,7 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,ben
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let academyCameraGuard=false,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
+let academyWallBoundary=null,academyCameraGuard=false,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -401,7 +401,7 @@ let academyCameraGuard=false,interiorCameraLimit=roomCameraLimit,fashionClerk=nu
  }
 if(indoors){
  let room=null;
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=2');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=3');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=4');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -412,7 +412,7 @@ if(indoors){
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);if(isAcademy)academyCoach=decorateAcademy(room);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
- interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyCameraGuard=!!room.academyInterior;
+ interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyCameraGuard=!!room.academyInterior;academyWallBoundary=room.wallBoundary||null;
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
@@ -1657,6 +1657,7 @@ const navEdges=new Uint8Array(GRID_N*GRID_N*8);
 const limit=x=>Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT,x));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 function segmentClear(a,b,obs,margin=0){
+ if(academyWallBoundary&&!academyWallBoundary.clear(a,b,PLAYER_RADIUS+margin))return false;
  if(lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS+margin))return false;
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
  for(const o of nearbyObstacles(a,b,obs,margin)){if(lakeBoundary&&o.continuousRail)continue;const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0;
@@ -1753,7 +1754,7 @@ function canVault(o){return (o.vaultable===true||!!o.benchId)&&Number.isFinite(o
 function vaultTop(o){return groundHeightAt(o.x,o.z)+o.h+VAULT_CLEARANCE;}
 function vaultContact(a,b,ignoreBench=null){
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
- let top=-Infinity,solid=!!lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS);
+ let top=-Infinity,solid=(!!lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS))||(!!academyWallBoundary&&!academyWallBoundary.clear(a,b,PLAYER_RADIUS));
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   if(lakeBoundary&&o.continuousRail)continue;
   const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0,r=o.r+PLAYER_RADIUS;
@@ -1845,6 +1846,7 @@ function slideNormal(a,b){
  if(len<1e-8)return null;
  const ux=dx/len,uz=dz/len,ignore=benchPass(a,b),foot=player.position.y+jump;
  let first=Infinity,nx=0,nz=0;
+ const wall=academyWallBoundary?.hit(a,b,PLAYER_RADIUS);if(wall){first=wall.t*len;nx=wall.x;nz=wall.z;}
  const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){first=shore.t*len;nx=n.x;nz=n.z;}}
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   if(lakeBoundary&&o.continuousRail)continue;
@@ -1865,6 +1867,8 @@ function slideStep(a,b){
  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
  if(len<1e-8)return a;
  const ux=dx/len,uz=dz/len;
+ // Academy wall: advance exactly to contact, then remove only the outward component.
+ const wall=academyWallBoundary?.hit(a,b,PLAYER_RADIUS);if(wall){const contact={x:a.x+dx*wall.t+wall.x*.0001,z:a.z+dz*wall.t+wall.z*.0001};const dot=Math.min(0,dx*wall.x+dz*wall.z),remain=1-wall.t,q={x:contact.x+(dx-dot*wall.x)*remain,z:contact.z+(dz-dot*wall.z)*remain};if(moveSegment(a,contact,false)){if(moveSegment(contact,q,false))return q;if(Math.hypot(contact.x-a.x,contact.z-a.z)>1e-5)return contact;}}
  // Slide along the continuous waterline instead of stepping around a chain of circles.
  const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){const contact={x:shore.x,z:shore.z},remain=1-shore.t,inward=Math.min(0,dx*n.x+dz*n.z),tx=(dx-inward*n.x)*remain,tz=(dz-inward*n.z)*remain;const q={x:limit(contact.x+tx+n.x*.0015),z:limit(contact.z+tz+n.z*.0015)};if(moveSegment(a,contact,false)&&moveSegment(contact,q,false))return q;}}
  const normal=slideNormal(a,b);

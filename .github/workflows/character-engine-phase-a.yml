@@ -28,3 +28,4 @@ jobs:
       - run: node tools/character-engine-phase-a/limb-ik.test.mjs
       - run: node tools/character-engine-phase-a/constrained-ik.test.mjs
       - run: node tools/character-engine-phase-a/full-body-ik.test.mjs
+      - run: node tools/character-engine-phase-a/foot-contact.test.mjs

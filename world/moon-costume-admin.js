@@ -156,6 +156,8 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,axis,zAxis));
   const neutral=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY')).multiply(new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0)));
   wand.quaternion.copy(neutral.invert()).multiply(desired);
+  // Flip the crescent face 180 degrees around the grip/shaft axis; retain the grip and aim.
+  wand.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI));
   const wandScale=.90,pawContact=new T.Vector3(-.040,-.072,.060),handleCenter=new T.Vector3(0,.12,0);
   wand.scale.setScalar(wandScale);
   wand.position.copy(pawContact).sub(handleCenter.multiplyScalar(wandScale).applyQuaternion(wand.quaternion));

@@ -11,7 +11,7 @@ function verifyGrasp(make){
  const I=[0,0,0,1],m={finite:(v,n)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite)};
  const frames={compose:(a,b)=>({position:a.position.map((v,i)=>v+b.position[i]),rotation:I}),resolve:r=>({contact:r.object}),measure:(a,b,c)=>({positionM:Math.abs(a.position[0]-c.position[0]),rotationDeg:0})};
  let calls=0,ready=true,stance=true;const reach={solve:({pose,root})=>({pose,root,stanceWithinTolerance:stance})},skeleton={forward:p=>({handL:{position:[p.x??0,0,0],rotation:I},handR:{position:[p.y??0,0,0],rotation:I}})},grip={solve(side){calls++;return {joints:{["index2"+side]:I},fingerContactReached:ready,palmContactReached:ready,proxyCollisionWithinTolerance:ready,after:{gaps:{index:0},maxObjectOverlap:0,maxSelfPenetration:0}};}};
- const e=make({reach,grip,frames,skeleton,m}),object={position:[0,0,0],rotation:I,capsule:{a:[0,0,0],b:[0,.1,0],radius:.02}},requests=[{side:"L",anchor:{position:[0,0,0],rotation:I}},{side:"R",anchor:{position:[0,0,0],rotation:I}}];
+ const e=make({reach,grip,frames,skeleton,m,interHand:{audit:()=>({withinTolerance:true})}}),object={position:[0,0,0],rotation:I,capsule:{a:[0,0,0],b:[0,.1,0],radius:.02}},requests=[{side:"L",anchor:{position:[0,0,0],rotation:I}},{side:"R",anchor:{position:[0,0,0],rotation:I}}];
  let n=0;const check=(v,s)=>{if(!v)throw Error(s);n++;};
  for(let i=0;i<360;i++){
   calls=0;ready=i%2===0;stance=true;const x=i/1000,r=e.solve({object,requests,pose:{x,y:0,index2L:[1,0,0,0]}});

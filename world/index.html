@@ -2419,7 +2419,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=20');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=6');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=7');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();

@@ -159,8 +159,40 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   }
   // Belt is a child of the upper, never a separate inventory item or purchase.
   const belt=new T.Group();belt.name='Integrated jade belt';upper.add(belt);
-  panel(belt,'Wide black belt',black,4,n,(v,u)=>fit(waist-.037+.074*v,u*Math.PI*2,.075));
-  ell(belt,jade,0,waist,sample(waist,0)[2]+.102,.11,.047,.027);
+  // V7: one fitted black silk belt, two fine gold borders, individually mounted jade plaques.
+  const beltSilk=new T.MeshPhysicalMaterial({color:0x201a20,roughness:.76,sheen:.30,sheenColor:new T.Color(0x64504a),side:T.DoubleSide});
+  const beltGold=new T.MeshStandardMaterial({color:0xd9ae60,roughness:.39,metalness:.53});
+  const jadeStone=new T.MeshPhysicalMaterial({color:0x6f9d73,roughness:.27,metalness:.05,clearcoat:.55,clearcoatRoughness:.24});
+  const jadeLight=new T.MeshStandardMaterial({color:0xa9c6a0,roughness:.40,metalness:.06});
+  const beltLo=waist-.038,beltHi=waist+.038,lift=.077;
+  panel(belt,'Fitted black silk belt',beltSilk,8,n,(v,u)=>fit(beltLo+(beltHi-beltLo)*v,u*Math.PI*2,lift));
+  for(const y of [beltLo+.003,beltHi-.006]){
+   panel(belt,'Fine gold bound belt edge',beltGold,2,n,(v,u)=>fit(y+.003*v,u*Math.PI*2,lift+.004));
+  }
+  function roundedPlaque(w,h,d,r,bevel){
+   const q=new T.Shape(),x=-w/2,y=-h/2;
+   q.moveTo(x+r,y);q.lineTo(x+w-r,y);q.quadraticCurveTo(x+w,y,x+w,y+r);q.lineTo(x+w,y+h-r);q.quadraticCurveTo(x+w,y+h,x+w-r,y+h);q.lineTo(x+r,y+h);q.quadraticCurveTo(x,y+h,x,y+h-r);q.lineTo(x,y+r);q.quadraticCurveTo(x,y,x+r,y);
+   return new T.ExtrudeGeometry(q,{depth:d,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,steps:1,curveSegments:4});
+  }
+  const frame=roundedPlaque(.126,.047,.008,.009,.003),stone=roundedPlaque(.102,.032,.009,.006,.002);
+  const frontFrame=roundedPlaque(.176,.051,.009,.010,.003),frontStone=roundedPlaque(.148,.035,.011,.007,.002);
+  const pinGeo=new T.SphereGeometry(.004,8,6);
+  const count=14;
+  for(let i=0;i<count;i++){
+   const a=i/count*Math.PI*2,group=new T.Group();group.name=i===0?'Central rectangular jade buckle':'Individual gold-framed jade plaque '+i;
+   const center=fit(waist,a,lift+.006),next=fit(waist,a+.002,lift+.006),prev=fit(waist,a-.002,lift+.006);
+   const tangent=new T.Vector3(next[0]-prev[0],0,next[2]-prev[2]).normalize(),normal=tangent.clone().cross(new T.Vector3(0,1,0)).normalize();
+   group.position.set(...center);group.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tangent,new T.Vector3(0,1,0),normal));belt.add(group);
+   const outer=add(i===0?frontFrame:frame,beltGold,group);outer.name='Rounded gold setting';
+   const inset=add(i===0?frontStone:stone,jadeStone,group);inset.name='Raised polished jade';inset.position.z=.013;
+   // A fine shallow relief on the front buckle; side plaques remain simple polished stone.
+   if(i===0){
+    const lines=[[-.044,0],[-.022,.008],[0,0],[.022,-.008],[.044,0]];
+    const relief=new T.TubeGeometry(new T.CatmullRomCurve3(lines.map(([x,y])=>new T.Vector3(x,y,.026))),12,.002,5,false);
+    add(relief,jadeLight,group).name='Carved jade cloud relief';
+   }
+   for(const x of [-1,1]){const pin=add(pinGeo,beltGold,group);pin.position.set(x*(i===0?.080:.057),0,.012);}
+  }
   // Embroidery is a thin curved fabric overlay, not a metal disk.
   const dragonMap=royalDragonArtwork(T,compact),embroidery=new T.MeshStandardMaterial({map:dragonMap,transparent:true,alphaTest:.06,depthWrite:true,roughness:.78,metalness:.12,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
   function badge(parent,label,material,point){

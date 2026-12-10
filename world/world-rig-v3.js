@@ -24,7 +24,10 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null}={}){
   for(let j=0;j<n;j+=5){skin.getVertexPosition(j,tmp);tmp.applyMatrix4(skin.matrixWorld);y=Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));}
   skin.getVertexPosition(n-1,tmp);tmp.applyMatrix4(skin.matrixWorld);return Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));
  }
- function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,cast=null,castTime=0,ground=true}={}){
+ let lastBlendKey=null,lastPose=[null,null],blendFrom=[null,null],blendAge=.16;
+ function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,cast=null,castTime=0,ground=true,blendKey=null,dt=0}={}){
+  if(blendKey===null){lastBlendKey=null;lastPose=[null,null];blendAge=.16;}else if(blendKey!==lastBlendKey){const bridge=lastBlendKey!==null&&(blendKey.startsWith('basic')||lastBlendKey.startsWith('basic'));blendFrom=lastPose.map(v=>v?.slice()??null);blendAge=bridge?0:.16;lastBlendKey=blendKey;}
+  const alpha=ease(blendAge/.16);
   for(let i=0;i<2;i++){
    const l=limbs[i];let v=basePose(i);
    if(cast==='air-meditation'){const q=ease(castTime/.85);v=blend(neutral,[-10,-35,100,l.side*12,-45,95,-35],q);}
@@ -37,8 +40,10 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null}={}){
     v=blend(neutral,planted?[90,-4,8,0,-12,22,-8]:[90,-4,8,0,72,12,-12],q);
     if(dash.prep){const p=dash.prep,enter=ease(p.age/.20),release=ease((p.age-p.turn-p.hold)/p.forward);v=blend(blend(v,crouch,enter),takeoff,release);}
    }else if(air){v=blend(v,airDash?[14,35,16,0,32,36,-15]:[28,-25,28,0,-30,62,-25],.5);}
+   if(blendKey!==null){if(blendFrom[i]&&alpha<1)v=blend(blendFrom[i],v,alpha);lastPose[i]=v.slice();}
    write(l,v);
   }
+  if(blendKey!==null)blendAge=Math.min(.16,blendAge+Math.max(0,Math.min(.04,dt)));
   // Use the visible foot skin rather than the legacy spherical contact shape.
   // Refresh ancestors first, then use updateMatrixWorld so attached SkinnedMesh bind matrices are refreshed too.
   if(heightAt){if(rig.parent)rig.parent.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);}else rig.updateMatrixWorld(true);

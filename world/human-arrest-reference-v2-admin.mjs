@@ -233,6 +233,27 @@ export function applyR21Annotations(data){
   if(!Object.hasOwn(angles,finger))throw Error('invalid finger');
   return angles[finger][segment];
  }
+ // R34: user explicitly chose NEW reference for the 34s gesture.
+ // Local artist-authored direction candidates from synchronized visible poses,
+ // not triangulated 3D. +Z faces administrator front camera.
+ export function r34ReachPose(frame,donor=0){
+  if(!Number.isFinite(frame)||donor!==0||frame<=998||frame>=1050)return null;
+  const weight=r21Smooth((frame-998)/6)*r21Smooth((1050-frame)/5);
+  // Ref 8.405,8.705,8.960,9.270,9.503,9.738s +25.067s.
+  const keys=[
+   [1004,[.72,-.25,.65],[.66,-.04,.75],[.28,.94,.18],0],
+   [1013,[.55,-.28,.79],[.48,-.03,.88],[.15,.98,.12],0],
+   [1021,[.37,-.22,.90],[.34,.08,.94],[.10,.99,.03],0],
+   [1030,[.08,-.15,.99],[-.10,.13,.99],[-.12,.98,.12],.65],
+   [1037,[-.14,-.15,.98],[-.18,.22,.96],[-.21,.96,.18],1],
+   [1044,[-.23,-.57,.79],[-.36,-.48,.80],[-.48,.22,.85],1]
+  ];
+  let i=0;while(i+1<keys.length&&keys[i+1][0]<=frame)i++;
+  const a=keys[i],b=keys[Math.min(i+1,keys.length-1)],t=a[0]===b[0]?0:r21Smooth(clamp((frame-a[0])/(b[0]-a[0]),0,1));
+  const norm=v=>{const n=Math.hypot(...v);return v.map(x=>x/n);};
+  const mix=(x,y)=>norm(x.map((v,k)=>v+(y[k]-v)*t));
+  return {weight,upper:mix(a[1],b[1]),lower:mix(a[2],b[2]),palm:mix(a[3],b[3]),open:a[4]+(b[4]-a[4])*t};
+ }
  function r21Head(f){
  const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
  let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
@@ -518,6 +539,53 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     posedFingerSides.add('L');
    }
   }
+  // R34 user-approved replacement of the free arm only. The mic-side
+  // arm, torso, legs and all other frames retain the existing source solution.
+  let syncedReachJoints=0,referenceArmOverride=false;
+  const reach=fullPositionLock&&userReviewR21?r34ReachPose(frame,donorWeight):null;
+  if(reach){
+   const s='R',hand=b.handR,upper=b.upperArmR,lower=b.forearmR;
+   const aim=(node,child,dir)=>{
+    const current=child.getWorldPosition(V()).sub(node.getWorldPosition(V())).normalize();
+    const desired=V().fromArray(dir).normalize(),parent=node.parent.getWorldQuaternion(Q());
+    const worldDelta=Q().setFromUnitVectors(current,desired);
+    const localDelta=parent.clone().invert().multiply(worldDelta).multiply(parent);
+    const goal=localDelta.multiply(node.quaternion.clone()).normalize();
+    node.quaternion.slerp(goal,reach.weight).normalize();target.group.updateMatrixWorld(true);
+   };
+   aim(upper,lower,reach.upper);aim(lower,hand,reach.lower);
+   const palmGoal=basis(V().fromArray(reach.palm),V().set(1,0,0));
+   if(palmGoal){
+    const local=hand.parent.getWorldQuaternion(Q()).invert().multiply(palmGoal).multiply(handRest.R.basis.clone().invert()).normalize();
+    hand.quaternion.slerp(local,reach.weight*.82).normalize();target.group.updateMatrixWorld(true);
+   }
+   const palm=hand.getWorldQuaternion(Q()).multiply(handRest.R.basis);
+   for(const j of handRest.R.joints){
+    const finger=fingers[Math.floor((j.index-1)/4)],seg=(j.index-1)%4;
+    const gun=V().fromArray(r22GunShape(finger,seg));
+    const spread=seg===0?({thumb:.40,index:.09,middle:0,ring:-.06,pinky:-.13}[finger]):0;
+    const opened=V().set(spread,1,-.07).normalize();
+    const direction=gun.lerp(opened,reach.open).normalize().applyQuaternion(palm).applyQuaternion(j.bone.parent.getWorldQuaternion(Q()).invert());
+    const swing=Q().setFromUnitVectors(j.offset.clone().applyQuaternion(j.rest),direction.normalize());
+    const goal=Q().slerp(swing,Math.min(1,j.limit/Math.max(1e-6,Q().angleTo(swing)))).multiply(j.rest).normalize();
+    j.bone.quaternion.slerp(goal,reach.weight*.88).normalize();
+    const correction=constrainFinger(j);if(correction>1e-6)fingerLimitCorrections++;
+    maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);j.bone.updateMatrixWorld(true);syncedReachJoints++;
+   }
+   posedFingerSides.add(s);referenceArmOverride=true;
+   // Explicitly distinguish the original lock solution from final rendered arm.
+   // Record real final projection error rather than pretending source lock holds.
+   const stat=result.lockStats?.find(x=>x.chain===1);
+   if(stat){
+    const A=upper.getWorldPosition(V()),B=lower.getWorldPosition(V()).sub(A),C=hand.getWorldPosition(V()).sub(A);
+    stat.originalActualEndError=stat.actualEndError;stat.originalActualJointError=stat.actualJointError;
+    stat.actualEndError=Math.hypot(C.x-stat.targetEnd[0],C.y-stat.targetEnd[1]);
+    stat.actualJointError=Math.hypot(B.x-stat.targetJoint[0],B.y-stat.targetJoint[1]);
+    stat.userApprovedReferenceOverride=true;
+   }
+   if(result.bendDegrees?.length>1)result.bendDegrees[1]=lower.getWorldPosition(V()).sub(upper.getWorldPosition(V())).angleTo(hand.getWorldPosition(V()).sub(lower.getWorldPosition(V())))*180/Math.PI;
+   if(result.bearingErrorDegrees?.length>3){result.bearingErrorDegrees[2]=null;result.bearingErrorDegrees[3]=null;}
+  }
   let fingerOverlapBefore=0,fingerOverlapAfter=0,fingerOverlapCorrections=0,fingerOverlapPairs=0,fingerOverlapPairsAfter=0;
   if(donorWeight===0)for(const s of posedFingerSides){const m=reduceFingerOverlap(s);fingerOverlapBefore+=m.before.cost;fingerOverlapAfter+=m.after.cost;fingerOverlapCorrections+=m.corrected;fingerOverlapPairs+=m.before.pairs;fingerOverlapPairsAfter+=m.after.pairs;}
   target.rig.skeleton.update();
@@ -525,7 +593,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,syncedCupJoints,syncedCupProvenance:syncedCupJoints?'audio_aligned_manual_2d_cup_prior':null,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,syncedReachJoints,referenceArmOverride,syncedReachProvenance:referenceArmOverride?'user_approved_audio_aligned_manual_shape_depth_estimate':null,syncedCupJoints,syncedCupProvenance:syncedCupJoints?'audio_aligned_manual_2d_cup_prior':null,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  // R31: targeted local-wrist temporal smoothing, based on R30 actual render
  // discontinuities. No new reference measurements or timing changes.

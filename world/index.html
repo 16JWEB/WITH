@@ -293,7 +293,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.90':'1.94';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.91':'1.95';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -305,17 +305,22 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {createPortalBook}=await import('./portal-spellbook-admin.js?v=2');
  const portalBook=createPortalBook({admin:adminWorld,legacy:!adminWorld&&(!!savedCheckpoint||priorAvatar||priorGift),canAccess:worldAccess});
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});
- function createMotionLoadout(storage,key,owned,canAccess){
+ function createMotionLoadout(storage,key,giftOwned,canAccess,priorPlayer=false){
+  let legacySkate=false,state;
+  const owned=()=>giftOwned()||legacySkate;
   const defaults=()=>({dash:owned()?'skate':'basic',jump:owned()?'skate':'basic',effect:owned()?'skate':'none'});
-  let state=defaults();
-  function read(){const d=defaults();try{const raw=JSON.parse(storage.getItem(key)||'null');if(raw&&owned()){for(const k of ['dash','jump','effect'])if(raw[k]==='skate'||raw[k]===(k==='effect'?'none':'basic'))d[k]=raw[k];}}catch{}state=d;return {...state};}
-  function save(next){if(!canAccess())return false;try{storage.setItem(key,JSON.stringify(next));state=next;return true;}catch{return false;}}
+  function save(next){if(!canAccess())return false;try{storage.setItem(key,JSON.stringify({...next,legacySkate}));state=next;return true;}catch{return false;}}
+  function read(initial=false){let raw=null;try{raw=JSON.parse(storage.getItem(key)||'null');}catch{}
+   legacySkate=raw?.legacySkate===true||(!raw&&initial&&priorPlayer&&!giftOwned());
+   const d=defaults();if(raw){for(const k of ['dash','jump','effect'])if(raw[k]===(k==='effect'?'none':'basic')||(raw[k]==='skate'&&owned()))d[k]=raw[k];}
+   state=d;if(initial&&!raw)save(d);return {...state};
+  }
   function select(k,v){if(!['dash','jump','effect'].includes(k)||!(v===(k==='effect'?'none':'basic')||(v==='skate'&&owned())))return false;return save({...state,[k]:v});}
-  function claim(){return owned()&&save({dash:'skate',jump:'skate',effect:'skate'});}
-  read();return {key,read,select,claim,get value(){return {...state};}};
+  function claim(){if(!owned())return false;if(legacySkate)return save({...state});return save({dash:'skate',jump:'skate',effect:'skate'});}
+  read(true);return {key,read:()=>read(),select,claim,get owned(){return owned();},get value(){return {...state};}};
  }
  const motionKey=adminWorld?'WITH.admin.world.motion-loadout.v1':'WITH.world.motion-loadout.v1';
- const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess);
+ const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess,!!savedCheckpoint||priorAvatar);
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
  const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=3');
@@ -772,7 +777,7 @@ function earGeo(vivid=vividAppearance,colorsOnly=false){
 const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',vertexColors:true,roughness:vividAppearance?.72:.82,metalness:0});
 const earMesh=earGeo(),pawGeo=new T.SphereGeometry(1,40,28),ears=[],arms=[],feet=[];
 startupStep='캐릭터 모델';
-const {createWorldRig}=await import('./world-rig-v3.js?v=4');
+const {createWorldRig}=await import('./world-rig-v3.js?v=5');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
  const ear=new T.Group();ear.position.set(side*.156,1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
@@ -1164,7 +1169,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.90':'1.94');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.91':'1.95');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1222,7 +1227,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   motionDialog.querySelector('[data-intro]').textContent=academyMode?'루미: 반가워! 스케이트는 크리스마스 선물상자에서 무료로 받을 수 있어. 신규 강좌는 준비 중이야.':'대시·대시점프·스케이트 이펙트를 각각 장착할 수 있습니다.';
   for(const b of motionDialog.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
   const list=motionDialog.querySelector('[data-list]');list.replaceChildren();
-  const owned=christmasGiftStore.owned,selected=motionLoadout.value;
+  const owned=motionLoadout.owned,selected=motionLoadout.value;
   if(motionTab!=='dance'){
    const rows=motionTab==='move'?[['대시','dash','전력 질주'],['대시점프','jump','전방 도약']]:[['대시·대시점프 통합 이펙트','effect','없음']];
    for(const [name,key,basic] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;row.append(title);
@@ -1302,7 +1307,7 @@ function changeHouse(d){
  if(!d||!canUseDoor()||dist2(player.position,d.front)>.09**2)return false;
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
- if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.90':'1.94');
+ if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.91':'1.95');
  prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
@@ -1736,7 +1741,7 @@ function resolveVaultLanding(){
  const foot=p.y+jump,safe=vaultSafe;vaultSafe=null;
  p.x=safe.x;p.z=safe.z;p.y=groundHeightAt(p.x,p.z);
  jump=jumpCount?Math.max(0,foot-p.y):0;
- if(jumpCount&&jump<=0&&vy<=0){jumpCount=0;vy=0;dashUsed=dashing=false;if(axel){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed,skin:axel.skin};axel=null;groundDashCooldown=AXEL_RECOVERY;}}
+ if(jumpCount&&jump<=0&&vy<=0){jumpCount=0;vy=0;dashUsed=dashing=false;if(axel){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed,skin:axel.skin};axel=null;groundDashCooldown=jumpRecovery(axelLanding);}}
 }
 // Continuous local wall sliding. Keep the exact existing collision and height checks;
 // only change the fallback direction when a requested displacement is obstructed.
@@ -1817,6 +1822,9 @@ function screenMove(u,v,a){return {x:u*Math.cos(a)+v*Math.sin(a),z:-u*Math.sin(a
 // Ground dash and airborne dash have separate lifecycles. Air actions remain edge-triggered.
 const GRAVITY=13,JUMP_SPEED=4.9,DOUBLE_SPEED=4.7,DASH_UP=3.5,DASH_SPEED=8.2,RUN_SPEED=3.5;
 const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCALE=2,AXEL_RECOVERY=AXEL_RECOVERY_BASE*AXEL_RECOVERY_SCALE;
+const BASIC_TAKEOFF=.12,BASIC_RECOVERY=.26;
+const jumpRecovery=a=>a?.skin==='basic'?BASIC_RECOVERY:AXEL_RECOVERY;
+function dashJumpPrep(skin,support,speed){const spin=support===0?1:-1;return skin==='basic'?{age:0,from:0,back:0,turn:BASIC_TAKEOFF,hold:0,forward:0,spin,speed,support:1-support,skin}:{age:0,from:0,back:spin*Math.PI,turn:.38,hold:.14,forward:.36,spin,speed,support:1-support,skin:'skate'};}
 // The pool chooses one pose per activation; adding a pose never changes the air dash.
  const GROUND_DASH_DURATION=.90,GROUND_DASH_COOLDOWN=.30,GROUND_DASH_TURN_RATE=16,GROUND_DASH_RELEASE=.32,GROUND_DASH_ACCEL=47;
  const GROUND_DASH_MOTIONS=Object.freeze([{id:'spiral',name:'스파이럴 활주',apply:poseSpiralDash}]);
@@ -1866,9 +1874,7 @@ const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCA
   // Commit the latest ground input before locking the takeoff direction.
   const {u,v}=readMoveInput();d.heading=dashInputHeading(d.heading,u,v);heading=d.heading;
   // Ordinary dashes always face forward. Only the jump request starts this slower skating turn.
-  const spin=d.support===0?1:-1,from=0,turn=.38;
-  const speed=DASH_SPEED;
-  d.prep={age:0,from,back:spin*Math.PI,turn,hold:.14,forward:.36,spin,speed,support:1-d.support,skin:motionLoadout.value.jump};
+  d.prep=dashJumpPrep(motionLoadout.value.jump,d.support,DASH_SPEED);
   cancelRoute();
  }
  function prepFacing(p){if(p.age<p.turn)return mix(p.from,p.back,smooth01(p.age/p.turn));return p.back+p.spin*Math.PI*smooth01((p.age-p.turn-p.hold)/p.forward);}
@@ -1883,7 +1889,7 @@ const AXEL_DURATION=1.20,AXEL_TURNS=4.5,AXEL_RECOVERY_BASE=.52,AXEL_RECOVERY_SCA
   if(!axelLanding)return;
   if(!held)axelLanding.nextJump=false;
   axelLanding.age+=dt;
-  if(axelLanding.age<AXEL_RECOVERY)return;
+  if(axelLanding.age<jumpRecovery(axelLanding))return;
   const speed=axelLanding.speed,nextJump=axelLanding.nextJump;
   axelLanding=null;resumeGroundDashSpeed=speed;groundDashCooldown=0;
   if(nextJump&&held)queuedJump=true;
@@ -1934,7 +1940,7 @@ function advanceAir(dt){
   const previousFoot=player.position.y+jump;
  jump+=vy*dt-.5*GRAVITY*dt*dt;vy-=GRAVITY*dt;
  if(tryBenchLanding(previousFoot))return;
-  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<-.001)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed,skin:axel.skin};axel=null;if(skateEffect())windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=AXEL_RECOVERY;return;}}
+  if(axel){axel.age=Math.min(AXEL_DURATION,axel.age+dt);if((axel.age>=AXEL_DURATION-1e-8&&(!terrainMesh||jump<=.002))||(terrainMesh&&jump<-.001)){axelLanding={age:0,spin:axel.spin,heading:axel.heading,support:axel.support,speed:axel.speed,skin:axel.skin};axel=null;if(skateEffect())windFX?.burst('land',player.position,0,heading,1.15);jump=vy=0;jumpCount=0;dashUsed=dashing=false;groundDashCooldown=jumpRecovery(axelLanding);return;}}
   if(jump<=0&&(vy<=0||(terrainMesh&&jump<-.001))&&!axel){windFX?.burst('land',player.position,0,heading,Math.min(1.2,.5+Math.abs(vy)*.06));jump=vy=0;jumpCount=0;dashUsed=dashing=false;}
 }
 // Pose-only animation controller: no changes to collision, gravity, jump height or dash direction.
@@ -1942,7 +1948,7 @@ const clamp01=x=>Math.max(0,Math.min(1,x));
 const mix=(a,b,k)=>a+(b-a)*k;
 function smooth01(x){x=clamp01(x);return x*x*(3-2*x)}
 function makeMotionState(){return {phase:0,gait:0,run:0,air:0,landAge:1,landPower:0,launchAge:1,launchPower:0,previousJump:0,previousVy:0,previousDash:false,tilt:0,roll:0,bodyY:0,sx:1,sy:1,sz:1,limbs:Array.from({length:2},()=>({fx:0,fy:0,fz:0,arm:0,armZ:0,earX:0,earZ:0}))};}
-function updateMotion(m,dt,speed,height,verticalVelocity,count,dash,clock){
+function updateMotion(m,dt,speed,height,verticalVelocity,count,dash,clock,sprint=false){
  const air=count>0;
  const landed=!air&&m.previousJump>0;
  if(landed){m.landAge=0;m.landPower=clamp01(Math.abs(m.previousVy)/7);}
@@ -1955,7 +1961,7 @@ function updateMotion(m,dt,speed,height,verticalVelocity,count,dash,clock){
  m.run=mix(m.run,runTarget,1-Math.exp(-dt*9));
  m.air=mix(m.air,Number(air),1-Math.exp(-dt*18));
  // Distance-driven foot phase stops advancing when the character hits a wall.
- if(!air&&speed>.015){const stride=mix(.62,1.05,m.run);m.phase=(m.phase+speed*dt/stride*Math.PI*2)%(Math.PI*2);}
+ if(!air&&speed>.015){const stride=sprint?mix(1.05,2.35,smooth01((speed-RUN_SPEED)/(DASH_SPEED-RUN_SPEED))):mix(.62,1.05,m.run);m.phase=(m.phase+speed*dt/stride*Math.PI*2)%(Math.PI*2);}
  const p=m.phase,ground=m.gait*(1-m.air),r=m.run;
  const rise=air?clamp01(verticalVelocity/4.9):0,fall=air?clamp01(-verticalVelocity/5.5):0;
  const idle=(1-ground)*(1-m.air);
@@ -2123,16 +2129,21 @@ function poseAxelLanding(a){
 }
 function poseCharacter(dt,actualSpeed){
  const basicGround=groundDash&&(groundDash.prep?groundDash.prep.skin==='basic':groundDash.skin==='basic'),basicLand=axelLanding?.skin==='basic';
- const label=updateMotion(motion,dt,(groundDash&&!basicGround||axelLanding&&!basicLand)?0:actualSpeed,jump,vy,jumpCount,dashing,t);
+ const label=updateMotion(motion,dt,(groundDash&&!basicGround||axelLanding&&!basicLand)?0:actualSpeed,jump,vy,jumpCount,dashing,t,!!basicGround);
  // Squash/tilt occur around the rig base; physical jump remains a separate exact offset.
  rig.rotation.set(motion.tilt,0,motion.roll,'XYZ');
  rig.position.y=jump+motion.bodyY;
  rig.scale.set(motion.sx,motion.sy,motion.sz);
  for(let i=0;i<2;i++){const l=motion.limbs[i];feet[i].position.x=restFeet[i].x;arms[i].position.x=restArms[i].x;arms[i].position.y=restArms[i].y;feet[i].position.y=restFeet[i].y+l.fy;feet[i].position.z=restFeet[i].z+l.fz;feet[i].rotation.x=l.fx;arms[i].rotation.x=l.arm;arms[i].rotation.z=l.armZ;ears[i].rotation.x=l.earX;ears[i].rotation.z=l.earZ;}
  if(appearanceMode>=6)applyMochiElastic(dt,actualSpeed);
- if(axel){if(axel.skin==='basic'){const p=clamp01(axel.age/AXEL_DURATION),tuck=Math.sin(Math.PI*p);rig.rotation.x=mix(.25,-.08,smooth01(p));for(let i=0;i<2;i++){feet[i].position.y+=.07*tuck;feet[i].rotation.x+=.16*tuck;arms[i].rotation.x-=.30*tuck;ears[i].rotation.x+=.15*tuck;}return '기본 · 전방 도약';}poseAxel(axel);return '쿼드러플 악셀 · 4½회전';}
- if(axelLanding){if(axelLanding.skin==='basic')return '기본 · 착지';poseAxelLanding(axelLanding);return '쿼드러플 악셀 · 착지';}
- if(groundDash){const d=groundDash;if(basicGround){const w=smooth01(d.age/.14)*(d.releaseAge===null?1:1-smooth01(d.releaseAge/GROUND_DASH_RELEASE));rig.rotation.x=mix(rig.rotation.x,.30,w);for(let i=0;i<2;i++){feet[i].position.z=restFeet[i].z+(feet[i].position.z-restFeet[i].z)*(1+.22*w);arms[i].rotation.x*=1+.35*w;ears[i].rotation.x=mix(ears[i].rotation.x,.24,w);}return d.prep?'기본 · 도약 준비':'기본 · 전력 질주';}d.style.apply(d);if(d.prep){poseSkatingPrep(d);return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
+ if(axel){if(axel.skin==='basic'){const p=clamp01(axel.age/AXEL_DURATION),lift=smooth01(p/.18),tuck=lift*(1-smooth01((p-.58)/.42)),reach=smooth01((p-.63)/.37);
+   rig.rotation.x=mix(.23,-.06,smooth01(p));rig.rotation.z=0;rig.scale.y=mix(rig.scale.y,1.035,tuck);
+   for(let i=0;i<2;i++){const lead=i===axel.support?1:-1;feet[i].position.y=restFeet[i].y+.04+.16*tuck;feet[i].position.z=restFeet[i].z+lead*.12*(1-reach)+.10*reach;feet[i].rotation.x=.12+.22*tuck-.24*reach;arms[i].rotation.x=mix(-.75,.20,reach)+lead*.17*(1-tuck);arms[i].rotation.z=(i===0?-1:1)*(.16+.15*reach);ears[i].rotation.x=mix(-.23,.08,reach);}return '기본 · 전방 도약';}poseAxel(axel);return '쿼드러플 악셀 · 4½회전';}
+ if(axelLanding){if(axelLanding.skin==='basic'){const p=clamp01(axelLanding.age/BASIC_RECOVERY),bend=Math.sin(Math.PI*p)*(1-.28*p);rig.rotation.x=mix(rig.rotation.x,.22,bend);rig.scale.y*=1-.10*bend;for(let i=0;i<2;i++){feet[i].position.y+=.10*bend;feet[i].rotation.x-=.20*bend;arms[i].rotation.x-=.26*bend;}return '기본 · 착지';}poseAxelLanding(axelLanding);return '쿼드러플 악셀 · 착지';}
+ if(groundDash){const d=groundDash;if(basicGround){const w=smooth01(Math.max(0,actualSpeed-RUN_SPEED)/(DASH_SPEED-RUN_SPEED)),prep=d.prep?smooth01(d.prep.age/BASIC_TAKEOFF):0;
+   rig.rotation.x=mix(rig.rotation.x,.30,w);rig.rotation.z*=1-.35*w;rig.scale.y*=1-.09*prep;
+   for(let i=0;i<2;i++){feet[i].position.z=restFeet[i].z+(feet[i].position.z-restFeet[i].z)*(1+.35*w);feet[i].position.y+=.08*prep;feet[i].rotation.x*=1+.14*w;arms[i].rotation.x=mix(arms[i].rotation.x*(1+.45*w),-.50,prep);ears[i].rotation.x=mix(ears[i].rotation.x,-.24,w);}
+   return d.prep?'기본 · 도약 준비':'기본 · 전력 질주';}d.style.apply(d);if(d.prep){poseSkatingPrep(d);return '악셀 · 후진 활주 및 도약 준비';}return '지상 대시 · '+d.style.name;}
  return label;
 }
 const focus=new T.Vector3(0,1.25,0),goal=new T.Vector3();let oldStatus='',firstFrame=true;
@@ -2442,7 +2453,7 @@ const frameStartX=player.position.x,frameStartZ=player.position.z,frameStartJump
 let moving=Math.hypot(dx,dz)>.001;if(moving){let n=Math.hypot(dx,dz),ox=player.position.x,oz=player.position.z;step(dx/n*speed,dz/n*speed,dt);if(target&&dt>0&&Math.hypot(player.position.x-ox,player.position.z-oz)<.0001){cancelRoute();moving=false}if(dashing){heading=dashHeading;}else if(axel){heading=axel.heading;}else if(axelLanding){heading=axelLanding.heading;}else if(groundDash){heading=groundDash.heading;}else{let aim=Math.atan2(dx,dz);heading+=Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))*(1-Math.exp(-dt*13));}player.rotation.y=heading}
 if(groundDash&&!groundDash.prep){const projected=(player.position.x-frameStartX)*Math.sin(groundDash.heading)+(player.position.z-frameStartZ)*Math.cos(groundDash.heading);advanceGroundDashContact(groundDash,dt,projected,speed,groundDashHeld());}
  updateBenchGround();
- advanceAir(dt);resolveVaultLanding();if(fieldCoins&&!seat&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed')fieldCoins.touch({x:frameStartX,y:frameStartJump,z:frameStartZ},{x:player.position.x,y:jump,z:player.position.z});if(skateEffect()&&!seat&&!isCasting()&&(dashing||groundDash&&!groundDash.prep||axel))windFX?.trail(dt,player.position,jump,player.position.x-frameStartX,player.position.z-frameStartZ,!!(dashing||axel));else windFX?.idle();const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash&&(groundDash.prep?groundDash.prep.skin!=='basic':groundDash.skin!=='basic')?groundDash:null,axel:axel?.skin==='basic'?null:axel,landing:axelLanding?.skin==='basic'?null:axelLanding,air:jumpCount>0,airDash:dashing});if(skateEffect()&&!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
+ advanceAir(dt);resolveVaultLanding();if(fieldCoins&&!seat&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed')fieldCoins.touch({x:frameStartX,y:frameStartJump,z:frameStartZ},{x:player.position.x,y:jump,z:player.position.z});if(skateEffect()&&!seat&&!isCasting()&&(dashing||groundDash&&!groundDash.prep||axel))windFX?.trail(dt,player.position,jump,player.position.x-frameStartX,player.position.z-frameStartZ,!!(dashing||axel));else windFX?.idle();const dashAvailable=isCasting()||(!axel&&!axelLanding&&(jumpCount>0?!dashUsed:!groundDash&&groundDashCooldown<=0));if(dashEl.getAttribute('aria-disabled')!==String(!dashAvailable))dashEl.setAttribute('aria-disabled',String(!dashAvailable));const actualSpeed=dt>0?Math.hypot(player.position.x-frameStartX,player.position.z-frameStartZ)/dt:0;const motionStatus=seat?updateSeat(dt):isCasting()?'마법 시전 중':poseCharacter(dt,actualSpeed);if(!seat&&!isCasting())articulatedRig.sync({dash:groundDash&&(groundDash.prep?groundDash.prep.skin!=='basic':groundDash.skin!=='basic')?groundDash:null,axel:axel?.skin==='basic'?null:axel,landing:axelLanding?.skin==='basic'?null:axelLanding,air:jumpCount>0,airDash:dashing,dt,blendKey:axel?axel.skin+'-air':axelLanding?axelLanding.skin+'-land':groundDash?(groundDash.prep?groundDash.prep.skin+'-prep':groundDash.skin+'-dash'):'normal'});if(skateEffect()&&!indoors&&!isCasting()&&!seat&&jumpCount===0&&(groundDash||axelLanding)){const contact=groundDash||axelLanding;dashTrail.emit(dt,articulatedRig.contacts,contact.support,player.position.x-frameStartX,player.position.z-frameStartZ,(contact.prep||axelLanding)?0.45:contact.age);}else dashTrail.idle();if(groundDash&&!groundDash.prep){const d=groundDash;if(groundDashHeld()&&d.age>=GROUND_DASH_DURATION){resumeGroundDashSpeed=d.lastSpeed;groundDashCooldown=0;groundDash=null;}else if(!groundDashHeld()&&d.releaseAge!==null&&d.releaseAge>=GROUND_DASH_RELEASE){groundDashCooldown=d.blocked?GROUND_DASH_COOLDOWN:0;groundDash=null;}}updateMagic(rawDt);refreshBenchAction();
 marker.visible=!!target;if(target)marker.scale.setScalar(1+.14*Math.sin(t*5));const msg=isCasting()?'마법 시전 중':castClock.mode==='arrival'?'순간이동 도착':castClock.mode==='departed'?'공간 이동 중':pendingRide?'놀이기구로 이동 중':pendingArcade?'게임기로 달려가는 중':pendingBench?seatLabel(pendingBench)+'로 달려가는 중':seat?seatLabel(seat.bench)+'에 앉는 중':target&&jumpCount===0&&actualSpeed>.1?'목적지 이동 · '+motionStatus:motionStatus;if(msg!==oldStatus){status.textContent=msg;oldStatus=msg}
 updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(scene,camera);if(firstFrame){firstFrame=false;if(!doorTransition)loading.hidden=true;}requestAnimationFrame(frame)}
 

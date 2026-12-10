@@ -1,0 +1,29 @@
+name: Sailor Usagi hair real fitting comparison
+on:
+  push:
+    branches: [admin/moon-hair-fringe-v14]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fitting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node --experimental-default-type=module --check world/moon-costume-admin.js
+          python3 -m http.server 8765 >/tmp/moon-http.log 2>&1 &
+          node --experimental-default-type=module tools/test-moon-hair-fitting.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moon-hair-v14-real-fitting
+          path: moon-hair-evidence/

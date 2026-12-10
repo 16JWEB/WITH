@@ -717,11 +717,19 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
    for(const [v,w] of samples){if(w<=0)continue;if(q)q.slerp(v,w/(total+w));else q=v.clone();total+=w;}
    if(q)goals[s]={q:q.normalize(),weight:Math.min(1,(4.5-distance)/2)};
   }
+  // R41: interpolate the previously reported F402 right-wrist discontinuity.
+  // Estimated continuity only; preserve donor boundaries and body pose.
+  let wrist402=null;
+  if(frame>398&&frame<407&&sameRegion(398,407)&&sameRegion(frame,398)){
+   const u=(frame-398)/9;
+   wrist402=rawWrist(398).R.clone().slerp(rawWrist(407).R,u).normalize();
+  }
   const reachWrist=r36ReachWrist(frame);
   const result=apply(frame);
   for(const [s,g] of Object.entries(goals))b['hand'+s].quaternion.slerp(g.q,g.weight).normalize();
+  if(wrist402)b.handR.quaternion.copy(wrist402);
   if(reachWrist)b.handR.quaternion.copy(reachWrist);
-  if(reachWrist||Object.keys(goals).length){target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
+  if(wrist402||reachWrist||Object.keys(goals).length){target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
   return result;
  }
  return {...base,apply:applyR31};

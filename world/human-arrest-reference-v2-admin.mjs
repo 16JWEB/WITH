@@ -62,6 +62,31 @@ export function r37RepairSourceRow(a,r,z){
  const selected=new Set(ids),points=r.points.map((p,j)=>selected.has(j)?a.points[j].map((x,k)=>(x+z.points[j][k])/2):p.slice());
  return {...r,points,flags:r.flags.map((v,j)=>selected.has(j)?1:v),confidence:r.confidence.map((v,j)=>selected.has(j)?Math.min(v,.59):v),r37RepairedJoints:ids.slice(),r37Provenance:'reviewed_source_spike_interpolation'};
 }
+// R43: reject isolated identity excursions of the upper-body cluster.
+// F906 is the remaining large R42 root/torso spike. The source candidates
+// show both shoulders moving together far away from two agreeing neighbors.
+// This gate uses geometry, not detector confidence, and does not assert
+// that the replacement is newly measured or the performer identity proven.
+export function r43ClusterRepair(a,r,z){
+ const f=r.frame*3;
+ if(f<445||f>=768&&f<=891||r.frame<=1||r.frame>=410)return r;
+ const mid=(p,q)=>p.map((x,k)=>(x+q[k])/2),dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+ const sh=x=>mid(x.points[11],x.points[12]),hip=x=>mid(x.points[23],x.points[24]);
+ const scale=(dist(sh(a),hip(a))+dist(sh(z),hip(z)))/2;
+ if(scale<25||dist(sh(a),sh(z))>.20*scale||dist(hip(a),hip(z))>.23*scale)return r;
+ const err=dist(sh(r),mid(sh(a),sh(z)));
+ if(err<.60*scale)return r;
+ const ds=[11,12].map(j=>dist(r.points[j],mid(a.points[j],z.points[j])));
+ if(ds.some(x=>x<.5*scale))return r;
+ const ids=[];
+ for(const j of [...Array.from({length:23},(_,i)=>i),23,24,25,26]){
+  const p=mid(a.points[j],z.points[j]),span=dist(a.points[j],z.points[j]),e=dist(r.points[j],p);
+  if(span<=.45*scale&&e>=.22*scale&&e>=span*1.5)ids.push(j);
+ }
+ if(!ids.includes(11)||!ids.includes(12))return r;
+ const selected=new Set(ids);
+ return {...r,points:r.points.map((p,j)=>selected.has(j)?mid(a.points[j],z.points[j]):p),flags:r.flags.map((v,j)=>selected.has(j)?1:v),confidence:r.confidence.map((v,j)=>selected.has(j)?Math.min(v,.59):v),r43RepairedJoints:ids,r43Provenance:'isolated_cluster_geometry_interpolation'};
+}
 export function stabilizeReference(d){
  const rows=validateReference(d),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  return rows.map((r,i)=>{
@@ -76,7 +101,7 @@ export function stabilizeReference(d){
    const dx=((p0[0]+p1[0])/2-p[0])*strength,dy=((p0[1]+p1[1])/2-p[1])*strength,k=Math.min(1,maxShift/Math.max(.001,Math.hypot(dx,dy)));
    return [p[0]+dx*k,p[1]+dy*k];
   });
-  return r37RepairSourceRow(a,{...r,points},z);
+  return r43ClusterRepair(a,r37RepairSourceRow(a,{...r,points},z),z);
  });
 }
 

@@ -19,3 +19,4 @@ jobs:
         with:
           node-version: '22'
       - run: node tools/character-engine-phase-a/skeleton.test.mjs
+      - run: node tools/character-engine-phase-a/profiles.test.mjs

@@ -316,7 +316,8 @@ export function royalFanPoseTargets(p){
  const ready=[-.025,-.025,.255],hit=[.145,-.205+rebound,.285];
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.145,-.205,.285],
-  axis:[.27+.27*p.wave,.57+.12*p.wave,.67-.24*p.wave],
+  axis:[.40+.12*p.wave,.40+.10*p.wave,.84-.18*p.wave],
+  rim:[.67-.04*p.wave,-.74-.035*p.wave,.08],
   restAxis:[-.10,.10,.99],
   leftRoot:[.025,-.008,.090+.035*strike],rightRoot:[-.025,-.008,.085+.040*strike]};
 }
@@ -395,8 +396,19 @@ export function stepRoyalItem(T,root,dt,eligible,model){
  const palm=()=>localPoint(rw,new T.Vector3(0,-.075,.04));
  model.updateWorldMatrix(true,true);
  const axis=new T.Vector3(...pose.restAxis).lerp(new T.Vector3(...pose.axis),blend).normalize();
- // More upright fan surface: approximately 30 degrees more visible than the nearly horizontal pose.
- const normal=new T.Vector3(.08,.49-.12*p.wave,-.87-.08*p.wave).normalize();
+ // V15: target the visible outer-rim chord itself, not the shaft pitch.
+ // In the avatar frontal plane (+X right, +Y up), the red guide descends
+ // from upper left to lower right at roughly 48–51 degrees.
+ const rim=new T.Vector3(...pose.rim).normalize();
+ const diagonalAxis=new T.Vector3(...pose.axis);
+ diagonalAxis.addScaledVector(rim,-diagonalAxis.dot(rim)).normalize();
+ const diagonalNormal=rim.clone().cross(diagonalAxis).normalize();
+ // aimRoyalFan constructs X = Y cross normal. Opposite normal signs are
+ // equivalent on the two-sided fan; match the resting face for continuity.
+ const restNormal=new T.Vector3(.08,.49,-.87).normalize();
+ if(diagonalNormal.dot(restNormal)<0)diagonalNormal.negate();
+ axis.copy(new T.Vector3(...pose.restAxis).lerp(diagonalAxis,blend)).normalize();
+ const normal=restNormal.lerp(diagonalNormal,blend).normalize();
  const tap=pose.strike*blend;
  if(tap>.001){
   const hit=palm().sub(grip());

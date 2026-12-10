@@ -1,0 +1,80 @@
+name: JUNI independent hair visual review
+on:
+  push:
+    branches: ['admin/stylized-backdancer-base']
+    paths: ['.github/workflows/stylized-hair-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hair-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb libgl1-mesa-dri python3-numpy
+      - name: Extract unchanged head stage and add matched review angles
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path('tools/build-stylized-backdancer-a.py').read_text()
+          marker='# WITH-ANIME-A-BODY-5: base-character refinement.'
+          assert source.count(marker)==1
+          head=source.split(marker)[0]
+          # Do not modify geometry or materials; skip unrelated body production.
+          review="""
+          cap_objects=[o for o in meshes if o.name.startswith(("charcoal bunny cap","cap stitched","curved cap visor","A10 fitted fabric fold","left slanted rabbit ear","right upright rabbit ear","bear "))]
+          assert cap_objects
+          scene.render.resolution_x=768
+          scene.render.resolution_y=960
+          angle_views={"front":(0,-2,1.48),"side":(2,0,1.48),"back":(0,2,1.48),"three-quarter":(1.2,-1.6,1.48)}
+          for state in ("hat-on","hat-off"):
+              for o in cap_objects:o.hide_render=state=="hat-off"
+              for name,pos in angle_views.items():
+                  cam.data.ortho_scale=.81
+                  cam.location=pos;aim(cam,(0,0,1.48))
+                  scene.render.filepath=str(OUT/(state+"-"+name+".png"))
+                  bpy.ops.render.render(write_still=True)
+              cam.data.ortho_scale=.30
+              cam.location=(0,-2,1.565);aim(cam,(0,0,1.565))
+              scene.render.resolution_y=768
+              scene.render.filepath=str(OUT/(state+"-fringe-detail.png"))
+              bpy.ops.render.render(write_still=True)
+              scene.render.resolution_y=960
+          for o in cap_objects:o.hide_render=False
+          audit={"stage":proof["stage"],"sourceCommit":os.getenv("GITHUB_SHA"),"geometryModified":False,"targetPercent":90,"actualPercent":None,"visualApproval":False,"angles":list(angle_views),"hatStates":["hat-on","hat-off"],"comparisonLimitations":"Target illustration has different pose and lighting. Human visual comparison required."}
+          (OUT/"hair-review-proof.json").write_text(json.dumps(audit,indent=2))
+          """
+          import textwrap
+          Path('/tmp/juni-hair-review.py').write_text(head+'\n'+textwrap.dedent(review))
+          PY
+      - name: Render unchanged full-detail head only
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          WITH_STYLIZED_OUTPUT: artifacts/juni-hair-review
+        run: |
+          python3 -m py_compile /tmp/juni-hair-review.py
+          xvfb-run -a blender -b --factory-startup --python-exit-code 1 --python /tmp/juni-hair-review.py
+      - name: Verify actual review images
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('artifacts/juni-hair-review')
+          proof=json.loads((p/'hair-review-proof.json').read_text())
+          assert proof['stage']=='WITH-ANIME-A-20'
+          assert not proof['geometryModified']
+          for state in ('hat-on','hat-off'):
+              for angle in ('front','side','back','three-quarter','fringe-detail'):
+                  f=p/f'{state}-{angle}.png'
+                  assert f.stat().st_size>1000 and f.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-a20-hair-actual-review
+          path: artifacts/juni-hair-review/
+          if-no-files-found: warn

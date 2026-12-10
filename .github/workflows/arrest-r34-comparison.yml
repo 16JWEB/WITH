@@ -1,4 +1,4 @@
-name: Arrest R34 new JUNI B9 synchronized comparison
+name: Arrest R42 new JUNI B9 direction-preserving comparison
 on:
   workflow_dispatch:
   push:
@@ -98,7 +98,7 @@ jobs:
                 const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
                 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
                 const stage=document.querySelector('#stage');
-                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,directBearing:stage.dataset.donorDirectBearing,positionLock:stage.dataset.sourcePositionLock,fullR19:stage.dataset.fullR19,donorWeight:Number(stage.dataset.donorWeight),provenance:stage.dataset.bodyProvenance,lockStats:JSON.parse(stage.dataset.lockStats||'[]'),palmEstimated:Number(stage.dataset.palmEstimated),handStats:Object.fromEntries(['activeHands','fingerJoints','referenceGestureHands','gestureBlendHands','handOrientationFiltered','ambiguousFingerJoints','fingerLimitCorrections','maxFingerLimitCorrectionDegrees','fingerOverlapBefore','fingerOverlapAfter','fingerOverlapCorrections','fingerOverlapPairs','fingerOverlapPairsAfter','syncedCupJoints','syncedReferenceShapeJoints','syncedReachJoints'].map(k=>[k,Number(stage.dataset[k])])),handPose:JSON.parse(stage.dataset.handPoseQuaternions||'[]'),referenceArmOverride:stage.dataset.referenceArmOverride==='true',gestureProvenance:stage.dataset.referenceGestureProvenance,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,directBearing:stage.dataset.donorDirectBearing,positionLock:stage.dataset.sourcePositionLock,fullR19:stage.dataset.fullR19,donorWeight:Number(stage.dataset.donorWeight),provenance:stage.dataset.bodyProvenance,lockStats:JSON.parse(stage.dataset.lockStats||'[]'),palmEstimated:Number(stage.dataset.palmEstimated),handStats:Object.fromEntries(['activeHands','fingerJoints','referenceGestureHands','gestureBlendHands','handOrientationFiltered','ambiguousFingerJoints','fingerLimitCorrections','maxFingerLimitCorrectionDegrees','fingerOverlapBefore','fingerOverlapAfter','fingerOverlapCorrections','fingerOverlapPairs','fingerOverlapPairsAfter','syncedCupJoints','syncedReferenceShapeJoints','syncedReachJoints'].map(k=>[k,Number(stage.dataset[k])])),handPose:JSON.parse(stage.dataset.handPoseQuaternions||'[]'),referenceArmOverride:stage.dataset.referenceArmOverride==='true',referenceDirectionPreserved:stage.dataset.referenceDirectionPreserved==='true',referenceTorsoDeltaDegrees:Number(stage.dataset.referenceTorsoDeltaDegrees),gestureProvenance:stage.dataset.referenceGestureProvenance,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert(Object.values(state.handStats).every(Number.isFinite),'missing hand solver diagnostics');assert.equal(state.handPose.length,32,'missing wrist/finger bones');assert(state.handPose.every(q=>q.length===4&&q.every(Number.isFinite)&&Math.abs(Math.hypot(...q)-1)<1e-5),'invalid actual hand quaternion');assert(state.handStats.fingerJoints>=0&&state.handStats.fingerJoints<=30);assert(state.handStats.fingerOverlapAfter<=state.handStats.fingerOverlapBefore+1e-9,'overlap cost increased '+f);assert(state.handStats.fingerOverlapCorrections>=0&&state.handStats.fingerOverlapCorrections<=30);if(state.donorWeight>0)assert.equal(state.handStats.fingerOverlapCorrections,0);assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
               if(name)await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
@@ -116,10 +116,14 @@ jobs:
             for(let f=796;f<1199;f++){
               const m=await capture(f,'frames/'+String(f).padStart(4,'0')+'.png');
               assert(m.fullR19&&m.positionLock);
-              if(m.referenceArmOverride)assert(f>998&&f<1050&&m.donorWeight===0);
+              if(m.referenceArmOverride){assert(f>998&&f<1050&&m.donorWeight===0);assert(m.referenceDirectionPreserved,'source body direction changed at '+f);assert(Number.isFinite(m.referenceTorsoDeltaDegrees));}
               report.fullSamples.push(m);
             }
             assert.equal(report.fullSamples.length,403);
+            const directed=report.fullSamples.filter(m=>m.referenceArmOverride);
+            assert.equal(directed.length,51);assert(directed.every(m=>m.referenceDirectionPreserved));
+            report.directionCheck={frames:directed.length,sourceOrientationPreserved:true,maxTransportDegrees:Math.max(...directed.map(m=>m.referenceTorsoDeltaDegrees)),kind:'existing_source_torso_orientation_not_verified_3d_yaw'};
+            console.log(JSON.stringify({directionCheck:report.directionCheck}));
             assert(report.fullSamples.every((m,i)=>m.frame===796+i));
             assert.equal(errors.length,0,errors.join('\n'));
             report.status='rendered_comparison_candidate';report.errors=errors;
@@ -130,16 +134,16 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 796 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 796 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_B9_R42_F0796-1198_rig.mp4
       - name: Verify review video exists before upload
         run: |
-          test -s /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
-          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4)" = 403
+          test -s /tmp/arrest-r7/output/JUNI_B9_R42_F0796-1198_rig.mp4
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/arrest-r7/output/JUNI_B9_R42_F0796-1198_rig.mp4)" = 403
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r34-b9-synced-character-comparison
+          name: arrest-r42-b9-direction-comparison
           path: |
             /tmp/arrest-r7/output/report.json
-            /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
+            /tmp/arrest-r7/output/JUNI_B9_R42_F0796-1198_rig.mp4
           retention-days: 3

@@ -1265,7 +1265,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    #motionAcademyDialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;box-sizing:border-box;background:#f5effb;color:#392650;border:1px solid #baa7d5;border-radius:16px;overflow:auto}
    #motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
    html body #motionAcademyDialog button,html body .with-motion-panel button{border:1px solid #bba8d7;border-radius:8px;background:#e8e0f1;color:#30233f;min-height:32px;padding:4px 6px;font-weight:750;touch-action:manipulation}
-   html body .with-motion-panel [data-tabs] button[aria-pressed=true]{background:#d8c7ef;border-color:#9677b9;color:#2f1b48;font-weight:800}
+   html body #motionAcademyDialog .with-motion-panel [data-tabs] button[aria-pressed=true],html body #avatarInventory .with-motion-panel [data-tabs] button[aria-pressed=true]{background:#705492!important;border-color:#594174!important;color:#fff!important;font-weight:800;box-shadow:inset 0 0 0 1px #ffffff30}
+   html body #motionAcademyDialog .with-motion-panel [data-tabs] button[aria-pressed=false],html body #avatarInventory .with-motion-panel [data-tabs] button[aria-pressed=false]{background:#e8e0f1!important;color:#30233f!important;border-color:#bba8d7!important}
+   .with-motion-panel [data-tabs] button:focus-visible{outline:2px solid #705492;outline-offset:2px}
    .with-motion-panel [data-tabs]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px 0}
    .with-motion-panel .motion-row{display:flex;flex-direction:column;gap:5px;padding:8px 3px;border-bottom:1px solid #dcd0eb;color:#30233f}
    .with-motion-panel .motion-row strong{font-size:13px;font-weight:750}.motion-row-controls{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
@@ -4135,17 +4137,20 @@ function makeScarf(){
    if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
    previewMotionWasActive=true;p.age+=dt;
    const cfg=motionLoadout.value,kind=motionPreviewKind,showFx=cfg.effect==='skate',jumpDemo=kind==='jump'||kind==='effect',prep=dashJumpPrep(cfg.jump,0,DASH_SPEED),prepTime=prep.turn+prep.hold+prep.forward,landTime=jumpRecovery(prep);
-   const dashTime=.9,lead=.35,cycle=jumpDemo?lead+dashTime+prepTime+AXEL_DURATION+landTime+.55:lead+dashTime+.32+.55;
+   // A five-second held Shift uses the same alternating .90 s ground-dash
+   // activations as live movement, with no idle/reset between foot changes.
+   const dashTime=jumpDemo?GROUND_DASH_DURATION:5,lead=.35,cycle=jumpDemo?lead+dashTime+prepTime+AXEL_DURATION+landTime+.55:lead+dashTime+GROUND_DASH_RELEASE+.55;
+   const heldStride=elapsed=>{const step=Math.floor(elapsed/GROUND_DASH_DURATION);return {age:elapsed-step*GROUND_DASH_DURATION,support:step%2};};
    const cycleId=Math.floor(p.age/cycle),time=p.age%cycle;
    if(cycleId!==p.lastCycle){resetMotionPose(p);p.stage='';p.lastCycle=cycleId;}
    let d=null,a=null,l=null,h=0,v=0,speed=0,stage='idle';
    if(time>=lead){const x=time-lead;
-    if(x<dashTime){stage='dash';speed=mix(RUN_SPEED,DASH_SPEED,smooth01(x/.10));d={age:x,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:null,releaseAge:null};}
+    if(x<dashTime){stage='dash';speed=Math.min(DASH_SPEED,RUN_SPEED+GROUND_DASH_ACCEL*x);d={...heldStride(x),skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],prep:null,releaseAge:null};}
     else if(jumpDemo){let q=x-dashTime;
      if(q<prepTime){stage='prep';speed=DASH_SPEED;d={age:.72,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:{...prep,age:q},releaseAge:null};}
      else if((q-=prepTime)<AXEL_DURATION){stage='air';speed=DASH_SPEED;a={...prep,age:q,heading:0};v=GRAVITY*(AXEL_DURATION/2-q);h=Math.max(0,GRAVITY*.5*q*(AXEL_DURATION-q));}
      else if((q-=AXEL_DURATION)<landTime){stage='land';speed=mix(DASH_SPEED,RUN_SPEED,smooth01(q/landTime));l={...prep,age:q,heading:0};}
-    }else if(x<dashTime+.32){stage='release';const q=x-dashTime;speed=mix(DASH_SPEED,0,smooth01(q/.32));d={age:.72,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:0,prep:null,releaseAge:q};}
+    }else if(x<dashTime+GROUND_DASH_RELEASE){stage='release';const q=x-dashTime,last=heldStride(dashTime);speed=mix(DASH_SPEED,0,smooth01(q/GROUND_DASH_RELEASE));d={age:Math.min(GROUND_DASH_DURATION,last.age+q),skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:last.support,prep:null,releaseAge:q};}
    }
    p.driver.poseCharacter(dt,speed,{groundDash:d,axel:a,axelLanding:l,jump:h,vy:v,jumpCount:a?1:0,dashing:false,t:p.age});
    p.bridge.sync({dash:d&&(d.prep?d.prep.skin!=='basic':d.skin!=='basic')?d:null,axel:a?.skin==='basic'?null:a,landing:l?.skin==='basic'?null:l,air:!!a,dt,blendKey:a?a.skin+'-air':l?l.skin+'-land':d?(d.prep?d.prep.skin+'-prep':d.skin+'-dash'):'normal'});

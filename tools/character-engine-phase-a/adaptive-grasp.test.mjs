@@ -1,3 +1,4 @@
+import {createObjectAttachment} from './object-attachment.mjs';
 import {createAdaptiveGrasp,expandPalmSamples,expandPalmSwivelSamples} from './adaptive-grasp.mjs';
 import {createPalmAlignment,palmSwivelQuaternion} from './palm-alignment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
@@ -168,6 +169,14 @@ for(const id of ['male','female','usagi']){
   check(swivel.mutual.checked===256,'swivel mutual audit');
   check(sr.status!=='reach-unmet','reached baseline retained');
   check(!swivel.attachmentAuthorized&&!swivel.meshVerified&&!swivel.forceVerified,'swivel proxy scope');
+  if(swivel.allProxyGraspsReady){
+   const attach=createObjectAttachment({frames,skeleton:s}),args={objectId:id+side,object:obj,side,pose:swivel.pose,root:swivel.root,mode:'synthetic-preview',graspResult:swivel,requireObjectEvidence:true};
+   const bound=attach.start(args);
+   check(bound.state==='preview-bound','actual grasp result binds preview');
+   check(attach.start({...args,object:{...obj,position:m.add(obj.position,[.01,0,0])}}).state==='rejected','wrong object transform rejected');
+   const moved=attach.sample({attachment:bound.attachment,pose:swivel.pose,root:m.add(swivel.root,[.03,0,0])});
+   check(moved.relativeResidual.positionM<1e-10&&!moved.attachmentAuthorized,'grasp preview follows');
+  }
   console.log('A09c9 swivel fixture',JSON.stringify({profile:id,side,selected:swivel.selectedIndex,swivelDeg:swivelSamples[swivel.selectedIndex].swivelDeg??0,priorOverlapMm:er.maxObjectOverlap*1000,swivelOverlapMm:sr.maxObjectOverlap*1000,priorGapMm:maxGap(er),swivelGapMm:maxGap(sr),palmGapMm:sr.palmGap*1000,ready:swivel.allProxyGraspsReady,diagnostics:swivel.diagnostics}));
   console.log('A09c8 palm search fixture',JSON.stringify({profile:id,side,selected:expanded.selectedIndex,priorOverlapMm:pr.maxObjectOverlap*1000,expandedOverlapMm:er.maxObjectOverlap*1000,priorGapMm:maxGap(pr),expandedGapMm:maxGap(er),thumbOverlapMm:er.segmentOverlap["thumb"][0]*1000,palmGapMm:er.palmGap*1000,ready:expanded.allProxyGraspsReady,diagnostics:expanded.diagnostics}));
   console.log('A09c7 coupled fixture',JSON.stringify({profile:id,side,selected:paired.selectedIndex,priorGapMm:maxGap(rr),pairedGapMm:maxGap(pr),priorOverlapMm:rr.maxObjectOverlap*1000,pairedOverlapMm:pr.maxObjectOverlap*1000,segmentsMm:Object.fromEntries(Object.entries(pr.segmentOverlap).map(([k,v])=>[k,v.map(x=>x*1000)])),ready:paired.allProxyGraspsReady,refinement:pf}));

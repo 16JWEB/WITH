@@ -1,4 +1,4 @@
-import {createObjectAttachment} from './object-attachment.mjs';
+import {createObjectAttachment,attachmentAgreement} from './object-attachment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
 import {ikMath} from './limb-ik.mjs';
 import {createProfile} from './profiles.mjs';
@@ -47,3 +47,32 @@ for(const id of ['male','female','usagi']){
  }
 }
 console.log('A09d1 three-profile FK assertions:',n,'max position m',maxPosition,'max rotation deg',maxRotation);
+
+let dualChecks=0;
+const dualCheck=(v,msg)=>{assert.ok(v,msg);dualChecks++};
+for(let j=1;j<=360;j++){
+ const p=j/1e5,a=j/120;
+ dualCheck(attachmentAgreement(p,a,p,a),"inclusive limits");
+ dualCheck(!attachmentAgreement(p+1e-9,a,p,a),"position guard");
+ dualCheck(!attachmentAgreement(p,a+1e-9,p,a),"rotation guard");
+ dualCheck(attachmentAgreement(0,0,p,a),"zero");
+ dualCheck(!attachmentAgreement(p*2,0,p,a),"no averaging away conflict");
+}
+for(const id of ['male','female','usagi']){
+ const s=createSkeleton(createProfile(id)),e=createObjectAttachment({frames,skeleton:s});
+ const pose={},root=[0,0,0],object={position:[0,1,.1],rotation:I};
+ const ready={status:'proxy-ready',graspReady:true};
+ const graspResult={pose,root,reports:{L:ready,R:ready},allProxyGraspsReady:true,reach:{stanceWithinTolerance:true},mutual:{withinTolerance:true},objectFrame:object};
+ const args={objectId:id,object,side:'L',secondarySide:'R',pose,root,mode:'synthetic-preview',graspResult,requireObjectEvidence:true};
+ const b=e.start(args);
+ dualCheck(b.state==='preview-bound','dual fixture bound');
+ dualCheck(e.start({...args,object:{...object,position:[0,1,.2]}}).state==='rejected','object mismatch rejected');
+ dualCheck(e.start({...args,graspResult:{...graspResult,mutual:null}}).state==='rejected','missing mutual gate');
+ const same=e.sample({attachment:b.attachment,pose,root:[.1,.2,.3]});
+ dualCheck(same.agreement&&same.secondaryResidual.positionM<1e-10,'common translation');
+ const changed=e.sample({attachment:b.attachment,pose:{upperArmR:[0,0,Math.sin(.2),Math.cos(.2)]},root});
+ dualCheck(changed.state==='secondary-conflict'&&!changed.agreement,'conflicting hand reported');
+ dualCheck(frames.measure(changed.object,{position:[0,0,0],rotation:I},object).positionM<1e-10,'primary does not drift');
+ dualCheck(!changed.attachmentAuthorized&&!changed.collisionVerified,'no physics claim');
+}
+console.log('A09d2 policy and dual FK assertions:',dualChecks);

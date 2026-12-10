@@ -25,7 +25,7 @@ export function createInteractionGrasp({reach,grip,frames,skeleton,m,interHand=n
    reports[side]={status:ready?"proxy-ready":"grip-unmet",residual,graspReady:ready,fingerContactReached:g.fingerContactReached,palmContactReached:g.palmContactReached,proxyCollisionWithinTolerance:g.proxyCollisionWithinTolerance,gaps:g.after.gaps,segmentOverlap:g.after.segmentOverlap??null,maxObjectOverlap:g.after.maxObjectOverlap,maxSelfPenetration:g.after.maxSelfPenetration,palmPenetration:g.palm?.penetration??0,palmGap:g.palm?.surfaceGap??null,palmNormalAlignment:g.palm?.normalAlignment??null,contactRefinement:g.contactRefinement??null};
   }
   const mutual=interHand?.audit({pose:out,root:r.root})??null;
-  return {pose:out,root:[...r.root],reach:r,reports,capsule,mutual,allProxyGraspsReady:requests.every(q=>reports[q.side].graspReady)&&(mutual?mutual.withinTolerance:requests.length===1),attachmentAuthorized:false,interHandCollisionVerified:false,forceVerified:false,meshVerified:false};
+  return {pose:out,root:[...r.root],reach:r,reports,capsule,objectFrame:frames.compose(transform,{position:[0,0,0],rotation:[0,0,0,1]}),mutual,allProxyGraspsReady:requests.every(q=>reports[q.side].graspReady)&&(mutual?mutual.withinTolerance:requests.length===1),attachmentAuthorized:false,interHandCollisionVerified:false,forceVerified:false,meshVerified:false};
  }
  return {solve};
 }

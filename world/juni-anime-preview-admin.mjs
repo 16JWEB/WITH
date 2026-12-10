@@ -1,7 +1,7 @@
 // Admin-only visual adapter. Reuses the live 67-bone animation rig, never
 // modifies motion data, and preserves the old JUNI as an automatic fallback.
 import {attachJuniV3Preview as legacy} from './juni-v3-arrest-retarget-admin.mjs?v=2';
-let template=null,loadError=null;
+let template=null,loadError=null,visualStage=null;
 export async function prepareJuniAnime(){
  if(template)return true;
  if(typeof window==='undefined')return false;
@@ -9,8 +9,15 @@ export async function prepareJuniAnime(){
   const url=new URL('./assets/juni-anime/current.glb',import.meta.url);
   const response=await fetch(url,{cache:'no-cache'});
   if(!response.ok)throw Error('new JUNI asset HTTP '+response.status);
+  const manifestResponse=await fetch(new URL('./assets/juni-anime/manifest.json',import.meta.url),{cache:'no-cache'});
+  if(!manifestResponse.ok)throw Error('JUNI manifest missing');
+  const manifest=await manifestResponse.json();
+  const match=/^WITH-ANIME-A-BODY-(\d+)$/.exec(manifest.stage??'');
+  if(!match||Number(match[1])<9||!(/^[a-f0-9]{64}$/.test(manifest.sha256??'')))throw Error('JUNI B9 or newer required');
+  const bytes=await response.arrayBuffer(),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+  if(sha!==manifest.sha256)throw Error('JUNI asset hash mismatch');
   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
-  const gltf=await new GLTFLoader().parseAsync(await response.arrayBuffer(),new URL('.',url).href);
+  const gltf=await new GLTFLoader().parseAsync(bytes,new URL('.',url).href);visualStage='ANIME-B'+match[1]+'-preview';
   gltf.scene.updateMatrixWorld(true);template=gltf.scene;
   return true;
  }catch(e){loadError=String(e.message||e);console.warn('JUNI anime asset not ready:',loadError);return false;}
@@ -121,14 +128,17 @@ function attach(T,target){
   // All visual meshes use original bone matrices, no new animation tracks.
   target.group.updateMatrixWorld(true);sk.update();old.visible=false;
   let disposed=false;
-  return {stage:'ANIME-B2-preview',mesh:nodes[0],syncHead(){},dispose(){
+  return {stage:visualStage,mesh:nodes[0],syncHead(){},dispose(){
    if(disposed)return;disposed=true;for(const m of nodes){m.removeFromParent();m.geometry.dispose();}old.visible=true;
   }};
  }catch(e){for(const m of nodes){m.removeFromParent();m.geometry.dispose();}old.visible=true;throw e;}
 }
 export function attachJuniV3Preview(T,target){
- if(template)try{return attach(T,target);}catch(e){console.warn('JUNI anime retarget fallback:',e);}
- return legacy(T,target);
+ if(typeof window==='undefined')return legacy(T,target); // numeric headless tests only; not video output
+ if(!template||!visualStage)throw Error('신규 JUNI 로드 실패: '+(loadError??'not prepared'));
+ const model=attach(T,target);
+ if(target.mesh.visible!==false){model.dispose();throw Error('기존 메쉬 표시 차단 실패');}
+ return model;
 }
 // Browser entry points preload this once; headless legacy verification is unchanged.
 if(typeof window!=='undefined')await prepareJuniAnime();

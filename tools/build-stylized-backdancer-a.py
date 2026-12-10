@@ -749,61 +749,112 @@ def boxpart(name,loc,scale,m,bevel=.003):
 # Independent tailored cloth volume, NOT an offset of the decimated body.
 # Join smoothly shaped waist/hip panels and two roomy leg volumes before
 # cutting the openings. No underlying body bumps are transferred to cloth.
-def tailored_shorts(name,m,hem):
-    parts=[normals_out(ringmesh(name+" waist and hip pattern",densify([
-        (.820,.100,.085,.016,1),(.855,.132,.099,.017,.95),
-        (.900,.133,.092,.017,.95),(.944,.121,.086,.014,.95),
-        (.976,.108,.077,.012,1),(1.006,.102,.075,.012,1),
-        (1.016,.100,.073,.012,1)],4),m,64))]
+# B9: new sewn-panel topology from scratch, no voxel union, copied skin
+# surface, central patch, or decimation. Shared vertices join both legs to
+# a continuous hip ring. The only open boundaries are waist and two hems.
+denim_cuff=mat("B9 warm ivory turned denim cuff",(.91,.86,.79),.94,.35)
+denim_waist=mat("B9 ivory structured waistband",(.77,.72,.66),.95,.32)
+denim_stitch=mat("B9 warm gray denim stitching",(.35,.30,.26),.95,.29)
+def tailored_shorts(name,m,hem,cuff_m,waist_m,athletic=False):
+    n=96;half=n//2
+    vv=[];ff=[];bands=[]
+    def vertex(p):
+        vv.append(tuple(p));return len(vv)-1
+    def addring(points):
+        return [vertex(p) for p in points]
+    def connect(a,b,band=0,flip=False):
+        for j in range(n):
+            k=(j+1)%n
+            f=(a[j],a[k],b[k],b[j])
+            ff.append(tuple(reversed(f)) if flip else f);bands.append(band)
+    def angle(j):return -pi/2+2*pi*j/n
+    def hip_ring(z,rx,ry,cy,power=.86):
+        return [(rx*cos(angle(j)),cy+ry*math.copysign(abs(sin(angle(j)))**power,sin(angle(j))),z) for j in range(n)]
+    # Front/back waist and hip panels: gently flared, no convex central patch.
+    hip0=addring(hip_ring(.858,.149,.106,.015))
+    prev=hip0
+    for z,rx,ry,cy,band in [
+        (.875,.148,.105,.016,0),(.900,.143,.100,.017,0),
+        (.925,.136,.093,.015,0),(.950,.123,.086,.013,0),
+        (.968,.114,.081,.012,0),(.976,.110,.079,.012,2),
+        (.990,.107,.077,.012,2),(.999,.106,.076,.012,2)]:
+        ids=addring(hip_ring(z,rx,ry,cy));connect(prev,ids,band);prev=ids
+    # Shared saddle seam: smoothly curved from rear to front between legs.
+    # Ends reuse the hip ring IDs, so no overlap or duplicated central panel.
+    saddle={half:hip0[half],0:hip0[0]}
+    for j in range(half+1,n):
+        theta=angle(j)
+        saddle[j]=vertex((0,.015+.106*math.copysign(abs(sin(theta))**.86,sin(theta)),
+            .858-.092*max(0,-cos(theta))**.72))
     for sign in (-1,1):
-        parts.append(tube(name+" leg pattern "+str(sign),[
-            ((sign*.080,-.002,hem-.022),.071,.067),
-            ((sign*.079,.000,hem+.010),.072,.069),
-            ((sign*.072,.007,.795),.076,.078),
-            ((sign*.068,.013,.843),.084,.098),
-            ((sign*.058,.016,.895),.084,.101),
-            ((sign*.052,.016,.927),.065,.080)],m,48))
-    # Solid tailored central bridge overlaps both leg patterns, closing the
-    # inverted triangular opening that exposed the base body in B4.
-    parts.append(normals_out(ringmesh(name+" continuous central cloth bridge",densify([
-        (.777,.012,.040,.016,1),(.788,.031,.065,.014,.95),
-        (.802,.045,.084,.015,.90),(.825,.060,.094,.016,.90),
-        (.852,.075,.099,.017,.95),(.885,.084,.097,.017,1),
-        (.919,.067,.083,.015,1)],4),m,64)))
-    select_only(parts)
-    bpy.ops.object.join()
-    o=bpy.context.object;o.name=name
-    o.data.remesh_voxel_size=.0028
-    bpy.ops.object.voxel_remesh()
-    sm=o.modifiers.new("tailored cloth volume smoothing","SMOOTH");sm.factor=.8;sm.iterations=12
-    bpy.ops.object.modifier_apply(modifier=sm.name)
-    dec=o.modifiers.new("cloth static triangle budget","DECIMATE");dec.ratio=.25  # original B4 authored cloth density; no additional mobile reduction
-    bpy.ops.object.modifier_apply(modifier=dec.name)
-    # True open waist and leg openings, with consistent lining thickness.
-    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-    d=o.data
+        top=[]
+        for j in range(n):
+            if j<=half:
+                top.append(hip0[j if sign>0 else (-j)%n])
+            else:top.append(saddle[j])
+        # Straight, roomy openings rather than painted-on tight shorts.
+        # Distinct athletic and denim hems; no leg cylinder intersects the hip.
+        def leg_ring(z,rx,ry,cx,cy):
+            return [(sign*(cx+rx*cos(angle(j))),cy+ry*sin(angle(j)),z) for j in range(n)]
+        center=.082 if athletic else .080
+        rw=.075 if athletic else .073
+        rd=.073 if athletic else .071
+        prev=addring(leg_ring(hem,rw,rd,center,.004))
+        for z,rx,ry,cx,cy,band in [
+            (hem+.003,rw+.0015,rd+.0015,center,.004,1),
+            (hem+.012,rw+.0015,rd+.001,center,.004,1),
+            (hem+.018,rw,rd,center,.004,0)]:
+            ids=addring(leg_ring(z,rx,ry,cx,cy));connect(prev,ids,band,sign<0);prev=ids
+        # The leg opening is .726 or .690; transition ends just below the saddle.
+        last_z=hem+.018
+        for z in [last_z+(.757-last_z)*k/5 for k in range(1,6)]:
+            f=(z-last_z)/max(.001,.757-last_z)
+            ids=addring(leg_ring(z,rw+.002*f,rd+.006*f,center-.002*f,.004+.003*f))
+            connect(prev,ids,0,sign<0);prev=ids
+        low=[Vector(vv[i]) for i in prev]
+        upper=[Vector(vv[i]) for i in top]
+        # Continuous curved interpolation into the sewn hip. Added clearance
+        # at the front and back of each leg; no detached protruding bridge.
+        for k in range(1,13):
+            t=k/13
+            points=[]
+            for j,(p,q) in enumerate(zip(low,upper)):
+                v=p.lerp(q,t)
+                theta=angle(j)
+                v.y+=.014*sin(theta)*sin(pi*t)
+                points.append(v)
+            ids=addring(points);connect(prev,ids,0,sign<0);prev=ids
+        connect(prev,top,0,sign<0)
+    o=mesh(name,vv,ff,m);d=o.data
+    d.materials.append(cuff_m);d.materials.append(waist_m)
+    for f,band in zip(d.polygons,bands):f.material_index=band;f.use_smooth=True
     bm=bmesh.new();bm.from_mesh(d)
-    for co,no in [((0,0,hem),(0,0,1)),((0,0,.998),(0,0,-1))]:
-        bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),dist=.00001,plane_co=co,plane_no=no,clear_inner=True)
-    # Inspect the topology before closing the cloth rim with Solidify.
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
-    boundary=[e for e in bm.edges if e.is_boundary]
-    assert boundary,name
-    # Count disconnected boundary loops: one waist, two leg openings.
-    remaining=set(boundary);loops=[]
+    assert all(e.is_manifold or e.is_boundary for e in bm.edges),name
+    # Count boundary loops and connected surface components before lining.
+    remaining=set(e for e in bm.edges if e.is_boundary);loops=[]
     while remaining:
         todo=[remaining.pop()];group=[]
         while todo:
             e=todo.pop();group.append(e)
             for v in e.verts:
                 for other in v.link_edges:
-                    if other in remaining:
-                        remaining.remove(other);todo.append(other)
+                    if other in remaining:remaining.remove(other);todo.append(other)
         loops.append(group)
     assert len(loops)==3,(name,len(loops))
+    rem=set(bm.verts);components=0
+    while rem:
+        todo=[rem.pop()];components+=1
+        while todo:
+            v=todo.pop()
+            for e in v.link_edges:
+                q=e.other_vert(v)
+                if q in rem:rem.remove(q);todo.append(q)
+    assert components==1,(name,components)
     o["with_opening_loops"]=len(loops)
+    o["with_pattern_components"]=components
+    o["with_pattern_method"]="shared-vertex sewn hip, saddle and leg panels"
     bm.to_mesh(d);bm.free();d.update()
-    for p in d.polygons:p.use_smooth=True
     # Audit static coverage against the actual body, excluding the rim.
     from mathutils.bvhtree import BVHTree
     bpy.context.view_layer.update()
@@ -843,14 +894,32 @@ def tailored_shorts(name,m,hem):
     o=normals_out(o)
     for f in o.data.polygons:f.use_smooth=True
     return o
-shorts=wear("bottom",tailored_shorts("B3 smooth ivory tailored shorts",ivory,.746))
-wear("bottom",open_ringmesh("B2 shorts waistband",[(.960,.116,.087,.012,1),(.986,.108,.080,.012,1),(.999,.105,.077,.012,1)],ivory))
-wear("bottom",open_ringmesh("B2 thin charcoal belt",[(.971,.116,.086,.012,1),(.988,.109,.081,.012,1)],dark))
-wear("bottom",boxpart("B2 rectangular belt buckle",(0,-.077,.979),(.036,.009,.021),metal))
-wear("bottom",boxpart("B2 belt buckle center",(0,-.083,.979),(.023,.003,.011),dark,.001))
+# Denim uses integrated waistband and cuffs; seams follow actual cloth.
+shorts=wear("bottom",tailored_shorts("B9 new ivory cuffed denim shorts",ivory,.726,denim_cuff,denim_waist))
+def cloth_detail(o,xz,back=False,offset=.002):
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    verts=[o.matrix_world@v.co for v in o.data.vertices]
+    tree=BVHTree.FromPolygons(verts,[list(p.vertices) for p in o.data.polygons])
+    pts=[]
+    sign=1 if back else -1
+    for x,z in xz:
+        hit,n,idx,dist=tree.ray_cast(Vector((x,sign*.35,z)),Vector((0,-sign,0)),.7)
+        if hit is not None:pts.append((x,hit.y+sign*offset,z))
+    assert len(pts)>=2,(o.name,xz)
+    return pts
 for sign in (-1,1):
-    wear("bottom",boxpart("B2 belt loop "+str(sign),(sign*.062,-.053,.980),(.012,.009,.034),ivory,.002))
-    wear("bottom",stroke("B3 shorts side seam "+str(sign),[(sign*.126,-.030,.925),(sign*.142,-.042,.862),(sign*.149,-.030,.766)],.0011,seam))
+    # Slanted front pocket stitch and tidy rear patch pocket outline.
+    wear("bottom",stroke("B9 slanted denim pocket "+str(sign),
+        cloth_detail(shorts,[(sign*x,z) for x,z in [(.087,.962),(.099,.950),(.111,.938),(.123,.930),(.130,.928)]]),.00115,denim_stitch))
+    wear("bottom",stroke("B9 rear patch pocket "+str(sign),
+        cloth_detail(shorts,[(sign*x,z) for x,z in [(.037,.946),(.091,.946),(.096,.902),(.066,.889),(.036,.902),(.037,.946)]],back=True),.0011,denim_stitch))
+    wear("bottom",stroke("B9 double hem stitch "+str(sign),
+        cloth_detail(shorts,[(sign*x,.738) for x in [.028,.043,.060,.080,.100,.118,.132]]),.0007,denim_stitch))
+wear("bottom",stroke("B9 discreet front fly stitch",
+    cloth_detail(shorts,[(0,.970),(.004,.953),(.006,.932),(.004,.916),(0,.910)]),.0008,denim_stitch))
+button_pos=cloth_detail(shorts,[(0,.986),(.001,.986)],offset=.004)[0]
+wear("bottom",ball("B9 brushed gold waist button",button_pos,(.005,.0025,.005),metal))
 # Broad jacket torso and dropped shoulders: reference sporty silhouette,
 # fully covered underlayer, independently removable top slot.
 torso_rows=[
@@ -1020,8 +1089,13 @@ def basic(slot,o):
     o["with_item_id"]="anime-a-basic-"+slot
     basic_items[slot].append(o)
     return o
-basic_short=basic("bottom",tailored_shorts("B3 basic opaque athletic shorts",basic_bottom_m,.716))
-basic("bottom",open_ringmesh("B3 basic athletic waistband",[(.962,.115,.086,.012,1),(.986,.108,.080,.012,1),(.999,.105,.077,.012,1)],basic_trim))
+basic_short=basic("bottom",tailored_shorts("B9 new relaxed graphite sports shorts",basic_bottom_m,.690,basic_trim,basic_bottom_m,athletic=True))
+# Restrained contrasting side piping and drawstring, all part of the removable garment.
+for sign in (-1,1):
+    basic("bottom",stroke("B9 sports shorts side piping "+str(sign),
+        cloth_detail(basic_short,[(sign*x,z) for x,z in [(.105,.969),(.126,.925),(.140,.875),(.147,.825),(.149,.766),(.148,.704)]]),.0015,basic_trim))
+    basic("bottom",stroke("B9 sports waistband drawstring "+str(sign),
+        cloth_detail(basic_short,[(0,.986),(sign*.014,.978),(sign*.018,.969),(sign*.011,.959)],offset=.003),.0012,basic_trim))
 basic("top",open_ringmesh("B3 everyday athletic tee",[(.980,.109,.079,.012,1),(1.030,.100,.076,.011,1),(1.090,.106,.080,.011,1),(1.157,.119,.085,.012,1),(1.220,.137,.090,.015,1),(1.280,.151,.084,.018,1),(1.320,.145,.068,.018,1),(1.350,.090,.047,.018,1),(1.373,.045,.037,.018,1)],basic_m,56))
 for sign in (-1,1):
     basic("top",tube("B3 basic tee sleeve "+str(sign),[
@@ -1127,15 +1201,15 @@ cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-8","headStage":"WITH-ANIME-A-15",
-    "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":.25,"visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-9","headStage":"WITH-ANIME-A-15",
+    "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":null,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
     "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes","socks","neck","hand"],
     "plannedSlots":["hair","face","back"],
     "conceptTarget":"approved sporty anime design; separate charcoal jacket, white shorts, asymmetrical socks, sneakers and accessories",
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
-    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
+    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
     "basicOutfitPreview":"basic-front.png","shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],

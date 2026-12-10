@@ -20,8 +20,8 @@ Run: node tools/character-engine-phase-a/skeleton.test.mjs
 - Run: node tools/character-engine-phase-a/profiles.test.mjs
 
 ## Roadmap (sequential acceptance gates)
-- A01 skeleton contract/FK and legacy 65/67-bone mapping candidate; CI checks actual legacy definition and synthetic 67-bone/nonidentity rest round trips. Next: check CI, then A02. Maintain full 3D coordinates and local/world rotations for all three profiles.
-- A02 joint swing/twist constraints, reuse existing anatomy after isolating pure math.
+- A01 skeleton contract/FK and legacy 65/67-bone mapping candidate; CI checks actual legacy definition and synthetic 67-bone/nonidentity rest round trips. CI success at 260c46a (run 48487229217); real mesh validation remains Phase B. Maintain full 3D coordinates and local/world rotations for all three profiles.
+- A02a hand controls implemented: 15 independent joints per side, flex/spread/axial channels, thumb base opposition components, wrist and forearm pronation/supination, 3D palm basis. Explicit sparse input and clamp reports. Pure math 1431 checks executed; full FK regression in CI. Authored ranges adapted from existing hand/anatomy engines, not clinical or calibrated. No contact/mesh collision guarantee. Next: confirm CI; A02b body swing/twist and coupled shoulder, then 3D finger tip targets and contact/collision constraints with proportion-aware synthetic capsules. Preserve independent finger controls for all three profiles; validate real mesh and thumb shape in Phase B.
 - A03 IK: two-link then multi-chain, unreachable targets, singularities and residuals.
 - A04 contact/balance: phase, floor, locks and explicit estimates.
 - A05 deformation contract: weights, bind matrices, synthetic invariants; actual mesh in Phase B.

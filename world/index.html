@@ -505,6 +505,8 @@ if(indoors){
  hemisphere.color.setHex(room.academyInterior?0xf4edff:!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(room.academyInterior?0xc3b1db:!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(room.academyInterior?0xfff0e8:!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
+ // The academy's larger body radius must also leave the route's navigation margin at the exit.
+ if(room.academyInterior&&room.wallBoundary){const d=doors[0],front=room.wallBoundary.project(d.front,room.wallBoundary.bodyRadius+.12+.15);doors=[{...d,front}];}
 }else{
 if(winter){
  const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=59':'./christmas-layout-release.js?v=13');const map=buildChristmas(T);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;

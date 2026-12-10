@@ -127,9 +127,40 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   panel(belt,'Wide black belt',black,4,n,(v,u)=>fit(waist-.037+.074*v,u*Math.PI*2,.075));
   ell(belt,jade,0,waist,sample(waist,0)[2]+.102,.11,.047,.027);
   ell(upper,gold,0,.55,sample(.55,0)[2]+.077,.115,.095,.023);ell(upper,red,0,.55,sample(.55,0)[2]+.092,.095,.076,.018);
-  // Retain current sleeves; dedicated sleeve redesign is the next stage.
-  for(const name of ['L arm skin','R arm skin']){const source=model.getObjectByName(name);if(!source?.isSkinnedMesh)continue;
-   rings([[-.015,.135,.13,0],[-.06,.172,.153,0],[-.16,.183,.165,0],[-.23,.162,.15,0],[-.23,.137,.128,0]],red,'Draped shoulder sleeve',{source,bone:0});}
+  // V5: continuous lined court sleeves, with shoulder/elbow/wrist skinning.
+  const sleeves=new T.Group();sleeves.name='Wide lined royal sleeves';upper.add(sleeves);
+  const lining=mat(0x621427),hemGold=mat(0xc39a4c,.36);
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  for(const name of ['L arm skin','R arm skin']){
+   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh)continue;
+   const side=name[0]==='L'?-1:1,elbow=-source.skeleton.bones[1].position.y,wrist=elbow-source.skeleton.bones[2].position.y;
+   const length=wrist+.012,segments=compact?24:40,rows=compact?18:26;
+   // The cuff ends at the wrist, leaving the native .112-long paw and fan grip exposed.
+   const shape=[[0,.136,.132],[.12,.162,.150],[.32,.196,.177],[.55,.232,.207],[.78,.244,.216],[.92,.237,.209],[1,.220,.198]];
+   const radius=t=>{let i=1;while(i<shape.length-1&&t>shape[i][0])i++;const a=shape[i-1],b=shape[i],q=smooth((t-a[0])/(b[0]-a[0]));return [a[1]+(b[1]-a[1])*q,a[2]+(b[2]-a[2])*q];};
+   function point(t,angle,inside=false){
+    const [rx,rz]=radius(t),fold=.012*Math.sin(angle*6+side*t*.8)*Math.sin(Math.PI*t),thickness=inside?.016:0;
+    const sag=.045*smooth(t/.7),outer=.022*smooth(t/.5);
+    return [side*outer+Math.sin(angle)*(rx+fold-thickness),-length*t,Math.cos(angle)*(rz+fold-thickness)-sag];
+   }
+   function sleeveMesh(label,material,range,mode){
+    const pos=[],idx=[],si=[],sw=[],R=mode==='rim'?2:rows;
+    for(let i=0;i<=R;i++)for(let j=0;j<=segments;j++){
+     const q=i/R,t=range[0]+(range[1]-range[0])*q,angle=j/segments*Math.PI*2;
+     let v=point(t,angle,mode==='lining');
+     if(mode==='rim'){const outer=point(1,angle),inner=point(1,angle,true);v=outer.map((x,k)=>x+(inner[k]-x)*q);}
+     if(mode==='trim'){v[0]+=Math.sin(angle)*.003;v[2]+=Math.cos(angle)*.003;}
+     pos.push(...v);const depth=-v[1],e=smooth((depth-elbow+.085)/.17),w=smooth((depth-wrist+.06)/.12);si.push(0,1,2,0);sw.push(1-e,e*(1-w),e*w,0);
+     if(i<R&&j<segments){const a=i*(segments+1)+j,b=a+segments+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+    const o=new T.SkinnedMesh(g,material);o.name=label+' '+name;o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;sleeves.add(o);
+   }
+   sleeveMesh('Continuous flared silk sleeve',silk,[0,1],'outer');
+   sleeveMesh('Visible dark cuff lining',lining,[.67,1],'lining');
+   sleeveMesh('Turned cuff edge',lining,[1,1],'rim');
+   sleeveMesh('Fine cuff gold piping',hemGold,[.94,.966],'trim');
+  }
 
  }else if(id==='royal-shoes'){
   // New shoe geometry, not a copy of the foot skin: rounded toe box, open cuff and flat separate outsole.

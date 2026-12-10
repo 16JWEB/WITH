@@ -1,7 +1,7 @@
 import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=2';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
- {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 왕복과 옥대 · 임시 3D 모델'},
+ {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'검은 전통 신발'},
  {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'10초 정지 후 얼굴에 살살 네 번 부채질 · 사군자 텍스처 준비 중'}
 ].map(Object.freeze));
@@ -71,27 +71,66 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   }
  }
  else if(id==='royal-robe'){
-  const pos=[],idx=[],rows=24;
-  // Neckline is cut below the chin. Front V dips to .59, sides remain under .75.
-  const top=a=>.735-.145*Math.pow(Math.max(0,Math.cos(a)),6);
-  for(let i=0;i<=rows;i++){const v=i/rows;for(let j=0;j<=n;j++){const a=j/n*Math.PI*2,y=.135+v*(top(a)-.135),p=sample(y,a);
-   const hem=.18*Math.pow(1-v,2),pleat=.018*(1-v)*Math.cos(a*12),extra=.035+hem+pleat;
-   // Keep the lower skirt flared rather than following the belly's round bottom.
-   const rx=Math.max(Math.abs(sample(.36,Math.PI/2)[0])*.98,Math.abs(sample(y,Math.PI/2)[0])+extra);
-   const rz=Math.max(Math.abs(sample(.36,0)[2])*.98,Math.abs(sample(y,0)[2])+extra);
-   pos.push(v<.72?Math.sin(a)*rx:p[0]+Math.sin(a)*extra,y,v<.72?Math.cos(a)*rz:p[2]+Math.cos(a)*extra);}}
-  for(let i=0;i<rows;i++)for(let j=0;j<n;j++){const a=i*(n+1)+j,b=a+n+1;idx.push(a,b,a+1,b,b+1,a+1);}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();add(g,red).name='Low neckline flared royal robe';
+  // Separate render meshes, one existing purchased item: no receipt or slot migration.
+  const upper=new T.Group();upper.name='Royal red upper with attached jade belt';root.add(upper);
+  const trousers=new T.Group();trousers.name='Independent dark brown inner trousers';root.add(trousers);
+  const skirt=new T.Group();skirt.name='Royal red outer skirt panels';root.add(skirt);
+  const brown=mat(0x4b302c),brownShadow=mat(0x33221e),silk=new T.MeshPhysicalMaterial({color:0xa51b32,roughness:.56,sheen:.38,sheenColor:new T.Color(0xe98874),side:T.DoubleSide});
+  const waist=.44,top=a=>.735-.145*Math.pow(Math.max(0,Math.cos(a)),6);
+  const fit=(y,a,extra)=>{const p=sample(y,a);return [p[0]+Math.sin(a)*extra,y,p[2]+Math.cos(a)*extra];};
+  function panel(parent,label,material,rows,cols,point){
+   const pos=[],idx=[];
+   for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++)pos.push(...point(i/rows,j/cols));
+   for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,b,b+1,a+1);}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();const mesh=add(g,material,parent);mesh.name=label;return mesh;
+  }
+  // Fitted red bodice stops below chin; no tall circular collar.
+  panel(upper,'Tailored red upper',silk,16,n,(v,u)=>{const a=u*Math.PI*2;return fit(waist-.025+v*(top(a)-waist+.025),a,.050+.008*Math.sin(Math.PI*v));});
   const collar=new T.MeshStandardMaterial({color:0xffeee0,roughness:.8,side:T.DoubleSide});
-  const collarPos=[],collarIdx=[];
-  for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;for(const dy of [0,-.035]){const y=top(a)+dy,p=sample(y,a);collarPos.push(p[0]+.043*Math.sin(a),y,p[2]+.043*Math.cos(a));}if(i<n){const k=i*2;collarIdx.push(k,k+1,k+2,k+1,k+3,k+2);}}
-  const cg=new T.BufferGeometry();cg.setAttribute('position',new T.Float32BufferAttribute(collarPos,3));cg.setIndex(collarIdx);cg.computeVertexNormals();add(cg,collar).name='White low V collar';
-  const belt=add(new T.TorusGeometry(1,.032,8,n),black);belt.rotation.x=Math.PI/2;belt.position.y=.40;belt.scale.set(Math.abs(sample(.40,Math.PI/2)[0])+.095,Math.abs(sample(.40,0)[2])+.095,1);
-  ell(root,jade,0,.40,sample(.40,0)[2]+.125,.11,.047,.027);
-  ell(root,gold,0,.52,sample(.52,0)[2]+.077,.115,.095,.023);ell(root,red,0,.52,sample(.52,0)[2]+.092,.095,.076,.018);
-  // Sleeves follow shoulder bones, leaving the rounded paws exposed.
+  panel(upper,'Low ivory collar',collar,3,n,(v,u)=>{const a=u*Math.PI*2;return fit(top(a)-.031*v,a,.057);});
+  // Brown fabric at the hip bridges the two separate trouser legs; concealed by the red skirt above.
+  panel(trousers,'Brown hip underlayer',brown,10,n,(v,u)=>{const y=.15+v*.30,a=u*Math.PI*2,p=fit(y,a,.032);return p;});
+  // Actual left/right articulated trouser shells. Preserve skin weights so knees and feet animate.
+  for(const name of ['L leg skin','R leg skin']){
+   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)continue;
+   const geo=source.geometry.clone(),pos=geo.attributes.position,ids=geo.index.array,faces=[];
+   const cut=-.30;
+   for(let i=0;i<ids.length;i+=3){const f=[ids[i],ids[i+1],ids[i+2]];if(f.every(k=>pos.getY(k)>=cut-1e-6))faces.push(...f);}
+   if(!faces.length){geo.dispose();continue;}
+   for(const k of new Set(faces)){
+    const x=pos.getX(k),y=pos.getY(k),z=pos.getZ(k),r=Math.hypot(x,z);
+    const cuff=Math.max(0,Math.min(1,(-y-.20)/.10)),scale=r>1e-6?1.10+(.022+.012*Math.sin(Math.PI*cuff))/r:1;
+    pos.setXYZ(k,x*scale,y,z*scale);
+   }
+   pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.computeVertexNormals();geo.computeBoundingSphere();
+   const leg=new T.SkinnedMesh(geo,brown);leg.name='Separate brown trouser leg '+name;leg.position.copy(source.parent.position);leg.quaternion.copy(source.parent.quaternion);leg.scale.copy(source.parent.scale);leg.bind(source.skeleton,source.bindMatrix);leg.bindMode=source.bindMode;leg.frustumCulled=false;trousers.add(leg);
+   const cuff=rings([[-.27,.135,.129,0],[-.30,.125,.119,0]],brownShadow,'Brown trouser cuff '+name,{source,bone:1});trousers.add(cuff);
+  }
+  // Two overlapping-style robe panels, with a widening center-front opening showing brown fabric.
+  // Red lower hem is raised at front, flares outward at sides, and never covers the entire shoe.
+  function skirtPoint(side,v,u){
+   const slit=.30*Math.pow(1-v,1.25),a=side*(slit+u*(Math.PI-slit));
+   const hem=.205+.055*Math.pow(Math.max(0,Math.cos(a)),4),y=hem+v*(waist+.015-hem);
+   const flared=.17*Math.pow(1-v,1.35),pleat=.016*Math.sin(a*9)*Math.pow(1-v,1.2);
+   const p=fit(y,a,.052);const waistX=Math.abs(sample(waist,Math.PI/2)[0])+.052,waistZ=Math.abs(sample(waist,0)[2])+.052;
+   const rx=Math.max(Math.abs(sample(y,Math.PI/2)[0])+.052,waistX+flared+pleat);
+   const rz=Math.max(Math.abs(sample(y,0)[2])+.052,waistZ+flared*.82+pleat);
+   return [Math.sin(a)*rx,y,Math.cos(a)*rz];
+  }
+  for(const side of [-1,1]){
+   panel(skirt,'Flared outer robe panel '+side,silk,18,n/2,(v,u)=>skirtPoint(side,v,u));
+   panel(skirt,'Tailored front seam '+side,red,18,2,(v,u)=>{const p=skirtPoint(side,v,u*.023);p[2]+=.008;return p;});
+   panel(skirt,'Turned lower hem '+side,red,2,n/2,(v,u)=>{const p=skirtPoint(side,v*.065,u);p[0]*=1.008;p[2]*=1.008;return p;});
+  }
+  // Belt is a child of the upper, never a separate inventory item or purchase.
+  const belt=new T.Group();belt.name='Integrated jade belt';upper.add(belt);
+  panel(belt,'Wide black belt',black,4,n,(v,u)=>fit(waist-.037+.074*v,u*Math.PI*2,.075));
+  ell(belt,jade,0,waist,sample(waist,0)[2]+.102,.11,.047,.027);
+  ell(upper,gold,0,.55,sample(.55,0)[2]+.077,.115,.095,.023);ell(upper,red,0,.55,sample(.55,0)[2]+.092,.095,.076,.018);
+  // Retain current sleeves; dedicated sleeve redesign is the next stage.
   for(const name of ['L arm skin','R arm skin']){const source=model.getObjectByName(name);if(!source?.isSkinnedMesh)continue;
    rings([[-.015,.135,.13,0],[-.06,.172,.153,0],[-.16,.183,.165,0],[-.23,.162,.15,0],[-.23,.137,.128,0]],red,'Draped shoulder sleeve',{source,bone:0});}
+
  }else if(id==='royal-shoes'){
   // New shoe geometry, not a copy of the foot skin: rounded toe box, open cuff and flat separate outsole.
   for(const name of ['L leg skin','R leg skin']){

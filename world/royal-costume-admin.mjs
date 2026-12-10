@@ -310,16 +310,20 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
  const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
- const rest=[-.045,-.245,.135];
- // Visible diagonal sweep under the chin, with a genuinely curved in/out path.
- const fan=[-.050+.070*p.wave,-.130+.038*p.wave,.270-.042*p.wave];
- const ready=[-.025,-.025,.255],hit=[.145,-.205+rebound,.285];
+ const rest=[-.045,-.245,.135],rim=[.65,-.76,.08];
+ // Start near the lower face, with the shoulder brought inward and forward.
+ // Outward stroke is perpendicular to the red-guide rim in 3D, not lateral-only.
+ const d=[-.76,-.65,.32],dot=d.reduce((s,x,i)=>s+x*rim[i],0)/rim.reduce((s,x)=>s+x*x,0);
+ const perpendicular=d.map((x,i)=>x-dot*rim[i]),length=Math.hypot(...perpendicular);
+ const stroke=perpendicular.map(x=>x/length);
+ const fan=[.095,-.055,.305].map((x,i)=>x+.105*p.wave*stroke[i]);
+ const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
  const left=blend(blend(fan,ready,prep),hit,strike);
- return {tap,prep,strike,rest,left,right:[-.145,-.205,.285],
-  axis:[.40+.12*p.wave,.40+.10*p.wave,.84-.18*p.wave],
-  rim:[.67-.04*p.wave,-.74-.035*p.wave,.08],
+ return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
+  // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
+  axis:[.40+.15*p.wave,.40+.15*p.wave,.84-.23*p.wave],rim,stroke,
   restAxis:[-.10,.10,.99],
-  leftRoot:[.025,-.008,.090+.035*strike],rightRoot:[-.025,-.008,.085+.040*strike]};
+  leftRoot:[.075,-.008,.145+.025*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
 const royalShoulderRest=new WeakMap();
 function applyRoyalShoulder(T,arm,shift,amount){

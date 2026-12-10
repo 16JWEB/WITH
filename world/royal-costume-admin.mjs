@@ -123,35 +123,52 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   panel(upper,'Tailored red upper',silk,16,n,(v,u)=>{const a=u*Math.PI*2;return fit(waist-.025+v*(top(a)-waist+.025),a,.050+.008*Math.sin(Math.PI*v));});
   const collar=new T.MeshStandardMaterial({color:0xffeee0,roughness:.8,side:T.DoubleSide});
   panel(upper,'Low ivory collar',collar,3,n,(v,u)=>{const a=u*Math.PI*2;return fit(top(a)-.031*v,a,.057);});
-  // Brown fabric at the hip bridges the two separate trouser legs; concealed by the red skirt above.
-  panel(trousers,'Brown hip underlayer',brown,10,n,(v,u)=>{const y=.15+v*.30,a=u*Math.PI*2,p=fit(y,a,.032);return p;});
-  // Actual left/right articulated trouser shells. Preserve skin weights so knees and feet animate.
+  // V12: purpose-built trousers. No cloned native paw/leg geometry.
+  // A closed pelvis gusset joins the two trouser legs, including the underside.
+  const hipRows=[[.085,0,0],[.096,.20,.19],[.125,.365,.32],[.18,.45,.405],[.24,.52,.47],[.32,.575,.53],[.40,.60,.55],[.435,.53,.49],[.45,0,0]];
+  const hip= rings(hipRows.map(([y,x,z])=>[y,x,z,.01]),brown,'Closed tailored trouser pelvis and crotch');trousers.add(hip);
+  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   for(const name of ['L leg skin','R leg skin']){
-   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)continue;
-   const geo=source.geometry.clone(),pos=geo.attributes.position,ids=geo.index.array,faces=[];
-   const cut=-.30;
-   for(let i=0;i<ids.length;i+=3){const f=[ids[i],ids[i+1],ids[i+2]];if(f.every(k=>pos.getY(k)>=cut-1e-6))faces.push(...f);}
-   if(!faces.length){geo.dispose();continue;}
-   for(const k of new Set(faces)){
-    const x=pos.getX(k),y=pos.getY(k),z=pos.getZ(k),r=Math.hypot(x,z);
-    const cuff=Math.max(0,Math.min(1,(-y-.20)/.10)),scale=r>1e-6?1.10+(.022+.012*Math.sin(Math.PI*cuff))/r:1;
-    pos.setXYZ(k,x*scale,y,z*scale);
+   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh)continue;
+   const knee=-source.skeleton.bones[1].position.y,ankle=knee-source.skeleton.bones[2].position.y;
+   // Round, slightly baggy fabric; narrower gathered ankle, integrated cuff and closed lower surface.
+   const profile=[[.025,.001,.001],[.0,.136,.134],[-.035,.183,.169],[-.085,.192,.177],[-.145,.185,.170],[-.20,.168,.155],[-.25,.149,.140],[-.282,.139,.133],[-.305,.133,.129],[-.316,.131,.127],[-.319,.001,.001]];
+   const S=compact?24:36,R=profile.length,positions=[],skinIndex=[],skinWeight=[],indices=[],colors=[];
+   const c1=new T.Color(0x50352c),c2=new T.Color(0x39251f);
+   for(let i=0;i<R;i++){
+    const [y,rx,rz]=profile[i];
+    for(let j=0;j<=S;j++){
+     const angle=j/S*Math.PI*2,fold=.012*Math.sin(angle*5+.25)*Math.sin(Math.PI*i/(R-1)),px=Math.sin(angle)*Math.max(.001,rx+fold),pz=.012+Math.cos(angle)*Math.max(.001,rz+fold);
+     positions.push(px,y,pz);
+     const depth=-y,k=ease((depth-knee+.085)/.17),w=ease((depth-ankle+.055)/.11);
+     skinIndex.push(0,1,2,0);skinWeight.push(1-k,k*(1-w),k*w,0);
+     const shade=i>=8?1:.15+.24*(1+Math.cos(angle*5))*.5;
+     const color=c1.clone().lerp(c2,shade);colors.push(color.r,color.g,color.b);
+     if(i<R-1&&j<S){const a=i*(S+1)+j,b=a+S+1;indices.push(a,a+1,b,a+1,b+1,b);}
+    }
    }
-   pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.computeVertexNormals();geo.computeBoundingSphere();
-   const leg=new T.SkinnedMesh(geo,brown);leg.name='Separate brown trouser leg '+name;leg.position.copy(source.parent.position);leg.quaternion.copy(source.parent.quaternion);leg.scale.copy(source.parent.scale);leg.bind(source.skeleton,source.bindMatrix);leg.bindMode=source.bindMode;leg.frustumCulled=false;trousers.add(leg);
-   const cuff=rings([[-.27,.135,.129,0],[-.30,.125,.119,0]],brownShadow,'Brown trouser cuff '+name,{source,bone:1});trousers.add(cuff);
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(skinIndex,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(skinWeight,4));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere();
+   const cloth=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,side:T.DoubleSide});
+   const leg=new T.SkinnedMesh(geo,cloth);leg.name='New tailored baggy trouser leg '+name;leg.position.copy(source.parent.position);leg.quaternion.copy(source.parent.quaternion);leg.scale.copy(source.parent.scale);leg.bind(source.skeleton,source.bindMatrix);leg.bindMode=source.bindMode;leg.frustumCulled=false;trousers.add(leg);
   }
-  // Two overlapping-style robe panels, with a widening center-front opening showing brown fabric.
-  // Red lower hem is raised at front, flares outward at sides, and never covers the entire shoe.
+  // Longer, restrained red outer robe. A narrow central slit shows brown fabric,
+  // not empty air. Near-vertical drape avoids the previous flared umbrella shape.
   function skirtPoint(side,v,u){
-   const slit=.30*Math.pow(1-v,1.25),a=side*(slit+u*(Math.PI-slit));
-   const hem=.205+.055*Math.pow(Math.max(0,Math.cos(a)),4),y=hem+v*(waist+.015-hem);
-   const flared=.17*Math.pow(1-v,1.35),pleat=.016*Math.sin(a*9)*Math.pow(1-v,1.2);
-   const p=fit(y,a,.052);const waistX=Math.abs(sample(waist,Math.PI/2)[0])+.052,waistZ=Math.abs(sample(waist,0)[2])+.052;
-   const rx=Math.max(Math.abs(sample(y,Math.PI/2)[0])+.052,waistX+flared+pleat);
-   const rz=Math.max(Math.abs(sample(y,0)[2])+.052,waistZ+flared*.82+pleat);
+   const slit=.13*Math.pow(1-v,1.4),a=side*(slit+u*(Math.PI-slit));
+   const hem=.108+.025*Math.pow(Math.max(0,Math.cos(a)),4),y=hem+v*(waist+.015-hem);
+   const pleat=.009*Math.sin(a*9)*Math.sin(Math.PI*v),waistX=Math.abs(sample(waist,Math.PI/2)[0])+.052,waistZ=Math.abs(sample(waist,0)[2])+.052;
+   const fallX=waistX*(.86+.14*v)+.032*(1-v),fallZ=waistZ*(.86+.14*v)+.025*(1-v);
+   const rx=Math.max(Math.abs(sample(y,Math.PI/2)[0])+.044,fallX)+pleat;
+   const rz=Math.max(Math.abs(sample(y,0)[2])+.044,fallZ)+pleat;
    return [Math.sin(a)*rx,y,Math.cos(a)*rz];
   }
+  // Brown inner facing behind the narrow front slit, joined visually to the closed pelvis.
+  panel(trousers,'Inner brown front modesty facing',brown,12,12,(v,u)=>{
+   const y=.105+v*.32,a=(u-.5)*.38,p=fit(y,a,.035);
+   p[0]=Math.sin(a)*Math.max(.45,Math.abs(sample(y,Math.PI/2)[0])+.035);
+   p[2]=Math.cos(a)*Math.max(.50,Math.abs(sample(y,0)[2])+.035);
+   return p;
+  });
   for(const side of [-1,1]){
    panel(skirt,'Flared outer robe panel '+side,silk,18,n/2,(v,u)=>skirtPoint(side,v,u));
    panel(skirt,'Tailored front seam '+side,red,18,2,(v,u)=>{const p=skirtPoint(side,v,u*.023);p[2]+=.008;return p;});

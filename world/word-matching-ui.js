@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=2';
+import {createPlayStats} from './game-play-stats.js?v=3';
 import {isFever,rewardText} from './arcade-combo-reward.js?v=1';
 import {LEVELS,preparePool,createMatching} from './word-matching-engine.js?v=3';
 import {createMatchingEffects} from './word-matching-effects.js?v=3';

@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=2';
+import {createPlayStats} from './game-play-stats.js?v=3';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';
 export const ARCADE_MODES=Object.freeze([

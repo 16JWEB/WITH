@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=2';
+import {createPlayStats} from './game-play-stats.js?v=3';
 import {isFever,rewardText} from './arcade-combo-reward.js?v=1';
 import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery} from './word-catch-engine.js?v=5';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);

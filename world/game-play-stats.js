@@ -1,11 +1,12 @@
+function bonusLabel(completed){const fmt=n=>n.toLocaleString('ko-KR');const received=Math.floor(completed/10);return '10회 보너스 진행 '+(completed%10)+'/10 · 다음 보너스 +100 위드코인 (정상 완료 '+fmt(completed)+'회)\n보너스 수령 '+fmt(received)+'회 · 누적 보너스 '+fmt(received*100)+'코인';}
 /* Per-game foreground play statistics. Separate public and test data. */
 export function createPlayStats({game,publicRelease=false,menu,wallet=null,anchor=null,doc=document,win=window,now=()=>performance.now(),getStorage=()=>win.localStorage}){
  const key='WITH.game-play.v1.'+(publicRelease?'world':'admin')+'.'+game;
  const panel=doc.createElement('p');panel.setAttribute('role','status');panel.style.cssText='margin:5px 0 8px;padding:7px 10px;border:1px solid currentColor;border-radius:9px;text-align:center;font-size:12px;line-height:1.4;font-weight:600;opacity:.9';
  if(anchor)anchor.after(panel);else menu.prepend(panel);
  let active=false,running=false,since=null,timer=null,unavailable=false,completed=null;
- const bonus=doc.createElement('span');bonus.style.cssText='display:block;font-size:12px;margin:3px 0;text-align:center;font-weight:600';bonus.textContent='정상 완료 10회마다 +100 위드코인';panel.after(bonus);
- function paintBonus(){bonus.textContent=completed===null?'정상 완료 10회마다 +100 위드코인':'10회 보너스 진행 '+(completed%10)+'/10 · 다음 보너스 +100 위드코인 (정상 완료 '+completed+'회)';}
+ const bonus=doc.createElement('span');bonus.style.cssText='display:block;font-size:12px;margin:3px 0;text-align:center;font-weight:600;white-space:pre-line';bonus.textContent='정상 완료 10회마다 +100 위드코인';panel.after(bonus);
+ function paintBonus(){bonus.textContent=completed===null?'정상 완료 10회마다 +100 위드코인':bonusLabel(completed);}
  async function refreshBonus(){try{const r=await wallet?.readGamePlay?.(game);if(r?.ok){completed=Math.max(completed??0,r.count);paintBonus();}}catch{}}
  async function complete(id){const r=await wallet?.settleGamePlay?.(game,id);if(!r?.ok)throw Error('play bonus storage');completed=Math.max(completed??0,r.count);paintBonus();return r.amount;}
  function read(){const raw=getStorage().getItem(key);if(raw===null)return {count:0,ms:0};const x=JSON.parse(raw);if(!Number.isSafeInteger(x.count)||x.count<0||!Number.isFinite(x.ms)||x.ms<0)throw Error('invalid play stats');return x;}
@@ -16,9 +17,9 @@ export function createPlayStats({game,publicRelease=false,menu,wallet=null,ancho
  function setRunning(v){v=!!v;if(running===v)return;flush();running=v;resume();}
  function start(initial=true){if(active)return;active=true;running=!!initial;add(1,0);resume();timer=win.setInterval(()=>{flush();resume();},5000);}
  function stop(){flush();active=false;running=false;void refreshBonus();if(timer!==null){win.clearInterval(timer);timer=null;}paint();}
- doc.addEventListener('visibilitychange',()=>{flush();resume();});
+ doc.addEventListener('visibilitychange',()=>{flush();resume();if(!doc.hidden)void refreshBonus();});
  win.addEventListener('pagehide',flush);
- win.addEventListener('pageshow',()=>{paint();resume();});
+ win.addEventListener('pageshow',()=>{paint();resume();void refreshBonus();});
  win.addEventListener('storage',e=>{if(e.key===key||e.key===null)paint();});
  paint();void refreshBonus();return {start,stop,setRunning,complete,refresh(){paint();void refreshBonus();}};
 }

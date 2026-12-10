@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=2';
+import {createPlayStats} from './game-play-stats.js?v=3';
 import {isFever,rewardText} from './arcade-combo-reward.js?v=1';
 import {MODES,QUESTIONS,createRound} from './word-alchemist-engine.js?v=3';
 import {createMirrorLoader} from './word-alchemist-mirror.js?v=1';

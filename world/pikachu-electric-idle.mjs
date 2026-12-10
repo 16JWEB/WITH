@@ -1,5 +1,6 @@
 // Cosmetic, non-targeted Pikachu idle. No world movement, hits or projectiles.
 export const PIKACHU_IDLE_WAIT=8,PIKACHU_IDLE_DURATION=3.5;
+export const PIKACHU_CHEEK_TAP=.22;
 const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);};
 export function samplePikachuElectric(t){
  const prep=ease(t/.42)*(1-ease((t-.62)/.18));
@@ -10,10 +11,45 @@ export function samplePikachuElectric(t){
  const landing=ease((t-2.79)/.16)*(1-ease((t-2.95)/.42));
  const hands=ease(t/.24)*(1-ease((t-2.70)/.40));
  const release=ease((t-.60)/.16)*(1-ease((t-.83)/.25));
- const charge=ease(t/.16)*(1-ease((t-2.89)/.36));
+ const tap=ease((t-.10)/.12)*(1-ease((t-PIKACHU_CHEEK_TAP)/.10));
+ const charge=ease((t-PIKACHU_CHEEK_TAP)/.13)*(1-ease((t-2.89)/.36));
  const burst=(.26*ease((t-.66)/.40)+.40*ease((t-1.22)/.85)+.34*ease((t-2.27)/.13))*(1-ease((t-2.68)/.46));
  const flash=ease((t-2.30)/.12)*(1-ease((t-2.55)/.25));
- return {prep,jump,tuck,landing,hands,release,charge,burst,flash,closed:(t>=.16&&t<.60)||(t>=1.06&&t<2.68)};
+ return {prep,jump,tuck,landing,hands,release,tap,charge,burst,flash,closed:(t>=.16&&t<.60)||(t>=1.06&&t<2.68)};
+}
+// Original, synthesized short cheek-tap SFX; no extracted anime audio.
+let cheekAudio=null,cheekBuffer=null;
+export function armPikachuCheekAudio(){
+ if(typeof window==='undefined')return;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return;
+ const unlock=()=>{
+  try{
+   cheekAudio??=new AC();
+   if(cheekAudio.state!=='running')void cheekAudio.resume().catch(()=>{});
+   else{window.removeEventListener('pointerdown',unlock,true);window.removeEventListener('keydown',unlock,true);}
+  }catch{}
+ };
+ window.addEventListener('pointerdown',unlock,true);window.addEventListener('keydown',unlock,true);
+ window.addEventListener('pagehide',e=>{if(!e.persisted&&cheekAudio){void cheekAudio.close().catch(()=>{});cheekAudio=null;cheekBuffer=null;}});
+}
+function playCheekTap(){
+ const ctx=cheekAudio;if(!ctx||ctx.state!=='running'||document.hidden)return;
+ try{
+  if(!cheekBuffer){
+   const rate=ctx.sampleRate,n=Math.ceil(rate*.105);cheekBuffer=ctx.createBuffer(1,n,rate);
+   const a=cheekBuffer.getChannelData(0);let seed=8371,previous=0;
+   for(let i=0;i<n;i++){
+    const t=i/rate;seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const noise=seed/2147483648-1,edge=noise-.68*previous;previous=noise;
+    const hit=(.60*edge+.32*Math.sin(2*Math.PI*260*t))*Math.exp(-t*75);
+    const body=.22*Math.sin(2*Math.PI*(145*t-200*t*t))*Math.exp(-t*44);
+    a[i]=Math.max(-1,Math.min(1,(hit+body)*Math.min(1,t/.0015)));
+   }
+  }
+  const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=cheekBuffer;gain.gain.value=.32;
+  source.connect(gain);gain.connect(ctx.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start();
+ }catch{}
 }
 const states=new WeakMap(),ARCS=12,SEGMENTS=7,COUNT=ARCS*SEGMENTS;
 function makeFX(T,rig){
@@ -65,8 +101,11 @@ export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes
  if(!eligible){reset();return false;}
  dt=Math.min(.25,Math.max(0,Number.isFinite(dt)?dt:0));
  if(s.age<0){s.wait+=dt;if(s.wait<PIKACHU_IDLE_WAIT)return false;s.age=0;}
- s.age+=dt;if(s.age>=PIKACHU_IDLE_DURATION){reset();return false;}
+ const previousAge=s.age;s.age+=dt;
+ if(previousAge<PIKACHU_CHEEK_TAP&&s.age>=PIKACHU_CHEEK_TAP)playCheekTap();
+ if(s.age>=PIKACHU_IDLE_DURATION){reset();return false;}
  const p=samplePikachuElectric(s.age),mix=T.MathUtils.lerp;
+ const handGain=Math.max(p.hands,p.tap);
  // The world animation has already written a fresh neutral pose this frame.
  // Offset only the cosmetic rig; leave player position and physics untouched.
  rig.position.y+=p.jump-.025*p.prep;
@@ -74,9 +113,9 @@ export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes
  rig.scale.y*=1-.075*p.prep-.045*p.tuck-.07*p.landing;
  for(const l of limbs){
   const [shoulder,elbow,wrist]=l.arm.bones,[hip,knee,ankle]=l.leg.bones;
-  shoulder.rotation.x=mix(shoulder.rotation.x,-1.35+.30*p.release,p.hands);
-  shoulder.rotation.z=mix(shoulder.rotation.z,l.side*(.40+.40*p.release),p.hands);
-  elbow.rotation.x=mix(elbow.rotation.x,-1.08+.60*p.release,p.hands);
+  shoulder.rotation.x=mix(shoulder.rotation.x,-1.35+.30*p.release-.12*p.tap,handGain);
+  shoulder.rotation.z=mix(shoulder.rotation.z,l.side*(.40+.40*p.release-.22*p.tap),handGain);
+  elbow.rotation.x=mix(elbow.rotation.x,-1.08+.60*p.release-.12*p.tap,handGain);
   wrist.rotation.x=mix(wrist.rotation.x,-.15,p.hands);
   const bend=Math.max(p.tuck,p.prep*.35,p.landing*.38);
   hip.rotation.x=mix(hip.rotation.x,-.78,bend);

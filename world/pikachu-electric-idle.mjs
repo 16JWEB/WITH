@@ -1,24 +1,43 @@
 // Cosmetic, non-targeted Pikachu idle. No world movement, hits or projectiles.
-export const PIKACHU_IDLE_WAIT=8,PIKACHU_IDLE_DURATION=3.5;
-export const PIKACHU_CHEEK_TAP=.22;
+export const PIKACHU_IDLE_WAIT=8,PIKACHU_IDLE_DURATION=4.87;
+export const PIKACHU_CHEEK_TAP=.22,PIKACHU_FALL_START=4.39,PIKACHU_LAND=4.74;
 const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);};
 export function samplePikachuElectric(t){
  const prep=ease(t/.42)*(1-ease((t-.62)/.18));
- const air=sat((t-.66)/2.23);
- // Stylised held apex, then gravity-like descent; only the render rig is lifted.
- const jump=t>.66&&t<2.89?1.02*Math.pow(Math.sin(Math.PI*air),.82):0;
- const tuck=ease((t-.79)/.38)*(1-ease((t-2.64)/.24));
- const landing=ease((t-2.79)/.16)*(1-ease((t-2.95)/.42));
- const hands=ease(t/.24)*(1-ease((t-2.70)/.40));
+ const ascent=sat((t-.66)/(PIKACHU_FALL_START-.66)),fall=sat((t-PIKACHU_FALL_START)/(PIKACHU_LAND-PIKACHU_FALL_START));
+ // Monotonic levitation, then one fast gravity-like drop. No mid-motion descent.
+ const jump=2.10*(.70*ascent+.30*ease(ascent))*(1-fall*fall);
+ const tuck=ease((t-.79)/.38)*(1-ease((t-PIKACHU_FALL_START)/.30));
+ const landing=ease((t-PIKACHU_LAND+.025)/.04)*(1-ease((t-PIKACHU_LAND-.015)/.115));
+ const hands=ease(t/.24)*(1-ease((t-PIKACHU_FALL_START)/.32));
  const release=ease((t-.60)/.16)*(1-ease((t-.83)/.25));
  const tap=ease((t-.10)/.12)*(1-ease((t-PIKACHU_CHEEK_TAP)/.10));
- const charge=ease((t-PIKACHU_CHEEK_TAP)/.13)*(1-ease((t-2.89)/.36));
- const burst=(.26*ease((t-.66)/.40)+.40*ease((t-1.22)/.85)+.34*ease((t-2.27)/.13))*(1-ease((t-2.68)/.46));
- const flash=ease((t-2.30)/.12)*(1-ease((t-2.55)/.25));
- return {prep,jump,tuck,landing,hands,release,tap,charge,burst,flash,closed:(t>=.16&&t<.60)||(t>=1.06&&t<2.68)};
+ const charge=ease((t-PIKACHU_CHEEK_TAP)/.13)*(1-ease((t-PIKACHU_FALL_START)/.30));
+ const burst=(.26*ease((t-.66)/.40)+.40*ease((t-1.22)/.85)+.34*ease((t-2.27)/.13))*(1-ease((t-PIKACHU_FALL_START)/.32));
+ const flash=ease((t-2.30)/.12)*(1-ease((t-4.22)/.34));
+ return {prep,jump,tuck,landing,hands,release,tap,charge,burst,flash,closed:(t>=.16&&t<.60)||(t>=1.06&&t<PIKACHU_FALL_START)};
 }
 // Original, synthesized short cheek-tap SFX; no extracted anime audio.
-let cheekAudio=null,cheekBuffer=null;
+let cheekAudio=null,cheekBuffer=null,originalBuffer=null,originalSource=null,originalStart=0;
+const ORIGINAL_KEY='with.admin.pikachu.original.v1';
+let originalData=null,decodePending=null;
+function stopOriginal(){if(originalSource){try{originalSource.stop();}catch{}originalSource.disconnect();originalSource=null;}}
+function decodeOriginal(){
+ if(!cheekAudio||!originalData||originalBuffer||decodePending)return decodePending;
+ const ctx=cheekAudio,data=originalData;
+ decodePending=fetch(data).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>{if(data===originalData&&b.duration>4.6&&b.duration<5.2)originalBuffer=b;return !!originalBuffer;}).catch(()=>false).finally(()=>{decodePending=null;});return decodePending;
+}
+function startOriginal(){
+ if(!originalBuffer||cheekAudio?.state!=='running')return false;
+ stopOriginal();try{const node=cheekAudio.createBufferSource(),gain=cheekAudio.createGain();node.buffer=originalBuffer;gain.gain.value=.75;node.connect(gain);gain.connect(cheekAudio.destination);node.onended=()=>{node.disconnect();gain.disconnect();if(originalSource===node)originalSource=null;};originalStart=cheekAudio.currentTime;originalSource=node;node.start();return true;}catch{return false;}
+}
+export function mountPikachuOriginalAudio(parent){
+ const button=document.createElement('button'),input=document.createElement('input');input.type='file';input.accept='audio/*,.m4a,.mp3,.wav';input.hidden=true;
+ try{originalData=localStorage.getItem(ORIGINAL_KEY);}catch{}
+ button.type='button';button.textContent=originalData?'⚡ 피카츄 원본음원 변경':'⚡ 피카츄 원본음원 등록';button.title='관리자 기기에만 저장 · 4.87초 원본 음원';button.onclick=()=>input.click();
+ input.onchange=async()=>{const f=input.files?.[0];input.value='';if(!f||f.size>2*1024*1024)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;cheekAudio??=new AC();try{await cheekAudio.resume();const b=await cheekAudio.decodeAudioData(await f.arrayBuffer());if(b.duration<4.6||b.duration>5.2){button.textContent='⚡ 4.87초 음원 필요';return;}stopOriginal();originalBuffer=b;const reader=new FileReader();reader.onload=()=>{originalData=String(reader.result);try{localStorage.setItem(ORIGINAL_KEY,originalData);button.textContent='⚡ 피카츄 원본음원 등록 완료';}catch{button.textContent='⚡ 원본음원 (이번 접속만)';}};reader.readAsDataURL(f);}catch{button.textContent='⚡ 음원 등록 실패';}};
+ parent.append(button,input);
+}
 export function armPikachuCheekAudio(){
  if(typeof window==='undefined')return;
  const AC=window.AudioContext||window.webkitAudioContext;
@@ -26,12 +45,13 @@ export function armPikachuCheekAudio(){
  const unlock=()=>{
   try{
    cheekAudio??=new AC();
-   if(cheekAudio.state!=='running')void cheekAudio.resume().catch(()=>{});
-   else{window.removeEventListener('pointerdown',unlock,true);window.removeEventListener('keydown',unlock,true);}
+   if(cheekAudio.state!=='running')void cheekAudio.resume().then(()=>decodeOriginal()).catch(()=>{});
+   else{void decodeOriginal();window.removeEventListener('pointerdown',unlock,true);window.removeEventListener('keydown',unlock,true);}
   }catch{}
  };
  window.addEventListener('pointerdown',unlock,true);window.addEventListener('keydown',unlock,true);
- window.addEventListener('pagehide',e=>{if(!e.persisted&&cheekAudio){void cheekAudio.close().catch(()=>{});cheekAudio=null;cheekBuffer=null;}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOriginal();});
+ window.addEventListener('pagehide',e=>{stopOriginal();if(!e.persisted&&cheekAudio){void cheekAudio.close().catch(()=>{});cheekAudio=null;cheekBuffer=null;}});
 }
 function playCheekTap(){
  const ctx=cheekAudio;if(!ctx||ctx.state!=='running'||document.hidden)return;
@@ -96,13 +116,13 @@ function drawFX(f,t,p){
 }
 export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes){
  let s=states.get(rig);
- if(!s){if(!eligible)return false;s={wait:0,age:-1,fx:null,eyes:false};states.set(rig,s);}
- function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.light.intensity=0;};if(s.eyes&&mayResetEyes)setEyes(0);s.eyes=false;}
+ if(!s){if(!eligible)return false;s={wait:0,age:-1,fx:null,eyes:false,original:false};states.set(rig,s);}
+ function reset(){if(s.original)stopOriginal();s.original=false;s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.light.intensity=0;};if(s.eyes&&mayResetEyes)setEyes(0);s.eyes=false;}
  if(!eligible){reset();return false;}
  dt=Math.min(.25,Math.max(0,Number.isFinite(dt)?dt:0));
- if(s.age<0){s.wait+=dt;if(s.wait<PIKACHU_IDLE_WAIT)return false;s.age=0;}
- const previousAge=s.age;s.age+=dt;
- if(previousAge<PIKACHU_CHEEK_TAP&&s.age>=PIKACHU_CHEEK_TAP)playCheekTap();
+ if(s.age<0){s.wait+=dt;if(s.wait<PIKACHU_IDLE_WAIT)return false;s.age=0;s.original=startOriginal();}
+ const previousAge=s.age;s.age=s.original&&originalSource?Math.min(PIKACHU_IDLE_DURATION,cheekAudio.currentTime-originalStart):s.age+dt;
+ if(!s.original&&previousAge<PIKACHU_CHEEK_TAP&&s.age>=PIKACHU_CHEEK_TAP)playCheekTap();
  if(s.age>=PIKACHU_IDLE_DURATION){reset();return false;}
  const p=samplePikachuElectric(s.age),mix=T.MathUtils.lerp;
  const handGain=Math.max(p.hands,p.tap);

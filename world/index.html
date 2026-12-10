@@ -946,7 +946,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 startupStep='이동 효과';
 const {createDashTrail}=await import('./dash-trail.js?v=5');
 const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=58':'./christmas-layout-release.js?v=12')).overlapsRink:null;
-const dashTrail=createDashTrail(T,scene,{winter,enhanced:!adminWorld||winter,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
  function createWindEffects(T,scene,{compact=false,indoors=false}={}){

@@ -380,7 +380,7 @@ export function stepMoonIdle(T,root,dt,eligible,model){
  function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);s.fx.rainGeo.setDrawRange(0,0);s.fx.burstReady=false;}if(halo)halo.material.opacity=.56;if(crystal)crystal.material.emissiveIntensity=1.12;}
  if(!root.visible||!eligible||!crystal){reset();return false;}
  dt=Math.max(0,Math.min(.25,Number.isFinite(dt)?dt:0));
- if(s.age<0){s.wait+=dt;if(s.wait<10)return false;s.age=0;}
+ if(s.age<0){s.wait+=dt;if(s.wait<8)return false;s.age=0;}
  s.age+=dt;if(s.age>=7){reset();return false;}
  const arm=model.getObjectByName('L arm'),other=model.getObjectByName('R arm');
  const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');

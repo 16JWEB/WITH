@@ -1,0 +1,102 @@
+name: Arrest R34 synchronized comparison render
+on:
+  workflow_dispatch:
+  push:
+    branches: [admin/arrest-r22-reference-gesture]
+    paths:
+      - '.github/workflows/arrest-r34-comparison.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check exact constrained geometry and palm regression fixtures
+        run: node --input-type=module -e "import {verifySourceLock,verifyPalmTrack} from './world/human-arrest-source-lock-r18-admin.mjs'; console.log(JSON.stringify({position:verifySourceLock(),palm:verifyPalmTrack()}));"
+      - name: Install pinned browser and Three.js
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          npm install --prefix /tmp/arrest-r7 --no-save three@0.170.0 playwright@1.51.1
+          /tmp/arrest-r7/node_modules/.bin/playwright install --with-deps chromium
+          mkdir -p /tmp/arrest-r7/output/frames
+      - name: Run actual administrator renderer in an isolated local fixture
+        run: |
+          cat > /tmp/arrest-r7/review.mjs <<'JS'
+          import {chromium} from 'playwright';
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          const root=process.env.GITHUB_WORKSPACE, out='/tmp/arrest-r7/output';
+          const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const errors=[], report={samples:[],sourceVideoUploaded:false,sourceFPS:30,renderSampleFPS:30};
+          try {
+            const page=await browser.newPage({viewport:{width:1100,height:900},deviceScaleFactor:1});
+            page.on('pageerror',e=>errors.push(e.message));
+            await page.route('http://127.0.0.1:8765/r7-local-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><script>window.withWorldAccess=w=>w===document.getElementById("review").contentWindow</script><iframe id="review" style="width:1050px;height:850px;border:0" src="/world/human-arrest-preview.html?admin=1&hub=1"></iframe>'}));
+            await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{
+              const rel=new URL(r.request().url()).pathname.split('/three@0.170.0/')[1];
+              const base='/tmp/arrest-r7/node_modules/three',file=path.resolve(base,rel);
+              assert(file.startsWith(base+'/'));
+              await r.fulfill({path:file,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
+            });
+            await page.goto('http://127.0.0.1:8765/r7-local-fixture');
+            const iframe=await page.locator('#review').elementHandle(), frame=await iframe.contentFrame();
+            await frame.waitForFunction(()=>document.querySelector('#seek')?.max==='1236'&&document.querySelector('#stage canvas')&&!document.querySelector('#play')?.disabled,{},{timeout:120000});
+            await frame.locator('#front').click();
+            await frame.locator('#trackOverlay').uncheck();
+            await frame.locator('#rigOverlay').check();
+            await frame.locator('#stage').scrollIntoViewIfNeeded();
+            const capture=async(f,name)=>{
+              const state=await frame.evaluate(async f=>{
+                const s=document.querySelector('#seek');s.value=String(f);s.dispatchEvent(new Event('input',{bubbles:true}));
+                await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                const stage=document.querySelector('#stage');
+                return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,directBearing:stage.dataset.donorDirectBearing,positionLock:stage.dataset.sourcePositionLock,fullR19:stage.dataset.fullR19,donorWeight:Number(stage.dataset.donorWeight),provenance:stage.dataset.bodyProvenance,lockStats:JSON.parse(stage.dataset.lockStats||'[]'),palmEstimated:Number(stage.dataset.palmEstimated),handStats:Object.fromEntries(['activeHands','fingerJoints','referenceGestureHands','gestureBlendHands','handOrientationFiltered','ambiguousFingerJoints','fingerLimitCorrections','maxFingerLimitCorrectionDegrees','fingerOverlapBefore','fingerOverlapAfter','fingerOverlapCorrections','fingerOverlapPairs','fingerOverlapPairsAfter','syncedCupJoints','syncedReferenceShapeJoints','syncedReachJoints'].map(k=>[k,Number(stage.dataset[k])])),handPose:JSON.parse(stage.dataset.handPoseQuaternions||'[]'),referenceArmOverride:stage.dataset.referenceArmOverride==='true',gestureProvenance:stage.dataset.referenceGestureProvenance,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
+              },f);
+              assert(Object.values(state.handStats).every(Number.isFinite),'missing hand solver diagnostics');assert.equal(state.handPose.length,32,'missing wrist/finger bones');assert(state.handPose.every(q=>q.length===4&&q.every(Number.isFinite)&&Math.abs(Math.hypot(...q)-1)<1e-5),'invalid actual hand quaternion');assert(state.handStats.fingerJoints>=0&&state.handStats.fingerJoints<=30);assert(state.handStats.fingerOverlapAfter<=state.handStats.fingerOverlapBefore+1e-9,'overlap cost increased '+f);assert(state.handStats.fingerOverlapCorrections>=0&&state.handStats.fingerOverlapCorrections<=30);if(state.donorWeight>0)assert.equal(state.handStats.fingerOverlapCorrections,0);assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
+              if(name)await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
+              return state;
+            };
+            await frame.locator('#fullR19').click();
+            await frame.waitForFunction(()=>document.querySelector('#stage').dataset.fullR19==='true',{}, {timeout:60000});
+            assert.equal(await frame.locator('#seek').getAttribute('min'),'0');
+            assert.equal(await frame.locator('#seek').getAttribute('max'),'1236');
+            report.fullSamples=[];
+            // Source F796/30=26.533333s; reference starts about 1.463333s.
+            // Private media never enters this runner.
+            for(let f=796;f<1199;f++){
+              const m=await capture(f,'frames/'+String(f).padStart(4,'0')+'.png');
+              assert(m.fullR19&&m.positionLock);
+              if(m.referenceArmOverride)assert(f>998&&f<1050&&m.donorWeight===0);
+              report.fullSamples.push(m);
+            }
+            assert.equal(report.fullSamples.length,403);
+            assert(report.fullSamples.every((m,i)=>m.frame===796+i));
+            assert.equal(errors.length,0,errors.join('\n'));
+            report.status='rendered_comparison_candidate';report.errors=errors;
+          } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
+          finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
+          JS
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/arrest-r7/server.log 2>&1 &
+          node /tmp/arrest-r7/review.mjs
+      - name: Encode focus review (actual JUNI overlay, no private original)
+        run: |
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 796 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
+      - name: Verify review video exists before upload
+        run: |
+          test -s /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4)" = 403
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arrest-r34-synced-character-comparison
+          path: |
+            /tmp/arrest-r7/output/report.json
+            /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
+          retention-days: 3

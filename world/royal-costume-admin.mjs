@@ -1,6 +1,6 @@
 import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=2';
 export const ROYAL_ITEMS=Object.freeze([
- {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'검은 익선관 · 임시 3D 모델'},
+ {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 왕복과 옥대 · 임시 3D 모델'},
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'검은 전통 신발'},
  {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'10초 정지 후 얼굴에 살살 네 번 부채질 · 사군자 텍스처 준비 중'}
@@ -34,11 +34,41 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
  }
  if(id==='royal-hat'){
-  // Keep the cap above the brow and outside the head contour.
-  const rows=[[1.81,.08],[1.90,.07],[2.01,.065],[2.10,.06],[2.19,.03]];
-  rings(rows.map(([y,l])=>[y,Math.max(.32,Math.abs(sample(Math.min(y,2.10),Math.PI/2)[0])+l),Math.max(.28,Math.abs(sample(Math.min(y,2.10),0)[2])+l),-.025]),black,'Fitted black cap');
-  for(const sign of [-1,1])ell(root,black,sign*.20,2.30,-.24,.09,.23,.12);
-  const rim=add(new T.TorusGeometry(1,.014,8,n),gold);rim.rotation.x=Math.PI/2;rim.position.set(0,1.82,-.025);rim.scale.set(Math.abs(sample(1.82,Math.PI/2)[0])+.08,Math.abs(sample(1.82,0)[2])+.08,1);
+  // V3: two stepped, rounded cloth crowns, without a projecting conical brim.
+  const silk=new T.MeshPhysicalMaterial({color:0x18161c,roughness:.70,sheen:.25,sheenColor:new T.Color(0x77717d),side:T.DoubleSide});
+  const binding=mat(0x302b33),thread=mat(0x08080b),bright=mat(0xffcf6a,.62);
+  const baseY=1.83,rx=Math.abs(sample(baseY,Math.PI/2)[0])+.052,rz=Math.abs(sample(baseY,0)[2])+.052;
+  const capRows=[[0,1,1],[.035,1.007,1.006],[.085,1.005,1.002],[.15,.984,.989],[.22,.94,.95],[.29,.86,.87],[.35,.74,.76],[.39,.61,.64],[.41,.44,.47],[.42,.22,.25],[.425,.001,.001]];
+  rings(capRows.map(([dy,x,z])=>[baseY+dy,Math.max(rx*x,Math.abs(sample(Math.min(2.12,baseY+dy),Math.PI/2)[0])+.025),Math.max(rz*z,Math.abs(sample(Math.min(2.12,baseY+dy),0)[2])+.025),-.008]),silk,'Round lower silk crown');
+  // Low-profile binding, following the crown edge instead of a brim.
+  rings([[baseY-.019,rx*.998,rz*.998,-.008],[baseY+.007,rx*1.008,rz*1.008,-.008],[baseY+.046,rx*1.008,rz*1.008,-.008],[baseY+.052,rx,rz,-.008]],binding,'Rounded black hat binding');
+  const crown=new T.Group();root.add(crown);
+  ell(crown,silk,0,2.13,-.105,rx*.66,.26,rz*.70);
+  // Rear upward wings: broad rounded blades with visible thickness, not cones.
+  for(const side of [-1,1]){
+   const wing=new T.Shape();wing.moveTo(-.075,-.095);wing.bezierCurveTo(-.145,.025,-.135,.19,-.045,.285);wing.quadraticCurveTo(.015,.342,.075,.268);wing.bezierCurveTo(.15,.17,.13,.035,.067,-.095);wing.closePath();
+   const w=add(new T.ExtrudeGeometry(wing,{depth:.046,bevelEnabled:true,bevelSize:.013,bevelThickness:.012,bevelSegments:2,curveSegments:compact?12:20}),silk);
+   w.name='Upright rear wing '+side;w.position.set(side*.245,2.20,-.33);w.rotation.z=-side*.18;w.rotation.y=side*.12;
+   const seam=add(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-.04,-.055,.06),new T.Vector3(-.085,.10,.06),new T.Vector3(-.04,.24,.06)]),12,.005,5,false),binding,w);
+  }
+  // Fine center seam, and short gold braid only on the upper crown.
+  const tube=(p,pts,r,m)=>add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),compact?12:20,r,6,false),m,p);
+  tube(root,[[0,baseY+.05,rz*.999],[0,baseY+.15,rz*.99],[0,baseY+.27,rz*.89],[0,baseY+.37,rz*.69]],.005,thread);
+  for(const side of [-1,1])for(let i=0;i<7;i++){
+   const q=i/6,y=2.255+q*.105,z=-.105+rz*.70*Math.sqrt(Math.max(0,1-((y-2.13)/.26)**2));
+   ell(root,bright,side*.025,y,z+.012,.020,.014,.012);
+  }
+  // Two separate curved gold side ornaments with traditional cloud scrolls.
+  for(const side of [-1,1]){
+   const plaque=new T.Group();root.add(plaque);plaque.position.set(side*rx*.79,2.02,rz*.50);plaque.rotation.y=side*.83;plaque.rotation.z=-side*.30;
+   ell(plaque,gold,0,0,0,.118,.155,.025);ell(plaque,silk,0,0,.018,.100,.135,.020);
+   const outer=[];for(let i=0;i<=24;i++){const a=i/24*Math.PI*2;outer.push([Math.sin(a)*.104,Math.cos(a)*.142,.037]);}tube(plaque,outer,.009,bright);
+   for(const sign of [-1,1]){
+    const pts=[];for(let i=0;i<=16;i++){const q=i/16,theta=q*Math.PI*2.15,r=.042*(1-q)+.005;pts.push([sign*(.040+Math.cos(theta)*r),sign*.035+Math.sin(theta)*r,.043]);}tube(plaque,pts,.009,gold);
+   }
+   ell(plaque,bright,0,0,.052,.030,.043,.016);
+   for(const y of [-.098,.098])ell(plaque,bright,0,y,.042,.017,.021,.012);
+  }
  }
  else if(id==='royal-robe'){
   const pos=[],idx=[],rows=24;

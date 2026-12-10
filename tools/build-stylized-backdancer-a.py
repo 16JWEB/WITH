@@ -701,8 +701,17 @@ for side in (-1,1):
         ((side*.091,.009,.284),.034,.030),((side*.091,.003,.171),.022,.024),
         ((side*.091,.002,.087),.020,.022),((side*.091,-.009,.059),.024,.031)]
     bpart(tube("B1 leg "+str(side),leg,skin,32))
-    foot=uvball("B1 foot "+str(side),(side*.091,-.044,.042),(.035,.073,.033),skin)
+    # B12 anatomically tapered foot and five modest stylized toes.
+    # Keep heel and ankle height compatible with existing sneaker assets.
+    x=side*.091
+    foot=uvball("B12 instep and heel "+str(side),(x,-.031,.037),(.031,.058,.027),skin)
     bpart(foot)
+    bpart(uvball("B12 forefoot "+str(side),(x,-.074,.030),(.036,.034,.020),skin))
+    # Big toe on the medial side; smaller toes progressively shorter.
+    for j,(length,width,depth) in enumerate([(.024,.0104,.0118),(.023,.0080,.0100),(.019,.0073,.0090),(.015,.0065,.0080),(.011,.0055,.0070)]):
+        tx=x+side*(-.026+j*.014)
+        ty=-.089-.010*sin(pi*(j+.5)/5)-length*.22
+        bpart(uvball("B12 toe "+str(side)+" "+str(j+1),(tx,ty,.026),(width,length*.5,depth),skin))
 # Join and voxel-fuse neutral anatomy at shoulder, hip and palm seams.
 # Preserve original articulated topology for a later retopology/rig stage;
 # do not claim that this static mesh has correct deforming edge loops.
@@ -1143,7 +1152,7 @@ for i,m in enumerate([aqua,pink,yellow]):
 basic_m=mat("B3 default soft slate athletic fabric",(.065,.089,.128),.96,.28)
 basic_bottom_m=mat("B3 default graphite athletic shorts",(.039,.049,.072),.96,.25)
 basic_trim=mat("B3 subtle gray fabric trim",(.20,.24,.30),.96,.25)
-basic_items={"top":[],"bottom":[]}
+basic_items={"top":[],"bottom":[],"shoes":[]}
 def basic(slot,o):
     o["with_avatar_slot"]=slot;o["with_avatar_role"]="wearable";o["with_default_item"]=True
     o["with_item_id"]="anime-a-basic-"+slot
@@ -1200,6 +1209,59 @@ for side in (-1,1):
             if i and j:
                 q=i*7+j;sf.append((q-8,q-7,q,q-1))
     strap=basic("top",mesh("B11 sports tank shoulder strap "+str(side),sv,sf,basic_m));cloth_thickness(strap)
+# B12 separate black open-toe slides. No front toe cap, heel enclosure or
+# sock geometry. Single wide curved vamp bridges the actual foot instep.
+slide_rubber=mat("B12 matte black rubber sole",(.012,.013,.016),.96,.12)
+slide_midsole=mat("B12 black molded footbed",(.021,.023,.027),.91,.15)
+slide_strap=mat("B12 black soft-touch upper",(.024,.025,.029),.85,.14)
+slide_trim=mat("B12 subtle black edge piping",(.036,.038,.043),.91,.12)
+for side in (-1,1):
+    x=side*.091
+    # Asymmetric outline follows toe fan, narrow arch and rounded heel.
+    n=96;v=[];f=[]
+    for z,inset in [(0.001,.004),(.004,.001),(.012,0),(.017,.0015),(.019,.004)]:
+        for j in range(n):
+            a=2*pi*j/n
+            along=cos(a)
+            width=.040+.006*max(0,along)-.006*max(0,-along)-inset
+            y=-.045-(.081-inset)*along
+            xx=x+width*sin(a)-side*.003*max(0,along)
+            v.append((xx,y,z))
+    for i in range(4):
+        for j in range(n):
+            k=i*n+j;l=i*n+(j+1)%n
+            f.append((k,l,l+n,k+n))
+    f.extend([tuple(reversed(range(n))),tuple(4*n+j for j in range(n))])
+    sole=basic("shoes",normals_out(mesh("B12 black slide molded sole "+str(side),v,f,slide_rubber)))
+    sole.data.materials.append(slide_midsole)
+    for p in sole.data.polygons:
+        if p.center.z>.014:p.material_index=1
+    # Arc-shaped open-ended wide strap, with solid thickness; the front edge
+    # ends behind the toes, and the heel remains entirely uncovered.
+    v=[];f=[];nu=56;nv=18
+    for i in range(nv+1):
+        t=i/nv
+        for j in range(nu+1):
+            u=-1+2*j/nu
+            xx=x+u*(.040+.001*sin(pi*t))
+            y=-.068+.042*t+.005*u*u
+            z=.013+(.055+.005*sin(pi*t))*max(0,1-u*u)**.65
+            v.append((xx,y,z))
+            if i and j:
+                k=i*(nu+1)+j
+                f.append((k-nu-2,k-nu-1,k,k-1))
+    upper=basic("shoes",mesh("B12 open toe black slide strap "+str(side),v,f,slide_strap))
+    select_only([upper])
+    mod=upper.modifiers.new("B12 molded strap thickness","SOLIDIFY");mod.thickness=.0032;mod.offset=0
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    normals_out(upper)
+    # Subtle rim detail follows the same arc, without crossing toe opening.
+    for t in (0.0,1.0):
+        pts=[]
+        for j in range(33):
+            u=-1+2*j/32
+            pts.append((x+u*.040,-.068+.042*t+.005*u*u,.014+.055*max(0,1-u*u)**.65))
+        basic("shoes",stroke("B12 black slide strap edging "+str(side)+" "+str(t),pts,.0008,slide_trim))
 basic_objects=[o for group in basic_items.values() for o in group]
 for o in basic_objects:o.hide_render=True
 # Metadata is a stable modular slot contract, not the future inventory system.
@@ -1219,7 +1281,7 @@ for o in headwear_objects:o["with_avatar_role"]="wearable"
 all_parts=head_meshes+body_meshes+outfit
 # Explicit standalone headwear asset and separate fully clothed fallback model.
 # These exports are still static candidates, not a replacement of live JUNI.
-basic_full_parts=[o for o in head_meshes if o not in headwear_objects]+body_meshes+basic_objects+wearables["shoes"]
+basic_full_parts=[o for o in head_meshes if o not in headwear_objects]+body_meshes+basic_objects
 def tri_count(objects):
     return sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objects)
 body_tri=tri_count(body_meshes)
@@ -1270,12 +1332,18 @@ for name,pos in {"front":(0,-4,.94),"three-quarter":(2.3,-3.5,1.15),"side":(4,0,
     bpy.ops.render.render(write_still=True)
     assert (OUT/("body-"+name+".png")).stat().st_size>1000
 # Dedicated clothed basic-set and garment detail renders.
-for slot in ("top","bottom","neck","hand","socks"):
+for slot in ("top","bottom","neck","hand","socks","shoes"):
     for o in wearables[slot]:o.hide_render=True
 for o in headwear_objects:o.hide_render=True
 for o in basic_objects:o.hide_render=False
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 scene.render.filepath=str(OUT/"basic-front.png");bpy.ops.render.render(write_still=True)
+# Actual open-toe footwear front, side, top and three-quarter views.
+scene.render.resolution_x=768;scene.render.resolution_y=768;cam.data.ortho_scale=.34
+for name,pos in {"front":(0,-3,.18),"side":(3,0,.15),"top":(0,-.045,3),"three-quarter":(1.8,-2.5,1.1)}.items():
+    cam.location=pos;aim(cam,(0,-.045,.055))
+    scene.render.filepath=str(OUT/("basic-slides-"+name+".png"));bpy.ops.render.render(write_still=True)
+cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 # Dedicated cap-off and basic-shorts closeups for user visual review.
 cam.data.ortho_scale=.35;scene.render.resolution_x=768;scene.render.resolution_y=768
 cam.location=(0,-4,1.60);aim(cam,(0,0,1.60))
@@ -1299,7 +1367,7 @@ cam.data.ortho_scale=.48;cam.location=(0,-4,.85);aim(cam,(0,0,.85))
 scene.render.filepath=str(OUT/"basic-shorts-front.png");bpy.ops.render.render(write_still=True)
 cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 for o in basic_objects:o.hide_render=True
-for slot in ("top","bottom","neck","hand","socks"):
+for slot in ("top","bottom","neck","hand","socks","shoes"):
     for o in wearables[slot]:o.hide_render=False
 for o in headwear_objects:o.hide_render=False
 # Close-up of the actual hand and shoulder region with the basic outfit.
@@ -1316,7 +1384,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-11","headStage":"WITH-ANIME-A-16",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-12","headStage":"WITH-ANIME-A-16",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1326,7 +1394,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","shoulderReview":{"garment":"sleeveless tank","sameCameraBeforeAfter":True,"angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric fine layered twin tails"},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"sleeveless tank","sameCameraBeforeAfter":True,"angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric fine layered twin tails"},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,

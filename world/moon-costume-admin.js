@@ -13,7 +13,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const mat=(color,roughness=.48,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const satin=(color,roughness=.46)=>new T.MeshPhysicalMaterial({color,roughness,metalness:0,sheen:0.38,sheenColor:new T.Color(0xffffff),sheenRoughness:.65});
- const hair=mat(0xe8b447,.43),light=mat(0xf5cb72,.46),gold=mat(0xffc45c,.27,.56),red=satin(0xc0193a,.41),blue=satin(0x163caa,.48),white=satin(0xfff8ee,.63),pink=mat(0xed4994,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
+ const hair=new T.MeshPhysicalMaterial({color:0xeeb542,roughness:.48,metalness:0,sheen:.27,sheenColor:new T.Color(0xffdf8c),sheenRoughness:.57,clearcoat:.14,clearcoatRoughness:.49}),light=mat(0xf5cb72,.49),gold=mat(0xffc45c,.27,.56),red=satin(0xc0193a,.41),blue=satin(0x163caa,.48),white=satin(0xfff8ee,.63),pink=mat(0xed4994,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
  const mesh=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  const ell=(x,y,z,sx,sy,sz,m,p=root)=>{const o=mesh(new T.SphereGeometry(1,n,k),m,p);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;};
  const tube=(pts,r,m,p=root)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),compact?18:32,r,8,false),m,p);
@@ -21,7 +21,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const fit=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];};
  function crescent(r,p){const s=new T.Shape();s.moveTo(0,r);s.bezierCurveTo(-r*1.2,r,-r*1.2,-r,0,-r);s.bezierCurveTo(r*.55,-r,r*.88,-r*.48,r*.86,-r*.03);s.bezierCurveTo(r*.45,-r*.58,-r*.48,-r*.46,-r*.48,r*.12);s.bezierCurveTo(-r*.48,r*.66,-r*.14,r*.90,0,r);s.closePath();return mesh(new T.ExtrudeGeometry(s,{depth:r*.14,bevelEnabled:true,bevelSize:r*.035,bevelThickness:r*.035,bevelSegments:2,steps:1,curveSegments:n}),gold,p);}
  if(id==='moon-hair'){
-  // V12: a continuous raised crown covers the white scalp and the lower ear roots.
+  // V13: retain the closed V12 crown and native ears; sculpt a distinct odango silhouette.
   // The native ear mesh and ear animation are untouched.
   const crownWeight=y=>smooth((y-1.84)/.28);
   const crownFit=(y,a,lift)=>{
@@ -33,14 +33,14 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const hairPoint=(v,a,extra=0)=>{
    const rear=rearWeight(a),front=Math.max(0,Math.cos(a));
    // Extend the back hair to the lower head/upper back, without lowering the front hairline.
-   const line=1.49+.34*front-.67*rear+.038*rear*Math.cos(a*8);
+   const line=1.49+.34*front-.64*rear+.028*rear*Math.cos(a*8);
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
    // At the crown pole the radial offset must be zero, but its vertical
    // offset stays positive: the scalp and hair can never share a top vertex.
    const crownRound=.045*crownWeight(y)*Math.sin(Math.PI*Math.min(1,v*2.5));
-   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.006+.014*rear)*Math.cos(flow*24)*fullness+extra)*smooth(Math.min(1,v*12))+crownRound;
+   const lift=(.034+.063*fullness+.052*rear*fullness+.048*rear*Math.sin(Math.PI*v/2)+.014*rear*smooth((v-.65)/.30)+(.004+.008*rear)*Math.cos(flow*24)*fullness+extra)*smooth(Math.min(1,v*12))+crownRound;
    return crownFit(y,a,lift);
   };
   // The crown and back are one connected fitted shell, with a single closed top pole.
@@ -54,13 +54,20 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const crownGeo=new T.BufferGeometry();crownGeo.setAttribute('position',new T.Float32BufferAttribute(crownPos,3));crownGeo.setIndex(crownIdx);crownGeo.computeVertexNormals();crownGeo.computeBoundingSphere();
   hair.side=T.DoubleSide;
   mesh(crownGeo,hair).name='Closed rounded golden crown and rear hair shell';
-  const midGold=mat(0xe5ad42,.48),strandGold=mat(0xf4c76a,.49),shadowGold=mat(0xd8a039,.53);
+  const midGold=mat(0xeab043,.52),strandGold=mat(0xf0be57,.51),shadowGold=mat(0xc68a2d,.53);
   const jewel=new T.MeshPhysicalMaterial({color:0xcc153e,roughness:.20,metalness:.08,clearcoat:1,clearcoatRoughness:.13});
   const jewelryGold=new T.MeshPhysicalMaterial({color:0xffcf69,metalness:.7,roughness:.25,clearcoat:.45});
-  function jewelSeat(x,y,z,r,p=root){
-   const bezel=mesh(new T.TorusGeometry(r*.89,r*.12,8,n),jewelryGold,p);bezel.position.set(x,y,z);bezel.name='Polished gold jewel bezel';
-   const stone=mesh(new T.IcosahedronGeometry(r*.80,2),jewel,p);stone.scale.z=.47;stone.position.set(x,y,z+.025);stone.name='Faceted ruby cabochon';
-   for(let j=0;j<4;j++){const a=j*Math.PI/2;ell(x+Math.cos(a)*r*.89,y+Math.sin(a)*r*.89,z+.013,r*.13,r*.13,r*.13,jewelryGold,p);}
+  function jewelSeat(x,y,z,r,p=root,oval=1){
+   const setting=new T.Group();setting.position.set(x,y,z);p.add(setting);
+   setting.name='Raised gold and ruby setting';
+   ell(0,0,-r*.09,r*1.13,r*1.13*oval,r*.29,jewelryGold,setting);
+   const bezel=mesh(new T.TorusGeometry(r*.92,r*.115,8,n),jewelryGold,setting);
+   bezel.scale.y=oval;bezel.position.z=r*.19;bezel.name='Rounded gold bezel';
+   const inner=mesh(new T.TorusGeometry(r*.79,r*.035,6,n),gold,setting);
+   inner.scale.y=oval;inner.position.z=r*.26;
+   const stone=mesh(new T.IcosahedronGeometry(r*.79,2),jewel,setting);
+   stone.scale.set(1,oval,.65);stone.position.z=r*.22;stone.name='Domed faceted crimson ruby';
+   return setting;
   }
   // Narrow fitted flowing strands break up the broad crown while covering the ear-root region.
   for(let j=0;j<14;j++){
@@ -69,7 +76,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
     const u=a/tau,progress=.035+.48*v;
     const az=center+.17*Math.sin(Math.PI*v)+(u-.5)*(.24+.06*Math.sin(Math.PI*v));
     return hairPoint(progress,az,.009*Math.sin(Math.PI*u)*Math.sin(Math.PI*v)+.003);
-   },j%4===0?strandGold:hair);
+   },hair);
    lock.name='Fine crown flow '+j;
   }
   for(let j=0;j<13;j++){
@@ -79,45 +86,65 @@ export function createMoonItem(T,id,model,sample,compact=false){
     const width=(.12+.055*Math.sin(Math.PI*v))*(1-.44*v);
     const az=center+.10*Math.sin(Math.PI*v)*Math.sin(center)+(u-.5)*width*2;
     return hairPoint(progress,az,.018*Math.sin(Math.PI*u)**1.1*Math.sin(Math.PI*v)**.85+.004);
-   },j%3===0?midGold:hair);
+   },hair);
    lock.name='Extended curved rear hair lock '+j;
   }
   for(const sign of [-1,1]){
-   // One rounded odango with sculpted spiral grooves, instead of stacked spheres.
-   const bx=sign*.66,by=1.955,bz=.035;
+   // High, separate rounded odango buns. The rabbit ears remain native and unobstructed.
+   const bx=sign*.64,by=2.095,bz=.025;
    const bunPoint=(v,a,lift=0)=>{
-    const t=Math.PI*v,phi=a+sign*.60*Math.sin(t),r=1+.034*Math.cos(phi*9+sign*t*4);
-    return [bx+(.255+lift)*Math.sin(t)*Math.cos(a)*r,by+(.245+lift)*Math.cos(t),bz+(.265+lift)*Math.sin(t)*Math.sin(a)*r];
+    const t=Math.PI*v,phi=a+sign*.72*Math.sin(t),r=1+.024*Math.cos(phi*8+sign*t*4);
+    return [bx+(.255+lift)*Math.sin(t)*Math.cos(a)*r,by+(.265+lift)*Math.cos(t),bz+(.245+lift)*Math.sin(t)*Math.sin(a)*r];
    };
-   surface(compact?24:36,compact?48:72,(v,a)=>bunPoint(v,a),hair).name='Continuous sculpted odango bun';
-   for(let j=0;j<7;j++){const pts=[];for(let i=1;i<=22;i++){const v=.07+.86*i/23;pts.push(bunPoint(v,j*tau/7+sign*1.4*v,.0035));}tube(pts,.0035,j%3===0?strandGold:midGold);}
-   // Low-profile gold setting and faceted ruby, seated on the front of each bun.
-   ell(bx,by+.018,bz+.252,.115,.115,.025,jewelryGold);
-   jewelSeat(bx,by+.018,bz+.278,.092);
-
-   const tail=new T.Group();tail.position.set(sign*.73,1.86,-.12);tail.userData.moonTail=sign;root.add(tail);
-   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.33,-.31,-.17],[sign*.42,-.76,-.22],[sign*.38,-1.18,-.08],[sign*.43,-1.53,.10],[sign*.60,-1.42,.20]].map(v=>new T.Vector3(...v))),steps=compact?20:36,frames=c.computeFrenetFrames(steps,false);
-   surface(steps,12,(v,a)=>{const i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*(1+.075*Math.cos(a*6));return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray();},hair,tail);
-   // Tapered side-swept bangs are fitted surfaces, not bulbous capsules.
-   for(let j=0;j<5;j++){
-    const az=sign*(.055+j*.135);
-    const bang=surface(compact?16:24,16,(v,a)=>{
-     const t=a/tau,w=(.10+.045*Math.sin(Math.PI*v))*(1-.76*v),y=2.055-(.245+.033*j)*v;
-     const angle=az+sign*.13*v+(t-.5)*2*w;
-     const lift=.048+.046*Math.sin(Math.PI*v)**.75*Math.sin(Math.PI*t)**.8;
-     return crownFit(y,angle,lift+.020*crownWeight(y));
-    },j%3===0?strandGold:hair);
-    bang.name='Tapered side-swept bang '+sign+' '+j;
-    const pts=[];for(let i=2;i<15;i++){const v=i/16;const y=2.055-(.245+.033*j)*v;pts.push(crownFit(y,az+sign*.13*v,.051+.047*Math.sin(Math.PI*v)**.75+.020*crownWeight(y)));}tube(pts,.003,light);
+   surface(compact?24:36,compact?40:64,(v,a)=>bunPoint(v,a),hair).name='High rounded odango bun';
+   // A molded spiral runs across each bun; avoid detached wire-like strands.
+   for(let j=0;j<8;j++){
+    surface(compact?14:22,6,(v,a)=>{
+     const u=a/tau,t=.08+.84*v,phi=j*tau/8+sign*1.55*v+(u-.5)*.28;
+     return bunPoint(t,phi,.004+.008*Math.sin(Math.PI*u)*Math.sin(Math.PI*v));
+    },hair).name='Sculpted bun spiral '+j;
    }
-   // Continuous thin gold lock highlights follow the tail curve, attached to its pivot.
-   for(const a of [-.85,.55]){const pts=[];for(let j=1;j<=18;j++){const v=j/20,i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*1.015;pts.push(c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray());}tube(pts,.006,light,tail);}
+   const ornament=jewelSeat(bx+sign*.034,by+.028,bz+.246,.111);
+   ornament.rotation.y=sign*.14;ornament.rotation.z=-sign*.04;
+   // Tapered S-curve tails are rooted behind each bun, with a compact profile for the rabbit.
+   const tail=new T.Group();tail.position.set(sign*.73,1.995,-.105);tail.userData.moonTail=sign;root.add(tail);
+   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.22,-.18,-.10],[sign*.38,-.49,-.19],[sign*.34,-.87,-.18],[sign*.26,-1.22,-.04],[sign*.34,-1.58,.10],[sign*.52,-1.52,.20]].map(v=>new T.Vector3(...v))),steps=compact?28:48,frames=c.computeFrenetFrames(steps,false);
+   const tailPoint=(v,a,extra=0)=>{
+    const i=Math.round(v*steps),r=(.191*(1-v)**.66+.005)*(1+.045*Math.cos(a*7))+extra;
+    return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.82).toArray();
+   };
+   surface(steps,compact?16:24,(v,a)=>tailPoint(v,a),hair,tail).name='Slim sculpted S curve pigtail';
+   // Broad low-relief molded ribbons, rather than long floating highlight tubes.
+   for(let j=0;j<5;j++){
+    surface(steps,6,(v,a)=>{
+     const t=a/tau,phi=j*tau/5+(t-.5)*.34+.18*Math.sin(Math.PI*v);
+     return tailPoint(v,phi,.006*Math.sin(Math.PI*t)*Math.sin(Math.PI*v));
+    },hair,tail).name='Pigtail flowing sculpt '+j;
+   }
+   // Overlapping curved locks sweep out from the center, creating the original heart-like fringe.
+   for(let j=0;j<4;j++){
+    const az=sign*(.09+j*.17),endY=1.865-.020*j;
+    const bang=surface(compact?18:28,16,(v,a)=>{
+     const t=a/tau,w=(.105+.085*Math.sin(Math.PI*v))*(1-.75*v);
+     const y=2.095-(2.095-endY)*v+.026*Math.sin(Math.PI*t)*Math.sin(Math.PI*v);
+     const angle=az+sign*(.16*Math.sin(Math.PI*v*.85)+.065*v)+(t-.5)*2*w;
+     const lift=.047+.065*Math.sin(Math.PI*v)**.78*Math.sin(Math.PI*t)**.8;
+     return crownFit(y,angle,lift+.018*crownWeight(y));
+    },hair);
+    bang.name='Rounded sweeping heart fringe '+sign+' '+j;
+   }
   }
-  // Sculpted tapered V tiara, fine border and a fitted gemstone setting.
-  const tiara=(u,v,lift=0)=>{const a=(u-.5)*1.02,y=1.746+.132*Math.abs(2*u-1)**1.35+(v-.5)*(.044-.024*Math.abs(2*u-1));return fit(y,a,.107+lift);};
-  surface(32,8,(u,a)=>tiara(u,a/tau),jewelryGold).name='Tapered golden V tiara';
-  for(const v of [0,1]){const pts=[];for(let j=0;j<=24;j++)pts.push(tiara(j/24,v,.004));tube(pts,.0055,gold);}
-  const [jx,jy,jz]=fit(1.748,0,.13);ell(jx,jy,jz,.061,.072,.023,jewelryGold);jewelSeat(jx,jy,jz+.021,.053);
+  // A sculpted V tiara follows the forehead, with a deeper center and tapered tips.
+  const tiara=(u,v,lift=0)=>{
+   const edge=Math.abs(2*u-1),a=(u-.5)*1.21;
+   const y=1.716+.151*edge**1.28+(v-.5)*(.070-.049*edge);
+   return fit(y,a,.105+lift);
+  };
+  surface(40,10,(u,a)=>tiara(u,a/tau,.008),jewelryGold).name='Wide sculpted V tiara face';
+  surface(40,3,(u,a)=>tiara(u,0,-.008+.016*a/tau),gold).name='Tiara lower bevel';
+  surface(40,3,(u,a)=>tiara(u,1,-.008+.016*a/tau),gold).name='Tiara upper bevel';
+  for(const v of [0,1]){const pts=[];for(let j=0;j<=32;j++)pts.push(tiara(j/32,v,.013));tube(pts,.005,gold);}
+  const [jx,jy,jz]=fit(1.716,0,.127);jewelSeat(jx,jy,jz,.066,root,1.20);
  }else if(id==='moon-wand'){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Moon wand wrist unavailable');
   const wand=new T.Group();wand.name='Moon Stick · sculpted crescent';root.add(wand);

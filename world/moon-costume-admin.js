@@ -287,3 +287,60 @@ export function stepMoonHair(root,dt,drive,calm){if(!root?.visible)return;const 
 export function stepMoonWand(root,dt){
  return Boolean(root?.visible&&root.userData.moonCrystalLight);
 }
+
+
+// World-only idle flourish; previews retain their existing steady crystal light.
+// All effects live under the equipped wrist root and are reused, never spawned per frame.
+const idleEase=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+export function moonIdlePose(age){
+ const raise=idleEase(age/1.0)*(1-idleEase((age-4.8)/1.2));
+ const sweep=idleEase((age-1)/2),present=idleEase((age-3)/1);
+ return {raise,sweep,present,alpha:idleEase((age-.85)/.35)*(1-idleEase((age-4.2)/1.5))};
+}
+function makeMoonIdleFX(T,root){
+ const group=new T.Group();group.name='Moon idle · reusable trail';group.visible=false;root.add(group);
+ const n=36,points=new Float32Array(n*3),colors=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const k=.2+.8*i/(n-1);colors.set([.72*k,.43*k,k],i*3);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));g.setAttribute('color',new T.BufferAttribute(colors,3));g.setDrawRange(0,0);
+ const line=new T.Line(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));line.frustumCulled=false;group.add(line);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');
+ const glow=ctx.createRadialGradient(32,32,0,32,32,30);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.25,'rgba(255,255,255,.55)');glow.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,64,64);
+ ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(32,2);ctx.lineTo(37,26);ctx.lineTo(62,32);ctx.lineTo(37,38);ctx.lineTo(32,62);ctx.lineTo(27,38);ctx.lineTo(2,32);ctx.lineTo(27,26);ctx.closePath();ctx.fill();
+ const tex=new T.CanvasTexture(canvas);
+ const stars=new T.Points(g,new T.PointsMaterial({map:tex,color:0xf0d7ff,size:.115,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true}));stars.frustumCulled=false;group.add(stars);
+ return {group,g,line,stars,n,history:Array.from({length:n},()=>new T.Vector3()),count:0,clock:0,p:new T.Vector3(),v:new T.Vector3()};
+}
+export function stepMoonIdle(T,root,dt,eligible,model){
+ if(!root)return false;
+ let s=root.userData.moonIdle;
+ if(!s){if(!root.visible||!eligible)return false;s=root.userData.moonIdle={wait:0,age:-1,fx:null};}
+ const light=root.userData.moonCrystalLight;
+ const crystal=light?.parent;
+ function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);}if(light)light.intensity=.42;if(crystal)crystal.material.emissiveIntensity=.52;}
+ if(!root.visible||!eligible||!crystal){reset();return false;}
+ dt=Math.max(0,Math.min(.04,Number.isFinite(dt)?dt:0));
+ if(s.age<0){s.wait+=dt;if(s.wait<10)return false;s.age=0;}
+ s.age+=dt;if(s.age>=6){reset();return false;}
+ const arm=model.getObjectByName('L arm'),other=model.getObjectByName('R arm');
+ const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');
+ if(!shoulder||!elbow||!wrist){reset();return false;}
+ const p=moonIdlePose(s.age),a=p.sweep*Math.PI*2,blend=T.MathUtils.lerp;
+ // Raise the existing native wrist and sweep outward, clear of the head.
+ shoulder.rotation.x=blend(shoulder.rotation.x,-2.30+.24*Math.sin(a)+.60*p.present,p.raise);
+ shoulder.rotation.z=blend(shoulder.rotation.z,-.90-.22*Math.cos(a),p.raise);
+ elbow.rotation.x=blend(elbow.rotation.x,-.32-.18*p.present,p.raise);
+ wrist.rotation.x=blend(wrist.rotation.x,.12+.28*Math.sin(a),p.raise);
+ wrist.rotation.z=blend(wrist.rotation.z,.18*Math.cos(a),p.raise);
+ const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.48,p.raise*.6);
+ model.updateWorldMatrix(true,true);
+ if(!s.fx)s.fx=makeMoonIdleFX(T,root);
+ const f=s.fx;f.group.visible=p.alpha>.001;light.intensity=.42+.48*p.alpha;crystal.material.emissiveIntensity=.52+.55*p.alpha;
+ if(s.age>=.85&&s.age<=3.8){
+  f.clock+=dt;if(f.clock>=.045||!f.count){f.clock=0;const v=f.count<f.n?f.history[f.count++]:f.history.shift();if(f.count===f.n&&f.history.length<f.n)f.history.push(v);crystal.getWorldPosition(v);}
+ }
+ root.updateWorldMatrix(true,false);
+ const pos=f.g.attributes.position;
+ for(let i=0;i<f.count;i++){f.v.copy(f.history[i]);root.worldToLocal(f.v);pos.setXYZ(i,f.v.x,f.v.y,f.v.z);}
+ pos.needsUpdate=true;f.g.setDrawRange(0,f.count);f.line.material.opacity=p.alpha*.65;f.stars.material.opacity=p.alpha*.88;
+ return true;
+}

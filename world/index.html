@@ -2416,7 +2416,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let gamstCostume=null;
   if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=25');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
-  if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=15');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
+  if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=17');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
   if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=2');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.

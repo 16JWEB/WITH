@@ -371,7 +371,39 @@ for i in range(nv+1):
             k=i*nu+j;l=i*nu+(j+1)%nu
             ff.append((k-nu,l-nu,l,k))
 ff.append(tuple(reversed(range(nu))))
+# A24 continuous crown-to-nape curtain. The first row shares existing
+# crown vertices, not overlapping strips with exposed rectangular roots.
+rear_j0=44;rear_j1=116;rear_steps=48
+rear_prev=[nv*nu+j for j in range(rear_j0,rear_j1+1)]
+rear_base_colors=[]
+for k in range(1,rear_steps+1):
+    t=k/rear_steps;ids=[]
+    for j in range(rear_j0,rear_j1+1):
+        a=2*pi*j/nu
+        root=crown_point(a,1.0)
+        q=(j-rear_j0)/(rear_j1-rear_j0)
+        # Side edges progressively become shorter, while the center
+        # extends as a soft scalloped curtain behind the neck.
+        edge=abs(2*q-1)
+        end_z=1.225+.055*edge**2+.014*sin(5*pi*q)
+        end_x=.142*sin(a)+.012*sin(4*pi*q)
+        end_y=.096+.038*max(0,-cos(a))
+        # Ease from the existing crown rather than inserting a hard seam.
+        x=root.x*(1-t)+end_x*t+.012*sin(2*pi*t)*sin(a)
+        y=root.y*(1-t)+end_y*t+.045*sin(pi*t)*max(.35,-cos(a))
+        z=root.z*(1-t)+end_z*t
+        ids.append(len(vv));vv.append((x,y,z))
+        flow=.90+.045*sin(30*a+1.7*t+1.1*sin(pi*t))**2
+        rear_base_colors.append((.91*flow,.53*flow,.43*flow))
+    for j in range(len(ids)-1):
+        ff.append((rear_prev[j],rear_prev[j+1],ids[j+1],ids[j]))
+    rear_prev=ids
 scalp_hair=mesh("A17 fitted grooved scalp hair shell",vv,ff,hair[1])
+# Consistent normals on the continuous open curtain and crown.
+import bmesh
+bm=bmesh.new();bm.from_mesh(scalp_hair.data)
+bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(scalp_hair.data);bm.free()
+for f in scalp_hair.data.polygons:f.use_smooth=True
 # Material colors are baked, so hair flow survives GLB export.
 def hair_flow(obj,name,colors):
     attr=obj.data.color_attributes.new(name=name,type="FLOAT_COLOR",domain="POINT")
@@ -390,6 +422,8 @@ for i in range(nv+1):
         f=.86+.055*sin(26*a+1.5*t+1.8*sin(pi*t))**2+.05*sin(pi*t)
         f+=.035*math.exp(-((t-.48-.035*cos(a*3))/.12)**2)
         colors.append((min(1,.91*f),.53*f,.43*f))
+colors.extend(rear_base_colors)
+assert len(colors)==len(scalp_hair.data.vertices)
 hair_flow(scalp_hair,"A17CrownFlow",colors)
 # Multi-segment smooth spline instead of a single four-point Bezier arc.
 # Every strand receives its own trajectory, taper, twist and tonal direction.
@@ -466,44 +500,78 @@ fringe=[
     (.074,-.086,1.547,.14,.016,.025),
     (.094,-.072,1.525,.50,.016,.011)]
 fringe_objects=[]
-def register_fringe(obj):
+from mathutils.bvhtree import BVHTree
+bpy.context.view_layer.update()
+scalp_tree=BVHTree.FromPolygons(
+    [scalp_hair.matrix_world@v.co for v in scalp_hair.data.vertices],
+    [list(f.vertices) for f in scalp_hair.data.polygons])
+def frontal_surface(x,z,fallback):
+    # Both surfaces use the same head coordinates. Choose the visible
+    # scalp or forehead, never a guessed flat face plane.
+    hit,normal,index,dist=scalp_tree.ray_cast(Vector((x,-.5,z)),Vector((0,1,0)),.7)
+    rx,ry,cy,power=profile(z)
+    candidates=[]
+    if hit is not None and hit.y<.03:candidates.append(hit.y)
+    if abs(x)<rx*.997:candidates.append(face_y(x,z))
+    return min(candidates) if candidates else fallback
+def conformal_fringe(name,controls,width,tone=0,fine=False):
+    points=spline_points(controls,steps=16)
+    n=20;vv=[];ff=[];colors=[]
+    base=[(.89,.53,.44),(.94,.59,.49),(.84,.47,.39),(.97,.64,.54)][tone%4]
+    for j,p in enumerate(points):
+        t=j/(len(points)-1)
+        tangent=points[min(j+1,len(points)-1)]-points[max(0,j-1)]
+        side=Vector((-tangent.z,0,tangent.x))
+        if side.length<1e-6:side=Vector((1,0,0))
+        side.normalize()
+        # Zero-width root and tip avoid rectangular seams. Width reaches
+        # a maximum after the strand has emerged from the scalp.
+        envelope=max(.008,sin(pi*t)**.68)
+        emerge=min(1,t/.20);emerge=emerge*emerge*(3-2*emerge)
+        for i in range(n):
+            a=2*pi*i/n
+            x=p.x+side.x*width*envelope*cos(a)
+            z=p.z+side.z*width*envelope*cos(a)
+            surface=frontal_surface(x,z,p.y)
+            # Follow the actual scalp continuously; raised relief only
+            # on the visible side, softly emerging at the root.
+            offset=(-.00045+.0020*emerge) if not fine else (-.00035+.0026*emerge)
+            depth=(.0015 if not fine else .0005)*envelope
+            y=surface-offset-depth*sin(a)
+            vv.append((x,y,z))
+            shine=.91+.05*max(0,sin(a))+.035*sin(pi*t)
+            colors.append(tuple(min(1,c*shine) for c in base))
+        if j:
+            for i in range(n):
+                k=j*n+i;l=j*n+(i+1)%n
+                ff.append((k-n,l-n,l,k))
+    ff.extend([tuple(reversed(range(n))),tuple((len(points)-1)*n+i for i in range(n))])
+    obj=mesh(name,vv,ff,hair[1])
+    bm=bmesh.new();bm.from_mesh(obj.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(obj.data);bm.free()
+    for f in obj.data.polygons:f.use_smooth=True
+    hair_flow(obj,"A24FringeFlow",colors)
     fringe_objects.append(obj)
     return obj
 for j,(x,y,z,a,w,bend) in enumerate(fringe):
-    start=crown_point(a-.10,.43+.018*(j%3),-.007)
-    mid=crown_point(a-.04,.72,-.003)
-    register_fringe(wave_lock("A17 layered swept fringe hair "+str(j),[
+    start=crown_point(a-.10,.29+.018*(j%3),0)
+    mid=crown_point(a-.04,.66,0)
+    conformal_fringe("A17 layered swept fringe hair "+str(j),[
         tuple(start),tuple(mid),(x-bend,y+.010,z+.060),
         (x-bend*.60,y-.002,z+.032),(x-bend*.15,y-.003,z+.012),(x,y,z)],
-        w*.92,.0027,[0,1,0,1,0,0,1,0,0][j],.15,.66))
-# Fine strands placed over the main sweep, with alternate lengths and
-# smooth converging ends. Narrow highlights are geometry plus baked color,
-# not wide white flat stripes.
+        w*1.04,[0,1,0,1,0,0,1,0,0][j])
 for j in range(15):
     idx=j*(len(fringe)-1)//14;x,y,z,a,w,bend=fringe[idx]
     lateral=((j%3)-1)*.005
-    start=crown_point(a-.065,.54+.015*(j%4),-.006)
-    register_fringe(wave_lock("A17 layered swept fringe hair fine "+str(j),[
-        tuple(start),tuple(crown_point(a-.02,.78,-.001)),
+    start=crown_point(a-.065,.40+.015*(j%4),0)
+    conformal_fringe("A17 layered swept fringe hair fine "+str(j),[
+        tuple(start),tuple(crown_point(a-.02,.76,0)),
         (x-bend*.66+lateral,y-.004,z+.045),
         (x-bend*.23+lateral,y-.0045,z+.022),
         (x+lateral+.003,y-.001,z+.006+.004*(j%2))],
-        .0024+.0009*sin(pi*j/14),.0009,j%2,.12,.48))
-# Control hair/face depth at the forehead. Use the real face surface,
-# not a flat reference plane. Preserve side wisps outside the eye aperture.
+        .0028+.0010*sin(pi*j/14),j%2,True)
+# All new fringe vertices are constructed from the scalp/face surface.
+# Retain the legacy audit key for compatibility; no hard clamp was used.
 fringe_clearance_adjustments=0
-for obj in fringe_objects:
-    inv=obj.matrix_world.inverted()
-    for vert in obj.data.vertices:
-        p=obj.matrix_world@vert.co
-        if not (1.525<p.z<1.625 and abs(p.x)<.096 and p.y<.0):continue
-        rx,ry,cy,power=profile(p.z)
-        if abs(p.x)>=rx*.97:continue
-        # Keep a small surface clearance rather than hiding strands inside skin.
-        target=face_y(p.x,p.z)-.0015
-        if p.y>target:
-            p.y=target;vert.co=inv@p;fringe_clearance_adjustments+=1
-    obj.data.update()
 # Soft asymmetry: high fuller right ponytail, smaller lower left fall,
 # matching the long peach-blond, flowing silhouette of the concept.
 for side in (-1,1):
@@ -570,15 +638,15 @@ for side in (-1,1):
 for j in range(25):
     q=j/24;x=-.095+.190*q;phase=2*pi*q;side=-1 if x<0 else 1
     angle=pi+(q-.5)*2.30
-    rt=.32+.10*sin(phase)**2+.06*(j%3)
-    root=crown_point(angle,rt,-.0035)
+    rt=.77+.06*sin(phase)**2
+    root=crown_point(angle,rt,-.007)
     # Crown-angle direction is mirrored relative to x; preserve the root's
     # actual side and derive the following points from it.
     x=root.x
     group=j//5;local=(j%5)/4
-    end=1.175+.040*abs(2*q-1)+.035*sin(group*1.27)+.009*sin(pi*local)
-    mid=crown_point(angle,.64,-.006)
-    lower=crown_point(angle,.94,-.003)
+    end=1.185+.033*abs(2*q-1)+.028*sin(group*1.27)+.013*sin(pi*local)
+    mid=crown_point(angle,.91,-.006)
+    lower=crown_point(angle,1.0,-.004)
     x=lower.x
     wave_lock("A17 layered wavy back hair "+str(j),[
         tuple(root),tuple(mid),tuple(lower),
@@ -587,7 +655,7 @@ for j in range(25):
         (x*1.20+.024*sin(phase+.8),.143,1.305),
         (x*1.48+.024*sin(group*1.25),.136,max(1.247,end+.05)),
         (x*1.40+.045*sin(group*1.25+.8)+.006*(local-.5),.099,end)],
-        .0135+.004*sin(pi*q),.0048,j%4,.25,.62)
+        .0145+.004*sin(pi*q),.0038,[0,1,0,0,1][j%5],.19,.42)
 # Cap dome made of rings and a shallow projecting curved visor.
 caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
@@ -683,9 +751,9 @@ for o in list(bpy.context.scene.objects):
     j=int(name.rsplit(" ",1)[-1])
     if " fine " in name:continue
     if "S-wave pony hair" in name and j%4 not in (0,1):continue
-    if "layered wavy back hair" in name and j%3!=0:continue
+    if "layered wavy back hair" in name and j%5!=0:continue
     if "curved face framing hair" in name and j%2:continue
-    outline_hull(o,.00036 if "fringe" in name else .00045)
+    outline_hull(o,.00018 if "fringe" in name else .00032)
 # Save all candidate geometry. No character body, rig or garments yet.
 scene=bpy.context.scene
 scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
@@ -720,7 +788,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-23","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A23 smooth continuous crown with embedded flow, longer layered fringe, close ponytail root and grouped curled back ends from actual A22 review","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-24","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A24 shared-vertex crown-to-rear curtain and surface-conforming layered fringe with tapered roots, based on actual A23 images","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1681,7 +1749,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-20","headStage":"WITH-ANIME-A-23",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-21","headStage":"WITH-ANIME-A-24",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1700,7 +1768,7 @@ body_proof={
 # Concept match is a human visual assessment. Geometry checks alone cannot
 # certify likeness to a differently posed, differently lit illustration.
 hair_match_review={
-    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A22 actual hair review 48465646454","baselineFindings":["raised crown ripples","arched detached-looking pony root","short fringe","comb-like rear tips"],
+    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A23 actual hair review 48466640506","baselineFindings":["visible rear crown junction","raised irregular fringe roots","comb-like separated tips"],"newConstruction":{"continuousCrownRearSurface":True,"fringeSurfaceConforming":True,"fringeRootAndTipTaper":True},
     "method":"Review actual front, side, rear and three-quarter renders against the user-approved concept; score each criterion 0 to 1, then weighted sum. Different pose, camera and lighting are confounders. No automatic claim of perceptual similarity.",
     "criteria":[
         {"name":"overall silhouette and asymmetric high ponytail / loose fall","weight":25,"score":None},

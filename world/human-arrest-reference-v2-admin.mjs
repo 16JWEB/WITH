@@ -218,6 +218,21 @@ export function applyR21Annotations(data){
   const weight=.35*time*confidence;
   return weight>1e-6?{side:leftHeight>rightHeight?'L':'R',weight}:null;
  }
+ // R33: matching source/reference pose at source F1052,1067,1082.
+ // Original screen-left hand is raised; opposite hand supports waist.
+ // The reference F371 forward point differs from original F1022: never copy it.
+ // Authored flex targets are weak shape priors, not measured 3D angles.
+ export function r33CupWeight(frame,raised,otherHeight,donor=0){
+  if(![frame,raised,otherHeight,donor].every(Number.isFinite)||donor!==0)return 0;
+  return .40*r21Smooth((frame-1048)/5)*r21Smooth((1088-frame)/5)*
+   r21Smooth((raised-.01)/.065)*r21Smooth((otherHeight-.015)/.065);
+ }
+ export function r33CupFlex(finger,segment){
+  if(!Number.isInteger(segment)||segment<0||segment>2)throw Error('invalid segment');
+  const angles={thumb:[12,18,15],index:[10,27,20],middle:[15,36,28],ring:[19,42,34],pinky:[23,46,38]};
+  if(!Object.hasOwn(angles,finger))throw Error('invalid finger');
+  return angles[finger][segment];
+ }
  function r21Head(f){
  const keys=[[0,0,0,0],[61,0,0,0],[185,0,0,-.28],[197,0,0,-.13],[222,0,.1,0],[271,0,-.23,0],[284,-.17,-.23,0],[296,0,0,0],[309,0,0,0],[349,0,0,0],[350,0,0,-.18],[358,0,0,-.26],[383,0,-.13,-.27],[395,0,-.15,-.22],[407,0,0,0],[432,0,-.48,.05]];
  let i=0;while(i+1<keys.length&&keys[i+1][0]<=f)i++;
@@ -483,6 +498,26 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     posedFingerSides.add(s);
    }
   }
+  // R33: source-screen-left is rig L under the established mirrored convention.
+  // Require the posed arm to agree with the visible raised-vs-waist configuration.
+  // Do not change palm orientation until palmar normal and depth are verified.
+  let syncedCupJoints=0;
+  if(fullPositionLock&&userReviewR21&&donorWeight===0&&frame>1048&&frame<1088){
+   const wrist=b.handL.getWorldPosition(V()),elbow=b.forearmL.getWorldPosition(V()),other=b.handR.getWorldPosition(V());
+   const strength=r33CupWeight(frame,wrist.y-elbow.y,wrist.y-other.y,donorWeight);
+   if(strength>1e-6){
+    for(const j of handRest.L.joints){
+     const finger=fingers[Math.floor((j.index-1)/4)],seg=(j.index-1)%4;
+     const rule=anatomy.rules[j.bone.name];
+     const goal=j.rest.clone().multiply(Q().fromArray(anatomy.angleAxis(rule.v,r33CupFlex(finger,seg)))).normalize();
+     j.bone.quaternion.slerp(goal,strength).normalize();
+     const correction=constrainFinger(j);if(correction>1e-6)fingerLimitCorrections++;
+     maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);j.bone.updateMatrixWorld(true);
+     syncedCupJoints++;
+    }
+    posedFingerSides.add('L');
+   }
+  }
   let fingerOverlapBefore=0,fingerOverlapAfter=0,fingerOverlapCorrections=0,fingerOverlapPairs=0,fingerOverlapPairsAfter=0;
   if(donorWeight===0)for(const s of posedFingerSides){const m=reduceFingerOverlap(s);fingerOverlapBefore+=m.before.cost;fingerOverlapAfter+=m.after.cost;fingerOverlapCorrections+=m.corrected;fingerOverlapPairs+=m.before.pairs;fingerOverlapPairsAfter+=m.after.pairs;}
   target.rig.skeleton.update();
@@ -490,7 +525,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,syncedCupJoints,syncedCupProvenance:syncedCupJoints?'audio_aligned_manual_2d_cup_prior':null,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  // R31: targeted local-wrist temporal smoothing, based on R30 actual render
  // discontinuities. No new reference measurements or timing changes.

@@ -3803,7 +3803,7 @@ function makeScarf(){
    const royalIdleEligible=adminWorld&&hasAdminAccess()&&worldAccess()&&!document.hidden&&loading.hidden&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle';
    royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),moonDt,royalIdleEligible,rig);
    if(pikachuCostume){
-    const electricEligible=royalIdleEligible&&suitOn()&&!!cache.get('pikachu-outfit')?.visible&&!cache.get('royal-fan')?.visible&&!portalEffects.isFading;
+    const electricEligible=royalIdleEligible&&suitOn()&&!!cache.get('pikachu-outfit')?.visible&&tailOn()&&!!cache.get('pikachu-tail')?.visible&&!cache.get('royal-fan')?.visible&&!portalEffects.isFading;
     pikachuElectric?.stepPikachuElectric(T,rig,articulatedRig.limbs,moonDt,electricEligible,setCastExpression,!isCasting()&&castClock.mode==='idle'&&!dance&&!mojiriDance?.active);
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';

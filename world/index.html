@@ -1348,16 +1348,25 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    #motionAcademyDialog .avatar-preview-section h3{margin:3px 0;font-size:12px}#motionAcademyDialog .preview-tools{display:flex;gap:3px;margin:4px 0}#motionAcademyDialog .preview-tools button{flex:1;min-height:29px;padding:2px;font-size:12px}
    #motionAcademyDialog .preview-clear,#avatarInventory[data-inventory-tab=motion] .preview-clear{display:none!important}
    /* Motion tabs share one visible preview and a fixed, independently scrolling list. */
-   html body #avatarInventory[data-inventory-tab=motion]{width:min(412.8px,calc(90vw - 12px));height:min(65dvh,var(--inventory-control-clearance,65dvh));min-height:0}
-   html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){display:grid;grid-template-areas:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,145px);align-items:stretch;gap:5px}
+   html body #avatarInventory[data-inventory-tab=motion]{width:min(412.8px,calc(90vw - 12px));height:min(410px,65dvh,var(--inventory-control-clearance,65dvh));min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){display:grid;grid-template-areas:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,min(160px,60%));align-items:stretch;gap:5px}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview-section{display:flex!important;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0;overflow:hidden}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview{height:auto;flex:1 1 auto;min-height:0}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview-section>h3,html body #avatarInventory[data-inventory-tab=motion] .preview-tools{flex:0 0 auto}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-scroll{width:100%;min-height:0;overflow:hidden;padding:0}
    html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:0}
-   html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+   html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+   html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-tabs]{flex:0 0 auto;padding:0 0 3px}
+   html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-tabs] button{min-height:32px}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:4px;padding:4px 0;min-width:0}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-row strong{font-size:12px;white-space:nowrap}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-row-controls{flex-wrap:nowrap;min-width:0}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-row-controls select{min-width:0;min-height:32px}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-preview-play{flex:0 0 auto;min-height:32px;padding:3px 5px}
+   @media(max-width:350px){html body #avatarInventory[data-inventory-tab=motion] .motion-row{grid-template-columns:1fr;gap:2px;padding:3px 0}}
+   html body #avatarInventory[data-inventory-tab=motion] .motion-pending{padding:8px 4px}
    html body .with-motion-panel [data-tabs] button{min-width:0;white-space:nowrap;font-size:12px;word-break:keep-all;padding:4px 2px;line-height:1.2}
-   @media(max-height:460px) and (orientation:landscape){html body #avatarInventory[data-inventory-tab=motion]{width:min(540px,calc(90vw - 12px));height:min(70dvh,var(--inventory-control-clearance,70dvh))}html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}}
+   @media(max-height:460px) and (orientation:landscape){html body #avatarInventory[data-inventory-tab=motion]{width:min(540px,calc(90vw - 12px));height:min(290px,70dvh,var(--inventory-control-clearance,70dvh))}html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr)}html body #avatarInventory[data-inventory-tab=motion] .motion-row{grid-template-columns:1fr;gap:2px;padding:3px 0}}
    #avatarInventory .with-motion-panel[hidden]{display:none!important}#avatarInventory[data-inventory-tab=motion] .avatar-equipment-section,#avatarInventory[data-inventory-tab=motion] .avatar-presets-section{display:none!important}
    #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
    /* Academy: size the settings from their content, not a fixed 150px scroll pane. */

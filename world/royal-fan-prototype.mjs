@@ -117,12 +117,19 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
   for(let k=0;k<subdivisions;k++){const z=k*2;bi.push(z,z+2,z+1,z+1,z+2,z+3);}trimGeo.setIndex(bi);
   const trim=add(trimGeo,gold);trim.material=gold.clone();trim.material.side=T.DoubleSide;trim.frustumCulled=false;panels.push({leaf,trim});
  }
- // Closed leaf: black lacquer on both broad faces; gold only on narrow rims and tip.
+ // Closed leaf: gold on the two matching marked broad-face regions.
+ // Black lacquer on the narrow sides, bevels and rounded end. No overlapping gold ribs.
  const folded=new T.Group();root.add(folded);
  const coverShape=new T.Shape();coverShape.moveTo(-.021,.09);coverShape.quadraticCurveTo(-.033,.19,-.031,.36);coverShape.quadraticCurveTo(0,.403,.031,.36);coverShape.quadraticCurveTo(.033,.19,.021,.09);coverShape.closePath();
- const cover=add(new T.ExtrudeGeometry(coverShape,{depth:.046,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,curveSegments:12}),[lacquer,gold],folded);cover.position.z=-.023;
- // A gold cap on the far end and two narrow side strips, never a solid gold broad face.
- const tip=add(new T.BoxGeometry(.054,.014,.049),gold,folded);tip.position.y=.379;
+ const cover=add(new T.ExtrudeGeometry(coverShape,{depth:.046,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,curveSegments:12}),lacquer,folded);cover.position.z=-.023;cover.name='Black lacquer sides and rounded tip';
+ // Twin inset gold faces stop before the black rounded end, with a dark edge all around.
+ const faceShape=new T.Shape();faceShape.moveTo(-.018,.096);faceShape.quadraticCurveTo(-.028,.18,-.028,.283);faceShape.lineTo(.028,.283);faceShape.quadraticCurveTo(.028,.18,.018,.096);faceShape.closePath();
+ const foldedGold=new T.MeshStandardMaterial({color:0xdab45e,metalness:.62,roughness:.37,side:T.DoubleSide});
+ const faceGeo=new T.ShapeGeometry(faceShape,12);
+ for(const side of [-1,1]){const plate=add(faceGeo,foldedGold,folded);plate.position.z=side*.0265;plate.name='Matched gold face '+side;}
+ // Integral exposed rib roots: one clean folded bundle, not intersecting open leaf meshes.
+ const gripShape=new T.Shape();gripShape.moveTo(-.009,-.020);gripShape.quadraticCurveTo(-.013,.009,-.011,.035);gripShape.lineTo(-.020,.095);gripShape.lineTo(.020,.095);gripShape.lineTo(.011,.035);gripShape.quadraticCurveTo(.013,.009,.009,-.020);gripShape.closePath();
+ const foldedGrip=add(new T.ExtrudeGeometry(gripShape,{depth:.038,bevelEnabled:false,curveSegments:8}),foldedGold,folded);foldedGrip.position.z=-.019;foldedGrip.name='Gold folded rib roots';
  const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=.70;
  const ruby=new T.MeshStandardMaterial({color:0xc91437,metalness:.18,roughness:.22,emissive:0x660019,emissiveIntensity:.18});
  for(const side of [-1,1]){const bezel=add(new T.TorusGeometry(.019,.004,8,24),gold);bezel.position.z=side*.023;const jewel=add(new T.SphereGeometry(.016,16,10),ruby);jewel.scale.z=.55;jewel.position.z=side*.025;}
@@ -155,6 +162,8 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  }
  function setOpen(f){
   f=Math.max(0,Math.min(1,f));folded.visible=f<.07;
+  for(const rib of ribs)rib.visible=!folded.visible;
+  for(const {leaf,trim} of panels){leaf.visible=trim.visible=!folded.visible;}
   const angle=k=>(k/n-.5)*spread*Math.max(.012,f);
   for(let i=0;i<=n;i++){ribs[i].rotation.z=-angle(i);ribs[i].position.z=(i-n/2)*.0025;}
   for(let i=0;i<n;i++){

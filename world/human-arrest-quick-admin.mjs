@@ -6,6 +6,36 @@ const SOURCE='7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb';
 const plan=[['upperArmL','forearmL',0,1],['forearmL','handL',1,2],['upperArmR','forearmR',3,4],['forearmR','handR',4,5],['thighL','shinL',6,7],['shinL','footL',7,8],['thighR','shinR',9,10],['shinR','footR',10,11]];
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=-300&&p[0]<=1532&&p[1]>=-300&&p[1]<=987;
+// R38: conservative local support-height proxy, not measured ground contact.
+export function r38LocalFloorTrack(rows,floor,scale){
+ const offsets=new Float64Array(1236);
+ if(!Number.isFinite(floor)||!Number.isFinite(scale)||scale<=0)return offsets;
+ const valid=rows.filter(r=>r.frame%3===0&&r.flags[8]===0&&r.flags[11]===0);
+ const region=f=>f>=445&&f<774?1:f>885&&f<=1235?2:0;
+ const q=(a,p)=>{const x=a.slice().sort((v,w)=>v-w);return x[Math.floor((x.length-1)*p)];};
+ const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+ for(let f=445;f<1236;f++){
+  const reg=region(f);if(!reg)continue;
+  const side=dir=>valid.filter(r=>region(r.frame)===reg&&dir*(r.frame-f)>=12&&dir*(r.frame-f)<=36).map(r=>Math.max(r.points[8][1],r.points[11][1]));
+  const a=side(-1),z=side(1);
+  if(a.length<4||z.length<4)continue;
+  if(q(a,.85)-q(a,.15)>.16*scale||q(z,.85)-q(z,.15)>.16*scale)continue;
+  const l=q(a,.8),r=q(z,.8);
+  if(Math.abs(l-r)>.10*scale)continue;
+  const excess=(floor-Math.max(l,r))/scale;
+  if(excess<=.07)continue;
+  const lo=reg===1?445:886,hi=reg===1?773:1235;
+  offsets[f]=Math.min(.28,excess-.035)*smooth((f-lo)/12)*smooth((hi-f)/12);
+ }
+ const out=new Float64Array(1236);
+ for(let f=445;f<1236;f++){
+  const reg=region(f);if(!reg)continue;
+  let sum=0,w=0;
+  for(let d=-8;d<=8;d++){if(region(f+d)!==reg)continue;const k=9-Math.abs(d);sum+=offsets[f+d]*k;w+=k;}
+  out[f]=w?sum/w:0;
+ }
+ return out;
+}
 export function validateQuick(d){
  if(d.schema!=='WITH_ARREST_QUICK_V1'||d.source_sha256!==SOURCE||d.source_fps!==30||d.source_frames!==1236||d.primary!=='M3'||d.cut_frame!==350||!Array.isArray(d.frames)||(d.frames.length!==415&&!(d.frames.length===1236&&d.frames.every((r,i)=>r.frame===i))))throw Error('Invalid quick source or schema');
  const frames=d.frames;
@@ -128,6 +158,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
   const origin=midpoint(section[0].points[6],section[0].points[9]);
   return {scale,scales,floor,origin};
  }):null;
+ const r38FloorOffset=fullCal?r38LocalFloorTrack(rows,fullCal[1].floor,fullCal[1].scale):null;
  const groupRestQ=target.group.quaternion.clone();
  const track=connected?chains.map(([j,k,l],chain)=>{
   const L=lengths[chain*2],M=lengths[chain*2+1],poses=[];let previous=null;
@@ -291,8 +322,9 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    }
   }
   target.group.updateMatrixWorld(true);
+  const floorOffset=r38FloorOffset?r38FloorOffset[Math.floor(f)]*(1-(f-Math.floor(f)))+r38FloorOffset[Math.min(1235,Math.ceil(f))]*(f-Math.floor(f)):0;
   if(sourcePositionLock&&Number.isFinite(cal?.floor??sourceFloor)){
-   const observedHipY=((cal?.floor??sourceFloor)-hip[1])/(cal?.scale??donorScale);
+   const observedHipY=((cal?.floor??sourceFloor)-hip[1])/(cal?.scale??donorScale)-floorOffset;
    const worldHip=b.thighL.getWorldPosition(V()).add(b.thighR.getWorldPosition(V())).multiplyScalar(.5);
    target.group.position.y+=observedHipY-worldHip.y;target.group.updateMatrixWorld(true);
   }
@@ -315,7 +347,7 @@ export function createArrestQuick(T,data,{connected=false,manualReviewRange=null
    const v=b[c].getWorldPosition(V()).sub(b[n].getWorldPosition(V())),w=vector(p[j],p[k]);
    v.z=0;return v.lengthSq()>1e-10&&w.length()>3?v.angleTo(w)*180/Math.PI:null;
   });
-  return {frame,lengthError,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,fullSourceLock:!!fullSourceLock,lockStats};
+  return {frame,lengthError,floorOffset,activeHands:0,activeFeet:0,uncertain,quick:true,connectedSkeleton:connected,bendDegrees,bearingErrorDegrees,donorBodyFit:!!donorRoot,donorDirectBearing:!!donorDirectBearing,sourcePositionLock:!!sourcePositionLock,fullSourceLock:!!fullSourceLock,lockStats};
  }
  return {target,segments:[[0,1236]],apply,dispose:target.dispose};
 }

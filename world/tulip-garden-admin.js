@@ -83,5 +83,5 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   return b>=0&&b<9&&local>=-.3&&local<=2.58;
  }
  let last=-Infinity;
- return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?16:28,far=compact?130:180;const middle=compact?36:58;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<17;c.mode=mode;}}};
+ return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;if(t-last<.12)return;last=t;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?13:22,far=compact?130:180;const middle=compact?32:52;let mode=d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<11;c.mode=mode;}}};
 }

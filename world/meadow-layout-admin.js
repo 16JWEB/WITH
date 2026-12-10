@@ -1,7 +1,7 @@
 // Admin-only meadow layout preview. Production meadow unchanged.
 import {MEADOW_SQUARE_SPEC} from './with-square-admin.js?v=2';
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
-import {buildTulipGarden} from './tulip-garden-admin.js?v=4';
+import {buildTulipGarden} from './tulip-garden-admin.js?v=5';
 import {buildSummitView} from './windmill-view-admin.js?v=3';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,lakeCliffCameraClearance,createLakeBoundary,buildLakeStage1} from './lake-landscape-admin.js?v=8';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-admin.js?v=4';

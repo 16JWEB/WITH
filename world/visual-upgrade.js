@@ -153,7 +153,7 @@ function meadowDetails(T,scene,layout,obstacles,compact){
   points.forEach(([x,z,h,w,a,c],i)=>{dummy.position.set(x,(layout.heightAt?.(x,z)??0)+.005,z);dummy.scale.set(w*.40,h,w*.40);dummy.rotation.set(0,a,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,palette[c]);});
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.visible=false;root.add(mesh);chunks.push({mesh,x:cx+size/2,z:cz+size/2});
  }
- return {root,obstacles:[],update(camera,t){wind.value=t;const max=compact?27:43;for(const c of chunks)c.mesh.visible=Math.hypot(camera.position.x-c.x,camera.position.z-c.z)<max;}};
+ let lastCull=-Infinity;return {root,obstacles:[],update(camera,t){wind.value=t;if(t>=lastCull&&t-lastCull<.12)return;lastCull=t;const max=compact?27:43;for(const c of chunks){const r=max+(c.mesh.visible?2:-2),dx=camera.position.x-c.x,dz=camera.position.z-c.z;c.mesh.visible=dx*dx+dz*dz<r*r;}}};
 }
 // Single-pass static environment approximation. No Reflector, render targets, camera
 // duplication, environment capture, extra meshes or per-frame JS work.

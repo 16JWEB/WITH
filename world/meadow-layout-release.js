@@ -1,6 +1,6 @@
 // Released complete meadow snapshot, with lake, waterfall, bridge and nature.
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
-import {buildTulipGarden} from './tulip-garden-release.js?v=1';
+import {buildTulipGarden} from './tulip-garden-release.js?v=2';
 import {buildSummitView} from './windmill-view-release.js?v=2';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,createLakeBoundary,buildLakeStage1} from './lake-landscape-release.js?v=2';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=2';

@@ -1,9 +1,9 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=10';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=11';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'둥근 앞코, 독립 밑창과 입체적인 발목 입구의 검은 왕실 목화'},
- {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'금빛 매화·난초·국화·대나무 · 8초 정지 후 바깥쪽에서 네 번 부채질'}
+ {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'금빛 매화·난초·국화·대나무 · 10초 정지 후 얼굴에 살살 네 번 부채질'}
 ].map(Object.freeze));
 // Procedural test artwork, replaceable with final PC embroidery texture.
 export function royalDragonArtwork(T,compact=false){
@@ -308,14 +308,28 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 // V10: solve the short native two-bone arms, then aim the actual fan plane.
 // All pose goals use the avatar's +Z front, independent of camera and world yaw.
 export function royalFanPoseTargets(p){
- const wave=Math.max(0,Math.min(1,p.wave??0)),snap=Math.max(0,Math.min(1.07,p.snap??0));
+ const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
+ const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
  const rest=[-.045,-.245,.135];
- // Native left arm is negative X. Keep the whole open blade outward and below the eyes.
- // Low hinge, outward sweep, modest fore/aft rocking. Only the folded shaft snaps upward.
- const tilt=(78-5*wave-48*snap)*Math.PI/180,theta=(31-17*wave-8*snap)*Math.PI/180;
- const rim=[Math.cos(tilt),Math.sin(tilt),0],axis=[-Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
- const left=[-.18-.055*wave+.025*snap,-.235+.042*wave+.065*snap,.19+.045*wave-.015*snap];
- return {rest,left,axis,rim,restAxis:[-.10,.10,.99],leftRoot:[-.07,-.018,.065],snap};
+ // V21: a real face-fanning gesture. +Z is forward, +Y is up.
+ // Keep the fan upright in front of the chest, with its hinge below the leaf.
+ // The paw follows a short fore/aft arc; the wrist rocks the broad blade
+ // around the nearly horizontal chord, rather than swiping across the face.
+ const tilt=10*Math.PI/180,rim=[Math.cos(tilt),-Math.sin(tilt),0];
+ const stroke=[0,.016,-.075];
+ const wave=Math.max(0,Math.min(1,p.wave??0));
+ const fan=[.055,-.115,.435].map((x,i)=>x+wave*stroke[i]);
+ // The outer return tips the blade away from the head; the inward stroke
+ // brings the blade upright. Positive Z tilt keeps the upper edge clear.
+ const theta=(42-28*wave)*Math.PI/180;
+ const rockingAxis=[Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
+ const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
+ const left=blend(blend(fan,ready,prep),hit,strike);
+ return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
+  // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
+  axis:rockingAxis,rim,stroke,
+  restAxis:[-.10,.10,.99],
+  leftRoot:[.075,-.008,.18-.035*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
 const royalShoulderRest=new WeakMap();
 function applyRoyalShoulder(T,arm,shift,amount){
@@ -380,21 +394,46 @@ export function stepRoyalItem(T,root,dt,eligible,model){
  const p=stepRoyalFanIdle(root.userData.state,dt,{equipped:root.visible,stationary:eligible,blocked:!eligible});
  if(root.userData.lastOpen!==p.open){root.userData.fan.setOpen(p.open);root.userData.lastOpen=p.open;}
  if(!root.visible||!eligible){resetRoyalShoulders(model);if(root.visible)root.userData.fan.stepTassel(dt);return false;}
- const left=model.getObjectByName('L arm');
+ const left=model.getObjectByName('L arm'),right=model.getObjectByName('R arm');
  const pose=royalFanPoseTargets(p),blend=p.active?p.raise:0;
- applyRoyalShoulder(T,left,pose.leftRoot,blend);
+ applyRoyalShoulder(T,left,pose.leftRoot,blend);applyRoyalShoulder(T,right,pose.rightRoot,blend*pose.tap);
  const leftGoal=pose.rest.map((x,i)=>x+(pose.left[i]-x)*blend);
  const lw=solveRoyalArm(T,left,leftGoal,.82+.18*blend,-1);
- if(!lw){resetRoyalShoulders(model);return false;}
- const rim=new T.Vector3(...pose.rim).normalize(),strokeAxis=new T.Vector3(...pose.axis);
- strokeAxis.addScaledVector(rim,-strokeAxis.dot(rim)).normalize();
- const strokeNormal=rim.clone().cross(strokeAxis).normalize(),restNormal=new T.Vector3(.08,.49,-.87).normalize();
- if(strokeNormal.dot(restNormal)<0)strokeNormal.negate();
- const axis=new T.Vector3(...pose.restAxis).lerp(strokeAxis,blend).normalize();
- const normal=restNormal.lerp(strokeNormal,blend).normalize();
- // Do not animate or target the other paw. The closing flick is entirely the holding wrist.
- aimRoyalFan(T,root,model,lw,axis,normal,0,1);
+ const rw=solveRoyalArm(T,right,pose.right,blend*pose.tap,1);
+ if(!lw||!rw){resetRoyalShoulders(model);return false;}
+ const localPoint=(bone,point)=>model.worldToLocal(bone.localToWorld(point));
+ const grip=()=>localPoint(lw,new T.Vector3(...root.userData.nativeGripCenter));
+ const palm=()=>localPoint(rw,new T.Vector3(0,-.075,.04));
+ model.updateWorldMatrix(true,true);
+ const axis=new T.Vector3(...pose.restAxis).lerp(new T.Vector3(...pose.axis),blend).normalize();
+ // V21: nearly horizontal chord, with the shaft up and the blade
+ // rocking in depth. Keep the existing opposite-paw closing motion.
+ const rim=new T.Vector3(...pose.rim).normalize();
+ const diagonalAxis=new T.Vector3(...pose.axis);
+ diagonalAxis.addScaledVector(rim,-diagonalAxis.dot(rim)).normalize();
+ const diagonalNormal=rim.clone().cross(diagonalAxis).normalize();
+ // aimRoyalFan constructs X = Y cross normal. Opposite normal signs are
+ // equivalent on the two-sided fan; match the resting face for continuity.
+ const restNormal=new T.Vector3(.08,.49,-.87).normalize();
+ if(diagonalNormal.dot(restNormal)<0)diagonalNormal.negate();
+ axis.copy(new T.Vector3(...pose.restAxis).lerp(diagonalAxis,blend)).normalize();
+ const normal=restNormal.lerp(diagonalNormal,blend).normalize();
+ const tap=pose.strike*blend;
+ if(tap>.001){
+  const hit=palm().sub(grip());
+  if(hit.lengthSq()>.001){
+   axis.lerp(hit.normalize(),tap).normalize();
+   normal.lerp(new T.Vector3(0,.65,-.76).normalize(),tap).normalize();
+  }
+ }
+ const edgeAngle=1.288052987971815*p.open*tap;
+ aimRoyalFan(T,root,model,lw,axis,normal,edgeAngle,1);
  model.updateMatrixWorld(true);
+ if(tap>.95){
+  const direction=palm().sub(grip()).normalize();
+  aimRoyalFan(T,root,model,lw,direction,new T.Vector3(0,.65,-.76),edgeAngle,1);
+  model.updateMatrixWorld(true);
+ }
  root.userData.fan.stepTassel(dt);
  return p.active;
 }

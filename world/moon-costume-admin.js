@@ -349,14 +349,28 @@ export function stepMoonIdle(T,root,dt,eligible,model){
  const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');
  if(!shoulder||!elbow||!wrist){reset();return false;}
  const p=moonIdlePose(s.age),a=p.sweep*Math.PI*2,blend=T.MathUtils.lerp;
- // Raise the existing native wrist and sweep outward, clear of the head.
- shoulder.rotation.x=blend(shoulder.rotation.x,-2.30+.24*Math.sin(a)+.60*p.present,p.raise);
- shoulder.rotation.z=blend(shoulder.rotation.z,-.90-.22*Math.cos(a),p.raise);
- elbow.rotation.x=blend(elbow.rotation.x,-.32-.18*p.present,p.raise);
- wrist.rotation.x=blend(wrist.rotation.x,.12+.28*Math.sin(a),p.raise);
- wrist.rotation.z=blend(wrist.rotation.z,.18*Math.cos(a),p.raise);
- const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.48,p.raise*.6);
+ // Usagi has an oversized head and very short arms. Keep the elbow below the
+ // face and reach diagonally forward/outside instead of raising the arm overhead.
+ shoulder.rotation.x=blend(shoulder.rotation.x,-1.10+.10*Math.sin(a)-.07*p.present,p.raise);
+ shoulder.rotation.z=blend(shoulder.rotation.z,-.91-.10*Math.cos(a),p.raise);
+ elbow.rotation.x=blend(elbow.rotation.x,-.16-.05*Math.sin(a),p.raise);
+ const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.46,p.raise*.45);
+ // Aim the actual shaft, not an assumed wrist Euler axis. Use the original
+ // grip attachment so the paw and handle remain connected throughout the sweep.
+ if(!s.aim)s.aim={axis:new T.Vector3(),target:new T.Vector3(),parentQ:new T.Quaternion(),modelQ:new T.Quaternion(),baseQ:new T.Quaternion(),delta:new T.Quaternion(),goal:new T.Quaternion()};
+ const q=s.aim;
  model.updateWorldMatrix(true,true);
+ wrist.parent.getWorldQuaternion(q.parentQ);model.getWorldQuaternion(q.modelQ);
+ q.baseQ.copy(wrist.quaternion);
+ q.axis.fromArray(root.userData.nativeGripAxis).applyQuaternion(q.baseQ).normalize();
+ // The entire visible crest stays forward and outward; a compact circular
+ // sweep is drawn at chest/cheek height, not through the skull or hair.
+ q.target.set(-.52+.13*Math.cos(a)*(1-p.present),.24+.18*Math.sin(a)*(1-p.present),.86).normalize()
+  .applyQuaternion(q.modelQ).applyQuaternion(q.parentQ.invert()).normalize();
+ q.delta.setFromUnitVectors(q.axis,q.target);
+ q.goal.copy(q.delta).multiply(q.baseQ);
+ wrist.quaternion.copy(q.baseQ).slerp(q.goal,p.raise);
+ model.updateMatrixWorld(true);
  if(!s.fx)s.fx=makeMoonIdleFX(T,root);
  const f=s.fx;f.group.visible=p.alpha>.001;if(halo)halo.material.opacity=.56+.22*p.alpha;crystal.material.emissiveIntensity=1.12+.45*p.alpha;
  if(s.age>=.85&&s.age<=3.8){

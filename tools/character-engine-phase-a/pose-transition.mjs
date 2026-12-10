@@ -2,7 +2,8 @@
 export function transitionMath(){
  function weight(t,curve="quintic"){
   if(!Number.isFinite(t)||t<0||t>1||!["linear","smooth","quintic"].includes(curve))throw Error("invalid transition weight");
-  return curve==="linear"?t:curve==="smooth"?t*t*(3-2*t):t*t*t*(10+t*(-15+6*t));
+  const w=curve==="linear"?t:curve==="smooth"?t*t*(3-2*t):t*t*t*(10+t*(-15+6*t));
+  return Math.max(0,Math.min(1,w));
  }
  function hermite(a,b,va,vb,t,duration){
   if(![a,b,va,vb].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||!Number.isFinite(t)||t<0||t>1||!Number.isFinite(duration)||duration<=0)throw Error("invalid root spline");
@@ -30,7 +31,9 @@ export function createPoseTransition(skeleton,interp,math){
   const a=normalize(from),b=normalize(to),missing=[...ids].filter(j=>a.missing.includes(j)||b.missing.includes(j));
   if(missingPolicy==="reject"&&missing.length)throw Error("incomplete transition endpoints");
   function sample(elapsed){
-   if(!Number.isFinite(elapsed)||elapsed<0||elapsed>duration)throw Error("outside transition");
+   const epsilon=8*Number.EPSILON*duration;
+   if(!Number.isFinite(elapsed)||elapsed< -epsilon||elapsed>duration+epsilon)throw Error("outside transition");
+   elapsed=Math.max(0,Math.min(duration,elapsed));
    const t=elapsed/duration,w=math.weight(t,curve),pose=Object.create(null);
    for(const j of ids){
     if(t===0){if(Object.hasOwn(a.pose,j))pose[j]=[...a.pose[j]];}
@@ -40,7 +43,7 @@ export function createPoseTransition(skeleton,interp,math){
    const root=t===0?[...a.root]:t===1?[...b.root]:rootMode==="hermite"?math.hermite(a.root,b.root,fromVelocity,toVelocity,t,duration):interp.lerp(a.root,b.root,w);
    return {time:elapsed,weight:w,pose,root,missingJoints:[...ids].filter(j=>!Object.hasOwn(pose,j)),complete:t===1,contactVerified:false,meshVerified:false};
   }
-  return {duration,sample,missingJoints:missing,rootMode,curve,velocityContinuityScope:rootMode==="hermite"?"authored-root-endpoint-velocity":"stationary-endpoint-easing"};
+  return {duration,sample,missingJoints:missing,rootMode,curve,velocityContinuityScope:rootMode==="hermite"?"authored-root-endpoint-velocity":curve==="linear"?"linear-no-endpoint-easing":"stationary-endpoint-easing"};
  }
  return {build};
 }

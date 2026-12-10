@@ -21,7 +21,14 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const fit=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];};
  function crescent(r,p){const s=new T.Shape();s.moveTo(0,r);s.bezierCurveTo(-r*1.2,r,-r*1.2,-r,0,-r);s.bezierCurveTo(r*.55,-r,r*.88,-r*.48,r*.86,-r*.03);s.bezierCurveTo(r*.45,-r*.58,-r*.48,-r*.46,-r*.48,r*.12);s.bezierCurveTo(-r*.48,r*.66,-r*.14,r*.90,0,r);s.closePath();return mesh(new T.ExtrudeGeometry(s,{depth:r*.14,bevelEnabled:true,bevelSize:r*.035,bevelThickness:r*.035,bevelSegments:2,steps:1,curveSegments:n}),gold,p);}
  if(id==='moon-hair'){
-  // Thick sculpted rear hair, retaining the existing face and ears.
+  // V12: a continuous raised crown covers the white scalp and the lower ear roots.
+  // The native ear mesh and ear animation are untouched.
+  const crownWeight=y=>smooth((y-1.84)/.28);
+  const crownFit=(y,a,lift)=>{
+   const p=fit(y,a,lift);
+   p[1]+=.145*crownWeight(y);
+   return p;
+  };
   const rearWeight=a=>smooth((.35-Math.cos(a))/1.35);
   const hairPoint=(v,a,extra=0)=>{
    const rear=rearWeight(a),front=Math.max(0,Math.cos(a));
@@ -30,10 +37,23 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
-   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.006+.014*rear)*Math.cos(flow*24)*fullness+extra)*Math.min(1,v*12);
-   return fit(y,a,lift);
+   // At the crown pole the radial offset must be zero, but its vertical
+   // offset stays positive: the scalp and hair can never share a top vertex.
+   const crownRound=.045*crownWeight(y)*Math.sin(Math.PI*Math.min(1,v*2.5));
+   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.006+.014*rear)*Math.cos(flow*24)*fullness+extra)*smooth(Math.min(1,v*12))+crownRound;
+   return crownFit(y,a,lift);
   };
-  surface(compact?32:48,compact?112:192,(v,a)=>hairPoint(v,a),hair).name='Full golden rear hair volume';
+  // The crown and back are one connected fitted shell, with a single closed top pole.
+  const crownRows=compact?36:56,crownCols=compact?112:192;
+  const crownPos=hairPoint(0,0),crownIdx=[];
+  for(let i=1;i<=crownRows;i++)for(let j=0;j<=crownCols;j++)crownPos.push(...hairPoint(i/crownRows,j/crownCols*tau));
+  for(let j=0;j<crownCols;j++)crownIdx.push(0,2+j,1+j);
+  for(let i=0;i<crownRows-1;i++)for(let j=0;j<crownCols;j++){
+   const a=1+i*(crownCols+1)+j,b=a+crownCols+1;crownIdx.push(a,a+1,b,a+1,b+1,b);
+  }
+  const crownGeo=new T.BufferGeometry();crownGeo.setAttribute('position',new T.Float32BufferAttribute(crownPos,3));crownGeo.setIndex(crownIdx);crownGeo.computeVertexNormals();crownGeo.computeBoundingSphere();
+  hair.side=T.DoubleSide;
+  mesh(crownGeo,hair).name='Closed rounded golden crown and rear hair shell';
   const midGold=mat(0xe5ad42,.48),strandGold=mat(0xf4c76a,.49),shadowGold=mat(0xd8a039,.53);
   const jewel=new T.MeshPhysicalMaterial({color:0xcc153e,roughness:.20,metalness:.08,clearcoat:1,clearcoatRoughness:.13});
   const jewelryGold=new T.MeshPhysicalMaterial({color:0xffcf69,metalness:.7,roughness:.25,clearcoat:.45});
@@ -41,6 +61,16 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const bezel=mesh(new T.TorusGeometry(r*.89,r*.12,8,n),jewelryGold,p);bezel.position.set(x,y,z);bezel.name='Polished gold jewel bezel';
    const stone=mesh(new T.IcosahedronGeometry(r*.80,2),jewel,p);stone.scale.z=.47;stone.position.set(x,y,z+.025);stone.name='Faceted ruby cabochon';
    for(let j=0;j<4;j++){const a=j*Math.PI/2;ell(x+Math.cos(a)*r*.89,y+Math.sin(a)*r*.89,z+.013,r*.13,r*.13,r*.13,jewelryGold,p);}
+  }
+  // Narrow fitted flowing strands break up the broad crown while covering the ear-root region.
+  for(let j=0;j<14;j++){
+   const center=j*tau/14;
+   const lock=surface(compact?16:24,8,(v,a)=>{
+    const u=a/tau,progress=.035+.48*v;
+    const az=center+.17*Math.sin(Math.PI*v)+(u-.5)*(.24+.06*Math.sin(Math.PI*v));
+    return hairPoint(progress,az,.009*Math.sin(Math.PI*u)*Math.sin(Math.PI*v)+.003);
+   },j%4===0?strandGold:hair);
+   lock.name='Fine crown flow '+j;
   }
   for(let j=0;j<13;j++){
    const center=Math.PI+(j-6)*.205;
@@ -75,10 +105,10 @@ export function createMoonItem(T,id,model,sample,compact=false){
      const t=a/tau,w=(.10+.045*Math.sin(Math.PI*v))*(1-.76*v),y=2.055-(.245+.033*j)*v;
      const angle=az+sign*.13*v+(t-.5)*2*w;
      const lift=.048+.046*Math.sin(Math.PI*v)**.75*Math.sin(Math.PI*t)**.8;
-     return fit(y,angle,lift);
+     return crownFit(y,angle,lift+.020*crownWeight(y));
     },j%3===0?strandGold:hair);
     bang.name='Tapered side-swept bang '+sign+' '+j;
-    const pts=[];for(let i=2;i<15;i++){const v=i/16;pts.push(fit(2.055-(.245+.033*j)*v,az+sign*.13*v,.051+.047*Math.sin(Math.PI*v)**.75));}tube(pts,.003,light);
+    const pts=[];for(let i=2;i<15;i++){const v=i/16;const y=2.055-(.245+.033*j)*v;pts.push(crownFit(y,az+sign*.13*v,.051+.047*Math.sin(Math.PI*v)**.75+.020*crownWeight(y)));}tube(pts,.003,light);
    }
    // Continuous thin gold lock highlights follow the tail curve, attached to its pivot.
    for(const a of [-.85,.55]){const pts=[];for(let j=1;j<=18;j++){const v=j/20,i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*1.015;pts.push(c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray());}tube(pts,.006,light,tail);}

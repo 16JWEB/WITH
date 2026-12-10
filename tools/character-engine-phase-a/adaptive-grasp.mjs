@@ -12,6 +12,18 @@ export function expandPalmSamples(samples,digitLength){
  }
  return out;
 }
+// A09c9: bounded second-stage exploration around the selected palm sample.
+export function expandPalmSwivelSamples(seed){
+ if(!seed||typeof seed!=="object"||Array.isArray(seed))throw Error("invalid swivel seed");
+ const angle=seed.swivelDeg??0,fraction=seed.palmFraction??.48;
+ if(!Number.isFinite(angle)||Math.abs(angle)>30||!Number.isFinite(fraction)||fraction<.20||fraction>.76)throw Error("invalid swivel seed");
+ const out=[{...seed}];
+ for(const [delta,shift] of [[-8,0],[8,0],[-16,0],[16,0],[-24,0],[24,0],[-12,.035],[12,.035]]){
+  const swivelDeg=Math.max(-30,Math.min(30,angle+delta)),palmFraction=Math.max(.20,Math.min(.76,fraction+shift));
+  if(!out.some(s=>(s.swivelDeg??0)===swivelDeg&&(s.palmFraction??.48)===palmFraction))out.push({...seed,swivelDeg,palmFraction});
+ }
+ return out;
+}
 export function createAdaptiveGrasp({alignment,grasp}){
  function solve({object,hands,pose={},root=[0,0,0],stance=[],maxCandidates=9,graspOptions={}}={}){
   if(!Array.isArray(hands)||hands.length<1||hands.length>2||new Set(hands.map(h=>h.side)).size!==hands.length||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>81)throw Error("invalid adaptive request");

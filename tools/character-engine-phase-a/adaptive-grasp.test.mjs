@@ -1,5 +1,5 @@
-import {createAdaptiveGrasp,expandPalmSamples} from './adaptive-grasp.mjs';
-import {createPalmAlignment} from './palm-alignment.mjs';
+import {createAdaptiveGrasp,expandPalmSamples,expandPalmSwivelSamples} from './adaptive-grasp.mjs';
+import {createPalmAlignment,palmSwivelQuaternion} from './palm-alignment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
 import {ikMath} from './limb-ik.mjs';
 function verify(make){
@@ -84,6 +84,16 @@ const reachRanking=createAdaptiveGrasp({alignment:{plan:s=>({request:{side:s.sid
  return {allProxyGraspsReady:false,reports:{L:x?{status:"reach-unmet",residual:{positionM:.01,rotationDeg:0}}:{status:"grip-unmet",residual:{positionM:0,rotationDeg:0},proxyCollisionWithinTolerance:false,gaps:{index:.001},maxObjectOverlap:.002}}};
 }}});
 check(reachRanking.solve({object:{},hands:[{side:'L',samples:[{x:0},{x:1}]}]}).selectedIndex===0,'missing collision evidence cannot outrank reached candidate');
+for(let j=1;j<=360;j++){
+ const deg=(j%61)-30,normal=[1,j/360,2],seed={swivelDeg:deg,palmFraction:.20+(j%57)*.01,clearance:.003};
+ const l=palmSwivelQuaternion(normal,"L",deg),rr=palmSwivelQuaternion(normal,"R",deg);
+ check(Math.abs(Math.hypot(...l)-1)<1e-12,"unit rotation");
+ check(l.slice(0,3).every((v,i)=>Math.abs(v+rr[i])<1e-12)&&l[3]===rr[3],"mirrored signed swivel");
+ const out=expandPalmSwivelSamples(seed);
+ check(out.length<=9&&JSON.stringify(out[0])===JSON.stringify(seed),"baseline and budget");
+ check(out.every(s=>Math.abs(s.swivelDeg??0)<=30&&(s.palmFraction??.48)>=.20&&(s.palmFraction??.48)<=.76&&s.clearance===seed.clearance),"bounded swivel candidates");
+ check(new Set(out.map(s=>`${s.swivelDeg??0}:${s.palmFraction??.48}`)).size===out.length,"unique");
+}
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),b=createBodyControls(id),h=createHandControls(id);
@@ -142,6 +152,23 @@ for(const id of ['male','female','usagi']){
   check(er.status!=='reach-unmet','reached baseline remains eligible');
   check(expanded.mutual.checked===256,'expanded mutual audit');
   check(!expanded.attachmentAuthorized&&!expanded.meshVerified&&!expanded.forceVerified,'expanded proxy scope');
+  const swivelSamples=expandPalmSwivelSamples(expandedSamples[expanded.selectedIndex]);
+  for(const sample of swivelSamples){
+   const plan=alignment.plan({...sample,side,object:obj});
+   const normal=m.rotate(plan.resolved.goal.rotation,[0,-1,0]);
+   check(m.len(m.add(normal,plan.resolved.normal))<1e-8,'swivel preserves palm normal');
+   const point=frames.compose(plan.resolved.goal,plan.request.effectorOffset);
+   check(m.len(m.sub(point.position,plan.resolved.contact.position))<1e-8,'swivel contact anchor preserved');
+  }
+  const swivel=engine.solve({...opts,hands:[{side,contactDigits,samples:swivelSamples}],maxCandidates:9,graspOptions:{...opts.graspOptions,contactRefinementPasses:10,coupledRefinement:true}});
+  const sr=swivel.reports[side];
+  check(lexLE(swivel.diagnostics[swivel.selectedIndex].rank,expanded.diagnostics[expanded.selectedIndex].rank),'previous winner retained');
+  check(!expanded.allProxyGraspsReady||swivel.allProxyGraspsReady,'ready baseline preserved');
+  check(swivel.reach.stanceWithinTolerance,'swivel stance');
+  check(swivel.mutual.checked===256,'swivel mutual audit');
+  check(sr.status!=='reach-unmet','reached baseline retained');
+  check(!swivel.attachmentAuthorized&&!swivel.meshVerified&&!swivel.forceVerified,'swivel proxy scope');
+  console.log('A09c9 swivel fixture',JSON.stringify({profile:id,side,selected:swivel.selectedIndex,swivelDeg:swivelSamples[swivel.selectedIndex].swivelDeg??0,priorOverlapMm:er.maxObjectOverlap*1000,swivelOverlapMm:sr.maxObjectOverlap*1000,priorGapMm:maxGap(er),swivelGapMm:maxGap(sr),palmGapMm:sr.palmGap*1000,ready:swivel.allProxyGraspsReady,diagnostics:swivel.diagnostics}));
   console.log('A09c8 palm search fixture',JSON.stringify({profile:id,side,selected:expanded.selectedIndex,priorOverlapMm:pr.maxObjectOverlap*1000,expandedOverlapMm:er.maxObjectOverlap*1000,priorGapMm:maxGap(pr),expandedGapMm:maxGap(er),thumbOverlapMm:er.segmentOverlap["thumb"][0]*1000,palmGapMm:er.palmGap*1000,ready:expanded.allProxyGraspsReady,diagnostics:expanded.diagnostics}));
   console.log('A09c7 coupled fixture',JSON.stringify({profile:id,side,selected:paired.selectedIndex,priorGapMm:maxGap(rr),pairedGapMm:maxGap(pr),priorOverlapMm:rr.maxObjectOverlap*1000,pairedOverlapMm:pr.maxObjectOverlap*1000,segmentsMm:Object.fromEntries(Object.entries(pr.segmentOverlap).map(([k,v])=>[k,v.map(x=>x*1000)])),ready:paired.allProxyGraspsReady,refinement:pf}));
   console.log('A09c6 refined fixture',JSON.stringify({profile:id,side,selected:refined.selectedIndex,previousGapMm:maxGap(r),refinedGapMm:maxGap(rr),ready:refined.allProxyGraspsReady,objectOverlapMm:rr.maxObjectOverlap*1000,selfOverlapMm:rr.maxSelfPenetration*1000,palmPenetrationMm:rr.palmPenetration*1000,palmGapMm:rr.palmGap*1000,palmNormalAlignment:rr.palmNormalAlignment,collisionWithinTolerance:rr.proxyCollisionWithinTolerance,refinement:ref}));

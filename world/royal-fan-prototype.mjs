@@ -28,49 +28,70 @@ export function stepRoyalFanIdle(state,dt,{equipped=false,stationary=false,block
 
 // Replaceable procedural gold Four Gentlemen artwork. UVs follow the open fan's polar surface.
 export function royalFourGentlemenTexture(T,compact=false){
- const cv=document.createElement('canvas');cv.width=cv.height=compact?512:1024;
+ const cv=document.createElement('canvas');cv.width=cv.height=compact?1024:2048;
  const c=cv.getContext('2d');c.scale(cv.width/1024,cv.height/1024);
- c.fillStyle='#19151c';c.fillRect(0,0,1024,1024);
- const gold=c.createLinearGradient(140,140,880,830);gold.addColorStop(0,'#a87732');gold.addColorStop(.25,'#f5d98a');gold.addColorStop(.48,'#b98b42');gold.addColorStop(.72,'#ffe6a0');gold.addColorStop(1,'#bf914a');
- c.lineCap='round';c.lineJoin='round';
+ c.fillStyle='#100e15';c.fillRect(0,0,1024,1024);
+ // Map to a circular physical fan face: x = 512 + sin(a)*radius,
+ // y = 1024 - 2*cos(a)*radius. Avoid drawing motifs outside the visible UV sector.
+ c.translate(512,1024);c.scale(1,2);
+ const A=ROYAL_FAN_TIMING.spread/2,R=512;
+ const gold=c.createLinearGradient(-420,-380,420,-120);
+ for(const [at,color] of [[0,'#e49b32'],[.22,'#ffdd82'],[.43,'#eeb44d'],[.65,'#fff0aa'],[.83,'#f4bd57'],[1,'#e6a039']])gold.addColorStop(at,color);
+ const silk=c.createRadialGradient(0,0,130,0,0,R);silk.addColorStop(0,'#22171b');silk.addColorStop(.5,'#100e15');silk.addColorStop(1,'#24171d');
+ const pt=(a,r)=>[Math.sin(a)*r,-Math.cos(a)*r];
+ const arc=(r,a=-A,b=A)=>c.arc(0,0,r,a-Math.PI/2,b-Math.PI/2);
  const stroke=(w,draw,color=gold)=>{c.beginPath();draw(c);c.strokeStyle=color;c.lineWidth=w;c.stroke();};
- const leaf=(x,y,a,l,w)=>{c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-w,-l*.48,0,-l);c.quadraticCurveTo(w,-l*.45,0,0);c.fillStyle=gold;c.fill();stroke(1,p=>{p.moveTo(0,-3);p.lineTo(0,-l*.88);},'#7e5526');c.restore();};
- const flower=(x,y,r,count)=>{c.save();c.translate(x,y);for(let k=0;k<count;k++){c.save();c.rotate(k*Math.PI*2/count);c.beginPath();c.ellipse(0,-r*.65,r*.32,r*.64,0,0,Math.PI*2);c.strokeStyle=gold;c.lineWidth=2.8;c.stroke();c.restore();}c.beginPath();c.arc(0,0,r*.19,0,Math.PI*2);c.fillStyle=gold;c.fill();c.restore();};
- // Artwork is drawn in the visible upper semicircular band (v increases toward the outside).
- // Plum blossoms, left: branching wood and five-petal flowers.
- stroke(9,p=>{p.moveTo(250,750);p.quadraticCurveTo(183,590,133,380);p.moveTo(203,593);p.quadraticCurveTo(250,510,279,381);p.moveTo(172,520);p.lineTo(98,500);});
- for(const [x,y,r] of [[133,380,25],[279,381,23],[98,500,22],[185,550,21],[245,472,19],[153,451,16],[224,616,17]])flower(x,y,r,5);
- // Orchid: long curved leaves and a delicately bowed flowering stem.
- for(let k=0;k<7;k++){const a=k-3;stroke(4,p=>{p.moveTo(396,645);p.bezierCurveTo(382+a*25,450,343+a*42,253+Math.abs(a)*36,369+a*32,212+Math.abs(a)*42);});}
- stroke(4,p=>{p.moveTo(396,635);p.quadraticCurveTo(469,400,416,191);});
- for(const [x,y] of [[416,191],[442,276],[437,354]])flower(x,y,23,5);
- // Chrysanthemum: layered radial petals and serrated leaves.
- for(const [x,y,r] of [[590,205,38],[670,307,32],[572,385,28]]){stroke(4,p=>{p.moveTo(610,675);p.quadraticCurveTo(x+25,y+125,x,y);});flower(x,y,r,16);flower(x,y,r*.65,12);flower(x,y,r*.34,9);}
- for(const [x,y,a] of [[602,494,-.9],[627,553,.8],[589,578,-1],[649,435,.7]])leaf(x,y,a,65,20);
- // Bamboo: jointed stems and groups of narrow lanceolate leaves.
- for(const [x,y,tilt] of [[783,660,-64],[868,715,-12]]){
-  stroke(9,p=>{p.moveTo(x,y);p.lineTo(x+tilt,330);});
-  for(let k=0;k<4;k++){const t=(k+1)/5,xx=x+tilt*t,yy=y+(330-y)*t;stroke(4,p=>{p.moveTo(xx-11,yy);p.lineTo(xx+11,yy);});for(let l=0;l<3;l++){leaf(xx,yy,(-1)**k*(.65+l*.45),48+l*9,8);}}
- }
- // Fine radial silk grain and gold outer borders, matching the actual UV coordinate convention.
- for(let i=0;i<80;i++){const ang=(i/79-.5)*2.576;stroke(.65,p=>{p.moveTo(512+Math.sin(ang)*150,1024-Math.cos(ang)*300);p.lineTo(512+Math.sin(ang)*500,1024-Math.cos(ang)*1000);},'#32292b');}
+ c.lineCap='round';c.lineJoin='round';
+ c.beginPath();arc(R);c.lineTo(...pt(A,135));c.arc(0,0,135,A-Math.PI/2,-A-Math.PI/2,true);c.closePath();c.fillStyle=silk;c.fill();
+ c.save();c.clip();
+ // Thin silk folds first; the bright embroidery remains on top.
+ for(let i=0;i<100;i++){const a=-A+2*A*i/99;stroke(i%5===0?1.5:.55,p=>{p.moveTo(...pt(a,137));p.lineTo(...pt(a,492));},i%5===0?'#3b2b29':'#281e23');}
+ const leaf=(x,y,a,l,w)=>{c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-w,-l*.48,0,-l);c.quadraticCurveTo(w,-l*.48,0,0);c.fillStyle=gold;c.fill();stroke(1.15,p=>{p.moveTo(0,-2);p.lineTo(0,-l*.88);},'#98602c');c.restore();};
+ const blossom=(x,y,r)=>{c.save();c.translate(x,y);for(let k=0;k<5;k++){c.save();c.rotate(k*Math.PI*2/5);c.beginPath();c.ellipse(0,-r*.56,r*.38,r*.56,0,0,Math.PI*2);c.fillStyle=gold;c.fill();stroke(.85,p=>{p.moveTo(0,-r*.18);p.lineTo(0,-r*.84);},'#b47835');c.restore();}c.beginPath();c.arc(0,0,r*.23,0,Math.PI*2);c.fillStyle='#fff1b4';c.fill();c.restore();};
+ const mum=(x,y,r)=>{c.save();c.translate(x,y);for(const [ratio,count] of [[1,22],[.76,19],[.52,14],[.29,9]]){for(let k=0;k<count;k++){c.save();c.rotate((k+.35*ratio)*Math.PI*2/count);c.beginPath();c.ellipse(0,-r*ratio*.59,r*ratio*.15,r*ratio*.49,.14,0,Math.PI*2);c.fillStyle=gold;c.fill();c.strokeStyle='#94571d';c.lineWidth=.65;c.stroke();c.restore();}}c.beginPath();c.arc(0,0,r*.105,0,Math.PI*2);c.fillStyle='#fff0a3';c.fill();c.restore();};
+ const branch=(angle,draw)=>{c.save();c.rotate(angle);draw();c.restore();};
+ // Four clearly separated embroidered botanical subjects, ordered left to right.
+ branch(-.92,()=>{
+  stroke(8,p=>{p.moveTo(-12,-157);p.bezierCurveTo(14,-240,-30,-350,1,-451);p.moveTo(-9,-286);p.quadraticCurveTo(-40,-333,-70,-381);p.moveTo(-4,-337);p.quadraticCurveTo(39,-360,66,-416);p.moveTo(1,-235);p.quadraticCurveTo(45,-256,54,-300);});
+  for(const [x,y,r] of [[1,-451,21],[-70,-381,21],[-40,-343,16],[66,-416,22],[38,-382,19],[54,-300,18],[-15,-410,18],[20,-438,15],[8,-320,15]])blossom(x,y,r);
+  for(const [x,y,a] of [[-12,-260,-.9],[18,-362,.8],[-32,-355,-1.1],[35,-281,.8]])leaf(x,y,a,30,6);
+ });
+ branch(-.31,()=>{
+  for(let k=0;k<9;k++){const a=k-4;stroke(4.3,p=>{p.moveTo(0,-160);p.bezierCurveTo(a*13,-230,a*20,-330, a*19,-388+Math.abs(a)*15);});leaf(a*10,-233,a*.23,58,7);}
+  stroke(4.8,p=>{p.moveTo(0,-174);p.quadraticCurveTo(42,-310,17,-448);});
+  for(const [x,y,r] of [[17,-448,19],[30,-407,19],[35,-366,17],[33,-328,15]])blossom(x,y,r);
+ });
+ branch(.31,()=>{
+  for(const [x,y,r] of [[-5,-426,44],[54,-350,26],[-45,-330,25]]){stroke(5,p=>{p.moveTo(0,-163);p.quadraticCurveTo(x*.4,-280,x,y);});mum(x,y,r);}
+  for(const [x,y,a] of [[-3,-240,-.95],[3,-260,.9],[-14,-295,-.9],[19,-309,.8],[25,-332,1.2]])leaf(x,y,a,48,13);
+ });
+ branch(.92,()=>{
+  for(const [x,tilt,top] of [[-28,-17,-442],[30,12,-425]]){
+   stroke(8,p=>{p.moveTo(x,-155);p.lineTo(x+tilt,top);});
+   for(let k=1;k<=5;k++){const t=k/6,xx=x+tilt*t,yy=-155+(top+155)*t;stroke(3,p=>{p.moveTo(xx-8,yy);p.lineTo(xx+8,yy);},'#fff0b0');for(let j=0;j<3;j++){const side=(k+j)%2?1:-1;leaf(xx,yy,side*(.54+j*.37),41+j*8,6);}}
+  }
+ });
+ // Filigree border, repeated diamond and curl motifs on the rim and gold inner seam.
+ stroke(22,()=>arc(500));stroke(2.8,()=>arc(483),'#fff3b3');stroke(5,()=>arc(470));stroke(5,()=>arc(143));
+ for(let i=0;i<26;i++){const a=-A+(i+.5)*2*A/26;c.save();c.rotate(a);c.translate(0,-488);stroke(1.4,p=>{p.moveTo(-10,0);p.quadraticCurveTo(-6,-6,0,0);p.quadraticCurveTo(6,6,10,0);p.moveTo(-5,0);p.lineTo(0,-4);p.lineTo(5,0);p.lineTo(0,4);p.closePath();},'#a96521');c.restore();}
+ c.restore();
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
 }
 
 export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
- const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V17';
- const gold=new T.MeshStandardMaterial({color:0xe0b65c,metalness:.58,roughness:.36});
+ const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V19 · embroidered gold filigree';
+ const gold=new T.MeshStandardMaterial({color:0xffcf69,metalness:.36,roughness:.30,emissive:0x8e4c0c,emissiveIntensity:.13});
  const lacquer=new T.MeshPhysicalMaterial({color:0x20171d,roughness:.45,clearcoat:.42,clearcoatRoughness:.36});
  const silk=texture??royalFourGentlemenTexture(T,compact);
- const paper=new T.MeshStandardMaterial({color:0xffffff,map:silk,side:T.DoubleSide,roughness:.85});
- const red=new T.MeshStandardMaterial({color:0xac213a,roughness:.81});
+ const paper=new T.MeshStandardMaterial({color:0xffffff,map:silk,emissive:0xffffff,emissiveMap:silk,emissiveIntensity:.23,side:T.DoubleSide,roughness:.72});
+ const red=new T.MeshStandardMaterial({color:0xc52238,roughness:.62});
  const n=compact?14:20,r=.39,inner=.105,panels=[],ribs=[],spread=ROYAL_FAN_TIMING.spread;
  const add=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  for(let i=0;i<=n;i++){
   const pivot=new T.Group();root.add(pivot);const edge=i===0||i===n;
   // Each guard/rib is a continuous tapered solid from the common hinge to the tip.
   // The exposed golden rib roots form the grip; there is no separate handle.
-  const w=edge?.012:.006,shape=new T.Shape();
+  const w=edge?.014:.006,shape=new T.Shape();
   shape.moveTo(-.009,-.020);shape.quadraticCurveTo(-.013,.009,-.011,.035);
   shape.lineTo(-w,.095);shape.lineTo(-w*.70,r-.008);
   shape.quadraticCurveTo(0,r+.005,w*.70,r-.008);shape.lineTo(w,.095);
@@ -79,7 +100,7 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
   const rib=add(new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:4}),gold,pivot);
   rib.position.z=-thickness/2;rib.name=edge?'Continuous gold outer guard and grip':'Continuous gold rib root and shaft';
   if(!edge){const dark=add(new T.BoxGeometry(w*1.35,r-.107,thickness+.001),lacquer,pivot);dark.position.y=(r+.107)/2;dark.name='Black finish on upper rib';}
-  const strip=add(new T.BoxGeometry(edge?.006:.0018,r-.11,thickness+.002),gold,pivot);strip.position.y=(r+.11)/2;
+  const strip=add(new T.BoxGeometry(edge?.009:.0022,r-.11,thickness+.002),gold,pivot);strip.position.y=(r+.11)/2;
   ribs.push(pivot);
  }
  // Each leaf has a curved outer edge, separate pleat ridge, and UVs fixed to the open layout.
@@ -104,15 +125,20 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  const cover=add(new T.ExtrudeGeometry(coverShape,{depth:.046,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,curveSegments:12}),[lacquer,gold],folded);cover.position.z=-.023;
  // A gold cap on the far end and two narrow side strips, never a solid gold broad face.
  const tip=add(new T.BoxGeometry(.054,.014,.049),gold,folded);tip.position.y=.379;
- const pin=add(new T.SphereGeometry(.026,12,8),gold);pin.scale.z=.65;
+ const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=.70;
+ const ruby=new T.MeshStandardMaterial({color:0xc91437,metalness:.18,roughness:.22,emissive:0x660019,emissiveIntensity:.18});
+ for(const side of [-1,1]){const bezel=add(new T.TorusGeometry(.019,.004,8,24),gold);bezel.position.z=side*.023;const jewel=add(new T.SphereGeometry(.016,16,10),ruby);jewel.scale.z=.55;jewel.position.z=side*.025;}
+ // A small plum blossom on both folded lacquer faces, matching the open silk motif.
+ for(const side of [-1,1]){for(let k=0;k<5;k++){const a=k*2*Math.PI/5;const petal=add(new T.SphereGeometry(.008,8,6),gold,folded);petal.scale.set(.7,1,.27);petal.position.set(Math.sin(a)*.010,.338+Math.cos(a)*.010,side*.027);petal.rotation.z=-a;}const heart=add(new T.SphereGeometry(.004,8,6),ruby,folded);heart.position.set(0,.338,side*.029);}
  // Grip is the exposed integral rib bundle above the gold hinge.
  // A pivoted hanging cord. Direction is integrated in world space, independent of wrist roll.
  const hanging=new T.Group();root.add(hanging);hanging.position.y=-.020;
- const knot=add(new T.TorusGeometry(.016,.005,6,12),red,hanging);knot.position.y=-.014;
+ const knot=add(new T.TorusGeometry(.012,.004,8,16),red,hanging);knot.position.y=-.014;
+ for(const side of [-1,1]){const loop=add(new T.TorusGeometry(.010,.003,6,14),red,hanging);loop.position.set(side*.014,-.026,0);loop.scale.set(1,.72,1);loop.rotation.z=side*.45;}
  const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red,hanging);cord.position.y=-.052;
  const tassel=new T.Group();hanging.add(tassel);tassel.position.y=-.084;
  const cap=add(new T.SphereGeometry(.013,10,8),gold,tassel);cap.scale.y=.65;
- for(let i=0;i<9;i++){const angle=i*2.399,rad=.009*Math.sqrt(i/8);const thread=add(new T.CylinderGeometry(.0028,.0035,.067+(i%3)*.007,5),red,tassel);thread.position.set(Math.cos(angle)*rad,-.038,Math.sin(angle)*rad);thread.rotation.z=Math.cos(angle)*.14;}
+ for(let i=0;i<(compact?14:24);i++){const angle=i*2.399,rad=.010*Math.sqrt(i/23),len=.080+(i%4)*.003;const thread=add(new T.CylinderGeometry(.0017,.0026,len,5),red,tassel);thread.position.set(Math.cos(angle)*rad,-len/2,Math.sin(angle)*rad);thread.rotation.z=Math.cos(angle)*.12;}
  const down=new T.Vector3(0,-1,0),direction=down.clone(),velocity=new T.Vector3(),last=new T.Vector3(),lastVelocity=new T.Vector3(),point=new T.Vector3();let ready=false;
  function stepTassel(dt,instant=false){
   dt=Math.max(.001,Math.min(.05,Number.isFinite(dt)?dt:1/60));
@@ -135,9 +161,9 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
   for(let i=0;i<=n;i++){ribs[i].rotation.z=-angle(i);ribs[i].position.z=(i-n/2)*.0025;}
   for(let i=0;i<n;i++){
    const {leaf,trim}=panels[i],p=leaf.geometry.attributes.position,t=trim.geometry.attributes.position;
-   const xyz=(rad,k)=>{const u=k/subdivisions,a=angle(i+u),z=(i+u-n/2)*.0025+Math.sin(Math.PI*u)*.006*f;return [Math.sin(a)*rad,Math.cos(a)*rad,z];};
+   const xyz=(rad,k)=>{const u=k/subdivisions,a=angle(i+u),z=(i+u-n/2)*.0025+Math.sin(Math.PI*u)*.0045*f;return [Math.sin(a)*rad,Math.cos(a)*rad,z];};
    for(let j=0;j<=rows;j++)for(let k=0;k<=subdivisions;k++)p.setXYZ(j*(subdivisions+1)+k,...xyz(inner+(r-inner)*j/rows,k));
-   for(let k=0;k<=subdivisions;k++)for(let j=0;j<2;j++){const v=xyz(r-.007+j*.007,k);v[2]+=.002;t.setXYZ(k*2+j,...v);}
+   for(let k=0;k<=subdivisions;k++)for(let j=0;j<2;j++){const v=xyz(r-.012+j*.012,k);v[2]+=.002;t.setXYZ(k*2+j,...v);}
    p.needsUpdate=t.needsUpdate=true;leaf.geometry.computeVertexNormals();trim.geometry.computeVertexNormals();
   }
  }

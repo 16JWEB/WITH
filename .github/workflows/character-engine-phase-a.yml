@@ -55,3 +55,4 @@ jobs:
       - run: node tools/character-engine-phase-a/pose-transition.test.mjs
       - run: node tools/character-engine-phase-a/motion-state.test.mjs
       - run: node tools/character-engine-phase-a/body-mask.test.mjs
+      - run: node tools/character-engine-phase-a/animation-layers.test.mjs

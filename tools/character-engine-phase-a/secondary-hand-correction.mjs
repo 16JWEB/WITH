@@ -1,0 +1,39 @@
+// A09d3: guarded secondary-arm IK for synthetic preview; no physical authorization.
+export function secondaryCorrectionAllowed(before,after,{positionEps=1e-9,rotationEps=1e-7}={}){
+ const keys=["positionM","rotationDeg","primaryPositionM","primaryRotationDeg","footDriftM","floorPenetrationM","mutualPenetrationM"];
+ if(!keys.every(k=>[before[k],after[k]].every(x=>Number.isFinite(x)&&x>=0))||![positionEps,rotationEps].every(x=>Number.isFinite(x)&&x>=0))throw Error("invalid correction metrics");
+ return after.primaryPositionM<=positionEps&&after.primaryRotationDeg<=rotationEps&&after.footDriftM<=positionEps&&after.floorPenetrationM<=before.floorPenetrationM+positionEps&&after.mutualPenetrationM<=before.mutualPenetrationM+positionEps&&after.positionM<=before.positionM+positionEps&&after.rotationDeg<=before.rotationDeg+rotationEps&&(after.positionM<before.positionM-positionEps||after.rotationDeg<before.rotationDeg-rotationEps);
+}
+export function createSecondaryHandCorrection({attachmentEngine,frames,skeleton,ik,bodyContact,interHand,m}){
+ const I={position:[0,0,0],rotation:[0,0,0,1]};
+ function solve({attachment,pose={},root=[0,0,0],floorY=0,iterations=12,positionTolerance=.005,rotationToleranceDeg=3}={}){
+  if(!attachment?.secondarySide||!m.finite(root,3)||!Number.isFinite(floorY)||!Number.isInteger(iterations)||iterations<1||iterations>60||![positionTolerance,rotationToleranceDeg].every(x=>Number.isFinite(x)&&x>=0))throw Error("invalid secondary correction");
+  const side=attachment.secondarySide,owned=new Set(["upperArm"+side,"forearm"+side,"hand"+side]),args={attachment,root,positionTolerance,rotationToleranceDeg};
+  const initial=attachmentEngine.sample({...args,pose}),w=skeleton.forward(pose,root);
+  const target=frames.compose(initial.object,frames.inverse(attachment.secondaryRelative));
+  const baseContact=bodyContact.sample({pose,root,floorY});
+  function metrics(q,sample){
+   const contacts=bodyContact.sample({pose:q,root,floorY}),primary=frames.measure(sample.object,I,initial.object);
+   const floorPenetrationM=Math.max(...Object.values(contacts).map(x=>x.penetration));
+   const footDriftM=Math.max(...["footL","footR"].flatMap(k=>contacts[k].points.map((v,i)=>m.len(m.sub(v,baseContact[k].points[i])))));
+   const mutual=interHand.audit({pose:q,root});
+   return {...sample.secondaryResidual,primaryPositionM:primary.positionM,primaryRotationDeg:primary.rotationDeg,footDriftM,floorPenetrationM,mutualPenetrationM:mutual.maxPenetrationM};
+  }
+  const before=metrics(pose,initial);
+  let best={pose,sample:initial,metrics:before},attempts=0,accepted=0;
+  if(!initial.agreement){
+   const elbow=w["forearm"+side].position;
+   for(const offset of [[0,0,.1],[0,-.1,0],[0,0,-.1]]){
+    attempts++;
+    const candidate=ik.solve({side,limb:"arm",target:target.position,endRotation:target.rotation,pole:m.add(elbow,offset),pose,root,iterations});
+    // Copy only the explicitly owned secondary-arm joints.
+    const q={...pose};
+    for(const j of owned){if(candidate.pose[j]!==undefined)q[j]=candidate.pose[j];}
+    const sample=attachmentEngine.sample({...args,pose:q}),v=metrics(q,sample);
+    if(secondaryCorrectionAllowed(best.metrics,v)&&v.floorPenetrationM<=before.floorPenetrationM+1e-9&&v.mutualPenetrationM<=before.mutualPenetrationM+1e-9){best={pose:q,sample,metrics:v};accepted++;}
+   }
+  }
+  return {pose:best.pose,root:[...root],sample:best.sample,before,after:best.metrics,attempts,accepted,target,secondaryWithinTolerance:best.sample.agreement,attachmentAuthorized:false,physicalVerified:false,objectCollisionVerified:false,meshVerified:false};
+ }
+ return {solve};
+}

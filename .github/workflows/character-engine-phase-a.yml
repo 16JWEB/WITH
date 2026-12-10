@@ -46,3 +46,4 @@ jobs:
       - run: node tools/character-engine-phase-a/motion-sync.test.mjs
       - run: node tools/character-engine-phase-a/motion-compression.test.mjs
       - run: node tools/character-engine-phase-a/retarget.test.mjs
+      - run: node tools/character-engine-phase-a/retarget-proportions.test.mjs

@@ -348,104 +348,162 @@ def lock(name,controls,width,depth,m,flat=False):
             hm.node_tree.links.new(attr.outputs["Color"],shader.inputs["Emission Color"])
         obj.data.materials[0]=hm
     return obj
-# A16: independent new cap-off hair construction. No old bob, crown ball,
-# root strips, or single thick ponytail mesh reused. Crown follows the head
-# profile continuously, with a curved front hairline and nape.
-vv=[];ff=[];nu=112;nv=40
+# A17 concept-driven wavy hair rebuild. Continuous scalp, sculpted roots,
+# layered ribbon-like locks with multiple bends and independently curled tips.
+# No A16 parallel straight tail or rear curtain meshes reused.
+def crown_point(a,t,extra=0):
+    front=max(0,cos(a));rear=max(0,-cos(a))
+    bottom=1.586+.023*front-.103*rear-.029*abs(sin(a))**2
+    z=1.680+(bottom-1.680)*t
+    rx,ry,cy,p=profile(min(z,1.6745))
+    groove=.0018*sin(19*a+.85*t+1.3*sin(pi*t))**2
+    off=.007+.004*sin(pi*t)+groove+extra
+    rx=max(.002,rx)+off*(.35+.65*t)
+    ry=max(.002,ry)+off*(.35+.65*t)
+    return Vector((rx*sin(a),cy-ry*math.copysign(abs(cos(a))**p,cos(a)),z))
+nu=160;nv=56;vv=[];ff=[]
 for i in range(nv+1):
     t=i/nv
     for j in range(nu):
         a=2*pi*j/nu
-        # front high hairline, temple and nape lower; keep eyes uncovered.
-        front=max(0,cos(a));rear=max(0,-cos(a))
-        bottom=1.594+.020*front-.110*rear-.035*abs(sin(a))**2
-        z=1.680+(bottom-1.680)*t
-        rx,ry,cy,p=profile(min(z,1.6745))
-        off=.007+.003*sin(pi*t)+.0017*sin(7*a+.8*t)**2
-        # smooth part at crown, not a rounded skin-colored exposed cap.
-        rx=max(.002,rx)+off*(.35+.65*t)
-        ry=max(.002,ry)+off*(.35+.65*t)
-        x=rx*sin(a);y=cy-ry*math.copysign(abs(cos(a))**p,cos(a))
-        vv.append((x,y,z))
+        vv.append(tuple(crown_point(a,t)))
         if i:
             k=i*nu+j;l=i*nu+(j+1)%nu
             ff.append((k-nu,l-nu,l,k))
 ff.append(tuple(reversed(range(nu))))
-scalp_hair=mesh("A16 continuous fitted scalp hair shell",vv,ff,hair[1])
-import bmesh
-bm=bmesh.new();bm.from_mesh(scalp_hair.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(scalp_hair.data);bm.free()
-# Crown shading follows the parting direction, subtle directional variation.
-col=scalp_hair.data.color_attributes.new(name="CrownFlow",type="FLOAT_COLOR",domain="POINT")
-for idx,c in enumerate(col.data):
-    t=(idx//nu)/nv;a=2*pi*(idx%nu)/nu
-    f=.85+.13*sin(a*4+.9*t)**2+.06*sin(pi*t)
-    c.color=(min(1,.88*f),min(1,.53*f),min(1,.43*f),1)
-cm=hair[1].copy();cm.name="A16 fitted crown hair tonal flow"
-attr=cm.node_tree.nodes.new("ShaderNodeVertexColor");attr.layer_name="CrownFlow"
-shader=cm.node_tree.nodes.get("Principled BSDF")
-cm.node_tree.links.new(attr.outputs["Color"],shader.inputs["Base Color"])
-cm.node_tree.links.new(attr.outputs["Color"],shader.inputs["Emission Color"])
-scalp_hair.data.materials[0]=cm
-# Fine swept roots on the fitted crown, much narrower than old locks.
-for j in range(17):
-    q=j/16;x=-.083+.166*q
-    lock("A16 fine swept crown hair "+str(j),[(x*.17,.024,1.675),
-        (x*.67,-.004,1.673),(x,-.050+abs(x)*.13,1.645),
-        (x+.005,-.066+abs(x)*.18,1.609+.009*abs(x)/.083)],
-        .0065+.002*sin(pi*q),.0023,hair[[1,2,1,3,1][j%5]],flat=True)
-# New narrow tapered fringe, preserve the open A15 eyelash silhouette.
-fringe=[(-.101,-.069,1.529,-.088,.012),(-.083,-.080,1.556,-.086,.012),
-(-.060,-.092,1.568,-.078,.013),(-.037,-.096,1.575,-.063,.013),
-(-.014,-.099,1.565,-.048,.014),(.009,-.101,1.556,-.035,.015),
-(.031,-.098,1.565,-.018,.014),(.050,-.094,1.572,.005,.013),
-(.069,-.084,1.565,.028,.012),(.086,-.075,1.547,.054,.013),
-(.101,-.062,1.524,.080,.012)]
-for j,(x,y,z,rootx,w) in enumerate(fringe):
-    lock("A16 fine layered fringe hair "+str(j),[(rootx,-.071+abs(rootx)*.10,1.626),
-        (rootx-.006,-.089+abs(rootx)*.10,1.603),(x-.024,-.101+abs(x)*.10,z+.019),(x,y,z)],
-        w,.0036,hair[[1,2,1,3,1,2][j%6]],flat=True)
-# Long face-framing wisps and subtle asymmetric twin-tail silhouettes.
+scalp_hair=mesh("A17 fitted grooved scalp hair shell",vv,ff,hair[1])
+# Material colors are baked, so hair flow survives GLB export.
+def hair_flow(obj,name,colors):
+    attr=obj.data.color_attributes.new(name=name,type="FLOAT_COLOR",domain="POINT")
+    for k,c in enumerate(attr.data):c.color=(*colors[k],1)
+    m=hair[1].copy();m.name=name+" material "+obj.name
+    vc=m.node_tree.nodes.new("ShaderNodeVertexColor");vc.layer_name=name
+    shader=m.node_tree.nodes.get("Principled BSDF")
+    m.node_tree.links.new(vc.outputs["Color"],shader.inputs["Base Color"])
+    m.node_tree.links.new(vc.outputs["Color"],shader.inputs["Emission Color"])
+    obj.data.materials[0]=m
+colors=[]
+for i in range(nv+1):
+    t=i/nv
+    for j in range(nu):
+        a=2*pi*j/nu
+        f=.76+.19*sin(19*a+.85*t+1.3*sin(pi*t))**2+.10*sin(pi*t)
+        colors.append((min(1,.91*f),.53*f,.43*f))
+hair_flow(scalp_hair,"A17CrownFlow",colors)
+# Multi-segment smooth spline instead of a single four-point Bezier arc.
+# Every strand receives its own trajectory, taper, twist and tonal direction.
+def spline_points(controls,steps=12):
+    ps=[Vector(p) for p in controls];out=[]
+    for i in range(len(ps)-1):
+        p0=ps[max(0,i-1)];p1=ps[i];p2=ps[i+1];p3=ps[min(len(ps)-1,i+2)]
+        for j in range(steps):
+            t=j/steps
+            out.append(.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t))
+    return out+[ps[-1]]
+def wave_lock(name,controls,width,depth,tone=0,twist=.4,root=.70):
+    pts=spline_points(controls);n=16;v=[];f=[];colors=[]
+    base=[(.88,.51,.41),(.94,.59,.48),(.80,.43,.35),(.98,.65,.53)][tone%4]
+    prev_side=None
+    for j,p in enumerate(pts):
+        t=j/(len(pts)-1)
+        tang=(pts[min(j+1,len(pts)-1)]-pts[max(j-1,0)]).normalized()
+        # Transport the lateral direction to avoid sudden twists in a curl.
+        side=tang.cross(Vector((0,-1,0)))
+        if side.length<.025:side=tang.cross(Vector((1,0,0)))
+        side.normalize()
+        if prev_side is not None and side.dot(prev_side)<0:side=-side
+        prev_side=side.copy()
+        norm=side.cross(tang).normalized()
+        theta=twist*sin(pi*t)*sin(2*pi*t+.55*tone)
+        a0=side*cos(theta)+norm*sin(theta);b0=norm*cos(theta)-side*sin(theta)
+        taper=max(.012,(root+.46*sin(pi*t))*(1-t)**.55)
+        for i in range(n):
+            a=2*pi*i/n
+            v.append(tuple(p+a0*(width*taper*cos(a))+b0*(depth*taper*sin(a))))
+            highlight=max(0,1-abs(cos(a)-.18)/.62)*max(0,sin(a))
+            fine=.04*sin(t*19+a*3+tone)
+            val=.77+.25*highlight+.12*sin(pi*t)+fine
+            colors.append(tuple(min(1,k*val) for k in base))
+    for j in range(len(pts)-1):
+        for i in range(n):
+            a=j*n+i;b=j*n+(i+1)%n;f.append((a,b,b+n,a+n))
+    f.extend([tuple(reversed(range(n))),tuple((len(pts)-1)*n+i for i in range(n))])
+    obj=mesh(name,v,f,hair[1])
+    import bmesh
+    bm=bmesh.new();bm.from_mesh(obj.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(obj.data);bm.free()
+    hair_flow(obj,"A17StrandFlow",colors)
+    return obj
+# Sweep roots directly along the crown surface into the fringe and nape.
+# The roots lie under the shell until they emerge, removing floating tabs.
+for j in range(23):
+    a=-1.30+2.60*j/22
+    path=[tuple(crown_point(a+.18*(1-t),t,-.001 if t<.35 else .0018)) for t in (.12,.32,.53,.73,.89,1.0)]
+    wave_lock("A17 integrated crown hair sweep "+str(j),path,.0075,.0025,j%4,.12,.5)
+# Overlapping fine fringe sweeps from the part, not short detached blocks.
+fringe=[(-.100,-.067,1.528,-1.10),(-.082,-.080,1.556,-.93),
+(-.061,-.093,1.569,-.75),(-.038,-.098,1.574,-.57),
+(-.014,-.101,1.565,-.40),(.009,-.103,1.555,-.24),
+(.032,-.099,1.565,-.08),(.051,-.095,1.571,.10),
+(.069,-.086,1.565,.30),(.087,-.076,1.548,.54),(.101,-.063,1.525,.77)]
+for j,(x,y,z,a) in enumerate(fringe):
+    start=crown_point(a,.37,-.002)
+    mid=crown_point(a+.13,.70,.002)
+    wave_lock("A17 layered swept fringe hair "+str(j),[tuple(start),tuple(mid),
+        (x-.027,y-.003,z+.047),(x-.015,y-.002,z+.022),(x,y,z)],
+        .014+.002*sin(pi*j/10),.0042,j%4,.22,.62)
+# Soft asymmetry: high fuller right ponytail, smaller lower left fall,
+# matching the long peach-blond, flowing silhouette of the concept.
 for side in (-1,1):
-    for j in range(7):
-        q=j/6
-        lock("A16 face framing hair "+str(side)+" "+str(j),[
-            (side*(.073+.020*q),-.015,1.613),
-            (side*(.106+.012*q),-.058+.024*q,1.549),
-            (side*(.118+.018*q),-.052+.030*q,1.435),
-            (side*(.102+.031*q),-.038+.037*q,1.383+.058*q)],
-            .010-.002*q,.0045,hair[[1,2,1,3,1,2,1][j]],flat=True)
-    # Both tails are independently formed; right slightly fuller and longer,
-    # as in the approved concept. No dense parallel uniform rods.
-    root_x=side*(.106 if side>0 else .096)
-    root_z=1.591 if side>0 else 1.558
-    root_y=.058 if side>0 else .081
-    uvball("A16 independent hair tie "+str(side),(root_x,root_y,root_z),(.010,.009,.010),hair[0])
-    count=19 if side>0 else 15
+    for j in range(9):
+        q=j/8
+        wave_lock("A17 curved face framing hair "+str(side)+" "+str(j),[
+            tuple(crown_point(side*(.93+.24*q),.80,-.002)),
+            (side*(.108+.013*q),-.054+.020*q,1.552),
+            (side*(.119+.015*q),-.050+.024*q,1.472),
+            (side*(.106+.019*q),-.048+.030*q,1.403),
+            (side*(.139+.025*q),-.024+.024*q,1.345+.047*q)],
+            .0105-.002*q,.0045,j%4,.30)
+    rootx=side*(.107 if side>0 else .096);rooty=.062 if side>0 else .085
+    rootz=1.590 if side>0 else 1.554
+    tie=uvball("A17 separate pony hair tie "+str(side),(rootx,rooty,rootz),(.011,.010,.011),hair[0])
+    count=22 if side>0 else 17
     for j in range(count):
-        q=j/(count-1);layer=(j%3-1)
-        wave=sin(q*2*pi)
-        end_z=(1.150 if side>0 else 1.198)+.082*abs(2*q-1)+.019*sin(q*7*pi)
-        end_x=side*(.138+.100*q+.017*wave)
-        lock("A16 flowing twin tail hair "+str(side)+" "+str(j),[
-            (root_x+side*.006*(q-.5),root_y+.007*layer,root_z-.011*q),
-            (side*(.175+.055*q),.103+.021*layer,root_z+.028-.014*q),
-            (side*(.233+.038*q+.013*wave),.075+.037*q+.010*layer,1.345+.032*layer),
-            (end_x,.027+.080*q+.010*layer,end_z)],
-            .0105+.004*sin(pi*q),.0055+.0015*sin(pi*q),hair[[1,2,1,3,1,2][j%6]],flat=True)
-    # Fine loose tendrils add a silhouette distinct from the main tail.
-    for j in range(3):
-        lock("A16 loose outer hair wisp "+str(side)+" "+str(j),[
-            (root_x,root_y,root_z),
-            (side*(.235+.012*j),.079,1.55-.016*j),
-            (side*(.265+.009*j),.030,1.345-.025*j),
-            (side*(.210+.018*j),.010,1.215-.023*j)],.0028,.0019,hair[2],flat=True)
-# Feathered back/nape panels keep the scalp shell hidden from rear angles.
-for j in range(19):
-    q=j/18;x=-.092+.184*q
-    lock("A16 fine rear curtain hair "+str(j),[(x,.078,1.600),
-        (x*1.22,.139,1.493),(x*1.48+.018*sin(q*3*pi),.132,1.343),
-        (x*1.40+.029*sin(q*4*pi),.072,1.236+.050*abs(2*q-1)+.016*cos(q*7*pi))],
-        .0125,.0055,hair[[1,2,1,3,1][j%5]],flat=True)
+        q=j/(count-1);layer=(j%3-1);phase=2*pi*q
+        endz=(1.113 if side>0 else 1.175)+.063*abs(2*q-1)+.023*sin(phase*2.5)
+        # Broad S curves: flare outward, curve in toward the shoulder,
+        # then swing out again and curl at the tips. Adjacent locks share
+        # coherent volume but do not follow identical parallel trajectories.
+        wave_lock("A17 S-wave pony hair "+str(side)+" "+str(j),[
+            (rootx+side*.006*(q-.5),rooty+.007*layer,rootz-.008*q),
+            (side*(.170+.042*q),.091+.016*layer,rootz+.020-.014*q),
+            (side*(.222+.038*q),.110+.023*q+.009*layer,1.482+.023*layer),
+            (side*(.185+.037*q+.010*sin(phase)),.109+.021*q+.010*layer,1.377+.012*cos(phase)),
+            (side*(.246+.041*q),.085+.026*q+.010*layer,1.276+.022*sin(phase)),
+            (side*(.221+.043*q+.014*sin(phase)),.046+.040*q, endz+.046),
+            (side*(.191+.077*q+.018*cos(phase)),.030+.056*q,endz)],
+            .012+.006*sin(pi*q),.006+.002*sin(pi*q),j%4,.42,.62)
+    for j in range(5):
+        q=j/4
+        wave_lock("A17 curled flyaway hair "+str(side)+" "+str(j),[
+            (rootx,rooty,rootz),(side*(.218+.018*q),.065,1.522),
+            (side*(.266+.018*q),.046,1.445),(side*(.211+.016*q),.037,1.355),
+            (side*(.289+.012*q),.018,1.247),(side*(.259+.014*q),.010,1.189-.032*q)],
+            .0035-.001*q,.0022,j%4,.45,.5)
+# Back is a staggered layered wave curtain, not identical narrow hanging rods.
+for j in range(25):
+    q=j/24;x=-.095+.190*q;phase=2*pi*q;side=-1 if x<0 else 1
+    root=crown_point(pi+(q-.5)*1.75,.78,-.002)
+    # Crown-angle direction is mirrored relative to x; preserve the root's
+    # actual side and derive the following points from it.
+    x=root.x
+    end=1.184+.048*abs(2*q-1)+.028*sin(phase*2.7)
+    wave_lock("A17 layered wavy back hair "+str(j),[
+        tuple(root),(x*1.12,.140,1.515),
+        (x*1.35+.020*sin(phase),.155+.014*cos(phase),1.420),
+        (x*1.17+.034*sin(phase+.8),.136,1.330),
+        (x*1.54+.030*sin(phase+1.7),.147,1.258),
+        (x*1.39+.045*sin(phase+2.2),.095,end)],
+        .013+.003*sin(pi*q),.0065,j%4,.36,.66)
 # Cap dome made of rings and a shallow projecting curved visor.
 caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
@@ -492,7 +550,7 @@ mesh("A10 fitted fabric fold",fv,ff,hatband)
 # Fit roots and cap-overlap zones in world coordinates before creating outlines.
 # This checks the upper hair envelope; it is not a full triangle collision test.
 fit_count=0;max_radius=0
-hair_targets=("A16 continuous fitted scalp hair shell","A16 fine swept crown hair","A16 fine layered fringe hair","A16 face framing hair","A16 fine rear curtain hair")
+hair_targets=("A17 fitted grooved scalp hair shell","A17 integrated crown hair sweep","A17 layered swept fringe hair","A17 curved face framing hair","A17 layered wavy back hair")
 for o in list(bpy.context.scene.objects):
     if o.type!="MESH" or not o.name.startswith(hair_targets):continue
     inv=o.matrix_world.inverted()
@@ -536,7 +594,7 @@ def outline_hull(obj,thickness):
     return hull
 outline_hull(head,.0010)
 for o in list(bpy.context.scene.objects):
-    if o.name.startswith(("A16 face framing hair","A16 flowing twin tail hair","A16 fine layered fringe hair","A16 fine rear curtain hair")):
+    if o.name.startswith(("A17 curved face framing hair","A17 S-wave pony hair","A17 layered swept fringe hair","A17 layered wavy back hair")):
         outline_hull(o,.00075)
 # Save all candidate geometry. No character body, rig or garments yet.
 scene=bpy.context.scene
@@ -572,7 +630,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-16","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"new continuous cap-off scalp shell, fine swept roots, narrow fringe, asymmetric layered twin tails and back wisps","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-17","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A17 multi-segment S-wave ponytails, curled tips, integrated swept roots and layered back curtain","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1506,7 +1564,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-13","headStage":"WITH-ANIME-A-16",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-14","headStage":"WITH-ANIME-A-17",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1516,7 +1574,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B13 body-fitted continuous tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric fine layered twin tails"},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B13 body-fitted continuous tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":39,"rearLockCount":25,"flyawayCount":10},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,

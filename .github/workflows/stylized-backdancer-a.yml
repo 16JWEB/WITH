@@ -11,7 +11,7 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender
@@ -35,6 +35,24 @@ jobs:
               assert (p/f'face-{v}.png').stat().st_size>1000
           proof=json.loads((p/'style-proof.json').read_text())
           assert proof['profile']=='WITH-ANIME-A' and proof['visualApproval'] is False
+          # A head-only success is not a successful full-body candidate.
+          import re, struct
+          src=Path('tools/build-stylized-backdancer-a.py').read_text()
+          expected=re.search(r'"stage":"(WITH-ANIME-A-BODY-\d+)"',src).group(1)
+          body=json.loads((p/'body-proof.json').read_text())
+          assert body['stage']==expected,(body['stage'],expected)
+          assert body['headStage']==proof['stage']
+          assert body['additionalMobileDecimation'] is False
+          assert body['bodySeparate']
+          for filename in ['with-stylized-a-full-body.glb','with-stylized-a-basic-full.glb','basic-top.glb','basic-bottom.glb','basic-shoes.glb','default-shoes.glb']:
+              raw=(p/filename).read_bytes()
+              assert raw[:4]==b'glTF' and len(raw)==struct.unpack_from('<I',raw,8)[0],filename
+          for filename in ['body-front.png','body-side.png','body-back.png','basic-front.png','basic-hair-front.png','basic-fringe-detail.png','basic-slides-front.png','shoulder-before-front.png','shoulder-after-front.png','shorts-front.png']:
+              raw=(p/filename).read_bytes()
+              assert len(raw)>1000 and raw[:8]==b'\x89PNG\r\n\x1a\n',filename
+          assert all(x['centralCoverageMisses']==0 and x['patternComponents']==1 for x in body['shortsFit'])
+          assert body['hairMatchReview']['targetPercent']==90
+          print('Full-body files and static checks passed; visual and animation approval still required.')
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1733,7 +1733,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function initCheckpoint(){
   if(!worldAccess())return;
   if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
-  if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,4.5,16);actualCameraDistance=distance;}
+  if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,isAcademy?2.0:4.5,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
   try{window.parent.withWorldSyncLocation?.(window);}catch{}
@@ -2336,7 +2336,7 @@ function cameraClearance(origin,dx,dy,dz,wanted,obs){
 let towerScenic=false,towerScenicSaved=null,towerScenicButton=null;
 let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true,parkSavedFov=54;
 function parkCameraAvailable(){return rideState?.id==='wheel'&&(rideState.phase==='riding'||rideState.phase==='exitWait');}
-function parkCameraMin(){return towerScenic?5.5:parkCameraAvailable()?.25:4.5;}
+function parkCameraMin(){return towerScenic?5.5:parkCameraAvailable()?.25:isAcademy?2.0:4.5;}
 function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;parkSavedFov=camera.fov;camera.near=.035;if(adminWorld&&parkRides?.cabinView){player.visible=true;camera.fov=camera.aspect<1?100:82;}else player.visible=false;}else{camera.near=parkSavedNear;camera.fov=parkSavedFov;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
 // Tower sightseeing camera: keep the eye above the head, independent of look elevation.
 function towerScenicPose(px,py,pz,scale,angle,gaze,zoom,cx,cz){

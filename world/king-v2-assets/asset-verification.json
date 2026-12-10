@@ -1,0 +1,58 @@
+{
+  "glb": "outfit.glb",
+  "bytes": 8866144,
+  "sha256": "1de4eb92d2efdbf2d872fc08b3aac3d73edbc2649a1d75333b93028445ea60ec",
+  "triangles": 351928,
+  "batches": 83,
+  "embeddedImages": 4,
+  "separateTextures": [
+    {
+      "file": "textures/dragon-brocade-height.png",
+      "bytes": 208645,
+      "width": 1536,
+      "height": 1536
+    },
+    {
+      "file": "textures/dragon-brocade-normal.png",
+      "bytes": 555486,
+      "width": 1536,
+      "height": 1536
+    },
+    {
+      "file": "textures/dragon-brocade.png",
+      "bytes": 105537,
+      "width": 1536,
+      "height": 1536
+    },
+    {
+      "file": "textures/four-gentlemen-height.png",
+      "bytes": 99066,
+      "width": 1536,
+      "height": 1536
+    },
+    {
+      "file": "textures/four-gentlemen-normal.png",
+      "bytes": 267433,
+      "width": 1536,
+      "height": 1536
+    },
+    {
+      "file": "textures/four-gentlemen.png",
+      "bytes": 57155,
+      "width": 1536,
+      "height": 1536
+    }
+  ],
+  "fanSections": 16,
+  "neutralRigBones": 12,
+  "exportChecks": {
+    "geometryDecimation": false,
+    "textureResizing": false,
+    "nativeCharacterIncluded": false,
+    "embeddedNormalMaps": true
+  },
+  "previousReview": {
+    "optix": "Same authored geometry; locally reviewed in Blender",
+    "runtime": "Earlier runtime fitting and Royal pose review; no new integration or deployment"
+  }
+}

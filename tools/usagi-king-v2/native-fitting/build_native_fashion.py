@@ -489,10 +489,6 @@ if not draft:
         if len(objects)>1:
             bpy.ops.object.join()
         obj=bpy.context.object
-        if len(obj.data.polygons)>650:
-            mod=obj.modifiers.new("Inspection export geometry budget","DECIMATE")
-            mod.ratio=.43
-            bpy.ops.object.modifier_apply(modifier=mod.name)
         obj.name="Batch "+mat.name
         batches.append(obj)
     bpy.ops.object.select_all(action="DESELECT")
@@ -507,6 +503,9 @@ if not draft:
                               export_format="GLB",export_animations=False,export_extras=True)
     for obj in batches+list(export_nodes.values()):
         bpy.data.objects.remove(obj,do_unlink=True)
+
+if "--export-only" in sys.argv:
+    sys.exit(0)
 
 def look(obj,target):
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat("-Z","Y").to_euler()

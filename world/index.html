@@ -3853,6 +3853,11 @@ function makeScarf(){
     #avatarInventory .avatar-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
     #avatarInventory .avatar-preview{height:clamp(60px,22dvh,105px)}
    }
+   /* Compact tabs: darker labels and heavier type, with unchanged hit-area sizing. */
+   html body #avatarInventory .avatar-item-tabs button{font-weight:750;color:#30233f;background:#e8e0f1;border-color:#aa96c3;letter-spacing:.015em}
+   html body #avatarInventory .avatar-item-tabs button[aria-pressed=true]{font-weight:800;color:#2f1b48;background:#d8c7ef;border-color:#9677b9}
+   html body #avatarInventory .avatar-item-tabs button.has-book{color:#503409;border-color:#ad884d;background:#f4e6c9}
+   html body #avatarInventory .avatar-item-tabs button:focus-visible{outline:2px solid #674591;outline-offset:1px}
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');

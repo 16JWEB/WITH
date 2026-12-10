@@ -4,7 +4,7 @@ import {createRoyalFanIdle,stepRoyalFanIdle,sampleRoyalFan,ROYAL_FAN_TIMING as c
 
 for(const fps of [30,60,120])test('four gentle strokes at '+fps+' FPS',()=>{
  const state=createRoyalFanIdle(),strokes=new Set();let first=null,closed=false;
- for(let i=0;i<fps*12;i++){
+ for(let i=0;i<fps*(c.wait+7);i++){
   const p=stepRoyalFanIdle(state,1/fps,{equipped:true,stationary:true});
   if(p.active&&first===null)first=(i+1)/fps;
   if(p.phase==='fan'){strokes.add(p.stroke);assert.equal(p.opposite,0);assert.equal(p.open,1);}
@@ -19,7 +19,8 @@ test('no base idle without fan',()=>{
 });
 for(const flags of [{equipped:false,stationary:true},{equipped:true,stationary:false},{equipped:true,stationary:true,blocked:true}])test('immediate cancel '+JSON.stringify(flags),()=>{
  const state=createRoyalFanIdle();
- for(let i=0;i<75;i++)stepRoyalFanIdle(state,.1,{equipped:true,stationary:true});
+ for(let i=0;i<Math.ceil((c.wait+2.5)*10);i++)stepRoyalFanIdle(state,.1,{equipped:true,stationary:true});
+ assert.ok(state.time>=0);
  assert.equal(stepRoyalFanIdle(state,.1,flags).active,false);
  assert.equal(state.time,-1);assert.equal(state.waited,0);
 });

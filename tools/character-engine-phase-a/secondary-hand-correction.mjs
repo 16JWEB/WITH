@@ -1,3 +1,5 @@
+// A09d5 uses the existing A06 shortest-arc quaternion interpolation.
+import {motionInterpolation} from './motion-sampler.mjs';
 // A09d3: guarded secondary-arm IK for synthetic preview; no physical authorization.
 export function secondaryCorrectionAllowed(before,after,{positionEps=1e-9,rotationEps=1e-7}={}){
  const keys=["positionM","rotationDeg","primaryPositionM","primaryRotationDeg","footDriftM","floorPenetrationM","mutualPenetrationM"];
@@ -37,10 +39,24 @@ export function createObjectContactAudit({frames,interHand,geometry,grip,math}){
  }
  return {audit};
 }
+// Bounded sampled interval audit; not continuous collision detection.
+export function auditSampledInterval({steps=8,sample,accept}={}){
+ if(!Number.isInteger(steps)||steps<2||steps>64||typeof sample!=="function"||typeof accept!=="function")throw Error("invalid interval audit");
+ let checked=0,firstRejectedFraction=null;
+ for(let i=1;i<=steps;i++){
+  const fraction=i/steps,value=sample(fraction);
+  checked++;
+  const allowed=accept(value);
+  if(typeof allowed!=="boolean")throw Error("missing interval evidence");
+  if(!allowed){firstRejectedFraction=fraction;break;}
+ }
+ return {withinSampledLimits:firstRejectedFraction===null,checked,steps,firstRejectedFraction,continuousCollisionVerified:false};
+}
 export function createSecondaryHandCorrection({attachmentEngine,frames,skeleton,ik,bodyContact,interHand,m,objectAudit=null}){
- const I={position:[0,0,0],rotation:[0,0,0,1]};
- function solve({attachment,pose={},root=[0,0,0],floorY=0,iterations=12,positionTolerance=.005,rotationToleranceDeg=3,localCapsule=null,contactDigits=null}={}){
+ const I={position:[0,0,0],rotation:[0,0,0,1]},interp=motionInterpolation();
+ function solve({attachment,pose={},root=[0,0,0],floorY=0,iterations=12,positionTolerance=.005,rotationToleranceDeg=3,localCapsule=null,contactDigits=null,pathSteps=0}={}){
   if(!attachment?.secondarySide||!m.finite(root,3)||!Number.isFinite(floorY)||!Number.isInteger(iterations)||iterations<1||iterations>60||![positionTolerance,rotationToleranceDeg].every(x=>Number.isFinite(x)&&x>=0))throw Error("invalid secondary correction");
+  if(!Number.isInteger(pathSteps)||pathSteps<0||pathSteps===1||pathSteps>64)throw Error("invalid path sample budget");
   if((localCapsule!==null)!==(contactDigits!==null)||(localCapsule!==null&&!objectAudit))throw Error("object audit requires shape, digits and implementation");
   const side=attachment.secondarySide,owned=new Set(["upperArm"+side,"forearm"+side,"hand"+side]),args={attachment,root,positionTolerance,rotationToleranceDeg};
   const initial=attachmentEngine.sample({...args,pose}),w=skeleton.forward(pose,root);
@@ -55,7 +71,7 @@ export function createSecondaryHandCorrection({attachmentEngine,frames,skeleton,
   }
   const audit=(q,sample)=>localCapsule===null?null:objectAudit.audit({object:sample.object,localCapsule,pose:q,root,contactDigits});
   const before=metrics(pose,initial),objectBefore=audit(pose,initial);
-  let best={pose,sample:initial,metrics:before,objectAudit:objectBefore},attempts=0,accepted=0,rejectedObject=0;
+  let best={pose,sample:initial,metrics:before,objectAudit:objectBefore},attempts=0,accepted=0,rejectedObject=0,pathChecks=[];
   if(!initial.agreement){
    const elbow=w["forearm"+side].position;
    for(const offset of [[0,0,.1],[0,-.1,0],[0,0,-.1]]){
@@ -67,10 +83,22 @@ export function createSecondaryHandCorrection({attachmentEngine,frames,skeleton,
     const sample=attachmentEngine.sample({...args,pose:q}),v=metrics(q,sample);
     const objectAfter=audit(q,sample);
     if(objectAfter&&(!objectContactNonRegression(objectBefore,objectAfter)||!objectContactNonRegression(best.objectAudit,objectAfter))){rejectedObject++;continue;}
-    if(secondaryCorrectionAllowed(best.metrics,v)&&v.floorPenetrationM<=before.floorPenetrationM+1e-9&&v.mutualPenetrationM<=before.mutualPenetrationM+1e-9){best={pose:q,sample,metrics:v,objectAudit:objectAfter};accepted++;}
+    if(secondaryCorrectionAllowed(best.metrics,v)&&v.floorPenetrationM<=before.floorPenetrationM+1e-9&&v.mutualPenetrationM<=before.mutualPenetrationM+1e-9){
+     if(pathSteps){
+      const path=auditSampledInterval({steps:pathSteps,sample:f=>{
+       const mid={...pose};
+       for(const j of owned)mid[j]=interp.slerp(pose[j]??I.rotation,q[j]??I.rotation,f);
+       const sm=attachmentEngine.sample({...args,pose:mid});
+       return {metrics:metrics(mid,sm),objectAudit:audit(mid,sm)};
+      },accept:x=>x.metrics.primaryPositionM<=1e-9&&x.metrics.primaryRotationDeg<=1e-7&&x.metrics.footDriftM<=1e-9&&x.metrics.floorPenetrationM<=before.floorPenetrationM+1e-9&&x.metrics.mutualPenetrationM<=before.mutualPenetrationM+1e-9&&(!objectBefore||objectContactNonRegression(objectBefore,x.objectAudit))});
+      pathChecks.push({candidate:attempts,...path});
+      if(!path.withinSampledLimits)continue;
+     }
+     best={pose:q,sample,metrics:v,objectAudit:objectAfter};accepted++;
+    }
    }
   }
-  return {pose:best.pose,root:[...root],sample:best.sample,before,after:best.metrics,attempts,accepted,target,objectAudit:{enabled:objectBefore!==null,before:objectBefore,after:best.objectAudit,rejectedCandidates:rejectedObject},secondaryWithinTolerance:best.sample.agreement,attachmentAuthorized:false,physicalVerified:false,objectCollisionVerified:false,meshVerified:false};
+  return {pose:best.pose,root:[...root],sample:best.sample,before,after:best.metrics,attempts,accepted,target,pathAudit:{enabled:pathSteps>0,steps:pathSteps,candidates:pathChecks,continuousCollisionVerified:false},objectAudit:{enabled:objectBefore!==null,before:objectBefore,after:best.objectAudit,rejectedCandidates:rejectedObject},secondaryWithinTolerance:best.sample.agreement,attachmentAuthorized:false,physicalVerified:false,objectCollisionVerified:false,meshVerified:false};
  }
  return {solve};
 }

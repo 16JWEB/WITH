@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createSecondaryHandCorrection,secondaryCorrectionAllowed,objectContactNonRegression,createObjectContactAudit} from './secondary-hand-correction.mjs';
+import {createSecondaryHandCorrection,secondaryCorrectionAllowed,objectContactNonRegression,createObjectContactAudit,auditSampledInterval} from './secondary-hand-correction.mjs';
 import {createObjectAttachment} from './object-attachment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
 import {createProfile} from './profiles.mjs';
@@ -38,7 +38,22 @@ function verifyObjectGuard(check){
  }
 }
 verifyCorrectionPolicy(check);
+function verifyIntervalPolicy(check){
+ for(let j=1;j<=360;j++){
+  const steps=2*(1+j%16),cap=j/1000;
+  const safe=auditSampledInterval({steps,sample:f=>cap*f,accept:x=>x<=cap});
+  check(safe.withinSampledLimits&&safe.checked===steps,"safe interval");
+  const hidden=auditSampledInterval({steps,sample:f=>4*f*(1-f)*cap,accept:x=>x<cap*.99});
+  check(!hidden.withinSampledLimits&&hidden.firstRejectedFraction>0&&hidden.firstRejectedFraction<1,"interior violation");
+  const end=auditSampledInterval({steps,sample:f=>f,accept:x=>x<1});
+  check(!end.withinSampledLimits&&end.firstRejectedFraction===1,"endpoint checked");
+  check(!safe.continuousCollisionVerified&&!hidden.continuousCollisionVerified,"discrete scope");
+  let failed=false;try{auditSampledInterval({steps,sample:f=>f,accept:()=>null})}catch{failed=true}
+  check(failed,"missing audit evidence rejected");
+ }
+}
 verifyObjectGuard(check);
+verifyIntervalPolicy(check);
 const m=ikMath(),frames=createInteractionFrames(m),I=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const def=createProfile(id),skeleton=createSkeleton(def),body=createBodyControls(id),hand=createHandControls(id);
@@ -80,6 +95,17 @@ for(const id of ['male','female','usagi']){
   check(guarded.after.primaryPositionM<1e-9&&guarded.after.footDriftM<1e-9,'guarded primary and feet');
   check(!guarded.objectCollisionVerified&&!guarded.meshVerified,'discrete audit only');
   check(!result.objectAudit.enabled,'legacy optional audit scope');
+  const path=engine.solve({attachment,pose:disturbed,root,iterations:12,pathSteps:8});
+  check(path.pathAudit.enabled&&path.pathAudit.steps===8,'path requested');
+  check(path.pathAudit.candidates.length>0,'actual FK path inspected');
+  check(path.pathAudit.candidates.every(x=>x.checked<=8&&!x.continuousCollisionVerified),'bounded sampled evidence');
+  check(path.after.primaryPositionM<1e-9&&path.after.footDriftM<1e-9,'path primary and feet');
+  check(path.after.positionM<=path.before.positionM+1e-9,'path correction nonregression');
+  check(!path.pathAudit.continuousCollisionVerified&&!path.attachmentAuthorized,'no continuous or physical claim');
+  const guardedPath=engine.solve({attachment,pose:disturbed,root,iterations:12,pathSteps:8,localCapsule,contactDigits});
+  check(objectContactNonRegression(guardedPath.objectAudit.before,guardedPath.objectAudit.after),'object guard retained');
+  check(guardedPath.pathAudit.enabled,'guarded path policy enabled');
+  console.log('A09d5 sampled path fixture',JSON.stringify({profile:id,side,accepted:path.accepted,afterMm:path.after.positionM*1000,path:path.pathAudit,objectGuardedAccepted:guardedPath.accepted,objectGuardedPath:guardedPath.pathAudit}));
   console.log('A09d4 object guard fixture',JSON.stringify({profile:id,side,accepted:guarded.accepted,rejected:guarded.objectAudit.rejectedCandidates,beforeMm:guarded.before.positionM*1000,afterMm:guarded.after.positionM*1000,overlapBeforeMm:guarded.objectAudit.before.maxPenetrationM*1000,overlapAfterMm:guarded.objectAudit.after.maxPenetrationM*1000,gapBeforeMm:guarded.objectAudit.before.maxGapM*1000,gapAfterMm:guarded.objectAudit.after.maxGapM*1000,withinTolerance:guarded.secondaryWithinTolerance}));
   console.log('A09d3 secondary fixture',JSON.stringify({profile:id,side,accepted:result.accepted,beforeMm:result.before.positionM*1000,afterMm:result.after.positionM*1000,beforeDeg:result.before.rotationDeg,afterDeg:result.after.rotationDeg,withinTolerance:result.secondaryWithinTolerance,primaryMm:result.after.primaryPositionM*1000,footMm:result.after.footDriftM*1000}));
  }

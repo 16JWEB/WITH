@@ -5,6 +5,41 @@ export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'검은 전통 신발'},
  {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'10초 정지 후 얼굴에 살살 네 번 부채질 · 사군자 텍스처 준비 중'}
 ].map(Object.freeze));
+// Procedural test artwork, replaceable with final PC embroidery texture.
+export function royalDragonArtwork(T,compact=false){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=compact?384:512;
+ const c=canvas.getContext('2d');c.scale(canvas.width/512,canvas.height/512);
+ const gold=c.createLinearGradient(70,30,430,470);gold.addColorStop(0,'#fff0ad');gold.addColorStop(.32,'#d8a447');gold.addColorStop(.55,'#ffe4a0');gold.addColorStop(.78,'#ae7527');gold.addColorStop(1,'#f5cd70');
+ c.lineCap='round';c.lineJoin='round';
+ function path(w,draw,color=gold){c.beginPath();draw(c);c.strokeStyle=color;c.lineWidth=w;c.stroke();}
+ function dot(x,y,r,color=gold){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();}
+ c.beginPath();c.arc(256,256,238,0,Math.PI*2);c.fillStyle='#78152b';c.fill();
+ for(const [r,w] of [[234,9],[218,3],[202,3]])path(w,p=>p.arc(256,256,r,0,Math.PI*2));
+ for(let i=0;i<48;i++){const a=i*Math.PI/24,x=256+226*Math.cos(a),y=256+226*Math.sin(a);path(3,p=>{p.moveTo(x-3*Math.sin(a),y+3*Math.cos(a));p.lineTo(x+3*Math.sin(a),y-3*Math.cos(a));});}
+ // Coiling body and finer alternating gold thread strokes.
+ const body=p=>{p.moveTo(304,145);p.bezierCurveTo(412,163,389,280,286,280);p.bezierCurveTo(166,280,146,185,217,183);p.bezierCurveTo(275,181,307,347,198,364);p.bezierCurveTo(153,373,117,340,137,314);};
+ path(37,body,'#8b5620');path(29,body);path(12,body,'#9b621f');
+ const scales=[[334,165],[354,186],[360,209],[350,235],[330,253],[303,266],[276,267],[247,261],[222,250],[199,227],[194,204],[220,199],[241,217],[252,242],[257,270],[249,300],[231,327],[205,345],[176,350],[151,336]];
+ for(const [x,y] of scales)path(2,p=>{p.moveTo(x-7,y-4);p.quadraticCurveTo(x,y+8,x+7,y-4);},'#fff1a8');
+ // Dragon head, horns, whiskers and open jaw.
+ c.beginPath();c.moveTo(303,145);c.bezierCurveTo(276,152,247,143,245,120);c.lineTo(219,110);c.lineTo(243,92);c.bezierCurveTo(270,75,314,90,326,111);c.lineTo(350,117);c.lineTo(328,137);c.closePath();c.fillStyle=gold;c.fill();c.strokeStyle='#955f22';c.lineWidth=3;c.stroke();
+ path(8,p=>{p.moveTo(272,99);p.quadraticCurveTo(254,70,269,53);p.moveTo(292,96);p.quadraticCurveTo(310,66,306,51);p.moveTo(263,76);p.lineTo(248,66);p.moveTo(308,72);p.lineTo(323,62);});
+ dot(271,114,8,'#5c2025');dot(269,112,3,'#fff9d6');
+ path(5,p=>{p.moveTo(245,129);p.quadraticCurveTo(209,136,181,112);p.moveTo(247,132);p.quadraticCurveTo(207,158,173,151);p.moveTo(283,143);p.quadraticCurveTo(281,167,263,173);});
+ path(4,p=>{p.moveTo(244,127);p.lineTo(261,130);p.lineTo(254,137);},'#704322');
+ // Four limbs, each with five curved claw strokes.
+ for(const [x,y,dx,dy] of [[340,202,41,-27],[298,267,46,39],[246,243,-48,-28],[228,330,-38,42]]){
+  const ex=x+dx,ey=y+dy;path(12,p=>{p.moveTo(x,y);p.quadraticCurveTo(x+dx*.3,y+dy*1.1,ex,ey);});
+  for(let k=0;k<5;k++){const ang=Math.atan2(dy,dx)+(k-2)*.37;path(4,p=>{p.moveTo(ex,ey);p.quadraticCurveTo(ex+14*Math.cos(ang),ey+14*Math.sin(ang),ex+21*Math.cos(ang+.13),ey+21*Math.sin(ang+.13));});}
+ }
+ // Decorative clouds and pearl, kept within the circular embroidery.
+ for(const [x,y] of [[126,166],[376,118],[379,327],[108,260],[302,394],[159,407]]){
+  path(5,p=>{p.moveTo(x-24,y+9);p.bezierCurveTo(x-35,y-8,x-8,y-18,x-5,y-4);p.bezierCurveTo(x-4,y-24,x+24,y-22,x+20,y-4);p.bezierCurveTo(x+37,y-14,x+41,y+8,x+18,y+9);p.lineTo(x-24,y+9);});
+ }
+ dot(207,112,12,'#be3a2d');path(4,p=>p.arc(207,112,14,0,Math.PI*2));
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
+}
+
 export function createRoyalItem(T,id,model,sample,compact=false){
  const root=new T.Group();root.name='Avatar · '+id;
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.62,side:T.DoubleSide});
@@ -126,7 +161,17 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   const belt=new T.Group();belt.name='Integrated jade belt';upper.add(belt);
   panel(belt,'Wide black belt',black,4,n,(v,u)=>fit(waist-.037+.074*v,u*Math.PI*2,.075));
   ell(belt,jade,0,waist,sample(waist,0)[2]+.102,.11,.047,.027);
-  ell(upper,gold,0,.55,sample(.55,0)[2]+.077,.115,.095,.023);ell(upper,red,0,.55,sample(.55,0)[2]+.092,.095,.076,.018);
+  // Embroidery is a thin curved fabric overlay, not a metal disk.
+  const dragonMap=royalDragonArtwork(T,compact),embroidery=new T.MeshStandardMaterial({map:dragonMap,transparent:true,alphaTest:.06,depthWrite:true,roughness:.78,metalness:.12,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
+  function badge(parent,label,material,point){
+   const mesh=panel(parent,label,material,16,24,(v,u)=>point(u,v));const uv=[];for(let i=0;i<=16;i++)for(let j=0;j<=24;j++)uv.push(j/24,i/16);
+   mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));return mesh;
+  }
+  badge(upper,'Front golden dragon embroidery',embroidery,(u,v)=>fit(.482+.105*v,(u-.5)*.60,.067));
+  badge(upper,'Back golden dragon embroidery',embroidery,(u,v)=>fit(.492+.213*v,Math.PI+(u-.5)*.64,.067));
+  // Subtle gold edging on the red front seams.
+  const stitchMat=mat(0xd6a34a,.20);
+  for(const side of [-1,1])panel(skirt,'Fine gold front embroidery edge '+side,stitchMat,18,2,(v,u)=>{const p=skirtPoint(side,v,.018+u*.012);p[2]+=.011;return p;});
   // V5: continuous lined court sleeves, with shoulder/elbow/wrist skinning.
   const sleeves=new T.Group();sleeves.name='Wide lined royal sleeves';upper.add(sleeves);
   const lining=mat(0x621427),hemGold=mat(0xc39a4c,.36);
@@ -160,6 +205,16 @@ export function createRoyalItem(T,id,model,sample,compact=false){
    sleeveMesh('Visible dark cuff lining',lining,[.67,1],'lining');
    sleeveMesh('Turned cuff edge',lining,[1,1],'rim');
    sleeveMesh('Fine cuff gold piping',hemGold,[.94,.966],'trim');
+   // Shoulder medallion follows the exact sleeve surface and the same normalized skin weights.
+   const pos=[],uv=[],idx=[],si=[],sw=[],R=12,C=16;
+   for(let i=0;i<=R;i++)for(let j=0;j<=C;j++){
+    const t=.08+.47*(i/R),angle=(j/C-.5)*1.42+side*.36,v=point(t,angle);
+    v[0]+=Math.sin(angle)*.004;v[2]+=Math.cos(angle)*.004;pos.push(...v);uv.push(j/C,1-i/R);
+    const d=-v[1],e=smooth((d-elbow+.085)/.17),w=smooth((d-wrist+.06)/.12);si.push(0,1,2,0);sw.push(1-e,e*(1-w),e*w,0);
+    if(i<R&&j<C){const a=i*(C+1)+j,b=a+C+1;idx.push(a,b,a+1,b,b+1,a+1);}
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+   const badgeMesh=new T.SkinnedMesh(g,embroidery);badgeMesh.name='Gold dragon shoulder embroidery '+name;badgeMesh.position.copy(source.parent.position);badgeMesh.quaternion.copy(source.parent.quaternion);badgeMesh.scale.copy(source.parent.scale);badgeMesh.bind(source.skeleton,source.bindMatrix);badgeMesh.bindMode=source.bindMode;badgeMesh.frustumCulled=false;sleeves.add(badgeMesh);
   }
 
  }else if(id==='royal-shoes'){

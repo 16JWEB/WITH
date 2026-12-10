@@ -1,0 +1,271 @@
+{
+  "schema": "WITH_ARREST_SYNCED_GESTURE_REVIEW_R32",
+  "reference_sha256": "a34bfdef032dd556b8103fb1e699ca7832669f23aa10105c0daf4ccc700b6a31",
+  "source_sha256": "7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb",
+  "alignment": {
+    "method": "user-confirmed audio-synchronized side-by-side review; approximate offset from previous audio match",
+    "source_seconds_minus_reference_seconds": 25.07,
+    "reference_video_pts_range": [
+      1.46,
+      14.9
+    ],
+    "source_fps": 30,
+    "not_frame_exact": true
+  },
+  "samples": [
+    {
+      "decoded_ordinal": 141,
+      "reference_pts_s": 1.500722,
+      "source_frame_candidate": 797,
+      "gesture": "arms spread near shoulder height",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 157,
+      "reference_pts_s": 2.000189,
+      "source_frame_candidate": 812,
+      "gesture": "one hand crosses forehead, opposite hand near side of head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 171,
+      "reference_pts_s": 2.483678,
+      "source_frame_candidate": 827,
+      "gesture": "one forearm raised over head, opposite hand beside head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 189,
+      "reference_pts_s": 2.992433,
+      "source_frame_candidate": 842,
+      "gesture": "hands approach head from both sides",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 205,
+      "reference_pts_s": 3.501622,
+      "source_frame_candidate": 857,
+      "gesture": "one raised finger gesture near head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 219,
+      "reference_pts_s": 3.993,
+      "source_frame_candidate": 872,
+      "gesture": "raised hand near head and bent leg",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 234,
+      "reference_pts_s": 4.510411,
+      "source_frame_candidate": 887,
+      "gesture": "turning, hands near head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 251,
+      "reference_pts_s": 5.016544,
+      "source_frame_candidate": 903,
+      "gesture": "black-glove performer; raised hand by head, other in front of chest",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 266,
+      "reference_pts_s": 5.502822,
+      "source_frame_candidate": 917,
+      "gesture": "both hands beside head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 281,
+      "reference_pts_s": 6.004022,
+      "source_frame_candidate": 932,
+      "gesture": "both hands above/beside head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 296,
+      "reference_pts_s": 6.5025,
+      "source_frame_candidate": 947,
+      "gesture": "both hands lifted around head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 311,
+      "reference_pts_s": 7.004122,
+      "source_frame_candidate": 962,
+      "gesture": "both hands at shoulder/head height",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 326,
+      "reference_pts_s": 7.503544,
+      "source_frame_candidate": 977,
+      "gesture": "screen-left hand beside temple, two elongated fingers visible; other hand across waist",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 341,
+      "reference_pts_s": 8.004322,
+      "source_frame_candidate": 992,
+      "gesture": "same raised temple gesture",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 356,
+      "reference_pts_s": 8.502333,
+      "source_frame_candidate": 1007,
+      "gesture": "foreground arm reaches outward; index and thumb shape, other hand near lips",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 371,
+      "reference_pts_s": 9.004689,
+      "source_frame_candidate": 1022,
+      "gesture": "index up, thumb extended sideways, remaining fingers flexed, other hand near lips",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 386,
+      "reference_pts_s": 9.5026,
+      "source_frame_candidate": 1037,
+      "gesture": "foreground palm faces camera; hand opened, other hand near lips",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 401,
+      "reference_pts_s": 10.001122,
+      "source_frame_candidate": 1052,
+      "gesture": "bent arm with lifted palm; other arm at waist",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 416,
+      "reference_pts_s": 10.503411,
+      "source_frame_candidate": 1067,
+      "gesture": "upturned hand with loosely curved fingers, other hand across abdomen",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 431,
+      "reference_pts_s": 11.001411,
+      "source_frame_candidate": 1082,
+      "gesture": "close-up of flexed fingers and lifted palm",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 446,
+      "reference_pts_s": 11.500933,
+      "source_frame_candidate": 1097,
+      "gesture": "new performer, arms moving upward, blur",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 461,
+      "reference_pts_s": 12.0007,
+      "source_frame_candidate": 1112,
+      "gesture": "hands near head, blur",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 476,
+      "reference_pts_s": 12.501,
+      "source_frame_candidate": 1127,
+      "gesture": "arms around head",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 491,
+      "reference_pts_s": 13.0031,
+      "source_frame_candidate": 1142,
+      "gesture": "one arm overhead, other near waist",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 506,
+      "reference_pts_s": 13.502433,
+      "source_frame_candidate": 1157,
+      "gesture": "overhead hand with bent elbow, opposite hand at waist",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 521,
+      "reference_pts_s": 14.003867,
+      "source_frame_candidate": 1172,
+      "gesture": "one raised arm straight, thumb projects sideways and two central fingers extend; opposite hand on waist",
+      "provenance": "manual_visible_shape_review"
+    },
+    {
+      "decoded_ordinal": 536,
+      "reference_pts_s": 14.503756,
+      "source_frame_candidate": 1187,
+      "gesture": "raised arm persists in reference; original begins lowering, do not force timing",
+      "provenance": "manual_visible_shape_review"
+    }
+  ],
+  "manual_2d": [
+    {
+      "ordinal": 371,
+      "coordinate_space": "1080x2316 reference image; approximate visible points only",
+      "points": {
+        "foreground_wrist": [
+          698,
+          1290
+        ],
+        "index_tip": [
+          799,
+          1164
+        ],
+        "thumb_tip": [
+          868,
+          1308
+        ]
+      },
+      "unobserved": "other joints not labeled"
+    },
+    {
+      "ordinal": 521,
+      "coordinate_space": "1080x2316 reference image; approximate visible points only",
+      "points": {
+        "raised_wrist": [
+          360,
+          550
+        ],
+        "extended_digit_tip_a": [
+          376,
+          394
+        ],
+        "extended_digit_tip_b": [
+          397,
+          410
+        ],
+        "thumb_tip": [
+          455,
+          510
+        ]
+      },
+      "unobserved": "other joints and depth not labeled"
+    }
+  ],
+  "runtime_candidate": {
+    "source_frames": [
+      1163,
+      1178
+    ],
+    "source_frames_visually_reviewed": [
+      1163,
+      1166,
+      1172,
+      1178
+    ],
+    "shape": "raised hand, two central digits extended, thumb splayed; use weak index/middle extension only",
+    "side": "select by source rig wrist height; mirrored video has opposite screen side",
+    "excluded": "donor segment, arm/wrist rotation, uncertain fingers, other scenes",
+    "provenance": "audio_aligned_manual_2d_shape_prior"
+  },
+  "limits": [
+    "No new 21-point model inference; model installation unavailable.",
+    "Other performers and perspective vary; do not copy world-space arms or use screen side as anatomical side.",
+    "No private video or audio uploaded."
+  ]
+}

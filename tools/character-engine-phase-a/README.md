@@ -9,7 +9,7 @@ Isolated preparation only. No meshes, animations, GPU inference, production impo
 - AI MOTION LAB: offline model evidence, not calibrated ground truth.
 
 ## A1 contract
-Right-handed, Y up, +Z semantic forward, meters; local offset in parent coordinates; quaternion xyzw, active rotations; local rotation = rest * delta; world = parent * local. Root translation in world units. Bone length preserved by FK. Skeleton IDs are arbitrary, semantic L/R mapping MUST be explicit per adapter; do not infer from X sign. Single root, acyclic hierarchy, finite transforms. Zero-length helper bones allowed. Scale/shear not supported; importers must handle explicitly. No anatomical limits in this module. Legacy 67-bone adapter is NOT yet implemented.
+Right-handed, Y up, +Z semantic forward, meters; local offset in parent coordinates; quaternion xyzw, active rotations; local rotation = rest * delta; world = parent * local. Root translation in world units. Bone length preserved by FK. Skeleton IDs are arbitrary, semantic L/R mapping MUST be explicit per adapter; do not infer from X sign. Single root, acyclic hierarchy, finite transforms. Zero-length helper bones allowed. Scale/shear not supported; importers must handle explicitly. No anatomical limits in this module. A01 legacy adapter candidate imports 65/67-bone definitions, inserts zero-offset scapula helpers when absent, and exposes explicit alternatives: preserve geometry and swap side labels, or reflect X and preserve labels. The latter conjugates rotations as [qx,-qy,-qz,qw]. Neither policy independently verifies anatomical ownership; select via real bind/rest and asymmetric motion validation in Phase B. No screen-plane projection; every transform is 3D. Actual mesh binding remains unverified.
 
 Run: node tools/character-engine-phase-a/skeleton.test.mjs
 
@@ -20,7 +20,7 @@ Run: node tools/character-engine-phase-a/skeleton.test.mjs
 - Run: node tools/character-engine-phase-a/profiles.test.mjs
 
 ## Roadmap (sequential acceptance gates)
-- A01 skeleton contract/FK; next: legacy 67-bone mapping, axis and bind-rest round-trip with synthetic fixtures.
+- A01 skeleton contract/FK and legacy 65/67-bone mapping candidate; CI checks actual legacy definition and synthetic 67-bone/nonidentity rest round trips. Next: check CI, then A02. Maintain full 3D coordinates and local/world rotations for all three profiles.
 - A02 joint swing/twist constraints, reuse existing anatomy after isolating pure math.
 - A03 IK: two-link then multi-chain, unreachable targets, singularities and residuals.
 - A04 contact/balance: phase, floor, locks and explicit estimates.

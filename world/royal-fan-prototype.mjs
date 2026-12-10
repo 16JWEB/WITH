@@ -1,6 +1,6 @@
 // WITH Royal Usagi — isolated prototype; no production registration.
 // Native +Z front. Fan pose outputs are independent of robe and head items.
-export const ROYAL_FAN_TIMING=Object.freeze({"wait":10,"raise":0.45,"open":0.35,"stroke":0.8,"count":4,"tap":0.35,"close":0.22,"lower":0.55,"spread":2.57610597594363});
+export const ROYAL_FAN_TIMING=Object.freeze({"wait":8,"raise":0.45,"open":0.35,"stroke":0.8,"count":4,"tap":0.35,"close":0.22,"lower":0.55,"spread":2.57610597594363});
 export function sampleRoyalFan(t,c=ROYAL_FAN_TIMING){
  const sat=x=>Math.max(0,Math.min(1,x)), smooth=x=>{x=sat(x);return x*x*(3-2*x);};
  const start=c.raise+c.open, end=start+c.stroke*c.count, hit=end+c.tap, shut=hit+c.close, total=shut+c.lower;

@@ -1,4 +1,4 @@
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=6';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=7';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);

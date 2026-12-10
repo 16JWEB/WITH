@@ -17,6 +17,17 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
       - run: google-chrome --version || npx playwright install --with-deps chrome
+      - name: Install and verify video encoders before rendering
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -hide_banner -encoders > /tmp/with-encoders.txt
+          grep -w libx264 /tmp/with-encoders.txt
+          grep -w aac /tmp/with-encoders.txt
       - run: |
           python3 -m http.server 8765 >/tmp/juni-video-server.log 2>&1 &
           node --experimental-default-type=module tools/render-juni-b9-firestarter-video.mjs
@@ -24,6 +35,14 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -framerate 30 -i artifacts/juni-b9-video/frames/%04d.png -i world/assets/firestarter/FIRESTARTER_16s.m4a -map 0:v -map 1:a -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -c:a aac -b:a 192k -t 16 -movflags +faststart artifacts/juni-b9-video/FIRESTARTER_JUNI_B9_16s.mp4
           ffprobe -v error -show_streams -show_format -of json artifacts/juni-b9-video/FIRESTARTER_JUNI_B9_16s.mp4 > artifacts/juni-b9-video/video-probe.json
           python3 -c "import json; p=json.load(open('artifacts/juni-b9-video/video-probe.json')); v=next(s for s in p['streams'] if s['codec_type']=='video'); assert int(v['nb_frames'])==480; assert abs(float(p['format']['duration'])-16)<.05; assert any(s['codec_type']=='audio' for s in p['streams'])"
+      - name: Preserve rendered frames if conversion fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JUNI-B9-FIRESTARTER-frame-recovery
+          path: artifacts/juni-b9-video/frames/
+          if-no-files-found: ignore
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -32,4 +51,4 @@ jobs:
             artifacts/juni-b9-video/*.mp4
             artifacts/juni-b9-video/*.json
             artifacts/juni-b9-video/endpoint.png
-          if-no-files-found: warn
+          if-no-files-found: error

@@ -288,17 +288,83 @@ export function createRoyalItem(T,id,model,sample,compact=false){
  else throw Error('Unknown royal item');
  model.add(root);return root;
 }
+// V10: solve the short native two-bone arms, then aim the actual fan plane.
+// All pose goals use the avatar's +Z front, independent of camera and world yaw.
+export function royalFanPoseTargets(p){
+ const tap=p.phase==='lower'?1:p.opposite;
+ const mix=(a,b)=>a+(b-a)*tap;
+ return {tap,left:[mix(-.075,.145),mix(.065+.020*p.wave,-.055),mix(.310-.018*p.wave,.325)],right:[-.145,-.055,.325],axis:[.12+.055*p.wave,.57+.09*p.wave,.81-.06*p.wave]};
+}
+export function solveRoyalArmTriangle(l1,l2,dx,dy,dz,px,py,pz){
+ const length=Math.hypot(dx,dy,dz)||1e-6,dir=[dx/length,dy/length,dz/length];
+ const d=Math.max(Math.abs(l1-l2)+.002,Math.min(l1+l2-.002,length));
+ const along=(l1*l1-l2*l2+d*d)/(2*d),height=Math.sqrt(Math.max(0,l1*l1-along*along));
+ const dot=dir[0]*px+dir[1]*py+dir[2]*pz;let pole=[px-dir[0]*dot,py-dir[1]*dot,pz-dir[2]*dot],n=Math.hypot(...pole);
+ if(n<1e-7){pole=[-dir[1],dir[0],0];n=Math.hypot(...pole);if(n<1e-7){pole=[1,0,0];n=1;}}
+ return {elbow:dir.map((x,k)=>x*along+pole[k]/n*height),wrist:dir.map(x=>x*d),bend:Math.acos(Math.max(-1,Math.min(1,(d*d-l1*l1-l2*l2)/(2*l1*l2))))};
+}
+function solveRoyalArm(T,arm,offset,blend,side){
+ const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');if(!shoulder||!elbow||!wrist)return null;
+ const down=new T.Vector3(0,-1,0),base=shoulder.quaternion.clone(),baseElbow=elbow.quaternion.clone();
+ const l1=elbow.position.length(),l2=wrist.position.length();
+ const tri=solveRoyalArmTriangle(l1,l2,...offset,side*.8,-.40,.10);
+ const upper=new T.Vector3(...tri.elbow).normalize(),lower=new T.Vector3(...tri.wrist).sub(new T.Vector3(...tri.elbow)).normalize();
+ // Preserve a stable bend plane instead of independent Euler twists.
+ const bendNormal=upper.clone().cross(lower).normalize();
+ const xAxis=bendNormal.clone().negate(),yAxis=upper.clone().negate(),zAxis=xAxis.clone().cross(yAxis).normalize();
+ const shoulderGoal=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,yAxis,zAxis));
+ const localLower=lower.applyQuaternion(shoulderGoal.clone().invert());
+ const elbowGoal=new T.Quaternion().setFromUnitVectors(down,localLower);
+ shoulder.quaternion.copy(base).slerp(shoulderGoal,blend);elbow.quaternion.copy(baseElbow).slerp(elbowGoal,blend);
+ return wrist;
+}
+function aimRoyalFan(T,root,model,wrist,axis,normal,edgeAngle,blend){
+ axis.normalize();normal.addScaledVector(axis,-normal.dot(axis)).normalize();
+ if(normal.lengthSq()<.001)normal.set(0,0,-1).addScaledVector(axis,axis.z).normalize();
+ const side=axis.clone().cross(normal).normalize(),c=Math.cos(edgeAngle),s=Math.sin(edgeAngle);
+ // Rotate the actual fan plane so its outer guard, not the center, meets the other paw.
+ const x=side.clone().multiplyScalar(c).addScaledVector(axis,s),y=axis.clone().multiplyScalar(c).addScaledVector(side,-s),z=x.clone().cross(y).normalize();
+ const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
+ model.updateWorldMatrix(true,true);
+ const parent=wrist.parent.getWorldQuaternion(new T.Quaternion()).invert(),world=model.getWorldQuaternion(new T.Quaternion());
+ const fanLocal=root.quaternion.clone().multiply(root.userData.fan.root.quaternion);
+ const goal=parent.multiply(world).multiply(desired).multiply(fanLocal.invert());
+ wrist.quaternion.slerp(goal,blend);
+}
 export function stepRoyalItem(T,root,dt,eligible,model){
- if(!root)return;
+ if(!root)return false;
  const p=stepRoyalFanIdle(root.userData.state,dt,{equipped:root.visible,stationary:eligible,blocked:!eligible});
  if(root.userData.lastOpen!==p.open){root.userData.fan.setOpen(p.open);root.userData.lastOpen=p.open;}
- if(!p.active)return;
+ if(!p.active)return false;
  const left=model.getObjectByName('L arm'),right=model.getObjectByName('R arm');
- const ls=left?.getObjectByName('Shoulder'),le=left?.getObjectByName('Elbow'),lw=left?.getObjectByName('Wrist');
- const rs=right?.getObjectByName('Shoulder'),re=right?.getObjectByName('Elbow');
- if(!ls||!le||!lw||!rs||!re)return;
- ls.rotation.x=T.MathUtils.lerp(ls.rotation.x,-1.35,p.raise);ls.rotation.z=T.MathUtils.lerp(ls.rotation.z,.38,p.raise);
- le.rotation.x=T.MathUtils.lerp(le.rotation.x,-.72,p.raise);
- lw.rotation.x=T.MathUtils.lerp(lw.rotation.x,-.25+.32*p.wave,p.raise);
- rs.rotation.x=T.MathUtils.lerp(rs.rotation.x,-1.15,p.opposite);rs.rotation.z=T.MathUtils.lerp(rs.rotation.z,-.38,p.opposite);re.rotation.x=T.MathUtils.lerp(re.rotation.x,-.65,p.opposite);
+ const pose=royalFanPoseTargets(p);
+ const lw=solveRoyalArm(T,left,pose.left,p.raise,-1);
+ const rw=solveRoyalArm(T,right,pose.right,p.raise*pose.tap,1);
+ if(!lw||!rw)return false;
+ const localPoint=(bone,point)=>model.worldToLocal(bone.localToWorld(point));
+ const grip=()=>localPoint(lw,new T.Vector3(...root.userData.nativeGripCenter));
+ const palm=()=>localPoint(rw,new T.Vector3(0,-.075,.04));
+ model.updateWorldMatrix(true,true);
+ const axis=new T.Vector3(...pose.axis).normalize();
+ // Project the blade forward toward cheek height; face normal points toward the avatar, not the camera.
+ const face=new T.Vector3(0,1.17,.85);
+ const center=grip().addScaledVector(axis,.61);
+ const normal=face.sub(center).normalize();
+ if(pose.tap>.001){
+  const hit=palm().sub(grip());
+  if(hit.lengthSq()>.001){
+   axis.lerp(hit.normalize(),pose.tap).normalize();
+   normal.lerp(new T.Vector3(0,0,-1),pose.tap).normalize();
+  }
+ }
+ const edgeAngle=1.288052987971815*p.open*pose.tap;
+ aimRoyalFan(T,root,model,lw,axis,normal,edgeAngle,p.raise);
+ model.updateMatrixWorld(true);
+ // Re-aim at the real opposite palm after wrist rotation has moved the grip.
+ if(pose.tap>.95&&p.raise>.95){
+  const direction=palm().sub(grip()).normalize();
+  aimRoyalFan(T,root,model,lw,direction,new T.Vector3(0,0,-1),edgeAngle,1);
+  model.updateMatrixWorld(true);
+ }
+ return true;
 }

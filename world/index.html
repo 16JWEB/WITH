@@ -2421,7 +2421,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=20');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=9');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=10');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3545,7 +3545,7 @@ function makeScarf(){
    // World idle: use wall-clock delta (capped), not slow-motion simulation dt on mobile.
    const moonNow=performance.now(),moonDt=Math.min(.25,Math.max(0,(moonNow-(updateCloth.moonAt??moonNow))/1000));updateCloth.moonAt=moonNow;
    moonCostume?.stepMoonIdle(T,cache.get('moon-wand'),moonDt,worldAccess()&&!document.hidden&&loading.hidden&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle',rig);
-   royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),dt,adminWorld&&hasAdminAccess()&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&castClock.mode!=='arrival'&&castClock.mode!=='departed',rig);
+   royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),moonDt,adminWorld&&hasAdminAccess()&&worldAccess()&&!document.hidden&&loading.hidden&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle',rig);
    if(pikachuCostume){
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';

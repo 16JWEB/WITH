@@ -1,11 +1,36 @@
 {
-  "stage": "WITH-ANIME-A-BODY-4",
-  "sourceCommit": "311abc2e8a496ff97babdc46a549788ec825d6d4",
-  "sourceRun": 48380213122,
-  "triangles": 188126,
+  "stage": "WITH-ANIME-A-BODY-9",
+  "sourceCommit": "98fabd4da0624d3ce7d40e3c450297c1ad403fc4",
+  "sourceRun": 48450055699,
+  "triangles": 260392,
   "qualityVariant": "high-original",
   "additionalMobileDecimation": false,
-  "sha256": "7eef35a851f589f748383bf6d2f4297ba34cd083499b3ca5abee7b62f9a4e81e",
+  "sha256": "a9f6ff449faa83c237f1229f7ee94c63daad100d507b655ee5e8b58d18d949be",
+  "headStage": "WITH-ANIME-A-15",
+  "shortsFit": [
+    {
+      "name": "B9 new ivory cuffed denim shorts",
+      "openingLoops": 3,
+      "patternComponents": 1,
+      "patternMethod": "shared-vertex sewn hip, saddle and leg panels",
+      "samples": 5634,
+      "outsideSamples": 89,
+      "minSignedGapM": -0.015071583911776543,
+      "centralCoverageSamples": 1674,
+      "centralCoverageMisses": 0
+    },
+    {
+      "name": "B9 new relaxed graphite sports shorts",
+      "openingLoops": 3,
+      "patternComponents": 1,
+      "patternMethod": "shared-vertex sewn hip, saddle and leg panels",
+      "samples": 6259,
+      "outsideSamples": 97,
+      "minSignedGapM": -0.014195114665199071,
+      "centralCoverageSamples": 1674,
+      "centralCoverageMisses": 0
+    }
+  ],
   "runtimeRetargetValidated": false,
   "adminOnlyPreview": true
 }

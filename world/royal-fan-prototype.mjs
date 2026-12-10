@@ -58,7 +58,7 @@ export function royalFourGentlemenTexture(T,compact=false){
 }
 
 export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
- const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V13';
+ const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V17';
  const gold=new T.MeshStandardMaterial({color:0xe0b65c,metalness:.58,roughness:.36});
  const lacquer=new T.MeshPhysicalMaterial({color:0x20171d,roughness:.45,clearcoat:.42,clearcoatRoughness:.36});
  const silk=texture??royalFourGentlemenTexture(T,compact);
@@ -68,8 +68,18 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  const add=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  for(let i=0;i<=n;i++){
   const pivot=new T.Group();root.add(pivot);const edge=i===0||i===n;
-  const rib=add(new T.BoxGeometry(edge?.019:.009,r,.009),edge?gold:lacquer,pivot);rib.position.y=r/2;
-  const strip=add(new T.BoxGeometry(edge?.010:.0025,r*.89,.011),gold,pivot);strip.position.y=r*.51;
+  // Each guard/rib is a continuous tapered solid from the common hinge to the tip.
+  // The exposed golden rib roots form the grip; there is no separate handle.
+  const w=edge?.012:.006,shape=new T.Shape();
+  shape.moveTo(-.009,-.020);shape.quadraticCurveTo(-.013,.009,-.011,.035);
+  shape.lineTo(-w,.095);shape.lineTo(-w*.70,r-.008);
+  shape.quadraticCurveTo(0,r+.005,w*.70,r-.008);shape.lineTo(w,.095);
+  shape.lineTo(.011,.035);shape.quadraticCurveTo(.013,.009,.009,-.020);shape.closePath();
+  const thickness=edge?.008:.002;
+  const rib=add(new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false,curveSegments:4}),gold,pivot);
+  rib.position.z=-thickness/2;rib.name=edge?'Continuous gold outer guard and grip':'Continuous gold rib root and shaft';
+  if(!edge){const dark=add(new T.BoxGeometry(w*1.35,r-.107,thickness+.001),lacquer,pivot);dark.position.y=(r+.107)/2;dark.name='Black finish on upper rib';}
+  const strip=add(new T.BoxGeometry(edge?.006:.0018,r-.11,thickness+.002),gold,pivot);strip.position.y=(r+.11)/2;
   ribs.push(pivot);
  }
  // Each leaf has a curved outer edge, separate pleat ridge, and UVs fixed to the open layout.
@@ -95,10 +105,9 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  // A gold cap on the far end and two narrow side strips, never a solid gold broad face.
  const tip=add(new T.BoxGeometry(.054,.014,.049),gold,folded);tip.position.y=.379;
  const pin=add(new T.SphereGeometry(.026,12,8),gold);pin.scale.z=.65;
- const handle=add(new T.CylinderGeometry(.018,.021,.105,compact?10:16),gold);handle.position.y=.047;
- for(const y of [.007,.087]){const collar=add(new T.TorusGeometry(.018,.003,6,12),gold);collar.rotation.x=Math.PI/2;collar.position.y=y;}
+ // Grip is the exposed integral rib bundle above the gold hinge.
  // A pivoted hanging cord. Direction is integrated in world space, independent of wrist roll.
- const hanging=new T.Group();root.add(hanging);hanging.position.y=-.013;
+ const hanging=new T.Group();root.add(hanging);hanging.position.y=-.020;
  const knot=add(new T.TorusGeometry(.016,.005,6,12),red,hanging);knot.position.y=-.014;
  const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red,hanging);cord.position.y=-.052;
  const tassel=new T.Group();hanging.add(tassel);tassel.position.y=-.084;
@@ -123,10 +132,10 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  function setOpen(f){
   f=Math.max(0,Math.min(1,f));folded.visible=f<.07;
   const angle=k=>(k/n-.5)*spread*Math.max(.012,f);
-  for(let i=0;i<=n;i++){ribs[i].rotation.z=-angle(i);ribs[i].position.z=(i-n/2)*.0015*(1-f);}
+  for(let i=0;i<=n;i++){ribs[i].rotation.z=-angle(i);ribs[i].position.z=(i-n/2)*.0025;}
   for(let i=0;i<n;i++){
    const {leaf,trim}=panels[i],p=leaf.geometry.attributes.position,t=trim.geometry.attributes.position;
-   const xyz=(rad,k)=>{const u=k/subdivisions,a=angle(i+u),z=(i+u-n/2)*.0015*(1-f)+Math.sin(Math.PI*u)*.006*f;return [Math.sin(a)*rad,Math.cos(a)*rad,z];};
+   const xyz=(rad,k)=>{const u=k/subdivisions,a=angle(i+u),z=(i+u-n/2)*.0025+Math.sin(Math.PI*u)*.006*f;return [Math.sin(a)*rad,Math.cos(a)*rad,z];};
    for(let j=0;j<=rows;j++)for(let k=0;k<=subdivisions;k++)p.setXYZ(j*(subdivisions+1)+k,...xyz(inner+(r-inner)*j/rows,k));
    for(let k=0;k<=subdivisions;k++)for(let j=0;j<2;j++){const v=xyz(r-.007+j*.007,k);v[2]+=.002;t.setXYZ(k*2+j,...v);}
    p.needsUpdate=t.needsUpdate=true;leaf.geometry.computeVertexNormals();trim.geometry.computeVertexNormals();

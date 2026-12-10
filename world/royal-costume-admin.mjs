@@ -1,4 +1,4 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=5';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=6';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
@@ -64,8 +64,8 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,axis,zAxis));
   const neutral=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY')).multiply(new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0)));
   fan.root.quaternion.copy(neutral.invert()).multiply(desired);fan.root.scale.setScalar(scale);
-  root.position.copy(contact).sub(new T.Vector3(0,.047,0).multiplyScalar(scale).applyQuaternion(fan.root.quaternion));
-  root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.045;
+  root.position.copy(contact).sub(new T.Vector3(0,.032,0).multiplyScalar(scale).applyQuaternion(fan.root.quaternion));
+  root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.039;
   root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
  }
  if(id==='royal-hat'){
@@ -310,10 +310,10 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
  const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
- const rest=[-.045,-.245,.135],rim=[.65,-.76,.08];
+ const rest=[-.045,-.245,.135],rim=[-.65,-.76,.08];
  // Start near the lower face, with the shoulder brought inward and forward.
  // Outward stroke is perpendicular to the red-guide rim in 3D, not lateral-only.
- const d=[-.76,-.65,.32],dot=d.reduce((s,x,i)=>s+x*rim[i],0)/rim.reduce((s,x)=>s+x*x,0);
+ const d=[-.76,.65,.32],dot=d.reduce((s,x,i)=>s+x*rim[i],0)/rim.reduce((s,x)=>s+x*x,0);
  const perpendicular=d.map((x,i)=>x-dot*rim[i]),length=Math.hypot(...perpendicular);
  const stroke=perpendicular.map(x=>x/length);
  const fan=[.095,-.055,.305].map((x,i)=>x+.105*p.wave*stroke[i]);
@@ -321,7 +321,7 @@ export function royalFanPoseTargets(p){
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
   // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
-  axis:[.40+.15*p.wave,.40+.15*p.wave,.84-.23*p.wave],rim,stroke,
+  axis:[-.40-.15*p.wave,.40+.15*p.wave,.84-.23*p.wave],rim,stroke,
   restAxis:[-.10,.10,.99],
   leftRoot:[.075,-.008,.145+.025*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
@@ -402,7 +402,7 @@ export function stepRoyalItem(T,root,dt,eligible,model){
  const axis=new T.Vector3(...pose.restAxis).lerp(new T.Vector3(...pose.axis),blend).normalize();
  // V15: target the visible outer-rim chord itself, not the shaft pitch.
  // In the avatar frontal plane (+X right, +Y up), the red guide descends
- // from upper left to lower right at roughly 48–51 degrees.
+ // from upper right to lower left at roughly 49 degrees (V17 mirrored).
  const rim=new T.Vector3(...pose.rim).normalize();
  const diagonalAxis=new T.Vector3(...pose.axis);
  diagonalAxis.addScaledVector(rim,-diagonalAxis.dot(rim)).normalize();

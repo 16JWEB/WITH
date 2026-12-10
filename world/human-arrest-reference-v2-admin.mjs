@@ -49,6 +49,19 @@ export function r35IsolatedJoint(a,r,z,j){
  if(dist(hip(a),hip(z))>scale*.22||dist(hip(r),mid(hip(a),hip(z)))>scale*.20)return null;
  return p;
 }
+// R37: original video visually reviewed at F897/900/903, F924/927/930,
+// F996/999/1002 and F1071/1074/1077. No matching large body excursion.
+// High confidence does not establish correct joint identity. Explicit repairs
+// only for the reviewed joints; interpolate adjacent candidates, not measured
+// 3D. Keep the original source and donor windows unchanged.
+const R37_SOURCE_REPAIRS=Object.freeze({900:[11,12,23,24,25,27],927:[23,24,25,26,27,28],999:[11,12,23,24,25,26],1074:[11,12,14,23,24,25,26,27,28]});
+export function r37RepairSourceRow(a,r,z){
+ const ids=R37_SOURCE_REPAIRS[r.frame*3];
+ if(!ids)return r;
+ if(a.frame!==r.frame-1||z.frame!==r.frame+1)throw Error('R37 requires adjacent samples');
+ const selected=new Set(ids),points=r.points.map((p,j)=>selected.has(j)?a.points[j].map((x,k)=>(x+z.points[j][k])/2):p.slice());
+ return {...r,points,flags:r.flags.map((v,j)=>selected.has(j)?1:v),confidence:r.confidence.map((v,j)=>selected.has(j)?Math.min(v,.59):v),r37RepairedJoints:ids.slice(),r37Provenance:'reviewed_source_spike_interpolation'};
+}
 export function stabilizeReference(d){
  const rows=validateReference(d),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  return rows.map((r,i)=>{
@@ -63,7 +76,7 @@ export function stabilizeReference(d){
    const dx=((p0[0]+p1[0])/2-p[0])*strength,dy=((p0[1]+p1[1])/2-p[1])*strength,k=Math.min(1,maxShift/Math.max(.001,Math.hypot(dx,dy)));
    return [p[0]+dx*k,p[1]+dy*k];
   });
-  return {...r,points};
+  return r37RepairSourceRow(a,{...r,points},z);
  });
 }
 

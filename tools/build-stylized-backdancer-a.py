@@ -1395,85 +1395,82 @@ for sign in (-1,1):
         cloth_detail(basic_short,[(sign*x,z) for x,z in [(.105,.969),(.126,.925),(.140,.875),(.147,.825),(.149,.766),(.148,.704)]]),.0015,basic_trim))
     basic("bottom",stroke("B9 sports waistband drawstring "+str(sign),
         cloth_detail(basic_short,[(0,.986),(sign*.014,.978),(sign*.018,.969),(sign*.011,.959)],offset=.003),.0012,basic_trim))
-# B13 fitted tank pattern from new continuous torso body surface.
-# Cut neckline and both armholes from a single connected surface.
-# Preserve clean seam edges, contrasting bindings and full modest coverage.
-def build_tank():
-    d=body.data.copy()
-    o=bpy.data.objects.new("B13 fitted seamless sleeveless sports tank",d)
-    bpy.context.collection.objects.link(o);o.matrix_world=body.matrix_world.copy()
-    d.materials.clear();d.materials.append(basic_m)
-    select_only([o]);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-    # Offset outward before trimming. This is a garment mesh independent of
-    # anatomy and follows the newly modeled torso rather than floating straps.
-    d.update()
-    for v in d.vertices:
-        p=v.co
-        if p.z>1.21:
-            # Slightly stronger clearance near armholes and neckline.
-            off=.0065
-        else:off=.008
-        v.co+=v.normal*off
-    bm=bmesh.new();bm.from_mesh(d)
-    for co,no in [((0,0,.982),(0,0,1)),((0,0,1.365),(0,0,-1)),
-                  ((-.110,0,0),(1,0,0)),((.110,0,0),(-1,0,0))]:
-        bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
-            dist=.00001,plane_co=co,plane_no=no,clear_inner=True)
-    # Curved neckline: scoop front, shallower at back. Leave broad shoulder
-    # strips in one mesh and cut away outer deltoid/arm surfaces.
-    to_remove=[]
-    for face in bm.faces:
-        c=face.calc_center_median()
-        x,y,z=c
-        front=max(0,min(1,(-y+.015)/.055))
-        neck_cut=1.345-.040*front
-        if abs(x)<.049 and z>neck_cut:to_remove.append(face)
-        elif abs(x)>.075 and z>1.244+.095*(1-min(1,(abs(x)-.075)/.035)):to_remove.append(face)
-    bmesh.ops.delete(bm,geom=to_remove,context="FACES")
-    # Remove isolated vertices and any tiny disconnected remnants.
-    bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context="VERTS")
-    rem=set(bm.verts);groups=[]
-    while rem:
-        root=rem.pop();todo=[root];group=[root]
-        while todo:
-            v=todo.pop()
-            for e in v.link_edges:
-                q=e.other_vert(v)
-                if q in rem:rem.remove(q);todo.append(q);group.append(q)
-        groups.append(group)
-    for group in sorted(groups,key=len,reverse=True)[1:]:
-        bmesh.ops.delete(bm,geom=group,context="VERTS")
-    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
-    boundary=[e for e in bm.edges if e.is_boundary]
-    assert len(boundary)>20,"tank openings not created"
-    # Real binding follows the generated cloth boundary, not an arbitrary
-    # ribbon floating above the body.
-    edge_paths=[(tuple(e.verts[0].co),tuple(e.verts[1].co)) for e in boundary]
-    bm.to_mesh(d);bm.free();d.update()
-    for f in d.polygons:f.use_smooth=True
-    mod=o.modifiers.new("B13 garment surface smoothing","SMOOTH")
-    mod.factor=.40;mod.iterations=7
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    mod=o.modifiers.new("B13 fabric thickness","SOLIDIFY");mod.thickness=.0025;mod.offset=0
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    o["with_pattern_method"]="continuous fitted tank with real openings"
-    return normals_out(o),edge_paths
-top_shell,edges=build_tank();basic("top",top_shell)
-# Subtle binding on neckline, armholes and hem: one mesh built from the
-# edge segments as tiny rounded strips, not isolated objects per edge.
-trimv=[];trimf=[]
-for p,q in edges:
-    p=Vector(p);q=Vector(q)
-    if (p-q).length<.0001:continue
-    axis=(q-p).normalized();side=axis.cross(Vector((0,0,1)))
-    if side.length<.01:side=axis.cross(Vector((0,1,0)))
-    side.normalize();other=axis.cross(side).normalized()
-    j=len(trimv);n=8
-    for c in (p,q):
-        for k in range(n):trimv.append(tuple(c+.0014*(side*cos(2*pi*k/n)+other*sin(2*pi*k/n))))
-    for k in range(n):
-        l=(k+1)%n;trimf.append((j+k,j+l,j+n+l,j+n+k))
-if trimf:basic("top",mesh("B13 fitted tank neckline armhole and hem binding",trimv,trimf,basic_trim))
+# B18 smooth tailored tank: independently authored quad pattern, no
+# copied voxel surface or jagged edge trimming. Shoulder straps share the
+# original torso edge vertices, forming a single sewn garment.
+tv=[];tf=[];tm=[];n=96
+def add_v(p):tv.append(tuple(p));return len(tv)-1
+def face(f,matid=0):tf.append(tuple(f));tm.append(matid)
+rows=[
+    (.982,.102,.076,.012),(.991,.103,.077,.012),
+    (1.030,.094,.069,.010),(1.085,.096,.071,.010),
+    (1.137,.110,.077,.011),(1.192,.125,.082,.013),
+    (1.222,.132,.080,.015)]
+for i,(z,rx,ry,cy) in enumerate(rows):
+    for j in range(n):
+        a=2*pi*j/n
+        add_v((rx*sin(a),cy-ry*cos(a),z))
+        if i:
+            k=i*n+j;l=i*n+(j+1)%n
+            face((k-n,l-n,l,k),1 if i==1 else 0)
+# Smooth upper edge, underarms remain below the exposed shoulder.
+for k in range(1,13):
+    t=k/12
+    for j in range(n):
+        a=2*pi*j/n;front=cos(a)
+        edge=1.232+.059*abs(front)**1.25+.015*max(0,-front)
+        z=1.222+(edge-1.222)*t
+        x=(.132-.023*t)*sin(a)
+        y=.015-(.080-.006*t)*cos(a)
+        add_v((x,y,z))
+        i=len(rows)+k-1;v=i*n+j;u=i*n+(j+1)%n
+        face((v-n,u-n,u,v),1 if k==12 else 0)
+top=[(len(rows)+11)*n+j for j in range(n)]
+# Connect the front and rear strap edges directly to the tank perimeter.
+# Broad straps are curved across the clavicle rather than upright tabs.
+for side in (-1,1):
+    front=[top[(side*j)%n] for j in range(7,14)]
+    back=[top[(48-side*j)%n] for j in range(7,14)]
+    prev=front
+    for k in range(1,25):
+        t=k/25;ids=[]
+        for j,(f,b) in enumerate(zip(front,back)):
+            p=Vector(tv[f]);q=Vector(tv[b]);v=p.lerp(q,t)
+            v.z+=.055*sin(pi*t)
+            # Center shoulder slope falls toward the outer edge.
+            v.z-=.006*(j/6)*sin(pi*t)
+            ids.append(add_v(v))
+        for j in range(6):face((prev[j],prev[j+1],ids[j+1],ids[j]),1 if j in (0,5) else 0)
+        prev=ids
+    for j in range(6):face((prev[j],prev[j+1],back[j+1],back[j]),1 if j in (0,5) else 0)
+# Project the cloth outwards only when it intersects the body in front/back.
+# This adjusts the smooth panel vertices, never copies body topology.
+from mathutils.bvhtree import BVHTree
+bpy.context.view_layer.update()
+bv=BVHTree.FromPolygons([body.matrix_world@v.co for v in body.data.vertices],[list(f.vertices) for f in body.data.polygons])
+tank_fit_adjustments=0
+for i,(x,y,z) in enumerate(tv):
+    if z>1.318 or abs(y-.015)<.020:continue
+    side=1 if y>.015 else -1
+    hit,norm,idx,dist=bv.ray_cast(Vector((x,side*.30,z)),Vector((0,-side,0)),.6)
+    if hit is not None and (hit.y-.015)*side>.008 and (y-hit.y)*side<.004:
+        tv[i]=(x,hit.y+side*.004,z);tank_fit_adjustments+=1
+top_shell=basic("top",mesh("B18 smooth continuous tailored sports tank",tv,tf,basic_m))
+top_shell.data.materials.append(basic_trim)
+for f,i in zip(top_shell.data.polygons,tm):f.material_index=i
+bm=bmesh.new();bm.from_mesh(top_shell.data)
+bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+assert all(e.is_manifold or e.is_boundary for e in bm.edges)
+bm.to_mesh(top_shell.data);bm.free()
+select_only([top_shell])
+mod=top_shell.modifiers.new("B18 smooth garment surface","SMOOTH");mod.factor=.28;mod.iterations=3
+bpy.ops.object.modifier_apply(modifier=mod.name)
+mod=top_shell.modifiers.new("B18 fabric lining","SOLIDIFY");mod.thickness=.0025;mod.offset=-1
+bpy.ops.object.modifier_apply(modifier=mod.name)
+normals_out(top_shell)
+for f in top_shell.data.polygons:f.use_smooth=True
+top_shell["with_pattern_method"]="independent smooth quad torso with shared shoulder straps"
+top_shell["with_fit_adjusted_vertices"]=tank_fit_adjustments
 # B12 separate black open-toe slides. No front toe cap, heel enclosure or
 # sock geometry. Single wide curved vamp bridges the actual foot instep.
 slide_rubber=mat("B12 matte black rubber sole",(.012,.013,.016),.96,.12)
@@ -1661,7 +1658,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B13 body-fitted continuous tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":25,"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":25,"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,

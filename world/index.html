@@ -1303,7 +1303,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    for(const [name,key,basic] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;row.append(title);
     const controls=document.createElement('div');controls.className='motion-row-controls';
     const pick=document.createElement('select');pick.setAttribute('aria-label',name);
-    for(const [v,label] of [[key==='effect'?'none':'basic',basic],['skate',key==='effect'?'스케이트 이펙트':'스케이트']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label+(v==='skate'&&!owned?' · 미습득':'');opt.disabled=v==='skate'&&!owned;pick.append(opt);}
+    for(const [v,label] of [[key==='effect'?'none':'basic',basic],['skate',key==='effect'?'스케이트 이펙트':'스케이트']]){const opt=document.createElement('option');opt.value=v;opt.textContent=label+(v==='skate'?(owned?' (보유중)':' · 미습득'):'');opt.disabled=v==='skate'&&!owned;pick.append(opt);}
     pick.value=selected[key];pick.onchange=()=>{if(!worldAccess()||!motionLoadout.select(key,pick.value)){pick.value=motionLoadout.value[key];panel.querySelector('[data-error]').textContent='장착을 저장하지 못했습니다.';return;}if(key==='effect'&&!skateEffect()){dashTrail.clear();skateWindFX?.clear();}chooseMotionPreview(key);renderMotion();};
     const play=document.createElement('button');play.type='button';play.className='motion-preview-play';play.textContent='미리보기';play.setAttribute('aria-label',name+' 미리보기');play.onclick=()=>chooseMotionPreview(key);controls.append(pick,play);row.append(controls);list.append(row);}
    return;

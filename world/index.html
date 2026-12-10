@@ -4074,7 +4074,7 @@ function makeScarf(){
   }
   function refreshSets(){
    let visible=0;
-   for(const set of AVATAR_SETS){const b=setButtons.get(set.id),parts=ownedSetParts(set,items,isOwned);b.hidden=!parts.length;b.disabled=!parts.length;b.textContent=set.name+' '+parts.length+'/'+set.parts.length;b.setAttribute('aria-pressed',String(parts.length>0&&parts.every(itemOn)));b.setAttribute('aria-label',set.name+' · 보유 '+parts.length+'/'+set.parts.length+' 부위 장착');if(parts.length)visible++;}
+   for(const set of AVATAR_SETS){const b=setButtons.get(set.id),parts=ownedSetParts(set,items,isOwned);b.hidden=!parts.length;b.disabled=!parts.length;b.textContent=set.name.replace(/\s*세트\s*$/u,'')+' '+parts.length+'/'+set.parts.length;b.setAttribute('aria-pressed',String(parts.length>0&&parts.every(itemOn)));b.setAttribute('aria-label',set.name+' · 보유 '+parts.length+'/'+set.parts.length+' 부위 장착');if(parts.length)visible++;}
    setActions.hidden=!visible;
   }
   function refresh(message='보유한 아바타를 선택하세요.'){

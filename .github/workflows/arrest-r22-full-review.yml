@@ -1,4 +1,4 @@
-name: Arrest R22 full JUNI 2I-5 motion review
+name: Arrest R23 full JUNI 2I-5 motion review
 on:
   workflow_dispatch:
   push:
@@ -78,6 +78,7 @@ jobs:
               return state;
             };
             await frame.locator('#fullR19').click();
+            await frame.locator('#rigOverlay').uncheck();
             await frame.waitForFunction(()=>document.querySelector('#stage').dataset.fullR19==='true',{}, {timeout:60000});
             assert.equal(await frame.locator('#seek').getAttribute('min'),'0');
             assert.equal(await frame.locator('#seek').getAttribute('max'),'1236');
@@ -96,7 +97,7 @@ jobs:
             }
             assert.equal(report.fullSamples.length,1236);
             assert.equal(errors.length,0,errors.join('\n'));
-            report.rigOverlay=false;report.status='rendered';report.errors=errors;report.model='2I-5 head/hair on 2E body, experimental neck seam';report.sourceVideoUploaded=false;
+            report.commit=process.env.GITHUB_SHA;report.rigOverlay=false;report.status='rendered';report.errors=errors;report.model='2I-5 head/hair on 2E body, experimental neck seam';report.sourceVideoUploaded=false;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
           finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
           JS
@@ -104,12 +105,12 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R22_2I5_clean_41.2s.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R23_2I5_clean_41.2s.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r22-clean-juni-2i5
+          name: arrest-r23-clean-juni-2i5
           path: |
             /tmp/arrest-r7/output/report.json
-            /tmp/arrest-r7/output/JUNI_R22_2I5_clean_41.2s.mp4
-          retention-days: 3
+            /tmp/arrest-r7/output/JUNI_R23_2I5_clean_41.2s.mp4
+          retention-days: 14

@@ -2416,7 +2416,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let gamstCostume=null;
   if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=25');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
-  if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=15');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
+  if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=16');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
   if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
@@ -3539,6 +3539,8 @@ function makeScarf(){
    const drive=dance?dance.speed*danceGain:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8&&floor<.25&&!dance.recovering:!!(groundDash||dashing||axel);
    moonCostume?.stepMoonHair(cache.get('moon-hair'),dt,drive,!!seat||!!rideState||isCasting()||!worldAccess()||floor>.75);
    moonCostume?.stepMoonWand(cache.get('moon-wand'),dt);
+   // Moon Stick idle is world-only; movement, menus, casting and other animations take priority.
+   moonCostume?.stepMoonIdle(T,cache.get('moon-wand'),dt,worldAccess()&&!document.hidden&&loading.hidden&&!dialog.open&&!arcadeUI?.isOpen&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle',rig);
    royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),dt,adminWorld&&hasAdminAccess()&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&castClock.mode!=='arrival'&&castClock.mode!=='departed',rig);
    if(pikachuCostume){
     syncPikachuLive();

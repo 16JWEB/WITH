@@ -310,16 +310,19 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
  const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
- const rest=[-.045,-.245,.135],rim=[-.65,-.76,0];
- // V18: front-view blue guide, upper-right/lower-left across the fixed diagonal rim.
- // Avatar local -X projects to the viewer's right; +Y is upward.
- // Keep the grip at constant forward depth, not sweeping into/out of the face.
+ const rest=[-.045,-.245,.135],rim=[.72,-.69,0];
+ // Native +Z front camera: +X is screen right, +Y up.
+ // The photographed blue rim guide runs upper-left to lower-right.
+ // Swing along its perpendicular, up-right on the inward stroke and
+ // down-left on the outward return, not along the depth of the face.
  const length=Math.hypot(rim[0],rim[1]);
- const stroke=[rim[1]/length,-rim[0]/length,0];
- const fan=[.095,-.055,.335].map((x,i)=>x+.135*p.wave*stroke[i]);
- // Rock the fan around its diagonal chord, with no spinning about its handle.
- const theta=(23+22*p.wave)*Math.PI/180;
- const rockingAxis=[stroke[0]*Math.sin(theta),stroke[1]*Math.sin(theta),Math.cos(theta)];
+ const stroke=[-rim[1]/length,rim[0]/length,0];
+ const fan=[.045,-.035,.335].map((x,i)=>x+.100*p.wave*stroke[i]);
+ // The blade projects out from the gripping paw, away from the cheek.
+ // Rock its plane about the fixed diagonal chord while keeping the shaft
+ // on the outward side; the hand travels on the perpendicular line.
+ const theta=(34+19*p.wave)*Math.PI/180;
+ const rockingAxis=[-stroke[0]*Math.sin(theta),-stroke[1]*Math.sin(theta),Math.cos(theta)];
  const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],

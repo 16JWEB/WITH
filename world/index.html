@@ -3709,10 +3709,49 @@ function makeScarf(){
    @media(any-pointer:coarse),(max-width:650px) and (orientation:portrait){
     #avatarInventory .avatar-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"preview" "equipment" "presets";grid-template-rows:auto auto auto;gap:5px}
    }
+   /* Header, tabs and character fitting stay visible; only the item/preset pane scrolls. */
+   #avatarInventory[open]{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+   #avatarInventory .avatar-head{flex:0 0 auto;position:relative;top:auto;margin:0;padding:0 0 3px}
+   #avatarInventory .avatar-item-tabs{flex:0 0 auto;margin:3px 0;gap:3px}
+   #avatarInventory .avatar-item-tabs button{min-height:28px;padding:2px 4px;line-height:1.15}
+   #avatarInventory .avatar-layout{flex:1 1 auto;min-height:0;overflow:hidden;grid-template-areas:none;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:6px;align-items:start}
+   #avatarInventory .avatar-preview-section{grid-area:auto;min-width:0}
+   #avatarInventory .avatar-scroll{min-width:0;min-height:0;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;align-self:stretch;padding-right:2px}
+   #avatarInventory .avatar-equipment-section,#avatarInventory .avatar-presets-section{grid-area:auto;min-width:0}
+   #avatarInventory .avatar-preview-section>h3{margin:2px 0 3px}
+   #avatarInventory .preview-tools{gap:3px;margin-top:3px}
+   #avatarInventory .preview-tools button{min-height:28px;padding:2px 1px;line-height:1.15}
+   #avatarInventory button.preview-clear{margin-top:3px;min-height:27px;padding:2px 4px;line-height:1.2;font-size:11px}
+   #avatarInventory button.avatar-slot{min-height:30px;padding:2px 1px;line-height:1.1;gap:1px}
+   #avatarInventory button.avatar-slot:disabled{opacity:1;color:inherit;cursor:default}
+   #avatarInventory button.avatar-slot.active{cursor:pointer}
+   #avatarInventory .avatar-spellbook{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 0}
+   #avatarInventory .avatar-spellbook h3{margin:3px 0}
+   #avatarInventory .spellbook-card{padding:5px 6px}
+   #avatarInventory .spellbook-card p,#avatarInventory .spellbook-status{margin:3px 0;line-height:1.35}
+   #avatarInventory .spellbook-card button{min-height:30px;padding:3px 5px}
+   @media(any-pointer:coarse),(max-width:650px) and (orientation:portrait){
+    #avatarInventory{padding:6px}
+    #avatarInventory .avatar-layout{display:flex;flex-direction:column;gap:4px}
+    #avatarInventory .avatar-preview-section{flex:0 0 auto;width:100%}
+    #avatarInventory .avatar-scroll{flex:1 1 auto;width:100%;box-sizing:border-box}
+    #avatarInventory .avatar-preview{height:clamp(80px,17dvh,132px)}
+    #avatarInventory .avatar-head button{min-height:29px;padding:2px 5px}
+    #avatarInventory h3{margin:4px 0 3px}
+    #avatarInventory button.avatar-cell{min-height:32px;padding:2px 1px;line-height:1.1}
+    #avatarInventory .avatar-icon{font-size:15px}
+    #avatarInventory .avatar-bag,#avatarInventory .avatar-slots{gap:3px}
+    #avatarInventory .avatar-actions{margin-top:4px;gap:3px}
+    #avatarInventory .avatar-actions button,#avatarInventory .preset-row button{min-height:29px;padding:2px 4px}
+   }
+   @media(max-height:460px) and (orientation:landscape){
+    #avatarInventory .avatar-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+    #avatarInventory .avatar-preview{height:clamp(60px,22dvh,105px)}
+   }
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><div class="avatar-scroll"><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;justify-content:flex-end;gap:3px;padding:2px 4px;margin:0;border:1px solid #977345;border-radius:6px;background:#332b22;color:#ffe4a1;min-width:0;flex:1 1 auto}#avatarInventory .with-coin-wallet img{width:17px;height:17px;flex:none}#avatarInventory .with-coin-wallet span{display:none}#avatarInventory .with-coin-wallet strong{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:9px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');row.setAttribute('aria-label','위드코인 잔액');
@@ -3754,8 +3793,8 @@ function makeScarf(){
    learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
    function showLearned(){clear();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
 
-   function selectTab(tab){active=tab==='general'?'general':'avatar';layout.hidden=active==='general';spell.hidden=active!=='general';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();}
-   refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='none'?'보유한 일반 아이템이 없습니다. 시작 길목의 산타에게 마법서를 받으세요.':state==='learned'?'보유한 일반 아이템이 없습니다.':'마법서를 읽어 스킬을 습득하세요.';};
+   function selectTab(tab){active=tab==='general'?'general':'avatar';layout.hidden=active==='general';spell.hidden=active!=='general';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='general')spell.scrollTop=0;else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
+   refreshSpellbook=()=>{const state=portalBook.state;card.hidden=state!=='received';generalTab.textContent='일반 아이템 '+(state==='received'?'(1)':'(0)');generalTab.classList.toggle('has-book',state==='received');desc.textContent=state==='received'?'마법서를 읽어 스킬을 습득하세요.':portalBook.unlocked?'순간이동 스킬 습득 완료 · 보유한 일반 아이템이 없습니다.':'보유한 일반 아이템이 없습니다.';};
    avatarTab.onclick=()=>selectTab('avatar');generalTab.onclick=()=>selectTab('general');
    read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
@@ -3805,8 +3844,8 @@ function makeScarf(){
   window.addEventListener('scroll',()=>{if(touchLayout.matches&&dialog.open)fitWindow();},{passive:true});
   if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
-  for(const [id,label] of slots){const cell=document.createElement('div');cell.className='avatar-slot';const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);slotGrid.append(cell);slotEls.set(id,{cell,icon});}
-  for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.shortName||(isPikachu(item)?item.name:item.slot==='head'?'산타 모자':'목도리');b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
+  for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
+  for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';icon.textContent=item.icon;const label=document.createElement('span');label.textContent=item.shortName||item.name;b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
   for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
 
 
@@ -3996,7 +4035,7 @@ function makeScarf(){
    setActions.hidden=!visible;
   }
   function refresh(message='보유한 아바타를 선택하세요.'){
-   for(const [id,{cell,icon}] of slotEls){const item=items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);icon.textContent=item?item.icon:'—';cell.title=item?item.name:'미장착';}
+   for(const [id,{cell,icon,label}] of slotEls){const item=items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);cell.disabled=!item;icon.textContent=item?item.icon:'—';cell.title=item?item.name+' · 눌러서 해제':'미장착';cell.setAttribute('aria-label',label+' · '+(item?item.name+' 해제':'미장착'));}
    for(const item of items){const on=itemOn(item),b=itemEls.get(item.id),owned=isOwned(item.id);b.disabled=!owned;b.style.display=owned?'':'none';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',item.name+(on?' · 장착 중, 해제':' · 장착'));}
    dialog.querySelector('[data-owned-count]').textContent='보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30';
    for(const cell of bag.querySelectorAll('[data-paid-placeholder]'))cell.remove();for(const item of paidItems)if(!isOwned(item.id)){const cell=document.createElement('div');cell.className='avatar-cell';cell.dataset.paidPlaceholder='';cell.setAttribute('aria-hidden','true');bag.append(cell);}
@@ -4027,7 +4066,7 @@ function makeScarf(){
    if(previewActive)stopPreview();
    // Opening a non-modal inventory is not a door interaction: allow running, jumping, dash and recovery.
    if(!loading.hidden||doorTransition||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return;
-   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(portalBook.state==='received')showSpellInventory();dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
+   menu(false);refresh();refreshPresets();refreshSpellbook();if(withCoinWallet&&worldAccess())void withCoinWallet.refresh();dialog.show();if(portalBook.state==='received')showSpellInventory();dialog.querySelector('.avatar-scroll').scrollTop=0;dialog.scrollTop=0;fitWindow();toggle.setAttribute('aria-expanded','true');
    try{startPreview();}catch(error){stopPreview();previewStatus.textContent='미리보기 초기화 실패 · 장착 및 저장 기능은 사용 가능';console.warn('Avatar preview unavailable',error);}
   }
   openSpellInventory=()=>{if(!avatarAccess()||!portalBook)return;if(!dialog.open)open();if(dialog.open){showSpellInventory();dialog.scrollTop=0;}};

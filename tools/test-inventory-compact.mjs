@@ -1,0 +1,14 @@
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const source=await readFile(new URL('../world/index.html',import.meta.url),'utf8');
+assert(source.includes('class="avatar-scroll"><section class="avatar-equipment-section"'));
+assert(source.includes('#avatarInventory[open]{display:flex;flex-direction:column;overflow:hidden'));
+assert(source.includes('#avatarInventory .avatar-scroll{min-width:0;min-height:0;max-height:100%;overflow-y:auto'));
+assert(source.includes('button.preview-clear{margin-top:3px;min-height:27px'));
+assert(source.includes('cell.dataset.equipmentSlot=id;'));
+assert(source.includes("delete equipped[id];commit(item.name+' 해제');"));
+assert(source.includes('순간이동 스킬 습득 완료 · 보유한 일반 아이템이 없습니다.'));
+assert(!source.includes('보유한 일반 아이템이 없습니다. 시작 길목의 산타에게 마법서를 받으세요.'));
+const scripts=[...source.matchAll(/<script\s+type="module"[^>]*>([\s\S]*?)<\/script>/g)];
+assert(scripts.length>0);
+console.log('Inventory compact layout, fixed preview, slot removal and learned copy source checks passed');

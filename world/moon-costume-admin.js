@@ -59,17 +59,50 @@ export function createMoonItem(T,id,model,sample,compact=false){
   tube([fit(1.79,-.43,.09),fit(1.73,0,.10),fit(1.79,.43,.09)],.024,gold);ell(...fit(1.735,0,.12),.064,.075,.033,red);
  }else if(id==='moon-wand'){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Moon wand wrist unavailable');
-  const wand=new T.Group();root.add(wand);wand.position.set(-.092,-.08,.155);wand.rotation.set(.13,0,.78);
-  const cyl=(y,r,h,m)=>{const o=mesh(new T.CylinderGeometry(r,r,h,n),m,wand);o.position.y=y;return o;};
-  cyl(.20,.044,.60,pink);cyl(.49,.061,.075,gold);cyl(-.09,.055,.055,gold);ell(0,-.13,0,.061,.063,.061,gold,wand);
-  ell(0,.56,0,.092,.072,.061,gold,wand);ell(0,.56,.051,.047,.047,.025,gem,wand);
-  const moon=crescent(.28,wand);moon.position.set(0,.81,0);moon.rotation.z=Math.PI/2;
-  const crystalMaterial=new T.MeshPhysicalMaterial({color:0xffc4ff,roughness:.15,metalness:.12,clearcoat:1,emissive:0xb64cf5,emissiveIntensity:.65});
-  const crystal=mesh(new T.IcosahedronGeometry(.105,1),crystalMaterial,wand);crystal.position.set(.015,.86,.045);
-  for(const y of [.44,.48,-.055]){const ring=mesh(new T.TorusGeometry(.052,.009,8,n),gold,wand);ring.rotation.x=Math.PI/2;ring.position.y=y;}
-  for(const side of [-1,1])for(let j=0;j<3;j++){const feather=ell(side*(.075+j*.023),.54+j*.027,.008,.061,.021,.025,gold,wand);feather.rotation.z=side*(.35+j*.13);}
-  // Localized translucent halo, no dynamic light or whole-screen effect.
-  const halo=mesh(new T.SphereGeometry(.12,16,10),new T.MeshBasicMaterial({color:0xffbafa,transparent:true,opacity:.12,depthWrite:false}),wand);halo.position.copy(crystal.position);
+  const wand=new T.Group();wand.name='Moon Stick · sculpted crescent';root.add(wand);wand.position.set(-.105,-.08,.185);wand.rotation.set(.06,0,.56);
+  const polished=new T.MeshPhysicalMaterial({color:0xffc34f,metalness:.24,roughness:.25,clearcoat:.65,clearcoatRoughness:.24});
+  const rim=mat(0xe4a12f,.32,.3),creamGold=mat(0xffe6a0,.36,.15);
+  const handleMaterial=new T.MeshPhysicalMaterial({color:0xef519c,metalness:.05,roughness:.25,clearcoat:.85,clearcoatRoughness:.18});
+  const ruby=new T.MeshPhysicalMaterial({color:0xc91e65,roughness:.2,clearcoat:1,emissive:0x620b32,emissiveIntensity:.16});
+  const violet=new T.MeshPhysicalMaterial({color:0xa444d4,roughness:.23,clearcoat:.9});
+  const extr=(shape,depth,bevel,material)=>mesh(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:3,bevelThickness:bevel,bevelSize:bevel,steps:1,curveSegments:compact?18:32}),material,wand);
+  const cylinder=(y,top,bottom,h,m)=>{const o=mesh(new T.CylinderGeometry(top,bottom,h,n),m,wand);o.position.y=y;return o;};
+  const ring=(y,r,t,m)=>{const o=mesh(new T.TorusGeometry(r,t,8,n),m,wand);o.rotation.x=Math.PI/2;o.position.y=y;return o;};
+  // Tapered pink lacquer grip, thick rounded gold pommel and raised collar rings.
+  cylinder(.18,.052,.047,.60,handleMaterial);
+  cylinder(.49,.076,.061,.062,polished);ring(.465,.064,.009,rim);ring(.52,.073,.009,creamGold);
+  cylinder(-.12,.066,.056,.052,polished);ring(-.092,.064,.009,creamGold);
+  ell(0,-.173,0,.065,.075,.065,polished,wand);
+  // A single solid crescent, open to the upper left. Bottom of moon joins the crest.
+  const shape=new T.Shape();shape.moveTo(-.268,.212);
+  shape.bezierCurveTo(-.256,.082,-.125,-.017,.022,0);
+  shape.bezierCurveTo(.235,.015,.352,.188,.311,.361);
+  shape.bezierCurveTo(.281,.485,.167,.557,.040,.534);
+  shape.bezierCurveTo(.179,.482,.235,.354,.181,.242);
+  shape.bezierCurveTo(.109,.095,-.132,.074,-.268,.212);shape.closePath();
+  const moon=extr(shape,.048,.009,polished);moon.name='Single upright crescent';moon.position.set(0,.657,-.024);
+  // Bright inset line follows the outer curve instead of an extra disconnected crescent.
+  const outline=[[-.240,.168],[-.166,.073],[-.055,.025],[.075,.025],[.204,.089],[.279,.204],[.285,.337],[.230,.446],[.140,.507]];
+  for(const z of [-.036,.084])tube(outline.map(([x,y])=>[x,y+.657,z-.024]),.006,creamGold,wand);
+  // Pink medallion, gold inner bezel, violet center and symmetrical feathered crest.
+  ell(0,.576,0,.107,.110,.048,handleMaterial,wand);
+  for(const side of [-1,1]){
+   const z=side*.045;
+   ell(0,.578,z,.084,.086,.022,polished,wand);ell(0,.585,side*.063,.052,.052,.018,violet,wand);
+   for(const sign of [-1,1])for(let j=0;j<3;j++){
+    const feather=ell(sign*(.076+j*.022),.640+j*.020,z,.066,.021,.019,polished,wand);
+    feather.rotation.z=sign*(.22+j*.12);
+   }
+   ell(0,.652,z,.047,.048,.023,creamGold,wand);ell(0,.653,side*.066,.033,.035,.016,ruby,wand);
+  }
+  // Crystal sits in the hollow of the crescent, not outside its silhouette.
+  ell(-.014,.774,0,.064,.023,.050,polished,wand);
+  const crystalMaterial=new T.MeshPhysicalMaterial({color:0xd6b8ff,roughness:.18,metalness:.04,clearcoat:1,emissive:0x7041b5,emissiveIntensity:.24,flatShading:true});
+  const crystal=mesh(new T.IcosahedronGeometry(.078,1),crystalMaterial,wand);crystal.name='Faceted lavender crystal';crystal.position.set(-.014,.849,0);
+  const facets=new T.LineSegments(new T.EdgesGeometry(crystal.geometry,8),new T.LineBasicMaterial({color:0x9a75bf,transparent:true,opacity:.46}));crystal.add(facets);
+  // Gold star badge on both sides of the shaft, plus a smaller embossed star above.
+  function starBadge(y,r,z){const star=new T.Shape();for(let j=0;j<10;j++){const a=Math.PI/2+j*Math.PI/5,rr=j%2?r*.43:r,x=Math.cos(a)*rr,yy=Math.sin(a)*rr;if(j===0)star.moveTo(x,yy);else star.lineTo(x,yy);}star.closePath();const badge=extr(star,.008,.003,polished);badge.position.set(0,y,z);if(z<0)badge.rotation.y=Math.PI;return badge;}
+  for(const sign of [-1,1]){starBadge(-.015,.043,sign*.047);starBadge(.345,.020,sign*.050);}
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
   // 20% longer blouse, extending down while retaining the shoulder line.

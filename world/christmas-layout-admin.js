@@ -620,7 +620,7 @@ export function buildChristmas(T){
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
  for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}
- const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)},auroraClock:{value:0},auroraStrength:{value:0}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; uniform float auroraClock,auroraStrength; void main(){vec3 d=normalize(vDir);float h=d.y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));float t=auroraClock*.045;float a=atan(d.x,d.z);float q=(h-.64-.055*sin(a*2.0+t))/.24;float belt=exp(-q*q);vec2 az=d.xz/max(length(d.xz),.001);float north=smoothstep(.77,.97,-az.y);float west=smoothstep(.82,.98,-az.x);float east=smoothstep(.84,.98,dot(az,vec2(.71,.704)));float lobes=max(north,max(.62*west,.52*east));float skyFade=smoothstep(.14,.32,h);vec3 glow=mix(vec3(.035,.22,.14),vec3(.12,.035,.20),.5+.5*sin(a*2.0+t*.8));c+=auroraStrength*skyFade*lobes*glow*belt*.31;gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
+ const sky=new T.Mesh(new T.SphereGeometry(260,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{upper:{value:new T.Color(0x42648f)},middle:{value:new T.Color(0x849fc5)},lower:{value:new T.Color(0xc5d7e8)},auroraClock:{value:0},auroraStrength:{value:0}},vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vDir; uniform vec3 upper; uniform vec3 middle; uniform vec3 lower; uniform float auroraClock,auroraStrength; void main(){vec3 d=normalize(vDir);float h=d.y;vec3 c=mix(lower,middle,smoothstep(-0.08,0.33,h));c=mix(c,upper,smoothstep(0.25,0.92,h));float t=auroraClock*.045;float a=atan(d.x,d.z);float q=(h-.512-.055*sin(a*2.0+t))/.24;float belt=exp(-q*q);vec2 az=d.xz/max(length(d.xz),.001);float north=smoothstep(.77,.97,-az.y);float west=smoothstep(.82,.98,-az.x);float east=smoothstep(.84,.98,dot(az,vec2(.71,.704)));float lobes=max(north,max(.62*west,.52*east));float skyFade=smoothstep(.14,.32,h);vec3 glow=mix(vec3(.035,.22,.14),vec3(.12,.035,.20),.5+.5*sin(a*2.0+t*.8));c+=auroraStrength*skyFade*lobes*glow*belt*.31;gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));sky.renderOrder=-100;root.add(sky);
  const stars=[];for(let i=0;i<220;i++){const a=rand()*TAU,y=.26+rand()*.70,k=Math.sqrt(1-y*y)*243;stars.push(Math.cos(a)*k,y*243,Math.sin(a)*k);}
  const starField=new T.BufferGeometry();starField.setAttribute('position',new T.Float32BufferAttribute(stars,3));const skyStars=new T.Points(starField,new T.PointsMaterial({color:0xeaf0ff,size:.15,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false,fog:false}));root.add(skyStars);
  // Single baked moon texture: no runtime lighting, extra geometry, or network asset.
@@ -804,11 +804,11 @@ export function buildExpansion(T,winter){
  // Layout preview only: flat-world movement retained. Slope is a solid visual structure, not a playable ride.
  // Separate open, non-concentric sky ribbons. Coordinates are world metres.
 export const AURORA_RIBBONS=Object.freeze([
- Object.freeze({x:-12,z:-151,angle:.10,length:174,b:107,h:76,p:0,gain:1.12,w:1.0,tint:.08}),
- Object.freeze({x:112,z:-80,angle:1.10,length:82,b:120,h:65,p:2.2,gain:.76,w:.86,tint:.58}),
- Object.freeze({x:-139,z:-8,angle:1.38,length:101,b:110,h:77,p:4.1,gain:.85,w:.90,tint:.20}),
- Object.freeze({x:108,z:113,angle:-.66,length:109,b:103,h:60,p:5.4,gain:.82,w:1.06,tint:.70}),
- Object.freeze({x:-52,z:136,angle:.24,length:72,b:133,h:53,p:7.2,gain:.57,w:.70,tint:.38})
+ Object.freeze({x:-12,z:-151,angle:.10,length:174,b:85.6,h:76,p:0,gain:1.12,w:1.0,tint:.08}),
+ Object.freeze({x:112,z:-80,angle:1.10,length:82,b:96,h:65,p:2.2,gain:.76,w:.86,tint:.58}),
+ Object.freeze({x:-139,z:-8,angle:1.38,length:101,b:88,h:77,p:4.1,gain:.85,w:.90,tint:.20}),
+ Object.freeze({x:108,z:113,angle:-.66,length:109,b:82.4,h:60,p:5.4,gain:.82,w:1.06,tint:.70}),
+ Object.freeze({x:-52,z:136,angle:.24,length:72,b:106.4,h:53,p:7.2,gain:.57,w:.70,tint:.38})
 ]);
 export function auroraRibbonPoint(c,u,v,time){
  const t=time*.047+c.p,q=u-.5,s=q*c.length,f=u*Math.PI*2;
@@ -821,15 +821,15 @@ export function auroraRibbonPoint(c,u,v,time){
 }
 // Supplemental large, layered and multicolour aurora. The original five ribbons remain unchanged.
 export const AURORA_EXTRA=Object.freeze([
- Object.freeze({name:'Grand flowing veil',x:-10,z:-78,angle:-.16,length:236,b:103,h:105,p:1.3,gain:.86,w:1.24,style:0,tint:.12}),
- Object.freeze({name:'Layered emerald curtain',x:-4,z:-99,angle:.10,length:188,b:120,h:89,p:3.1,gain:.68,w:1.08,style:1,tint:.20}),
- Object.freeze({name:'Layered violet curtain',x:8,z:-115,angle:.24,length:152,b:133,h:79,p:5.2,gain:.59,w:.93,style:1,tint:.84}),
- Object.freeze({name:'Multicolour southern silk',x:39,z:73,angle:-.42,length:208,b:108,h:92,p:7.1,gain:.80,w:1.17,style:2,tint:.66}),
+ Object.freeze({name:'Grand flowing veil',x:-10,z:-78,angle:-.16,length:236,b:82.4,h:105,p:1.3,gain:.86,w:1.24,style:0,tint:.12}),
+ Object.freeze({name:'Layered emerald curtain',x:-4,z:-99,angle:.10,length:188,b:96,h:89,p:3.1,gain:.68,w:1.08,style:1,tint:.20}),
+ Object.freeze({name:'Layered violet curtain',x:8,z:-115,angle:.24,length:152,b:106.4,h:79,p:5.2,gain:.59,w:.93,style:1,tint:.84}),
+ Object.freeze({name:'Multicolour southern silk',x:39,z:73,angle:-.42,length:208,b:86.4,h:92,p:7.1,gain:.80,w:1.17,style:2,tint:.66}),
  // Above the central village: slanted, open curtains visible from ground level.
- Object.freeze({name:'Village crown emerald veil',x:-12,z:-18,angle:.33,length:186,b:99,h:88,p:9.1,gain:.91,w:1.06,style:3,tint:.15}),
- Object.freeze({name:'Plaza overlapping turquoise silk',x:16,z:9,angle:-.35,length:155,b:114,h:75,p:11.3,gain:.71,w:.93,style:3,tint:.42}),
- Object.freeze({name:'Village violet rose cascade',x:39,z:-19,angle:1.05,length:128,b:106,h:83,p:13.5,gain:.78,w:1.11,style:4,tint:.88}),
- Object.freeze({name:'Southern village pastel fan',x:-31,z:43,angle:-.83,length:144,b:119,h:67,p:15.6,gain:.66,w:.90,style:4,tint:.54})
+ Object.freeze({name:'Village crown emerald veil',x:-12,z:-18,angle:.33,length:186,b:79.2,h:88,p:9.1,gain:.91,w:1.06,style:3,tint:.15}),
+ Object.freeze({name:'Plaza overlapping turquoise silk',x:16,z:9,angle:-.35,length:155,b:91.2,h:75,p:11.3,gain:.71,w:.93,style:3,tint:.42}),
+ Object.freeze({name:'Village violet rose cascade',x:39,z:-19,angle:1.05,length:128,b:84.8,h:83,p:13.5,gain:.78,w:1.11,style:4,tint:.88}),
+ Object.freeze({name:'Southern village pastel fan',x:-31,z:43,angle:-.83,length:144,b:95.2,h:67,p:15.6,gain:.66,w:.90,style:4,tint:.54})
 ]);
 export function extraAuroraPoint(c,u,v,time){
  const t=time*.038+c.p,f=u*Math.PI*2,q=u-.5;

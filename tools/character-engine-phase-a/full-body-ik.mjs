@@ -45,6 +45,12 @@ export function createFullBodyIK(def,skeleton,limbIK,body,math,projectHand){
    }
    return evaluate(p,state.root);
   }
+  // Try a shared translation before bending individual limbs; avoids consuming limb freedom for a common offset.
+  if(maxRootShift>0){
+   let move=[0,0,0],weight=0;
+   for(const t of tasks){const w=t.weight/(t.length*t.length);move=add(move,scale(sub(t.target,initial.w[t.ids[2]].position),w));weight+=w;}
+   accept(evaluate(initial.pose,boundedRoot(add(origin,scale(move,1/weight)))));
+  }
   accept(refineLimbs(best));
   for(let pass=0;pass<iterations;pass++){
    if(maxRootShift>0){

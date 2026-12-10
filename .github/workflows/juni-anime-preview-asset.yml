@@ -18,30 +18,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Retrieve verified original-density B4 model
+      - name: Retrieve verified original-density B9 model
         uses: actions/download-artifact@v4
         with:
           name: with-stylized-backdancer-a-candidate
           path: /tmp/juni-candidate
           github-token: ${{ github.token }}
           repository: 16JWEB/WITH
-          run-id: '48380213122'
+          run-id: '48450055699'
       - name: Verify model and stage
         run: |
           python3 - <<'PY'
           import pathlib,json,struct,hashlib
           p=pathlib.Path('/tmp/juni-candidate')
           proof=json.loads((p/'body-proof.json').read_text())
-          assert proof['stage']=='WITH-ANIME-A-BODY-4'
+          assert proof['stage']=='WITH-ANIME-A-BODY-9' and proof['headStage']=='WITH-ANIME-A-15'
           assert proof['bodySeparate'] and proof['qualityVariant']=='high-original'
           assert proof['additionalMobileDecimation'] is False and proof['triangleBudget'] is None
-          assert proof['fullTriangles']==188126
+          assert proof['fullTriangles']==260392
+          assert all(x['openingLoops']==3 and x['patternComponents']==1 and x['centralCoverageMisses']==0 for x in proof['shortsFit'])
           raw=(p/'with-stylized-a-full-body.glb').read_bytes()
           assert raw[:4]==b'glTF' and len(raw)==struct.unpack_from('<I',raw,8)[0]
           doc=json.loads(raw[20:20+struct.unpack_from('<I',raw,12)[0]])
           assert any(n.get('extras',{}).get('with_avatar_role')=='base_body' for n in doc['nodes'])
           assert len(doc['meshes'])>20
-          info={'stage':proof['stage'],'sourceCommit':'311abc2e8a496ff97babdc46a549788ec825d6d4','sourceRun':48380213122,'triangles':proof['fullTriangles'],'qualityVariant':proof['qualityVariant'],'additionalMobileDecimation':False,'sha256':hashlib.sha256(raw).hexdigest(),'runtimeRetargetValidated':False,'adminOnlyPreview':True}
+          info={'stage':proof['stage'],'sourceCommit':'98fabd4da0624d3ce7d40e3c450297c1ad403fc4','sourceRun':48450055699,'triangles':proof['fullTriangles'],'qualityVariant':proof['qualityVariant'],'additionalMobileDecimation':False,'sha256':hashlib.sha256(raw).hexdigest(),'headStage':proof['headStage'],'shortsFit':proof['shortsFit'],'runtimeRetargetValidated':False,'adminOnlyPreview':True}
           pathlib.Path('/tmp/juni-candidate/preview-manifest.json').write_text(json.dumps(info,indent=2)+'\n')
           print(info)
           PY
@@ -58,7 +59,7 @@ jobs:
           import json,pathlib,hashlib
           p=pathlib.Path('world/assets/juni-anime')
           old=json.loads((p/'manifest.json').read_text())
-          assert old['sourceRun'] in (48371755033,48380213122), 'Unexpected newer asset; refusing overwrite'
+          assert old['sourceRun'] in (48371755033,48380213122,48450055699), 'Unexpected newer asset; refusing overwrite'
           assert hashlib.sha256((p/'current.glb').read_bytes()).hexdigest()==old['sha256']
           PY
           fi
@@ -67,5 +68,5 @@ jobs:
           cp /tmp/juni-candidate/preview-manifest.json "$target/manifest.json"
           git add "$target/current.glb" "$target/manifest.json"
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Publish original-density B4 JUNI anime administrator preview asset"
+          git commit -m "Publish original-density B9 JUNI anime administrator preview asset"
           git push origin HEAD:main

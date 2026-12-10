@@ -30,3 +30,4 @@ jobs:
       - run: node tools/character-engine-phase-a/full-body-ik.test.mjs
       - run: node tools/character-engine-phase-a/foot-contact.test.mjs
       - run: node tools/character-engine-phase-a/balance-estimator.test.mjs
+      - run: node tools/character-engine-phase-a/weight-shift.test.mjs

@@ -372,7 +372,6 @@ function stepMoonRain(f,age,model,root,crystal){
  }
  pos.needsUpdate=true;col.needsUpdate=true;f.rainGeo.setDrawRange(0,count);return count>0;
 }
-}
 export function stepMoonIdle(T,root,dt,eligible,model){
  if(!root)return false;
  let s=root.userData.moonIdle;

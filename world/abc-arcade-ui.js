@@ -1,3 +1,4 @@
+import {createPlayStats} from './game-play-stats.js?v=1';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';
 export const ARCADE_MODES=Object.freeze([
@@ -41,6 +42,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  let frame=null,mode=null,ready=false,closing=false,gameActive=false;
  const colors=['#397651','#3267a0','#ac631d','#ab3838'];
  for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small><small>기본 최대 '+ABC_BASE[m.id]+' 위드코인</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
+ const playStats=createPlayStats({game:'drop-the-beat',publicRelease,menu:picker,anchor:picker.querySelector('p')});
  const allowed=child=>!!frame&&dialog.open&&!!mode&&canAccess()&&frame.contentWindow===child;
  window.withGameAccess=(kind,child)=>(kind==='arcade'||!publicRelease&&kind==='test')&&allowed(child);
  window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false,publicRelease}:null;
@@ -53,11 +55,11 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   if(frame===f&&allowed(child)){syncBack();status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';}
   return result;
  };
- window.withArcadeBegin=child=>allowed(child)&&ready?rewards.begin(mode.id):null;
+ window.withArcadeBegin=child=>{if(!allowed(child)||!ready)return null;const id=rewards.begin(mode.id);playStats.start();return id;};
  window.withArcadeStarted=child=>{if(!allowed(child)||!rewards.reset())return false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';return true;};
  function locked(){return !!frame&&(gameActive||rewards.pending);}
  function syncBack(){back.disabled=locked();}
- window.withArcadeState=(child,active)=>{if(!allowed(child))return false;gameActive=active===true;syncBack();return true;};
+ window.withArcadeState=(child,active,state)=>{if(!allowed(child))return false;if(state==='idle'||state==='finished')playStats.stop();else if(state==='paused')playStats.setRunning(false);else if(state==='falling'||state==='waiting')playStats.setRunning(true);gameActive=active===true;syncBack();return true;};
  window.withArcadeReturn=child=>{if(!allowed(child)||locked())return false;close();return true;};
  // Explicit in-game menu action may abandon an unfinished run, but never a pending reward.
  window.withArcadeMenuReturn=child=>{
@@ -71,9 +73,9 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=11&uiTheme=1';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=12&uiTheme=1';host.append(f);return true;
  }
- function cleanup(){
+ function cleanup(){playStats.stop();
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}
   rewards.reset();gameActive=false;back.disabled=false;mode=null;ready=false;dialog.classList.remove('playing','game-ready');picker.hidden=false;host.hidden=true;status.hidden=true;title.textContent='♫ ABC Song 타자연습';back.textContent='닫기';
  }

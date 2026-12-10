@@ -66,3 +66,4 @@ jobs:
       - run: node tools/character-engine-phase-a/inter-hand-audit.test.mjs
       - run: node tools/character-engine-phase-a/palm-alignment.test.mjs
       - run: node tools/character-engine-phase-a/adaptive-grasp.test.mjs
+      - run: node tools/character-engine-phase-a/object-attachment.test.mjs

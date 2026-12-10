@@ -32,11 +32,29 @@ export function adaptReference(d){
  return {schema:'WITH_ARREST_QUICK_V1',source_sha256:'7d874fb1b11dab4e45e1a8327aa60fc87486dfc936a2cea4f1149db4ed5f5feb',source_fps:30,source_frames:1236,primary:'M3',cut_frame:350,frames:result};
 }
 // R6: bounded, cut-aware offline filtering. No new measurements are inferred by this filter.
+// R35: reject isolated weak-confidence joint excursions only when both
+// adjacent samples agree. No camera-cut/donor smoothing; no claim of new inference.
+export function r35IsolatedJoint(a,r,z,j){
+ const f=r.frame*3;
+ if(r.frame<=1||r.frame>=410||Math.abs(f-350)<7||f>=768&&f<=891)return null;
+ if(r.flags[j]===0&&r.confidence[j]>=.7)return null;
+ if(a.flags[j]!==0||z.flags[j]!==0||Math.min(a.confidence[j],z.confidence[j])<.70)return null;
+ const mid=(x,y)=>x.map((v,k)=>(v+y[k])/2),dist=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
+ const hip=q=>mid(q.points[23],q.points[24]),shoulder=q=>mid(q.points[11],q.points[12]);
+ const scale=(dist(hip(a),shoulder(a))+dist(hip(z),shoulder(z)))/2;
+ if(scale<20)return null;
+ const p=mid(a.points[j],z.points[j]),span=dist(a.points[j],z.points[j]),err=dist(r.points[j],p);
+ if(span>scale*.28||err<Math.max(13,scale*.23)||err<span*1.8)return null;
+ // Do not suppress coherent whole-body motion or a genuine fast jump.
+ if(dist(hip(a),hip(z))>scale*.22||dist(hip(r),mid(hip(a),hip(z)))>scale*.20)return null;
+ return p;
+}
 export function stabilizeReference(d){
  const rows=validateReference(d),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  return rows.map((r,i)=>{
   if(i===0||i===116||i===117||i===411)return r;
   const a=rows[i-1],z=rows[i+1],points=r.points.map((p,j)=>{
+   const isolated=r35IsolatedJoint(a,r,z,j);if(isolated)return isolated;
    const p0=a.points[j],p1=z.points[j],motion=dist(p0,p1),err=dist(p,[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2]);
    // Preserve high-speed changes and strong measured peaks; damp small stationary jitter.
    const stationary=motion<=8&&err<=12,weak=r.flags[j]!==0||r.confidence[j]<.7;

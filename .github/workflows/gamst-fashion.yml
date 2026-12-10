@@ -1,7 +1,7 @@
 name: Gamst Usagi real fitting render
 on:
   push:
-    branches: [admin/gamst-usagi-fashion]
+    branches: [admin/gamst-usagi-fashion, admin/gamst-v23-render]
     paths:
       - 'world/gamst-costume-admin.js'
       - 'world/index.html'

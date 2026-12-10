@@ -400,6 +400,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
  }
  const skeletonRest=target.rig.skeleton.bones.map(n=>({n,parent:n.parent,p:n.position.clone(),s:n.scale.clone()}));
  const restHead=b.head.quaternion.clone(),restNeck=b.neck?.quaternion.clone();
+ const r42ChestRestWorld=b.chest.getWorldQuaternion(Q()).clone();
  const restFeet=Object.fromEntries(['L','R'].map(s=>[s,b['foot'+s].quaternion.clone()]));
  const rad=Math.PI/180,sameCut=(i,j)=>(i<117)===(j<117);
  const weight=(r,j)=>r.flags[j]===0?clamp(r.confidence[j],0,1):r.flags[j]===1?.35:.10;
@@ -615,20 +616,30 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   }
   // R34 user-approved replacement of the free arm only. The mic-side
   // arm, torso, legs and all other frames retain the existing source solution.
-  let syncedReachJoints=0,referenceArmOverride=false;
+  let syncedReachJoints=0,referenceArmOverride=false,referenceDirectionPreserved=false,referenceTorsoDeltaDegrees=0;
   const reach=fullPositionLock&&userReviewR21?r34ReachPose(frame,donorWeight):null;
   if(reach){
    const s='R',hand=b.handR,upper=b.upperArmR,lower=b.forearmR;
+   // R42: user chose new choreography, original continuing orientation.
+   // R34 keys are front-facing gesture estimates, not world-space motion.
+   // Transport them with the existing source chest orientation relative to
+   // its rest orientation. Do not rotate or translate the source torso/root.
+   const chestBefore=b.chest.getWorldQuaternion(Q()).clone();
+   const rootBefore=target.group.quaternion.clone(),positionBefore=target.group.position.clone();
+   const directionFrame=chestBefore.clone().multiply(r42ChestRestWorld.clone().invert()).normalize();
+   const direction=arr=>V().fromArray(arr).applyQuaternion(directionFrame).normalize();
+   referenceTorsoDeltaDegrees=Q().angleTo(directionFrame)*180/Math.PI;
+
    const aim=(node,child,dir)=>{
     const current=child.getWorldPosition(V()).sub(node.getWorldPosition(V())).normalize();
-    const desired=V().fromArray(dir).normalize(),parent=node.parent.getWorldQuaternion(Q());
+    const desired=direction(dir),parent=node.parent.getWorldQuaternion(Q());
     const worldDelta=Q().setFromUnitVectors(current,desired);
     const localDelta=parent.clone().invert().multiply(worldDelta).multiply(parent);
     const goal=localDelta.multiply(node.quaternion.clone()).normalize();
     node.quaternion.slerp(goal,reach.weight).normalize();target.group.updateMatrixWorld(true);
    };
    aim(upper,lower,reach.upper);aim(lower,hand,reach.lower);
-   const palmGoal=basis(V().fromArray(reach.palm),V().set(1,0,0));
+   const palmGoal=basis(direction(reach.palm),direction([1,0,0]));
    if(palmGoal){
     const local=hand.parent.getWorldQuaternion(Q()).invert().multiply(palmGoal).multiply(handRest.R.basis.clone().invert()).normalize();
     hand.quaternion.slerp(local,reach.weight*.82).normalize();target.group.updateMatrixWorld(true);
@@ -647,6 +658,9 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
     maxFingerLimitCorrection=Math.max(maxFingerLimitCorrection,correction);j.bone.updateMatrixWorld(true);syncedReachJoints++;
    }
    posedFingerSides.add(s);referenceArmOverride=true;
+   referenceDirectionPreserved=rootBefore.angleTo(target.group.quaternion)<1e-6&&positionBefore.distanceTo(target.group.position)<1e-8&&chestBefore.angleTo(b.chest.getWorldQuaternion(Q()))<1e-6;
+   if(!referenceDirectionPreserved)throw Error('R42 new gesture changed source body orientation');
+
    // Explicitly distinguish the original lock solution from final rendered arm.
    // Record real final projection error rather than pretending source lock holds.
    const stat=result.lockStats?.find(x=>x.chain===1);
@@ -680,7 +694,7 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   const rigError=Math.max(...skeletonRest.map(({n,p,s,parent})=>n.parent!==parent||!n.scale.equals(s)?Infinity:n.position.distanceTo(p)));
   const finiteRig=target.rig.skeleton.boneMatrices.every(Number.isFinite);
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
-  return {...result,rigError,finiteRig,supportWeight,groundCorrection,groundClearanceBefore,groundClearanceAfter,syncedReachJoints,referenceArmOverride,syncedReachProvenance:referenceArmOverride?'user_approved_audio_aligned_manual_shape_depth_estimate':null,syncedCupJoints,syncedCupProvenance:syncedCupJoints?'audio_aligned_manual_2d_cup_prior':null,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
+  return {...result,rigError,finiteRig,referenceDirectionPreserved,referenceTorsoDeltaDegrees,supportWeight,groundCorrection,groundClearanceBefore,groundClearanceAfter,syncedReachJoints,referenceArmOverride,syncedReachProvenance:referenceArmOverride?'user_approved_audio_aligned_manual_shape_depth_estimate':null,syncedCupJoints,syncedCupProvenance:syncedCupJoints?'audio_aligned_manual_2d_cup_prior':null,syncedReferenceShapeJoints,syncedReferenceShapeProvenance:syncedReferenceShapeJoints?'audio_aligned_manual_2d_shape_prior':null,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
  // R31: targeted local-wrist temporal smoothing, based on R30 actual render
  // discontinuities. No new reference measurements or timing changes.

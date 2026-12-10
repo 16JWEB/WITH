@@ -1,4 +1,4 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=7';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=8';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},

@@ -400,9 +400,17 @@ def spline_points(controls,steps=12):
             t=j/steps
             out.append(.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t))
     return out+[ps[-1]]
+hair_curve_audit=[]
 def wave_lock(name,controls,width,depth,tone=0,twist=.4,root=.70):
     pts=spline_points(controls);n=16;v=[];f=[];colors=[]
-    base=[(.88,.51,.41),(.94,.59,.48),(.80,.43,.35),(.98,.65,.53)][tone%4]
+    long_lock=("S-wave pony hair" in name or "layered wavy back hair" in name)
+    if long_lock:
+        # Record lateral turning points on the authored control path; not a similarity score.
+        xs=[float(p[0]) for p in controls]
+        dx=[b-a for a,b in zip(xs,xs[1:]) if abs(b-a)>.004]
+        turns=sum(a*b<0 for a,b in zip(dx,dx[1:]))
+        hair_curve_audit.append({"name":name,"rootZ":float(controls[0][2]),"tipZ":float(controls[-1][2]),"lateralTurns":turns,"halfWidthM":width})
+    base=[(.89,.53,.44),(.94,.59,.49),(.84,.47,.39),(.97,.64,.54)][tone%4]
     prev_side=None
     for j,p in enumerate(pts):
         t=j/(len(pts)-1)
@@ -416,13 +424,17 @@ def wave_lock(name,controls,width,depth,tone=0,twist=.4,root=.70):
         norm=side.cross(tang).normalized()
         theta=twist*sin(pi*t)*sin(2*pi*t+.55*tone)
         a0=side*cos(theta)+norm*sin(theta);b0=norm*cos(theta)-side*sin(theta)
-        taper=max(.012,(root+.46*sin(pi*t))*(1-t)**.55)
+        if long_lock:
+            # Retain a coherent fuller middle and taper mostly near the end.
+            taper=max(.012,(root+.48*sin(pi*t))*(1-t**2.5)**.65)
+        else:
+            taper=max(.012,(root+.46*sin(pi*t))*(1-t)**.55)
         for i in range(n):
             a=2*pi*i/n
             v.append(tuple(p+a0*(width*taper*cos(a))+b0*(depth*taper*sin(a))))
             highlight=max(0,1-abs(cos(a)-.18)/.62)*max(0,sin(a))
-            fine=.04*sin(t*19+a*3+tone)
-            val=.75+.23*highlight+.10*sin(pi*t)+fine
+            fine=.023*sin(t*19+a*3+tone)
+            val=.79+.19*highlight+.09*sin(pi*t)+fine
             band=math.exp(-((t-.38-.035*sin(a))/.070)**2)
             val+=.09*band*max(0,sin(a))
             colors.append(tuple(min(1,k*val) for k in base))
@@ -506,8 +518,8 @@ for side in (-1,1):
             (side*(.106+.019*q),-.048+.030*q,1.403),
             (side*(.139+.025*q),-.024+.024*q,1.345+.047*q)],
             .0105-.002*q,.0045,j%4,.30)
-    rootx=side*(.107 if side>0 else .082);rooty=.062 if side>0 else .104
-    rootz=1.602 if side>0 else 1.530
+    rootx=side*(.104 if side>0 else .082);rooty=.062 if side>0 else .104
+    rootz=1.608 if side>0 else 1.530
     # Only the high ponytail has a visible tie; the opposite side is a
     # loose nape fall, not a matching tied pigtail.
     if side>0:
@@ -523,11 +535,11 @@ for side in (-1,1):
             controls=[
                 (rootx+.006*(q-.5),rooty+.007*layer,rootz-.008*q),
                 (.151+.036*q,.079+.016*layer,rootz+.031-.012*q),
-                (.198+.047*q,.092+.023*q+.009*layer,1.486+.023*layer),
-                (.170+.043*q+.010*sin(phase),.095+.021*q+.010*layer,1.377+.012*cos(phase)),
-                (.223+.053*q,.074+.026*q+.010*layer,1.276+.022*sin(phase)),
-                (.225+.044*q+.014*sin(phase),.042+.040*q,endz+.047),
-                (.193+.079*q+.021*cos(phase),.026+.056*q,endz)]
+                (.184+.055*q,.092+.025*q+.009*layer,1.487+.023*layer),
+                (.151+.056*q+.008*sin(phase),.099+.021*q+.010*layer,1.381+.015*cos(phase)),
+                (.207+.065*q,.077+.026*q+.010*layer,1.280+.022*sin(phase)),
+                (.219+.052*q+.012*sin(phase),.045+.040*q,endz+.050),
+                (.188+.086*q+.020*cos(phase),.028+.056*q,endz)]
         else:
             # Lower loose hair hugs the head/nape, then emerges behind
             # the shoulder and curls outward near the upper arm.
@@ -538,8 +550,11 @@ for side in (-1,1):
                 (-(.146+.033*q+.012*sin(phase)),.124+.014*q,1.323+.018*cos(phase)),
                 (-(.207+.038*q),.092+.024*q,1.257+.020*sin(phase)),
                 (-(.199+.044*q+.016*cos(phase)),.055+.033*q,endz)]
+        major=(j%4==0 or j%4==1)
+        width=(.0175 if major else .0095)+.0045*sin(pi*q)
+        depth=(.0068 if major else .0045)+.0015*sin(pi*q)
         wave_lock("A17 S-wave pony hair "+str(side)+" "+str(j),controls,
-            .013+.006*sin(pi*q),.006+.002*sin(pi*q),j%4,.44,.66)
+            width,depth,[0,1,0,2,0,1][j%6],.34+.09*(j%3),.68)
     for j in range(5 if side>0 else 3):
         q=j/4
         wave_lock("A17 curled flyaway hair "+str(side)+" "+str(j),[
@@ -652,8 +667,14 @@ def outline_hull(obj,thickness):
     return hull
 outline_hull(head,.0010)
 for o in list(bpy.context.scene.objects):
-    if o.name.startswith(("A17 curved face framing hair","A17 S-wave pony hair","A17 layered swept fringe hair","A17 layered wavy back hair")):
-        outline_hull(o,.00075)
+    name=o.name
+    if not name.startswith(("A17 curved face framing hair","A17 S-wave pony hair","A17 layered swept fringe hair","A17 layered wavy back hair")):continue
+    j=int(name.rsplit(" ",1)[-1])
+    if " fine " in name:continue
+    if "S-wave pony hair" in name and j%4 not in (0,1):continue
+    if "layered wavy back hair" in name and j%3!=0:continue
+    if "curved face framing hair" in name and j%2:continue
+    outline_hull(o,.00036 if "fringe" in name else .00045)
 # Save all candidate geometry. No character body, rig or garments yet.
 scene=bpy.context.scene
 scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version>=(4,2,0) else "BLENDER_EEVEE"
@@ -688,7 +709,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-19","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A19 coherent diagonal fringe groups with fine overlay ribbons, asymmetric flowing S-wave tail and loose nape fall","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-20","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A20 layered major and fine flowing hair masses, elevated right pony root, varied S-waves and reduced individual strand ink","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1624,7 +1645,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-16","headStage":"WITH-ANIME-A-19",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-17","headStage":"WITH-ANIME-A-20",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1657,6 +1678,11 @@ hair_match_review={
 }
 assert sum(c["weight"] for c in hair_match_review["criteria"])==100
 body_proof["hairMatchReview"]=hair_match_review
+# Structural curve metrics are reported separately from the unreviewed visual score.
+body_proof["hairCurveAudit"]={"longLockCount":len(hair_curve_audit),"locksWithLateralReversal":sum(x["lateralTurns"]>0 for x in hair_curve_audit),"authoredPaths":hair_curve_audit,"visualScore":None}
+assert len(hair_curve_audit)==67,len(hair_curve_audit)
+assert sum(x["lateralTurns"]>0 for x in hair_curve_audit)>30
+(OUT/"hair-curve-audit.json").write_text(json.dumps(body_proof["hairCurveAudit"],indent=2))
 (OUT/"hair-match-review.json").write_text(json.dumps(hair_match_review,indent=2))
 (OUT/"body-proof.json").write_text(json.dumps(body_proof,indent=2))
 (OUT/"avatar-slots.json").write_text(json.dumps({"version":1,"character":"WITH-ANIME-A","baseAsset":body_proof["fullAsset"],"slots":body_proof["wearableSlots"],"defaultItems":body_proof["defaultWearables"],"basicItems":body_proof["basicWearables"],"futureSlots":body_proof["plannedSlots"],"ownershipAndEquipImplemented":False},indent=2))

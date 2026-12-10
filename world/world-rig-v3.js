@@ -2,10 +2,11 @@
 // Existing motion controllers write invisible pose channels; only skinned limbs are rendered.
 import {makeLimb} from './rig-v3.js?v=3';
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sat=x=>clamp(x,0,1),ease=x=>{x=sat(x);return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t;
-export function createWorldRig(T,rig,material,arms,feet,{heightAt=null}={}){
+export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=false}={}){
  const restA=arms.map(a=>a.position.clone()),restF=feet.map(f=>f.position.clone());
- const limbs=[-1,1].map(side=>({side,arm:makeLimb(T,material,{side,kind:'arm'}),leg:makeLimb(T,material,{side,kind:'leg'})}));
- const contacts=limbs.map(l=>{rig.add(l.arm.group,l.leg.group);const point=new T.Object3D();point.name='Foot contact';point.position.set(0,-.075,.036);l.leg.bones[2].add(point);return {children:[point]};});
+ function limb(side,kind){if(!existing)return makeLimb(T,material,{side,kind});const name=(side<0?'L ':'R ')+kind,group=rig.getObjectByName(name),skin=group?.getObjectByName(name+' skin');if(!skin?.skeleton||skin.skeleton.bones.length!==3)throw Error('Preview limb missing: '+name);return {group,skin,bones:skin.skeleton.bones};}
+ const limbs=[-1,1].map(side=>({side,arm:limb(side,'arm'),leg:limb(side,'leg')}));
+ const contacts=limbs.map(l=>{if(!existing)rig.add(l.arm.group,l.leg.group);let point=l.leg.bones[2].getObjectByName('Foot contact');if(!point){point=new T.Object3D();point.name='Foot contact';point.position.set(0,-.075,.036);l.leg.bones[2].add(point);}return {children:[point]};});
  const tmp=new T.Vector3();
  // All angles are degrees and use the same axes as the approved V3 preview.
  const neutral=[22,0,8,0,0,7,0],crouch=[30,-15,34,0,-48,85,-30],takeoff=[72,-5,12,0,-12,18,-8],tuck=[-10,-35,105,12,-12,26,-12];

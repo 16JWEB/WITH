@@ -60,3 +60,4 @@ jobs:
       - run: node tools/character-engine-phase-a/motion-phase.test.mjs
       - run: node tools/character-engine-phase-a/cyclic-crossfade.test.mjs
       - run: node tools/character-engine-phase-a/transition-quality.test.mjs
+      - run: node tools/character-engine-phase-a/interaction-frames.test.mjs

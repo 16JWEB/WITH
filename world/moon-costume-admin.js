@@ -103,6 +103,26 @@ export function createMoonItem(T,id,model,sample,compact=false){
   // Gold star badge on both sides of the shaft, plus a smaller embossed star above.
   function starBadge(y,r,z){const star=new T.Shape();for(let j=0;j<10;j++){const a=Math.PI/2+j*Math.PI/5,rr=j%2?r*.43:r,x=Math.cos(a)*rr,yy=Math.sin(a)*rr;if(j===0)star.moveTo(x,yy);else star.lineTo(x,yy);}star.closePath();const badge=extr(star,.008,.003,polished);badge.position.set(0,y,z);if(z<0)badge.rotation.y=Math.PI;return badge;}
   for(const sign of [-1,1]){starBadge(-.015,.043,sign*.047);starBadge(.345,.020,sign*.050);}
+  // Soft localized magic: small four-point glints and warm motes, no added lights or bloom.
+  const fx=new T.Group();fx.name='Moon wand twinkles';wand.add(fx);
+  const glintShape=new T.Shape();for(let j=0;j<8;j++){const angle=Math.PI/2+j*Math.PI/4,r=j%2?.19:1,x=r*Math.cos(angle),y=r*Math.sin(angle);if(!j)glintShape.moveTo(x,y);else glintShape.lineTo(x,y);}glintShape.closePath();
+  const starGeometry=new T.ShapeGeometry(glintShape);
+  const moteGeometry=new T.CircleGeometry(1,8);
+  const entries=[];
+  // Both sides and the outer arc are represented; each twinkle has an independent slow phase.
+  const anchors=[[-.268,.902,.040],[.07,1.177,.047],[.30,.981,.060],[-.12,.84,.079],[.13,.722,.062],[-.04,.98,-.055],[.27,1.08,-.060],[.08,.585,.076]];
+  for(let j=0;j<anchors.length;j++){
+   const material=new T.MeshBasicMaterial({color:j%3===0?0xffe3a0:0xfff7ef,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+   const star=mesh(starGeometry,material,fx);star.name='Moon glint '+j;star.position.set(...anchors[j]);star.rotation.y=j%2?.22:-.22;
+   entries.push({mesh:star,anchor:anchors[j],phase:j*.731,base:j===1?.045:.029,type:'star'});
+  }
+  const count=compact?5:8;
+  for(let j=0;j<count;j++){
+   const material=new T.MeshBasicMaterial({color:j%2?0xf4c9ff:0xffdc8b,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false});
+   const mote=mesh(moteGeometry,material,fx);mote.name='Moon mote '+j;
+   entries.push({mesh:mote,anchor:[0,.93,0],phase:j*1.37+.37,base:.009+(j%3)*.002,type:'mote'});
+  }
+  root.userData.moonSparkle={entries,crystal,phase:.35};stepMoonWand(root,0);
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
   // 20% longer blouse, extending down while retaining the shoulder line.
@@ -168,3 +188,25 @@ export function createMoonItem(T,id,model,sample,compact=false){
  model.add(root);return root;
 }
 export function stepMoonHair(root,dt,drive,calm){if(!root?.visible)return;const k=1-Math.exp(-Math.max(0,Math.min(.04,dt))*8);root.userData.phase=((root.userData.phase||0)+dt*(2+drive*5))%tau;for(const tail of root.children){const sign=tail.userData.moonTail;if(!sign)continue;const target=calm?0:-.13*drive;tail.rotation.x+=(target-tail.rotation.x)*k;tail.rotation.z+=( (calm?0:sign*Math.sin(root.userData.phase)*.045*drive)-tail.rotation.z)*k;}}
+
+// Only the visible held wand animates. Bounded opacity and a slow fade prevent harsh flashes.
+export function stepMoonWand(root,dt){
+ const state=root?.userData.moonSparkle;if(!state||!root.visible)return false;
+ state.phase=(state.phase+Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0)))%(Math.PI*2*20);
+ for(const e of state.entries){
+  const phase=state.phase*(e.type==='star'?1.7:.85)+e.phase;
+  const wave=.5+.5*Math.sin(phase);
+  if(e.type==='star'){
+   const pulse=wave**6;
+   e.mesh.material.opacity=.04+.80*pulse;
+   e.mesh.scale.setScalar(e.base*(.42+.58*pulse));
+   e.mesh.rotation.z=.12*Math.sin(phase*.6);
+  }else{
+   e.mesh.position.set(e.anchor[0]+.34*Math.cos(phase),e.anchor[1]+.26*Math.sin(phase*.8),.105*Math.sin(phase));
+   e.mesh.material.opacity=.12+.40*wave;
+   e.mesh.scale.setScalar(e.base*(.75+.25*wave));
+  }
+ }
+ state.crystal.material.emissiveIntensity=.24+.16*(.5+.5*Math.sin(state.phase*1.7));
+ return true;
+}

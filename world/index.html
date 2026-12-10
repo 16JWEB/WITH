@@ -2416,7 +2416,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let gamstCostume=null;
   if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=24');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
-  if(adminWorld&&hasAdminAccess())try{moonCostume=await import('./moon-costume-admin.js?v=9');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{moonCostume=await import('./moon-costume-admin.js?v=10');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3535,6 +3535,7 @@ function makeScarf(){
    updateMotionEight(dt,speed,dance,danceGain);
    const drive=dance?dance.speed*danceGain:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8&&floor<.25&&!dance.recovering:!!(groundDash||dashing||axel);
    moonCostume?.stepMoonHair(cache.get('moon-hair'),dt,drive,!!seat||!!rideState||isCasting()||!hasAdminAccess()||floor>.75);
+   moonCostume?.stepMoonWand(cache.get('moon-wand'),dt);
    if(pikachuCostume){
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
@@ -3896,6 +3897,7 @@ function makeScarf(){
    if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
    previewW=previewH=0;previewDirty=true;
   }
+  let moonPreviewAt=0;
   function previewFrame(){
    if(!previewActive)return;
    const activeDialog=fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
@@ -3903,6 +3905,9 @@ function makeScarf(){
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
    if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode){const shoe=fashionPreviewItems.get('elsa-shoes');if(shoe){disposeElsa(shoe);fashionPreviewItems.delete('elsa-shoes');}syncFashionPreview();}else syncPreview();previewDirty=true;previewAppearanceRevision=appearanceRevision;}
+   // Limit sparkle-only preview redraws to 12 FPS; ordinary interaction remains immediate.
+   const moonWand=(fashionMode?fashionPreviewItems:previewItems).get('moon-wand'),moonNow=performance.now();
+   if(moonWand?.visible&&moonNow-moonPreviewAt>=83){if(moonCostume?.stepMoonWand(moonWand,Math.min(.1,(moonNow-moonPreviewAt)/1000)))previewDirty=true;moonPreviewAt=moonNow;}
    if(!previewDirty)return;
    try{
     const dpr=renderer.getPixelRatio(),limit=Math.min(dpr,compact?1.15:1.5);

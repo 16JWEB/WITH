@@ -37,7 +37,7 @@ import {createFullBodyIK} from './full-body-ik.mjs';
 import {contactGeometry,createBodyContact} from './body-contact.mjs';
 import {createContactTracker} from './foot-contact.mjs';
 import {handGeometryMath,createFingerSolver} from './finger-solver.mjs';
-import {gripMath,createGripSolver} from './grip-solver.mjs';
+import {gripMath,createGripSolver,gripContactRank,betterGripRank} from './grip-solver.mjs';
 import {createInteractionReach} from './interaction-reach.mjs';
 import {createInteractionGrasp} from './interaction-grasp.mjs';
 import {createInterHandAudit} from './inter-hand-audit.mjs';
@@ -52,6 +52,15 @@ const ranking=createAdaptiveGrasp({alignment:{plan:s=>({request:{side:s.side,x:s
 const rank=ranking.solve({object:{},hands:[{side:'L',contactDigits:['index'],samples:[{x:0},{x:1},{x:2}]}]});
 check(rank.selectedIndex===1,'safe reached active-digit accuracy priority');
 const lexLE=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-12)return true;if(a[i]>b[i]+1e-12)return false;}return true;};
+// A09c6 rank regression: exact collision gate, contact improvement, stable ties.
+for(let j=1;j<=360;j++){
+ const tol=j/1e5,make=(o,s,gap)=>gripContactRank({maxObjectOverlap:o,maxSelfPenetration:s,gaps:{index:gap,pinky:.9},cost:1},["index"],tol);
+ check(betterGripRank(make(tol,tol,.02),make(tol+1e-9,0,0)),"hard safety");
+ check(betterGripRank(make(tol/2,0,.001),make(0,0,.002)),"safe contact");
+ check(betterGripRank(make(tol+1e-6,0,.02),make(tol+2e-6,0,0)),"unsafe excess");
+ check(!betterGripRank(make(0,0,.002),make(0,0,.001)),"gap regression");
+ check(!betterGripRank(make(0,0,.002),make(0,0,.002)),"stable tie");
+}
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),b=createBodyControls(id),h=createHandControls(id);
@@ -86,6 +95,14 @@ for(const id of ['male','female','usagi']){
   const out=s.forward(result.pose,result.root);
   for(const j of d.joints.filter(j=>j.parent!==null))check(Math.abs(m.len(m.sub(out[j.id].position,out[j.parent].position))-m.len(j.offset))<1e-8,'bone length');
   const maxGap=h=>h.gaps?Math.max(...contactDigits.map(k=>Math.abs(h.gaps[k])))*1000:null;
+  const refined=engine.solve({...opts,graspOptions:{...opts.graspOptions,contactRefinementPasses:10}});
+  const rr=refined.reports[side],ref=rr.contactRefinement;
+  check(refined.reach.stanceWithinTolerance,'refined stance');
+  check(refined.mutual.checked===256,'refined mutual audit');
+  check(ref&&lexLE(ref.finalRank,ref.baselineRank),'refinement rank nonregression');
+  check(ref.baselineRank[0]!==0||ref.finalRank[0]===0,'feasible digit collision preserved');
+  check(!refined.attachmentAuthorized&&!refined.meshVerified,'refined proxy scope');
+  console.log('A09c6 refined fixture',JSON.stringify({profile:id,side,selected:refined.selectedIndex,previousGapMm:maxGap(r),refinedGapMm:maxGap(rr),ready:refined.allProxyGraspsReady,objectOverlapMm:rr.maxObjectOverlap*1000,selfOverlapMm:rr.maxSelfPenetration*1000,palmPenetrationMm:rr.palmPenetration*1000,palmGapMm:rr.palmGap*1000,palmNormalAlignment:rr.palmNormalAlignment,collisionWithinTolerance:rr.proxyCollisionWithinTolerance,refinement:ref}));
   console.log('A09c5 real solver fixture',JSON.stringify({profile:id,side,selected:result.selectedIndex,baselineGapMm:maxGap(br),selectedGapMm:maxGap(r),baselineStatus:br.status,status:r.status,ready:result.allProxyGraspsReady,reachMm:r.residual.positionM*1000,stanceMm:Math.max(0,...Object.values(result.reach.metrics.feet))*1000,mutualPenetrationMm:result.mutual.maxPenetrationM*1000}));
  }
 }

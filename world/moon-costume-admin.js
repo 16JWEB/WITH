@@ -219,8 +219,8 @@ export function createMoonItem(T,id,model,sample,compact=false){
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
   // 20% longer blouse, extending down while retaining the shoulder line.
-  surface(24,n*2,(v,a)=>fit(.492+.288*v,a,.046+.015*Math.sin(v*Math.PI)+.005*Math.cos(a*8)*Math.sin(v*Math.PI)),white).name='Tailored ivory blouse';
-  surface(3,n*2,(v,a)=>fit(.492+.018*v,a,.043),white);
+  surface(24,n*2,(v,a)=>fit(.4056+.3744*v,a,.050+.018*Math.sin(v*Math.PI)+.005*Math.cos(a*8)*Math.sin(v*Math.PI)),white).name='Tailored ivory blouse';
+  surface(3,n*2,(v,a)=>fit(.4056+.018*v,a,.047),white);
   const collarY=(v,a)=>.77-v*(.075+.14*Math.pow(Math.max(0,Math.cos(a)),3)+.06*Math.max(0,-Math.cos(a)));
   const collarPoint=(v,a,extra=0)=>fit(collarY(v,a),a,.071+.012*Math.sin(Math.PI*v)+extra);
   surface(16,n*2,(v,a)=>collarPoint(v,a),blue).name='Raised navy sailor collar';
@@ -252,7 +252,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
   // High-waisted sailor mini: preserve native legs and show the whole boot silhouette.
   // Sample the real body at each height so a narrow skirt cannot intersect the belly.
   // 20% longer skirt, with the waist aligned to the extended blouse.
-  const waist=.512,hem=.350,skirt=(v,a,lift=0)=>{
+  const waist=.4256,hem=.215,skirt=(v,a,lift=0)=>{
    const y=waist+(hem-waist)*v+.004*v*Math.cos(a*16);
    const pleat=(2/Math.PI)*Math.asin(.97*Math.sin(a*16));
    const p=sample(y,a),w=sample(waist,a),flare=.044+.105*v+.043*smooth(v)*pleat+lift;
@@ -267,15 +267,37 @@ export function createMoonItem(T,id,model,sample,compact=false){
   surface(4,n*2,(v,a)=>fit(waist-.025+.034*v,a,.063),blue).name='Separate high waist band';
   surface(2,n*2,(v,a)=>fit(waist+.006+.004*v,a,.068),gold).name='Fine waist piping';
  }else if(id==='moon-boots'){
+  // Short fitted shoe upper, separate solid outsole and low heel; native upper leg stays exposed.
+  const shoeRed=new T.MeshPhysicalMaterial({color:0xc72243,roughness:.34,clearcoat:.65,clearcoatRoughness:.28,side:T.DoubleSide});
+  const soleRed=mat(0x8a1831,.52),rimRed=mat(0x9f2038,.44),lining=mat(0xfff2db,.55);
   for(const name of ['L leg skin','R leg skin']){
-   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Moon boots require articulated paws');
-   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*13/32;
+   const source=model.getObjectByName(name);if(!source?.isSkinnedMesh||!source.geometry.index)throw Error('Moon shoes require articulated paws');
+   const geo=source.geometry.clone(),pos=geo.attributes.position,indices=geo.index.array,faces=[],cut=-.43*20/32;
    for(let i=0;i<indices.length;i+=3){const f=[indices[i],indices[i+1],indices[i+2]];if(f.every(j=>pos.getY(j)<=cut+1e-6))faces.push(...f);}
-   if(!faces.length)throw Error('Moon boots: no foot rings');
-   const colors=new Float32Array(pos.count*3),cuff=new T.Color(0xfff2db),body=new T.Color(0xc72243),sole=new T.Color(0x862036),moonGold=new T.Color(0xffcc65);
-   for(const i of new Set(faces)){const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(cut-y)/(cut+.43)));const q=smooth((-y/.43-.58)/.42),toe=.036*q,dz=z-toe,radial=Math.hypot(x,dz),scale=radial>1e-7?1.15+.015/radial:1;pos.setXYZ(i,x*scale,y-.007*smooth(t),toe+dz*scale+.012*smooth(t));const yy=(t-.28)*.22,outer=Math.hypot(x,yy),inner=Math.hypot(x,yy-.025),moon=dz>.035&&outer<.047&&inner>.030;(t<.13?cuff:t>.88?sole:moon?moonGold:body).toArray(colors,i*3);}
-   pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();geo.computeBoundingSphere();
-   const o=new T.SkinnedMesh(geo,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.32,clearcoat:.55,clearcoatRoughness:.3,side:T.DoubleSide}));o.name='Moon boot '+name[0];o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;root.add(o);
+   if(!faces.length)throw Error('Moon shoes: no foot rings');
+   for(const i of new Set(faces)){
+    const y=pos.getY(i),x=pos.getX(i),z=pos.getZ(i),t=Math.max(0,Math.min(1,(cut-y)/(cut+.43))),toe=.036*smooth((-y/.43-.58)/.42),dz=z-toe;
+    const radial=Math.hypot(x,dz),scale=radial>1e-7?1.13+.012/radial:1;
+    pos.setXYZ(i,x*scale,y+.007*smooth(t),toe+dz*scale+.022*smooth(t));
+   }
+   pos.needsUpdate=true;geo.setIndex(faces);geo.clearGroups();geo.computeVertexNormals();geo.computeBoundingSphere();
+   function bind(g,m,label){
+    const o=new T.SkinnedMesh(g,m);o.name=label+' '+name[0];o.position.copy(source.parent.position);o.quaternion.copy(source.parent.quaternion);o.scale.copy(source.parent.scale);o.bind(source.skeleton,source.bindMatrix);o.bindMode=source.bindMode;o.frustumCulled=false;root.add(o);return o;
+   }
+   bind(geo,shoeRed,'Separate red shoe upper');
+   // Detached manufactured components share the native ankle bone, not the leg surface.
+   function rigid(g,m,label){
+    const p=g.attributes.position,si=[],sw=[];for(let i=0;i<p.count;i++){si.push(2,0,0,0);sw.push(1,0,0,0);}
+    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.computeBoundingSphere();return bind(g,m,label);
+   }
+   const oval=(x,y,z,sx,sy,sz,m,label)=>{const g=new T.SphereGeometry(1,n,k);g.scale(sx,sy,sz);g.translate(x,y,z);return rigid(g,m,label);};
+   // The sole and heel bottoms stay at the native foot length (-.43), preserving ground contact.
+   oval(0,-.393,.035,.132,.036,.153,rimRed,'Separate sculpted outsole');
+   oval(0,-.410,.077,.122,.020,.106,soleRed,'Raised forefoot sole');
+   const heel=new T.CylinderGeometry(.060,.044,.047,n);heel.translate(0,-.4065,-.050);rigid(heel,soleRed,'Low tapered heel');
+   const cuff=new T.TorusGeometry(.130,.010,8,n);cuff.rotateX(Math.PI/2);cuff.scale(1,1,1.02);cuff.translate(0,-.280,.013);rigid(cuff,lining,'Independent shoe opening trim');
+   const shape=new T.Shape();shape.absarc(0,0,.033,.18*Math.PI,1.82*Math.PI,false);shape.absarc(.011,0,.025,1.82*Math.PI,.18*Math.PI,true);shape.closePath();
+   const badge=new T.ExtrudeGeometry(shape,{depth:.004,bevelEnabled:false,steps:1,curveSegments:12});badge.rotateZ(-Math.PI/2);badge.translate(0,-.327,.151);rigid(badge,gold,'Gold crescent shoe badge');
   }
  }else throw Error('Unknown Moon cosmetic '+id);
  model.add(root);return root;
@@ -286,4 +308,60 @@ export function stepMoonHair(root,dt,drive,calm){if(!root?.visible)return;const 
  // The crystal light is steady: no sparkle, pulsing, motes or animated intensity.
 export function stepMoonWand(root,dt){
  return Boolean(root?.visible&&root.userData.moonCrystalLight);
+}
+
+// World-only idle flourish; previews retain their existing steady crystal light.
+// All effects live under the equipped wrist root and are reused, never spawned per frame.
+const idleEase=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+export function moonIdlePose(age){
+ const raise=idleEase(age/1.0)*(1-idleEase((age-4.8)/1.2));
+ const sweep=idleEase((age-1)/2),present=idleEase((age-3)/1);
+ return {raise,sweep,present,alpha:idleEase((age-.85)/.35)*(1-idleEase((age-4.2)/1.5))};
+}
+function makeMoonIdleFX(T,root){
+ const group=new T.Group();group.name='Moon idle · reusable trail';group.visible=false;root.add(group);
+ const n=36,points=new Float32Array(n*3),colors=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const k=.2+.8*i/(n-1);colors.set([.72*k,.43*k,k],i*3);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));g.setAttribute('color',new T.BufferAttribute(colors,3));g.setDrawRange(0,0);
+ const line=new T.Line(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));line.frustumCulled=false;group.add(line);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');
+ const glow=ctx.createRadialGradient(32,32,0,32,32,30);glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.25,'rgba(255,255,255,.55)');glow.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,64,64);
+ ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(32,2);ctx.lineTo(37,26);ctx.lineTo(62,32);ctx.lineTo(37,38);ctx.lineTo(32,62);ctx.lineTo(27,38);ctx.lineTo(2,32);ctx.lineTo(27,26);ctx.closePath();ctx.fill();
+ const tex=new T.CanvasTexture(canvas);
+ const stars=new T.Points(g,new T.PointsMaterial({map:tex,color:0xf0d7ff,size:.115,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true}));stars.frustumCulled=false;group.add(stars);
+ return {group,g,line,stars,n,history:Array.from({length:n},()=>new T.Vector3()),count:0,clock:0,p:new T.Vector3(),v:new T.Vector3()};
+}
+export function stepMoonIdle(T,root,dt,eligible,model){
+ if(!root)return false;
+ let s=root.userData.moonIdle;
+ if(!s){if(!root.visible||!eligible)return false;s=root.userData.moonIdle={wait:0,age:-1,fx:null};}
+ const light=root.userData.moonCrystalLight;
+ const crystal=light?.parent;
+ function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);}if(light)light.intensity=.42;if(crystal)crystal.material.emissiveIntensity=.52;}
+ if(!root.visible||!eligible||!crystal){reset();return false;}
+ dt=Math.max(0,Math.min(.25,Number.isFinite(dt)?dt:0));
+ if(s.age<0){s.wait+=dt;if(s.wait<10)return false;s.age=0;}
+ s.age+=dt;if(s.age>=6){reset();return false;}
+ const arm=model.getObjectByName('L arm'),other=model.getObjectByName('R arm');
+ const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');
+ if(!shoulder||!elbow||!wrist){reset();return false;}
+ const p=moonIdlePose(s.age),a=p.sweep*Math.PI*2,blend=T.MathUtils.lerp;
+ // Raise the existing native wrist and sweep outward, clear of the head.
+ shoulder.rotation.x=blend(shoulder.rotation.x,-2.30+.24*Math.sin(a)+.60*p.present,p.raise);
+ shoulder.rotation.z=blend(shoulder.rotation.z,-.90-.22*Math.cos(a),p.raise);
+ elbow.rotation.x=blend(elbow.rotation.x,-.32-.18*p.present,p.raise);
+ wrist.rotation.x=blend(wrist.rotation.x,.12+.28*Math.sin(a),p.raise);
+ wrist.rotation.z=blend(wrist.rotation.z,.18*Math.cos(a),p.raise);
+ const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.48,p.raise*.6);
+ model.updateWorldMatrix(true,true);
+ if(!s.fx)s.fx=makeMoonIdleFX(T,root);
+ const f=s.fx;f.group.visible=p.alpha>.001;light.intensity=.42+.48*p.alpha;crystal.material.emissiveIntensity=.52+.55*p.alpha;
+ if(s.age>=.85&&s.age<=3.8){
+  f.clock+=dt;if(f.clock>=.045||!f.count){f.clock=0;let v;if(f.count<f.n)v=f.history[f.count++];else{v=f.history.shift();f.history.push(v);}crystal.getWorldPosition(v);}
+ }
+ root.updateWorldMatrix(true,false);
+ const pos=f.g.attributes.position;
+ for(let i=0;i<f.count;i++){f.v.copy(f.history[i]);root.worldToLocal(f.v);pos.setXYZ(i,f.v.x,f.v.y,f.v.z);}
+ pos.needsUpdate=true;f.g.setDrawRange(0,f.count);f.line.material.opacity=p.alpha*.65;f.stars.material.opacity=p.alpha*.88;
+ return true;
 }

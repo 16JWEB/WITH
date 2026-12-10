@@ -13,7 +13,17 @@ export function mapLandmarks(id,layout,square,winterSpecs={}){
  const find=id=>districts.find(p=>p.id===id);
  return [point('눈썰매장','◇',find('sled')),point('오로라 전망대','▲',tower||find('aurora'),0,9),point('게임하우스','▣',find('east-north'),0,-8),point('빈집터','⌂',find('east-south')),point('중앙광장','★',find('plaza')),point('시계탑','◷',rides.clock,0,8),point('대관람차','◉',rides.wheel,-10,9),point('회전목마','♞',rides.carousel,-5,-9),point('산책로','♣',find('winter-walk')),point('아이스링크','❄',find('rink')),...shared].filter(Boolean);
 }
-export function mountWorldMap({stage,canvas,activeMap,indoors,getPosition,loadMap,canOpen,onOpen,back}){
+// Interior coordinates are local to the room. Resolve the building's actual outdoor anchor instead.
+export function indoorMapPosition(id,houseId,{layout,square,winterSpecs={}}){
+ const plot=key=>layout.plots?.find(p=>p.id===key);
+ const district=key=>winterSpecs.districts?.find(p=>p.id===key);
+ let p;
+ if(houseId==='motion-academy')p=square&&{x:square.x+12.2,z:square.z-11.1};
+ else if(houseId==='with-fashion')p=square?.shop;
+ else if(houseId==='east-north'||houseId==='east-south')p=(id==='christmas'?district(houseId):plot(houseId))||plot(houseId);
+ return p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?{x:p.x,z:p.z}:null;
+}
+export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition,loadMap,canOpen,onOpen,back}){
  const style=document.createElement('style');style.textContent=`
  #worldMapToggle{min-height:42px;padding:4px 6px;font-weight:800;white-space:nowrap}#worldMapToggle kbd{font-size:13.2px;font-weight:800;padding:1px 3px;border-radius:4px}
  #stage.has-world-map.has-avatar-menu #worldLocationHud,#stage.has-world-map.has-avatar-menu #hud{max-width:max(50px,calc(100% - 280px))}
@@ -41,8 +51,12 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,getPosition,loadMa
  if(w){const rink=winterSpecs.districts?.find(p=>p.id==='rink');if(rink)add('rect',{x:rink.x-22,y:rink.z-17,width:44,height:34,rx:9,fill:'#a6d7ef',stroke:'#e9faff','stroke-width':1.3});}
  if(square)add('rect',{x:square.x-square.half,y:square.z-square.half,width:square.half*2,height:square.half*2,rx:4,fill:w?'#e3dce9':'#eadac0',stroke:w?'#a5a6c9':'#b5a985','stroke-width':.8});
  for(const p of mapLandmarks(id,layout,square,winterSpecs)){let x=clamp(p.x+p.dx,-L+22,L-22),z=clamp(p.z+p.dz,-L+8,L-7);add('circle',{cx:p.x,cy:p.z,r:2,fill:w?'#5e70a2':'#477e4e',stroke:'#fff','stroke-width':.6});if(Math.abs(x-p.x)+Math.abs(z-p.z)>4)add('path',{d:'M '+p.x+' '+p.z+' L '+x+' '+z,stroke:w?'#7582a8':'#758862','stroke-width':.6,fill:'none'});const label=p.icon+' '+p.name,ww=Math.min(45,Math.max(17,p.name.length*4.1+8));add('rect',{x:x-ww/2,y:z-4.6,width:ww,height:9.2,rx:3.5,fill:'#fffefa',stroke:w?'#a3add0':'#a8bd89','stroke-width':.55});add('text',{x,y:z+.3,'font-size':4.3,'font-weight':800,'text-anchor':'middle','dominant-baseline':'middle',fill:w?'#35416b':'#305137'},label);}
- if(id===activeMap&&!indoors){pin=make('g',{'aria-label':'현재 위치'});pin.append(make('circle',{r:4.1,fill:'#fff',opacity:.9}),make('circle',{r:2.9,fill:'#ef5d75',stroke:'#fff','stroke-width':.75}));svg.append(pin);updatePin();}
- note.textContent=id!==activeMap?'다른 월드 미리보기 · 북 ↑':indoors?'실내에서는 위치 핀을 표시하지 않아요 · 북 ↑':'북 ↑ · 점선: 구역 경계';}
+ if(id===activeMap){
+  const p=indoors?indoorMapPosition(id,houseId,data):null;
+  if(!indoors||p){pin=make('g',{'aria-label':indoors?'현재 위치 (실내)':'현재 위치'});pin.append(make('circle',{r:4.1,fill:'#fff',opacity:.9}),make('circle',{r:2.9,fill:'#ef5d75',stroke:'#fff','stroke-width':.75}));svg.append(pin);
+   if(p)pin.setAttribute('transform','translate('+p.x+' '+p.z+')');else updatePin();}
+ }
+ note.textContent=id!==activeMap?'다른 월드 미리보기 · 북 ↑':indoors?'실내 · 현재 건물 위치 · 북 ↑':'북 ↑ · 점선: 구역 경계';}
  async function select(id){selected=id;const version=++revision;pin=null;tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.map===id)));board.textContent='지도를 불러오는 중';try{if(!cache.has(id))cache.set(id,await loadMap(id));if(version!==revision||!dialog.open)return;render(cache.get(id),id);}catch(error){if(version===revision){board.textContent='지도를 불러오지 못했습니다. 탭을 다시 눌러 주세요.';console.warn('WITH map',error);}}}
  function open(){if(dialog.open){dialog.close();return;}if(!canOpen()||document.querySelector('dialog[open]'))return;onOpen?.();dialog.showModal();toggle.setAttribute('aria-expanded','true');void select(activeMap);timer=window.setInterval(updatePin,150);}
  toggle.addEventListener('click',open);tabs.forEach(b=>b.addEventListener('click',()=>void select(b.dataset.map)));dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{revision++;pin=null;clearInterval(timer);toggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});

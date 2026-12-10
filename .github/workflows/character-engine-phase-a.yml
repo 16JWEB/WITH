@@ -35,3 +35,4 @@ jobs:
       - run: node tools/character-engine-phase-a/body-contact.test.mjs
       - run: node tools/character-engine-phase-a/body-collision.test.mjs
       - run: node tools/character-engine-phase-a/skin-binding.test.mjs
+      - run: node tools/character-engine-phase-a/dual-skinning.test.mjs

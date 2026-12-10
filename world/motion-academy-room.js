@@ -1,0 +1,56 @@
+// Dedicated, low-draw-call WITH Motion Academy interior.
+export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
+ const root=new T.Group();root.name='WITH Motion Academy interior';
+ const obstacles=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
+ const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
+ const m={wall:mat(0xd5cce6),dark:mat(0x453b59),floor:mat(0xc4b8d8,{roughness:.38}),tile:mat(0xd3c6e3,{roughness:.42}),trim:mat(0xb79bcb),gold:mat(0xe3bd83,{metalness:.45,roughness:.35}),white:mat(0xf6edf8),lav:mat(0x9e83cf),pink:mat(0xddaacb),seat:mat(0xb19acb),green:mat(0x669b79),pot:mat(0xe9d9ed),screen:mat(0x38304b),light:mat(0xffe4bd,{emissive:0xffce91,emissiveIntensity:1.1}),violet:mat(0xdcc4ff,{emissive:0xa77bea,emissiveIntensity:.95})};
+ function box(k,x,y,z,w,h,d,ry=0){if(!batches.has(k))batches.set(k,[]);batches.get(k).push([x,y,z,w,h,d,ry]);}
+ function mesh(g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);o.receiveShadow=true;root.add(o);return o;}
+ function ring(k,x,y,z,r,t=.035){const a=mesh(new T.TorusGeometry(r,t,8,compact?32:64),k,x,y,z);a.rotation.x=-Math.PI/2;return a;}
+ function disk(k,x,y,z,r,h){return mesh(new T.CylinderGeometry(r,r,h,compact?32:64),k,x,y,z);}
+ function collision(x,z,w,d,h){const nx=Math.max(1,Math.ceil(w/.9)),nz=Math.max(1,Math.ceil(d/.9));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)obstacles.push({x:x-w/2+(i+.5)*w/nx,z:z-d/2+(j+.5)*d/nz,r:Math.hypot(w/nx,d/nz)/2,h});}
+ function panel(w,h,x,y,z,paint,rot=0){const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');if(!ctx)return;paint(ctx);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,toneMapped:false,side:T.DoubleSide}));p.position.set(x,y,z);p.rotation.y=rot;root.add(p);return p;}
+ function sign(w,h,x,y,z,title,subtitle='',rot=0){return panel(w,h,x,y,z,c=>{c.fillStyle='#493a61';c.fillRect(0,0,1024,512);c.strokeStyle='#d9b9ed';c.lineWidth=9;c.strokeRect(12,12,1000,488);c.fillStyle='#fff0db';c.textAlign='center';c.textBaseline='middle';c.font='bold 90px sans-serif';c.fillText(title,512,subtitle?205:256,950);if(subtitle){c.fillStyle='#e8d8ff';c.font='48px sans-serif';c.fillText(subtitle,512,335,950);}},rot);}
+ // Octagonal footprint: 24 m across, clipped corners, lower ceiling.
+ const outline=[[-8,-12],[8,-12],[12,-8],[12,8],[8,12],[-8,12],[-12,8],[-12,-8]];
+ const shape=new T.Shape();outline.forEach(([x,z],i)=>i?shape.lineTo(x,z):shape.moveTo(x,z));shape.closePath();
+ const slab=new T.ShapeGeometry(shape);
+ const floor=mesh(slab,'floor',0,0,0);floor.rotation.x=-Math.PI/2;
+ const ceiling=mesh(slab,'dark',0,7.6,0);ceiling.rotation.x=Math.PI/2;
+ for(let i=0;i<outline.length;i++){const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz),x=(ax+bx)/2,z=(az+bz)/2,ry=-Math.atan2(dz,dx);
+  box('wall',x,3.8,z,L+.13,7.6,.22,ry);box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);
+  if(dx&&dz){for(let t=0;t<=1;t+=.10)obstacles.push({x:ax+dx*t,z:az+dz*t,r:.65,h:7.6});}
+ }
+ // Original door and spawn remain compatible with roomDoor().
+ box('dark',0,1.48,11.77,2.2,2.96,.20);box('lav',0,1.37,11.63,1.72,2.63,.10);
+ for(const x of [-.98,.98])box('gold',x,1.5,11.49,.09,3,.10);
+ box('gold',0,3.02,11.49,2.08,.09,.10);box('gold',.57,1.25,11.49,.11,.16,.12);
+ sign(2.9,.65,0,3.68,11.49,'EXIT','',Math.PI);
+ // Central open circular lobby; no obstacles on entry-to-coach path.
+ disk('tile',0,.011,2.5,4.1,.022);ring('gold',0,.035,2.5,3.98,.035);ring('violet',0,.038,2.5,3.75,.025);
+ ring('gold',0,6.78,2.0,3.8,.10);ring('violet',0,6.65,2.0,3.67,.065);ring('light',0,6.65,2.0,3.9,.04);
+ for(const x of [-2.7,2.7])for(const z of [-.7,4.7])box('gold',x,7.13,z,.045,.8,.045);
+ // Reception behind the original coach; player approaches from the open center.
+ box('dark',0,.53,-6.72,5.3,1.06,1.28);box('white',0,.58,-6.02,5.05,.84,.14);box('gold',0,.15,-5.91,5.05,.065,.08);box('violet',0,.98,-5.91,5.05,.055,.08);box('white',0,1.12,-6.72,5.6,.13,1.5);collision(0,-6.72,5.6,1.5,1.19);
+ for(const x of [-1.6,1.6]){box('screen',x,1.52,-6.5,.78,.55,.10);box('gold',x,1.24,-6.5,.12,.23,.13);}
+ sign(7.4,1.75,0,4.85,-11.72,'MOTION ACADEMY','WITH  ·  모션 아카데미');
+ for(const x of [-5.9,5.9]){box('dark',x,2.15,-11.55,2.65,4.15,.45);for(let y=.55;y<4.2;y+=.85)box('gold',x,y,-11.2,2.6,.07,.7);for(let y=.9;y<4;y+=.85)for(const dx of [-.7,.1,.75]){box('pink',x+dx,y,-11.18,.28,.5,.26);box('white',x+dx+.17,y-.05,-11.16,.09,.42,.28);}collision(x,-11.4,2.65,.8,4.3);}
+ // Left: dance rehearsal. Flush pads avoid invisible steps and remain walkable.
+ for(const z of [-2.1,3.25]){disk('lav',-7,.014,z,2.05,.028);ring('violet',-7,.045,z,1.9,.04);ring('gold',-7,.046,z,1.72,.025);}
+ box('dark',-11.67,3,0,.20,4.6,9.5);
+ panel(8.9,3.85,-11.51,3,0,c=>{c.fillStyle='#897ba8';c.fillRect(0,0,1024,512);const g=c.createLinearGradient(0,0,1024,512);g.addColorStop(0,'#ddd9ef');g.addColorStop(.45,'#9996ba');g.addColorStop(.52,'#b9b5d2');g.addColorStop(1,'#d8cbe6');c.fillStyle=g;c.fillRect(0,0,1024,512);c.strokeStyle='#6f638d';c.lineWidth=4;for(const x of [256,512,768]){c.beginPath();c.moveTo(x,0);c.lineTo(x,512);c.stroke();}},Math.PI/2);
+ sign(5.4,.85,-11.48,5.75,0,'DANCE STUDIO','',Math.PI/2);
+ // Right: curved lounge with a walkable opening and a small gallery.
+ const cx=7.0,cz=2.2;disk('tile',cx,.012,cz,3.35,.024);ring('gold',cx,.04,cz,3.18,.035);
+ for(let i=0;i<7;i++){const a=-1.3+i*.36,x=cx+2.38*Math.cos(a),z=cz+2.38*Math.sin(a),ry=Math.PI/2-a;box('seat',x,.36,z,.82,.64,1.1,ry);box('pink',x+.35*Math.cos(a),.89,z+.35*Math.sin(a),.31,.67,1.12,ry);obstacles.push({x,z,r:.69,h:1.23});}
+ disk('white',cx,.58,cz,.83,.15);disk('gold',cx,.27,cz,.14,.54);obstacles.push({x:cx,z:cz,r:.85,h:.66});
+ for(const z of [-3.5,7.1]){disk('pot',8.7,.42,z,.35,.84);const plant=mesh(new T.SphereGeometry(.55,10,8),'green',8.7,1.08,z);plant.scale.set(.72,1.25,.72);obstacles.push({x:8.7,z,r:.42,h:1.8});}
+ sign(4.8,.88,11.5,5.55,1.9,'MOTION LOUNGE','',-Math.PI/2);
+ // Seasonal scenic artwork rather than a live exterior render.
+ for(const z of [-4.8,1.7,7.2])panel(4.6,3.25,11.53,3,z,c=>{const g=c.createLinearGradient(0,0,0,512);g.addColorStop(0,winter?'#343661':'#9fd1e8');g.addColorStop(1,winter?'#b6a4e4':'#e7efbc');c.fillStyle=g;c.fillRect(0,0,1024,512);c.fillStyle=winter?'#e7e9fb':'#a4c987';c.beginPath();c.moveTo(0,400);for(let x=0;x<=1024;x+=128)c.lineTo(x,345+35*Math.sin(x*.012));c.lineTo(1024,512);c.lineTo(0,512);c.fill();for(let i=0;i<8;i++){let x=70+i*126,y=375+20*Math.sin(i);c.fillStyle=winter?'#657899':'#679d72';c.beginPath();c.moveTo(x,y-120);c.lineTo(x-55,y+20);c.lineTo(x+55,y+20);c.fill();}if(winter){c.strokeStyle='#a5e6df';c.lineWidth=12;c.beginPath();c.moveTo(0,130);c.bezierCurveTo(330,30,700,250,1024,75);c.stroke();}},-Math.PI/2);
+ for(const x of [-6,6])for(const z of [-6,6]){box('dark',x,7.45,z,2.8,.16,.32);box('light',x,7.34,z,2.55,.055,.23);}
+ const lamp=new T.PointLight(0xffe2d2,compact?20:35,18,2);lamp.position.set(0,6.35,2);root.add(lamp);
+ for(const [k,rows] of batches){const a=new T.InstancedMesh(geo,m[k],rows.length);a.receiveShadow=true;rows.forEach(([x,y,z,w,h,d,ry],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(w,h,d);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);}
+ function cameraLimit(o,dx,dy,dz,wanted){let max=wanted;for(const [a,b,c] of [[1,0,11.7],[-1,0,11.7],[0,1,11.7],[0,-1,11.7],[1,1,19.65],[1,-1,19.65],[-1,1,19.65],[-1,-1,19.65]]){const v=a*dx+b*dz;if(v>1e-5)max=Math.min(max,(c-a*o.x-b*o.z)/v);}if(dy>1e-5)max=Math.min(max,(7.35-o.y)/dy);return Math.max(.18,max);}
+ return {root,obstacles,benches:[],benchTargets:[],limit:11,spawn:{x:0,z:9.6,heading:Math.PI},cameraLimit,academyInterior:true,update(){}};
+}

@@ -394,13 +394,14 @@ let interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashi
   for(const side of [-1,1]){const ear=ball(group,fur,side*.22,1.99,0,.14,.43,.13);ear.rotation.z=side*-.13;ball(group,pink,side*.22,2.01,.095,.063,.28,.038);ball(group,dark,side*.19,1.42,.40,.045,.07,.03);ball(group,pink,side*.32,1.30,.37,.075,.042,.025);ball(group,fur,side*.42,.72,.08,.15,.28,.15);ball(group,white,side*.20,.16,.14,.19,.14,.25);}
   ball(group,dark,0,1.26,.435,.035,.025,.02);mesh(new T.BoxGeometry(.35,.13,.06),gold,group,0,.91,.35);
   academySign(root,'모션 코치 루미',0,2.9,-4.48,2.8,.65);
-  academySign(root,'MOTION ACADEMY',0,4.2,-11.72,7.5,1.5);
-  for(const x of [-4,4]){const pad=mesh(new T.CylinderGeometry(1.5,1.5,.04,40),lav,root,x,.023,0);pad.receiveShadow=true;const ring=mesh(new T.TorusGeometry(1.35,.025,8,40),gold,root,x,.055,0);ring.rotation.x=-Math.PI/2;}
+  if(!room.academyInterior)academySign(root,'MOTION ACADEMY',0,4.2,-11.72,7.5,1.5);
+  if(!room.academyInterior)for(const x of [-4,4]){const pad=mesh(new T.CylinderGeometry(1.5,1.5,.04,40),lav,root,x,.023,0);pad.receiveShadow=true;const ring=mesh(new T.TorusGeometry(1.35,.025,8,40),gold,root,x,.055,0);ring.rotation.x=-Math.PI/2;}
   room.obstacles.push({x:0,z:-4.5,r:.7,h:2.45});
   return {x:0,z:-4.5,label:{x:0,y:3.55,z:-4.5},near:p=>Math.hypot(p.x,p.z+4.5)<=2.5};
  }
 if(indoors){
  let room=null;
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=1');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=4');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -449,9 +450,9 @@ if(indoors){
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  }
- scene.background.setHex(isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
- hemisphere.color.setHex(!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
- sun.color.setHex(!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
+ scene.background.setHex(room.academyInterior?0xc4b8d8:isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
+ hemisphere.color.setHex(room.academyInterior?0xf4edff:!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(room.academyInterior?0xc3b1db:!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
+ sun.color.setHex(room.academyInterior?0xfff0e8:!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];
 }else{
 if(winter){

@@ -37,7 +37,7 @@ import {createFullBodyIK} from './full-body-ik.mjs';
 import {contactGeometry,createBodyContact} from './body-contact.mjs';
 import {createContactTracker} from './foot-contact.mjs';
 import {handGeometryMath,createFingerSolver} from './finger-solver.mjs';
-import {gripMath,createGripSolver,gripContactRank,betterGripRank} from './grip-solver.mjs';
+import {gripMath,createGripSolver,gripContactRank,betterGripRank,segmentExcessEnergy,coupledFlexCandidates} from './grip-solver.mjs';
 import {createInteractionReach} from './interaction-reach.mjs';
 import {createInteractionGrasp} from './interaction-grasp.mjs';
 import {createInterHandAudit} from './inter-hand-audit.mjs';
@@ -60,6 +60,15 @@ for(let j=1;j<=360;j++){
  check(betterGripRank(make(tol+1e-6,0,.02),make(tol+2e-6,0,0)),"unsafe excess");
  check(!betterGripRank(make(0,0,.002),make(0,0,.001)),"gap regression");
  check(!betterGripRank(make(0,0,.002),make(0,0,.002)),"stable tie");
+}
+for(let j=1;j<=360;j++){
+ const tol=j/1e6;
+ check(segmentExcessEnergy([tol,tol/2,0],tol)===0,"zero feasible energy");
+ check(segmentExcessEnergy([tol*3,tol*2],tol)>segmentExcessEnergy([tol*3,tol],tol),"plateau progress");
+ const c=coupledFlexCandidates(30,40,[0,90],[0,90],j/10);
+ check(c.length===4,"four paired candidates");
+ check(c.every(([a,b])=>a>=0&&a<=90&&b>=0&&b<=90&&a!==30&&b!==40),"bounded pair");
+ check(coupledFlexCandidates(0,0,[0,90],[0,90],j/10).length===1,"boundary duplicate exclusion");
 }
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
@@ -102,6 +111,15 @@ for(const id of ['male','female','usagi']){
   check(ref&&lexLE(ref.finalRank,ref.baselineRank),'refinement rank nonregression');
   check(ref.baselineRank[0]!==0||ref.finalRank[0]===0,'feasible digit collision preserved');
   check(!refined.attachmentAuthorized&&!refined.meshVerified,'refined proxy scope');
+  const paired=engine.solve({...opts,graspOptions:{...opts.graspOptions,contactRefinementPasses:10,coupledRefinement:true}});
+  const pr=paired.reports[side],pf=pr.contactRefinement;
+  check(paired.reach.stanceWithinTolerance,'paired stance');
+  check(pf&&lexLE(pf.finalRank,pf.baselineRank),'paired rank nonregression');
+  check(pf.baselineRank[0]!==0||pf.finalRank[0]===0,'paired feasible collision preserved');
+  check(Object.values(pr.segmentOverlap).flat().length===15,'all segment diagnostics');
+  check(Math.abs(Math.max(...Object.values(pr.segmentOverlap).flat())-pr.maxObjectOverlap)<1e-12,'max segment audit');
+  check(!paired.attachmentAuthorized&&!paired.meshVerified,'paired proxy scope');
+  console.log('A09c7 coupled fixture',JSON.stringify({profile:id,side,selected:paired.selectedIndex,priorGapMm:maxGap(rr),pairedGapMm:maxGap(pr),priorOverlapMm:rr.maxObjectOverlap*1000,pairedOverlapMm:pr.maxObjectOverlap*1000,segmentsMm:Object.fromEntries(Object.entries(pr.segmentOverlap).map(([k,v])=>[k,v.map(x=>x*1000)])),ready:paired.allProxyGraspsReady,refinement:pf}));
   console.log('A09c6 refined fixture',JSON.stringify({profile:id,side,selected:refined.selectedIndex,previousGapMm:maxGap(r),refinedGapMm:maxGap(rr),ready:refined.allProxyGraspsReady,objectOverlapMm:rr.maxObjectOverlap*1000,selfOverlapMm:rr.maxSelfPenetration*1000,palmPenetrationMm:rr.palmPenetration*1000,palmGapMm:rr.palmGap*1000,palmNormalAlignment:rr.palmNormalAlignment,collisionWithinTolerance:rr.proxyCollisionWithinTolerance,refinement:ref}));
   console.log('A09c5 real solver fixture',JSON.stringify({profile:id,side,selected:result.selectedIndex,baselineGapMm:maxGap(br),selectedGapMm:maxGap(r),baselineStatus:br.status,status:r.status,ready:result.allProxyGraspsReady,reachMm:r.residual.positionM*1000,stanceMm:Math.max(0,...Object.values(result.reach.metrics.feet))*1000,mutualPenetrationMm:result.mutual.maxPenetrationM*1000}));
  }

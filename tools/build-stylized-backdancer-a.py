@@ -353,7 +353,7 @@ def lock(name,controls,width,depth,m,flat=False):
 # No A16 parallel straight tail or rear curtain meshes reused.
 def crown_point(a,t,extra=0):
     front=max(0,cos(a));rear=max(0,-cos(a))
-    bottom=1.586+.023*front-.103*rear-.029*abs(sin(a))**2
+    bottom=1.586+.023*front-.068*rear-.029*abs(sin(a))**2
     z=1.680+(bottom-1.680)*t
     rx,ry,cy,p=profile(min(z,1.6745))
     groove=.00032*sin(26*a+1.5*t+1.8*sin(pi*t))**2
@@ -389,11 +389,23 @@ for k in range(1,rear_steps+1):
         end_x=.107*sin(a)+.006*sin(4*pi*q)
         end_y=.075+.026*max(0,-cos(a))
         # Ease from the existing crown rather than inserting a hard seam.
-        x=root.x*(1-t)+end_x*t+.006*sin(2*pi*t)*sin(a)
-        y=root.y*(1-t)+end_y*t+.024*sin(pi*t)*max(.35,-cos(a))
-        z=root.z*(1-t)+end_z*t
+        # Cubic Hermite transition shares the crown tangent. The previous
+        # linear drop plus outward bulge created a visible helmet rim.
+        before=crown_point(a,1.0-1/nv)
+        end=Vector((end_x,end_y,end_z))
+        dz=end.z-root.z
+        slope=(root-before)
+        start_tangent=slope*(dz/min(-.0001,slope.z))
+        # Keep the transition inside the reduced A25 silhouette.
+        start_tangent.x=max(-.12,min(.12,start_tangent.x))
+        start_tangent.y=max(-.14,min(.06,start_tangent.y))
+        end_tangent=Vector((.022*sin(a),-.016,dz*.8))
+        pos=(2*t**3-3*t*t+1)*root+(t**3-2*t*t+t)*start_tangent+(-2*t**3+3*t*t)*end+(t**3-t*t)*end_tangent
+        x,y,z=pos
         ids.append(len(vv));vv.append((x,y,z))
-        flow=.90+.045*sin(30*a+1.7*t+1.1*sin(pi*t))**2
+        phase0=26*a+1.5
+        start_flow=.79+.105*sin(phase0)**2+.035*sin(phase0*2+.8)**2+.075*math.exp(-((1-.48-.055*cos(a*3))/.10)**2)
+        flow=start_flow*(1-t)+(.86+.065*sin(26*a+1.5+1.7*t)**2)*t
         rear_base_colors.append((.91*flow,.53*flow,.43*flow))
     for j in range(len(ids)-1):
         ff.append((rear_prev[j],rear_prev[j+1],ids[j+1],ids[j]))
@@ -500,9 +512,9 @@ fringe=[
     (-.087,-.080,1.531,-.89,.017,-.010),
     (-.065,-.092,1.553,-.73,.017,.008),
     (-.038,-.100,1.560,-.57,.019,.026),
-    (-.010,-.104,1.537,-.39,.020,.044),
-    (.020,-.104,1.544,-.23,.019,.045),
-    (.048,-.098,1.554,-.08,.018,.035),
+    (-.006,-.104,1.531,-.39,.019,.051),
+    (.023,-.104,1.547,-.23,.017,.050),
+    (.050,-.098,1.557,-.08,.017,.039),
     (.074,-.086,1.547,.14,.016,.025),
     (.094,-.072,1.525,.50,.016,.011)]
 fringe_objects=[]
@@ -532,11 +544,11 @@ def conformal_fringe(name,controls,width,tone=0,fine=False):
         side.normalize()
         # Zero-width root and tip avoid rectangular seams. Width reaches
         # a maximum after the strand has emerged from the scalp.
-        envelope=max(.008,sin(pi*t)**.57)
+        envelope=max(.008,sin(pi*t)**.70*(1-.52*max(0,(t-.57)/.43)))
         emerge=min(1,t/.28);emerge=emerge*emerge*(3-2*emerge)
         # The lower fringe is a shaped lock, not painted on the forehead.
         # Broad relief grows smoothly below the crown and tapers at the tip.
-        lift=sin(pi*t)**1.1*(.45+.55*emerge)
+        lift=sin(pi*t)**1.2*(.45+.55*emerge)
         tip_fade=min(1,(1-t)/.14)
         for i in range(n):
             a=2*pi*i/n
@@ -545,8 +557,8 @@ def conformal_fringe(name,controls,width,tone=0,fine=False):
             surface=frontal_surface(x,z,p.y)
             # Follow the actual scalp continuously; raised relief only
             # on the visible side, softly emerging at the root.
-            offset=(-.0007+.0020*emerge+.0055*lift) if not fine else (-.0005+.0028*emerge+.0061*lift)
-            depth=(.0032 if not fine else .00065)*envelope
+            offset=(-.0007+.0020*emerge+.0038*lift) if not fine else (-.0005+.0028*emerge+.0044*lift)
+            depth=(.0025 if not fine else .00065)*envelope
             y=surface-offset-depth*sin(a)
             vv.append((x,y,z))
             # Sculpted central satin highlight and warm shaded strand edges.
@@ -574,7 +586,7 @@ for j,(x,y,z,a,w,bend) in enumerate(fringe):
     conformal_fringe("A17 layered swept fringe hair "+str(j),[
         tuple(start),tuple(mid),(x-bend,y+.010,z+.060),
         (x-bend*.60,y-.002,z+.032),(x-bend*.15,y-.003,z+.012),(x,y,z)],
-        w*1.08,[0,1,0,1,0,0,1,0,0][j])
+        w*1.02,[0,1,0,1,0,0,1,0,0][j])
 for j in range(15):
     idx=j*(len(fringe)-1)//14;x,y,z,a,w,bend=fringe[idx]
     lateral=((j%3)-1)*.005
@@ -609,7 +621,8 @@ for side in (-1,1):
     count=24 if side>0 else 18
     for j in range(count):
         q=j/(count-1);layer=(j%3-1);phase=2*pi*q
-        endz=(1.133 if side>0 else 1.190)+.040*abs(2*q-1)+.010*sin(phase*2.5)
+        tip_group=j//4;within_group=(j%4)/3
+        endz=(1.133 if side>0 else 1.190)+.032*abs(2*q-1)+.020*sin(tip_group*1.4)+.004*sin(pi*within_group)
         # Broad S curves: flare outward, curve in toward the shoulder,
         # then swing out again and curl at the tips. Adjacent locks share
         # coherent volume but do not follow identical parallel trajectories.
@@ -621,15 +634,18 @@ for side in (-1,1):
                 (.161+.051*q+.006*sin(phase),.084+.021*q+.010*layer,1.381+.015*cos(phase)),
                 (.198+.060*q,.077+.026*q+.010*layer,1.280+.018*sin(phase)),
                 (.208+.057*q+.012*sin(phase),.045+.040*q,min(1.245,endz+.056)),
-                (.176+.075*q+.013*cos(phase),.038+.056*q,endz)]
+                (.183+.062*q+.010*sin(tip_group*1.4),.038+.056*q,endz)]
         else:
             # Lower loose hair hugs the head/nape, then emerges behind
             # the shoulder and curls outward near the upper arm.
+            angle=-(1.25+1.15*q)
+            left_root=crown_point(angle,.66+.10*q,-.004)
+            left_mid=crown_point(angle,.94,-.001)
             controls=[
-                (rootx+.036*(q-.5),rooty+.007*layer,rootz+.024*(q-.5)),
-                (-(.105+.023*q),.128+.012*layer,1.477-.018*q),
-                (-(.131+.036*q),.139+.020*q,1.397+.018*layer),
-                (-(.146+.033*q+.012*sin(phase)),.124+.014*q,1.323+.018*cos(phase)),
+                tuple(left_root),tuple(left_mid),
+                (-(.102+.025*q),.095+.016*q,1.461-.012*q),
+                (-(.128+.038*q),.119+.018*q,1.397+.018*layer),
+                (-(.146+.033*q+.008*sin(phase)),.118+.014*q,1.323+.018*cos(phase)),
                 (-(.207+.038*q),.092+.024*q,1.257+.020*sin(phase)),
                 (-(.199+.044*q+.016*cos(phase)),.055+.033*q,endz)]
         major=(j%4==0 or j%4==1)
@@ -801,7 +817,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-26","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A26 sculpted raised conformal fringe, directional satin hair shading, short supporting nape layer and preserved asymmetrical ponytail","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-27","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A27 tangent-continuous reduced rear hair, longer pointed diagonal fringe, distributed loose left roots and grouped ponytail ends","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1837,7 +1853,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-24","headStage":"WITH-ANIME-A-26",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-25","headStage":"WITH-ANIME-A-27",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1847,7 +1863,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"boundedLocalFit":json.loads(o["with_b24_fit_report"]),"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":9,"rearReduction":{"previousRearLocks":25,"currentRearLocks":9,"curtainAngularSegmentsBefore":72,"curtainAngularSegmentsAfter":58,"nominalCurtainCenterEndZBeforeM":1.225,"nominalCurtainCenterEndZAfterM":1.329,"previousEndHalfWidthM":.142,"currentEndHalfWidthM":.107,"primaryPonytailUnchanged":True,"fringeUnchanged":False,"geometryDecimation":False,"visualAreaReductionMeasured":False},"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":9,"rearReduction":{"previousRearLocks":25,"currentRearLocks":9,"curtainAngularSegmentsBefore":72,"curtainAngularSegmentsAfter":58,"nominalCurtainCenterEndZBeforeM":1.225,"nominalCurtainCenterEndZAfterM":1.329,"previousEndHalfWidthM":.142,"currentEndHalfWidthM":.107,"primaryPonytailUnchanged":False,"fringeUnchanged":False,"geometryDecimation":False,"visualAreaReductionMeasured":False},"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,
@@ -1856,7 +1872,7 @@ body_proof={
 # Concept match is a human visual assessment. Geometry checks alone cannot
 # certify likeness to a differently posed, differently lit illustration.
 hair_match_review={
-    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A24 actual hair review 48470332590","baselineFindings":["fringe relief too flat","cap-off scalp helmet-like","excess rear curtain (addressed by A25)"],"newConstruction":{"continuousCrownRearSurface":True,"fringeSurfaceConforming":True,"fringeRootAndTipTaper":True,"shortSupportingNapeLayer":True,"sculptedFringeRelief":True,"directionalSatinColor":True},"userReviewChange":"Reduce excess rear hair; retain high ponytail and side fall as primary silhouette.",
+    "targetPercent":90,"status":"unreviewed","actualPercent":None,"reviewedBaseline":"A26 actual hair review 48471987619","baselineFindings":["round thick fringe","visible helmet-like rear boundary","left loose fall resembles second ponytail","finely split pony tips"],"newConstruction":{"continuousCrownRearSurface":True,"fringeSurfaceConforming":True,"fringeRootAndTipTaper":True,"shortSupportingNapeLayer":True,"sculptedFringeRelief":True,"directionalSatinColor":True,"rearSharedTangent":True,"leftDistributedRoots":True,"groupedTailEnds":True},"userReviewChange":"Reduce excess rear hair; retain high ponytail and side fall as primary silhouette.",
     "method":"Review actual front, side, rear and three-quarter renders against the user-approved concept; score each criterion 0 to 1, then weighted sum. Different pose, camera and lighting are confounders. No automatic claim of perceptual similarity.",
     "criteria":[
         {"name":"overall silhouette and asymmetric high ponytail / loose fall","weight":25,"score":None},

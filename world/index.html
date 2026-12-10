@@ -1236,11 +1236,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     pick.value=selected[key];pick.onchange=()=>{if(!worldAccess()||!motionLoadout.select(key,pick.value)){pick.value=motionLoadout.value[key];motionDialog.querySelector('[data-intro]').textContent='장착을 저장하지 못했습니다.';return;}if(key==='effect'&&!skateEffect()){dashTrail.clear();windFX?.clear();}renderMotion();};row.append(pick);list.append(row);}
    const note=document.createElement('p');note.style.cssText='font-size:12px;line-height:1.6';note.textContent=owned?'스케이트 대시 · 스케이트 대시점프 · 스케이트 이펙트 보유 중':'크리스마스 별빛 환영 선물상자에서 무료 지급';list.append(note);return;
   }
-  const rows=[['모지리 춤','관리자 테스트','mojiriDanceSkill'],['FIRESTARTER','관리자 테스트','firestarterDanceSkill'],["You’re Under Arrest",'준비 중']];
-  for(const [name,state,id] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;const status=document.createElement('span');status.textContent=state;row.append(title,status);const existing=id&&adminWorld&&hasAdminAccess()&&document.getElementById(id);
-   if(id&&!existing)status.textContent='준비 중';
-   if(existing){const b=document.createElement('button');b.type='button';b.textContent='재생';b.onclick=()=>{if(!worldAccess()||!hasAdminAccess())return;motionDialog.close();existing.click();};row.append(b);}list.append(row);
-  }
+  const pending=document.createElement('div');pending.setAttribute('role','status');pending.style.cssText='padding:24px 8px;text-align:center;color:#49325e';const label=document.createElement('strong');label.textContent='준비 중';label.style.cssText='font-size:16px;font-weight:800';pending.append(label);list.append(pending);
  }
  function mountMotion(){
   if(!worldAccess())return;

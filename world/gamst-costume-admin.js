@@ -186,21 +186,58 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   ball(.033,-.096,0,.050,.032,.049,blue);
   ball(-.002,.064,0,.050,.041,.049,blue);
   const trigger=ball(-.045,.049,.010,.030,.040,.027,red);trigger.name='Red trigger beside grip';
-  // V22: accessory-only mitten grip. Use the native arm material so the
-  // rounded paw extension follows the avatar's current fur, not a glove color.
-  // Keep the V21 muzzle orientation and grip center unchanged.
-  const armSkin=model.getObjectByName('L arm skin');
-  const pawMat=armSkin?.material||mat(0xffefcf,.85);
-  const wrap=new T.Group();wrap.name='Rounded paw wrapped around handle';wrap.position.set(.015,-.020,0);wrap.rotation.z=.22;toy.add(wrap);
-  function pawLobe(name,x,y,z,sx,sy,sz,rz=0){
-   const m=mesh(new T.SphereGeometry(1,compact?16:24,compact?12:18),pawMat,wrap);m.name=name;m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.z=rz;return m;
-  }
-  // The broad mitten overlaps the native wrist tip and the blue cylinder.
-  // A small opposing thumb curls around the front while leaving blue grip ends visible.
-  pawLobe('Soft palm gripping handle',.030,0,-.026,.058,.064,.062,-.12);
-  pawLobe('Rounded thumb curled over handle',-.035,.020,.033,.038,.043,.039,.28);
-  pawLobe('Rounded lower mitten curl',.004,-.019,.043,.052,.040,.031,-.10);
+  // Store the grip pose in wrist-local space; the native arm skin is deformed
+  // by syncGamstGrip, never by adding extra hand meshes to the accessory.
+  root.userData.nativeGripCenter=pawContact.toArray();
+  root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyAxisAngle(new T.Vector3(0,0,1),.22).applyQuaternion(toy.quaternion).normalize().toArray();
   wrist.add(root);
  }else throw new Error('Unknown Gamst accessory');
  return root;
+}
+
+// Per-character cache: the original continuous arm geometry is never mutated.
+// The gun's grip pose is a rest-space curl of the original distal arm vertices.
+const gripStates=new WeakMap();
+export function syncGamstGrip(T,model,accessory,baseGeometry){
+ const skin=model?.getObjectByName('L arm skin');
+ if(!skin?.isSkinnedMesh)return;
+ let state=gripStates.get(skin);
+ const active=!!(accessory?.visible&&accessory.userData.nativeGripCenter&&accessory.userData.nativeGripAxis);
+ const base=baseGeometry||(state&&skin.geometry===state.curled?state.base:skin.geometry);
+ if(!active){
+  if(state){if(skin.geometry===state.curled)skin.geometry=base;state.curled.dispose();gripStates.delete(skin);skin.boundingBox=null;skin.boundingSphere=null;}
+  return;
+ }
+ const key=accessory.userData.nativeGripCenter.concat(accessory.userData.nativeGripAxis).join(',');
+ if(state&&state.base===base&&state.key===key){skin.geometry=state.curled;return;}
+ if(state){if(skin.geometry===state.curled)skin.geometry=base;state.curled.dispose();}
+ const geo=base.clone(),p=geo.getAttribute('position');
+ const center=new T.Vector3().fromArray(accessory.userData.nativeGripCenter);
+ const axis=new T.Vector3().fromArray(accessory.userData.nativeGripAxis).normalize();
+ // Arm bind-space wrist is at y=-.388 (native three-bone rig).
+ const wristY=-.388;
+ const radial=center.clone().negate().addScaledVector(axis,center.dot(axis)).normalize();
+ const tangent=new T.Vector3(0,0,1).addScaledVector(axis,-axis.z).addScaledVector(radial,-radial.z).normalize();
+ const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+ const radius=.095; // .059 grip radius plus .036 soft hand thickness
+ for(let j=0;j<p.count;j++){
+  const x=p.getX(j),y=p.getY(j),z=p.getZ(j),depth=-y;
+  if(depth<=.355)continue;
+  const u=clamp((depth-.375)/.125,0,1),w=smooth(.355,.427,depth);
+  const theta=u*2.15;
+  const outward=radial.clone().multiplyScalar(Math.cos(theta)).addScaledVector(tangent,Math.sin(theta));
+  const c=center.clone().addScaledVector(outward,radius);
+  // Original ring circumference becomes the rounded continuous mitten surface.
+  // Keep a wide profile along the handle and a thin profile across its cylinder.
+  c.addScaledVector(axis,-x*.68).addScaledVector(outward,z*.36);
+  c.y+=wristY;
+  p.setXYZ(j,x+(c.x-x)*w,y+(c.y-y)*w,z+(c.z-z)*w);
+ }
+ p.needsUpdate=true;geo.computeVertexNormals();
+ // The native arm has duplicated radial seam vertices. Re-average normals.
+ const n=geo.getAttribute('normal'),v=new T.Vector3(),q=new T.Vector3();
+ if(p.count===777)for(let i=0;i<31;i++){const a=1+i*25,b=a+24;v.fromBufferAttribute(n,a);q.fromBufferAttribute(n,b);v.add(q).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);}
+ n.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();
+ skin.geometry=geo;skin.boundingBox=null;skin.boundingSphere=null;
+ gripStates.set(skin,{base,curled:geo,key});
 }

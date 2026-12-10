@@ -771,11 +771,11 @@ def tailored_shorts(name,m,hem,cuff_m,waist_m,athletic=False):
     def hip_ring(z,rx,ry,cy,power=.86):
         return [(rx*cos(angle(j)),cy+ry*math.copysign(abs(sin(angle(j)))**power,sin(angle(j))),z) for j in range(n)]
     # Front/back waist and hip panels: gently flared, no convex central patch.
-    hip0=addring(hip_ring(.858,.149,.106,.015))
+    hip0=addring(hip_ring(.858,.149,.094,.015))
     prev=hip0
     for z,rx,ry,cy,band in [
-        (.875,.148,.105,.016,0),(.900,.143,.100,.017,0),
-        (.925,.136,.093,.015,0),(.950,.123,.086,.013,0),
+        (.875,.148,.094,.016,0),(.900,.143,.092,.017,0),
+        (.925,.136,.087,.015,0),(.950,.123,.083,.013,0),
         (.968,.114,.081,.012,0),(.976,.110,.079,.012,2),
         (.990,.107,.077,.012,2),(.999,.106,.076,.012,2)]:
         ids=addring(hip_ring(z,rx,ry,cy));connect(prev,ids,band);prev=ids
@@ -784,7 +784,7 @@ def tailored_shorts(name,m,hem,cuff_m,waist_m,athletic=False):
     saddle={half:hip0[half],0:hip0[0]}
     for j in range(half+1,n):
         theta=angle(j)
-        saddle[j]=vertex((0,.015+.106*math.copysign(abs(sin(theta))**.86,sin(theta)),
+        saddle[j]=vertex((0,.015+.094*math.copysign(abs(sin(theta))**.86,sin(theta)),
             .858-.092*max(0,-cos(theta))**.72))
     for sign in (-1,1):
         top=[]
@@ -821,11 +821,33 @@ def tailored_shorts(name,m,hem,cuff_m,waist_m,athletic=False):
             for j,(p,q) in enumerate(zip(low,upper)):
                 v=p.lerp(q,t)
                 theta=angle(j)
-                v.y+=.014*sin(theta)*sin(pi*t)
+                v.y+=.004*sin(theta)*sin(pi*t)
                 points.append(v)
             ids=addring(points);connect(prev,ids,0,sign<0);prev=ids
         connect(prev,top,0,sign<0)
+    # Constrain the silhouette locally to body clearance, without adding a
+    # globally inflated front/back patch. Retain the authored shared seam.
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    body_xyz=[body.matrix_world@v.co for v in body.data.vertices]
+    body_tree=BVHTree.FromPolygons(body_xyz,[list(f.vertices) for f in body.data.polygons])
+    fit_adjustments=0
+    for i,(x,y,z) in enumerate(vv):
+        if not (hem+.014<z<.989):continue
+        sign=1 if y>.015 else -1
+        if abs(y-.015)<.025:continue
+        hit,normal,idx,dist=body_tree.ray_cast(Vector((x,sign*.30,z)),Vector((0,-sign,0)),.6)
+        if hit is None:continue
+        # Preserve at least 6 mm front/back gap at directly covered points.
+        # The opposite side of a leg is not used as a depth target.
+        if (hit.y-.015)*sign<.008:continue
+        if (y-hit.y)*sign<.006:
+            vv[i]=(x,hit.y+sign*.006,z)
+            fit_adjustments+=1
     o=mesh(name,vv,ff,m);d=o.data
+    o["with_local_clearance_adjustments"]=fit_adjustments
+    o["with_authored_hip_depth_m"]=.188
+    o["with_previous_hip_depth_m"]=.212
     d.materials.append(cuff_m);d.materials.append(waist_m)
     for f,band in zip(d.polygons,bands):f.material_index=band;f.use_smooth=True
     bm=bmesh.new();bm.from_mesh(d)
@@ -1201,7 +1223,7 @@ cam.data.ortho_scale=2.07;scene.render.resolution_y=960
 cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-9","headStage":"WITH-ANIME-A-15",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-10","headStage":"WITH-ANIME-A-15",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1209,7 +1231,7 @@ body_proof={
     "plannedSlots":["hair","face","back"],
     "conceptTarget":"approved sporty anime design; separate charcoal jacket, white shorts, asymmetrical socks, sneakers and accessories",
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
-    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
+    "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
     "basicOutfitPreview":"basic-front.png","shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],

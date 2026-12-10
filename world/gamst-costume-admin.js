@@ -145,22 +145,22 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The reference's toy is held at the character's right paw (viewer left).
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');
   if(!wrist)throw new Error('Gamst watergun: wrist missing');
-  // Wrist-relative toy: outward muzzle follows the paw, with a 68-degree downward tilt at rest.
+  // Wrist-relative toy: outward muzzle follows the paw, with a 56-degree downward tilt at rest.
   // The grip origin is in wrist space, so the gun follows the hand during motion.
   const toy=new T.Group();toy.name='Wrist fitted reference watergun';root.add(toy);
-  // Restore V16 neutral horizontal orientation, then lower the outward (-X) muzzle by 68 degrees.
+  // Restore V16 neutral horizontal orientation, then lower the outward (-X) muzzle by 56 degrees.
   // This is a fixed wrist-local offset, so the gun still inherits live arm and wrist motion.
   const neutralShoulder=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY'));
   const neutralElbow=new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0));
-  const downward=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),68*Math.PI/180);
+  const downward=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),56*Math.PI/180);
   toy.quaternion.copy(neutralShoulder.multiply(neutralElbow)).invert().multiply(downward);
-  toy.scale.setScalar(1.18);
+  const toyScale=1.18*.85;toy.scale.setScalar(toyScale);
   // With the muzzle pointed down, lower the entire accessory, including the grip.
   // The distal paw is .112 units long below the wrist. Seat the grip near its
   // lower rounded end, retaining an overlap between the handle and the paw.
-  const pawContact=new T.Vector3(-.036,-.096,.048);
+  const pawContact=new T.Vector3(-.036,-.072,.048);
   const handleCenter=new T.Vector3(.015,-.020,0);
-  toy.position.copy(pawContact).sub(handleCenter.multiplyScalar(1.18).applyQuaternion(toy.quaternion));
+  toy.position.copy(pawContact).sub(handleCenter.multiplyScalar(toyScale).applyQuaternion(toy.quaternion));
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};
   const cylinder=(x,y,z,r1,r2,h,m)=>{const a=mesh(new T.CylinderGeometry(r1,r2,h,compact?12:20),m,toy);a.position.set(x,y,z);return a;};
   const tankX=-.125,tankY=.145,rx=.192,ry=.112,rz=.100;
@@ -189,6 +189,7 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // Store the grip pose in wrist-local space; the native arm skin is deformed
   // by syncGamstGrip, never by adding extra hand meshes to the accessory.
   root.userData.nativeGripCenter=pawContact.toArray();
+  root.userData.nativeGripRadius=.050*toyScale;
   root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyAxisAngle(new T.Vector3(0,0,1),.22).applyQuaternion(toy.quaternion).normalize().toArray();
   wrist.add(root);
  }else throw new Error('Unknown Gamst accessory');
@@ -208,7 +209,7 @@ export function syncGamstGrip(T,model,accessory,baseGeometry){
   if(state){if(skin.geometry===state.curled)skin.geometry=base;state.curled.dispose();gripStates.delete(skin);skin.boundingBox=null;skin.boundingSphere=null;}
   return;
  }
- const key=accessory.userData.nativeGripCenter.concat(accessory.userData.nativeGripAxis).join(',');
+ const key=accessory.userData.nativeGripCenter.concat(accessory.userData.nativeGripAxis,accessory.userData.nativeGripRadius||.059).join(',');
  if(state&&state.base===base&&state.key===key){skin.geometry=state.curled;return;}
  if(state){if(skin.geometry===state.curled)skin.geometry=base;state.curled.dispose();}
  const geo=base.clone(),p=geo.getAttribute('position');
@@ -222,7 +223,8 @@ export function syncGamstGrip(T,model,accessory,baseGeometry){
  // V24: opposed mitten grip. Sculpt a small front-facing thumb region
  // and a broad four-finger region toward the back of the same continuous skin.
  // There are no independent fingers, detached hand meshes or new materials.
- const radius=.092; // .059 handle radius + soft paw thickness
+ const handleRadius=accessory.userData.nativeGripRadius||.059;
+ const radius=handleRadius+.030; // fit the existing paw to the scaled grip
  for(let j=0;j<p.count;j++){
   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),depth=-y;
   if(depth<=.355)continue;
@@ -231,20 +233,21 @@ export function syncGamstGrip(T,model,accessory,baseGeometry){
   // The front portion of the original radial ring forms a smaller thumb.
   // Taper its root and end into the original skin; the remainder is one broad mitten.
   const front=ringR>1e-6?z/ringR:0;
-  const thumb=smooth(.18,.94,front)*smooth(.08,.36,u)*(1-smooth(.69,.99,u));
-  const mainTheta=-2.32*u;
-  const thumbTheta=1.38*smooth(.08,.72,u);
+  const thumb=smooth(.03,.78,front)*smooth(.06,.30,u)*(1-smooth(.76,.99,u));
+  const mainTheta=-2.58*u;
+  const thumbTheta=1.92*smooth(.06,.70,u);
   const theta=mainTheta+(thumbTheta-mainTheta)*thumb;
   const outward=radial.clone().multiplyScalar(Math.cos(theta)).addScaledVector(tangent,Math.sin(theta));
   // Keep the thumb compact, and give the four-finger side a wide rounded profile.
-  const axial=-x*(.72-.24*thumb)+.018*thumb*Math.sin(Math.PI*u);
+  const axial=-x*(.80-.30*thumb)+.016*thumb*Math.sin(Math.PI*u);
   const thickness=z*.27*(1-.35*thumb);
-  const r=Math.max(.065,radius+thickness-.004*thumb);
+  const minR=handleRadius+.007;
+  const r=Math.max(minR,radius+thickness-.004*thumb);
   const c=center.clone().addScaledVector(outward,r).addScaledVector(axis,axial);
   // A shallow crease at the transition makes the two regions distinct
   // without cutting the surface or separating the wrist connection.
   const crease=Math.sin(Math.PI*thumb)**2*.008*Math.sin(Math.PI*u);
-  c.addScaledVector(outward,-Math.min(crease,r-.065));
+  c.addScaledVector(outward,-Math.min(crease,r-minR));
   c.y+=wristY;
   p.setXYZ(j,x+(c.x-x)*w,y+(c.y-y)*w,z+(c.z-z)*w);
  }

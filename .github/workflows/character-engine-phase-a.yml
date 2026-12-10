@@ -1,0 +1,21 @@
+name: Character Engine Phase A
+on:
+  push:
+    branches: ['admin/character-engine-phase-a']
+    paths: ['tools/character-engine-phase-a/**', '.github/workflows/character-engine-phase-a.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: character-engine-phase-a-ci
+  cancel-in-progress: false
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/character-engine-phase-a/skeleton.test.mjs

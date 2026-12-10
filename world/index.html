@@ -1248,7 +1248,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const list=panel.querySelector('[data-list]');list.replaceChildren();
   const owned=motionLoadout.owned,selected=motionLoadout.value;
   if(motionTab!=='dance'){
-   const rows=motionTab==='move'?[['대시','dash','전력 질주'],['대시점프','jump','전방 도약']]:[['이펙트','effect','없음']];
+   const rows=motionTab==='move'?[['대시','dash','전력질주(기본)'],['대시점프','jump','전방도약(기본)']]:[['이펙트','effect','없음(기본)']];
    for(const [name,key,basic] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;row.append(title);
     const controls=document.createElement('div');controls.className='motion-row-controls';
     const pick=document.createElement('select');pick.setAttribute('aria-label',name);

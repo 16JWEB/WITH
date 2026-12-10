@@ -2377,6 +2377,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
  // Released cosmetic inventory; administrator mode retains a separate save namespace. Attach to the existing rig, never to collision or export data.
  async function createAvatarInventory(){
   const {setFashionIcon}=await import('./fashion-item-icons.mjs?v=1');
+  const AVATAR_INVENTORY_CAPACITY=70;
   const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
@@ -3772,7 +3773,7 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><div class="avatar-scroll"><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><div class="avatar-scroll"><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / '+AVATAR_INVENTORY_CAPACITY+'</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div></div>';
   if(adminWorld&&hasAdminAccess()&&royalCostume){
    kingButton=document.createElement('button');kingButton.type='button';kingButton.id='kingV2Fitting';kingButton.style.cssText='font-size:11px;white-space:nowrap;min-height:32px;padding:4px 6px';
    dialog.querySelector('.avatar-head').insertBefore(kingButton,dialog.querySelector('[data-close]'));syncKingButton();
@@ -3886,7 +3887,7 @@ function makeScarf(){
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
   for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.textContent=item.shortName||item.name;b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
-  for(let i=items.length;i<30;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.setAttribute('aria-hidden','true');bag.append(cell);}
+
 
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
@@ -4079,8 +4080,11 @@ function makeScarf(){
   function refresh(message='보유한 아바타를 선택하세요.'){
    for(const [id,{cell,icon,label}] of slotEls){const item=items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);cell.disabled=!item;setFashionIcon(icon,item);cell.title=item?item.name+' · 눌러서 해제':'미장착';cell.setAttribute('aria-label',label+' · '+(item?item.name+' 해제':'미장착'));}
    for(const item of items){const on=itemOn(item),b=itemEls.get(item.id),owned=isOwned(item.id);b.disabled=!owned;b.style.display=owned?'':'none';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',item.name+(on?' · 장착 중, 해제':' · 장착'));}
-   dialog.querySelector('[data-owned-count]').textContent='보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30';
-   for(const cell of bag.querySelectorAll('[data-paid-placeholder]'))cell.remove();for(const item of paidItems)if(!isOwned(item.id)){const cell=document.createElement('div');cell.className='avatar-cell';cell.dataset.paidPlaceholder='';cell.setAttribute('aria-hidden','true');bag.append(cell);}
+   const ownedCount=items.filter(i=>isOwned(i.id)).length;
+   const capacity=Math.max(AVATAR_INVENTORY_CAPACITY,ownedCount);
+   dialog.querySelector('[data-owned-count]').textContent='보유 아이템 · '+ownedCount+' / '+capacity;
+   for(const cell of bag.querySelectorAll('[data-inventory-placeholder]'))cell.remove();
+   for(let i=ownedCount;i<capacity;i++){const cell=document.createElement('div');cell.className='avatar-cell';cell.dataset.inventoryPlaceholder='';cell.setAttribute('aria-hidden','true');bag.append(cell);}
    refreshSets();
    info.textContent=message+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }

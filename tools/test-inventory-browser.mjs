@@ -1,0 +1,38 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const label=process.env.INVENTORY_TARGET||'portrait', viewport=label==='landscape'?{width:915,height:412}:{width:412,height:915}, origin='http://127.0.0.1:8765',out='inventory-evidence';
+await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+const page=await context.newPage(),errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{const rel=new URL(route.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return route.abort();try{await route.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{await route.abort();}});
+await context.route(origin+'/__inventory_test__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem("WITH.admin.portal-spellbook.v1","learned");window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;document.getElementById("world").src="/world/?admin=1&map=meadow&ui=2";</script>'}));
+let report={label,ok:false};
+try{
+ await page.goto(origin+'/__inventory_test__');const frame=page.frameLocator('#world'),dialog=frame.locator('#avatarInventory');
+ await frame.locator('#avatarToggle').waitFor({state:'attached',timeout:120000});
+ await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
+ await frame.locator('#avatarToggle').evaluate(b=>b.click());await dialog.waitFor({state:'visible',timeout:30000});
+ const preview=dialog.locator('.avatar-preview'),canvas=preview.locator('canvas'),list=dialog.locator('.avatar-scroll');
+ await canvas.waitFor({state:'visible',timeout:30000});
+ await dialog.locator('[data-clear]').evaluate(b=>b.click());
+ const snapshot=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom};};const p=d.querySelector('.avatar-preview'),l=d.querySelector('.avatar-scroll');return {preview:rect(p),dialog:rect(d),list:rect(l),scrollTop:l.scrollTop,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,outerScroll:d.scrollTop,clearHeight:d.querySelector('[data-clear]').getBoundingClientRect().height};});
+ const before=await snapshot();assert(before.preview.h>=50&&before.clientHeight>0,JSON.stringify(before));assert(before.preview.bottom<=before.dialog.bottom+1,JSON.stringify(before));assert(before.scrollHeight>before.clientHeight,JSON.stringify(before));assert(before.clearHeight<=32,JSON.stringify(before));
+ await list.evaluate(el=>el.scrollTop=el.scrollHeight);const after=await snapshot();assert(after.scrollTop>0,JSON.stringify(after));assert(Math.abs(after.preview.y-before.preview.y)<1&&Math.abs(after.preview.h-before.preview.h)<1,JSON.stringify({before,after}));assert.equal(after.outerScroll,0);
+ await list.evaluate(el=>el.scrollTop=0);
+ const item=dialog.getByRole('button',{name:/^감스트 물총 · 장착$/});
+ await item.evaluate(b=>b.click());const slot=dialog.locator('[data-equipment-slot="hands"]');assert.equal(await slot.isEnabled(),true);
+ await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');
+ const saved=await dialog.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.avatar.v1')||'{}'));assert(!saved.hands);
+ await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const msg=await dialog.locator('.spellbook-status').textContent();assert(msg.includes('순간이동 스킬 습득 완료')&&!msg.includes('산타'),msg);
+ await page.screenshot({path:out+'/'+label+'-general.png',timeout:60000});
+ await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());await canvas.waitFor({state:'visible',timeout:30000});
+ await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
+ await list.evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:out+'/'+label+'-scrolled.png',timeout:60000});
+ assert(!errors.length,errors.join('\n'));report={label,ok:true,before,after,msg,errors};
+}catch(e){report={...report,error:String(e),errors};await page.screenshot({path:out+'/'+label+'-failure.png',timeout:10000}).catch(()=>{});}
+finally{await fs.writeFile(out+'/report.json',JSON.stringify(report,null,2));await browser.close();}
+assert(report.ok,JSON.stringify(report));

@@ -186,6 +186,20 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   ball(.033,-.096,0,.050,.032,.049,blue);
   ball(-.002,.064,0,.050,.041,.049,blue);
   const trigger=ball(-.045,.049,.010,.030,.040,.027,red);trigger.name='Red trigger beside grip';
+  // V22: accessory-only mitten grip. Use the native arm material so the
+  // rounded paw extension follows the avatar's current fur, not a glove color.
+  // Keep the V21 muzzle orientation and grip center unchanged.
+  const armSkin=model.getObjectByName('L arm skin');
+  const pawMat=armSkin?.material||mat(0xffefcf,.85);
+  const wrap=new T.Group();wrap.name='Rounded paw wrapped around handle';wrap.position.set(.015,-.020,0);wrap.rotation.z=.22;toy.add(wrap);
+  function pawLobe(name,x,y,z,sx,sy,sz,rz=0){
+   const m=mesh(new T.SphereGeometry(1,compact?16:24,compact?12:18),pawMat,wrap);m.name=name;m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.z=rz;return m;
+  }
+  // The broad mitten overlaps the native wrist tip and the blue cylinder.
+  // A small opposing thumb curls around the front while leaving blue grip ends visible.
+  pawLobe('Soft palm gripping handle',.030,0,-.026,.058,.064,.062,-.12);
+  pawLobe('Rounded thumb curled over handle',-.035,.020,.033,.038,.043,.039,.28);
+  pawLobe('Rounded lower mitten curl',.004,-.019,.043,.052,.040,.031,-.10);
   wrist.add(root);
  }else throw new Error('Unknown Gamst accessory');
  return root;

@@ -2636,6 +2636,8 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   ];
   // Administrator-only full outfit; one equipment item overrides other clothing visually.
   let pikachuCostume=null;
+  let pikachuElectric=null;
+  if(adminWorld&&hasAdminAccess())try{pikachuElectric=await import('./pikachu-electric-idle.mjs?v=3');pikachuElectric.armPikachuCheekAudio();}catch(error){console.warn('Pikachu electric idle unavailable',error);}
   if(worldAccess()){
    try{pikachuCostume=await import('./pikachu-costume.js?v=18');
     slots.unshift(['costume','전신']);items.push({id:'pikachu-outfit',slot:'costume',name:'피카츄 옷',shortName:'피카츄 옷',icon:'👕',description:'관리자 테스트 · 원본 체형 유지, 노란 옷·후드·귀·등 무늬. 꼬리 별도 장착.'},{id:'pikachu-tail',slot:'back',name:'피카츄 꼬리',shortName:'피카츄 꼬리',icon:'⚡',description:'관리자 테스트 · 번개 모양 꼬리, 갈색 뿌리와 움직임. 옷과 독립 장착.'});
@@ -3801,6 +3803,8 @@ function makeScarf(){
    const royalIdleEligible=adminWorld&&hasAdminAccess()&&worldAccess()&&!document.hidden&&loading.hidden&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle';
    royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),moonDt,royalIdleEligible,rig);
    if(pikachuCostume){
+    const electricEligible=royalIdleEligible&&suitOn()&&!!cache.get('pikachu-outfit')?.visible&&tailOn()&&!!cache.get('pikachu-tail')?.visible&&!cache.get('royal-fan')?.visible&&!portalEffects.isFading;
+    pikachuElectric?.stepPikachuElectric(T,rig,articulatedRig.limbs,moonDt,electricEligible,setCastExpression,!isCasting()&&castClock.mode==='idle'&&!dance&&!mojiriDance?.active);
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';
     pikachuCostume.stepPikachuMotion(cache.get('pikachu-tail'),dt,drive,clothYaw,clothVy,dance?false:!!(groundDash||dashing),dance?Math.abs(dance.turn)>.65&&floor<.25&&!dance.recovering:!!axel,clothLand,calm||(firestarter&&(floor>.98||dance.recovering)));

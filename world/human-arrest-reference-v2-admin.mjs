@@ -303,8 +303,40 @@ export function applyR21Annotations(data){
  return a.slice(1).map((v,k)=>r21Mix(v,z[k+1],u));
 }
 
+// R40: six approximate visible M3 pose annotations from original video,
+// cropped stage [0,222,1212,908] -> 864x480; crop origin [370,65].
+// Key points are crop-local, not newly inferred landmarks. The former
+// track in this interval occupies another performer; keep the existing
+// root anchor only for continuity until full M3 identity re-extraction.
+const R40_M3_KEYS=[
+ [1053,[[80,78],[76,113],[59,64],[148,82],[146,134],[85,126],[106,190],[106,258],[102,361],[139,190],[136,258],[125,365]]],
+ [1059,[[78,82],[77,119],[65,68],[153,84],[151,137],[88,130],[108,193],[106,262],[100,366],[141,194],[140,267],[125,371]]],
+ [1065,[[80,82],[76,120],[64,67],[151,87],[145,136],[85,128],[106,195],[104,268],[99,368],[140,197],[130,270],[124,369]]],
+ [1071,[[80,80],[78,117],[65,73],[146,88],[144,143],[83,132],[105,198],[99,270],[82,369],[140,198],[130,266],[125,370]]],
+ [1077,[[79,81],[80,122],[67,72],[148,87],[145,143],[87,133],[108,199],[101,274],[80,370],[142,198],[131,266],[122,370]]],
+ [1083,[[80,83],[80,125],[65,72],[150,89],[146,146],[85,136],[109,200],[104,274],[86,373],[140,201],[130,268],[123,371]]]
+];
+export function r40M3Pose(frame){
+ if(!Number.isFinite(frame)||frame<=1049||frame>=1090)return null;
+ const keys=R40_M3_KEYS;let i=0;while(i+1<keys.length&&keys[i+1][0]<=frame)i++;
+ const [a,p]=keys[i],[z,q]=keys[Math.min(i+1,keys.length-1)];
+ const t=a===z?0:r21Smooth(clamp((frame-a)/(z-a),0,1));
+ const A=r21Norm(p),Z=r21Norm(q);
+ return {weight:r21Smooth((frame-1049)/5)*r21Smooth((1090-frame)/6),points:A.map((v,j)=>v.map((x,k)=>r21Mix(x,Z[j][k],t)))};
+}
+export function applyR40M3LocalPose(data){
+ const scaleSamples=data.frames.filter(r=>r.frame>=950&&r.frame<=1110&&r.flags[0]!==2&&r.flags[3]!==2&&r.flags[6]!==2&&r.flags[9]!==2).map(r=>{
+  const h=r21Mid(r.points[6],r.points[9]),s=r21Mid(r.points[0],r.points[3]);return Math.hypot(s[0]-h[0],s[1]-h[1]);
+ }).filter(x=>x>25&&x<150).sort((a,b)=>a-b);
+ const scale=scaleSamples[Math.floor(scaleSamples.length/2)]??80;
+ return {...data,frames:data.frames.map(r=>{
+  const pose=r40M3Pose(r.frame);if(!pose)return r;
+  const hip=r21Mid(r.points[6],r.points[9]),w=pose.weight;
+  return {...r,points:r.points.map((p,j)=>p.map((x,k)=>r21Mix(x,hip[k]+pose.points[j][k]*scale,w))),flags:r.flags.map(v=>Math.max(1,v)),provenance:'manual_M3_local_pose_root_unverified'};
+ })};
+}
 export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=fullPositionLock}={}){
- const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR21Annotations(composeFullR19(adapted)):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const rows=validateReference(d),filtered=stabilizeReference(d),adapted=adaptReference({...d,frames:filtered}),bodyData=fullPositionLock?(userReviewR21?applyR40M3LocalPose(applyR21Annotations(composeFullR19(adapted))):composeFullR19(adapted)):adapted,base=createArrestQuick(T,bodyData,{connected:true,sourcePositionLock:fullPositionLock,fullSourceLock:fullPositionLock}),target=base.target,b=target.rig.bones,V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  target.group.updateMatrixWorld(true);
  const handAxes=Object.fromEntries(['L','R'].map(s=>[s,b['middle1'+s].getWorldPosition(V()).sub(b['hand'+s].getWorldPosition(V())).applyQuaternion(b['hand'+s].getWorldQuaternion(Q()).invert())]));
  // R8: palm orientation and individual finger directions share the same wrist transform.

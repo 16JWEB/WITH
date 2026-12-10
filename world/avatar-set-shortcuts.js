@@ -1,5 +1,6 @@
 // Inventory set shortcuts. Only real, owned catalog items are equipped.
 export const AVATAR_SETS=Object.freeze([
+ {id:'royal',name:'임금님 세트',parts:['royal-hat','royal-robe','royal-shoes','royal-fan']},
  {id:'christmas',name:'크리스마스 세트',parts:['santa-hat','winter-scarf']},
  {id:'pikachu',name:'피카츄 세트',parts:['pikachu-outfit','pikachu-tail']},
  {id:'elsa',name:'엘사 세트',parts:['elsa-hair','elsa-dress','elsa-cape','elsa-shoes']},
@@ -8,14 +9,14 @@ export const AVATAR_SETS=Object.freeze([
  {id:'mojiri',name:'모지리 세트',parts:['mojiri-hair','mojiri-marker','mojiri-top','mojiri-bottom','mojiri-feet']}
 ].map(v=>Object.freeze({...v,parts:Object.freeze(v.parts)})));
 const clothingSlots=['costume','head','face','neck','top','bottom','back','feet'];
-export function ownedSetParts(set,items,isOwned){return set.parts.map(id=>items.find(item=>item.id===id)).filter(item=>item&&(clothingSlots.includes(item.slot)||(['gamst','moon'].includes(set.id)&&item.slot==='hands'))&&isOwned(item.id));}
+export function ownedSetParts(set,items,isOwned){return set.parts.map(id=>items.find(item=>item.id===id)).filter(item=>item&&(clothingSlots.includes(item.slot)||(['gamst','moon','royal'].includes(set.id)&&item.slot==='hands'))&&isOwned(item.id));}
 export function equipOwnedSet(state,set,items,isOwned){
  const parts=ownedSetParts(set,items,isOwned);
  if(!parts.length)return null;
  const next={...state};
  // A set shortcut replaces clothing from other sets, without changing unrelated effects/accessories.
  for(const slot of clothingSlots)delete next[slot];
- if(['gamst-watergun','moon-wand'].includes(next.hands)||['gamst','moon'].includes(set.id))delete next.hands;
+ if(['gamst-watergun','moon-wand','royal-fan'].includes(next.hands)||['gamst','moon','royal'].includes(set.id))delete next.hands;
  for(const item of parts)next[item.slot]=item.id;
  return {equipped:next,count:parts.length,total:set.parts.length};
 }

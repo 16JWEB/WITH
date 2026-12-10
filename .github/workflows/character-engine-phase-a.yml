@@ -23,3 +23,4 @@ jobs:
       - run: node --experimental-default-type=module tools/character-engine-phase-a/legacy-adapter.test.mjs
       - run: node tools/character-engine-phase-a/hand-controls.test.mjs
       - run: node tools/character-engine-phase-a/body-controls.test.mjs
+      - run: node tools/character-engine-phase-a/finger-solver.test.mjs

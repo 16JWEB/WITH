@@ -2421,7 +2421,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=22');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=12');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=13');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3876,6 +3876,7 @@ function makeScarf(){
    }
    if(pikachuCostume){const tail=fashionPreviewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,fashionEquipped.costume==='pikachu-outfit',fashionEquipped.back==='pikachu-tail'&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
    gamstCostume?.syncGamstGrip(T,previewRig,fashionPreviewItems.get('royal-fan')?.visible?fashionPreviewItems.get('royal-fan'):fashionPreviewItems.get('moon-wand')?.visible?fashionPreviewItems.get('moon-wand'):fashionPreviewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
+   fashionPreviewItems.get('royal-fan')?.userData.fan?.stepTassel(1/60,true);
    previewDirty=true;
   }
   let fashionFittingVisible=()=>false;
@@ -3911,6 +3912,7 @@ function makeScarf(){
    }
    if(pikachuCostume){const tail=previewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,suitOn()&&!!previewItems.get('pikachu-outfit')?.visible,tailOn()&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
    gamstCostume?.syncGamstGrip(T,previewRig,previewItems.get('royal-fan')?.visible?previewItems.get('royal-fan'):previewItems.get('moon-wand')?.visible?previewItems.get('moon-wand'):previewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
+   previewItems.get('royal-fan')?.userData.fan?.stepTassel(1/60,true);
    previewDirty=true;
   }
   function initPreview(){

@@ -54,7 +54,7 @@ export function royalFourGentlemenTexture(T,compact=false){
 }
 
 export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
- const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V9';
+ const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V13';
  const gold=new T.MeshStandardMaterial({color:0xe0b65c,metalness:.58,roughness:.36});
  const lacquer=new T.MeshPhysicalMaterial({color:0x20171d,roughness:.45,clearcoat:.42,clearcoatRoughness:.36});
  const silk=texture??royalFourGentlemenTexture(T,compact);
@@ -84,19 +84,38 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
   for(let k=0;k<subdivisions;k++){const z=k*2;bi.push(z,z+2,z+1,z+1,z+2,z+3);}trimGeo.setIndex(bi);
   const trim=add(trimGeo,gold);trim.material=gold.clone();trim.material.side=T.DoubleSide;trim.frustumCulled=false;panels.push({leaf,trim});
  }
- // Closed fan cover is visibly decorative even before the idle starts.
+ // Closed leaf: black lacquer on both broad faces; gold only on narrow rims and tip.
  const folded=new T.Group();root.add(folded);
  const coverShape=new T.Shape();coverShape.moveTo(-.021,.09);coverShape.quadraticCurveTo(-.033,.19,-.031,.36);coverShape.quadraticCurveTo(0,.403,.031,.36);coverShape.quadraticCurveTo(.033,.19,.021,.09);coverShape.closePath();
- const cover=add(new T.ExtrudeGeometry(coverShape,{depth:.035,bevelEnabled:true,bevelSize:.005,bevelThickness:.004,bevelSegments:2,curveSegments:12}),gold,folded);cover.position.z=-.017;
- const inset=add(new T.BoxGeometry(.042,.23,.041),lacquer,folded);inset.position.set(0,.236,0);
- for(let i=0;i<5;i++){const bead=add(new T.SphereGeometry(.009,10,6),gold,folded);bead.scale.set(.65,1,.35);bead.position.set(0,.14+i*.044,.024);}
+ const cover=add(new T.ExtrudeGeometry(coverShape,{depth:.046,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,curveSegments:12}),[lacquer,gold],folded);cover.position.z=-.023;
+ // A gold cap on the far end and two narrow side strips, never a solid gold broad face.
+ const tip=add(new T.BoxGeometry(.054,.014,.049),gold,folded);tip.position.y=.379;
  const pin=add(new T.SphereGeometry(.026,12,8),gold);pin.scale.z=.65;
- const handle=add(new T.BoxGeometry(.036,.105,.035),lacquer);handle.position.y=.047;
- const knot=add(new T.TorusGeometry(.016,.005,6,12),red);knot.position.y=-.027;
- const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red);cord.position.y=-.065;
- const tassel=new T.Group();root.add(tassel);tassel.position.y=-.097;
+ const handle=add(new T.CylinderGeometry(.018,.021,.105,compact?10:16),gold);handle.position.y=.047;
+ for(const y of [.007,.087]){const collar=add(new T.TorusGeometry(.018,.003,6,12),gold);collar.rotation.x=Math.PI/2;collar.position.y=y;}
+ // A pivoted hanging cord. Direction is integrated in world space, independent of wrist roll.
+ const hanging=new T.Group();root.add(hanging);hanging.position.y=-.013;
+ const knot=add(new T.TorusGeometry(.016,.005,6,12),red,hanging);knot.position.y=-.014;
+ const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red,hanging);cord.position.y=-.052;
+ const tassel=new T.Group();hanging.add(tassel);tassel.position.y=-.084;
  const cap=add(new T.SphereGeometry(.013,10,8),gold,tassel);cap.scale.y=.65;
  for(let i=0;i<9;i++){const angle=i*2.399,rad=.009*Math.sqrt(i/8);const thread=add(new T.CylinderGeometry(.0028,.0035,.067+(i%3)*.007,5),red,tassel);thread.position.set(Math.cos(angle)*rad,-.038,Math.sin(angle)*rad);thread.rotation.z=Math.cos(angle)*.14;}
+ const down=new T.Vector3(0,-1,0),direction=down.clone(),velocity=new T.Vector3(),last=new T.Vector3(),lastVelocity=new T.Vector3(),point=new T.Vector3();let ready=false;
+ function stepTassel(dt,instant=false){
+  dt=Math.max(.001,Math.min(.05,Number.isFinite(dt)?dt:1/60));
+  root.updateWorldMatrix(true,false);hanging.getWorldPosition(point);
+  const target=down.clone();
+  if(ready&&!instant){
+   const travel=point.clone().sub(last);
+   if(travel.length()<.45){const speed=travel.multiplyScalar(1/dt);const accel=speed.clone().sub(lastVelocity).multiplyScalar(1/dt);if(accel.length()>9)accel.setLength(9);target.addScaledVector(accel,-.055).normalize();lastVelocity.copy(speed);}else{lastVelocity.set(0,0,0);velocity.set(0,0,0);}
+   velocity.addScaledVector(target.clone().sub(direction),34*dt).multiplyScalar(Math.exp(-8*dt));direction.addScaledVector(velocity,dt).normalize();
+   // Never let momentum lift the loose cord above its anchor.
+   if(direction.y>-.45){direction.y=-.45;direction.normalize();}
+  }else{direction.copy(down);velocity.set(0,0,0);lastVelocity.set(0,0,0);}
+  ready=true;last.copy(point);
+  const local=direction.clone().applyQuaternion(root.getWorldQuaternion(new T.Quaternion()).invert()).normalize();
+  hanging.quaternion.setFromUnitVectors(down,local);
+ }
  function setOpen(f){
   f=Math.max(0,Math.min(1,f));folded.visible=f<.07;
   const angle=k=>(k/n-.5)*spread*Math.max(.012,f);
@@ -109,5 +128,5 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
    p.needsUpdate=t.needsUpdate=true;leaf.geometry.computeVertexNormals();trim.geometry.computeVertexNormals();
   }
  }
- setOpen(0);return {root,setOpen};
+ setOpen(0);return {root,setOpen,stepTassel};
 }

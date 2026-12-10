@@ -1,4 +1,4 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=3';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=4';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
@@ -59,13 +59,13 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Royal fan wrist unavailable');
   const fan=createRoyalFanMesh(T,{compact});root.add(fan.root);
   // Rest: folded blade points forward (+Z), slightly outward.
-  const scale=2.3,contact=new T.Vector3(-.035,-.078,.065);
+  const scale=2.3,contact=new T.Vector3(-.022,-.073,.041);
   const axis=new T.Vector3(-.10,.10,.99).normalize(),xAxis=new T.Vector3(0,0,1).cross(axis).normalize(),zAxis=xAxis.clone().cross(axis).normalize();
   const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,axis,zAxis));
   const neutral=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY')).multiply(new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0)));
   fan.root.quaternion.copy(neutral.invert()).multiply(desired);fan.root.scale.setScalar(scale);
   root.position.copy(contact).sub(new T.Vector3(0,.047,0).multiplyScalar(scale).applyQuaternion(fan.root.quaternion));
-  root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.044;
+  root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.045;
   root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
  }
  if(id==='royal-hat'){
@@ -311,7 +311,7 @@ export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite;
  const mix=(a,b,t)=>a+(b-a)*t;
  const rest=[-.045,-.245,.135],fan=[-.065,-.125+.012*p.wave,.275-.022*p.wave],hit=[.12,-.145,.285];
- return {tap,rest,left:fan.map((x,i)=>mix(x,hit[i],tap)),right:[-.12,-.145,.285],axis:[.17,.025+.075*p.wave,.985-.015*p.wave],restAxis:[-.10,.10,.99]};
+ return {tap,rest,left:fan.map((x,i)=>mix(x,hit[i],tap)),right:[-.12,-.145,.285],axis:[.43+.19*p.wave,.29+.15*p.wave,.85-.16*p.wave],restAxis:[-.10,.10,.99]};
 }
 export function solveRoyalArmTriangle(l1,l2,dx,dy,dz,px,py,pz){
  const length=Math.hypot(dx,dy,dz)||1e-6,dir=[dx/length,dy/length,dz/length];
@@ -346,14 +346,22 @@ function aimRoyalFan(T,root,model,wrist,axis,normal,edgeAngle,blend){
  model.updateWorldMatrix(true,true);
  const parent=wrist.parent.getWorldQuaternion(new T.Quaternion()).invert(),world=model.getWorldQuaternion(new T.Quaternion());
  const fanLocal=root.quaternion.clone().multiply(root.userData.fan.root.quaternion);
- const goal=parent.multiply(world).multiply(desired).multiply(fanLocal.invert());
- wrist.quaternion.slerp(goal,blend);
+ const localParent=parent.multiply(world),inverseFan=fanLocal.invert();
+ const goal=localParent.clone().multiply(desired).multiply(inverseFan);
+ // Double-sided fan can be rolled 180 degrees about its shaft without changing the blade direction.
+ // Choose the less twisted anatomical wrist and retain it through the stroke.
+ const flip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI);
+ const alternate=localParent.clone().multiply(desired.clone().multiply(flip)).multiply(inverseFan);
+ const natural=wrist.quaternion;
+ const useAlt=natural.angleTo(alternate)+.12<natural.angleTo(goal);
+ wrist.quaternion.slerp(useAlt?alternate:goal,blend);
 }
 export function stepRoyalItem(T,root,dt,eligible,model){
  if(!root)return false;
  const p=stepRoyalFanIdle(root.userData.state,dt,{equipped:root.visible,stationary:eligible,blocked:!eligible});
  if(root.userData.lastOpen!==p.open){root.userData.fan.setOpen(p.open);root.userData.lastOpen=p.open;}
- if(!root.visible||!eligible)return false;
+ if(!root.visible)return false;
+ if(!eligible){root.userData.fan.stepTassel(dt);return false;}
  const left=model.getObjectByName('L arm'),right=model.getObjectByName('R arm');
  const pose=royalFanPoseTargets(p),blend=p.active?p.raise:0;
  const leftGoal=pose.rest.map((x,i)=>x+(pose.left[i]-x)*blend);
@@ -366,7 +374,7 @@ export function stepRoyalItem(T,root,dt,eligible,model){
  model.updateWorldMatrix(true,true);
  const axis=new T.Vector3(...pose.restAxis).lerp(new T.Vector3(...pose.axis),blend).normalize();
  // Nearly horizontal fan below chin, airflow directed upward.
- const normal=new T.Vector3(0,.98,-.18-.12*p.wave).normalize();
+ const normal=new T.Vector3(.05,.82-.20*p.wave,-.57-.22*p.wave).normalize();
  const tap=pose.tap*blend;
  if(tap>.001){
   const hit=palm().sub(grip());
@@ -383,5 +391,6 @@ export function stepRoyalItem(T,root,dt,eligible,model){
   aimRoyalFan(T,root,model,lw,direction,new T.Vector3(0,1,-.10),edgeAngle,1);
   model.updateMatrixWorld(true);
  }
+ root.userData.fan.stepTassel(dt);
  return p.active;
 }

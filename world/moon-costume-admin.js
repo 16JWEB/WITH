@@ -13,7 +13,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
  const mat=(color,roughness=.48,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const satin=(color,roughness=.46)=>new T.MeshPhysicalMaterial({color,roughness,metalness:0,sheen:0.38,sheenColor:new T.Color(0xffffff),sheenRoughness:.65});
- const hair=mat(0xeeb33d,.41),light=mat(0xffd16b,.42),gold=mat(0xffbc46,.29,.35),red=satin(0xc0193a,.41),blue=satin(0x163caa,.48),white=satin(0xfff8ee,.63),pink=mat(0xed4994,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
+ const hair=mat(0xe8b447,.43),light=mat(0xf5cb72,.46),gold=mat(0xffc45c,.27,.56),red=satin(0xc0193a,.41),blue=satin(0x163caa,.48),white=satin(0xfff8ee,.63),pink=mat(0xed4994,.34),gem=new T.MeshStandardMaterial({color:0xff78c9,emissive:0xbd176a,emissiveIntensity:.35,roughness:.2});
  const mesh=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  const ell=(x,y,z,sx,sy,sz,m,p=root)=>{const o=mesh(new T.SphereGeometry(1,n,k),m,p);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;};
  const tube=(pts,r,m,p=root)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),compact?18:32,r,8,false),m,p);
@@ -30,36 +30,82 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
-   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.013+.029*rear)*Math.cos(flow*18)*fullness+extra)*Math.min(1,v*12);
+   const lift=(.034+.063*fullness+.095*rear*fullness+.083*rear*Math.sin(Math.PI*v/2)+.028*rear*smooth((v-.65)/.30)+(.006+.014*rear)*Math.cos(flow*24)*fullness+extra)*Math.min(1,v*12);
    return fit(y,a,lift);
   };
   surface(compact?32:48,compact?112:192,(v,a)=>hairPoint(v,a),hair).name='Full golden rear hair volume';
-  const midGold=mat(0xe9a836,.46);
+  const midGold=mat(0xe5ad42,.48),strandGold=mat(0xf4c76a,.49),shadowGold=mat(0xd8a039,.53);
+  const jewel=new T.MeshPhysicalMaterial({color:0xcc153e,roughness:.20,metalness:.08,clearcoat:1,clearcoatRoughness:.13});
+  const jewelryGold=new T.MeshPhysicalMaterial({color:0xffcf69,metalness:.7,roughness:.25,clearcoat:.45});
+  function jewelSeat(x,y,z,r,p=root){
+   const bezel=mesh(new T.TorusGeometry(r*.89,r*.12,8,n),jewelryGold,p);bezel.position.set(x,y,z);bezel.name='Polished gold jewel bezel';
+   const stone=mesh(new T.IcosahedronGeometry(r*.80,2),jewel,p);stone.scale.z=.47;stone.position.set(x,y,z+.025);stone.name='Faceted ruby cabochon';
+   for(let j=0;j<4;j++){const a=j*Math.PI/2;ell(x+Math.cos(a)*r*.89,y+Math.sin(a)*r*.89,z+.013,r*.13,r*.13,r*.13,jewelryGold,p);}
+  }
   for(let j=0;j<13;j++){
    const center=Math.PI+(j-6)*.205;
    const lock=surface(compact?18:28,12,(v,angle)=>{
     const u=angle/tau,progress=.25+.75*v;
     const width=(.12+.055*Math.sin(Math.PI*v))*(1-.44*v);
     const az=center+.10*Math.sin(Math.PI*v)*Math.sin(center)+(u-.5)*width*2;
-    return hairPoint(progress,az,.042*Math.sin(Math.PI*u)**.85*Math.sin(Math.PI*v)**.7+.006);
+    return hairPoint(progress,az,.018*Math.sin(Math.PI*u)**1.1*Math.sin(Math.PI*v)**.85+.004);
    },j%3===0?midGold:hair);
    lock.name='Extended curved rear hair lock '+j;
   }
   for(const sign of [-1,1]){
-   ell(sign*.65,1.94,.08,.29,.27,.29,hair);
-   ell(sign*.68,1.87,-.16,.26,.25,.28,hair);
-   for(let j=0;j<5;j++){const a=(j-2)*.37;const lock=ell(sign*.65+.17*Math.sin(a),1.94+.035*Math.cos(a),.12,.072,.235,.205,j%2?hair:light);lock.rotation.z=-a*.45;}ell(sign*.67,1.98,.28,.14,.14,.075,gold);ell(sign*.67,1.98,.332,.105,.105,.05,red);ell(sign*.695,2.015,.369,.025,.025,.009,white);
+   // One rounded odango with sculpted spiral grooves, instead of stacked spheres.
+   const bx=sign*.66,by=1.955,bz=.035;
+   const bunPoint=(v,a,lift=0)=>{
+    const t=Math.PI*v,phi=a+sign*.60*Math.sin(t),r=1+.034*Math.cos(phi*9+sign*t*4);
+    return [bx+(.255+lift)*Math.sin(t)*Math.cos(a)*r,by+(.245+lift)*Math.cos(t),bz+(.265+lift)*Math.sin(t)*Math.sin(a)*r];
+   };
+   surface(compact?24:36,compact?48:72,(v,a)=>bunPoint(v,a),hair).name='Continuous sculpted odango bun';
+   for(let j=0;j<7;j++){const pts=[];for(let i=1;i<=22;i++){const v=.07+.86*i/23;pts.push(bunPoint(v,j*tau/7+sign*1.4*v,.0035));}tube(pts,.0035,j%3===0?strandGold:midGold);}
+   // Low-profile gold setting and faceted ruby, seated on the front of each bun.
+   ell(bx,by+.018,bz+.252,.115,.115,.025,jewelryGold);
+   jewelSeat(bx,by+.018,bz+.278,.092);
+
    const tail=new T.Group();tail.position.set(sign*.73,1.86,-.12);tail.userData.moonTail=sign;root.add(tail);
    const c=new T.CatmullRomCurve3([[0,0,0],[sign*.33,-.31,-.17],[sign*.42,-.76,-.22],[sign*.38,-1.18,-.08],[sign*.43,-1.53,.10],[sign*.60,-1.42,.20]].map(v=>new T.Vector3(...v))),steps=compact?20:36,frames=c.computeFrenetFrames(steps,false);
    surface(steps,12,(v,a)=>{const i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*(1+.075*Math.cos(a*6));return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray();},hair,tail);
-   for(let j=0;j<5;j++){const a=sign*(.09+j*.14);const y=1.86-.045*j/4;const o=ell(...fit(y,a,.067),.135,.18,.067,j%2?hair:light);o.rotation.z=-sign*(.45+j*.09);}
+   // Tapered side-swept bangs are fitted surfaces, not bulbous capsules.
+   for(let j=0;j<5;j++){
+    const az=sign*(.055+j*.135);
+    const bang=surface(compact?16:24,16,(v,a)=>{
+     const t=a/tau,w=(.10+.045*Math.sin(Math.PI*v))*(1-.76*v),y=2.055-(.245+.033*j)*v;
+     const angle=az+sign*.13*v+(t-.5)*2*w;
+     const lift=.048+.046*Math.sin(Math.PI*v)**.75*Math.sin(Math.PI*t)**.8;
+     return fit(y,angle,lift);
+    },j%3===0?strandGold:hair);
+    bang.name='Tapered side-swept bang '+sign+' '+j;
+    const pts=[];for(let i=2;i<15;i++){const v=i/16;pts.push(fit(2.055-(.245+.033*j)*v,az+sign*.13*v,.051+.047*Math.sin(Math.PI*v)**.75));}tube(pts,.003,light);
+   }
    // Continuous thin gold lock highlights follow the tail curve, attached to its pivot.
    for(const a of [-.85,.55]){const pts=[];for(let j=1;j<=18;j++){const v=j/20,i=Math.round(v*steps),r=(.255*(1-v)**.70+.012)*1.015;pts.push(c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.78).toArray());}tube(pts,.006,light,tail);}
   }
-  tube([fit(1.79,-.43,.09),fit(1.73,0,.10),fit(1.79,.43,.09)],.024,gold);ell(...fit(1.735,0,.12),.064,.075,.033,red);
+  // Sculpted tapered V tiara, fine border and a fitted gemstone setting.
+  const tiara=(u,v,lift=0)=>{const a=(u-.5)*1.02,y=1.746+.132*Math.abs(2*u-1)**1.35+(v-.5)*(.044-.024*Math.abs(2*u-1));return fit(y,a,.107+lift);};
+  surface(32,8,(u,a)=>tiara(u,a/tau),jewelryGold).name='Tapered golden V tiara';
+  for(const v of [0,1]){const pts=[];for(let j=0;j<=24;j++)pts.push(tiara(j/24,v,.004));tube(pts,.0055,gold);}
+  const [jx,jy,jz]=fit(1.748,0,.13);ell(jx,jy,jz,.061,.072,.023,jewelryGold);jewelSeat(jx,jy,jz+.021,.053);
  }else if(id==='moon-wand'){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Moon wand wrist unavailable');
-  const wand=new T.Group();wand.name='Moon Stick · sculpted crescent';root.add(wand);wand.position.set(-.105,-.08,.185);wand.rotation.set(.06,0,.56);
+  const wand=new T.Group();wand.name='Moon Stick · sculpted crescent';root.add(wand);
+  // Native wrist attachment: aim the crest forward, outward and slightly down.
+  // A fixed rest correction retains live arm movement without touching the face.
+  const axis=new T.Vector3(-.40,-.23,.887).normalize();
+  const xAxis=new T.Vector3(1,0,0).addScaledVector(axis,-axis.x).normalize();
+  const zAxis=new T.Vector3().crossVectors(xAxis,axis).normalize();
+  const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,axis,zAxis));
+  const neutral=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY')).multiply(new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0)));
+  wand.quaternion.copy(neutral.invert()).multiply(desired);
+  const wandScale=.90,pawContact=new T.Vector3(-.040,-.072,.060),handleCenter=new T.Vector3(0,.12,0);
+  wand.scale.setScalar(wandScale);
+  wand.position.copy(pawContact).sub(handleCenter.multiplyScalar(wandScale).applyQuaternion(wand.quaternion));
+  // Reuse the original continuous-paw grip sculpt; only one hands-slot accessory can be visible.
+  root.userData.nativeGripCenter=pawContact.toArray();
+  root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(wand.quaternion).normalize().toArray();
+  root.userData.nativeGripRadius=.050*wandScale;
   const polished=new T.MeshPhysicalMaterial({color:0xffc34f,metalness:.24,roughness:.25,clearcoat:.65,clearcoatRoughness:.24});
   const rim=mat(0xe4a12f,.32,.3),creamGold=mat(0xffe6a0,.36,.15);
   const handleMaterial=new T.MeshPhysicalMaterial({color:0xef519c,metalness:.05,roughness:.25,clearcoat:.85,clearcoatRoughness:.18});

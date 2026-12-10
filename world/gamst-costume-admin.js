@@ -155,8 +155,10 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   const downward=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),68*Math.PI/180);
   toy.quaternion.copy(neutralShoulder.multiply(neutralElbow)).invert().multiply(downward);
   toy.scale.setScalar(1.18);
-  // Seat the handle at the visible outer/front paw surface, not behind the belly.
-  const pawContact=new T.Vector3(-.052,-.060,.073);
+  // With the muzzle pointed down, lower the entire accessory, including the grip.
+  // The distal paw is .112 units long below the wrist. Seat the grip near its
+  // lower rounded end, retaining an overlap between the handle and the paw.
+  const pawContact=new T.Vector3(-.036,-.096,.048);
   const handleCenter=new T.Vector3(.015,-.020,0);
   toy.position.copy(pawContact).sub(handleCenter.multiplyScalar(1.18).applyQuaternion(toy.quaternion));
   const ball=(x,y,z,sx,sy,sz,m)=>{const a=mesh(new T.SphereGeometry(1,compact?16:24,compact?10:16),m,toy);a.position.set(x,y,z);a.scale.set(sx,sy,sz);return a;};

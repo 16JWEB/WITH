@@ -1,10 +1,15 @@
 // Dedicated, low-draw-call WITH Motion Academy interior.
-function createAcademyWallBoundary(){
- // Unit inward clearances measured from the visible interior face.
- const planes=[[1,0,11.48],[-1,0,11.48],[0,1,11.83],[0,-1,11.83],[Math.SQRT1_2,Math.SQRT1_2,20*Math.SQRT1_2-.17],[Math.SQRT1_2,-Math.SQRT1_2,20*Math.SQRT1_2-.17],[-Math.SQRT1_2,Math.SQRT1_2,20*Math.SQRT1_2-.17],[-Math.SQRT1_2,-Math.SQRT1_2,20*Math.SQRT1_2-.17]];
- const inside=(p,r)=>planes.every(([x,z,c])=>x*p.x+z*p.z<=c-r+1e-8);
+// A single outline drives the physical wall, player clearance and camera clearance.
+const ACADEMY_OUTLINE=Object.freeze([[-8,-12],[8,-12],[12,-8],[12,8],[8,12],[-8,12],[-12,8],[-12,-8]].map(Object.freeze));
+export const ACADEMY_BODY_RADIUS=1.27;
+const WALL_INSET=.25; // Covers .11 wall half thickness, .165 trim, and interior artwork/mirror projections.
+export function createAcademyWallBoundary(){
+ const planes=ACADEMY_OUTLINE.map(([ax,az],i)=>{const [bx,bz]=ACADEMY_OUTLINE[(i+1)%ACADEMY_OUTLINE.length],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),x=dz/len,z=-dx/len;return [x,z,x*ax+z*az-WALL_INSET];});
+ const inside=(p,r)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&planes.every(([x,z,c])=>x*p.x+z*p.z<=c-r+1e-8);
  function hit(a,b,r){let best=null;for(const [x,z,c] of planes){const v=x*(b.x-a.x)+z*(b.z-a.z);if(v<=1e-9)continue;const t=(c-r-x*a.x-z*a.z)/v;if(t>=-1e-7&&t<1&&(!best||t<best.t))best={t:Math.max(0,t),x:-x,z:-z};}return best;}
- return {clear:(a,b,r)=>inside(a,r)&&inside(b,r),hit};
+ function project(p,r){const q={x:p.x,z:p.z};for(let i=0;i<8;i++)for(const [x,z,c] of planes){const excess=x*q.x+z*q.z-c+r;if(excess>0){q.x-=x*(excess+1e-5);q.z-=z*(excess+1e-5);}}return q;}
+ function camera(o,dx,dz,wanted,r=.45){let max=wanted;for(const [x,z,c] of planes){const v=x*dx+z*dz;if(v>1e-5)max=Math.min(max,(c-r-x*o.x-z*o.z)/v);}return Math.max(.05,max);}
+ return {clear:(a,b,r)=>inside(a,r)&&inside(b,r),hit,project,camera,bodyRadius:ACADEMY_BODY_RADIUS};
 }
 export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
  const root=new T.Group();root.name='WITH Motion Academy interior';
@@ -19,7 +24,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
  function panel(w,h,x,y,z,paint,rot=0){const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');if(!ctx)return;paint(ctx);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,toneMapped:false,side:T.DoubleSide}));p.position.set(x,y,z);p.rotation.y=rot;root.add(p);return p;}
  function sign(w,h,x,y,z,title,subtitle='',rot=0){return panel(w,h,x,y,z,c=>{c.fillStyle='#493a61';c.fillRect(0,0,1024,512);c.strokeStyle='#d9b9ed';c.lineWidth=9;c.strokeRect(12,12,1000,488);c.fillStyle='#fff0db';c.textAlign='center';c.textBaseline='middle';c.font='bold 90px sans-serif';c.fillText(title,512,subtitle?205:256,950);if(subtitle){c.fillStyle='#e8d8ff';c.font='48px sans-serif';c.fillText(subtitle,512,335,950);}},rot);}
  // Octagonal footprint: 24 m across, clipped corners, lower ceiling.
- const outline=[[-8,-12],[8,-12],[12,-8],[12,8],[8,12],[-8,12],[-12,8],[-12,-8]];
+ const outline=ACADEMY_OUTLINE,wallBoundary=createAcademyWallBoundary();
  const shape=new T.Shape();outline.forEach(([x,z],i)=>i?shape.lineTo(x,z):shape.moveTo(x,z));shape.closePath();
  const slab=new T.ShapeGeometry(shape);
  const floor=mesh(slab,'floor',0,0,0);floor.rotation.x=-Math.PI/2;
@@ -59,11 +64,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
  const lamp=new T.PointLight(0xffe2d2,compact?20:35,18,2);lamp.position.set(0,6.35,2);root.add(lamp);
  for(const [k,rows] of batches){const a=new T.InstancedMesh(geo,m[k],rows.length);a.receiveShadow=true;rows.forEach(([x,y,z,w,h,d,ry],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(w,h,d);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);}
  function cameraLimit(o,dx,dy,dz,wanted){
-  let max=wanted;
-  // Inset the camera from trim, mirror and scenery panels, including its near plane.
-  for(const [a,b,c] of [[1,0,11.05],[-1,0,11.05],[0,1,11.05],[0,-1,11.05],[1,1,18.9],[1,-1,18.9],[-1,1,18.9],[-1,-1,18.9]]){
-   const v=a*dx+b*dz;if(v>1e-5)max=Math.min(max,(c-a*o.x-b*o.z)/v);
-  }
+  let max=wallBoundary.camera(o,dx,dz,wanted);
   if(dy>1e-5)max=Math.min(max,(7.15-o.y)/dy);
   for(const b of cameraBoxes){
    let lo=0,hi=max;
@@ -75,5 +76,5 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
   }
   return Math.max(.05,max);
  }
- return {root,obstacles,benches:[],benchTargets:[],limit:11.5,spawn:{x:0,z:9.6,heading:Math.PI},wallBoundary:createAcademyWallBoundary(),cameraLimit,academyInterior:true,update(){}};
+ return {root,obstacles,benches:[],benchTargets:[],limit:11.5,spawn:{x:0,z:9.6,heading:Math.PI},wallBoundary,cameraLimit,academyInterior:true,update(){}};
 }

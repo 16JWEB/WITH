@@ -145,14 +145,14 @@ export function createGamstItem(T,id,model,sample,compact=false,refined=true){
   // The reference's toy is held at the character's right paw (viewer left).
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');
   if(!wrist)throw new Error('Gamst watergun: wrist missing');
-  // Wrist-relative toy: outward muzzle follows the paw, with a slight downward tilt at rest.
+  // Wrist-relative toy: outward muzzle follows the paw, with a 68-degree downward tilt at rest.
   // The grip origin is in wrist space, so the gun follows the hand during motion.
   const toy=new T.Group();toy.name='Wrist fitted reference watergun';root.add(toy);
-  // Restore V16 neutral horizontal orientation, then lower the outward (-X) muzzle by 8 degrees.
+  // Restore V16 neutral horizontal orientation, then lower the outward (-X) muzzle by 68 degrees.
   // This is a fixed wrist-local offset, so the gun still inherits live arm and wrist motion.
   const neutralShoulder=new T.Quaternion().setFromEuler(new T.Euler(0,0,-22*Math.PI/180,'ZXY'));
   const neutralElbow=new T.Quaternion().setFromEuler(new T.Euler(-8*Math.PI/180,0,0));
-  const downward=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),8*Math.PI/180);
+  const downward=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),68*Math.PI/180);
   toy.quaternion.copy(neutralShoulder.multiply(neutralElbow)).invert().multiply(downward);
   toy.scale.setScalar(1.18);
   // Seat the handle at the visible outer/front paw surface, not behind the belly.

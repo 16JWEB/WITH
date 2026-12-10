@@ -1,6 +1,6 @@
 import {setFashionIcon} from './fashion-item-icons.mjs?v=1';
 // Stage 4 · purchased cosmetics, legacy items stay owned.
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=11';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=12';
 // Original Santa hat and winter scarf are gifts, not shop products.
 export const FASHION_PRICES=Object.freeze({...PAID_FASHION_PRICES});
 export const PIKACHU_SET=Object.freeze({id:'pikachu-preview-set',slot:'costume',name:'피카츄 풀세트',icon:'⚡',description:'피카츄 옷과 번개 꼬리를 동시에 착용하는 세트.',previewOnly:false});

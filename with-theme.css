@@ -96,3 +96,63 @@ html body #abcArcadeDialog .arc-head button,html body #abcArcadeDialog.playing .
 html body .name,html body .tag,html body #label,html body #status:not(#hud #status){background:#2c234cde;color:var(--text)}
 html body input[type=range]{accent-color:#c7a6ff}
 @media(prefers-reduced-motion:reduce){html body #dashGestureHint .jumpArc{transition:none}}
+
+/* Pastel world UI: deliberately scoped to the world document; learning games retain their own contrast. */
+html:root:has(#worldBack){
+ color-scheme:light;
+ --text:#40364f;--muted:#665b79;--line:#b5a5cc;--accent:#735597;
+ --with-bg:radial-gradient(ellipse at 50% 0%,#fbf2fa 0%,#ece7f8 53%,#e5e9f6 100%);
+ --with-panel:linear-gradient(145deg,#fffbff,#f1eafa 70%,#eee7f6);
+ --with-button:linear-gradient(145deg,#fbf8ff,#e8def5);
+ --with-primary:linear-gradient(145deg,#e5d5f7,#d6c4ee);
+ --with-edge:#a78cc9;--with-soft:#675b79;--with-focus:#7654a4;--with-gold:#78551e;
+ --with-shadow:0 4px 14px #61507529,inset 0 0 8px #ffffff80;
+}
+html:root:has(#worldBack) body button[aria-pressed=true],html:root:has(#worldBack) body button.primary{color:#49325e}
+html body #worldBack{color:#694b90}
+html body #worldLocationHud #hud,html body #hud{background:#f7effbea;border-color:#baa6d4}
+html body #skillToggle kbd,html body #avatarToggle kbd{background:#d8c7ef;color:#50396d}
+html body #worldOrientation button[aria-pressed=true],html body .atmosphereChoices button[aria-pressed=true],html body #atmosphereToggle[aria-expanded=true],html body #touchInteract,html body #benchAction,html body #houseAction,html body #arcadeAction{color:#49325e}
+html body #joystick{background:#e9dff5a6;border-color:#fff7ff}
+html body #joystick::before{border-color:#a48abb99}
+html body #stickKnob{background:#c8b2e9;border-color:#fff}
+html body #joystick.active{background:#d4c4f0b8}
+html body #touchJump,html body #touchDash{background:radial-gradient(circle at 40% 25%,#f6ebffc9,#d5c4efed);border-color:#fff5ff;color:#49325e}
+html body #touchJump small,html body #touchDash small,html body #touchJump.active,html body #touchDash.active,html body #touchJump.active small,html body #touchDash.active small{color:#49325e}
+html body #dashGestureHint{color:#50396d}
+html body #dashGestureHint .jumpArc{fill:#dfd1f1ed;stroke:#fff5ff}
+html body #dashGestureHint.active .jumpArc{fill:#c9b4ec;stroke:#fff5ff}
+html body #worldExitConfirm,html body #avatarInventory,html body #abcArcadeDialog:not(.playing){box-shadow:0 12px 35px #68578036,inset 0 0 12px #fff9}
+html body #worldExitConfirm [data-exit]{color:#49325e}
+html body #avatarInventory .avatar-head{background:#f7f0fb;border-bottom-color:#d7c7e9}
+html body #avatarInventory .avatar-preview{background:#e6dfef;border-color:#c4b1df}
+html body #avatarInventory .preset-row,html body #avatarInventory .avatar-slot,html body #avatarInventory .avatar-cell{background:#eee8f6;border-color:#c8b9dc}
+html body #avatarInventory button.avatar-cell{background:linear-gradient(155deg,#fffdfd,#f1eaf9);color:#433650;grid-template-columns:minmax(0,1fr);justify-items:center;gap:1px}
+html body #avatarInventory .avatar-slot.active,html body #avatarInventory button.avatar-cell[aria-pressed=true]{background:#e0d3f5;border-color:#9877c2;color:#49325e}
+html body #avatarInventory .avatar-item-tabs button[aria-pressed=true]{background:#e0d3f5;border-color:#a78cc9;color:#49325e}
+html body #avatarInventory .with-coin-wallet{background:#fff3d8;border-color:#dfc38d;color:#79551e}
+html body #avatarInventory .with-coin-wallet small{color:#79551e}
+html body #avatarInventory .avatar-icon{display:grid;place-items:center;width:100%;line-height:1}
+.with-fashion-icon{display:block;object-fit:contain;max-width:100%;width:32px;height:32px;pointer-events:none}
+#avatarInventory .avatar-icon .with-fashion-icon{width:clamp(20px,6vw,30px);height:clamp(20px,6vw,30px)}
+#avatarInventory .avatar-slot .with-fashion-icon{width:16px;height:16px;margin:auto}
+html body #avatarInventory .avatar-cell>span:last-child{line-height:1.12;word-break:keep-all;overflow-wrap:anywhere}
+html body #fashionShop,html body #fashionConfirm{color:#40364f;background:#faf5fe;border-color:#b5a5cc}
+html body #fashionShop h2,html body #fashionShop h3,html body #fashionShop p,html body #fashionShop .fashion-product small{color:#534462}
+html body #fashionShop .fashion-product,html body #fashionShop button,html body #fashionConfirm button{background:#f0e7fa;color:#49385c;border-color:#c4b1dd}
+html body #fashionShop button[aria-pressed=true]{background:#dfd0f4;border-color:#a78cc9;color:#49325e}
+html body #fashionShop .fashion-detail,html body #fashionShop .fashion-purchase-bar,html body #fashionShop .fashion-subnav{background:#f6effb;border-color:#d7c8e7}
+html body #fashionShop .fashion-balance{background:#fff3d8;color:#79551e}
+html body #fashionShop .fashion-buy:not(:disabled){background:#d2ebdf;border-color:#88b5a1;color:#305447}
+html body #fashionShop .avatar-preview{background:#e6dfef;border-color:#c4b1df}
+#fashionShop .fashion-product-name{display:flex;align-items:center;gap:5px;min-width:0}
+#fashionShop .fashion-product-icon{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center}
+#fashionShop .fashion-product-icon .with-fashion-icon{width:30px;height:30px}
+html body #fashionShopToggle,html body #fashionNpcAction{background:#e6d8f5;color:#49325e;border-color:#b5a5cc}
+html body #abcArcadeDialog .arc-mode strong{color:#62458a}
+html body #abcArcadeDialog .arc-mode[data-mode=practice] strong{color:#35654e}
+html body #abcArcadeDialog .arc-mode[data-mode=normal] strong{color:#62458a}
+html body #abcArcadeDialog .arc-mode[data-mode=hard] strong{color:#825c26}
+html body #abcArcadeDialog .arc-mode[data-mode=hell] strong{color:#a34468}
+html body #abcArcadeDialog.playing .arc-head{background:#eee5f8;color:#40364f}
+html body #abcArcadeDialog.playing h2{color:#40364f}

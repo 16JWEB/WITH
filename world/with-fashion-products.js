@@ -4,7 +4,7 @@ export const PAID_FASHION_ITEMS=Object.freeze([
  Object.freeze({id:'fashion-ivory-hat',slot:'head',name:'아이보리 산타 모자',shortName:'아이보리 모자',icon:'🤍',description:'따뜻한 아이보리 원단과 샴페인 색상의 테두리.',price:300,color:0xe7d5ae,trim:0xfff7e6})
 ]);
 // The existing two free seasonal items are not converted to paid ownership.
-export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress':600,'elsa-cape':400,'elsa-shoes':200,'pikachu-outfit':1000,'pikachu-tail':500,'mojiri-hair':500,'mojiri-marker':200,'mojiri-top':600,'mojiri-bottom':400,'mojiri-feet':300,'gamst-goggles':1000,'gamst-watergun':500,'moon-hair':500,'moon-wand':600,'moon-blouse':400,'moon-skirt':300,'moon-boots':200,'royal-hat':600,'royal-robe':900,'royal-shoes':250,'royal-fan':750});
+export const CHARACTER_FASHION_PRICES=Object.freeze({'elsa-hair':800,'elsa-dress':600,'elsa-cape':400,'elsa-shoes':200,'pikachu-outfit':1000,'pikachu-tail':500,'mojiri-hair':500,'mojiri-marker':200,'mojiri-top':600,'mojiri-bottom':400,'mojiri-feet':300,'gamst-goggles':1000,'gamst-watergun':500,'moon-hair':500,'moon-wand':600,'moon-blouse':400,'moon-skirt':300,'moon-boots':200,'royal-hat':500,'royal-robe':800,'royal-shoes':200,'royal-fan':1000});
 export const PAID_FASHION_PRICES=Object.freeze({...CHARACTER_FASHION_PRICES,...Object.fromEntries(PAID_FASHION_ITEMS.map(p=>[p.id,p.price]))});
 // Moon cosmetics are now available in both public and test shops.
 export const TEST_ONLY_FASHION=id=>typeof id==='string'&&id.startsWith('royal-');

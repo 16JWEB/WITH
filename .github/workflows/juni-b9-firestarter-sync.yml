@@ -1,0 +1,30 @@
+name: JUNI B9 FIRESTARTER sync gate
+on:
+  push:
+    branches: ['admin/juni-b9-firestarter-sync']
+    paths: ['.github/workflows/juni-b9-firestarter-sync.yml', 'world/**', 'tools/test-juni-b9-firestarter-browser.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright@1.51.1
+      - run: google-chrome --version || npx playwright install --with-deps chrome
+      - run: |
+          node --experimental-default-type=module --check world/human-shell-dance-v1-admin.js
+          node --check world/juni-firestarter-anime-strict-admin.mjs
+          python3 -m http.server 8765 >/tmp/juni-b9-server.log 2>&1 &
+          node --experimental-default-type=module tools/test-juni-b9-firestarter-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: juni-b9-firestarter-sync
+          path: artifacts/juni-recovery/
+          if-no-files-found: warn

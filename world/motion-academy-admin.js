@@ -1,4 +1,8 @@
 // Motion Academy exterior. Independent from the released fashion shop and game state.
+export function motionAcademyDoor(spec){
+ const {x,z,d}=spec;
+ return {id:'motion-academy',x,z:z+d/2+.51,front:{x,z:z+d/2+2.1},heading:Math.PI,side:1,pickWidth:3.5,pickHeight:3.9,pickBase:.15,labelY:3.65};
+}
 export function buildMotionAcademy(T,{square,winter=true,compact=false}={}){
  const x=square.x+12.2,z=square.z-11.1,w=13,d=10,front=d/2,root=new T.Group(),obstacles=[];
  root.name='WITH MOTION ACADEMY';root.position.set(x,0,z);
@@ -23,12 +27,12 @@ export function buildMotionAcademy(T,{square,winter=true,compact=false}={}){
  for(const dx of [-6,-2.15,2.15,6]){box('stone',dx,.52,front+.23,.54,.70,.52);box('cream',dx,2.79,front+.23,.35,3.9,.42);box('gold',dx,4.82,front+.23,.59,.15,.52);}
  box('blue',0,2.10,front+.16,3.5,3.90,.23);for(const dx of [-.79,.79]){box('glass',dx,2.24,front+.31,1.40,3.05,.08);box('gold',dx,2.02,front+.39,.08,3.62,.08);}for(const dx of [-.17,.17])box('gold',dx,1.82,front+.43,.075,.43,.12);
  box('stone',0,.13,front+.55,4.6,.25,1.05);box('stone',0,.065,front+1.20,4.9,.13,.34);
- box('blue',0,4.60,front+.21,6.65,.88,.30);panel(signTex,6.48,.80,0,4.60,front+.38);
- box('roof',0,4.02,front+.74,5.7,.17,1.25);box('gold',0,3.94,front+1.35,5.85,.10,.15);
+ box('blue',0,5.04,front+.80,6.65,.80,.20);panel(signTex,6.48,.72,0,5.04,front+.92);
+ box('roof',0,4.02,front+.38,5.7,.17,.74);box('gold',0,3.94,front+.76,5.85,.10,.12);
  for(const side of [-1,1])for(const dz of [-2.65,1.55]){const xx=side*(w/2+.08);box('blue',xx,2.8,dz,.14,2.75,2.55);box('glass',xx+side*.08,2.8,dz,.07,2.5,2.30);for(const off of [-1.2,1.2])box('gold',xx+side*.13,2.8,dz+off,.10,2.6,.075);}
  for(const dx of [-4,0,4]){box('blue',dx,2.8,-d/2-.07,2.5,2.6,.13);box('glass',dx,2.8,-d/2-.15,2.3,2.4,.06);}
  for(const [k,rows] of batches){const b=new T.InstancedMesh(boxGeo,m[k],rows.length);b.castShadow=!compact;b.receiveShadow=true;rows.forEach(([x,y,z,w,h,d,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,0,rz);dummy.scale.set(w,h,d);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);}
  for(let dx=-5.7;dx<=5.8;dx+=1.9)for(let dz=-4.1;dz<=4.2;dz+=1.65){const xx=x+dx,zz=z+dz,edge=Math.abs(dx)>4.7||Math.abs(dz)>3.3;obstacles.push({x:xx,z:zz,r:1.28,h:8.2,cameraSpheres:edge?[{x:xx,y:2.4,z:zz,r:1.55},{x:xx,y:5.1,z:zz,r:1.65},{x:xx,y:7.1,z:zz,r:1.2}]:[]});}
  root.updateMatrixWorld(true);
- return {root,obstacles,spec:{x,z,w,d,h:8.2}};
+ const spec={x,z,w,d,h:8.2};return {root,obstacles,spec,door:motionAcademyDoor(spec)};
 }

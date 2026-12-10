@@ -37,11 +37,11 @@ export function createDynamicHand(T,arm,side){
     const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
     // Blend the actual palm boundary into the digit cross-section, rather than
     // abruptly replacing it with a circular tube at the first ring.
-    const rootBlend=smooth(f/.50);
-    const shoulder=vec(boundary[k]).addScaledVector(down,p.len*f);
+    const rootBlend=smooth(f/.78);
+    const shoulder=vec(boundary[k]).lerp(center,.12*smooth(f)).addScaledVector(down,p.len*f*.72);
     open.copy(shoulder.lerp(open,rootBlend));
     const closed=vec(boundary[k]).lerp(center,f);
-    ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,.65*(1-smooth(f/.50))));
+    ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,.78*(1-smooth(f/.72))));
    }
    for(let k=0;k<8;k++){const n=(k+1)%8;extra.push(prev[k],prev[n],ring[k],prev[n],ring[n],ring[k]);}prev=ring;
   }

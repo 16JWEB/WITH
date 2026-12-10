@@ -1,4 +1,4 @@
-name: Arrest R26 hand regression render
+name: Arrest R28 full-timeline hand regression
 on:
   workflow_dispatch:
   push:
@@ -62,7 +62,7 @@ jobs:
                 return {frame:Number(stage.dataset.humanFrame),status:document.querySelector('#status').textContent,error:document.querySelector('#status').dataset.error,connected:stage.dataset.connectedSkeleton,manual:stage.dataset.manualIdentityReview,donor:stage.dataset.donorReview,donorBodyFit:stage.dataset.donorBodyFit,directBearing:stage.dataset.donorDirectBearing,positionLock:stage.dataset.sourcePositionLock,fullR19:stage.dataset.fullR19,donorWeight:Number(stage.dataset.donorWeight),provenance:stage.dataset.bodyProvenance,lockStats:JSON.parse(stage.dataset.lockStats||'[]'),palmEstimated:Number(stage.dataset.palmEstimated),handStats:Object.fromEntries(['activeHands','fingerJoints','referenceGestureHands','gestureBlendHands','handOrientationFiltered','ambiguousFingerJoints','fingerLimitCorrections','maxFingerLimitCorrectionDegrees','fingerOverlapBefore','fingerOverlapAfter','fingerOverlapCorrections','fingerOverlapPairs','fingerOverlapPairsAfter'].map(k=>[k,Number(stage.dataset[k])])),gestureProvenance:stage.dataset.referenceGestureProvenance,donorHeld:stage.dataset.donorHeld,anchorCount:Number(stage.dataset.manualAnchorCount),flowCorrections:Number(stage.dataset.flowCorrections),lightingUncertain:stage.dataset.manualLightingUncertain,rigError:Number(stage.dataset.rigError),lengthError:Number(stage.dataset.lengthError),bendDegrees:JSON.parse(stage.dataset.bendDegrees||'[]'),bearingErrorDegrees:JSON.parse(stage.dataset.bearingErrorDegrees||'[]'),legend:document.querySelector('#overlayLegend').textContent,detail:document.querySelector('#detail').textContent,width:stage.querySelector('canvas').width,height:stage.querySelector('canvas').height};
               },f);
               assert(Object.values(state.handStats).every(Number.isFinite),'missing hand solver diagnostics');assert(state.handStats.fingerJoints>=0&&state.handStats.fingerJoints<=30);assert(state.handStats.fingerOverlapAfter<=state.handStats.fingerOverlapBefore+1e-9,'overlap cost increased '+f);assert(state.handStats.fingerOverlapCorrections>=0&&state.handStats.fingerOverlapCorrections<=30);if(state.donorWeight>0)assert.equal(state.handStats.fingerOverlapCorrections,0);assert.equal(state.frame,f);assert.notEqual(state.error,'true');assert.equal(state.connected,'true');assert(state.rigError<1e-6&&state.lengthError<1e-6);assert(state.width>0&&state.height>0);
-              await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
+              if(name)await frame.locator('#stage').screenshot({path:path.join(out,name),timeout:30000});
               return state;
             };
             await frame.locator('#fullR19').click();
@@ -70,8 +70,9 @@ jobs:
             assert.equal(await frame.locator('#seek').getAttribute('min'),'0');
             assert.equal(await frame.locator('#seek').getAttribute('max'),'1236');
             report.fullSamples=[];
-            for(let f=0;f<445;f++){
-              const m=await capture(f,'frames/'+String(f).padStart(4,'0')+'.png');
+            const sampleFrames=new Set([480,660,774,780,810,879,885,1043,1200,1235]);
+            for(let f=0;f<1236;f++){
+              const m=await capture(f,f<445?'frames/'+String(f).padStart(4,'0')+'.png':sampleFrames.has(f)?'sample-'+f+'.png':null);
               assert.equal(m.fullR19,'true'); if(f<=432)assert.equal(m.provenance,'user_screenshot_pose_estimate');assert.equal(m.positionLock,'true');assert.equal(m.lockStats.length,4);
               if(f<=774||f>=885)assert.equal(m.donorWeight,0);
               if(f>=780&&f<=879)assert.equal(m.donorWeight,1);
@@ -80,12 +81,20 @@ jobs:
                 assert(Math.abs(c.actualEndError-c.endError)<1e-5);
                 if(c.reachable)assert(c.actualEndError<1e-5,'reachable endpoint moved '+f);
               }
-              report.fullSamples.push(m);
+              report.fullSamples.push(m);if(sampleFrames.has(f))report.samples.push(m);
             }
-            assert.equal(report.fullSamples.length,445);
-            for(const f of [480,660,774,780,810,879,885,1043,1200,1235]){const m=await capture(f,'sample-'+f+'.png');assert.equal(m.fullR19,'true');if(f>=780&&f<=879)assert.equal(m.donorWeight,1);report.samples.push(m);}
+            assert.equal(report.fullSamples.length,1236);
+            assert(report.fullSamples.every((m,i)=>m.frame===i),'missing or duplicate source frames');
+            assert.equal(report.samples.length,sampleFrames.size);
+            report.reseekChecks=[];
+            for(const f of [1235,885,780,444,350,349,248,0]){
+              const m=await capture(f,null),original=report.fullSamples[f];
+              assert.deepEqual(m.handStats,original.handStats,'history dependent hand diagnostics '+f);
+              assert.deepEqual(m.lockStats,original.lockStats,'history dependent body constraints '+f);
+              report.reseekChecks.push(f);
+            }
             assert.equal(errors.length,0,errors.join('\n'));
-            const all=[...report.fullSamples,...report.samples];report.handCoverage={sampleCount:all.length,activeHandFrames:all.filter(m=>m.handStats.activeHands>0).length,fingerSolverFrames:all.filter(m=>m.handStats.fingerJoints>0).length,estimatedGestureFrames:all.filter(m=>m.handStats.referenceGestureHands>0).length,limitCorrectionFrames:all.filter(m=>m.handStats.fingerLimitCorrections>0).length};report.overlapProxy={framesWithOverlap:all.filter(m=>m.handStats.fingerOverlapBefore>1e-9).length,correctedFrames:all.filter(m=>m.handStats.fingerOverlapCorrections>0).length,totalBefore:all.reduce((s,m)=>s+m.handStats.fingerOverlapBefore,0),totalAfter:all.reduce((s,m)=>s+m.handStats.fingerOverlapAfter,0)};console.log(JSON.stringify({handCoverage:report.handCoverage,overlapProxy:report.overlapProxy}));assert(report.handCoverage.estimatedGestureFrames>0,'R22 gesture path not exercised');report.status='rendered';report.errors=errors;
+            const all=report.fullSamples;report.handCoverage={sampleCount:all.length,activeHandFrames:all.filter(m=>m.handStats.activeHands>0).length,fingerSolverFrames:all.filter(m=>m.handStats.fingerJoints>0).length,estimatedGestureFrames:all.filter(m=>m.handStats.referenceGestureHands>0).length,limitCorrectionFrames:all.filter(m=>m.handStats.fingerLimitCorrections>0).length};report.overlapProxy={framesWithOverlap:all.filter(m=>m.handStats.fingerOverlapBefore>1e-9).length,correctedFrames:all.filter(m=>m.handStats.fingerOverlapCorrections>0).length,totalBefore:all.reduce((s,m)=>s+m.handStats.fingerOverlapBefore,0),totalAfter:all.reduce((s,m)=>s+m.handStats.fingerOverlapAfter,0)};console.log(JSON.stringify({handCoverage:report.handCoverage,overlapProxy:report.overlapProxy}));assert(report.handCoverage.estimatedGestureFrames>0,'R22 gesture path not exercised');assert.equal(report.handCoverage.sampleCount,1236);report.status='rendered_full_timeline';report.errors=errors;
           } catch(e){report.status='failed';report.error=String(e);report.errors=errors;throw e;}
           finally {await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
           JS
@@ -99,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r26-hand-render
+          name: arrest-r28-full-timeline-review
           path: |
             /tmp/arrest-r7/output/report.json
             /tmp/arrest-r7/output/sample-*.png

@@ -41,3 +41,4 @@ jobs:
       - run: node tools/character-engine-phase-a/hand-deformation.test.mjs
       - run: node tools/character-engine-phase-a/deformation-qa.test.mjs
       - run: node tools/character-engine-phase-a/motion-schema.test.mjs
+      - run: node tools/character-engine-phase-a/motion-sampler.test.mjs

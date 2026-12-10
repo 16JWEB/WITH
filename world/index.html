@@ -2414,7 +2414,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   // Gamst goggles and watergun are paid public cosmetics, with free admin fitting.
   let gamstCostume=null;
-  if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=20');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
+  if(worldAccess())try{gamstCostume=await import('./gamst-costume-admin.js?v=21');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
   if(adminWorld&&hasAdminAccess())try{moonCostume=await import('./moon-costume-admin.js?v=9');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.

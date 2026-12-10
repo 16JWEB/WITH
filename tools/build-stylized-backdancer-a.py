@@ -611,6 +611,15 @@ print(json.dumps(proof))
 # This is a static A-pose construction, not yet a skinned game-ready rig.
 import bmesh
 head_meshes=list(meshes)
+# A standalone neck was useful in head-only renders, but must not overlap
+# the new anatomical neck in the full-body asset.
+for o in list(head_meshes):
+    if o.name.startswith("A13 neck jaw transition"):
+        head_meshes.remove(o);bpy.data.objects.remove(o,do_unlink=True)
+# Shorten visible neck by 20 mm, keep all facial features and hair aligned.
+# This modifies the full body only; face-only inspection renders remain valid.
+for o in head_meshes:o.location.z-=.020
+bpy.context.view_layer.update()
 body_meshes=[]
 wearables={}
 body_ink=mat("B1 warm contour",(.16,.055,.045),.95,.22)
@@ -657,28 +666,107 @@ def select_only(objects):
 # Stylized proportions in metres. Approx. 6.5 heads including hair (without
 # bunny ears); long legs, gentle shoulders and compact hands. The values
 # are authored proportions, not an exact reconstruction of source anatomy.
+# B13 new continuous upper-body surface from authored torso rings with
+# two actual arm openings. The shoulder/arm junctions share boundary
+# vertices before any remeshing; no overlapping shoulder cylinders.
+# Raise the clavicle and trapezius, shorten exposed neck and preserve
+# waist/hip and limb landmarks for existing clothing and animation.
 body_rings=[
     (.793,.040,.035,.015,1),(.814,.083,.060,.015,1),(.855,.115,.076,.016,.9),
     (.902,.119,.080,.017,.9),(.949,.107,.074,.015,.9),(.995,.087,.063,.012,.9),
     (1.040,.078,.059,.010,.9),(1.085,.081,.062,.010,.9),(1.137,.095,.068,.011,.9),
-    (1.192,.109,.071,.013,.9),(1.246,.120,.071,.015,.9),(1.285,.128,.064,.018,1),
-    (1.320,.122,.051,.018,1),(1.345,.093,.044,.018,1),(1.365,.054,.035,.018,1),
-    (1.390,.033,.029,.018,1),(1.421,.029,.027,.018,1)]
-bpart(normals_out(ringmesh("B1 independent torso surface",densify(body_rings,3),skin,56)))
-for side in (-1,1):
-    # Shoulder to wrist: relaxed A-pose, symmetric neutral geometry.
-    arm=[
-        ((side*.108,.018,1.300),.044,.043),
-        ((side*.142,.016,1.279),.042,.040),
+    (1.192,.109,.071,.013,.9),(1.228,.119,.071,.015,.9),
+    (1.260,.129,.066,.018,1),(1.293,.137,.058,.018,1),
+    (1.323,.129,.049,.018,1),(1.347,.103,.043,.018,1),
+    (1.367,.063,.034,.018,1),(1.384,.034,.029,.018,1),
+    (1.410,.029,.027,.018,1),(1.438,.035,.029,.017,1)]
+rings2=densify(body_rings,4);N=96
+vv=[];ff=[]
+def rv(p):vv.append(tuple(p));return len(vv)-1
+def ring2(points):return [rv(p) for p in points]
+torso=[]
+for z,rx,ry,cy,p in rings2:
+    torso.append(ring2([(rx*sin(2*pi*j/N),cy-ry*math.copysign(abs(cos(2*pi*j/N))**p,cos(2*pi*j/N)),z) for j in range(N)]))
+# Rectangular parametric cuts become elliptical 3D armhole boundaries.
+# Each hole uses a closed loop of existing torso vertices, then transitions
+# into the arm rings through multiple graded cross sections.
+lo=min(range(len(rings2)),key=lambda i:abs(rings2[i][0]-1.228))
+hi=min(range(len(rings2)),key=lambda i:abs(rings2[i][0]-1.335))
+j0=12;j1=36
+holes=[(j0,j1),(j0+48,j1+48)]
+for i in range(len(torso)-1):
+    for j in range(N):
+        if lo<=i<hi and any(l<=j<r for l,r in holes):continue
+        k=(j+1)%N;ff.append((torso[i][j],torso[i][k],torso[i+1][k],torso[i+1][j]))
+ff.append(tuple(reversed(torso[0])));ff.append(tuple(torso[-1]))
+for side,(l,r) in zip((1,-1),holes):
+    boundary=([torso[lo][j] for j in range(l,r+1)]
+        +[torso[i][r] for i in range(lo+1,hi+1)]
+        +[torso[hi][j] for j in range(r-1,l-1,-1)]
+        +[torso[i][l] for i in range(hi-1,lo,-1)])
+    count=len(boundary);start=[Vector(vv[i]) for i in boundary]
+    # Distinct curved deltoid and upper-arm axes. Map the armhole perimeter
+    # to an elliptical ring preserving vertex order and no winding twists.
+    origin=Vector((side*.137,.018,1.278))
+    axis=Vector((side*.55,-.03,-.835)).normalized()
+    across=Vector((0,-1,0)).cross(axis).normalized()
+    depth=axis.cross(across).normalized()
+    angles=[math.atan2((v-origin).dot(depth),(v-origin).dot(across)) for v in start]
+    # Use boundary ordering, resampled evenly on the arm section. Select
+    # orientation from successive angular differences.
+    dif=[math.atan2(sin(angles[(j+1)%count]-angles[j]),cos(angles[(j+1)%count]-angles[j])) for j in range(count)]
+    direction=1 if sum(dif)>=0 else -1
+    # Start angle derived from the first boundary point; maintain monotonic order.
+    phi=angles[0]
+    def arm_points(center,rx,ry):
+        c=Vector(center)
+        return [c+across*(rx*cos(phi+direction*2*pi*j/count))+depth*(ry*sin(phi+direction*2*pi*j/count)) for j in range(count)]
+    target=arm_points((side*.166,.015,1.246),.038,.036)
+    prev=boundary
+    def stitch(a,b):
+        for j in range(count):
+            k=(j+1)%count;ff.append((a[j],a[k],b[k],b[j]))
+    for k in range(1,13):
+        t=k/12
+        # Ease the outline from torso into deltoid, soften armpit concavity.
+        u=t*t*(3-2*t)
+        points=[]
+        for p,q in zip(start,target):
+            v=p.lerp(q,u)
+            v+=axis*(.005*sin(pi*t))
+            points.append(v)
+        ids=ring2(points);stitch(prev,ids);prev=ids
+    for center,rx,ry in [
         ((side*.178,.012,1.223),.034,.032),
+        ((side*.199,.010,1.190),.032,.030),
         ((side*.220,.009,1.156),.031,.029),
         ((side*.256,.006,1.087),.026,.025),
         ((side*.271,.003,1.058),.025,.024),
         ((side*.301,-.001,1.012),.029,.024),
         ((side*.340,-.005,.958),.024,.020),
         ((side*.371,-.010,.909),.017,.015),
-        ((side*.382,-.011,.893),.016,.014)]
-    bpart(tube("B1 arm "+str(side),arm,skin))
+        ((side*.382,-.011,.893),.016,.014)]:
+        ids=ring2(arm_points(center,rx,ry));stitch(prev,ids);prev=ids
+    ff.append(tuple(prev))
+upper_body=mesh("B13 continuous branching torso neck and arms",vv,ff,skin)
+# Remove unused interior hole vertices. Validate connected, closed manifold.
+bm=bmesh.new();bm.from_mesh(upper_body.data)
+bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_edges],context="VERTS")
+bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+assert all(e.is_manifold for e in bm.edges),"upper-body seam is not manifold"
+todo=[next(iter(bm.verts))];seen=set(todo)
+while todo:
+    v=todo.pop()
+    for e in v.link_edges:
+        q=e.other_vert(v)
+        if q not in seen:seen.add(q);todo.append(q)
+assert len(seen)==len(bm.verts),"upper-body surface disconnected"
+upper_body["with_connected_anatomy"]=True
+upper_body["with_shared_armhole_vertices"]=True
+upper_body["with_neck_shortened_m"]=.020
+bm.to_mesh(upper_body.data);bm.free();upper_body.data.update()
+bpart(upper_body)
+for side in (-1,1):
     palm=[((side*.379,-.011,.898),.017,.014),
           ((side*.396,-.013,.874),.021,.0125),
           ((side*.412,-.015,.851),.023,.0105),
@@ -718,17 +806,16 @@ for side in (-1,1):
 select_only(body_meshes)
 bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
 bpy.ops.object.join()
-body=bpy.context.object;body.name="B5 high-detail unified neutral anime body"
-body.data.remesh_voxel_size=.0030
+body=bpy.context.object;body.name="B13 newly connected high-detail anime body"
+body.data.remesh_voxel_size=.0028
 bpy.ops.object.voxel_remesh()
 for p in body.data.polygons:p.use_smooth=True
 sm=body.modifiers.new("gentle seam smooth","SMOOTH");sm.factor=.40;sm.iterations=5
 bpy.ops.object.modifier_apply(modifier=sm.name)
-dec=body.modifiers.new("static fitting candidate budget","DECIMATE");dec.ratio=.30  # original B4 authored mesh density; no additional mobile reduction
-bpy.ops.object.modifier_apply(modifier=dec.name)
+# No body decimation for the new B13 anatomy. Preserve the full remeshed detail.
 # Preserve the actual pre-sculpt anatomy for identical camera/garment A/B.
 shoulder_before=body.copy();shoulder_before.data=body.data.copy()
-shoulder_before.name="B11 pre-correction shoulder comparison only"
+shoulder_before.name="B13 new topology before local smoothing comparison only"
 bpy.context.collection.objects.link(shoulder_before);shoulder_before.hide_render=True
 # Smooth the fused shoulder seam only, keeping bone proportions and fingers.
 # Use a tapered weight mask rather than a global shrink/smoothing pass.
@@ -741,7 +828,7 @@ for v in body.data.vertices:
     w=max(0,1-q)**1.2
     if w>0:vg.add([v.index],w,"REPLACE")
 mod=body.modifiers.new("B11 local deltoid and axilla continuity","SMOOTH")
-mod.vertex_group=vg.name;mod.factor=.65;mod.iterations=18
+mod.vertex_group=vg.name;mod.factor=.55;mod.iterations=22
 bpy.ops.object.modifier_apply(modifier=mod.name)
 # Retain natural shoulder slope, add a gentle localized deltoid curve
 # while smoothing the underarm connection into the torso.
@@ -1165,50 +1252,85 @@ for sign in (-1,1):
         cloth_detail(basic_short,[(sign*x,z) for x,z in [(.105,.969),(.126,.925),(.140,.875),(.147,.825),(.149,.766),(.148,.704)]]),.0015,basic_trim))
     basic("bottom",stroke("B9 sports waistband drawstring "+str(sign),
         cloth_detail(basic_short,[(0,.986),(sign*.014,.978),(sign*.018,.969),(sign*.011,.959)],offset=.003),.0012,basic_trim))
-# B11 sleeveless fitted sports top: real arm openings expose the shoulder
-# skin and underarm transition for review. No baked clothing on anatomy.
-tv=[];tf=[];n=96
-top_rows=[(.980,.109,.079,.012), (1.030,.100,.076,.011),
-    (1.090,.106,.080,.011),(1.157,.119,.085,.012),
-    (1.213,.128,.084,.013)]
-for i,(z,rx,ry,cy) in enumerate(top_rows):
-    for j in range(n):
-        a=2*pi*j/n
-        tv.append((rx*sin(a),cy-ry*cos(a),z))
-        if i:
-            k=i*n+j;l=i*n+(j+1)%n;tf.append((k-n,l-n,l,k))
-# Upper edge falls below the arm on both sides, but rises at front/back.
-for k in range(1,13):
-    t=k/12
-    for j in range(n):
-        a=2*pi*j/n;front=cos(a)
-        edge=1.225+.062*abs(front)**1.5+.016*max(0,-front)
-        z=1.213+(edge-1.213)*t
-        x=(.128-.018*t)*sin(a)
-        y=.013-(.084-.005*t)*cos(a)
-        tv.append((x,y,z))
-        i=len(top_rows)+k-1;v=i*n+j;u=i*n+(j+1)%n
-        tf.append((v-n,u-n,u,v))
-top_shell=basic("top",mesh("B11 sleeveless sports tank torso",tv,tf,basic_m))
-def cloth_thickness(o):
-    select_only([o]);mod=o.modifiers.new("B11 textile lining","SOLIDIFY");mod.thickness=.002;mod.offset=-1
+# B13 fitted tank pattern from new continuous torso body surface.
+# Cut neckline and both armholes from a single connected surface.
+# Preserve clean seam edges, contrasting bindings and full modest coverage.
+def build_tank():
+    d=body.data.copy()
+    o=bpy.data.objects.new("B13 fitted seamless sleeveless sports tank",d)
+    bpy.context.collection.objects.link(o);o.matrix_world=body.matrix_world.copy()
+    d.materials.clear();d.materials.append(basic_m)
+    select_only([o]);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    # Offset outward before trimming. This is a garment mesh independent of
+    # anatomy and follows the newly modeled torso rather than floating straps.
+    d.update()
+    for v in d.vertices:
+        p=v.co
+        if p.z>1.21:
+            # Slightly stronger clearance near armholes and neckline.
+            off=.0065
+        else:off=.008
+        v.co+=v.normal*off
+    bm=bmesh.new();bm.from_mesh(d)
+    for co,no in [((0,0,.982),(0,0,1)),((0,0,1.365),(0,0,-1)),
+                  ((-.110,0,0),(1,0,0)),((.110,0,0),(-1,0,0))]:
+        bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+            dist=.00001,plane_co=co,plane_no=no,clear_inner=True)
+    # Curved neckline: scoop front, shallower at back. Leave broad shoulder
+    # strips in one mesh and cut away outer deltoid/arm surfaces.
+    to_remove=[]
+    for face in bm.faces:
+        c=face.calc_center_median()
+        x,y,z=c
+        front=max(0,min(1,(-y+.015)/.055))
+        neck_cut=1.345-.040*front
+        if abs(x)<.049 and z>neck_cut:to_remove.append(face)
+        elif abs(x)>.075 and z>1.244+.095*(1-min(1,(abs(x)-.075)/.035)):to_remove.append(face)
+    bmesh.ops.delete(bm,geom=to_remove,context="FACES")
+    # Remove isolated vertices and any tiny disconnected remnants.
+    bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context="VERTS")
+    rem=set(bm.verts);groups=[]
+    while rem:
+        root=rem.pop();todo=[root];group=[root]
+        while todo:
+            v=todo.pop()
+            for e in v.link_edges:
+                q=e.other_vert(v)
+                if q in rem:rem.remove(q);todo.append(q);group.append(q)
+        groups.append(group)
+    for group in sorted(groups,key=len,reverse=True)[1:]:
+        bmesh.ops.delete(bm,geom=group,context="VERTS")
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    boundary=[e for e in bm.edges if e.is_boundary]
+    assert len(boundary)>20,"tank openings not created"
+    # Real binding follows the generated cloth boundary, not an arbitrary
+    # ribbon floating above the body.
+    edge_paths=[(tuple(e.verts[0].co),tuple(e.verts[1].co)) for e in boundary]
+    bm.to_mesh(d);bm.free();d.update()
+    for f in d.polygons:f.use_smooth=True
+    mod=o.modifiers.new("B13 garment surface smoothing","SMOOTH")
+    mod.factor=.40;mod.iterations=7
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    return normals_out(o)
-cloth_thickness(top_shell)
-# Straps bridge front to back over the clavicle, leave outer deltoid and
-# armhole visibly uncovered. Separate design mesh, not fused to the skin.
-for side in (-1,1):
-    sv=[];sf=[]
-    controls=[Vector((side*.058,-.070,1.281)),Vector((side*.072,-.040,1.350)),Vector((side*.080,.056,1.350)),Vector((side*.062,.090,1.299))]
-    pts=interpolate_bezier(*controls,36)
-    for i,p in enumerate(pts):
-        t=i/(len(pts)-1)
-        for j in range(7):
-            dx=(j/6-.5)*(.026+.006*sin(pi*t))
-            sv.append((p.x+dx,p.y,p.z+.0015*cos(dx/.016*pi/2)))
-            if i and j:
-                q=i*7+j;sf.append((q-8,q-7,q,q-1))
-    strap=basic("top",mesh("B11 sports tank shoulder strap "+str(side),sv,sf,basic_m));cloth_thickness(strap)
+    mod=o.modifiers.new("B13 fabric thickness","SOLIDIFY");mod.thickness=.0025;mod.offset=0
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    o["with_pattern_method"]="continuous fitted tank with real openings"
+    return normals_out(o),edge_paths
+top_shell,edges=build_tank();basic("top",top_shell)
+# Subtle binding on neckline, armholes and hem: one mesh built from the
+# edge segments as tiny rounded strips, not isolated objects per edge.
+trimv=[];trimf=[]
+for p,q in edges:
+    p=Vector(p);q=Vector(q)
+    if (p-q).length<.0001:continue
+    axis=(q-p).normalized();side=axis.cross(Vector((0,0,1)))
+    if side.length<.01:side=axis.cross(Vector((0,1,0)))
+    side.normalize();other=axis.cross(side).normalized()
+    j=len(trimv);n=8
+    for c in (p,q):
+        for k in range(n):trimv.append(tuple(c+.0014*(side*cos(2*pi*k/n)+other*sin(2*pi*k/n))))
+    for k in range(n):
+        l=(k+1)%n;trimf.append((j+k,j+l,j+n+l,j+n+k))
+if trimf:basic("top",mesh("B13 fitted tank neckline armhole and hem binding",trimv,trimf,basic_trim))
 # B12 separate black open-toe slides. No front toe cap, heel enclosure or
 # sock geometry. Single wide curved vamp bridges the actual foot instep.
 slide_rubber=mat("B12 matte black rubber sole",(.012,.013,.016),.96,.12)
@@ -1384,8 +1506,8 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-12","headStage":"WITH-ANIME-A-16",
-    "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":.30,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.675,"headMeshUnchanged":False,"bodyVoxelSizeM":.0030,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-13","headStage":"WITH-ANIME-A-16",
+    "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
     "bodySeparate":True,"wearableSlots":["headwear","top","bottom","shoes","socks","neck","hand"],
@@ -1394,7 +1516,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"sleeveless tank","sameCameraBeforeAfter":True,"angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric fine layered twin tails"},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B13 body-fitted continuous tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric fine layered twin tails"},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,

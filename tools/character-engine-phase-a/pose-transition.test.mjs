@@ -13,6 +13,7 @@ function verifyTransition(make){
   check(Math.abs(m.hermite([0,0,0],[2,0,0],[2,0,0],[2,0,0],t,1)[0]-2*t)<1e-12,"constant velocity");
   last=w;
  }
+ for(let i=1;i<=10000;i++){const t=1-i*1e-12,w=m.weight(t);check(w>=0&&w<=1,"near-end weight stays bounded");}
  const h=1e-5;
  check(m.weight(h)/h<1e-8,"ease start velocity");
  check((1-m.weight(1-h))/h<1e-8,"ease end velocity");
@@ -28,6 +29,9 @@ for(const id of ['male','female','usagi']){
  if(id==='usagi')b.ear1L=q(20);
  const t=e.build({pose:a,root:[0,0,0]},{pose:b,root:[.2,0,.1]},{duration:.4});
  check(t.sample(0).weight===0&&t.sample(.4).complete,'endpoints');
+ check(t.sample(.4*48/48).complete,'roundoff at endpoint');
+ check(t.sample(-Number.EPSILON*.4).time===0,'roundoff at start');
+ assert.throws(()=>t.sample(.401));n++;
  check(dist(t.sample(.4).root,[.2,0,.1])<1e-10,'root target');
  const mid=t.sample(.2);check(Math.abs(mid.pose.index2L[2]-q(22.5)[2])<1e-10,'finger rotation');
  check(mid.pose.index2R[2]<0,'asymmetric digits');

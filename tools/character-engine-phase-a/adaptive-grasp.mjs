@@ -7,10 +7,16 @@ export function createAdaptiveGrasp({alignment,grasp}){
   function score(r){
    const reports=hands.map(h=>r.reports[h.side]);
    const reach=reports.reduce((s,h)=>s+h.residual.positionM+h.residual.rotationDeg*Math.PI/180*.05,0);
-   const gaps=reports.reduce((s,h)=>s+Object.values(h.gaps??{}).reduce((a,b)=>a+Math.abs(b),0),0);
-   const overlap=reports.reduce((s,h)=>s+(h.maxObjectOverlap??0)+(h.maxSelfPenetration??0),0)+(r.mutual?.maxPenetrationM??0);
+   // Only requested contact digits count toward contact accuracy; all digits still count for collision.
+   const gaps=reports.flatMap((h,i)=>hands[i].contactDigits?.map(d=>h.gaps?.[d])??Object.values(h.gaps??{})).filter(x=>x!==undefined).map(Math.abs);
+   const sumGap=gaps.reduce((s,x)=>s+x,0),maxGap=Math.max(0,...gaps);
+   const overlap=reports.reduce((s,h)=>s+(h.maxObjectOverlap??0)+(h.maxSelfPenetration??0)+(h.palmPenetration??0),0)+(r.mutual?.maxPenetrationM??0);
    const unsafe=reports.some(h=>h.proxyCollisionWithinTolerance===false)||r.mutual?.withinTolerance===false;
-   const values=[r.allProxyGraspsReady?0:1,unsafe?1:0,reports.filter(h=>h.status==="reach-unmet").length,overlap,reach,gaps];
+   const unmet=reports.filter(h=>h.status==="reach-unmet").length;
+   const missing=reports.some((h,i)=>h.status!=="reach-unmet"&&hands[i].contactDigits?.some(d=>!Number.isFinite(h.gaps?.[d])));
+   // Within the solver's collision and reach tolerances, favor contact accuracy over tiny wrist residual differences.
+   // For unsafe or unreachable candidates, keep collision and reach priority.
+   const values=[r.allProxyGraspsReady?0:1,unsafe?1:0,unmet,missing?1:0,...(!unsafe&&!unmet&&!missing?[maxGap,sumGap,overlap,reach]:[overlap,reach,maxGap,sumGap])];
    if(!values.every(Number.isFinite))throw Error("nonfinite grasp score");return values;
   }
   const better=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-12)return true;if(a[i]>b[i]+1e-12)return false;}return false;};

@@ -22,7 +22,7 @@ export function createInteractionGrasp({reach,grip,frames,skeleton,m,interHand=n
    if(Object.keys(g.joints).some(j=>!owned.has(j)))throw Error("grip solver exceeded ownership");
    const ready=g.fingerContactReached&&g.palmContactReached&&g.proxyCollisionWithinTolerance;
    out={...out,...g.joints};
-   reports[side]={status:ready?"proxy-ready":"grip-unmet",residual,graspReady:ready,fingerContactReached:g.fingerContactReached,palmContactReached:g.palmContactReached,proxyCollisionWithinTolerance:g.proxyCollisionWithinTolerance,gaps:g.after.gaps,maxObjectOverlap:g.after.maxObjectOverlap,maxSelfPenetration:g.after.maxSelfPenetration};
+   reports[side]={status:ready?"proxy-ready":"grip-unmet",residual,graspReady:ready,fingerContactReached:g.fingerContactReached,palmContactReached:g.palmContactReached,proxyCollisionWithinTolerance:g.proxyCollisionWithinTolerance,gaps:g.after.gaps,maxObjectOverlap:g.after.maxObjectOverlap,maxSelfPenetration:g.after.maxSelfPenetration,palmPenetration:g.palm?.penetration??0};
   }
   const mutual=interHand?.audit({pose:out,root:r.root})??null;
   return {pose:out,root:[...r.root],reach:r,reports,capsule,mutual,allProxyGraspsReady:requests.every(q=>reports[q.side].graspReady)&&(mutual?mutual.withinTolerance:requests.length===1),attachmentAuthorized:false,interHandCollisionVerified:false,forceVerified:false,meshVerified:false};

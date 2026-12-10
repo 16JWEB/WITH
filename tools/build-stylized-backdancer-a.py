@@ -356,7 +356,7 @@ def crown_point(a,t,extra=0):
     bottom=1.586+.023*front-.103*rear-.029*abs(sin(a))**2
     z=1.680+(bottom-1.680)*t
     rx,ry,cy,p=profile(min(z,1.6745))
-    groove=.0018*sin(19*a+.85*t+1.3*sin(pi*t))**2
+    groove=.00065*sin(19*a+.85*t+1.3*sin(pi*t))**2
     off=.007+.004*sin(pi*t)+groove+extra
     rx=(max(.002,rx)+off*(.35+.65*t))*min(1,.10+18*t)
     ry=(max(.002,ry)+off*(.35+.65*t))*min(1,.10+18*t)
@@ -387,7 +387,7 @@ for i in range(nv+1):
     t=i/nv
     for j in range(nu):
         a=2*pi*j/nu
-        f=.76+.19*sin(19*a+.85*t+1.3*sin(pi*t))**2+.10*sin(pi*t)
+        f=.83+.085*sin(19*a+.85*t+1.3*sin(pi*t))**2+.07*sin(pi*t)
         colors.append((min(1,.91*f),.53*f,.43*f))
 hair_flow(scalp_hair,"A17CrownFlow",colors)
 # Multi-segment smooth spline instead of a single four-point Bezier arc.
@@ -462,9 +462,9 @@ fringe=[
     (-.087,-.080,1.544,-.89,.017,-.010),
     (-.065,-.092,1.562,-.73,.017,.004),
     (-.038,-.100,1.569,-.57,.019,.022),
-    (-.010,-.104,1.554,-.39,.022,.034),
-    (.020,-.104,1.550,-.23,.020,.039),
-    (.048,-.098,1.565,-.08,.019,.031),
+    (-.010,-.104,1.537,-.39,.020,.044),
+    (.020,-.104,1.549,-.23,.019,.045),
+    (.048,-.098,1.563,-.08,.018,.035),
     (.074,-.086,1.556,.14,.016,.025),
     (.094,-.072,1.525,.50,.016,.011)]
 fringe_objects=[]
@@ -498,7 +498,7 @@ for obj in fringe_objects:
     inv=obj.matrix_world.inverted()
     for vert in obj.data.vertices:
         p=obj.matrix_world@vert.co
-        if not (1.535<p.z<1.625 and abs(p.x)<.096 and p.y<.0):continue
+        if not (1.525<p.z<1.625 and abs(p.x)<.096 and p.y<.0):continue
         rx,ry,cy,power=profile(p.z)
         if abs(p.x)>=rx*.97:continue
         # Keep a small surface clearance rather than hiding strands inside skin.
@@ -536,8 +536,8 @@ for side in (-1,1):
                 (rootx+.006*(q-.5),rooty+.007*layer,rootz-.008*q),
                 (.151+.036*q,.079+.016*layer,rootz+.031-.012*q),
                 (.184+.055*q,.092+.025*q+.009*layer,1.487+.023*layer),
-                (.151+.056*q+.008*sin(phase),.099+.021*q+.010*layer,1.381+.015*cos(phase)),
-                (.207+.065*q,.077+.026*q+.010*layer,1.280+.022*sin(phase)),
+                (.171+.051*q+.006*sin(phase),.099+.021*q+.010*layer,1.381+.015*cos(phase)),
+                (.198+.060*q,.077+.026*q+.010*layer,1.280+.018*sin(phase)),
                 (.219+.052*q+.012*sin(phase),.045+.040*q,min(1.245,endz+.036)),
                 (.190+.068*q+.010*cos(phase),.038+.056*q,endz)]
         else:
@@ -571,18 +571,24 @@ for side in (-1,1):
 # Back is a staggered layered wave curtain, not identical narrow hanging rods.
 for j in range(25):
     q=j/24;x=-.095+.190*q;phase=2*pi*q;side=-1 if x<0 else 1
-    root=crown_point(pi+(q-.5)*1.75,.78,-.002)
+    angle=pi+(q-.5)*2.30
+    rt=.32+.10*sin(phase)**2+.06*(j%3)
+    root=crown_point(angle,rt,-.0035)
     # Crown-angle direction is mirrored relative to x; preserve the root's
     # actual side and derive the following points from it.
     x=root.x
-    end=1.198+.030*abs(2*q-1)+.012*sin(phase*2.7)
+    end=1.171+.075*abs(2*q-1)+.018*sin(phase*2.7)+.012*sin(phase*4.3)
+    mid=crown_point(angle,.64,-.001)
+    lower=crown_point(angle,.94,.001)
+    x=lower.x
     wave_lock("A17 layered wavy back hair "+str(j),[
-        tuple(root),(x*1.12,.140,1.515),
-        (x*1.35+.020*sin(phase),.155+.014*cos(phase),1.420),
-        (x*1.17+.034*sin(phase+.8),.136,1.330),
-        (x*1.54+.030*sin(phase+1.7),.147,1.258),
-        (x*1.39+.045*sin(phase+2.2),.095,end)],
-        .013+.003*sin(pi*q),.0065,j%4,.36,.66)
+        tuple(root),tuple(mid),tuple(lower),
+        (x*1.16,.142+.010*cos(phase),1.453),
+        (x*1.42+.017*sin(phase),.154+.014*cos(phase),1.380),
+        (x*1.20+.024*sin(phase+.8),.143,1.305),
+        (x*1.48+.028*sin(phase+1.7),.136,1.247),
+        (x*1.53+.034*sin(phase+2.2),.099,end)],
+        .0125+.004*sin(pi*q),.0048,j%4,.27,.62)
 # Cap dome made of rings and a shallow projecting curved visor.
 caprings=[(1.612,.124,.110,.015,1),(1.638,.130,.115,.017,1),(1.660,.125,.110,.020,1),
 (1.680,.108,.095,.023,1),(1.695,.086,.075,.025,1),(1.705,.059,.051,.025,1),(1.711,.026,.023,.025,1),(1.712,.002,.002,.025,1)]
@@ -715,7 +721,7 @@ raw=(OUT/"with-stylized-a-head.glb").read_bytes()
 assert raw[:4]==b"glTF" and len(raw)>10000
 gltf=json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
 assert len(gltf["meshes"])>=35
-proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-21","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A21 flatter swept fringe, recessed crown roots, tighter flyaways, refined tapered S-wave ends based on actual A20 images","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
+proof={"profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-22","visualApproval":False,"originalProceduralGeometry":True,"previousHeadReused":False,"referenceMediaIncluded":False,"eyeStyle":"new rounded concept eyelids, larger illustrated blue-gray iris, sweeping warm lashes, five tapered lashes and independent blink morphs","hairStyle":"A22 integrated staggered rear roots, softer crown, longer diagonal fringe and gentler ponytail curve based on actual A21 review","renderExposure":-.85,"referenceFitChanges":["reference-fit smaller angular eye openings and fuller irises","warm peach skin with baked face shadows and restrained highlights","stronger hair cel bands","fitted upper hair envelope and lower pony root","crown-following fabric fold","curved extended pony silhouette"],"accessory":"charcoal rabbit-ear cap and bear charm","meshObjects":len(meshes),"triangles":sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in meshes),"rigged":False,"body":False,"limitations":["static head only; blink shape keys are not yet connected to an in-game expression controller; hair/cap intersections and reference resemblance require actual image review; no game deployment"]}
 proof["previousHeadTriangles"]=65024
 proof["triangleReductionPct"]=round(100*(1-proof["triangles"]/65024),2)
 proof["capFitAdjustedVertices"]=fit_count
@@ -1426,12 +1432,14 @@ for k in range(1,13):
         i=len(rows)+k-1;v=i*n+j;u=i*n+(j+1)%n
         face((v-n,u-n,u,v),1 if k==12 else 0)
 top=[(len(rows)+11)*n+j for j in range(n)]
+strap_vertices={};strap_end_vertices=set()
 # Connect the front and rear strap edges directly to the tank perimeter.
 # Broad straps are curved across the clavicle rather than upright tabs.
 for side in (-1,1):
     front=[top[(side*j)%n] for j in range(7,14)]
     back=[top[(48-side*j)%n] for j in range(7,14)]
     prev=front
+    strap_end_vertices.update(front+back)
     for k in range(1,25):
         t=k/25;ids=[]
         for j,(f,b) in enumerate(zip(front,back)):
@@ -1439,7 +1447,7 @@ for side in (-1,1):
             v.z+=.055*sin(pi*t)
             # Center shoulder slope falls toward the outer edge.
             v.z-=.006*(j/6)*sin(pi*t)
-            ids.append(add_v(v))
+            idx=add_v(v);ids.append(idx);strap_vertices[idx]=t
         for j in range(6):face((prev[j],prev[j+1],ids[j+1],ids[j]),1 if j in (0,5) else 0)
         prev=ids
     for j in range(6):face((prev[j],prev[j+1],back[j+1],back[j]),1 if j in (0,5) else 0)
@@ -1465,6 +1473,32 @@ bm.to_mesh(top_shell.data);bm.free()
 select_only([top_shell])
 mod=top_shell.modifiers.new("B18 smooth garment surface","SMOOTH");mod.factor=.28;mod.iterations=3
 bpy.ops.object.modifier_apply(modifier=mod.name)
+# Correct shoulder strap heights AFTER smoothing, before adding lining.
+# Vertical rays query the actual upper shoulder; the earlier front/back
+# clearance test alone missed this surface, allowing buried straps.
+strap_fit_adjustments=0
+strap_clearance_samples=0
+for idx,t in strap_vertices.items():
+    v=top_shell.data.vertices[idx]
+    p=top_shell.matrix_world@v.co
+    hit,norm,face_idx,dist=bv.ray_cast(Vector((p.x,p.y,1.48)),Vector((0,0,-1)),.29)
+    if hit is not None and hit.z>1.245 and norm.z>.12:
+        clearance=.005
+        strap_clearance_samples+=1
+        if p.z<hit.z+clearance:
+            p.z=hit.z+clearance
+            v.co=top_shell.matrix_world.inverted()@p
+            strap_fit_adjustments+=1
+top_shell.data.update()
+# Verify the outer surface samples, not the full animated garment collision.
+strap_clearance_misses=0
+for idx,t in strap_vertices.items():
+    p=top_shell.matrix_world@top_shell.data.vertices[idx].co
+    hit,norm,face_idx,dist=bv.ray_cast(Vector((p.x,p.y,1.48)),Vector((0,0,-1)),.29)
+    if hit is not None and hit.z>1.245 and norm.z>.12 and p.z-hit.z<.003:
+        strap_clearance_misses+=1
+assert strap_clearance_samples>0
+assert strap_clearance_misses==0,(strap_clearance_misses,strap_clearance_samples)
 mod=top_shell.modifiers.new("B18 fabric lining","SOLIDIFY");mod.thickness=.0025;mod.offset=-1
 bpy.ops.object.modifier_apply(modifier=mod.name)
 normals_out(top_shell)
@@ -1648,7 +1682,7 @@ cam.location=(0,-4,.94);aim(cam,(0,0,.94))
 bpy.data.objects.remove(shoulder_before,do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"with-stylized-a-full-body.blend"))
 body_proof={
-    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-18","headStage":"WITH-ANIME-A-21",
+    "profile":"WITH-ANIME-A","stage":"WITH-ANIME-A-BODY-19","headStage":"WITH-ANIME-A-22",
     "qualityVariant":quality,"triangleBudget":triangle_limit,"additionalMobileDecimation":False,"originalBodyDecimationRatio":None,"newUpperBodyTopology":"shared-vertex branching torso neck and arms","upperBodyPreFusionManifold":True,"visibleNeckReductionM":.020,"originalClothDecimationRatio":None,"newShortsPattern":"continuous authored quad panels; no voxel remesh or decimation","visualApproval":False,"bodyHeightWithoutHatM":1.655,"headMeshUnchanged":False,"bodyVoxelSizeM":.0028,"bodyFocus":"face tone, eye shape, jaw, neck and shoulder silhouette, long layered hair, individual fingers and knee shape",
     "shoulderJointSpanM":.284,"hipWidthM":.238,"soleToHipM":.855,
     "bodyTriangles":body_tri,"defaultOutfitTriangles":outfit_tri,"fullTriangles":full_tri,
@@ -1658,7 +1692,7 @@ body_proof={
     "previousBodyTriangles":55358,"previousFullTriangles":157726,
     "shortsFit":[{"name":o.name,"openingLoops":o["with_opening_loops"],"patternComponents":o["with_pattern_components"],"patternMethod":o["with_pattern_method"],"authoredHipDepthM":o["with_authored_hip_depth_m"],"previousHipDepthM":o["with_previous_hip_depth_m"],"localClearanceAdjustments":o["with_local_clearance_adjustments"],"samples":o["with_static_sample_count"],"outsideSamples":o["with_static_outside_samples"],"minSignedGapM":o["with_static_min_signed_gap_m"],"centralCoverageSamples":o["with_center_coverage_samples"],"centralCoverageMisses":o["with_center_coverage_misses"]} for o in (shorts,basic_short)],
     "basicWearables":[{"id":"anime-a-basic-"+slot,"slot":slot,"asset":"basic-"+slot+".glb","defaultOwned":True} for slot in sorted(basic_items)],
-    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":25,"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
+    "basicOutfitPreview":"basic-front.png","tankPattern":{"method":"independent quad surface, shared strap edges, integrated binding","bodySurfaceCopied":False,"fitAdjustedVertices":tank_fit_adjustments,"strapTopClearance":{"samples":strap_clearance_samples,"adjustments":strap_fit_adjustments,"misses":strap_clearance_misses,"scope":"outer static vertex samples before lining"},"visualApproval":False},"basicFootwear":{"style":"black open-toe slide sandals","item":"anime-a-basic-shoes","asset":"basic-shoes.glb","sneakersPreserved":True,"toesPerFoot":5,"reviewViews":["front","side","top","three-quarter"],"visualApproval":False},"shoulderReview":{"garment":"B18 independently tailored smooth quad tank","sameCameraBeforeAfter":True,"comparisonScope":"new topology before and after localized smoothing, not old B12","angles":["front","side","back","three-quarter"],"visualApproval":False},"hairReview":{"oldScalpAndTailMeshesReused":False,"capOffViews":["front","side","back","three-quarter"],"style":"asymmetric multi-segment S-wave ponytails and layered wavy rear hair","oldStraightTailMeshesReused":False,"ponyLockCount":42,"rearLockCount":25,"flyawayCount":5,"fringeLockCount":24,"primaryFringeLocks":9,"secondaryFringeLocks":15,"fringeFaceClearanceAdjustedVertices":fringe_clearance_adjustments,"visibleTieCount":1},"shortsDetailViews":["shorts-front.png","shorts-side.png","shorts-back.png"],
     "defaultWearables":[{"id":"anime-a-default-"+slot,"slot":slot,"asset":"default-"+slot+".glb","defaultOwned":True} for slot in sorted(set(wearables)|{"headwear"})],
     "fullAsset":"with-stylized-a-full-body.glb","basicFullAsset":"with-stylized-a-basic-full.glb","headwearAsset":"default-headwear.glb","rigged":False,
     "shopImplemented":False,"animationFitVerified":False,"referenceMediaIncluded":False,

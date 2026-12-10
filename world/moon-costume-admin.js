@@ -318,9 +318,12 @@ export function stepMoonWand(root,dt){
 // All effects live under the equipped wrist root and are reused, never spawned per frame.
 const idleEase=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function moonIdlePose(age){
- const raise=idleEase(age/1.0)*(1-idleEase((age-4.8)/1.2));
- const sweep=idleEase((age-1)/2),present=idleEase((age-3)/1);
- return {raise,sweep,present,alpha:idleEase((age-.85)/.35)*(1-idleEase((age-4.2)/1.5))};
+ const raise=idleEase(age/.65)*(1-idleEase((age-5.7)/1.3));
+ const sweep=idleEase((age-.65)/2.05)*2;
+ const fold=idleEase((age-2.7)/.60)*(1-idleEase((age-3.36)/.24));
+ const strike=idleEase((age-3.36)/.24)*(1-idleEase((age-4.45)/.95));
+ const flash=Math.max(0,1-Math.abs(age-3.60)/.24);
+ return {raise,sweep,fold,strike,flash,alpha:idleEase((age-.55)/.3)*(1-idleEase((age-2.7)/.65))};
 }
 function makeMoonIdleFX(T,root){
  const group=new T.Group();group.name='Moon idle · reusable trail';group.visible=false;root.add(group);
@@ -333,27 +336,62 @@ function makeMoonIdleFX(T,root){
  ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(32,2);ctx.lineTo(37,26);ctx.lineTo(62,32);ctx.lineTo(37,38);ctx.lineTo(32,62);ctx.lineTo(27,38);ctx.lineTo(2,32);ctx.lineTo(27,26);ctx.closePath();ctx.fill();
  const tex=new T.CanvasTexture(canvas);
  const stars=new T.Points(g,new T.PointsMaterial({map:tex,color:0xf0d7ff,size:.115,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true}));stars.frustumCulled=false;group.add(stars);
- return {group,g,line,stars,n,history:Array.from({length:n},()=>new T.Vector3()),count:0,clock:0,p:new T.Vector3(),v:new T.Vector3()};
+ // One extra reusable batch: stars travel from the crystal above the ears, then drift down.
+ const rainN=40,rainGeo=new T.BufferGeometry();
+ rainGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(rainN*3),3).setUsage(T.DynamicDrawUsage));
+ rainGeo.setAttribute('color',new T.BufferAttribute(new Float32Array(rainN*3),3).setUsage(T.DynamicDrawUsage));
+ rainGeo.setDrawRange(0,0);
+ const rain=new T.Points(rainGeo,new T.PointsMaterial({map:tex,color:0xffffff,vertexColors:true,size:.13,transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+ rain.name='Moon idle · falling stardust';rain.frustumCulled=false;group.add(rain);
+ return {group,g,line,stars,n,history:Array.from({length:n},()=>new T.Vector3()),count:0,clock:0,p:new T.Vector3(),v:new T.Vector3(),rain,rainGeo,rainN,burstOrigin:new T.Vector3(),burstReady:false};
+}
+function stepMoonRain(f,age,model,root,crystal){
+ const t=age-3.60;
+ if(t<0){f.rainGeo.setDrawRange(0,0);return false;}
+ if(!f.burstReady){crystal.getWorldPosition(f.burstOrigin);model.worldToLocal(f.burstOrigin);f.burstReady=true;}
+ const pos=f.rainGeo.attributes.position,col=f.rainGeo.attributes.color;let count=0;
+ for(let i=0;i<f.rainN;i++){
+  const u=i/(f.rainN-1),phase=i*2.39996323,r=.24+.99*Math.sqrt(u),delay=(i%9)*.045;
+  const elapsed=t-delay;if(elapsed<0)continue;
+  const flight=.48+.22*(i%5)/4,fall=1.65+.75*(i%7)/6;
+  if(elapsed>=flight+fall)continue;
+  const x=r*Math.cos(phase),z=.12+r*.80*Math.sin(phase),top=2.85+.30*Math.sin(i*1.7);
+  let fade=1;
+  if(elapsed<flight){
+   const k=idleEase(elapsed/flight);
+   f.p.set(f.burstOrigin.x+(x-f.burstOrigin.x)*k,f.burstOrigin.y+(top-f.burstOrigin.y)*k+.24*Math.sin(Math.PI*k),f.burstOrigin.z+(z-f.burstOrigin.z)*k);
+  }else{
+   const v=(elapsed-flight)/fall;
+   f.p.set(x+.10*Math.sin(phase+v*5)*v,top-(top-.42)*v,z+.09*Math.cos(phase+v*4)*v);
+   fade=1-idleEase((v-.58)/.42);
+  }
+  model.localToWorld(f.p);root.worldToLocal(f.p);pos.setXYZ(count,f.p.x,f.p.y,f.p.z);
+  const twinkle=(.75+.25*Math.sin(age*12+i*3))*fade;
+  col.setXYZ(count,(i%3===0?1:.78)*twinkle,(i%3===0?.88:.60)*twinkle,twinkle);
+  count++;
+ }
+ pos.needsUpdate=true;col.needsUpdate=true;f.rainGeo.setDrawRange(0,count);return count>0;
+}
 }
 export function stepMoonIdle(T,root,dt,eligible,model){
  if(!root)return false;
  let s=root.userData.moonIdle;
  if(!s){if(!root.visible||!eligible)return false;s=root.userData.moonIdle={wait:0,age:-1,fx:null};}
  const crystal=root.userData.moonCrystal,halo=root.userData.moonCrystalHalo;
- function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);}if(halo)halo.material.opacity=.56;if(crystal)crystal.material.emissiveIntensity=1.12;}
+ function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);s.fx.rainGeo.setDrawRange(0,0);s.fx.burstReady=false;}if(halo)halo.material.opacity=.56;if(crystal)crystal.material.emissiveIntensity=1.12;}
  if(!root.visible||!eligible||!crystal){reset();return false;}
  dt=Math.max(0,Math.min(.25,Number.isFinite(dt)?dt:0));
  if(s.age<0){s.wait+=dt;if(s.wait<10)return false;s.age=0;}
- s.age+=dt;if(s.age>=6){reset();return false;}
+ s.age+=dt;if(s.age>=7){reset();return false;}
  const arm=model.getObjectByName('L arm'),other=model.getObjectByName('R arm');
  const shoulder=arm?.getObjectByName('Shoulder'),elbow=arm?.getObjectByName('Elbow'),wrist=arm?.getObjectByName('Wrist');
  if(!shoulder||!elbow||!wrist){reset();return false;}
  const p=moonIdlePose(s.age),a=p.sweep*Math.PI*2,blend=T.MathUtils.lerp;
  // Usagi has an oversized head and very short arms. Keep the elbow below the
  // face and reach diagonally forward/outside instead of raising the arm overhead.
- shoulder.rotation.x=blend(shoulder.rotation.x,-1.10+.10*Math.sin(a)-.07*p.present,p.raise);
- shoulder.rotation.z=blend(shoulder.rotation.z,-.91-.10*Math.cos(a),p.raise);
- elbow.rotation.x=blend(elbow.rotation.x,-.16-.05*Math.sin(a),p.raise);
+ shoulder.rotation.x=blend(shoulder.rotation.x,-1.04+.09*Math.sin(a)*(1-p.fold)-.12*p.strike+.26*p.fold,p.raise);
+ shoulder.rotation.z=blend(shoulder.rotation.z,-.91-.10*Math.cos(a)*(1-p.fold)+.22*p.fold-.10*p.strike,p.raise);
+ elbow.rotation.x=blend(elbow.rotation.x,-.14-.78*p.fold+.08*p.strike,p.raise);
  const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.46,p.raise*.45);
  // Aim the actual shaft, not an assumed wrist Euler axis. Use the original
  // grip attachment so the paw and handle remain connected throughout the sweep.
@@ -365,15 +403,17 @@ export function stepMoonIdle(T,root,dt,eligible,model){
  q.axis.fromArray(root.userData.nativeGripAxis).applyQuaternion(q.baseQ).normalize();
  // The entire visible crest stays forward and outward; a compact circular
  // sweep is drawn at chest/cheek height, not through the skull or hair.
- q.target.set(-.52+.13*Math.cos(a)*(1-p.present),.24+.18*Math.sin(a)*(1-p.present),.86).normalize()
+ const spin=1-Math.max(p.fold,p.strike);
+ q.target.set(-.52+.23*Math.cos(a)*spin+.10*p.fold,.25+.26*Math.sin(a)*spin+.25*p.fold+.48*p.strike,.86-.18*p.fold-.20*p.strike).normalize()
   .applyQuaternion(q.modelQ).applyQuaternion(q.parentQ.invert()).normalize();
  q.delta.setFromUnitVectors(q.axis,q.target);
  q.goal.copy(q.delta).multiply(q.baseQ);
  wrist.quaternion.copy(q.baseQ).slerp(q.goal,p.raise);
  model.updateMatrixWorld(true);
  if(!s.fx)s.fx=makeMoonIdleFX(T,root);
- const f=s.fx;f.group.visible=p.alpha>.001;if(halo)halo.material.opacity=.56+.22*p.alpha;crystal.material.emissiveIntensity=1.12+.45*p.alpha;
- if(s.age>=.85&&s.age<=3.8){
+ const f=s.fx;const raining=stepMoonRain(f,s.age,model,root,crystal);
+ f.group.visible=p.alpha>.001||raining;if(halo)halo.material.opacity=Math.min(1,.56+.18*p.alpha+.44*p.flash);crystal.material.emissiveIntensity=1.12+.35*p.alpha+2.0*p.flash;
+ if(s.age>=.55&&s.age<=2.8){
   f.clock+=dt;if(f.clock>=.045||!f.count){f.clock=0;let v;if(f.count<f.n)v=f.history[f.count++];else{v=f.history.shift();f.history.push(v);}crystal.getWorldPosition(v);}
  }
  root.updateWorldMatrix(true,false);

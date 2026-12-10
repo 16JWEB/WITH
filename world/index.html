@@ -401,7 +401,7 @@ let academyWallBoundary=null,academyCameraGuard=false,interiorCameraLimit=roomCa
  }
 if(indoors){
  let room=null;
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=3');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=4');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=4');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -1657,6 +1657,8 @@ window.addEventListener('resize',requestResize,{passive:true});
 // Bounded grid A* with exact circle/segment clearance and line-of-sight smoothing.
 // Grid search runs only on a destination click, never inside the rendering loop.
 const WORLD_LIMIT=mapLimit,PLAYER_RADIUS=.43,NAV_MARGIN=.12,GRID_STEP=.5,GRID_N=Math.round(WORLD_LIMIT*2/GRID_STEP)+1;
+// The small locomotion capsule remains unchanged elsewhere. Academy walls stop the full rendered body.
+const ACADEMY_WALL_RADIUS=academyWallBoundary?.bodyRadius??PLAYER_RADIUS;
 // Static obstacles are indexed into 6-unit buckets, including the full navigation clearance.
 const COLLISION_CELL=6,collisionCells=new Map();
 for(const o of obstacles){const r=o.r+PLAYER_RADIUS+NAV_MARGIN;for(let x=Math.floor((o.x-r)/COLLISION_CELL);x<=Math.floor((o.x+r)/COLLISION_CELL);x++)for(let z=Math.floor((o.z-r)/COLLISION_CELL);z<=Math.floor((o.z+r)/COLLISION_CELL);z++){const k=x+':'+z;let list=collisionCells.get(k);if(!list)collisionCells.set(k,list=[]);list.push(o);}}
@@ -1665,7 +1667,7 @@ const navEdges=new Uint8Array(GRID_N*GRID_N*8);
 const limit=x=>Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT,x));
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 function segmentClear(a,b,obs,margin=0){
- if(academyWallBoundary&&!academyWallBoundary.clear(a,b,PLAYER_RADIUS+margin))return false;
+ if(academyWallBoundary&&!academyWallBoundary.clear(a,b,ACADEMY_WALL_RADIUS+margin))return false;
  if(lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS+margin))return false;
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
  for(const o of nearbyObstacles(a,b,obs,margin)){if(lakeBoundary&&o.continuousRail)continue;const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0;
@@ -1762,7 +1764,7 @@ function canVault(o){return (o.vaultable===true||!!o.benchId)&&Number.isFinite(o
 function vaultTop(o){return groundHeightAt(o.x,o.z)+o.h+VAULT_CLEARANCE;}
 function vaultContact(a,b,ignoreBench=null){
  const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;
- let top=-Infinity,solid=(!!lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS))||(!!academyWallBoundary&&!academyWallBoundary.clear(a,b,PLAYER_RADIUS));
+ let top=-Infinity,solid=(!!lakeBoundary&&!lakeBoundary.clear(a,b,PLAYER_RADIUS))||(!!academyWallBoundary&&!academyWallBoundary.clear(a,b,ACADEMY_WALL_RADIUS));
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   if(lakeBoundary&&o.continuousRail)continue;
   const k=l?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.z-a.z)*dz)/l)):0,r=o.r+PLAYER_RADIUS;
@@ -1854,7 +1856,7 @@ function slideNormal(a,b){
  if(len<1e-8)return null;
  const ux=dx/len,uz=dz/len,ignore=benchPass(a,b),foot=player.position.y+jump;
  let first=Infinity,nx=0,nz=0;
- const wall=academyWallBoundary?.hit(a,b,PLAYER_RADIUS);if(wall){first=wall.t*len;nx=wall.x;nz=wall.z;}
+ const wall=academyWallBoundary?.hit(a,b,ACADEMY_WALL_RADIUS);if(wall){first=wall.t*len;nx=wall.x;nz=wall.z;}
  const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){first=shore.t*len;nx=n.x;nz=n.z;}}
  for(const o of nearbyObstacles(a,b,obstacles,0)){
   if(lakeBoundary&&o.continuousRail)continue;
@@ -1876,7 +1878,7 @@ function slideStep(a,b){
  if(len<1e-8)return a;
  const ux=dx/len,uz=dz/len;
  // Academy wall: advance exactly to contact, then remove only the outward component.
- const wall=academyWallBoundary?.hit(a,b,PLAYER_RADIUS);if(wall){const contact={x:a.x+dx*wall.t+wall.x*.0001,z:a.z+dz*wall.t+wall.z*.0001};const dot=Math.min(0,dx*wall.x+dz*wall.z),remain=1-wall.t,q={x:contact.x+(dx-dot*wall.x)*remain,z:contact.z+(dz-dot*wall.z)*remain};if(moveSegment(a,contact,false)){if(moveSegment(contact,q,false))return q;if(Math.hypot(contact.x-a.x,contact.z-a.z)>1e-5)return contact;}}
+ const wall=academyWallBoundary?.hit(a,b,ACADEMY_WALL_RADIUS);if(wall){const contact={x:a.x+dx*wall.t+wall.x*.0001,z:a.z+dz*wall.t+wall.z*.0001};const dot=Math.min(0,dx*wall.x+dz*wall.z),remain=1-wall.t,q={x:contact.x+(dx-dot*wall.x)*remain,z:contact.z+(dz-dot*wall.z)*remain};if(moveSegment(a,contact,false)){if(moveSegment(contact,q,false))return q;if(Math.hypot(contact.x-a.x,contact.z-a.z)>1e-5)return contact;}}
  // Slide along the continuous waterline instead of stepping around a chain of circles.
  const shore=lakeBoundary?.hit(a,b,PLAYER_RADIUS);if(shore){const n=lakeBoundary.normal(shore.x,shore.z,PLAYER_RADIUS);if(n){const contact={x:shore.x,z:shore.z},remain=1-shore.t,inward=Math.min(0,dx*n.x+dz*n.z),tx=(dx-inward*n.x)*remain,tz=(dz-inward*n.z)*remain;const q={x:limit(contact.x+tx+n.x*.0015),z:limit(contact.z+tz+n.z*.0015)};if(moveSegment(a,contact,false)&&moveSegment(contact,q,false))return q;}}
  const normal=slideNormal(a,b);
@@ -1917,6 +1919,8 @@ function slideStep(a,b){
  return best;
 }
 function step(dx,dz,dt){
+ // Recover pre-patch wall-overlapping saved positions without moving the camera alone.
+ if(academyWallBoundary&&!academyWallBoundary.clear(player.position,player.position,ACADEMY_WALL_RADIUS)){const q=academyWallBoundary.project(player.position,ACADEMY_WALL_RADIUS);player.position.x=q.x;player.position.z=q.z;}
  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)*dt/.12));
  for(let i=0;i<count;i++){
   const p=player.position,a={x:p.x,z:p.z},b={x:limit(p.x+dx*dt/count),z:limit(p.z+dz*dt/count)};

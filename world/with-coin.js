@@ -1,5 +1,5 @@
 import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=1';
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=10';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=11';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);
@@ -68,6 +68,18 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   try{const d=await getDB(),s=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('wallet');q.onsuccess=run(()=>{if(!validWallet(q.result))throw Error('corrupt');done(q.result);});});
    if(!access()||disposed){unavailable('denied');return snapshot;}publish({available:true,balance:s.balance,revision:s.revision,code:null});
   }catch(e){unavailable(e.message==='corrupt'?'corrupt':'storage');}return snapshot;
+ }
+ async function provisionAdminTestCoins(){
+  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
+  try{const d=await getDB();const r=await transaction(d,'readwrite',(tx,run,done)=>{
+   const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),w=wallets.get('wallet'),old=receipts.get('test:royal-test-20000-v1');let n=0;
+   const finish=run(()=>{if(++n!==2)return;if(!access()||disposed){done(fail('denied'));return;}if(!validWallet(w.result))throw Error('corrupt');
+    if(old.result){done({ok:true,duplicate:true,balance:w.result.balance,revision:w.result.revision});return;}
+    const amount=Math.max(0,20000-w.result.balance);
+    if(amount){const r=applyOperation(w.result,undefined,'earn',{source:'test',id:'royal-test-20000-v1',amount});if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add(r.receipt);done({ok:true,balance:r.balance,revision:r.revision});}
+    else{receipts.add({id:'test:royal-test-20000-v1',source:'test',kind:'completion',amount:0,revision:w.result.revision,createdAt:Date.now()});done({ok:true,balance:w.result.balance,revision:w.result.revision});}
+   });w.onsuccess=finish;old.onsuccess=finish;
+  });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});try{channel?.postMessage({type:'changed'});}catch{}}return r;}catch(e){return fail('storage');}
  }
  async function mutate(kind,input){
   if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test')return fail('invalid');
@@ -185,5 +197,5 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readFashionOwnership,purchaseFashion,dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,provisionAdminTestCoins,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readFashionOwnership,purchaseFashion,dispose});
 }

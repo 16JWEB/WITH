@@ -202,20 +202,24 @@ export function createMoonItem(T,id,model,sample,compact=false){
   }
   // Crystal sits in the hollow of the crescent, not outside its silhouette.
   ell(-.014,.774,0,.064,.023,.050,polished,wand);
-  const crystalMaterial=new T.MeshPhysicalMaterial({color:0xd6b8ff,roughness:.18,metalness:.04,clearcoat:1,emissive:0xc3a0ff,emissiveIntensity:.52,flatShading:true});
+  const crystalMaterial=new T.MeshPhysicalMaterial({color:0xd6b8ff,roughness:.18,metalness:.04,clearcoat:1,emissive:0xb18aff,emissiveIntensity:1.12,flatShading:true,toneMapped:false});
   const crystal=mesh(new T.IcosahedronGeometry(.078,1),crystalMaterial,wand);crystal.name='Faceted lavender crystal';crystal.position.set(-.014,.849,0);
   const facets=new T.LineSegments(new T.EdgesGeometry(crystal.geometry,8),new T.LineBasicMaterial({color:0x9a75bf,transparent:true,opacity:.46}));crystal.add(facets);
   // Gold star badge on both sides of the shaft, plus a smaller embossed star above.
   function starBadge(y,r,z){const star=new T.Shape();for(let j=0;j<10;j++){const a=Math.PI/2+j*Math.PI/5,rr=j%2?r*.43:r,x=Math.cos(a)*rr,yy=Math.sin(a)*rr;if(j===0)star.moveTo(x,yy);else star.lineTo(x,yy);}star.closePath();const badge=extr(star,.008,.003,polished);badge.position.set(0,y,z);if(z<0)badge.rotation.y=Math.PI;return badge;}
   for(const sign of [-1,1]){starBadge(-.015,.043,sign*.047);starBadge(.345,.020,sign*.050);}
-  // A single steady local lavender light, exactly at the crystal's center.
-  // Parent to the crystal so it follows the native wrist in previews and in-world.
-  const crystalLight=new T.PointLight(0xd8b9ff,.42,.72,2);
-  crystalLight.name='Moon crystal lavender point light';
-  crystalLight.position.set(0,0,0);
-  crystalLight.castShadow=false;
-  crystal.add(crystalLight);
-  root.userData.moonCrystalLight=crystalLight;
+  // Same visual principle as the tree tinsel: emissive core and soft additive halo,
+  // never a scene light. One continuous glow, no orbiting or flashing particles at rest.
+  const size=64,rgba=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const r=Math.hypot((x+.5-size/2)/(size/2),(y+.5-size/2)/(size/2));
+   const a=Math.max(0,Math.exp(-5.5*r*r)-Math.exp(-5.5))*(1-smooth((r-.68)/.32));
+   const i=(y*size+x)*4;rgba[i]=255;rgba[i+1]=255;rgba[i+2]=255;rgba[i+3]=Math.round(a*255);
+  }
+  const glowTex=new T.DataTexture(rgba,size,size);glowTex.magFilter=T.LinearFilter;glowTex.minFilter=T.LinearFilter;glowTex.needsUpdate=true;
+  const halo=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xc2a0ff,transparent:true,opacity:.56,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false}));
+  halo.name='Moon crystal continuous lavender emission halo';halo.scale.set(.38,.38,1);crystal.add(halo);
+  root.userData.moonCrystal=crystal;root.userData.moonCrystalHalo=halo;
   wrist.add(root);return root;
  }else if(id==='moon-blouse'){
   // 20% longer blouse, extending down while retaining the shoulder line.
@@ -305,9 +309,9 @@ export function createMoonItem(T,id,model,sample,compact=false){
 export function stepMoonHair(root,dt,drive,calm){if(!root?.visible)return;const k=1-Math.exp(-Math.max(0,Math.min(.04,dt))*8);root.userData.phase=((root.userData.phase||0)+dt*(2+drive*5))%tau;for(const tail of root.children){const sign=tail.userData.moonTail;if(!sign)continue;const target=calm?0:-.13*drive;tail.rotation.x+=(target-tail.rotation.x)*k;tail.rotation.z+=( (calm?0:sign*Math.sin(root.userData.phase)*.045*drive)-tail.rotation.z)*k;}}
 
 // Keep the public update hook compatible with existing world/preview callers.
- // The crystal light is steady: no sparkle, pulsing, motes or animated intensity.
+ // The crystal itself emits continuously; no external point light.
 export function stepMoonWand(root,dt){
- return Boolean(root?.visible&&root.userData.moonCrystalLight);
+ return Boolean(root?.visible&&root.userData.moonCrystal);
 }
 
 // World-only idle flourish; previews retain their existing steady crystal light.
@@ -335,9 +339,8 @@ export function stepMoonIdle(T,root,dt,eligible,model){
  if(!root)return false;
  let s=root.userData.moonIdle;
  if(!s){if(!root.visible||!eligible)return false;s=root.userData.moonIdle={wait:0,age:-1,fx:null};}
- const light=root.userData.moonCrystalLight;
- const crystal=light?.parent;
- function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);}if(light)light.intensity=.42;if(crystal)crystal.material.emissiveIntensity=.52;}
+ const crystal=root.userData.moonCrystal,halo=root.userData.moonCrystalHalo;
+ function reset(){s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.count=0;s.fx.clock=0;s.fx.g.setDrawRange(0,0);}if(halo)halo.material.opacity=.56;if(crystal)crystal.material.emissiveIntensity=1.12;}
  if(!root.visible||!eligible||!crystal){reset();return false;}
  dt=Math.max(0,Math.min(.25,Number.isFinite(dt)?dt:0));
  if(s.age<0){s.wait+=dt;if(s.wait<10)return false;s.age=0;}
@@ -355,7 +358,7 @@ export function stepMoonIdle(T,root,dt,eligible,model){
  const os=other?.getObjectByName('Shoulder');if(os)os.rotation.z=blend(os.rotation.z,.48,p.raise*.6);
  model.updateWorldMatrix(true,true);
  if(!s.fx)s.fx=makeMoonIdleFX(T,root);
- const f=s.fx;f.group.visible=p.alpha>.001;light.intensity=.42+.48*p.alpha;crystal.material.emissiveIntensity=.52+.55*p.alpha;
+ const f=s.fx;f.group.visible=p.alpha>.001;if(halo)halo.material.opacity=.56+.22*p.alpha;crystal.material.emissiveIntensity=1.12+.45*p.alpha;
  if(s.age>=.85&&s.age<=3.8){
   f.clock+=dt;if(f.clock>=.045||!f.count){f.clock=0;let v;if(f.count<f.n)v=f.history[f.count++];else{v=f.history.shift();f.history.push(v);}crystal.getWorldPosition(v);}
  }

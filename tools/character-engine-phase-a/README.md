@@ -13,6 +13,12 @@ Right-handed, Y up, +Z semantic forward, meters; local offset in parent coordina
 
 Run: node tools/character-engine-phase-a/skeleton.test.mjs
 
+## Character profiles (required across all Phase A modules)
+- male and female: same semantic 67-joint topology, editable independent body dimensions. These are illustrative presets, not fixed sex-specific anatomical rules.
+- usagi: same 67 core joints, compact limb proportions, rounded-paw finger controls, six ear joints and two tail joints (75 total). Extra bones can be ignored by common human motion; dedicated controls follow later.
+- Each profile must pass the same invariants for FK, IK, motion, contacts and retargeting. Actual JUNI/Usagi rig binding and mesh fit remain unverified. Legacy side conventions must be explicitly mapped; do not assume matching names establish compatibility.
+- Run: node tools/character-engine-phase-a/profiles.test.mjs
+
 ## Roadmap (sequential acceptance gates)
 - A01 skeleton contract/FK; next: legacy 67-bone mapping, axis and bind-rest round-trip with synthetic fixtures.
 - A02 joint swing/twist constraints, reuse existing anatomy after isolating pure math.

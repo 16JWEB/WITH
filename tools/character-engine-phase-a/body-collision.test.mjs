@@ -29,8 +29,9 @@ for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),body=createBodyControls(id),hand=createHandControls(id),project=(j,q)=>j.startsWith('forearm')||j.startsWith('hand')?projectHandDelta(j.at(-1),j.startsWith('hand')?'hand':'forearm',q,m,hand):body.constrain(j,q).q;
  const contact=createBodyContact(d,s,m,contactGeometry(),createContactTracker,project),c=createBodyCollision(d,s,m,g,contact,project);
  const aa=(a,deg)=>[...a.map(v=>v*Math.sin(deg*Math.PI/360)),Math.cos(deg*Math.PI/360)];
- const pose={index2L:[0,0,.3,Math.sqrt(.91)],upperArmL:aa([0,0,1],-90),upperArmR:aa([0,0,1],90)};
+ const pose={index2L:[0,0,.3,Math.sqrt(.91)],upperArmL:aa([0,0,1],130),upperArmR:aa([0,0,1],-130)};
  const before=c.diagnose({pose}),moved=c.diagnose({pose,root:[.3,1,-.2]});
+ check(before.maxPenetration>0.002,'deliberate head/arm collision');
  check(before.capsules.length===(id==='usagi'?18:15),'capsules');
  check(before.checked+before.excludedPairs===before.capsules.length*(before.capsules.length-1)/2,'pair accounting');
  check(Math.abs(before.maxPenetration-moved.maxPenetration)<1e-9,'translation invariance');

@@ -3357,7 +3357,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const gamstAccess=item=>worldAccess()&&(isRoyal(item)?adminWorld&&hasAdminAccess()&&!!royalCostume:isMoon(item)?!!moonCostume:item.id==='gamst-goggles'||item.id==='gamst-watergun');
   function buildGamst(parent,item){if(isMoon(item)&&parent!==rig)syncCharacterShape(parent);const root=isRoyal(item)?royalCostume.createRoyalItem(T,item.id,parent,pikachuSample,compact):isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
   const dressOn=()=>equipped.costume==='elsa-dress'&&isOwned('elsa-dress');
-  const itemOn=item=>(!isGamst(item)||gamstAccess(item))&&isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
+  const itemOn=item=>(!isGamst(item)||gamstAccess(item))&&isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
   function buildElsa(item,parent=rig){if(item.id==='elsa-dress'&&parent!==rig)syncCharacterShape(parent);const root=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,parent):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact,parent);root.userData.elsaFitKey=pikachuFitKey();parent.add(root);return root;}
   function disposeElsa(root){const maps=new Set();root.traverse(m=>{if(m.isMesh)for(const mat of Array.isArray(m.material)?m.material:[m.material])if(mat?.map)maps.add(mat.map);});disposePikachu(root);for(const tex of maps)tex.dispose();}
   function buildPikachu(item){const root=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();root.userData.pikachuFitKey=pikachuFitKey();rig.add(root);return root;}
@@ -3539,7 +3539,7 @@ function makeScarf(){
    const drive=dance?dance.speed*danceGain:Math.max(0,Math.min(1,(Number.isFinite(speed)?speed:0)/Math.max(1,RUN_SPEED))),clothYaw=player.rotation.y+(dance?.yaw??0),clothVy=dance?dance.vy:vy,clothAir=dance?dance.air:jumpCount>0,clothLand=dance?dance.landing:!!axelLanding,clothDash=dance?Math.abs(dance.turn)>.8&&floor<.25&&!dance.recovering:!!(groundDash||dashing||axel);
    moonCostume?.stepMoonHair(cache.get('moon-hair'),dt,drive,!!seat||!!rideState||isCasting()||!worldAccess()||floor>.75);
    moonCostume?.stepMoonWand(cache.get('moon-wand'),dt);
-   royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),dt,adminWorld&&hasAdminAccess()&&!dance&&speed<.02&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&castClock.mode!=='arrival'&&castClock.mode!=='departed',rig);
+   royalCostume?.stepRoyalItem(T,cache.get('royal-fan'),dt,adminWorld&&hasAdminAccess()&&!dance&&!mojiriDance?.active&&towerMode==='ground'&&speed<.02&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&castClock.mode!=='arrival'&&castClock.mode!=='departed',rig);
    if(pikachuCostume){
     syncPikachuLive();
     const calm=!!seat||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';

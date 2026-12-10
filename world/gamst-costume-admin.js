@@ -219,17 +219,32 @@ export function syncGamstGrip(T,model,accessory,baseGeometry){
  const radial=center.clone().negate().addScaledVector(axis,center.dot(axis)).normalize();
  const tangent=new T.Vector3(0,0,1).addScaledVector(axis,-axis.z).addScaledVector(radial,-radial.z).normalize();
  const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
- const radius=.095; // .059 grip radius plus .036 soft hand thickness
+ // V24: opposed mitten grip. Sculpt a small front-facing thumb region
+ // and a broad four-finger region toward the back of the same continuous skin.
+ // There are no independent fingers, detached hand meshes or new materials.
+ const radius=.092; // .059 handle radius + soft paw thickness
  for(let j=0;j<p.count;j++){
   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),depth=-y;
   if(depth<=.355)continue;
-  const u=clamp((depth-.375)/.125,0,1),w=smooth(.355,.427,depth);
-  const theta=u*2.15;
+  const u=clamp((depth-.375)/.125,0,1),w=smooth(.355,.431,depth);
+  const ringR=Math.hypot(x,z);
+  // The front portion of the original radial ring forms a smaller thumb.
+  // Taper its root and end into the original skin; the remainder is one broad mitten.
+  const front=ringR>1e-6?z/ringR:0;
+  const thumb=smooth(.18,.94,front)*smooth(.08,.36,u)*(1-smooth(.69,.99,u));
+  const mainTheta=-2.32*u;
+  const thumbTheta=1.38*smooth(.08,.72,u);
+  const theta=mainTheta+(thumbTheta-mainTheta)*thumb;
   const outward=radial.clone().multiplyScalar(Math.cos(theta)).addScaledVector(tangent,Math.sin(theta));
-  const c=center.clone().addScaledVector(outward,radius);
-  // Original ring circumference becomes the rounded continuous mitten surface.
-  // Keep a wide profile along the handle and a thin profile across its cylinder.
-  c.addScaledVector(axis,-x*.68).addScaledVector(outward,z*.36);
+  // Keep the thumb compact, and give the four-finger side a wide rounded profile.
+  const axial=-x*(.72-.24*thumb)+.018*thumb*Math.sin(Math.PI*u);
+  const thickness=z*.27*(1-.35*thumb);
+  const r=Math.max(.065,radius+thickness-.004*thumb);
+  const c=center.clone().addScaledVector(outward,r).addScaledVector(axis,axial);
+  // A shallow crease at the transition makes the two regions distinct
+  // without cutting the surface or separating the wrist connection.
+  const crease=Math.sin(Math.PI*thumb)**2*.008*Math.sin(Math.PI*u);
+  c.addScaledVector(outward,-Math.min(crease,r-.065));
   c.y+=wristY;
   p.setXYZ(j,x+(c.x-x)*w,y+(c.y-y)*w,z+(c.z-z)*w);
  }

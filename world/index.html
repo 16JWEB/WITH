@@ -379,7 +379,7 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,ben
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,indoorSightCutaway=null,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
+let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -405,44 +405,6 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
  for(const [p,d] of [[o.x,dx],[o.z,dz]]){if(d>1e-6)max=Math.min(max,(half-p)/d);else if(d< -1e-6)max=Math.min(max,(-half-p)/d);}
  if(dy>1e-6)max=Math.min(max,(ceiling-o.y)/dy);
  return Math.max(.05,max);
-}
-// A view-space cutaway works per fragment, including mixed instanced furniture batches.
-// It affects the foreground sight corridor only, not physics, object geometry or shadows.
-function createIndoorSightCutaway(T,root){
- const target={value:new T.Vector3(0,0,-8)},active={value:0},mats=new Map();
- const vertexDecl='varying vec3 withSightPosition;\n';
- const fragmentDecl='varying vec3 withSightPosition;\nuniform vec3 withSightTarget;\nuniform float withSightActive;\n';
- const cut=`
- if(withSightActive>0.5){
-  float len=length(withSightTarget);
-  vec3 axis=withSightTarget/max(len,0.001);
-  float along=dot(withSightPosition,axis);
-  if(along>0.0 && along<len-0.10){
-   float q=clamp(along/max(len,0.001),0.0,1.0);
-   float radial=length(withSightPosition-axis*along);
-   // A clear core with a small ordered-dither edge; no blended-depth sorting artifacts.
-   float radius=mix(0.25,1.58,q);
-   float cover=1.0-smoothstep(radius,radius+0.22,radial);
-   vec2 cell=mod(floor(gl_FragCoord.xy),4.0);
-   float threshold=(mod(cell.x*2.0+cell.y*3.0,4.0)*4.0+mod(cell.x+cell.y*2.0,4.0)+0.5)/16.0;
-   if(cover>threshold)discard;
-  }
- }`;
- function material(source){
-  if(!source||!source.visible||!(source.isMeshStandardMaterial||source.isMeshBasicMaterial||source.isMeshPhongMaterial||source.isMeshLambertMaterial||source.isMeshToonMaterial))return source;
-  if(mats.has(source))return mats.get(source);
-  const m=source.clone(),prior=source.onBeforeCompile,key=source.customProgramCacheKey?.call(source)||'';
-  m.onBeforeCompile=function(shader,renderer){
-   prior?.call(this,shader,renderer);
-   if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <clipping_planes_fragment>'))return;
-   shader.uniforms.withSightTarget=target;shader.uniforms.withSightActive=active;
-   shader.vertexShader=vertexDecl+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n withSightPosition=mvPosition.xyz;');
-   shader.fragmentShader=fragmentDecl+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+cut);
-  };
-  m.customProgramCacheKey=()=>key+'|with-indoor-sight-v1';m.needsUpdate=true;mats.set(source,m);return m;
- }
- root.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;if(Array.isArray(o.material))o.material=o.material.map(material);else o.material=material(o.material);});
- return {update(camera,position,height){camera.updateMatrixWorld();target.value.set(position.x,position.y+height,position.z).applyMatrix4(camera.matrixWorldInverse);active.value=1;},get materialCount(){return mats.size;}};
 }
 if(indoors){
  let room=null;
@@ -499,8 +461,6 @@ if(indoors){
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  }
- // Register only room geometry and cabinets already present, before the player and world effects are created.
- try{indoorSightCutaway=createIndoorSightCutaway(T,scene);}catch(error){console.warn('Indoor sight cutaway unavailable',error);}
  scene.background.setHex(room.academyInterior?0xc4b8d8:isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(room.academyInterior?0xf4edff:!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(room.academyInterior?0xc3b1db:!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(room.academyInterior?0xfff0e8:!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
@@ -2425,8 +2385,8 @@ function followCamera(dt,instant=false){
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const orbitFloor=towerCameraActive||towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y;
   const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):viewDistance;
-  // Furniture never alters requested camera yaw or boom distance. Keep only structural boundaries.
-  const obstacleClear=indoors?(indoorSightCutaway?interiorShellLimit(focus,dx,dy,dz,groundLimited):Math.min(interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited)):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
+  // Keep all room geometry opaque; limit the camera boom without changing the requested yaw.
+  const obstacleClear=indoors?Math.min(interiorShellLimit(focus,dx,dy,dz,groundLimited),interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const terrainClear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
  const clear=towerCameraActive&&towerDeckLevel!=='upper'&&towerDeckLevel!=='stair'?tower.cameraLimit(focus,dx,dy,dz,terrainClear,player.position.y):terrainClear;
  // Move in immediately if obstructed; ease back out after the obstacle clears.
@@ -2447,7 +2407,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }if(indoorSightCutaway)indoorSightCutaway.update(camera,player.position,(1.45+jump)*player.scale.y);updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 

@@ -1,5 +1,5 @@
 // A09c1: reach-gated independent digit grasp candidates on a shared rigid object capsule.
-export function createInteractionGrasp({reach,grip,frames,skeleton,m}){
+export function createInteractionGrasp({reach,grip,frames,skeleton,m,interHand=null}){
  const digits=["thumb","index","middle","ring","pinky"];
  function solve({pose={},root=[0,0,0],object,requests,stance=[],reachOptions={},gripIterations=8,positionTolerance=.005,rotationToleranceDeg=3}={}){
   if(!object||!Array.isArray(requests)||!requests.length||requests.length>2||new Set(requests.map(r=>r?.side)).size!==requests.length||requests.some(r=>!r||!["L","R"].includes(r.side)||!r.anchor)||!Number.isInteger(gripIterations)||gripIterations<1||gripIterations>30||![positionTolerance,rotationToleranceDeg].every(x=>Number.isFinite(x)&&x>=0))throw Error("invalid grasp request");
@@ -24,7 +24,8 @@ export function createInteractionGrasp({reach,grip,frames,skeleton,m}){
    out={...out,...g.joints};
    reports[side]={status:ready?"proxy-ready":"grip-unmet",residual,graspReady:ready,fingerContactReached:g.fingerContactReached,palmContactReached:g.palmContactReached,proxyCollisionWithinTolerance:g.proxyCollisionWithinTolerance,gaps:g.after.gaps,maxObjectOverlap:g.after.maxObjectOverlap,maxSelfPenetration:g.after.maxSelfPenetration};
   }
-  return {pose:out,root:[...r.root],reach:r,reports,capsule,allProxyGraspsReady:requests.every(q=>reports[q.side].graspReady),attachmentAuthorized:false,interHandCollisionVerified:false,forceVerified:false,meshVerified:false};
+  const mutual=interHand?.audit({pose:out,root:r.root})??null;
+  return {pose:out,root:[...r.root],reach:r,reports,capsule,mutual,allProxyGraspsReady:requests.every(q=>reports[q.side].graspReady)&&(mutual?mutual.withinTolerance:requests.length===1),attachmentAuthorized:false,interHandCollisionVerified:false,forceVerified:false,meshVerified:false};
  }
  return {solve};
 }

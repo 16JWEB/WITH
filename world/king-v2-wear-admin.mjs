@@ -66,44 +66,10 @@ function attachNativeFashion(T,outfit,rig,metadata,royal){
   });
  }
 
- // Reuse the game's Royal idle state machine and native IK. Only swap in the authored mesh.
+ // Keep the authored V2 clothing, but use the same upgraded native fan as
+ // normal Royal gear so both fitting routes share identical grip, hinge and motion.
  const control=royal.createRoyalItem(T,'royal-fan',rig,null,true);
- const old=control.userData.fan.root;
- const fan=nodes.FAN;
- fan.position.set(0,0,0);
- fan.scale.setScalar(.82);
- fan.quaternion.copy(old.quaternion);
- control.remove(old);
- releaseObjects([old]);
- control.add(fan);
- control.position.fromArray(control.userData.nativeGripCenter)
-   .sub(new T.Vector3(0,-.044,0).multiplyScalar(.82).applyQuaternion(fan.quaternion));
  attached.push(control);
- const leaves=fan.children.filter(o=>Number.isFinite(o.userData.open_angle))
-                  .map(o=>[o,o.quaternion.clone()]);
- const cord=byId['Red tassel suspension'];
- const hanging=new T.Vector3(0,-1,0);
- const target=new T.Quaternion();
- const ref=new T.Vector3(0,-1,0);
- const inv=new T.Quaternion();
- const driver={
-  root:fan,
-  setOpen(open){
-   for(const [node,opening] of leaves){
-    // Fold each pleat around its own shaft while the relative stack offsets stay distinct.
-    node.quaternion.identity().slerp(opening,.05+.95*T.MathUtils.clamp(open,0,1));
-   }
-  },
-  stepTassel(dt){
-   if(!cord) return;
-   inv.copy(fan.getWorldQuaternion(inv)).invert();
-   target.setFromUnitVectors(ref,hanging.clone().applyQuaternion(inv));
-   cord.quaternion.slerp(target,1-Math.exp(-11*dt));
-  }
- };
- if(leaves.length!==16) throw Error('Missing articulated fan pleats');
- control.userData.fan=driver;
- driver.setOpen(0);
  control.visible=false;
  return {
   control,

@@ -1,4 +1,4 @@
-name: Arrest R30 full-timeline hand continuity
+name: Arrest R31 wrist smoothing regression
 on:
   workflow_dispatch:
   push:
@@ -89,7 +89,7 @@ jobs:
             const angle=(a,b)=>2*Math.acos(Math.min(1,Math.abs(a.reduce((s,v,i)=>s+v*b[i],0)/(Math.hypot(...a)*Math.hypot(...b)))))*180/Math.PI;
             const names=['L','R'].flatMap(s=>['hand'+s,...['thumb','index','middle','ring','pinky'].flatMap(n=>[1,2,3].map(k=>n+k+s))]);
             const changes=[];for(let f=1;f<1236;f++){const a=report.fullSamples[f-1],b=report.fullSamples[f];for(let j=0;j<32;j++){const degrees=angle(a.handPose[j],b.handPose[j]);changes.push({f,joint:names[j],degrees,transition:f===350||a.donorWeight!==b.donorWeight});}}
-            const ordinary=changes.filter(x=>!x.transition);report.handContinuity={pairs:changes.length,ordinaryPairs:ordinary.length,over30:ordinary.filter(x=>x.degrees>30).length,over60:ordinary.filter(x=>x.degrees>60).length,worst:ordinary.sort((a,b)=>b.degrees-a.degrees).slice(0,30),transitionWorst:changes.filter(x=>x.transition).sort((a,b)=>b.degrees-a.degrees).slice(0,10)};console.log(JSON.stringify({handContinuity:report.handContinuity}));
+            const ordinary=changes.filter(x=>!x.transition);report.handContinuity={pairs:changes.length,ordinaryPairs:ordinary.length,over30:ordinary.filter(x=>x.degrees>30).length,over60:ordinary.filter(x=>x.degrees>60).length,worst:ordinary.sort((a,b)=>b.degrees-a.degrees).slice(0,30),transitionWorst:changes.filter(x=>x.transition).sort((a,b)=>b.degrees-a.degrees).slice(0,10)};console.log(JSON.stringify({handContinuity:report.handContinuity}));assert(report.handContinuity.over60<25,'R31 must reduce severe wrist jumps');assert(report.handContinuity.over30<=87,'R31 must not increase moderate jumps');assert(report.handContinuity.worst[0].degrees<166.047650425302,'R31 peak must improve');
             report.reseekChecks=[];
             for(const f of [1235,885,780,444,350,349,248,0]){
               const m=await capture(f,null),original=report.fullSamples[f];
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r30-full-timeline-review
+          name: arrest-r31-wrist-review
           path: |
             /tmp/arrest-r7/output/report.json
             /tmp/arrest-r7/output/sample-*.png

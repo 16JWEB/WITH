@@ -49,3 +49,4 @@ jobs:
       - run: node tools/character-engine-phase-a/retarget-proportions.test.mjs
       - run: node tools/character-engine-phase-a/retarget-fingers.test.mjs
       - run: node tools/character-engine-phase-a/retarget-contact.test.mjs
+      - run: node tools/character-engine-phase-a/character-adaptation.test.mjs

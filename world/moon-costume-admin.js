@@ -21,7 +21,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
  const fit=(y,a,lift)=>{const p=sample(y,a);return [p[0]+lift*Math.sin(a),y,p[2]+lift*Math.cos(a)];};
  function crescent(r,p){const s=new T.Shape();s.moveTo(0,r);s.bezierCurveTo(-r*1.2,r,-r*1.2,-r,0,-r);s.bezierCurveTo(r*.55,-r,r*.88,-r*.48,r*.86,-r*.03);s.bezierCurveTo(r*.45,-r*.58,-r*.48,-r*.46,-r*.48,r*.12);s.bezierCurveTo(-r*.48,r*.66,-r*.14,r*.90,0,r);s.closePath();return mesh(new T.ExtrudeGeometry(s,{depth:r*.14,bevelEnabled:true,bevelSize:r*.035,bevelThickness:r*.035,bevelSegments:2,steps:1,curveSegments:n}),gold,p);}
  if(id==='moon-hair'){
-  // V13: retain the closed V12 crown and native ears; sculpt a distinct odango silhouette.
+  // V14: overlapping heart fringe, cheek-framing locks, close-fit tiara, lifted pigtails.
   // The native ear mesh and ear animation are untouched.
   const crownWeight=y=>smooth((y-1.84)/.28);
   const crownFit=(y,a,lift)=>{
@@ -33,7 +33,7 @@ export function createMoonItem(T,id,model,sample,compact=false){
   const hairPoint=(v,a,extra=0)=>{
    const rear=rearWeight(a),front=Math.max(0,Math.cos(a));
    // Extend the back hair to the lower head/upper back, without lowering the front hairline.
-   const line=1.49+.34*front-.64*rear+.028*rear*Math.cos(a*8);
+   const line=1.40+.53*front-.55*rear+.018*rear*Math.cos(a*8)+.018*front*Math.cos(a*9);
    const y=2.12-(2.12-line)*v;
    const fullness=Math.sin(Math.PI*v)**.7;
    const flow=a+.16*Math.sin(Math.PI*v)*Math.sin(a);
@@ -107,13 +107,13 @@ export function createMoonItem(T,id,model,sample,compact=false){
    const ornament=jewelSeat(bx+sign*.034,by+.028,bz+.246,.111);
    ornament.rotation.y=sign*.14;ornament.rotation.z=-sign*.04;
    // Tapered S-curve tails are rooted behind each bun, with a compact profile for the rabbit.
-   const tail=new T.Group();tail.position.set(sign*.73,1.995,-.105);tail.userData.moonTail=sign;root.add(tail);
-   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.22,-.18,-.10],[sign*.38,-.49,-.19],[sign*.34,-.87,-.18],[sign*.26,-1.22,-.04],[sign*.34,-1.58,.10],[sign*.52,-1.52,.20]].map(v=>new T.Vector3(...v))),steps=compact?28:48,frames=c.computeFrenetFrames(steps,false);
+   const tail=new T.Group();tail.position.set(sign*.76,2.105,-.105);tail.userData.moonTail=sign;root.add(tail);
+   const c=new T.CatmullRomCurve3([[0,0,0],[sign*.21,.09,-.045],[sign*.41,.025,-.12],[sign*.52,-.23,-.16],[sign*.46,-.55,-.15],[sign*.36,-.93,-.12],[sign*.32,-1.28,-.01],[sign*.39,-1.69,.10],[sign*.55,-1.63,.20]].map(v=>new T.Vector3(...v))),steps=compact?28:48,frames=c.computeFrenetFrames(steps,false);
    const tailPoint=(v,a,extra=0)=>{
-    const i=Math.round(v*steps),r=(.191*(1-v)**.66+.005)*(1+.045*Math.cos(a*7))+extra;
+    const i=Math.round(v*steps),r=(.185*(1-v)**.60+.006)*(1+.060*Math.cos(a*7))+extra;
     return c.getPointAt(v).addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r*.82).toArray();
    };
-   surface(steps,compact?16:24,(v,a)=>tailPoint(v,a),hair,tail).name='Slim sculpted S curve pigtail';
+   surface(steps,compact?16:24,(v,a)=>tailPoint(v,a),hair,tail).name='Lifted outward S curve pigtail';
    // Broad low-relief molded ribbons, rather than long floating highlight tubes.
    for(let j=0;j<5;j++){
     surface(steps,6,(v,a)=>{
@@ -121,30 +121,40 @@ export function createMoonItem(T,id,model,sample,compact=false){
      return tailPoint(v,phi,.006*Math.sin(Math.PI*t)*Math.sin(Math.PI*v));
     },hair,tail).name='Pigtail flowing sculpt '+j;
    }
-   // Overlapping curved locks sweep out from the center, creating the original heart-like fringe.
+   // Distinct rounded fringe lobes: fitted curved volumes instead of a straight cap edge.
    for(let j=0;j<4;j++){
-    const az=sign*(.09+j*.17),endY=1.865-.020*j;
-    const bang=surface(compact?18:28,16,(v,a)=>{
-     const t=a/tau,w=(.105+.085*Math.sin(Math.PI*v))*(1-.75*v);
-     const y=2.095-(2.095-endY)*v+.026*Math.sin(Math.PI*t)*Math.sin(Math.PI*v);
-     const angle=az+sign*(.16*Math.sin(Math.PI*v*.85)+.065*v)+(t-.5)*2*w;
-     const lift=.047+.065*Math.sin(Math.PI*v)**.78*Math.sin(Math.PI*t)**.8;
-     return crownFit(y,angle,lift+.018*crownWeight(y));
+    const az=sign*(.075+j*.205),endY=[1.765,1.735,1.715,1.665][j];
+    const bang=surface(compact?20:32,20,(v,a)=>{
+     const t=a/tau,w=(.13+.12*Math.sin(Math.PI*v))*(1-.94*Math.pow(v,2));
+     const y=2.08-(2.08-endY)*v+.038*Math.sin(Math.PI*t)*Math.sin(Math.PI*v);
+     const angle=az+sign*(.25*Math.sin(Math.PI*v*.82)+.045*v)+(t-.5)*2*w;
+     const lift=.043+.105*Math.sin(Math.PI*v)**.72*Math.sin(Math.PI*t)**.72;
+     return crownFit(y,angle,lift+.022*crownWeight(y));
     },hair);
-    bang.name='Rounded sweeping heart fringe '+sign+' '+j;
+    bang.name='V14 rounded separated heart fringe '+sign+' '+j;
+   }
+   // Cheek framing locks curve in from the temples and taper above the lower face.
+   for(let j=0;j<3;j++){
+    surface(compact?18:28,16,(v,a)=>{
+     const u=a/tau,center=sign*(1.08+j*.15+.17*Math.sin(Math.PI*v)-.25*v*v);
+     const w=(.13+.06*Math.sin(Math.PI*v))*(1-.94*v*v);
+     const y=1.94-(.54-.07*j)*v;
+     const lift=.045+.074*Math.sin(Math.PI*v)**.7*Math.sin(Math.PI*u)**.8;
+     return crownFit(y,center+(u-.5)*2*w,lift);
+    },hair).name='V14 cheek framing side lock '+sign+' '+j;
    }
   }
-  // A sculpted V tiara follows the forehead, with a deeper center and tapered tips.
+  // Follow the actual forehead surface; narrow tips disappear beneath the fringe.
   const tiara=(u,v,lift=0)=>{
-   const edge=Math.abs(2*u-1),a=(u-.5)*1.21;
-   const y=1.716+.151*edge**1.28+(v-.5)*(.070-.049*edge);
-   return fit(y,a,.105+lift);
+   const edge=Math.abs(2*u-1),a=(u-.5)*1.48;
+   const y=1.716+.163*edge**1.28+(v-.5)*(.062-.046*edge);
+   return fit(y,a,.023+lift);
   };
-  surface(40,10,(u,a)=>tiara(u,a/tau,.008),jewelryGold).name='Wide sculpted V tiara face';
-  surface(40,3,(u,a)=>tiara(u,0,-.008+.016*a/tau),gold).name='Tiara lower bevel';
-  surface(40,3,(u,a)=>tiara(u,1,-.008+.016*a/tau),gold).name='Tiara upper bevel';
-  for(const v of [0,1]){const pts=[];for(let j=0;j<=32;j++)pts.push(tiara(j/32,v,.013));tube(pts,.005,gold);}
-  const [jx,jy,jz]=fit(1.716,0,.127);jewelSeat(jx,jy,jz,.066,root,1.20);
+  surface(40,10,(u,a)=>tiara(u,a/tau,.006),jewelryGold).name='V14 fitted V tiara';
+  surface(40,3,(u,a)=>tiara(u,0,-.006+.012*a/tau),gold).name='Tiara lower bevel';
+  surface(40,3,(u,a)=>tiara(u,1,-.006+.012*a/tau),gold).name='Tiara upper bevel';
+  for(const v of [0,1]){const pts=[];for(let j=0;j<=32;j++)pts.push(tiara(j/32,v,.009));tube(pts,.004,gold);}
+  const [jx,jy,jz]=fit(1.716,0,.045);jewelSeat(jx,jy,jz,.066,root,1.20);
  }else if(id==='moon-wand'){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Moon wand wrist unavailable');
   const wand=new T.Group();wand.name='Moon Stick · sculpted crescent';root.add(wand);

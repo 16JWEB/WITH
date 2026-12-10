@@ -2,7 +2,9 @@ name: JUNI independent hair visual review
 on:
   push:
     branches: ['admin/stylized-backdancer-base']
-    paths: ['.github/workflows/stylized-hair-review.yml']
+    paths:
+      - '.github/workflows/stylized-hair-review.yml'
+      - 'tools/build-stylized-backdancer-a.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -65,7 +67,11 @@ jobs:
           import json
           p=Path('artifacts/juni-hair-review')
           proof=json.loads((p/'hair-review-proof.json').read_text())
-          assert proof['stage']=='WITH-ANIME-A-20'
+          import re, os
+          source=Path('tools/build-stylized-backdancer-a.py').read_text()
+          expected=re.search(r'proof=\{[^\n]*?"stage":"(WITH-ANIME-A-\d+)"',source).group(1)
+          assert proof['stage']==expected,(proof['stage'],expected)
+          assert proof['sourceCommit']==os.environ['GITHUB_SHA']
           assert not proof['geometryModified']
           for state in ('hat-on','hat-off'):
               for angle in ('front','side','back','three-quarter','fringe-detail'):
@@ -75,6 +81,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: juni-a20-hair-actual-review
+          name: juni-hair-actual-review-${{ github.sha }}
           path: artifacts/juni-hair-review/
           if-no-files-found: warn

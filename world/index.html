@@ -885,6 +885,9 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  }
  `;
  for(const material of new Set(materials)){
+  // First pass: administrator preview only; the continuous head/body mesh,
+  // including its neutral preview clone, not ears, limbs, tail or clothing.
+  const bodyRim=adminWorld&&(material===fur||material===neutralFur);
   const previous=material.onBeforeCompile;
   material.onBeforeCompile=function(shader,renderer){
    if(typeof previous==='function')previous.call(this,shader,renderer);
@@ -936,9 +939,19 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
      shader.fragmentShader=shader.fragmentShader.replace(roughMarker,roughMarker+'\nif (usagiMochi > 0.5) { float usagiSatin = smoothstep(0.14, 0.50, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))); roughnessFactor = mix(roughnessFactor, max(0.16, roughnessFactor * mix(0.88, 0.96, usagiFinal)), usagiSatin); }\n');
     }
     else shader.fragmentShader=shader.fragmentShader.replace(marker,fill);
+    if(bodyRim){
+     shader.fragmentShader=shader.fragmentShader.replace(marker,marker+`
+      // Subtle camera-facing silhouette separation; no scene lights or extra pass.
+      float bodyRimFacing = clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+      float bodyRimEdge = smoothstep(0.30,0.85,1.0-bodyRimFacing);
+      float bodyRimCream = smoothstep(0.32,0.68,dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)))
+       * smoothstep(0.70,0.88,diffuseColor.g/max(0.001,diffuseColor.r));
+      reflectedLight.indirectDiffuse += vec3(1.0,0.90,0.67)*0.14*bodyRimEdge*bodyRimCream;
+     `);
+    }
    }
   };
-  material.customProgramCacheKey=()=> (adminWorld||appearanceMode>=8)?(material===tailMat?'with-usagi-final-tail-v2-'+adminWorld:'with-usagi-final-skin-v2-'+adminWorld):'with-usagi-neutral-fill-v1';
+  material.customProgramCacheKey=()=> ((adminWorld||appearanceMode>=8)?(material===tailMat?'with-usagi-final-tail-v2-'+adminWorld:'with-usagi-final-skin-v2-'+adminWorld):'with-usagi-neutral-fill-v1')+(bodyRim?'-body-rim-v1':'');
   material.needsUpdate=true;
  }
 }

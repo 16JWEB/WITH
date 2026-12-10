@@ -8,9 +8,13 @@ export function sampleRoyalFan(t,c=ROYAL_FAN_TIMING){
  if(t<c.raise)return {phase:'raise',open:0,raise:smooth(t/c.raise),wave:0,opposite:0,stroke:0,active:true};
  if(t<start)return {phase:'open',open:smooth((t-c.raise)/c.open),raise:1,wave:0,opposite:0,stroke:0,active:true};
  if(t<end){const u=(t-start)/c.stroke,k=Math.floor(u);return {phase:'fan',open:1,raise:1,wave:Math.sin(Math.PI*(u-k))**2,opposite:0,stroke:k+1,active:true};}
- if(t<hit)return {phase:'tap',open:1,raise:1,wave:0,opposite:smooth((t-end)/c.tap),stroke:c.count,active:true};
- if(t<shut)return {phase:'close',open:1-smooth((t-hit)/c.close),raise:1,wave:0,opposite:1,stroke:c.count,active:true};
- const q=1-smooth((t-shut)/c.lower);return {phase:'lower',open:0,raise:q,wave:0,opposite:q,stroke:c.count,active:true};
+ // A deliberate lift, rapid diagonal downstroke, contact, and small rebound.
+ if(t<hit){
+  const u=(t-end)/c.tap,prep=smooth(u/.40),strike=smooth((u-.40)/.31),contact=smooth((u-.71)/.29);
+  return {phase:'tap',open:1-.83*contact,raise:1,wave:0,opposite:prep,prep,strike,contact,rebound:0,stroke:c.count,active:true};
+ }
+ if(t<shut){const u=(t-hit)/c.close;return {phase:'close',open:.17*(1-smooth(u/.42)),raise:1,wave:0,opposite:1,prep:1,strike:1,contact:1,rebound:Math.sin(Math.PI*u)*.025,stroke:c.count,active:true};}
+ const q=1-smooth((t-shut)/c.lower);return {phase:'lower',open:0,raise:q,wave:0,opposite:q,prep:1,strike:1,contact:1,rebound:0,stroke:c.count,active:true};
 }
 
 export function createRoyalFanIdle(){return {waited:0,time:-1};}

@@ -38,3 +38,4 @@ jobs:
       - run: node tools/character-engine-phase-a/dual-skinning.test.mjs
       - run: node tools/character-engine-phase-a/section-correction.test.mjs
       - run: node tools/character-engine-phase-a/regional-deformation.test.mjs
+      - run: node tools/character-engine-phase-a/hand-deformation.test.mjs

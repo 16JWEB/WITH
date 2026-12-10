@@ -2418,7 +2418,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=15');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
+  if(adminWorld&&hasAdminAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=2');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal test costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -3355,7 +3355,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const isRoyal=item=>item.id.startsWith('royal-');
   const isGamst=item=>item.id.startsWith('gamst-')||isMoon(item)||isRoyal(item);
   const gamstAccess=item=>worldAccess()&&(isRoyal(item)?adminWorld&&hasAdminAccess()&&!!royalCostume:isMoon(item)?!!moonCostume:item.id==='gamst-goggles'||item.id==='gamst-watergun');
-  function buildGamst(parent,item){if(isMoon(item)&&parent!==rig)syncCharacterShape(parent);const root=isRoyal(item)?royalCostume.createRoyalItem(T,item.id,parent,pikachuSample,compact):isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
+  function buildGamst(parent,item){if((isMoon(item)||isRoyal(item))&&parent!==rig)syncCharacterShape(parent);const root=isRoyal(item)?royalCostume.createRoyalItem(T,item.id,parent,pikachuSample,compact):isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
   const dressOn=()=>equipped.costume==='elsa-dress'&&isOwned('elsa-dress');
   const itemOn=item=>(!isGamst(item)||gamstAccess(item))&&isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
   function buildElsa(item,parent=rig){if(item.id==='elsa-dress'&&parent!==rig)syncCharacterShape(parent);const root=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,parent):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact,parent);root.userData.elsaFitKey=pikachuFitKey();parent.add(root);return root;}
@@ -3626,7 +3626,7 @@ function makeScarf(){
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
    }
    syncPikachuLive();
-   gamstCostume?.syncGamstGrip(T,rig,cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun'),activeParts.get('L arm skin'));
+   gamstCostume?.syncGamstGrip(T,rig,cache.get('royal-fan')?.visible?cache.get('royal-fan'):cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun'),activeParts.get('L arm skin'));
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(equipped));storageWarning=false;}catch{storageWarning=true;}}
   apply();
@@ -3869,7 +3869,7 @@ function makeScarf(){
     if(obj){obj.visible=on;if(on)obj.traverse(p=>{if(p.morphTargetInfluences)p.morphTargetInfluences.fill(0);});}
    }
    if(pikachuCostume){const tail=fashionPreviewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,fashionEquipped.costume==='pikachu-outfit',fashionEquipped.back==='pikachu-tail'&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
-   gamstCostume?.syncGamstGrip(T,previewRig,fashionPreviewItems.get('moon-wand')?.visible?fashionPreviewItems.get('moon-wand'):fashionPreviewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
+   gamstCostume?.syncGamstGrip(T,previewRig,fashionPreviewItems.get('royal-fan')?.visible?fashionPreviewItems.get('royal-fan'):fashionPreviewItems.get('moon-wand')?.visible?fashionPreviewItems.get('moon-wand'):fashionPreviewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
    previewDirty=true;
   }
   let fashionFittingVisible=()=>false;
@@ -3904,7 +3904,7 @@ function makeScarf(){
     }
    }
    if(pikachuCostume){const tail=previewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,suitOn()&&!!previewItems.get('pikachu-outfit')?.visible,tailOn()&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
-   gamstCostume?.syncGamstGrip(T,previewRig,previewItems.get('moon-wand')?.visible?previewItems.get('moon-wand'):previewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
+   gamstCostume?.syncGamstGrip(T,previewRig,previewItems.get('royal-fan')?.visible?previewItems.get('royal-fan'):previewItems.get('moon-wand')?.visible?previewItems.get('moon-wand'):previewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
    previewDirty=true;
   }
   function initPreview(){

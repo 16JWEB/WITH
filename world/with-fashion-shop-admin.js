@@ -93,9 +93,29 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
   #fashionShop[open]{height:calc(100dvh - 18px)}
   #fashionShop .avatar-preview{height:clamp(96px,38dvh,190px)}
  }
+
+ /* Fixed wallet and purchase bar in both orientations; only the middle catalog scrolls. */
+ html body #fashionShop .fashion-catalog-pane{display:flex;flex-direction:column;overflow:hidden;touch-action:auto;min-height:0}
+ html body #fashionShop .fashion-balance{position:relative;flex:0 0 auto;margin:2px 0 6px;padding:8px;overflow:visible;z-index:3;font-variant-numeric:tabular-nums}
+ html body #fashionShop .fashion-catalog-scroll{display:block;flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+ html body #fashionShop .fashion-purchase-bar{display:flex;flex:0 0 auto;flex-direction:column;gap:3px;padding:6px 0 2px;border-top:1px solid #e1ceba}
+ html body #fashionShop .fashion-buy,html body #fashionConfirm [data-yes]{position:relative;min-height:42px;font-weight:800;touch-action:manipulation;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+ html body #fashionShop .fashion-buy:not(:disabled),html body #fashionConfirm [data-yes]:not(:disabled){background:linear-gradient(180deg,#fff1b5 0%,#edcb70 48%,#d9a642 100%);color:#55370e;border:1px solid #b68a3d;box-shadow:0 4px 0 #a77a33,0 5px 9px #8f632e30,inset 0 1px 0 #fff9dc}
+ html body #fashionShop .fashion-buy:not(:disabled):active,html body #fashionConfirm [data-yes]:not(:disabled):active{transform:translateY(3px) scale(.99);box-shadow:0 1px 0 #a77a33,inset 0 2px 5px #90662a44;filter:brightness(.98)}
+ html body #fashionShop .fashion-buy:disabled{opacity:.62;box-shadow:none}
+ #fashionShop .fashion-coin-float{position:absolute;right:8px;top:5px;z-index:4;pointer-events:none;white-space:nowrap;font-size:14px;font-weight:900;color:#a83e37;background:#fff6df;border:1px solid #efcc94;border-radius:9px;padding:4px 8px;box-shadow:0 2px 7px #8a57332b;animation:fashionSpendFloat 1.45s ease-out forwards}
+ @keyframes fashionSpendFloat{0%{opacity:0;transform:translateY(10px) scale(.86)}15%{opacity:1;transform:translateY(0) scale(1.05)}65%{opacity:1;transform:translateY(-20px)}100%{opacity:0;transform:translateY(-38px)}}
+ #fashionShop [data-balance].fashion-balance-spent{animation:fashionBalancePulse .4s ease-out}
+ @keyframes fashionBalancePulse{0%,100%{transform:scale(1)}45%{transform:scale(1.08);color:#a83e37}}
+ @media(max-width:650px) and (orientation:portrait){
+  html body #fashionShop [data-fitting]{max-height:40dvh}
+  html body #fashionShop .avatar-preview{height:clamp(88px,20dvh,175px)}
+ }
+ @media(max-height:480px) and (orientation:landscape){html body #fashionShop .fashion-balance{padding:4px 7px;margin:0 0 4px}html body #fashionShop .fashion-buy{min-height:42px}}
+ @media(prefers-reduced-motion:reduce){html body #fashionShop .fashion-buy,html body #fashionConfirm [data-yes]{transition:none}html body #fashionShop .fashion-buy:not(:disabled):active,html body #fashionConfirm [data-yes]:not(:disabled):active{transform:none}#fashionShop .fashion-coin-float,#fashionShop [data-balance].fashion-balance-spent{animation:none}#fashionShop .fashion-coin-float{top:100%}}
  `;document.head.append(style);
  const dialog=document.createElement('dialog');dialog.id='fashionShop';dialog.setAttribute('aria-labelledby','fashionTitle');
- dialog.innerHTML='<header><div><h2 id="fashionTitle">WITH FASHION</h2><p>위드패션 · 착용 및 구매</p></div><button type="button" data-close>닫기</button></header><div class="fashion-layout"><section data-fitting></section><section class="fashion-catalog-pane" aria-label="상품 목록"><div class="fashion-catalog-scroll"><div class="fashion-balance"><span>보유 위드코인</span><strong data-balance>—</strong></div><h3>세트 및 부위별 상품</h3><div class="fashion-tabs" role="group" aria-label="상품 분류"></div><div class="fashion-subnav" hidden><button type="button" data-set-back>‹ 이전 메뉴</button><strong data-set-title></strong></div><div class="fashion-products"></div><div class="fashion-detail" aria-live="polite">상품을 선택해 착용해 보세요.</div><p class="fashion-footer">세트 할인 없음 · 이미 보유한 부위는 재구매하지 않습니다. 기존 무료 아이템과 코디는 유지됩니다.</p></div><div class="fashion-purchase-bar"><button class="fashion-buy" disabled type="button">상품을 선택하세요</button><p class="fashion-purchase-status" role="status"></p></div></section></div>';
+ dialog.innerHTML='<header><div><h2 id="fashionTitle">WITH FASHION</h2><p>위드패션 · 착용 및 구매</p></div><button type="button" data-close>닫기</button></header><div class="fashion-layout"><section data-fitting></section><section class="fashion-catalog-pane" aria-label="상품 목록"><div class="fashion-balance"><span>보유 위드코인</span><strong data-balance aria-live="polite">—</strong></div><div class="fashion-catalog-scroll"><h3>세트 및 부위별 상품</h3><div class="fashion-tabs" role="group" aria-label="상품 분류"></div><div class="fashion-subnav" hidden><button type="button" data-set-back>‹ 이전 메뉴</button><strong data-set-title></strong></div><div class="fashion-products"></div><div class="fashion-detail" aria-live="polite">상품을 선택해 착용해 보세요.</div><p class="fashion-footer">세트 할인 없음 · 이미 보유한 부위는 재구매하지 않습니다. 기존 무료 아이템과 코디는 유지됩니다.</p></div><div class="fashion-purchase-bar"><button class="fashion-buy" disabled type="button">상품을 선택하세요</button><p class="fashion-purchase-status" role="status"></p></div></section></div>';
  document.body.append(dialog);
  const panel=dialog.querySelector('[data-fitting]'),tabs=dialog.querySelector('.fashion-tabs'),grid=dialog.querySelector('.fashion-products'),detail=dialog.querySelector('.fashion-detail');
  const actions=document.createElement('div');actions.className='fashion-actions';const previewTools=previewSection.querySelector('.preview-tools');
@@ -106,6 +126,15 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  const confirmation=document.createElement('dialog');confirmation.id='fashionConfirm';confirmation.setAttribute('aria-label','상품 구매 확인');confirmation.innerHTML='<h3>상품 구매 확인</h3><p data-summary></p><p data-after></p><button type="button" data-yes>구매 확정</button><button type="button" data-no>취소</button>';document.body.append(confirmation);
  const yes=confirmation.querySelector('[data-yes]'),no=confirmation.querySelector('[data-no]');
  const format=n=>Number.isSafeInteger(n)?n.toLocaleString('ko-KR')+' WC':'—';
+ let spendTimer=null;
+ function showCoinSpend(amount){
+  if(!dialog.open||!Number.isSafeInteger(amount)||amount<=0)return;
+  const host=balance.parentElement;host.querySelector('.fashion-coin-float')?.remove();
+  if(spendTimer!==null)clearTimeout(spendTimer);
+  const floating=document.createElement('span');floating.className='fashion-coin-float';floating.setAttribute('aria-hidden','true');floating.textContent='−'+format(amount);host.append(floating);
+  balance.classList.remove('fashion-balance-spent');void balance.offsetWidth;balance.classList.add('fashion-balance-spent');
+  spendTimer=setTimeout(()=>{floating.remove();balance.classList.remove('fashion-balance-spent');spendTimer=null;},1600);
+ }
  const giftOnly=p=>!!p&&['christmas-preview-set','santa-hat','winter-scarf'].includes(p.id);
  const owned=p=>{if(p.id===CHRISTMAS_SET.id)return Object.values(CHRISTMAS_PARTS).every(id=>ownership.has(id));const q=quote(p);return q? q.complete:ownership.has(p.id);};
  const payable=p=>quote(p)?.price??p.price;
@@ -115,7 +144,7 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  confirmation.addEventListener('cancel',e=>{if(busy)e.preventDefault();});confirmation.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&busy)e.preventDefault();});confirmation.addEventListener('keyup',e=>e.stopPropagation());
  confirmation.addEventListener('close',()=>{if(!busy&&!confirmation.open)confirmProduct=null;});
  yes.onclick=async()=>{if(giftOnly(confirmProduct)||!FASHION_PURCHASES_ENABLED||confirmProduct?.previewOnly||busy||!confirmation.open||!dialog.open||!canAccess()||!confirmProduct)return;const p=confirmProduct;busy=true;yes.disabled=no.disabled=true;refreshPurchase();
-  try{const r=await wallet.purchaseFashion(p.id,p.confirmedPrice);if(r.ok){await ownership.refresh();purchaseStatus.textContent=!ownership.ready?'구매 기록 저장됨 · 다시 열어 보유 상태를 확인해 주세요.':r.duplicate?'이미 보유한 상품입니다. 추가 차감되지 않았습니다.':'구매 완료! 인벤토리에서 장착할 수 있습니다.';}else{purchaseStatus.textContent=({insufficient:'위드코인이 부족합니다.',denied:'월드 접근이 종료되었습니다.','price-changed':'보유 상태가 변경되었습니다. 가격을 확인해 다시 구매하세요.',storage:'저장 오류 · 다시 확인해 주세요.',corrupt:'지갑 기록 오류 · 구매 중단'})[r.code]||'구매 실패';await wallet.refresh();}}
+  try{const r=await wallet.purchaseFashion(p.id,p.confirmedPrice);if(r.ok){if(!r.duplicate&&r.amount>0){if(confirmation.open)confirmation.close();refreshPurchase();showCoinSpend(r.amount);}await ownership.refresh();purchaseStatus.textContent=!ownership.ready?'구매 기록 저장됨 · 다시 열어 보유 상태를 확인해 주세요.':r.duplicate?'이미 보유한 상품입니다. 추가 차감되지 않았습니다.':'구매 완료! 인벤토리에서 장착할 수 있습니다.';}else{purchaseStatus.textContent=({insufficient:'위드코인이 부족합니다.',denied:'월드 접근이 종료되었습니다.','price-changed':'보유 상태가 변경되었습니다. 가격을 확인해 다시 구매하세요.',storage:'저장 오류 · 다시 확인해 주세요.',corrupt:'지갑 기록 오류 · 구매 중단'})[r.code]||'구매 실패';await wallet.refresh();}}
   catch(e){purchaseStatus.textContent='구매 결과 확인 실패 · 다시 열어 보유 상태를 확인해 주세요.';console.warn(e);}finally{busy=false;yes.disabled=no.disabled=false;if(confirmation.open)confirmation.close();confirmProduct=null;render();}
  };
  ownership.subscribe(()=>{if(dialog.open)render();});wallet?.subscribe(()=>{if(dialog.open)refreshPurchase();});
@@ -147,7 +176,7 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  function close(){if(busy)return;if(confirmation.open){confirmation.close();return;}if(dialog.open)dialog.close();}
  dialog.querySelector('[data-close]').onclick=close;toggle.onclick=open;
  dialog.addEventListener('cancel',e=>{if(busy||openedSet){e.preventDefault();if(!busy)backToSets();}});
- dialog.addEventListener('close',()=>{if(confirmation.open)confirmation.close();onClose();panel.append(actions);initialParent.prepend(previewSection);toggle.setAttribute('aria-expanded','false');state={};});
+ dialog.addEventListener('close',()=>{if(spendTimer!==null){clearTimeout(spendTimer);spendTimer=null;}balance.parentElement.querySelector('.fashion-coin-float')?.remove();balance.classList.remove('fashion-balance-spent');if(confirmation.open)confirmation.close();onClose();panel.append(actions);initialParent.prepend(previewSection);toggle.setAttribute('aria-expanded','false');state={};});
  dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(openedSet&&!busy)backToSets();else close();}});
  dialog.addEventListener('keyup',e=>e.stopPropagation());
  return {dialog,toggle,open,close};

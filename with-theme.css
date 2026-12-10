@@ -100,12 +100,12 @@ html body input[type=range]{accent-color:#c7a6ff}
 /* Pastel world UI: deliberately scoped to the world document; learning games retain their own contrast. */
 html:root:has(#worldBack){
  color-scheme:light;
- --text:#40364f;--muted:#665b79;--line:#b5a5cc;--accent:#735597;
- --with-bg:radial-gradient(ellipse at 50% 0%,#fbf2fa 0%,#ece7f8 53%,#e5e9f6 100%);
- --with-panel:linear-gradient(145deg,#fffbff,#f1eafa 70%,#eee7f6);
- --with-button:linear-gradient(145deg,#fbf8ff,#e8def5);
- --with-primary:linear-gradient(145deg,#e5d5f7,#d6c4ee);
- --with-edge:#a78cc9;--with-soft:#675b79;--with-focus:#7654a4;--with-gold:#78551e;
+ --text:#392e49;--muted:#584b6b;--line:#a18fb9;--accent:#63477f;
+ --with-bg:radial-gradient(ellipse at 50% 0%,#e9dfee 0%,#ddd5eb 53%,#d8ddeb 100%);
+ --with-panel:linear-gradient(145deg,#f0e8f5,#e5daee 70%,#e2d9eb);
+ --with-button:linear-gradient(145deg,#e9e0f2,#d6c8e7);
+ --with-primary:linear-gradient(145deg,#cdbbe5,#bda8d9);
+ --with-edge:#9279b3;--with-soft:#574a68;--with-focus:#7654a4;--with-gold:#78551e;
  --with-shadow:0 4px 14px #61507529,inset 0 0 8px #ffffff80;
 }
 html:root:has(#worldBack) body button[aria-pressed=true],html:root:has(#worldBack) body button.primary{color:#49325e}
@@ -113,15 +113,15 @@ html body #worldBack{color:#694b90}
 html body #worldLocationHud #hud,html body #hud{background:#f7effbea;border-color:#baa6d4}
 html body #skillToggle kbd,html body #avatarToggle kbd{background:#d8c7ef;color:#50396d}
 html body #worldOrientation button[aria-pressed=true],html body .atmosphereChoices button[aria-pressed=true],html body #atmosphereToggle[aria-expanded=true],html body #touchInteract,html body #benchAction,html body #houseAction,html body #arcadeAction{color:#49325e}
-html body #joystick{background:#e9dff5a6;border-color:#fff7ff}
+html body #joystick{background:#a392c0b3;border-color:#ded0ef}
 html body #joystick::before{border-color:#a48abb99}
-html body #stickKnob{background:#c8b2e9;border-color:#fff}
-html body #joystick.active{background:#d4c4f0b8}
-html body #touchJump,html body #touchDash{background:radial-gradient(circle at 40% 25%,#f6ebffc9,#d5c4efed);border-color:#fff5ff;color:#49325e}
+html body #stickKnob{background:#b19ad5;border-color:#ece1f7}
+html body #joystick.active{background:#9e85c6c9}
+html body #touchJump,html body #touchDash{background:radial-gradient(circle at 40% 25%,#bba9d7e0,#9a82bfe8);border-color:#ddd0ef;color:#302340}
 html body #touchJump small,html body #touchDash small,html body #touchJump.active,html body #touchDash.active,html body #touchJump.active small,html body #touchDash.active small{color:#49325e}
 html body #dashGestureHint{color:#50396d}
-html body #dashGestureHint .jumpArc{fill:#dfd1f1ed;stroke:#fff5ff}
-html body #dashGestureHint.active .jumpArc{fill:#c9b4ec;stroke:#fff5ff}
+html body #dashGestureHint .jumpArc{fill:#bda9dce8;stroke:#ded0ef}
+html body #dashGestureHint.active .jumpArc{fill:#a88bce;stroke:#ded0ef}
 html body #worldExitConfirm,html body #avatarInventory,html body #abcArcadeDialog:not(.playing){box-shadow:0 12px 35px #68578036,inset 0 0 12px #fff9}
 html body #worldExitConfirm [data-exit]{color:#49325e}
 html body #avatarInventory .avatar-head{background:#f7f0fb;border-bottom-color:#d7c7e9}

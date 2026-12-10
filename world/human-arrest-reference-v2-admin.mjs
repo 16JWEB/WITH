@@ -460,5 +460,33 @@ export function createArrestReference(T,d,{fullPositionLock=false,userReviewR21=
   if(!finiteRig||rigError>1e-6||result.lengthError>1e-6)throw Error('R9 skeleton invariant failed');
   return {...result,rigError,finiteRig,referenceGestureHands,gestureBlendHands,handOrientationFiltered,ambiguousFingerJoints,fingerLimitCorrections,fingerOverlapBefore,fingerOverlapAfter,fingerOverlapCorrections,fingerOverlapPairs,fingerOverlapPairsAfter,maxFingerLimitCorrectionDegrees:maxFingerLimitCorrection*180/Math.PI,referenceGestureProvenance:referenceGestureHands?'reference_2d_shape_prior_existing_r21_timing':null,activeHands:active,activeFeet:feet,palmProxies,palmFrames,palmEstimated,fingerJoints,headProxy:w>0,referenceAI:donorWeight===0,fullR19:fullPositionLock,donorWeight,bodyProvenance:fullPositionLock?bodyData.frames[Math.min(1235,Math.round(frame))].provenance:'legacy_10hz_candidate',uncertain:fullPositionLock?result.uncertain:core.filter(j=>r.flags[j]!==0).length,shortGap:donorWeight>0?0:core.filter(j=>r.flags[j]===1).length,longGap:donorWeight>0?0:core.filter(j=>r.flags[j]===2).length};
  }
- return {...base,apply};
+ // R31: targeted local-wrist temporal smoothing, based on R30 actual render
+ // discontinuities. No new reference measurements or timing changes.
+ // Cache raw integer poses only; never filter across camera cut or donor blend.
+ const wristSpikes={L:[218,248,295,435,744,745,995,999,1131],R:[401,402,403,422,450,452,453,454,465,469,579,580,583,695,701,899]};
+ const wristCache=new Map();
+ const eligible=f=>f>=0&&f<1236&&donorWeightAt(f)===0;
+ const sameRegion=(a,z)=>eligible(a)&&eligible(z)&&(a<350)===(z<350);
+ function rawWrist(f){
+  if(!wristCache.has(f)){apply(f);wristCache.set(f,{L:b.handL.quaternion.clone(),R:b.handR.quaternion.clone()});}
+  return wristCache.get(f);
+ }
+ function applyR31(frame){
+  if(!fullPositionLock||!userReviewR21||!eligible(frame))return apply(frame);
+  const center=Math.round(frame),goals={};
+  for(const s of ['L','R']){
+   const distance=Math.min(...wristSpikes[s].map(f=>Math.abs(frame-(f-.5))));
+   if(distance>=4.5)continue;
+   const samples=[];
+   for(let i=-3;i<=3;i++){const f=center+i;if(sameRegion(center,f)&&sameRegion(frame,f))samples.push([rawWrist(f)[s],Math.max(0,4-Math.abs(f-frame))]);}
+   let q=null,total=0;
+   for(const [v,w] of samples){if(w<=0)continue;if(q)q.slerp(v,w/(total+w));else q=v.clone();total+=w;}
+   if(q)goals[s]={q:q.normalize(),weight:Math.min(1,(4.5-distance)/2)};
+  }
+  const result=apply(frame);
+  for(const [s,g] of Object.entries(goals))b['hand'+s].quaternion.slerp(g.q,g.weight).normalize();
+  if(Object.keys(goals).length){target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
+  return result;
+ }
+ return {...base,apply:applyR31};
 }

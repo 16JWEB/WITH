@@ -1,3 +1,4 @@
+import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=1';
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=10';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
@@ -126,6 +127,28 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   if(disposed||!access())return fail('denied');
   try{const d=await getDB(),stats=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('abc-stats');q.onsuccess=run(()=>{const v=q.result??statsBlank();if(!validStats(v))throw Error('corrupt');done(v);});});return access()&&!disposed?{ok:true,stats}:fail('denied');}catch{return fail('storage');}
  }
+ // Completion and milestone reward commit atomically across tabs.
+ async function settleGamePlay(game,id){
+  if(disposed||!access())return fail('denied');
+  if(!PLAY_BONUS_GAMES.includes(game)||typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(id))return fail('invalid');
+  const key='game-play-v1:'+game,receiptId=key+':'+id;
+  try{const d=await getDB();if(disposed||!access())return fail('denied');
+   const r=await transaction(d,'readwrite',(tx,run,done)=>{
+    const w=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=w.get('wallet'),b=w.get(key),c=receipts.get(receiptId);let loaded=0;
+    const next=run(()=>{if(++loaded!==3)return;if(disposed||!access()){done(fail('denied'));return;}const wallet=a.result;if(!validWallet(wallet))throw Error('corrupt');
+     const completed=b.result?.count??0;if(!validInt(completed))throw Error('corrupt');
+     if(c.result){if(c.result.id!==receiptId||c.result.kind!=='game-play'||!validInt(c.result.amount)||!validInt(c.result.count))throw Error('corrupt');done({ok:true,duplicate:true,count:completed,amount:c.result.amount,balance:wallet.balance,revision:wallet.revision});return;}
+     const {count,amount}=playBonusPlan(completed),balance=wallet.balance+amount,revision=wallet.revision+(amount?1:0);if(!validInt(balance)||!validInt(revision))throw Error('overflow');
+     w.put({id:key,count});if(amount)w.put({id:'wallet',balance,revision});receipts.add({id:receiptId,kind:'game-play',source:'event',game,count,amount,balanceAfter:balance,revision,createdAt:Date.now()});
+     done({ok:true,duplicate:false,count,amount,balance,revision});
+    });a.onsuccess=next;b.onsuccess=next;c.onsuccess=next;
+   });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});if(!r.duplicate&&r.amount)try{channel?.postMessage({type:'changed'});}catch{}}return r;
+  }catch{return fail('storage');}
+ }
+ async function readGamePlay(game){
+  if(disposed||!access()||!PLAY_BONUS_GAMES.includes(game))return fail('denied');
+  try{const d=await getDB(),count=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('game-play-v1:'+game);q.onsuccess=run(()=>{const n=q.result?.count??0;if(!validInt(n))throw Error('corrupt');done(n);});});return access()&&!disposed?{ok:true,count}:fail('denied');}catch{return fail('storage');}
+ }
  // Read-only, administrator-only field receipt lookup. No schema migration.
  async function readFieldReceipts(ids){
   if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
@@ -162,5 +185,5 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,readFashionOwnership,purchaseFashion,dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readFashionOwnership,purchaseFashion,dispose});
 }

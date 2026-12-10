@@ -40,8 +40,8 @@ export function createRetargetQuality({targetDef,targetSkeleton,targetGeometry,b
  }
  return {audit};
 }
-export function createRetargetPipeline({proportions,fingers,contact,adaptation,quality}){
- function step({time,sourcePose={},sourceRoot=[0,0,0],limbs=["armL","armR","legL","legR"],activeDigits={},contacts={},floorY=0,cut=false,adaptationRequests=[],limbIterations=12,digitIterations=6,contactIterations=4,maxRootShift=.12,limits}={}){
+export function createRetargetPipeline({proportions,fingers,contact,adaptation,quality,reconciler=null}){
+ function step({time,sourcePose={},sourceRoot=[0,0,0],limbs=["armL","armR","legL","legR"],activeDigits={},contacts={},floorY=0,cut=false,adaptationRequests=[],limbIterations=12,digitIterations=6,contactIterations=4,maxRootShift=.12,limits,goalPolicy="world"}={}){
   if(!Number.isFinite(time)||!activeDigits||typeof activeDigits!=="object"||Array.isArray(activeDigits)||Object.keys(activeDigits).some(k=>!["L","R"].includes(k)))throw Error("invalid pipeline request");
   const p=proportions.solve({pose:sourcePose,root:sourceRoot,limbs,iterations:limbIterations});
   let pose=p.pose;const digitTargets={},fingerStages={};
@@ -53,9 +53,11 @@ export function createRetargetPipeline({proportions,fingers,contact,adaptation,q
   const limbTargets=Object.fromEntries(p.limbs.map(v=>[v.limb,v.target]));
   const pre=quality.audit({pose,root:p.root,limbTargets,digitTargets,floorY,limits});
   const c=contact.step({time,pose,root:p.root,contacts,floorY,cut,maxRootShift,iterations:contactIterations});
-  const a=adaptation.apply({pose:c.pose,root:c.root,requests:adaptationRequests,protectedContacts:Object.keys(c.locks),floorY,mode:"faithful"});
+  const correction=reconciler?.solve({pose:c.pose,root:c.root,rootBefore:p.root,limbTargets,digitTargets,locks:c.locks,floorY,policy:goalPolicy});
+  const a=adaptation.apply({pose:correction?.pose??c.pose,root:c.root,requests:adaptationRequests,protectedContacts:Object.keys(c.locks),floorY,mode:"faithful"});
+  const goalAudit=correction?quality.audit({pose:a.pose,root:a.root,limbTargets:correction.goals.free,digitTargets:correction.goals.digits,locks:c.locks,floorY,limits}):null;
   const final=quality.audit({pose:a.pose,root:a.root,limbTargets,digitTargets,locks:c.locks,floorY,limits});
-  return {pose:a.pose,root:a.root,preContactAudit:pre,finalAudit:final,stages:{limbs:p.limbs,fingers:fingerStages,contact:{phases:c.phases,locks:c.locks,rootShiftM:c.rootShiftM,allContactsReached:c.allContactsReached},adaptation:a.reports},unmappedTarget:p.unmappedTarget,missingMapped:p.missingMapped,meshVerified:false,sourceAccuracyVerified:false};
+  return {pose:a.pose,root:a.root,preContactAudit:pre,finalAudit:final,goalAudit,reconciliation:correction?{goals:correction.goals,before:correction.before,after:correction.after,reports:correction.reports}:null,stages:{limbs:p.limbs,fingers:fingerStages,contact:{phases:c.phases,locks:c.locks,rootShiftM:c.rootShiftM,allContactsReached:c.allContactsReached},adaptation:a.reports},unmappedTarget:p.unmappedTarget,missingMapped:p.missingMapped,meshVerified:false,sourceAccuracyVerified:false};
  }
  return {step,reset:()=>contact.reset()};
 }

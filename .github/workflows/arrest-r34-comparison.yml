@@ -1,4 +1,4 @@
-name: Arrest R34 synchronized comparison render
+name: Arrest R34 new JUNI B9 synchronized comparison
 on:
   workflow_dispatch:
   push:
@@ -13,6 +13,47 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout verified B9 model and existing visual adapter read-only
+        uses: actions/checkout@v4
+        with:
+          ref: 28460c98029ab9254eb2aec5e08ecad9cc4c7aac
+          path: _juni_b9
+          sparse-checkout: |
+            world/assets/juni-anime
+            world/juni-anime-preview-admin.mjs
+          persist-credentials: false
+      - name: Pin B9 visual, forbid fallback and identify actual rendered model
+        run: |
+          mkdir -p world/assets/juni-anime
+          cp _juni_b9/world/assets/juni-anime/{current.glb,manifest.json} world/assets/juni-anime/
+          cp _juni_b9/world/juni-anime-preview-admin.mjs world/juni-anime-preview-admin.mjs
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path('world')
+          asset=root/'assets/juni-anime/current.glb'
+          manifest=json.loads((asset.parent/'manifest.json').read_text())
+          assert manifest['stage']=='WITH-ANIME-A-BODY-9'
+          assert manifest['triangles']==260392
+          assert hashlib.sha256(asset.read_bytes()).hexdigest()==manifest['sha256']=='a9f6ff449faa83c237f1229f7ee94c63daad100d507b655ee5e8b58d18d949be'
+          adapter=root/'juni-anime-preview-admin.mjs'
+          s=adapter.read_text()
+          old=" if(template)try{return attach(T,target);}catch(e){console.warn('JUNI anime retarget fallback:',e);}\n return legacy(T,target);"
+          new=" if(!template)throw Error('B9 required: '+loadError);\n const model=attach(T,target);\n if(target.mesh.visible!==false)throw Error('B9 legacy mesh still visible');\n return model;"
+          assert s.count(old)==1
+          s=s.replace(old,new).replace("stage:'ANIME-B2-preview'","stage:'ANIME-B9-preview'")
+          adapter.write_text(s)
+          preview=root/'human-arrest-preview.html'
+          s=preview.read_text()
+          old="./juni-v3-arrest-retarget-admin.mjs?v=2"
+          assert s.count(old)==1
+          s=s.replace(old,"./juni-anime-preview-admin.mjs?v=B9")
+          old="juni=attachJuni(T,trial.target);"
+          assert s.count(old)==1
+          s=s.replace(old,old+"if(juni.stage!=='ANIME-B9-preview')throw Error('B9 required');document.querySelector('#stage').dataset.juniVisual=juni.stage;")
+          s=s.replace('JUNI V3 2E · 임시 스킨','신규 JUNI B9 · 67본 시험 연결')
+          preview.write_text(s)
+          print('B9 asset verified:',manifest['sha256'])
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -67,6 +108,8 @@ jobs:
             await frame.waitForFunction(()=>document.querySelector('#stage').dataset.fullR19==='true',{}, {timeout:60000});
             assert.equal(await frame.locator('#seek').getAttribute('min'),'0');
             assert.equal(await frame.locator('#seek').getAttribute('max'),'1236');
+            assert.equal(await frame.locator('#stage').getAttribute('data-juni-visual'),'ANIME-B9-preview');
+            report.visual={stage:'ANIME-B9-preview',assetCommit:'28460c98029ab9254eb2aec5e08ecad9cc4c7aac',triangles:260392,retarget:'existing 67-bone transferred weights, experimental'};
             report.fullSamples=[];
             // Source F796/30=26.533333s; reference starts about 1.463333s.
             // Private media never enters this runner.
@@ -87,16 +130,16 @@ jobs:
           node /tmp/arrest-r7/review.mjs
       - name: Encode focus review (actual JUNI overlay, no private original)
         run: |
-          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 796 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 796 -i /tmp/arrest-r7/output/frames/%04d.png -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2,fps=30' -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
       - name: Verify review video exists before upload
         run: |
-          test -s /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
-          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4)" = 403
+          test -s /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4)" = 403
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arrest-r34-synced-character-comparison
+          name: arrest-r34-b9-synced-character-comparison
           path: |
             /tmp/arrest-r7/output/report.json
-            /tmp/arrest-r7/output/JUNI_R34_F0796-1198_rig.mp4
+            /tmp/arrest-r7/output/JUNI_B9_R34_F0796-1198_rig.mp4
           retention-days: 3

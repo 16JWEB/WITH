@@ -3672,6 +3672,12 @@ function makeScarf(){
    #avatarInventory .avatar-head.dragging{cursor:grabbing}
    #avatarInventory .avatar-head h2{font-size:13px;min-width:0}
    #avatarInventory .avatar-head h2::before{content:"⠿ ";color:#8ca7bd}
+   #avatarInventory .avatar-head{gap:4px;padding:2px 0;margin-top:-3px;top:-8px;min-height:0}
+   #avatarInventory .avatar-head h2{font-size:12px;white-space:nowrap;flex:0 0 auto}
+   #avatarInventory .avatar-head button{min-height:30px;padding:3px 5px;font-size:10px;flex:none}
+   #avatarInventory .avatar-item-tabs{margin:4px 0 2px;gap:4px}#avatarInventory .avatar-item-tabs button{min-height:30px;padding:3px 2px;font-size:11px;white-space:nowrap}
+   #avatarInventory .avatar-preview-section>h3{margin:4px 0 3px}
+   @media(any-pointer:coarse){#avatarInventory .avatar-head button,#avatarInventory .avatar-item-tabs button{min-height:34px}}
    #avatarInventory .avatar-head button{min-height:32px;font-size:11px;padding:4px 8px}
    #avatarInventory .avatar-layout{gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}#avatarInventory .avatar-layout>section{min-width:0}#avatarInventory .preset-row button{white-space:nowrap}#avatarInventory .avatar-slot,#avatarInventory .avatar-cell{overflow-wrap:anywhere}
    #avatarInventory h3{margin:7px 0 4px;font-size:12px}
@@ -3705,21 +3711,21 @@ function makeScarf(){
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리 · 아바타'+(adminWorld?' TEST':'')+'</h2><button type="button" data-close>닫기</button></div><p class="avatar-note">'+(adminWorld?'관리자 테스트 · 피카츄 옷·꼬리 독립 장착 / 최종 목도리 · ':'')+'능력치 변경 없음 · 아이템을 눌러 장착/해제</p><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기 · 360°</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 드래그 또는 Alt와 방향키로 회전, 휠 또는 핀치로 확대"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / 30</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div>';
   if(worldAccess()){
-   const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:5px 0;border:1px solid #977345;border-radius:8px;background:#332b22;color:#ffe4a1;min-width:0}#avatarInventory .with-coin-wallet img{width:25px;height:25px;flex:none}#avatarInventory .with-coin-wallet span{font-size:11px;white-space:nowrap}#avatarInventory .with-coin-wallet strong{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:10px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
-   const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');
+   const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;justify-content:flex-end;gap:3px;padding:2px 4px;margin:0;border:1px solid #977345;border-radius:6px;background:#332b22;color:#ffe4a1;min-width:0;flex:1 1 auto}#avatarInventory .with-coin-wallet img{width:17px;height:17px;flex:none}#avatarInventory .with-coin-wallet span{display:none}#avatarInventory .with-coin-wallet strong{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:9px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
+   const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');row.setAttribute('aria-label','위드코인 잔액');
    const coin=document.createElement('img');coin.src=adminWorld?'./with-coin-admin.svg?v=1':'./with-coin.svg';coin.alt='';coin.width=25;coin.height=25;
    const name=document.createElement('span');name.textContent='위드코인';
    const balance=document.createElement('strong');balance.textContent='—';
    const note=document.createElement('small');note.textContent='불러오는 중';
-   row.append(coin,name,balance,note);dialog.querySelector('.avatar-note').after(row);
+   row.append(coin,name,balance,note);dialog.querySelector('.avatar-head').insertBefore(row,dialog.querySelector('[data-close]'));
    function syncWallet(s){
     row.hidden=!worldAccess();
     const valid=!row.hidden&&s?.available&&Number.isSafeInteger(s.balance)&&s.balance>=0;
     balance.textContent=valid?s.balance.toLocaleString('ko-KR'):'—';
-    note.textContent=valid?(adminWorld?'TEST':''):(s?.code==='loading'?'불러오는 중':'저장 불가');
-    note.hidden=valid&&!adminWorld;
+    note.textContent=valid?'':(s?.code==='loading'?'불러오는 중':'저장 불가');
+    note.hidden=valid;
    }
    if(withCoinWallet)withCoinWallet.subscribe(syncWallet);
    else syncWallet(null);
@@ -3806,7 +3812,7 @@ function makeScarf(){
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
   const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status');
   let previewScene=null,previewRig=null,previewCamera=null,previewEar=null,previewActive=false,previewDirty=true,previewAppearanceRevision=-1;
-  let previewYaw=0,previewPitch=.06,previewZoom=1,previewW=0,previewH=0;
+  let previewYaw=0,previewPitch=.06,previewZoom=1,previewPanX=0,previewPanY=0,previewW=0,previewH=0;
   let previewCanvas=null,previewCtx=null;
   const savedViewport=new T.Vector4(),savedScissor=new T.Vector4();
   const previewItems=new Map(),fashionPreviewItems=new Map(),pointers=new Map();let fashionShop=null,fashionMode=false,fashionEquipped={};
@@ -3828,7 +3834,7 @@ function makeScarf(){
   function previewChange(dx=0,dy=0,z=1){
    previewYaw=wrapYaw(previewYaw+dx);previewPitch=Math.max(-.55,Math.min(.55,previewPitch+dy));previewZoom=clampZoom(previewZoom*z);previewDirty=true;
   }
-  function resetPreview(){previewYaw=0;previewPitch=.06;previewZoom=1;previewDirty=true;}
+  function resetPreview(){previewYaw=0;previewPitch=.06;previewZoom=1;previewPanX=previewPanY=0;previewDirty=true;}
   function syncPreview(){
    if(!previewRig)return;
    if(fashionMode){syncFashionPreview();return;}
@@ -3907,6 +3913,10 @@ function makeScarf(){
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     const d=(1.85/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=1.56;
     previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
+    // Translate camera in screen space without changing its orientation.
+    const worldPerPixel=2*d*Math.tan(halfV)/h;
+    const cameraRight=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),cameraUp=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);
+    previewCamera.position.addScaledVector(cameraRight,-previewPanX*w*worldPerPixel).addScaledVector(cameraUp,previewPanY*h*worldPerPixel);
     const shadows=renderer.shadowMap.enabled,scissorTest=renderer.getScissorTest(),worldLift=appearanceUniforms.usagiAmbientLift.value,worldMochiLift=appearanceUniforms.usagiMochiLift.value,worldWarmth=appearanceUniforms.usagiMochiWarmth.value;
     renderer.getViewport(savedViewport);renderer.getScissor(savedScissor);
     try{
@@ -3933,7 +3943,12 @@ function makeScarf(){
   previewHost.addEventListener('pointermove',e=>{
    if(!previewActive)return;e.stopPropagation();const p=pointers.get(e.pointerId);if(!p)return;e.preventDefault();
    const before=span(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
-   if(pointers.size===2)previewChange(0,0,span()/before);else previewChange(-dx*.012,dy*.008);
+   if(pointers.size===2){
+    const width=Math.max(1,previewHost.clientWidth),height=Math.max(1,previewHost.clientHeight);
+    previewPanX=Math.max(-.85,Math.min(.85,previewPanX+dx/(2*width)));
+    previewPanY=Math.max(-.85,Math.min(.85,previewPanY+dy/(2*height)));
+    previewChange(0,0,span()/Math.max(1,before));
+   }else previewChange(-dx*.012,dy*.008);
   },true);
   for(const event of ['pointerup','pointercancel','lostpointercapture'])previewHost.addEventListener(event,e=>{
    if(!previewActive)return;e.stopPropagation();pointers.delete(e.pointerId);if(previewHost.hasPointerCapture(e.pointerId))previewHost.releasePointerCapture(e.pointerId);

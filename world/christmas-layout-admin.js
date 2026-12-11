@@ -2500,7 +2500,12 @@ export function createWinterRideController(){
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
   const s=ca.scale;return {x:ca.x+s*(q.x*Math.cos(a)+q.z*Math.sin(a)),y:s*(q.y+.36),z:ca.z+s*(-q.x*Math.sin(a)+q.z*Math.cos(a)),heading:q.yaw+a+Math.PI/2,scale:1};
  }
- return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
+ function groupSeat(id,index,member){
+  if(id!=='carousel'||!Number.isInteger(index)||index<0||index>=specs.carousel.count||!Number.isInteger(member)||member<0||member>4)return null;
+  const offsets=[0,1,-1,2,-2],seatIndex=mod(index+offsets[member],specs.carousel.count);
+  return {...sample(id,seatIndex),seatIndex};
+ }
+ return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,groupSeat,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
   cabinView(index,yaw,pitch,distance){return winterCabinView(sample('wheel',index),yaw,pitch,distance);},
   release(id){state[id].target=null;},setOccupied(id,v){if(state[id])state[id].occupied=!!v;},occupied:id=>!!state[id]?.occupied,sample};

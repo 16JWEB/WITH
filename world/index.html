@@ -1750,6 +1750,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!academyMode){
    if(!adminArrest2Owned()&&(!danceOwnershipReady||danceOwnershipError||danceOwned.size===0)){const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipError?'보유 춤을 불러오지 못했습니다.':danceOwnershipLoading?'보유 춤 확인 중':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
+    if(adminWorld&&id==='arrest')continue; // Retire legacy Arrest from test UI; keep ownership and assets.
     if(!ownsDance(id))continue;
     const compatible=id==='arrest2'?(!originalPmxTest?.selected||['leni','felix'].includes(originalPmxTest.selected)):!originalPmxTest?.selected||(id==='arrest'&&originalPmxTest.arrestReady)||(id==='firestarter'&&originalPmxTest.firestarterReady);
     const row=document.createElement('div');row.className='dance-product-row dance-owned-row';
@@ -1761,6 +1762,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    return;
   }
   for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
+    if(adminWorld&&id==='arrest')continue; // Retire legacy Arrest from test UI; keep ownership and assets.
    const row=document.createElement('div');row.className='dance-product-row';
    const title=document.createElement('strong');title.textContent=product.name;
    const price=document.createElement('small');price.textContent='우사기 · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';

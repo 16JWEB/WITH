@@ -15,6 +15,20 @@ export function createFelixLocomotion(T,{mesh,group}){
  for(const s of sides){s.armAxis=axis(s.arm,s.elbow);s.foreAxis=axis(s.elbow,s.wrist);s.thighAxis=axis(s.thigh,s.shin);s.shinAxis=axis(s.shin,s.foot);s.footAxis=axis(s.foot,s.toe);if([s.armAxis,s.foreAxis,s.thighAxis,s.shinAxis,s.footAxis].some(v=>v.lengthSq()<.9))throw Error('Felix invalid limb axis');}
  const lowest=()=>Math.min(...sides.flatMap(s=>[point(s.foot).y,point(s.toe).y]));
  const floor=lowest();
+ // Correct the native sagittal torso axis, not a guessed PMX Euler sign.
+ const neck=byName.get('首')||head;
+ function torsoPitch(){const d=point(neck).sub(point(spine));return Math.atan2(d.z,Math.max(.001,d.y));}
+ const restPitch=torsoPitch(),uprightPitch=clamp(restPitch,-2*rad,2*rad);
+ const uprightCorrection=clamp(uprightPitch-restPitch,-15*rad,15*rad);
+ function pitchInMesh(b,angle){if(Math.abs(angle)<1e-6)return;b.updateWorldMatrix(true,false);const axis=V().set(1,0,0).applyQuaternion(mesh.getWorldQuaternion(Q()));if(b.parent)axis.applyQuaternion(b.parent.getWorldQuaternion(Q()).invert());b.quaternion.premultiply(Q().setFromAxisAngle(axis.normalize(),angle)).normalize();b.updateWorldMatrix(false,true);}
+ // Bind-pose shoe surface baseline, measured in parent-local units. Used only
+ // for standing and walking; no collision or jump-height modifications.
+ const gp=mesh.geometry.attributes.position;let minY=Infinity,maxY=-Infinity;
+ for(let j=0;j<gp.count;j++){minY=Math.min(minY,gp.getY(j));maxY=Math.max(maxY,gp.getY(j));}
+ const low=[];for(let j=0;j<gp.count;j++)if(gp.getY(j)<=minY+(maxY-minY)*.065)low.push(j);
+ const sample=low.filter((_,j)=>j%Math.max(1,Math.ceil(low.length/192))===0),sv=V();
+ function soleY(){if(!group.parent||!sample.length)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of sample){mesh.applyBoneTransform(j,sv.fromBufferAttribute(gp,j));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}return y;}
+ const soleFloor=soleY();
  const e=new T.Euler(0,0,0,'XYZ');
  function rotate(b,x=0,y=0,z=0){b.quaternion.copy(rest.get(b)).multiply(Q().setFromEuler(e.set(x*rad,y*rad,z*rad))).normalize();}
  function aim(b,a,d){b.updateWorldMatrix(true,false);const v=d.normalize().applyQuaternion(mesh.getWorldQuaternion(Q())).applyQuaternion(b.getWorldQuaternion(Q()).invert());b.quaternion.multiply(Q().setFromUnitVectors(a,v)).normalize();b.updateWorldMatrix(false,true);}
@@ -75,12 +89,19 @@ export function createFelixLocomotion(T,{mesh,group}){
    for(const s of sides)limbs(s,rush?-24+s.d*12:42*tuck+s.d*9*kick,rush?36:12+63*tuck,rush?-38:32*rising+32*kick+18*apex, rush?25:30+35*rising,.16,rush?26:12*rising);
   }else{
    const bend=landing<.26?Math.sin(Math.PI*smooth(landing/.26)):0;
-   rotate(spine,front*(3*amp+13*fast+10*bend),swing*3*amp,0);
-   rotate(hips,0,-swing*5*amp,swing*2*amp);rotate(chest,0,swing*4*amp);rotate(head,-front*4*fast);
+   rotate(spine,front*(2*amp+8*fast+10*bend),swing*3*amp,0);
+   rotate(hips,0,-swing*4*amp,swing*1.6*amp);rotate(chest,0,swing*3*amp);rotate(head,-front*3*fast);
+   // Stand upright at rest, retaining a controlled forward lean in motion.
+   pitchInMesh(spine,uprightCorrection);
+   pitchInMesh(head,-uprightCorrection*.35);
    for(const s of sides){
     const p=a+(s.d===1?0:Math.PI),f=Math.sin(p),swingLeg=Math.max(0,Math.cos(p)),hip=f*(26*amp+19*fast)+16*bend;
     const knee=5*amp+(38*amp+42*fast)*swingLeg+27*bend;
+    // Keep native leg alignment at idle rather than forcing both legs into
+    // synthetic vertical axes; blend only when the gait or landing needs it.
+    const lower=[s.thigh,s.shin,s.foot,s.toe],idleWeight=1-clamp(amp+bend,0,1);
     limbs(s,hip,knee,-f*(20*amp+22*fast),10+23*amp+53*fast,.12+.05*fast,Math.max(0,-f)*16*fast);
+    for(const b of lower)b.quaternion.slerp(rest.get(b),idleWeight).normalize();
    }
   }
   const duration=mode==='ground'?.20:.12;
@@ -90,7 +111,8 @@ export function createFelixLocomotion(T,{mesh,group}){
   // Root height follows the existing world jump. Ground correction is a
   // heel/toe marker approximation, not a measured skinned-surface foot lock.
   const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;
-  const floorAdjust=clamp((floor-lowest())*group.scale.y,-.32,.42);
+  let floorAdjust=clamp((floor-lowest())*group.scale.y,-.32,.42);
+  if(!air&&mode==='ground'&&fast<.25){const actual=soleY();if(Number.isFinite(soleFloor)&&Number.isFinite(actual))floorAdjust=clamp(soleFloor-actual,-.35,.45);}
   group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale):floorAdjust);
   group.updateMatrixWorld(true);
  }

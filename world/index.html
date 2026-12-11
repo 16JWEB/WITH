@@ -1223,18 +1223,18 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
  }
- let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[];
+ let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
  function setClonePosition(settings,formation,role,slot){const p=settings.layouts[formation-1].positions,other=p.indexOf(slot);if(other<0||role<0||role>=p.length)return false;[p[role],p[other]]=[p[other],p[role]];return true;}
  let cloneFormation=0,formationClones=[],formationAssets=null,formationModule=null,cloneFrameMotion={},cloneFrameDt=0;const cloneGaitPhases={leni:0,felix:0};
  const clonePreviewButton=clonePreviewEnabled?document.createElement('button'):null,clonePreviewChoices=clonePreviewEnabled?document.createElement('div'):null;
- function disposeFormationMember(c){if(!c)return;c.cancelled=true;scene.remove(c.root);if(c.native){c.native.dispose();return;}if(c.model){const skeletons=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)skeletons.add(n.skeleton);});for(const skeleton of skeletons)skeleton?.dispose();}}
+ function disposeFormationMember(c){if(!c)return;c.cancelled=true;c.avatarRuntime?.dispose();scene.remove(c.root);if(c.native){c.native.dispose();return;}if(c.model){const skeletons=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)skeletons.add(n.skeleton);});for(const skeleton of skeletons)skeleton?.dispose();}}
  function clearFormationClones(){for(const c of formationClones)disposeFormationMember(c);formationClones=[];formationAssets?.clear();formationAssets=null;}
- function makeFormationMember(i,id,source,nodes){
-  const root=new T.Group(),c={root,id,source,nodes,model:null,copies:[],standing:null,native:null,cancelled:false,error:null,wasSeated:false,returnPose:null,lastPosition:null};root.name='Formation clone '+(i+1)+' · '+id;root.scale.copy(player.scale);root.visible=false;scene.add(root);
-  if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);}catch(e){disposeFormationMember(c);throw e;}return c;}
+ function makeFormationMember(i,id,source,nodes,avatarKey='',member=null){
+  const root=new T.Group(),c={root,id,source,nodes,model:null,copies:[],standing:null,native:null,cancelled:false,error:null,wasSeated:false,returnPose:null,lastPosition:null,avatarKey,avatarRuntime:null};root.name='Formation clone '+(i+1)+' · '+id;root.scale.copy(player.scale);root.visible=false;scene.add(root);
+  if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);if(id==='usagi'&&member?.avatarMode==='custom'&&cloneAvatarRuntime)c.avatarRuntime=cloneAvatarRuntime.attach(c,member.avatar);}catch(e){disposeFormationMember(c);throw e;}return c;}
   const canAccess=()=>!c.cancelled&&clonePreviewEnabled&&worldAccess()&&!!cloneFormation;
   (formationModule??=import('./formation-character-admin.mjs?v=2').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
   return c;
@@ -1273,8 +1273,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    const source=id==='usagi'?rig:id===main?livePmx:null;
    if(id===main&&id!=='usagi'&&!source)continue;
    let nodes=nodesBySource.get(source);if(!nodes){nodes=[];source?.traverse(n=>nodes.push(n));nodesBySource.set(source,nodes);}
-   const old=formationClones[i],changed=!old||old.id!==id||old.source!==source||old.nodes.length!==nodes.length||nodes.some((n,j)=>n!==old.nodes[j]);
-   if(changed){disposeFormationMember(old);formationClones[i]=makeFormationMember(i,id,source,nodes);}
+   const member=members[i],avatarKey=id==='usagi'&&member?.avatarMode==='custom'&&cloneAvatarRuntime?cloneAvatarRuntime.key(member.avatar):'';
+   const old=formationClones[i],changed=!old||old.id!==id||old.source!==source||old.avatarKey!==avatarKey||old.nodes.length!==nodes.length||nodes.some((n,j)=>n!==old.nodes[j]);
+   if(changed){disposeFormationMember(old);formationClones[i]=makeFormationMember(i,id,source,nodes,avatarKey,member);}
   }
   const offsets=cloneOffsets(cloneSettings,cloneFormation),sin=Math.sin(heading),cos=Math.cos(heading),ground=groundHeightAt(player.position.x,player.position.z),seatPlan=ensureCloneSeatPlan(seat);
   for(let i=0;i<formationClones.length;i++){
@@ -1292,7 +1293,8 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(clone.native){if(root.visible&&!clone.error){const motion=waiting?{blocked:true,speed:0}:seatPlan&&cloneFrameMotion.seat?{...cloneFrameMotion,seat:{...cloneFrameMotion.seat,height:Math.max(0,benchSeatTop(seat.bench)-y)}}:cloneFrameMotion;try{clone.native.update(cloneFrameDt,motion);}catch(e){root.visible=false;clone.error=e?.message||String(e);console.warn('Independent clone pose failed',clone.id,e);}}else if(clone.error)root.visible=false;continue;}
    if(!clone.model)continue;
    if(!seat){if(!clone.standing)clone.standing=nodes.map(n=>({position:n.position.clone(),quaternion:n.quaternion.clone(),scale:n.scale.clone()}));else nodes.forEach((n,j)=>{const p=clone.standing[j];p.position.copy(n.position);p.quaternion.copy(n.quaternion);p.scale.copy(n.scale);});}
-   for(let j=0;j<nodes.length;j++){const from=nodes[j],to=copies[j];if(waiting&&clone.standing){const p=clone.standing[j];to.position.copy(p.position);to.quaternion.copy(p.quaternion);to.scale.copy(p.scale);continue;}to.position.copy(from.position);to.quaternion.copy(from.quaternion);to.scale.copy(from.scale);to.visible=j===0&&clone.id==='usagi'?true:from.visible;if(from.isMesh){to.material=from.material;to.geometry=from.geometry;}if(from.morphTargetInfluences&&to.morphTargetInfluences)for(let k=0;k<from.morphTargetInfluences.length;k++)to.morphTargetInfluences[k]=from.morphTargetInfluences[k];}
+   for(let j=0;j<nodes.length;j++){const from=nodes[j],to=copies[j];if(waiting&&clone.standing){const p=clone.standing[j];to.position.copy(p.position);to.quaternion.copy(p.quaternion);to.scale.copy(p.scale);continue;}to.position.copy(from.position);to.quaternion.copy(from.quaternion);to.scale.copy(from.scale);to.visible=j===0&&clone.id==='usagi'?true:from.visible;if(from.isMesh){if(!clone.avatarRuntime?.protectMaterial(from))to.material=from.material;to.geometry=from.geometry;}if(from.morphTargetInfluences&&to.morphTargetInfluences)for(let k=0;k<from.morphTargetInfluences.length;k++)to.morphTargetInfluences[k]=from.morphTargetInfluences[k];}
+   clone.avatarRuntime?.step(cloneFrameDt,cloneFrameMotion);
   }
  }
  const rockCss=document.createElement('style');rockCss.textContent='.rock-polymorph #touchJump,.rock-polymorph #touchDash,.rock-polymorph #portalSkill{display:none!important}.rock-polymorph [data-key="Space"],.rock-polymorph [data-key="Shift"]{display:none!important}';document.head.append(rockCss);
@@ -1458,7 +1460,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function refreshApprenticeAction(){if(!apprenticeAction)return;const show=!touchInteractionMedia.matches&&nearApprentice();apprenticeAction.hidden=!show;if(!show)return;const p=academyApprentice.label;apprenticePoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(apprenticePoint.x)<=.85&&Math.abs(apprenticePoint.y)<=.85&&Math.abs(apprenticePoint.z)<=1;apprenticeAction.style.left=visible?(apprenticePoint.x*.5+.5)*100+'%':'50%';apprenticeAction.style.top=visible?(.5-apprenticePoint.y*.5)*100+'%':'76%';}
  function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();academyWindowFit?.();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
  function renderCloneSettings(list){
-  const desc=document.createElement('p');desc.textContent='대형 번호와 본체·분신의 위치를 저장합니다. 동일 캐릭터 중복 및 우사기·레니·펠릭스 혼합 소환을 지원합니다. 서로 다른 캐릭터의 춤과 개별 아바타 적용은 연결 대기 중입니다.';desc.style.cssText='font-size:12px;line-height:1.5';list.append(desc);
+  const desc=document.createElement('p');desc.textContent='대형 번호와 본체·분신의 위치를 저장합니다. 동일 캐릭터 중복 및 우사기·레니·펠릭스 혼합 소환을 지원합니다. 우사기 분신은 보유 아바타를 개별 장착할 수 있습니다. 레니·펠릭스 의상 체형 맞춤과 서로 다른 캐릭터의 춤은 연결 대기 중입니다.';desc.style.cssText='font-size:12px;line-height:1.5';list.append(desc);
   const status=document.createElement('small');status.setAttribute('role','status');
   const save=()=>{status.textContent=saveCloneSettings()?'설정 저장 완료':'기기 저장 실패 · 현재 페이지에서만 유지';};
   const makeSelect=(label,options,value,change,parent=list)=>{const row=document.createElement('label');row.style.cssText='display:grid;gap:4px;margin:6px 0;font-size:12px';const t=document.createElement('span');t.textContent=label;const select=document.createElement('select');select.style.cssText='width:100%;min-height:38px';for(const [v,name] of options){const o=document.createElement('option');o.value=v;o.textContent=name;select.append(o);}select.value=String(value);select.onchange=()=>change(select.value);row.append(t,select);parent.append(row);return select;};
@@ -1477,8 +1479,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    makeSelect('자리 번호',layout.positions.map((_,i)=>[i,(i+1)+'번']),layout.positions[r],v=>{setClonePosition(cloneSettings,cloneSettings.formation,r,Number(v));save();renderMotion();},row);
    if(!r)continue;
    const member=layout.members[r-1];
-   makeSelect('캐릭터',[['same','본체와 동일'],['usagi','우사기'],['leni','레니'],['felix','펠릭스']],member.character,v=>{member.character=v;save();},row);
+   makeSelect('캐릭터',[['same','본체와 동일'],['usagi','우사기'],['leni','레니'],['felix','펠릭스']],member.character,v=>{member.character=v;save();renderMotion();},row);
    makeSelect('아바타',[['same','본체와 동일'],['custom','개별 설정']],member.avatarMode,v=>{member.avatarMode=v;save();renderMotion();},row);
+   if(member.avatarMode==='custom'&&(member.character==='leni'||member.character==='felix'||member.character==='same'&&originalPmxTest?.selected)){const info=document.createElement('small');info.textContent='레니·펠릭스: 코디 설정은 저장되지만 전용 체형 맞춤 전까지 실제 착용은 준비 중입니다.';row.append(info);}
    if(member.avatarMode==='custom')for(const [slot,name] of [['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트'],['costume','의상']]){
     const owned=catalog.filter(i=>i.slot===slot),options=[['','착용 안 함'],...owned.map(i=>[i.id,i.name||i.id])];if(!owned.length&&!member.avatar[slot])continue;if(member.avatar[slot]&&!owned.some(i=>i.id===member.avatar[slot]))options.push([member.avatar[slot],member.avatar[slot]+' · 보유 확인 필요']);
     makeSelect(name,options,member.avatar[slot]||'',v=>{if(v)member.avatar[slot]=v;else delete member.avatar[slot];save();},row);
@@ -4170,6 +4173,58 @@ function makeScarf(){
    gamstCostume?.syncGamstGrip(T,rig,cache.get('royal-fan')?.visible?cache.get('royal-fan'):cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun'),activeParts.get('L arm skin'));
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(equipped));storageWarning=false;}catch{storageWarning=true;}}
+  // Each custom Usagi outfit is attached to its own cloned skeleton. Never equip the main rig.
+  if(clonePreviewEnabled){
+   const baseMaterials=new Map(),baseVisibility=new Map();
+   rig.traverse(n=>{if(n.isMesh)baseMaterials.set(n,n.material);baseVisibility.set(n,n.visible);});
+   const pikaNames=new Set(['Sculpted seamless head and body','L arm skin','R arm skin','L leg skin','R leg skin','Ear L','Ear R']);
+   const allowedAvatar=raw=>{const result=normalize(raw);for(const item of items)if(result[item.slot]===item.id&&(!isOwned(item.id)||(isGamst(item)&&!gamstAccess(item))))delete result[item.slot];return result;};
+   const resources=(root,g,m,tx)=>root.traverse(n=>{if(n.geometry)g.add(n.geometry);if(n.material)for(const mat of Array.isArray(n.material)?n.material:[n.material]){if(!mat)continue;m.add(mat);for(const v of Object.values(mat))if(v?.isTexture)tx.add(v);}});
+   cloneAvatarRuntime={
+    key:raw=>JSON.stringify([appearanceRevision,allowedAvatar(raw)]),
+    attach(c,raw){
+     const model=c.model,avatar=allowedAvatar(raw),own=new Map(),geos=new Set(),mats=new Set(),textures=new Set(),sharedG=new Set(),sharedM=new Set(),sharedT=new Set();
+     resources(rig,sharedG,sharedM,sharedT);if(restRig)resources(restRig,sharedG,sharedM,sharedT);
+     const suit=avatar.costume==='pikachu-outfit',dress=avatar.costume==='elsa-dress',tail=avatar.back==='pikachu-tail';
+     const hidden=new Set(),sourceCosmetic=new Set(cache.values());
+     for(let j=0;j<c.nodes.length;j++){
+      const from=c.nodes[j],to=c.copies[j];if(sourceCosmetic.has(from)||hidden.has(from.parent)){hidden.add(from);to.visible=false;}
+      if(from.isMesh&&pikaNames.has(from.name)&&baseMaterials.has(from))to.material=baseMaterials.get(from);
+      if(from.name==='Tail'&&baseVisibility.has(from))to.visible=baseVisibility.get(from);
+     }
+     // All new skinned items bind to the cloned body skeleton, not the player's.
+     const wear=item=>avatar[item.slot]===item.id&&(!suit||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dress||!['neck','top','bottom'].includes(item.slot));
+     const collect=()=>{for(const obj of own.values())resources(obj,geos,mats,textures);};
+     const dispose=()=>{try{pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),false,false);}catch{}for(const obj of own.values())obj.removeFromParent();for(const m of Object.values(materials))sharedM.add(m);for(const g of geos)if(!sharedG.has(g))g.dispose();for(const m of mats)if(!sharedM.has(m))m.dispose();for(const t of textures)if(!sharedT.has(t))t.dispose();};
+     try{
+      for(const item of items){if(!wear(item))continue;let obj=null;
+       if(isGamst(item)&&gamstAccess(item))obj=buildGamst(model,item);
+       else if(isMojiri(item)&&mojiriModule(item))obj=buildMojiri(model,item);
+       else if(isElsa(item)&&elsaCostume)obj=buildElsa(item,model);
+       else if(isPikachu(item)&&pikachuCostume&&item.id==='pikachu-tail'){obj=pikachuCostume.createPikachuSuit(T,pikachuSample,compact);model.add(obj);}
+       else if(isHat(item)){const ear=model.getObjectByName('Ear R')?.parent;if(ear)obj=makeHat(ear,false,item);}
+       else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);model.add(obj);own.set(item.id,obj);collect();fitScarfGroup(obj,scarfShapeKey());}
+       if(obj){own.set(item.id,obj);obj.visible=true;}
+      }
+      collect();pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),suit,tail);
+      for(const n of c.copies)if(n.isMesh&&pikaNames.has(n.name)){const list=Array.isArray(n.material)?n.material:[n.material];for(const m of list)if(m&&!sharedM.has(m)&&![...baseMaterials.values()].includes(m))mats.add(m);}
+     }catch(e){collect();dispose();throw e;}
+     const protectMaterial=from=>pikaNames.has(from.name)&&baseMaterials.has(from);
+     let phase=0;
+     return {protectMaterial,dispose,step(dt,motion){
+      for(let j=0;j<c.nodes.length;j++){const from=c.nodes[j],to=c.copies[j];if(hidden.has(from))to.visible=false;if(from.name==='Tail')to.visible=!tail&&(baseVisibility.get(from)??true);}
+      const drive=Math.min(1,Math.max(0,(motion.speed||0)/Math.max(1,RUN_SPEED))),calm=!!(motion.seat||motion.blocked),yaw=c.root.rotation.y;
+      pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),suit,tail);
+      pikachuCostume?.stepPikachuMotion(own.get('pikachu-tail'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.dashJump,motion.dashJump?.stage==='land',calm);
+      moonCostume?.stepMoonHair(own.get('moon-hair'),dt,drive,calm);moonCostume?.stepMoonWand(own.get('moon-wand'),dt);
+      elsaCostume?.stepElsaClothMotion(own.get('elsa-dress'),own.get('elsa-cape'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
+      elsaCostume?.stepElsaHairMotion(own.get('elsa-hair'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
+      gamstCostume?.syncGamstGrip(T,model,own.get('royal-fan')||own.get('moon-wand')||own.get('gamst-watergun'),activeParts.get('L arm skin'));
+      phase=(phase+dt*(3+drive*7))%(2*Math.PI);const hat=own.get(avatar.head);if(hat?.userData.hatMotion){const p=hat.children.find(n=>n.isGroup);if(p){p.rotation.z=calm?0:Math.sin(phase)*(.009+.045*drive);p.rotation.x=calm?0:Math.cos(phase*2)*.032*drive;}}
+     }};
+    }
+   };
+  }
   apply();
   const css=document.createElement('style');css.textContent=`
    #avatarToggle{display:flex;align-items:center;gap:9px;background:#17283be8;border-color:#8babc8;font-weight:750;min-height:42px;touch-action:manipulation}

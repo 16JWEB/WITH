@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';
+import {SAVE_LOCK,acquireGameLock,withExclusiveSave,enterPublicGame} from '../world/with-save-lock.mjs';
+function fake(){let shared=0,exclusive=false;return {request:async(name,o,fn)=>{assert.equal(name,SAVE_LOCK);if(exclusive||o.mode==='exclusive'&&shared)return fn(null);if(o.mode==='exclusive')exclusive=true;else shared++;try{return await fn({name});}finally{if(o.mode==='exclusive')exclusive=false;else shared--;}}};}
+const locks=fake(),release=await acquireGameLock(locks);assert(release);await assert.rejects(withExclusiveSave(()=>true,locks),/다른 창/);release();await Promise.resolve();await Promise.resolve();assert.equal(await withExclusiveSave(()=>42,locks),42);await assert.rejects(withExclusiveSave(()=>1,null),/Chrome/);assert.equal(await enterPublicGame({locks,storage:{getItem:()=> '1'},win:{}}),false);console.log('Public game and backup lock policy passed');

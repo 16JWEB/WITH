@@ -9,3 +9,8 @@
 - Full snapshot normalizes absent public databases to blank, canonical fingerprint, pre-restore downloadable copy and durable IDB rollback journal. Restore only on home without iframes, explicit confirmation and post-write verification. Recover interrupted restore via home button. Cross-tab game activity is NOT yet globally prevented: require closing all other tabs, and add game entry guards before shipping.
 - Manual Drive overwrite checks the exact fingerprint shown to user. History listing and selection of latest ten implemented; no automatic deletion of older files until live integration test.
 - OAuth ID remains unconfigured. Browser/real save and concurrent tab integration tests required; no main merge.
+
+## Phase 3
+- Same-origin Web Locks shared by public world and stable ABC frames; exclusive lock during backup snapshot and restore. Other active game tabs prevent capture/restore. Restore disabled on browsers without Web Locks; no unsafe fallback. Restore marker blocks fresh public gameplay and BFCache resumes reload. Stable game iframe removed when leaving route. Test world remains separate.
+- Marker set before journal; cleared only after verified apply and journal deletion. In case of crash before journal insertion, recovery clears orphan marker (no writes occurred).
+- Existing deployed old pages do not yet participate in lock; close all old game tabs before rollout. Browser e2e, full key audit and OAuth consent remain outstanding.

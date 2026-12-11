@@ -663,7 +663,7 @@ export function buildChristmas(T){
  const pickMat=new T.MeshBasicMaterial({visible:false});
  for(let i=0;i<3;i++){
   const id='rink-bench-'+i,x=-7+i*7,z=RINK.minZ-3,seatY=.87;
-  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);root.add(group);
+  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);group.scale.x=1.5;root.add(group);
   function part(w,h,d,px,py,pz,mat,shadow=true){const m=new T.Mesh(box,mat);m.scale.set(w,h,d);m.position.set(px,py,pz);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
   for(const dz of [-.30,-.10,.10,.30])part(3.20,.14,.185,0,seatY-.07,dz,benchWood);
   for(const dx of [-1.16,1.16]){
@@ -672,8 +672,8 @@ export function buildChristmas(T){
   }
   part(2.50,.13,.14,0,.59,0,benchEdge);
   const pick=part(3.35,1.03,1.04,0,.515,0,pickMat,false);pick.userData.benchId=id;benchTargets.push(pick);
-  for(const offset of [-1.14,0,1.14])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
-  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
+  for(const offset of [-1.9,-.95,0,.95,1.9])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
+  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
  return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};

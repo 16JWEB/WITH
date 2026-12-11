@@ -2,7 +2,7 @@
 export const SQUARE_SPEC=Object.freeze({x:72,z:72,half:22.5,shop:Object.freeze({x:59.8,z:60.9,w:13,d:10,h:7.8}),fountain:Object.freeze({x:72,z:76,r:4.3}),gate:Object.freeze({x:72,z:50})});
 export const MEADOW_SQUARE_SPEC=Object.freeze({x:65,z:65,half:22.5,shop:Object.freeze({...SQUARE_SPEC.shop,x:SQUARE_SPEC.shop.x-7,z:SQUARE_SPEC.shop.z-7}),fountain:Object.freeze({...SQUARE_SPEC.fountain,x:65,z:69}),gate:Object.freeze({x:65,z:43})});
 export const squareSpec=winter=>winter?SQUARE_SPEC:MEADOW_SQUARE_SPEC;
-export function buildWithSquare(T,{compact=false,winter=true}={}){
+export function buildWithSquare(T,{compact=false,winter=true,fivePerson=false}={}){
  const root=new T.Group(),obstacles=[],benches=[],benchTargets=[],S=SQUARE_SPEC;
  root.name='WITH SQUARE · '+(winter?'Christmas':'Meadow')+' fashion district';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
@@ -102,13 +102,13 @@ export function buildWithSquare(T,{compact=false,winter=true}={}){
  // Two double-sided functional benches, integrated with the existing world seat system.
  const pickMat=new T.MeshBasicMaterial({visible:false});
  for(const [i,x,z] of [[0,64.3,82.9],[1,79.7,82.9]]){
-  const id='square-bench-'+i,seatY=.87;
-  for(const dz of [-.30,-.10,.10,.30])box('wood',x,seatY-.07,z+dz,3.2,.14,.185);
-  for(const dx of [-1.16,1.16])for(const dz of [-.29,.29])box('iron',x+dx,.345,z+dz,.16,.69,.16);
-  box('iron',x,.59,z,2.5,.13,.14);
-  const pick=new T.Mesh(boxGeo,pickMat);pick.scale.set(3.35,1.03,1.04);pick.position.set(x,.515,z);pick.userData.benchId=id;root.add(pick);benchTargets.push(pick);
-  for(const off of [-1.14,0,1.14])solid(x+off,z,.59,seatY,{benchId:id,cameraSpheres:[{x:x+off,y:.52,z,r:.62}]});
-  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
+  const id='square-bench-'+i,seatY=.87,k=fivePerson?1.5:1;
+  for(const dz of [-.30,-.10,.10,.30])box('wood',x,seatY-.07,z+dz,3.2*k,.14,.185);
+  for(const dx of [-1.16,1.16])for(const dz of [-.29,.29])box('iron',x+dx*k,.345,z+dz,.16,.69,.16);
+  box('iron',x,.59,z,2.5*k,.13,.14);
+  const pick=new T.Mesh(boxGeo,pickMat);pick.scale.set(3.35*k,1.03,1.04);pick.position.set(x,.515,z);pick.userData.benchId=id;root.add(pick);benchTargets.push(pick);
+  for(const off of (fivePerson?[-1.9,-.95,0,.95,1.9]:[-1.14,0,1.14]))solid(x+off,z,.59,seatY,{benchId:id,cameraSpheres:[{x:x+off,y:.52,z,r:.62}]});
+  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,...(fivePerson?{seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8]}:{}),front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  // Small winter planters and lanterns. Future shop quadrants remain unobstructed.
  for(const [x,z] of [[51.5,68.5],[66.4,68.5],[77.8,52.6],[77.8,89.8],[66.2,89.8]]){

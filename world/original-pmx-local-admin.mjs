@@ -1,5 +1,7 @@
 // Administrator-only, browser-local PMX inspection.
-// Load dependencies only after a local ZIP is selected; UI remains available on error.
+// Original models stay in browser-local storage; test buttons never open the file picker.
+const DB='WITH.admin.original-pmx.v1',STORE='models';
+function modelStorage(mode,id,file){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('저장소 연결 차단'));req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),op=mode==='readwrite'?store.put(file,id):store.get(id);tx.oncomplete=()=>{db.close();resolve(op.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('저장 실패'));};}catch(e){db.close();reject(e);}};});}
 const ROOT='https://with-local.invalid/';
 const key=s=>s.replace(/\\/g,'/').replace(/^\.\//,'').toLowerCase();
 function dispose(mesh){
@@ -48,27 +50,36 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
  const row=document.createElement('div');row.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
- const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='레니 또는 Felix ZIP을 선택하세요.';
+ const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='등록된 레니 또는 Felix 모델을 바로 테스트합니다. 최초 등록은 아래 ZIP 등록 버튼을 사용하세요.';
  const report=message=>{info.textContent=message;notify?.(message);};
  panel.append(row,info);holder.append(launcher,panel);stage.append(holder);
  launcher.onclick=()=>{if(!canAccess())return;panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));};
 
- const open=document.createElement('button'),reset=document.createElement('button'),turn=document.createElement('button');
- for(const [b,label] of [[open,'Felix / 레니 원본 ZIP'],[reset,'우사기 복원'],[turn,'방향 180°']]){
+ const leni=document.createElement('button'),felix=document.createElement('button'),registerLeni=document.createElement('button'),registerFelix=document.createElement('button'),reset=document.createElement('button'),turn=document.createElement('button');
+ for(const [b,label] of [[leni,'레니 테스트'],[felix,'Felix 테스트'],[registerLeni,'레니 ZIP 등록'],[registerFelix,'Felix ZIP 등록'],[reset,'우사기 복원'],[turn,'방향 180°']]){
   b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:36px;padding:4px 7px;background:#654e85;color:#fff;border:1px solid #ac95cf;border-radius:6px';row.append(b);
  }
  const pick=document.createElement('input');pick.type='file';pick.accept='.zip,application/zip';pick.hidden=true;row.append(pick);
  reset.disabled=turn.disabled=true;
- let current=null,previous=true,busy=false;
+ let current=null,previous=true,busy=false,registrationId=null;
+ const buttons=[leni,felix,registerLeni,registerFelix];
+ const label=id=>id==='leni'?'레니':'Felix';
+ const setBusy=value=>{busy=value;for(const b of buttons)b.disabled=value;};
  function remove(){
   if(!current)return;player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
  }
- open.onclick=()=>{if(canAccess()&&!busy)pick.click();};
+ registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
+ registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
+ leni.onclick=()=>void test('leni');felix.onclick=()=>void test('felix');
+ async function test(id){if(!canAccess()||busy)return;setBusy(true);report(label(id)+' 저장 모델 확인 중');try{const file=await modelStorage('readonly',id);if(!canAccess())return;if(!(file instanceof Blob)){report(label(id)+' 원본이 이 기기에 아직 등록되지 않았습니다. 최초 1회 ZIP 등록이 필요합니다.');return;}await showModel(id,file,false);}catch(e){report('저장 모델 읽기 실패: '+(e?.message||e));}finally{setBusy(false);}}
  reset.onclick=()=>{remove();report('기존 우사기 복원');};
  turn.onclick=()=>{if(current&&canAccess())current.group.rotation.y+=Math.PI;};
  pick.onchange=async()=>{
-  const file=pick.files?.[0];pick.value='';if(!file||!canAccess()||busy)return;
-  busy=true;open.disabled=true;report('PMX 원본과 텍스처 불러오는 중');let mesh=null;
+  const file=pick.files?.[0],id=registrationId;pick.value='';registrationId=null;if(!file||!id||!canAccess()||busy)return;
+  setBusy(true);try{await showModel(id,file,true);}finally{setBusy(false);}
+ };
+ async function showModel(id,file,persist){
+  report(label(id)+' PMX 원본과 텍스처 불러오는 중');let mesh=null;
   try{
    mesh=await load(T,file);if(!canAccess()){dispose(mesh);return;}
    mesh.updateMatrixWorld(true);
@@ -79,9 +90,8 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
    current={group,mesh};mesh=null;reset.disabled=turn.disabled=false;
    const g=current.mesh.geometry;
-   report('PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index.count/3).toLocaleString()+' 삼각형 · 이동 가능, 관절 모션 미연결');
+   let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · 이동 가능, 관절 모션 미연결'+saved);
   }catch(e){dispose(mesh);console.warn('Local PMX failed',e);report('PMX 불러오기 실패: '+(e?.message||e));}
-  finally{busy=false;open.disabled=false;}
- };
+ }
  return {update(){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current)rig.visible=false;},dispose(){remove();holder.remove();}};
 }

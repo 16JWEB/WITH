@@ -23,7 +23,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=1');
+    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=2');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));

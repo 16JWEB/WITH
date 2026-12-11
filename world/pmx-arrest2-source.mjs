@@ -42,7 +42,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   const palmFrame=(points)=>{const z=vec(points[0],points[1]).normalize(),x=vec(points[3],points[2]);x.addScaledVector(z,-x.dot(z)).normalize();const y=z.clone().cross(x).normalize();return x.lengthSq()>.9&&y.lengthSq()>.9?Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)):null;};
   const hand=arm[2],palmCal=fingers.every(a=>a.every(Boolean))?calibrate(hand,palmFrame([p(hand),p(fingers[2][0]),p(fingers[1][0]),p(fingers[4][0])])):null;
   const lengths=a=>[p(a[0]).distanceTo(p(a[1])),p(a[1]).distanceTo(p(a[2]))];
-  return {...s,arm,leg,regular,fingers,toe,footCal:calibrate(leg[2],footBasis),regularFoot:regular?calibrate(regular[2],footBasis):null,palmFrame,palmCal,armLengths:lengths(arm),legLengths:lengths(leg),anchor:null,lastContact:false};
+  return {...s,arm,leg,regular,fingers,toeBone:toe,footCal:calibrate(leg[2],footBasis),regularFoot:regular?calibrate(regular[2],footBasis):null,palmFrame,palmCal,armLengths:lengths(arm),legLengths:lengths(leg),anchor:null,lastContact:false};
  });
  const hips=sides.map(s=>p(s.leg[0])),shoulders=sides.map(s=>p(s.arm[0]));
  const hip=mid(...hips),shoulder=mid(...shoulders);

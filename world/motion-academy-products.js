@@ -10,7 +10,7 @@ export const ARREST_MOTION=Object.freeze({
 
 export const ARREST2_MOTION=Object.freeze({
     id:'arrest2',
-    name:'체포2',
+    name:'체포',
     character:'우사기',
     price:2000,
     asset:'./assets/motion/usagi-arrest2.bin',

@@ -24,7 +24,7 @@ try{
   let fail=true;const storage={get length(){return localStorage.length;},key:i=>localStorage.key(i),getItem:k=>localStorage.getItem(k),removeItem:k=>localStorage.removeItem(k),setItem(k,v){if(fail&&k==='WITH.world.avatar.v1'){fail=false;throw Error('injected write failure');}localStorage.setItem(k,v);}};
   const faulty=createRestore({storage});let rolled=false;try{await faulty.restore(before);}catch(e){rolled=e.message.includes('기존 데이터 복구 완료');}check(rolled,'rollback');check(fingerprint(await capture())===fingerprint(target),'rollback exact');check(!await faulty.pending(),'journal cleared');
   return n;
- });assert.equal(result,13);
+ });assert.equal(result,14);
  await other.evaluate(async()=>{const {acquireGameLock}=await import('/world/with-save-lock.mjs');window.release=await acquireGameLock(navigator.locks);});
  const blocked=await page.evaluate(async()=>{const {withExclusiveSave}=await import('/world/with-save-lock.mjs');try{await withExclusiveSave(()=>true);return false;}catch{return true;}});
  assert(blocked);await other.evaluate(()=>window.release());await other.close();

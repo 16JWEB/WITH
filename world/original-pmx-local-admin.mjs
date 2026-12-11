@@ -1,6 +1,6 @@
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
-import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=7';
+import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=8';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=3';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=1';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';

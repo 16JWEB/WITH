@@ -18,6 +18,13 @@ export function createLeniLocomotion(T,{mesh,group}){
  }
  const footY=()=>Math.min(...sides.flatMap(s=>[s.foot,s.toe].map(b=>mesh.worldToLocal(b.getWorldPosition(V())).y)));
  const floor=footY();let phase=0,walk=0,skip=0,hop=0,airBlend=0;
+ // Sample the actual low shoe mesh vertices in bind pose, not just ankle joints.
+ // Bounded sample pool, no GPU readback and no gameplay root displacement.
+ const gp=mesh.geometry.attributes.position;let lo=Infinity,hi=-Infinity;for(let j=0;j<gp.count;j++){const y=gp.getY(j);lo=Math.min(lo,y);hi=Math.max(hi,y);}
+ const lowVertices=[];for(let j=0;j<gp.count;j++)if(gp.getY(j)<=lo+(hi-lo)*.075)lowVertices.push(j);
+ const stride=Math.max(1,Math.ceil(lowVertices.length/256)),sole=lowVertices.filter((_,j)=>j%stride===0),soleV=V();
+ function soleY(){if(!sole.length||!group.parent)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of sole){mesh.applyBoneTransform(j,soleV.fromBufferAttribute(gp,j));mesh.localToWorld(soleV);group.parent.worldToLocal(soleV);y=Math.min(y,soleV.y);}return y;}
+ const soleFloor=soleY();
  const smooth=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
  const front=sides.reduce((v,s)=>v+mesh.worldToLocal(s.toe.getWorldPosition(V())).sub(mesh.worldToLocal(s.foot.getWorldPosition(V()))).z,0)>=0?1:-1;
  // Fixed pool, local visual effect only, no hit or movement logic.
@@ -98,12 +105,14 @@ export function createLeniLocomotion(T,{mesh,group}){
   if(airMode!=='ground')airAge+=dt;else landingAge+=dt;
   const moving=speed>.08&&!air&&!blocked&&!dashJump,skipping=moving&&dash;
   walk=blend(walk,moving&&!skipping?1:0,12,dt);skip=blend(skip,skipping?1:0,12,dt);airBlend=blend(airBlend,air?1:0,12,dt);
-  const cycle=skipping?.80:Math.max(.65,Math.min(1.15,1.05/Math.max(.75,speed/2.5)));
+  const cycle=skipping?.76:Math.max(.65,Math.min(1.15,1.05/Math.max(.75,speed/2.5)));
   if(moving)phase=(phase+dt/cycle)%1;
   const a=phase*Math.PI*2,amp=walk+skip,rad=Math.PI/180;
-  // Two alternating light hops per gait cycle, in world-height units.
-  const desiredHop=!moving?0:Math.pow(Math.max(0,Math.sin(a*2-.35)),1.25)*.135*skip;
-  hop=blend(hop,desiredHop,22,dt);
+  // Each half-cycle has a brief foot contact followed by a real visual flight arc.
+  // At peak both shoes clear the floor; the gameplay jump state remains zero.
+  const beat=(phase*2)%1,u=T.MathUtils.clamp((beat-.12)/.76,0,1);
+  const flightArc=4*u*(1-u),desiredHop=skipping?.28*flightArc*skip:0;
+  hop=skipping?desiredHop:blend(hop,0,22,dt);
   rotate(spine,(3*walk+7*skip)*front*rad,Math.sin(a)*4*amp*rad,Math.sin(a)*3*skip*rad);
   rotate(pelvis,0,-Math.sin(a)*4*amp*rad,Math.sin(a)*2.5*amp*rad);rotate(head,-3*skip*rad,0,-Math.sin(a)*2*skip*rad);
   for(const s of sides){
@@ -113,7 +122,7 @@ export function createLeniLocomotion(T,{mesh,group}){
    s.arm.quaternion.copy(rest.get(s.arm)).multiply(s.armIdle).normalize();rotate(s.elbow);rotate(s.wrist);
    const weight=Math.min(1,amp),dashWeight=amp>1e-5?skip/amp:0;
    if(weight>.001){
-    const hip=swing*(.50+.42*dashWeight),kneeBack=.10+lift*(.62+.62*dashWeight);
+    const hip=swing*(.50+.42*dashWeight),kneeBack=.10+lift*(.62+.62*dashWeight)+.20*flightArc*dashWeight;
     aim(s.thigh,s.thighAxis,V().set(s.d*.055,-1,front*hip),weight);
     aim(s.shin,s.shinAxis,V().set(s.d*.035,-1,front*(hip-kneeBack)),weight);
     aim(s.foot,s.footAxis,V().set(0,-.10-.28*back,front),weight);
@@ -157,10 +166,14 @@ export function createLeniLocomotion(T,{mesh,group}){
   }
   stepBurst(dt);
   group.position.y=baseY;group.updateMatrixWorld(true);
-  // Approximate ankle/toe clearance (not measured skin contact). Visual hop only;
-  // no alteration of world jump, collisions or movement speed.
+  // Ground normal locomotion uses its old ankle approximation. During skip,
+  // solve the actual sampled shoe clearance first, then add the flight arc.
+  // This avoids a negative floor correction swallowing the small hop.
   const correction=(floor-footY())*group.scale.y;
-  if(Number.isFinite(correction)){const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale):T.MathUtils.clamp(correction,-.25,.35)+hop/Math.max(.001,parentScale));}
+  const parentScale=Math.max(.001,group.parent?group.parent.getWorldScale(V()).y:1);
+  if(air)group.position.y=baseY+Math.max(0,Number(jumpHeight)||0)/parentScale;
+  else if(skipping){const skinned=soleY(),adjust=soleFloor-skinned;const contact=Number.isFinite(adjust)?T.MathUtils.clamp(adjust,-1,1):Number.isFinite(correction)?T.MathUtils.clamp(correction,-1,1):0;group.position.y=baseY+contact+hop/parentScale;}
+  else if(Number.isFinite(correction))group.position.y=baseY+T.MathUtils.clamp(correction,-.25,.35)+(dashJump||blocked?0:hop/parentScale);
   group.updateMatrixWorld(true);
  }
  return {update,reset,dispose(){reset();group.remove(fx);sphere.dispose();ringGeo.dispose();for(const p of particles)p.material.dispose();ring.material.dispose();}};

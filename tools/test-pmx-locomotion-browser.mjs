@@ -11,7 +11,7 @@ let report={ok:false};
 try{
  await page.goto(origin+'/__pmx_test__');
  const actual=await page.evaluate(async()=>{
-  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=7'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=3'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=1');
+  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=8'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=3'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=1');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
   for(const [id,file,factory] of [['leni','Leni.zip',createLeniLocomotion],['felix','Summer%20Fest_Felix.zip',createFelixLocomotion]]){
    const response=await fetch('/world/assets/character-test/'+file);if(!response.ok)throw Error('ZIP unavailable '+id);
@@ -22,10 +22,15 @@ try{
    motion.update(1/60,{});const idle=capture();let walk=0,dash=0;
    for(let i=0;i<60;i++){motion.update(1/60,{speed:3.5});walk=Math.max(walk,delta(idle,capture()));}
    const walking=capture();
-   for(let i=0;i<60;i++){motion.update(1/60,{speed:8.2,dash:true});dash=Math.max(dash,delta(walking,capture()));}
+   // Independent shoe-surface measurement in the actual PMX, world units.
+   motion.reset();let lo=Infinity,hi=-Infinity;for(let j=0;j<g.count;j++){lo=Math.min(lo,g.getY(j));hi=Math.max(hi,g.getY(j));}const shoes=[];for(let j=0;j<g.count;j++)if(g.getY(j)<=lo+(hi-lo)*.075)shoes.push(j);
+   const lowShoe=()=>{parent.updateMatrixWorld(true);let y=Infinity;for(const j of shoes){mesh.applyBoneTransform(j,v.fromBufferAttribute(g,j));mesh.localToWorld(v);y=Math.min(y,v.y);}return y;};
+   const baseline=lowShoe();let hopMin=Infinity,hopMax=-Infinity,airFrames=0;
+   for(let i=0;i<120;i++){motion.update(1/60,{speed:8.2,dash:true,air:false,jumpHeight:0});dash=Math.max(dash,delta(walking,capture()));if(id==='leni'&&i>=30){const clear=lowShoe()-baseline;hopMin=Math.min(hopMin,clear);hopMax=Math.max(hopMax,clear);if(clear>.08)airFrames++;}}
+   if(id==='leni'){assert(hopMax>.18&&hopMin<.08&&airFrames>=25,JSON.stringify({id,hopMin,hopMax,airFrames}));assert.equal(parent.position.y,0);}
    motion.reset();const before=capture();sit.apply(1,.6);const seated=delta(before,capture()),seatY=group.position.y;
    motion.reset();motion.update(1/60,{air:true,jumpCount:1,jumpHeight:.8,verticalSpeed:1});const jumpY=group.position.y*parent.scale.y;
-   motion.reset();const skate=createPmxSkate(T,{mesh,group}),restPose=capture(),beforeQ=group.quaternion.clone();let glide=0,flight=0;for(let i=0;i<30;i++){skate.update(1/60,{skate:{stage:'glide',weight:1,support:0,yaw:0}});glide=Math.max(glide,delta(restPose,capture()));}for(let i=0;i<73;i++){const p=i/72;skate.update(1/60,{jumpHeight:.8,skate:{stage:'flight',progress:p,support:1,yaw:9*Math.PI*p}});flight=Math.max(flight,delta(restPose,capture()));}const skateY=group.position.y*parent.scale.y,backward=Math.abs(group.quaternion.dot(beforeQ));skate.reset();const restored=Math.abs(group.quaternion.dot(beforeQ));results.push({id,bones:mesh.skeleton.bones.length,walk,dash,seated,seatY,jumpY,glide,flight,skateY,backward,restored});motion.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();
+   motion.reset();const skate=createPmxSkate(T,{mesh,group}),restPose=capture(),beforeQ=group.quaternion.clone();let glide=0,flight=0;for(let i=0;i<30;i++){skate.update(1/60,{skate:{stage:'glide',weight:1,support:0,yaw:0}});glide=Math.max(glide,delta(restPose,capture()));}for(let i=0;i<73;i++){const p=i/72;skate.update(1/60,{jumpHeight:.8,skate:{stage:'flight',progress:p,support:1,yaw:9*Math.PI*p}});flight=Math.max(flight,delta(restPose,capture()));}const skateY=group.position.y*parent.scale.y,backward=Math.abs(group.quaternion.dot(beforeQ));skate.reset();const restored=Math.abs(group.quaternion.dot(beforeQ));results.push({id,bones:mesh.skeleton.bones.length,walk,dash,seated,seatY,jumpY,glide,flight,skateY,backward,restored,...(id==='leni'?{hopMin,hopMax,airFrames}:{})});motion.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();
   }
   return results;
  });

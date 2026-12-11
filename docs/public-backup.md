@@ -21,3 +21,6 @@
 - Browser restore and concurrent-tab testing, current main integration and retention pruning still required before release.
 
 - Public arcade keyboard profile `with-world-abc-v1` added; `with-abc-test-v1` excluded. Storage-filter and shared/exclusive lock policy executed in a simulated JS environment; backup modules syntax-compiled. No actual browser storage or Drive calls performed.
+
+## Phase 5
+- Restore rechecks confirmed local snapshot under exclusive lock. Drive upload is read back and verified. Added isolated Chromium/IndexedDB and cross-tab test workflow (uses synthetic coins, not user account). Automatic history deletion and real OAuth setup still gated. Auto-backup in current prototype only runs while home is open with a valid in-memory token; continuous in-game backup/session handoff is not yet implemented.

@@ -159,7 +159,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    if(!file)try{file=await modelStorage('readonly',id);}catch(e){console.warn('Stored model unavailable',e);}
    if(!canAccess())return;
    if(!(file instanceof Blob)){report(label(id)+' 원본 파일을 찾을 수 없습니다. ZIP 등록으로 테스트할 수 있습니다.');return;}
-   await showModel(id,file,false);
+   await showModel(id,file,false);return current?.id===id&&!!current?.locomotion;
   }catch(e){report('원본 모델 읽기 실패: '+(e?.message||e));}
   finally{setBusy(false);}
  }
@@ -190,7 +190,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · '+(current?.locomotion?(id==='leni'?'걷기 / 스킵 대시 / 대시 점프 시험 연결':'걷기 / 달리기 대시 / 회전 도약 시험 연결'):'이동 가능, 관절 모션 미연결: '+(current?.motionError||'원인 미확인'))+saved);
   }catch(e){dispose(mesh);console.warn('Local PMX failed',e);report('PMX 불러오기 실패: '+(e?.message||e));}
  }
- return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},get skateContacts(){return current?.skate?.active?current.skate.contacts:null;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion={}){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(!current)return;rig.visible=false;
+ return {selectForm:id=>test(id),restoreForm:()=>remove(),get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},get skateContacts(){return current?.skate?.active?current.skate.contacts:null;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion={}){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(!current)return;rig.visible=false;
   try{
    // Movement changes player.position/rotation before the PMX pose. Refresh
    // ancestors first so all bone/world-space calculations use this frame.

@@ -1,4 +1,6 @@
 import {createObjectAttachment} from './object-attachment.mjs';
+import {createMovingGraspAudit,evaluateMovingGrasp} from './moving-grasp-audit.mjs';
+import {createObjectContactAudit} from './secondary-hand-correction.mjs';
 import {createAdaptiveGrasp,expandPalmSamples,expandPalmSwivelSamples,graspPairIndices} from './adaptive-grasp.mjs';
 import {createPalmAlignment,palmSwivelQuaternion} from './palm-alignment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
@@ -108,7 +110,18 @@ function verifyPairOrder(check){
  }
  for(let i=1;i<=9;i++)check(JSON.stringify(graspPairIndices([i],"balanced"))===JSON.stringify(graspPairIndices([i])),"single hand unchanged");
 }
+function verifyMovingPolicy(check){
+ for(let j=1;j<=360;j++){
+  const d=j/100000,l={penetrationTolerance:d,gapTolerance:d*5},m={objectPenetrationM:d,selfPenetrationM:d,gapM:d*5,mutualPenetrationM:0,secondaryPositionM:0,secondaryRotationDeg:0,palmFacing:true};
+  check(evaluateMovingGrasp(m,l).withinTolerance,"inclusive existing bounds");
+  for(const k of ["objectPenetrationM","selfPenetrationM","gapM"])check(!evaluateMovingGrasp({...m,[k]:m[k]+1e-8},l).withinTolerance,"reject contact regression");
+  check(!evaluateMovingGrasp({...m,palmFacing:false},l).withinTolerance,"reject palm normal");
+  check(!evaluateMovingGrasp({...m,secondaryPositionM:.006},l).withinTolerance,"reject hand drift");
+  check(!evaluateMovingGrasp({...m,mutualPenetrationM:.002},l).withinTolerance,"reject mutual collision");
+ }
+}
 verifyPairOrder(check);
+verifyMovingPolicy(check);
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),b=createBodyControls(id),h=createHandControls(id);
@@ -145,6 +158,19 @@ for(const id of ['male','female','usagi']){
  check((binding.state==='preview-bound')===dual.allProxyGraspsReady,'real dual attachment gate');
  check(!binding.attachmentAuthorized&&!dual.attachmentAuthorized&&!dual.meshVerified,'dual scope');
  console.log('A09d6 shared object fixture',JSON.stringify({profile:id,selected:dual.selectedSampleIndices,ready:dual.allProxyGraspsReady,binding:binding.state,mutualMm:dual.mutual.maxPenetrationM*1000,reports:Object.fromEntries(['L','R'].map(side=>{const q=dual.reports[side];return [side,{status:q.status,reachMm:q.residual.positionM*1000,rotationDeg:q.residual.rotationDeg,overlapMm:q.maxObjectOverlap===undefined?null:q.maxObjectOverlap*1000,gapMm:q.gaps?Math.max(...contactDigits.map(k=>Math.abs(q.gaps[k])))*1000:null}]})),candidates:dual.diagnostics.map(x=>({indices:x.indices,ready:x.ready,hands:x.hands}))}));
+ check(dual.allProxyGraspsReady,'previous verified dual fixture must remain ready');
+ const moving=createMovingGraspAudit({def:d,attachmentEngine:createObjectAttachment({frames,skeleton:s}),objectAudit:createObjectContactAudit({frames,interHand,geometry:geo,grip,math:gripMath()}),frames,grip,fingers,interHand});
+ const sequence=Array.from({length:13},(_,i)=>{const a=i/12*.18;return {time:i/60,pose:{...dual.pose,root:[0,Math.sin(a),0,Math.cos(a)]},root:m.add(dual.root,[i/12*.03,0,i/12*.02])};});
+ const movingArgs={attachment:binding.attachment,localCapsule:dualObject.capsule,contactDigits:{L:contactDigits,R:contactDigits}};
+ const motion=moving.audit({...movingArgs,frames:sequence});
+ check(motion.checked===13,'all time samples');
+ check(motion.withinSampledTolerance,'common rigid movement retains actual proxy grasp');
+ check(motion.samples.every(x=>x.checkedObjectProxies===32&&x.checkedMutualPairs===256),'all collision pairs');
+ check(!motion.physicalVerified&&!motion.continuousCollisionVerified&&!motion.meshVerified,'motion scope');
+ const broken=sequence.map((f,i)=>i===6?{...f,pose:{...f.pose,upperArmR:m.qnorm(m.mul(f.pose.upperArmR??identity,[0,0,Math.sin(.25),Math.cos(.25)]))}}:f);
+ const negative=moving.audit({...movingArgs,frames:broken});
+ check(!negative.withinSampledTolerance&&negative.firstFailure.time===sequence[6].time,'interior hand drift detected');
+ console.log('A09d7 moving grasp fixture',JSON.stringify({profile:id,samples:motion.checked,ready:motion.withinSampledTolerance,maxGapMm:Math.max(...motion.samples.map(x=>x.metrics.gapM))*1000,maxPenetrationMm:Math.max(...motion.samples.map(x=>x.metrics.objectPenetrationM))*1000,maxSecondaryMm:Math.max(...motion.samples.map(x=>x.metrics.secondaryPositionM))*1000,negativeFirstFailure:negative.firstFailure.time,negativeReasons:negative.firstFailure.failures}));
  const w=s.forward({});
  for(const side of ['L','R']){
   // Calibrate a synthetic capsule to the rest wrist, not a real hand or captured pose.

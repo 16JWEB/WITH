@@ -1,0 +1,142 @@
+/* Shared humanoid adapter. New rigs can supply canonical names in userData.motionBones. */
+const aliases=Object.freeze({
+    pelvis:['hips','pelvis','腰','下半身'],
+    chest:['chest','upperchest','spine2','上半身3','上半身2'],
+    neck:['neck','首'], head:['head','頭'],
+    upperArmL:['leftarm','leftupperarm','lupperarm','左腕'],
+    lowerArmL:['leftforearm','leftlowerarm','lforearm','左ひじ'],
+    handL:['lefthand','leftwrist','lhand','左手首'],
+    upperArmR:['rightarm','rightupperarm','rupperarm','右腕'],
+    lowerArmR:['rightforearm','rightlowerarm','rforearm','右ひじ'],
+    handR:['righthand','rightwrist','rhand','右手首'],
+    thighL:['leftupleg','leftthigh','lthigh','左足'],
+    shinL:['leftleg','leftlowerleg','leftshin','左ひざ'],
+    footL:['leftfoot','leftankle','lfoot','左足首'],
+    thighR:['rightupleg','rightthigh','rthigh','右足'],
+    shinR:['rightleg','rightlowerleg','rightshin','右ひざ'],
+    footR:['rightfoot','rightankle','rfoot','右足首']
+});
+const required=Object.keys(aliases).filter(key=>key!=='neck'&&key!=='head');
+const norm=name=>String(name).normalize('NFKC').toLowerCase().replace(/^mixamorig[:_]?/,'').replace(/[\s._-]/g,'');
+const chains=[
+    [['upperArmL','lowerArmL','handL'],[5,7,62]],
+    [['upperArmR','lowerArmR','handR'],[6,8,41]],
+    [['thighL','shinL','footL'],[9,11,13]],
+    [['thighR','shinR','footR'],[10,12,14]]
+];
+
+const fingerNames=['Thumb','Index','Middle','Ring','Pinky'];
+const pmxFingers=['親指','人指','中指','薬指','小指'];
+const fingerKeys={};
+for(const [side,long,japanese] of [['L','Left','左'],['R','Right','右']]){
+    for(let finger=0;finger<fingerNames.length;finger++){
+        for(let joint=1;joint<=3;joint++){
+            const name=fingerNames[finger];
+            fingerKeys[name+joint+side]=[
+                long+'Hand'+name+joint,long+name+joint,
+                japanese+pmxFingers[finger]+(finger===0?joint-1:joint)
+            ];
+        }
+    }
+}
+
+export function resolveDanceSkeleton(rig){
+    const explicit=rig.userData.motionBones??{}, bones=new Map(), repeated=new Set();
+    rig.traverse(bone=>{
+        if(!bone.isBone)return;
+        const key=norm(bone.name);
+        if(bones.has(key))repeated.add(key);
+        else bones.set(key,bone);
+    });
+    const mapping={};
+    for(const [key,choices] of Object.entries({...aliases,...fingerKeys})){
+        const selected=typeof explicit[key]==='string'
+            ? rig.getObjectByName(explicit[key])
+            : choices.map(norm).filter(candidate=>!repeated.has(candidate)).map(candidate=>bones.get(candidate)).find(Boolean);
+        if(selected?.isBone)mapping[key]=selected;
+    }
+    const missing=required.filter(key=>!mapping[key]);
+    const descendant=(bone,ancestor)=>{
+        for(let n=bone.parent;n;n=n.parent)if(n===ancestor)return true;
+        return false;
+    };
+    const malformed=chains.filter(([a,b,c])=>mapping[a]&&mapping[b]&&mapping[c]&&
+        (!descendant(mapping[b],mapping[a])||!descendant(mapping[c],mapping[b]))).map(([a])=>a[0]);
+    return {mapping,missing,malformed,compatible:!missing.length&&!malformed.length};
+}
+
+export function decodeSharedDance(buffer){
+    const data=new DataView(buffer);
+    if(data.byteLength<12||data.getUint32(0)!==0x57444332){
+        throw Error('Invalid shared dance motion header');
+    }
+    const count=data.getUint32(4,true),fps=data.getUint16(8,true),joints=data.getUint16(10,true);
+    if(count<1||fps<1||joints!==70||data.byteLength!==12+count*joints*3*2){
+        throw Error('Invalid shared dance motion length');
+    }
+    return {fps,count,positions:new Int16Array(buffer,12)};
+}
+
+export function bindSharedDance(T,rig,clip){
+    const {mapping,missing,malformed,compatible}=resolveDanceSkeleton(rig);
+    if(!compatible)throw Error('Dance skeleton mapping incomplete: '+[...missing,...malformed].join(', '));
+    const rigFacing=new T.Quaternion(),parentFacing=new T.Quaternion();
+    const point=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+    const delta=new T.Vector3(),pose=new T.Quaternion();
+    const definitions=[];
+    rig.updateWorldMatrix(true,true);
+    function define(joint,child,source,target){
+        const n=mapping[joint], next=mapping[child];
+        if(!n||!next)return;
+        const anchor=n.getWorldPosition(new T.Vector3());
+        const axis=n.worldToLocal(next.getWorldPosition(new T.Vector3())).normalize();
+        if(axis.lengthSq()<.8||!Number.isFinite(anchor.lengthSq()))return;
+        definitions.push({n,axis,rest:n.quaternion.clone(),source,target});
+    }
+    define('pelvis','chest',-1,-2);
+    define('neck','head',69,0);
+    for(const [[first,second,end],[p0,p1,p2]] of chains){
+        define(first,second,p0,p1);
+        define(second,end,p1,p2);
+    }
+    for(const [side,wrist] of [['L',62],['R',41]]){
+        define('hand'+side,'Middle1'+side,wrist,wrist-9);
+        for(let finger=0;finger<fingerNames.length;finger++){
+            const key=fingerNames[finger];
+            const base=wrist-20+finger*4+3;
+            define(key+'1'+side,key+'2'+side,base,base-1);
+            define(key+'2'+side,key+'3'+side,base-1,base-2);
+        }
+    }
+    function sourcePoint(frame,joint,out){
+        const offset=frame*210;
+        const take=i=>out.fromArray(clip.positions,offset+i*3).multiplyScalar(.0001);
+        if(joint>=0)return take(joint);
+        const [left,right]=joint===-1?[9,10]:[5,6];
+        take(left);
+        point.fromArray(clip.positions,offset+right*3).multiplyScalar(.0001);
+        return out.lerp(point,.5);
+    }
+    const restore=()=>{for(const item of definitions)item.n.quaternion.copy(item.rest);};
+    return {
+        duration:clip.count/clip.fps,
+        apply(seconds){
+            const current=Math.min(clip.count-1,Math.max(0,Math.floor(seconds*clip.fps)));
+            rig.getWorldQuaternion(rigFacing);
+            restore();
+            rig.updateWorldMatrix(true,true);
+            for(const {n,axis,rest,source,target} of definitions){
+                sourcePoint(current,source,a);
+                sourcePoint(current,target,b);
+                delta.copy(b).sub(a);
+                if(delta.lengthSq()<1e-9)continue;
+                n.parent.getWorldQuaternion(parentFacing).invert();
+                delta.normalize().applyQuaternion(rigFacing).applyQuaternion(parentFacing);
+                pose.setFromUnitVectors(axis.clone().applyQuaternion(rest),delta).multiply(rest);
+                n.quaternion.copy(pose);
+                n.updateMatrixWorld(true);
+            }
+        },
+        dispose(){restore();rig.updateWorldMatrix(true,true);}
+    };
+}

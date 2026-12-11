@@ -11,11 +11,11 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  // Match rig-v3's fixed ring topology. Refuse incompatible geometry rather than corrupt it.
  if(original.attributes.position.count!==777||indices.length!==4464)throw Error('Unexpected V3 arm topology: '+original.attributes.position.count+'/'+indices.length);
  const vertex=(r,j)=>1+(r-1)*25+j,vec=i=>new T.Vector3(...xyz.slice(i*3,i*3+3));
- const remove=new Set(),extra=[],digits=[],patchVertices=[],down=new T.Vector3(0,-1,0),wristY=-.388;
+ const remove=new Set(),extra=[],digits=[],patchVertices=[],inflationDeltas=[],down=new T.Vector3(0,-1,0),wristY=-.388;
  const mirrorStart=j=>side===1?j:12-j-2;
  const patches=[{name:'thumb',r:23,j:1,len:.071,rad:.035},{name:'index',r:27,j:1,len:.075,rad:.034},{name:'middle',r:27,j:4,len:.080,rad:.035},{name:'ring',r:27,j:7,len:.075,rad:.033},{name:'pinky',r:27,j:10,len:.061,rad:.030}];
  if(continuous){
-  const lengths=[.092,.13,.127,.077,.106];
+  const lengths=[.080,.105,.105,.073,.084];
   patches.forEach((patch,i)=>{patch.len=lengths[i];});
  }
  function addVertex(neutral,extended,b0,b1,mix,attach=0){
@@ -33,7 +33,7 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    // Keep the fist's original indices. Move only the vertices around each
    // fingertip, with the edges of the patch still weighted to the wrist.
    const row=r+1,column=j+1,thumb=p.name==='thumb';
-   const affected=[];
+   const affected=[],inflation=[];
    for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
     const id=vertex(row+dy,column+dx);
     affected.push(id);
@@ -44,13 +44,17 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
     target[k]+=thumb?side*.045*influence:0;
     target[k+1]-=p.len*influence;
     // Expand the existing skin sideways around the crown, not separate finger geometry.
-    const sideWidth=.10*Math.sin(Math.PI*(dy+2)/4);
-    target[k]+=(xyz[k]-center.x)*sideWidth;
-    target[k+2]+=(xyz[k+2]-center.z)*sideWidth+.014*influence;
+    const crown=Math.sin(Math.PI*(dy+2)/4),sideWidth=.24*crown;
+    // A radial bulge in the original palm cross-section, independent of axial stretch.
+    const radial=new T.Vector3(center.x,0,center.z).normalize();
+    const bx=(xyz[k]-center.x)*sideWidth+radial.x*.012*crown;
+    const bz=(xyz[k+2]-center.z)*sideWidth+radial.z*.012*crown;
+    inflation.push({id,x:bx,y:0,z:bz});
+    target[k+2]+=.014*influence;
     si.splice(w,4,2,bidx,bidx+1,bidx+2);
     sw.splice(w,4,1-influence,influence*(1-influence),tip*(1-tip),tip*tip);
    }
-   patchVertices.push(affected);
+   patchVertices.push(affected);inflationDeltas.push(inflation);
    digits.push({name:p.name,root,bones,length:p.len});
    continue;
   }
@@ -91,6 +95,8 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    }
    return new T.Float32BufferAttribute(delta,3);
   });
+  // Independent volume targets allow the rounded skin to expand before extending.
+  for(const patch of inflationDeltas){const d=new Float32Array(xyz.length);for(const v of patch){d[v.id*3]=v.x;d[v.id*3+1]=v.y;d[v.id*3+2]=v.z;}geo.morphAttributes.position.push(new T.Float32BufferAttribute(d,3));}
   // Recompute smooth normals for each relative shape instead of retaining fist shading.
   geo.morphAttributes.normal=geo.morphAttributes.position.map(delta=>{
    const g=new T.BufferGeometry(),p=new Float32Array(xyz.length);
@@ -176,7 +182,10 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
   if(!continuous){skin.morphTargetInfluences[0]=value;return;}
   for(const [i,digit] of digits.entries()){
    const curl=digit.bones.reduce((sum,b)=>sum+Math.abs(b.quaternion.x),0);
-   skin.morphTargetInfluences[i]=value*(1-.89*smooth(curl/.80));
+   const extension=smooth(value)*(1-.89*smooth(curl/.80));
+   const volume=smooth(value/.65)*(1-.55*smooth(curl/.80));
+   skin.morphTargetInfluences[i]=extension;
+   skin.morphTargetInfluences[i+digits.length]=volume;
   }
  }
  function blend(from,to,t){const a=pose(from),b=pose(to),f=smooth(t);render(a.amount+(b.amount-a.amount)*f,a.quats.map((q,i)=>q.clone().slerp(b.quats[i],f)));}

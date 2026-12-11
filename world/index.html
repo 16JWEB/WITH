@@ -1249,7 +1249,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
  }
- let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarOwnershipReady=()=>false,cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
+ let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarEligibleItems=()=>[],cloneAvatarOwnershipReady=()=>false,cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  // Clone presets are independent snapshots; the active-settings key remains unchanged.
@@ -3341,7 +3341,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
-  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id)&&(!isGamst(i)||gamstAccess(i)));cloneAvatarOwnershipReady=()=>ownershipReady;cloneAvatarIcon=setFashionIcon;}
+  if(clonePreviewEnabled){cloneAvatarEligibleItems=()=>items.filter(i=>isOwned(i.id)&&(!isGamst(i)||gamstAccess(i)));cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id)&&(!isGamst(i)||gamstAccess(i)));cloneAvatarOwnershipReady=()=>ownershipReady;cloneAvatarIcon=setFashionIcon;}
   const AVATAR_SETS=allAvatarSets.filter(set=>(set.id!=='moon'||(worldAccess()&&moonCostume))&&(set.id!=='royal'||(adminWorld&&royalCostume)));
   if(clonePreviewEnabled){
    cloneAvatarSets=()=>AVATAR_SETS.map(set=>({set,parts:ownedSetParts(set,cloneAvatarCatalog(),()=>true)})).filter(entry=>entry.parts.length);
@@ -4575,12 +4575,12 @@ function makeScarf(){
    const baseMaterials=new Map(),baseVisibility=new Map();
    rig.traverse(n=>{if(n.isMesh)baseMaterials.set(n,n.material);baseVisibility.set(n,n.visible);});
    const pikaNames=new Set(['Sculpted seamless head and body','L arm skin','R arm skin','L leg skin','R leg skin','Ear L','Ear R']);
-   const allowedAvatar=raw=>filterCloneAvatar(normalize(raw),cloneAvatarCatalog());
+   const allowedAvatar=raw=>filterCloneAvatar(normalize(raw),cloneAvatarEligibleItems());
    const resources=(root,g,m,tx)=>root.traverse(n=>{if(n.geometry)g.add(n.geometry);if(n.material)for(const mat of Array.isArray(n.material)?n.material:[n.material]){if(!mat)continue;m.add(mat);for(const v of Object.values(mat))if(v?.isTexture)tx.add(v);}});
    cloneAvatarRuntime={
     selection:member=>member?.avatarMode==='custom'?member.avatar:equipped,
     key:raw=>JSON.stringify([appearanceRevision,allowedAvatar(raw)]),
-    pmxSelection(member){const raw=member?.avatarMode==='custom'?member.avatar:equipped;return filterCloneAvatar(raw,cloneAvatarCatalog(),'leni').hands||null;},
+    pmxSelection(member){const raw=member?.avatarMode==='custom'?member.avatar:equipped;return filterCloneAvatar(raw,cloneAvatarEligibleItems(),'leni').hands||null;},
     attachPmx(mod,profile,id){
      if(!mod.FITTED_PMX_ITEMS.includes(id)||!isOwned(id))throw Error('Unsupported or unowned accessory');
      const item=items.find(x=>x.id===id&&x.slot==='hands');if(!item||!gamstAccess(item))throw Error('Accessory unavailable');

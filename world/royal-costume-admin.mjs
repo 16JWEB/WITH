@@ -5,26 +5,34 @@ export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-shoes',slot:'feet',name:'왕실 목화',icon:'👞',description:'둥근 앞코, 독립 밑창과 입체적인 발목 입구의 검은 왕실 목화'},
  {id:'royal-fan',slot:'hands',name:'황금 사군자 접부채',icon:'🪭',description:'금빛 매화·난초·국화·대나무 · 10초 정지 후 얼굴에 살살 네 번 부채질'}
 ].map(Object.freeze));
-// Procedural test artwork, replaceable with final PC embroidery texture.
+// Goldwork embroidery: stitched silk ground, raised satin thread, scales and couched border.
 export function royalDragonArtwork(T,compact=false){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=compact?384:512;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=compact?512:768;
  const c=canvas.getContext('2d');c.scale(canvas.width/512,canvas.height/512);
- const gold=c.createLinearGradient(70,30,430,470);gold.addColorStop(0,'#fff0ad');gold.addColorStop(.32,'#d8a447');gold.addColorStop(.55,'#ffe4a0');gold.addColorStop(.78,'#ae7527');gold.addColorStop(1,'#f5cd70');
+ const gold=c.createLinearGradient(70,30,430,470);gold.addColorStop(0,'#fff5c0');gold.addColorStop(.25,'#c68a29');gold.addColorStop(.47,'#fce49a');gold.addColorStop(.68,'#b87822');gold.addColorStop(.86,'#ffe4a2');gold.addColorStop(1,'#d39835');
  c.lineCap='round';c.lineJoin='round';
  function path(w,draw,color=gold){c.beginPath();draw(c);c.strokeStyle=color;c.lineWidth=w;c.stroke();}
  function dot(x,y,r,color=gold){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();}
- c.beginPath();c.arc(256,256,238,0,Math.PI*2);c.fillStyle='#78152b';c.fill();
- for(const [r,w] of [[234,9],[218,3],[202,3]])path(w,p=>p.arc(256,256,r,0,Math.PI*2));
+ c.beginPath();c.arc(256,256,238,0,Math.PI*2);c.fillStyle='#701027';c.fill();
+ c.save();c.clip();for(let y=18;y<494;y+=3){path(.65,p=>{p.moveTo(18,y);p.lineTo(494,y);},y%2?'#8d2033':'#590d23');}for(let x=18;x<494;x+=5)path(.5,p=>{p.moveTo(x,18);p.lineTo(x,494);},'#7c172d');c.restore();
+ for(const [r,w] of [[234,10],[218,3],[202,2]]){path(w+2,p=>p.arc(256,256,r,0,Math.PI*2),'#573112');path(w,p=>p.arc(256,256,r,0,Math.PI*2));}
+ for(let i=0;i<220;i++){const a=i*Math.PI/110;path(1.8,p=>{p.moveTo(256+230*Math.cos(a),256+230*Math.sin(a));p.lineTo(256+238*Math.cos(a+.012),256+238*Math.sin(a+.012));},i%3?'#f8df92':'#a66b25');}
  for(let i=0;i<48;i++){const a=i*Math.PI/24,x=256+226*Math.cos(a),y=256+226*Math.sin(a);path(3,p=>{p.moveTo(x-3*Math.sin(a),y+3*Math.cos(a));p.lineTo(x+3*Math.sin(a),y-3*Math.cos(a));});}
  // Coiling body and finer alternating gold thread strokes.
  const body=p=>{p.moveTo(304,145);p.bezierCurveTo(412,163,389,280,286,280);p.bezierCurveTo(166,280,146,185,217,183);p.bezierCurveTo(275,181,307,347,198,364);p.bezierCurveTo(153,373,117,340,137,314);};
- path(37,body,'#8b5620');path(29,body);path(12,body,'#9b621f');
+ path(49,body,'#4c2713');path(44,body,'#96601f');path(39,body);path(12,body,'#bf8331');
+ // Draw overlapping rows of individually outlined fish-scale stitches along the curved body.
+ const curves=[[[304,145],[412,163],[389,280],[286,280]],[[286,280],[166,280],[146,185],[217,183]],[[217,183],[275,181],[307,347],[198,364]],[[198,364],[153,373],[117,340],[137,314]]];
+ for(const points of curves){const [a,b,d,e]=points;const at=t=>a.map((x,i)=>(1-t)**3*x+3*(1-t)**2*t*b[i]+3*(1-t)*t*t*d[i]+t**3*e[i]);const length=Array.from({length:24},(_,i)=>{const p=at(i/24),q=at((i+1)/24);return Math.hypot(q[0]-p[0],q[1]-p[1]);}).reduce((x,y)=>x+y,0);const steps=Math.max(5,Math.round(length/10));for(let i=1;i<steps;i++){const t=i/steps,p=at(t),q=at(Math.min(1,t+.012)),theta=Math.atan2(q[1]-p[1],q[0]-p[0]);c.save();c.translate(...p);c.rotate(theta);for(const k of [-1,0,1]){const x=k===0?0:4,y=k*11;path(1.8,z=>{z.moveTo(x-5,y-6);z.quadraticCurveTo(x+7,y,x-5,y+6);},'#8c561c');path(.9,z=>{z.moveTo(x-4,y-5);z.quadraticCurveTo(x+6,y,x-4,y+5);},'#fff0ac');}c.restore();}}
  const scales=[[334,165],[354,186],[360,209],[350,235],[330,253],[303,266],[276,267],[247,261],[222,250],[199,227],[194,204],[220,199],[241,217],[252,242],[257,270],[249,300],[231,327],[205,345],[176,350],[151,336]];
- for(const [x,y] of scales)path(2,p=>{p.moveTo(x-7,y-4);p.quadraticCurveTo(x,y+8,x+7,y-4);},'#fff1a8');
+ // The original centerline marks are superseded by the three scale rows above.
  // Dragon head, horns, whiskers and open jaw.
  c.beginPath();c.moveTo(303,145);c.bezierCurveTo(276,152,247,143,245,120);c.lineTo(219,110);c.lineTo(243,92);c.bezierCurveTo(270,75,314,90,326,111);c.lineTo(350,117);c.lineTo(328,137);c.closePath();c.fillStyle=gold;c.fill();c.strokeStyle='#955f22';c.lineWidth=3;c.stroke();
  path(8,p=>{p.moveTo(272,99);p.quadraticCurveTo(254,70,269,53);p.moveTo(292,96);p.quadraticCurveTo(310,66,306,51);p.moveTo(263,76);p.lineTo(248,66);p.moveTo(308,72);p.lineTo(323,62);});
- dot(271,114,8,'#5c2025');dot(269,112,3,'#fff9d6');
+ // Embroidered mane, brow, cheek, nostril and teeth give the face a defined silhouette.
+ for(let i=0;i<9;i++){const x=286+i*4,y=94+Math.sin(i*.7)*6;path(4,p=>{p.moveTo(x,y+19);p.quadraticCurveTo(x+12,y-5,x+20,y-12);},i%2?'#b47827':'#ffe6a1');}
+ path(5,p=>{p.moveTo(258,105);p.quadraticCurveTo(270,98,283,108);},'#704016');dot(271,114,8,'#5c2025');dot(269,112,3,'#fff9d6');dot(238,112,3,'#704016');
+ path(3,p=>{p.moveTo(253,132);p.lineTo(251,141);p.lineTo(258,136);p.moveTo(262,132);p.lineTo(261,141);p.lineTo(267,135);},'#fff0bd');
  path(5,p=>{p.moveTo(245,129);p.quadraticCurveTo(209,136,181,112);p.moveTo(247,132);p.quadraticCurveTo(207,158,173,151);p.moveTo(283,143);p.quadraticCurveTo(281,167,263,173);});
  path(4,p=>{p.moveTo(244,127);p.lineTo(261,130);p.lineTo(254,137);},'#704322');
  // Four limbs, each with five curved claw strokes.
@@ -37,6 +45,10 @@ export function royalDragonArtwork(T,compact=false){
   path(5,p=>{p.moveTo(x-24,y+9);p.bezierCurveTo(x-35,y-8,x-8,y-18,x-5,y-4);p.bezierCurveTo(x-4,y-24,x+24,y-22,x+20,y-4);p.bezierCurveTo(x+37,y-14,x+41,y+8,x+18,y+9);p.lineTo(x-24,y+9);});
  }
  dot(207,112,12,'#be3a2d');path(4,p=>p.arc(207,112,14,0,Math.PI*2));
+ // Fine gold filament shading follows alternating stitch directions. Preserve the red silk and alpha.
+ const pixels=c.getImageData(0,0,canvas.width,canvas.height),data=pixels.data,w=canvas.width,unit=w/512;
+ for(let y=0;y<w;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];if(data[i+3]<32||r<105||g<r*.55||b>g*.92)continue;const xx=x/unit,yy=y/unit,dir=(Math.floor(xx/13)+Math.floor(yy/17))%2?1:-1;const phase=(xx+dir*yy*.67)*Math.PI*2/2.5;const ridge=.76+.25*Math.pow(.5+.5*Math.cos(phase),2)+.14*Math.pow(.5+.5*Math.cos((yy-dir*xx*.22)*Math.PI*2/6.1),5);for(let k=0;k<3;k++)data[i+k]=Math.min(255,data[i+k]*ridge);}
+ c.putImageData(pixels,0,0);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
 }
 
@@ -211,12 +223,12 @@ export function createRoyalItem(T,id,model,sample,compact=false){
    for(const x of [-1,1]){const pin=add(pinGeo,beltGold,group);pin.position.set(x*(i===0?.080:.057),0,.012);}
   }
   // Embroidery is a thin curved fabric overlay, not a metal disk.
-  const dragonMap=royalDragonArtwork(T,compact),embroidery=new T.MeshStandardMaterial({map:dragonMap,transparent:true,alphaTest:.06,depthWrite:true,roughness:.78,metalness:.12,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
+  const dragonMap=royalDragonArtwork(T,compact),embroidery=new T.MeshStandardMaterial({map:dragonMap,bumpMap:dragonMap,bumpScale:compact?.0014:.0022,transparent:true,alphaTest:.06,depthWrite:true,roughness:.59,metalness:.20,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
   function badge(parent,label,material,point){
    const mesh=panel(parent,label,material,16,24,(v,u)=>point(u,v));const uv=[];for(let i=0;i<=16;i++)for(let j=0;j<=24;j++)uv.push(j/24,i/16);
    mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));return mesh;
   }
-  badge(upper,'Front golden dragon embroidery',embroidery,(u,v)=>fit(.482+.105*v,(u-.5)*.60,.067));
+  badge(upper,'Front golden dragon embroidery',embroidery,(u,v)=>fit(.480+.110*v,(u-.5)*.47,.067));
   badge(upper,'Back golden dragon embroidery',embroidery,(u,v)=>fit(.492+.213*v,Math.PI+(u-.5)*.64,.067));
   // Subtle gold edging on the red front seams.
   const stitchMat=mat(0xd6a34a,.20);

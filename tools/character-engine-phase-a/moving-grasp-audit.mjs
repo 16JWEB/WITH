@@ -1,3 +1,4 @@
+import {graspEvidenceMatches} from './grasp-evidence.mjs';
 // A09d7: sampled dual-grasp contact evidence; no physical or continuous collision authorization.
 export function evaluateMovingGrasp(metrics,{penetrationTolerance,gapTolerance,mutualTolerance=.001,positionTolerance=.005,rotationToleranceDeg=3}){
  const keys=["objectPenetrationM","selfPenetrationM","gapM","mutualPenetrationM","secondaryPositionM","secondaryRotationDeg"];
@@ -12,6 +13,7 @@ export function createMovingGraspAudit({def,attachmentEngine,objectAudit,frames,
  if(!Number.isFinite(p?.digit)||p.digit<=0)throw Error("invalid digit scale");
  function audit({attachment,localCapsule,contactDigits,frames:sequence,positionTolerance=.005,rotationToleranceDeg=3}={}){
   if(!attachment?.secondarySide||!Array.isArray(sequence)||sequence.length<2||sequence.length>600||sequence.some((x,i)=>!Number.isFinite(x?.time)||x.time<0||(i>0&&x.time<=sequence[i-1].time)||!x.pose||!Array.isArray(x.root)||x.root.length!==3||!x.root.every(Number.isFinite)))throw Error("invalid moving grasp sequence");
+  if(attachment.graspEvidence&&!graspEvidenceMatches(attachment.graspEvidence,{capsule:localCapsule,contactDigits}))throw Error("moving grasp evidence mismatch");
   const limits={penetrationTolerance:p.digit*.02,gapTolerance:p.digit*.15,positionTolerance,rotationToleranceDeg};
   const samples=sequence.map(f=>{
    const attached=attachmentEngine.sample({attachment,pose:f.pose,root:f.root,positionTolerance,rotationToleranceDeg});
@@ -24,7 +26,7 @@ export function createMovingGraspAudit({def,attachmentEngine,objectAudit,frames,
    return {time:f.time,metrics,...evaluateMovingGrasp(metrics,limits),object,checkedObjectProxies:contact.checked,checkedMutualPairs:mutual.checked};
   });
   const firstFailure=samples.find(s=>!s.withinTolerance)??null;
-  return {samples,checked:samples.length,withinSampledTolerance:firstFailure===null,firstFailure,limits,attachmentAuthorized:false,physicalVerified:false,continuousCollisionVerified:false,meshVerified:false};
+  return {samples,shapeEvidenceMatched:!!attachment.graspEvidence,checked:samples.length,withinSampledTolerance:firstFailure===null,firstFailure,limits,attachmentAuthorized:false,physicalVerified:false,continuousCollisionVerified:false,meshVerified:false};
  }
  return {audit};
 }

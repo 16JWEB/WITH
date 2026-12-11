@@ -1,3 +1,4 @@
+import {freezeGraspEvidence,graspEvidenceMatches} from './grasp-evidence.mjs';
 // A09d1: single-hand rigid synthetic preview binding; never physical authorization.
 // A09d2: explicit primary-hand ownership and secondary-hand agreement.
 export function attachmentAgreement(positionM,rotationDeg,positionTolerance=.005,rotationToleranceDeg=3){
@@ -24,9 +25,15 @@ export function createObjectAttachment({frames,skeleton}){
    if(!evidence||!attachmentAgreement(...Object.values(frames.measure(world,identity,evidence)),1e-9,1e-7))
     return {state:"rejected",reason:"object frame evidence mismatch",attachment:null,attachmentAuthorized:false,physicalVerified:false};
   }
+  let graspEvidence=null;
+  if(graspResult.graspEvidence){
+   const e=graspResult.graspEvidence;
+   if(!object.capsule||!graspEvidenceMatches(e,{capsule:object.capsule,contactDigits:e.contactDigits}))return {state:"rejected",reason:"object shape evidence mismatch",attachment:null,attachmentAuthorized:false,physicalVerified:false};
+   graspEvidence=freezeGraspEvidence(e.capsule,e.contactDigits);
+  }
   const relative=frames.compose(frames.inverse(hand),world);
   const secondaryRelative=secondarySide?freezeFrame(frames.compose(frames.inverse(skeleton.forward(pose,root)["hand"+secondarySide]),world)):null;
-  const attachment=Object.freeze({objectId,side,relative:freezeFrame(relative),secondarySide,secondaryRelative,mode});
+  const attachment=Object.freeze({objectId,side,relative:freezeFrame(relative),secondarySide,secondaryRelative,mode,graspEvidence});
   return {state:"preview-bound",attachment,object:copy(world),attachmentAuthorized:false,physicalVerified:false};
  }
  function sample({attachment,pose={},root=[0,0,0],positionTolerance=.005,rotationToleranceDeg=3}={}){

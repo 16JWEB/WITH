@@ -1,3 +1,4 @@
+import {freezeGraspEvidence,graspEvidenceMatches} from './grasp-evidence.mjs';
 import {createObjectAttachment} from './object-attachment.mjs';
 import {createMovingGraspAudit,evaluateMovingGrasp} from './moving-grasp-audit.mjs';
 import {createObjectContactAudit} from './secondary-hand-correction.mjs';
@@ -120,7 +121,20 @@ function verifyMovingPolicy(check){
   check(!evaluateMovingGrasp({...m,mutualPenetrationM:.002},l).withinTolerance,"reject mutual collision");
  }
 }
+function verifyEvidence(check){
+ for(let j=1;j<=360;j++){
+  const c={a:[0,0,-j/1000],b:[0,0,j/1000],radius:.01},d={L:["index","middle"],R:["ring","pinky"]},e=freezeGraspEvidence(c,d);
+  check(graspEvidenceMatches(e,{capsule:{...c,a:c.b,b:c.a},contactDigits:{R:["pinky","ring"],L:["middle","index"]}}),"unordered geometry/contact equality");
+  check(!graspEvidenceMatches(e,{capsule:{...c,radius:.011},contactDigits:d}),"radius mismatch");
+  check(!graspEvidenceMatches(e,{capsule:{...c,b:[0,0,j/1000+.001]},contactDigits:d}),"endpoint mismatch");
+  check(!graspEvidenceMatches(e,{capsule:c,contactDigits:{L:["index"],R:d.R}}),"missing contact mismatch");
+  c.a[0]=7;d.L[0]="thumb";
+  check(e.capsule.a[0]===0&&e.contactDigits.L.includes("index"),"snapshot independent");
+  check(Object.isFrozen(e)&&Object.isFrozen(e.capsule.a)&&Object.isFrozen(e.contactDigits.L),"immutable evidence");
+ }
+}
 verifyPairOrder(check);
+verifyEvidence(check);
 verifyMovingPolicy(check);
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
@@ -162,7 +176,13 @@ for(const id of ['male','female','usagi']){
  const moving=createMovingGraspAudit({def:d,attachmentEngine:createObjectAttachment({frames,skeleton:s}),objectAudit:createObjectContactAudit({frames,interHand,geometry:geo,grip,math:gripMath()}),frames,grip,fingers,interHand});
  const sequence=Array.from({length:13},(_,i)=>{const a=i/12*.18;return {time:i/60,pose:{...dual.pose,root:[0,Math.sin(a),0,Math.cos(a)]},root:m.add(dual.root,[i/12*.03,0,i/12*.02])};});
  const movingArgs={attachment:binding.attachment,localCapsule:dualObject.capsule,contactDigits:{L:contactDigits,R:contactDigits}};
+ const invalidBinding=createObjectAttachment({frames,skeleton:s}).start({objectId:'dual-shape-mismatch',object:{...dualObject,capsule:{...dualObject.capsule,radius:dualObject.capsule.radius+.001}},side:'L',secondarySide:'R',pose:dual.pose,root:dual.root,mode:'synthetic-preview',graspResult:dual,requireObjectEvidence:true});
+ check(invalidBinding.state==='rejected','actual solver shape mismatch rejected');
+ check(Object.isFrozen(binding.attachment.graspEvidence.capsule.a),'bound evidence immutable');
+ assert.throws(()=>moving.audit({...movingArgs,localCapsule:{...dualObject.capsule,radius:dualObject.capsule.radius+.001},frames:sequence}),/evidence mismatch/);checks++;
+ assert.throws(()=>moving.audit({...movingArgs,contactDigits:{L:['index'],R:contactDigits},frames:sequence}),/evidence mismatch/);checks++;
  const motion=moving.audit({...movingArgs,frames:sequence});
+ check(motion.shapeEvidenceMatched,'actual bound shape and contacts matched');
  check(motion.checked===13,'all time samples');
  check(motion.withinSampledTolerance,'common rigid movement retains actual proxy grasp');
  check(motion.samples.every(x=>x.checkedObjectProxies===32&&x.checkedMutualPairs===256),'all collision pairs');

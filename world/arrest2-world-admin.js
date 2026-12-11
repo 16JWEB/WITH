@@ -1,6 +1,6 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=2';
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=usagi-proportion1';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=clearance2';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 

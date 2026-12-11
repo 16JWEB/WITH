@@ -2093,7 +2093,7 @@ function dashJumpPrep(skin,support,speed){const spin=support===0?1:-1;return ski
   // Commit the latest ground input before locking the takeoff direction.
   const {u,v}=readMoveInput();d.heading=dashInputHeading(d.heading,u,v);heading=d.heading;
   // Ordinary dashes always face forward. Only the jump request starts this slower skating turn.
-  d.prep=dashJumpPrep(originalPmxTest?.selected==='leni'?'basic':motionLoadout.value.jump,d.support,DASH_SPEED);
+  d.prep=dashJumpPrep(['leni','felix'].includes(originalPmxTest?.selected)?'basic':motionLoadout.value.jump,d.support,DASH_SPEED);
   cancelRoute();
  }
  function prepFacing(p){if(p.age<p.turn)return mix(p.from,p.back,smooth01(p.age/p.turn));return p.back+p.spin*Math.PI*smooth01((p.age-p.turn-p.hold)/p.forward);}
@@ -4766,7 +4766,7 @@ await mountMojiriDance();
 
 
 if(adminWorld&&hasAdminAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=14');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=15');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),canDance:canMojiriDance,notify:setSkillHint});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

@@ -1,0 +1,89 @@
+// Felix only. Authored reference-inspired motions; no measured video rotations.
+export function createFelixLocomotion(T,{mesh,group}){
+ const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),get=n=>{const b=byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
+ const waist=get('腰'),spine=get('上半身'),chest=get('上半身2'),head=get('頭'),hips=get('下半身');
+ const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));
+ const controlled=[waist,spine,chest,head,hips,...sides.flatMap(s=>[s.arm,s.elbow,s.wrist,s.thigh,s.shin,s.foot,s.toe])];
+ const rest=new Map(controlled.map(b=>[b,b.quaternion.clone()]));
+ const baseY=group.position.y,V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),rad=Math.PI/180,clamp=T.MathUtils.clamp;
+ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+ mesh.updateWorldMatrix(true,true);
+ const point=b=>mesh.worldToLocal(b.getWorldPosition(V()));
+ const front=Math.sign(sides.reduce((a,s)=>a+point(s.toe).sub(point(s.foot)).z,0))||1;
+ const axis=(b,c)=>c.getWorldPosition(V()).sub(b.getWorldPosition(V())).normalize().applyQuaternion(b.getWorldQuaternion(Q()).invert());
+ for(const s of sides){s.armAxis=axis(s.arm,s.elbow);s.foreAxis=axis(s.elbow,s.wrist);s.thighAxis=axis(s.thigh,s.shin);s.shinAxis=axis(s.shin,s.foot);s.footAxis=axis(s.foot,s.toe);if([s.armAxis,s.foreAxis,s.thighAxis,s.shinAxis,s.footAxis].some(v=>v.lengthSq()<.9))throw Error('Felix invalid limb axis');}
+ const lowest=()=>Math.min(...sides.flatMap(s=>[point(s.foot).y,point(s.toe).y]));
+ const floor=lowest();
+ const e=new T.Euler(0,0,0,'XYZ');
+ function rotate(b,x=0,y=0,z=0){b.quaternion.copy(rest.get(b)).multiply(Q().setFromEuler(e.set(x*rad,y*rad,z*rad))).normalize();}
+ function aim(b,a,d){b.updateWorldMatrix(true,false);const v=d.normalize().applyQuaternion(mesh.getWorldQuaternion(Q())).applyQuaternion(b.getWorldQuaternion(Q()).invert());b.quaternion.multiply(Q().setFromUnitVectors(a,v)).normalize();b.updateWorldMatrix(false,true);}
+ const down=(degrees,x=0)=>V().set(x,-Math.cos(degrees*rad),front*Math.sin(degrees*rad));
+ const footDir=degrees=>V().set(0,-Math.sin(degrees*rad),front*Math.cos(degrees*rad));
+ function limbs(s,hip,knee,arm,fore,spread=.10,footPitch=0,turn=0){
+  const twist=Q().setFromAxisAngle(V().set(0,1,0),turn*rad);
+  aim(s.thigh,s.thighAxis,down(hip,s.d*.045).applyQuaternion(twist));
+  aim(s.shin,s.shinAxis,down(hip-knee,s.d*.025).applyQuaternion(twist));
+  aim(s.foot,s.footAxis,footDir(footPitch).applyQuaternion(twist));
+  aim(s.arm,s.armAxis,down(arm,s.d*spread).applyQuaternion(twist));
+  aim(s.elbow,s.foreAxis,down(arm+fore,s.d*spread*.55).applyQuaternion(twist));
+ }
+ let phase=0,gait=0,run=0,mode='ground',age=0,from=null,lead=1,landing=Infinity,lastAir=false;
+ const capture=()=>controlled.map(b=>b.quaternion.clone());
+ function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;}
+ function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false}={}){
+  dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
+  const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
+  if(next!==mode){from=capture();age=0;if(next==='skill-prep')lead=Math.sin(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.sin(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
+  age+=dt;landing+=dt;lastAir=air;
+  const moving=mode==='ground'&&!blocked&&speed>.09;
+  const mix=(v,target)=>v+(target-v)*(1-Math.exp(-12*dt));
+  gait=mix(gait,moving?1:0);run=mix(run,moving&&dash?1:0);
+  if(moving)phase=(phase+dt/(dash?.60:.91))%1;
+  const a=phase*2*Math.PI,amp=gait,fast=run,swing=Math.sin(a);
+  for(const b of controlled)b.quaternion.copy(rest.get(b));
+  if(mode.startsWith('skill-')){
+   const kind=dashJump.stage,p=clamp(Number(dashJump.progress)||0,0,1);
+   const prep=kind==='prep'?smooth(p):0,flight=kind==='flight'?1:0,land=kind==='land'?1:0;
+   const lift=flight?smooth(p/.16)*(1-smooth((p-.55)/.45)):0;
+   const coil=prep*.65+(flight?1-smooth(p/.3):0);
+   const turn=lead*(prep*-22+flight*(-22*(1-smooth(p/.24))+62*smooth(p/.43)*(1-smooth((p-.45)/.55))));
+   const absorb=land*Math.sin(Math.PI*p);
+   // Short coordinated pelvic and shoulder rotation, no full somersault.
+   rotate(waist,front*(8*coil+6*absorb),turn*.48,0);
+   rotate(hips,0,turn*.18,lead*4*lift);
+   rotate(spine,front*(8*coil+12*lift+12*absorb),turn*.32,lead*7*lift);
+   rotate(chest,0,turn*.20,0);rotate(head,-front*5*lift,-turn*.35,0);
+   for(const s of sides){
+    const primary=s.d===lead;
+    const hip=primary?12*coil+65*lift+14*absorb:-18*coil-24*lift+14*absorb;
+    const knee=primary?26*coil+75*lift+30*absorb:18*coil+34*lift+30*absorb;
+    const arm=primary?-22*coil-33*lift+10*absorb:25*coil+48*lift+10*absorb;
+    limbs(s,hip,knee,arm,28+40*lift,.14+.30*lift,primary?-8*lift:18*lift,turn*.58);
+   }
+  }else if(mode!=='ground'){
+   const rising=smooth(Math.max(0,verticalSpeed)/4.7),fall=smooth(Math.max(0,-verticalSpeed)/4.7),apex=1-Math.max(rising,fall);
+   const kick=mode==='double'?1-smooth(age/.32):0,rush=mode==='rush',tuck=(.20+.56*apex+.28*kick)*(1-.8*fall);
+   rotate(spine,front*(rush?25:8*rising+7*tuck-4*fall));rotate(head,front*(rush?-8:-4*rising));
+   for(const s of sides)limbs(s,rush?-24+s.d*12:42*tuck+s.d*9*kick,rush?36:12+63*tuck,rush?-38:32*rising+32*kick+18*apex, rush?25:30+35*rising,.16,rush?26:12*rising);
+  }else{
+   const bend=landing<.26?Math.sin(Math.PI*smooth(landing/.26)):0;
+   rotate(spine,front*(3*amp+13*fast+10*bend),swing*3*amp,0);
+   rotate(hips,0,-swing*5*amp,swing*2*amp);rotate(chest,0,swing*4*amp);rotate(head,-front*4*fast);
+   for(const s of sides){
+    const p=a+(s.d===1?0:Math.PI),f=Math.sin(p),swingLeg=Math.max(0,Math.cos(p)),hip=f*(26*amp+19*fast)+16*bend;
+    const knee=5*amp+(38*amp+42*fast)*swingLeg+27*bend;
+    limbs(s,hip,knee,-f*(20*amp+22*fast),10+23*amp+53*fast,.12+.05*fast,Math.max(0,-f)*16*fast);
+   }
+  }
+  const duration=mode==='ground'?.20:.12;
+  if(from){const u=smooth(age/duration);controlled.forEach((b,i)=>b.quaternion.copy(from[i].clone().slerp(b.quaternion,u)).normalize());if(u>=1)from=null;}
+  group.position.y=baseY;group.updateMatrixWorld(true);
+  // Root height follows the existing world jump. Ground correction is a
+  // heel/toe marker approximation, not a measured skinned-surface foot lock.
+  const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;
+  const floorAdjust=clamp((floor-lowest())*group.scale.y,-.32,.42);
+  group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale):floorAdjust);
+  group.updateMatrixWorld(true);
+ }
+ return {update,reset,dispose:reset};
+}

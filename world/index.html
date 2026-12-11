@@ -1408,7 +1408,7 @@ async function startArrest2Test(){
    primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
    primedPlay=primedAudio.play().then(()=>null,e=>e);
   }
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=gun-clearance3');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=shared-preview3');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -1766,7 +1766,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     if(adminWorld&&id==='arrest')continue; // Retire legacy Arrest from test UI; keep ownership and assets.
    const row=document.createElement('div');row.className='dance-product-row';
    const title=document.createElement('strong');title.textContent=product.name;
-   const price=document.createElement('small');price.textContent='우사기 · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const price=document.createElement('small');price.textContent=(id==='arrest2'?'우사기·레니·펠릭스':'우사기')+' · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!allowed;play.onclick=()=>{if(allowed&&worldAccess())void playInlineDance?.(id);};
    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=ownsDance(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||ownsDance(id)||dancePurchaseBusy;
@@ -4883,14 +4883,34 @@ function makeScarf(){
    }else{p.trail.clear();p.wind.clear();}
    p.trail.update(dt);p.wind.update(dt);p.stage=stage;previewDirty=true;
   }
+  // Match the current world model and use its same Arrest2 binding, never the legacy generated shell.
+  let arrestPreviewGeneration=0;
+  function currentArrest2Preview(){
+   const generation=++arrestPreviewGeneration,id=originalPmxTest?.selected||'usagi';
+   if(id==='usagi'){
+    const p=prepareMotionPreview();resetMotionPose(p);syncCharacterShape(previewRig);syncPreview();
+    previewRig.visible=true;
+    return {id,label:'우사기',group:previewRig,parent:previewScene,original:previewRig,limbs:p.bridge.limbs,dispose(){if(generation===arrestPreviewGeneration){resetMotionPose(p);previewRig.visible=true;}}};
+   }
+   const live=originalPmxTest?.motionRig,source=live?.parent;
+   if(!live?.isSkinnedMesh||!source||!cloneSkeleton)throw Error('현재 변신 모델 연결 준비 중');
+   const group=new T.Group(),carrier=cloneSkeleton(source);group.scale.copy(player.scale);
+   const path=[];let n=live;while(n!==source){if(!n.parent)throw Error('현재 모델 계층 오류');path.unshift(n.parent.children.indexOf(n));n=n.parent;}
+   let mesh=carrier;for(const index of path)mesh=mesh.children[index];
+   if(!mesh?.isSkinnedMesh)throw Error('미리보기 골격 연결 실패');
+   const skeletons=new Set();carrier.traverse(o=>{if(o.isSkinnedMesh){skeletons.add(o.skeleton);o.skeleton.pose();}});
+   carrier.visible=true;mesh.visible=true;group.add(carrier);previewScene.add(group);previewRig.visible=false;
+   group.updateMatrixWorld(true);
+   return {id,label:id==='leni'?'레니':'펠릭스',group,parent:group,original:mesh,dispose(){group.removeFromParent();for(const skeleton of skeletons)skeleton.dispose();if(generation===arrestPreviewGeneration)previewRig.visible=true;}};
+  }
   let inlineDanceFactory=null;
-   if(adminWorld&&hasAdminAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=3'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(adminWorld&&hasAdminAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=5'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!adminWorld||!hasAdminAccess()||!worldAccess())return;
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:currentArrest2Preview,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}

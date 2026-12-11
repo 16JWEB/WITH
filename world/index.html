@@ -1196,27 +1196,37 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   5:[[-6.4,0],[-3.2,0],[0,0],[3.2,0],[6.4,0]],
   6:[[0,3.4],[-6.4,0],[6.4,0],[-3.2,-3.4],[3.2,-3.4]],
   7:[[-6.4,1.6],[-3.2,-1.6],[0,1.6],[3.2,-1.6],[6.4,1.6]],
-  8:[[0,3.6],[-3.2,0],[3.2,0],[-6.4,-3.6],[6.4,-3.6]]
+  8:[[0,3.6],[-3.2,0],[3.2,0],[-6.4,-3.6],[6.4,-3.6]],
+  9:[[-4.8,3.3],[-1.6,1.1],[1.6,-1.1],[4.8,-3.3]],
+  10:[[-6.4,4],[-3.2,2],[0,0],[3.2,-2],[6.4,-4]]
  });
- const cloneFormationNames=['일자','다이아몬드','가로 지그재그','앞 2명 · 바깥 대각선 2명','5인 일자','5인 변형 다이아몬드','5인 지그재그','5인 V자'];
+ const cloneFormationNames=['일자형','다이아몬드형','지그재그형','V자형','대각선형'];
+ const cloneVariantLabels={3:['W','M'],4:['V','역V'],5:['↘','↙']};
+ const cloneGroup=id=>id>=9?5:id>4?id-4:id;
+ const cloneLayoutId=(group,count)=>group===5?(count===4?10:9):group+(count===4?4:0);
+ function cloneLayoutPoints(settings){const group=cloneGroup(settings.formation),flip=settings.variants[group]===1;return cloneFormationOffsets[settings.formation].map(([x,z])=>[flip&&group===5?-x:x,flip&&(group===3||group===4)?-z:z]);}
+ function cloneVariantLabel(settings){const g=cloneGroup(settings.formation);return cloneVariantLabels[g]?.[settings.variants[g]]||'';}
+ function selectCloneGroup(group){cloneSettings.formation=cloneLayoutId(group,cloneSettings.count);}
+ function setCloneVariant(group,variant){if(!cloneVariantLabels[group]||![0,1].includes(variant))return;cloneSettings.variants[group]=variant;saveCloneSettings();syncCloneSkill();}
  const cloneSettingsKey='WITH.admin.clone.formations.v2';
  const cloneCharacters=['same','usagi','leni','felix'];
  const cloneAvatarSlots=['head','face','neck','top','bottom','back','feet','hands','accessory','effect','costume'];
  function normalizeCloneSettings(raw){
   const count=Number.isInteger(raw?.count)&&raw.count>=1&&raw.count<=4?raw.count:1;
-  const formation=Number.isInteger(raw?.formation)&&raw.formation>=1&&raw.formation<=8?raw.formation:1;
-  const layouts=Array.from({length:8},(_,i)=>{
-   const size=i<4?4:5,r=raw?.layouts?.[i],positions=Array.isArray(r?.positions)&&r.positions.length===size&&new Set(r.positions).size===size&&r.positions.every(n=>Number.isInteger(n)&&n>=0&&n<size)?r.positions.slice():size===4?[1,0,2,3]:[2,0,1,3,4];
+  const formation=Number.isInteger(raw?.formation)&&raw.formation>=1&&raw.formation<=10?raw.formation:1;
+  const layouts=Array.from({length:10},(_,i)=>{
+   const size=i<4||i===8?4:5,r=raw?.layouts?.[i],positions=Array.isArray(r?.positions)&&r.positions.length===size&&new Set(r.positions).size===size&&r.positions.every(n=>Number.isInteger(n)&&n>=0&&n<size)?r.positions.slice():size===4?[1,0,2,3]:[2,0,1,3,4];
    const members=Array.from({length:4},(_,j)=>{const m=r?.members?.[j],avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
     return {character:cloneCharacters.includes(m?.character)?m.character:'same',avatarMode:m?.avatarMode==='custom'?'custom':'same',avatar};});
    return {positions,members};
   });
-  return {count,formation:count===4&&formation<5?formation+4:formation,layouts};
+  const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
+  return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
  }
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[];
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
- function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneFormationOffsets[settings.formation],base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
+ function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
  function setClonePosition(settings,formation,role,slot){const p=settings.layouts[formation-1].positions,other=p.indexOf(slot);if(other<0||role<0||role>=p.length)return false;[p[role],p[other]]=[p[other],p[role]];return true;}
  let cloneFormation=0,formationClones=[],formationAssets=null,formationModule=null,cloneFrameMotion={},cloneFrameDt=0;
  const clonePreviewButton=clonePreviewEnabled?document.createElement('button'):null,clonePreviewChoices=clonePreviewEnabled?document.createElement('div'):null;
@@ -1243,13 +1253,13 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  }
  function ensureCloneSeatPlan(st){if(!st||!clonePreviewEnabled||!cloneFormation||st.bench.kind==='stool')return null;if(st.cloneSeats?.count===cloneFormation)return st.cloneSeats;const local=benchLocal(st.bench,{x:st.fromX,z:st.fromZ}).x;st.cloneSeats=makeCloneSeatPlan(st.bench,local,cloneFormation,st.cloneSeats);return st.cloneSeats;}
  function setCloneFormation(n){if(!clonePreviewEnabled||!worldAccess()||!Number.isInteger(n)||n<0||n>cloneLearnedTier||n>cloneFormationOffsets[cloneSettings.formation].length-1)return;cloneFormation=n;clearFormationClones();syncCloneSkill();clonePreviewChoices.hidden=true;clonePreviewChoices.style.display='none';}
- function syncCloneSkill(){if(!clonePreviewButton)return;clonePreviewButton.hidden=!cloneLessonReady||cloneLearnedTier===0;clonePreviewButton.style.display=clonePreviewButton.hidden?'none':'';clonePreviewButton.textContent='✦ 분신술'+(cloneFormation?' · 대형 '+cloneSettings.formation+' / 분신 '+cloneFormation:cloneLearnedTier?' · '+cloneTierNames[cloneLearnedTier-1]:'');}
- function applyCloneLearned(tier){cloneLearnedTier=tier;cloneLessonReady=true;if(tier>0){cloneSettings.count=Math.min(cloneSettings.count,tier);if(tier<4&&cloneSettings.formation>4)cloneSettings.formation-=4;}if(cloneFormation>tier)setCloneFormation(0);syncCloneSkill();}
+ function syncCloneSkill(){if(!clonePreviewButton)return;clonePreviewButton.hidden=!cloneLessonReady||cloneLearnedTier===0;clonePreviewButton.style.display=clonePreviewButton.hidden?'none':'';clonePreviewButton.textContent='✦ 분신술'+(cloneFormation?' · 대형 '+cloneGroup(cloneSettings.formation)+(cloneVariantLabel(cloneSettings)?' '+cloneVariantLabel(cloneSettings):'')+' / 분신 '+cloneFormation:cloneLearnedTier?' · '+cloneTierNames[cloneLearnedTier-1]:'');}
+ function applyCloneLearned(tier){cloneLearnedTier=tier;cloneLessonReady=true;if(tier>0){cloneSettings.count=Math.min(cloneSettings.count,tier);selectCloneGroup(cloneGroup(cloneSettings.formation));}if(cloneFormation>tier)setCloneFormation(0);syncCloneSkill();}
  async function refreshCloneLearned(){if(!clonePreviewEnabled)return false;const p=await withCoinWallet?.readCloneLesson();if(!p?.ok){cloneLessonReady=false;syncCloneSkill();return false;}applyCloneLearned(p.tier);return true;}
- function allowedCloneLayouts(){return cloneFormationNames.map((name,i)=>[i+1,'대형 '+(i+1)+' · '+name]).filter(([n])=>cloneSettings.count===4?n>=5:n<=4||cloneLearnedTier===4);}
+ function allowedCloneLayouts(){return cloneFormationNames.map((name,i)=>[i+1,'대형 '+(i+1)+' · '+name]);}
  if(clonePreviewButton&&clonePreviewChoices){
   clonePreviewButton.type='button';clonePreviewButton.textContent='✦ 분신술';clonePreviewButton.hidden=true;clonePreviewButton.style.cssText='width:100%;margin-top:6px;min-height:40px';clonePreviewChoices.hidden=true;clonePreviewChoices.style.cssText='display:none;gap:5px;flex-wrap:wrap;padding-top:5px';polyChoices.after(clonePreviewButton,clonePreviewChoices);
-  clonePreviewButton.onclick=()=>{if(!cloneLessonReady||!cloneLearnedTier)return;const open=clonePreviewChoices.hidden;clonePreviewChoices.hidden=!open;clonePreviewChoices.style.display=open?'flex':'none';if(!open)return;clonePreviewChoices.replaceChildren();for(const [n,label] of [...allowedCloneLayouts(),[0,'해제']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:40px';b.onclick=()=>{if(n){cloneSettings.formation=n;saveCloneSettings();setCloneFormation(cloneSettings.count);}else setCloneFormation(0);};clonePreviewChoices.append(b);}};
+  clonePreviewButton.onclick=()=>{if(!cloneLessonReady||!cloneLearnedTier)return;const open=clonePreviewChoices.hidden;clonePreviewChoices.hidden=!open;clonePreviewChoices.style.display=open?'flex':'none';if(!open)return;clonePreviewChoices.replaceChildren();for(const [n,label] of [...allowedCloneLayouts(),[0,'해제']]){const row=document.createElement('div');row.style.cssText='display:flex;gap:4px;flex-basis:100%;align-items:center';const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:40px';b.onclick=()=>{if(n){selectCloneGroup(n);saveCloneSettings();setCloneFormation(cloneSettings.count);}else setCloneFormation(0);};row.append(b);for(const [v,name] of (cloneVariantLabels[n]||[]).entries()){const opt=document.createElement('button');opt.type='button';opt.textContent=name;opt.style.cssText='min-height:40px;min-width:42px;'+(cloneSettings.variants[n]===v?'background:#9a77de;color:white;':'');opt.setAttribute('aria-pressed',String(cloneSettings.variants[n]===v));opt.onclick=()=>{selectCloneGroup(n);setCloneVariant(n,v);setCloneFormation(cloneSettings.count);};row.append(opt);}clonePreviewChoices.append(row);}};
   syncCloneSkill();void refreshCloneLearned();window.addEventListener('focus',()=>{void refreshCloneLearned();});
  }
  function updateFormationClones(){
@@ -1448,12 +1458,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const save=()=>{status.textContent=saveCloneSettings()?'설정 저장 완료':'기기 저장 실패 · 현재 페이지에서만 유지';};
   const makeSelect=(label,options,value,change,parent=list)=>{const row=document.createElement('label');row.style.cssText='display:grid;gap:4px;margin:6px 0;font-size:12px';const t=document.createElement('span');t.textContent=label;const select=document.createElement('select');select.style.cssText='width:100%;min-height:38px';for(const [v,name] of options){const o=document.createElement('option');o.value=v;o.textContent=name;select.append(o);}select.value=String(value);select.onchange=()=>change(select.value);row.append(t,select);parent.append(row);return select;};
   if(!cloneLessonReady||!cloneLearnedTier){const p=document.createElement('p');p.textContent='마법사 산타의 제자에게 분신술을 먼저 배우세요.';list.append(p);return;}
-  makeSelect('소환 인원 · '+cloneTierNames[cloneLearnedTier-1]+' 습득',Array.from({length:cloneLearnedTier},(_,i)=>[i+1,'분신 '+(i+1)+'개']),cloneSettings.count,v=>{cloneSettings.count=Number(v);if(cloneSettings.count===4&&cloneSettings.formation<5)cloneSettings.formation+=4;if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});
-  makeSelect('대형 선택',allowedCloneLayouts(),cloneSettings.formation,v=>{cloneSettings.formation=Number(v);if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});
+  makeSelect('소환 인원 · '+cloneTierNames[cloneLearnedTier-1]+' 습득',Array.from({length:cloneLearnedTier},(_,i)=>[i+1,'분신 '+(i+1)+'개']),cloneSettings.count,v=>{cloneSettings.count=Number(v);selectCloneGroup(cloneGroup(cloneSettings.formation));if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});
+  makeSelect('대형 선택',allowedCloneLayouts(),cloneGroup(cloneSettings.formation),v=>{selectCloneGroup(Number(v));if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});
+  const group=cloneGroup(cloneSettings.formation);
+  if(cloneVariantLabels[group]){const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin:6px 0';for(const [v,name] of cloneVariantLabels[group].entries()){const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='flex:1;min-height:38px;'+(cloneSettings.variants[group]===v?'background:#9a77de;color:white;':'');b.setAttribute('aria-pressed',String(cloneSettings.variants[group]===v));b.onclick=()=>{setCloneVariant(group,v);save();renderMotion();};row.append(b);}list.append(row);}
   const layout=cloneSettings.layouts[cloneSettings.formation-1],roles=['본체','분신 1','분신 2','분신 3','분신 4'];
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 240 160');svg.style.cssText='width:100%;max-height:180px;background:#23364c;border-radius:9px';const add=(tag,attr,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))el.setAttribute(k,v);if(value!==undefined)el.textContent=value;svg.append(el);return el;};
   add('text',{x:120,y:14,'text-anchor':'middle',fill:'#e9d9ff','font-size':10},'↑ 정면');
-  cloneFormationOffsets[cloneSettings.formation].forEach(([x,z],i)=>{const role=layout.positions.indexOf(i),used=role<=cloneSettings.count,cx=120+x*(cloneSettings.formation>4?14:18),cy=85-z*17;add('circle',{cx,cy,r:16,fill:used?(role===0?'#9a77de':'#c9b4ee'):'#38495f',stroke:'#ccb8e7','stroke-dasharray':used?'none':'3 3'});add('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':10},String(i+1));add('text',{x:cx,y:cy+9,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':8},used?roles[role]:'빈자리');});list.append(svg);
+  cloneLayoutPoints(cloneSettings).forEach(([x,z],i)=>{const role=layout.positions.indexOf(i),used=role<=cloneSettings.count,cx=120+x*(layout.positions.length===5?14:18),cy=88-z*13;add('circle',{cx,cy,r:16,fill:used?(role===0?'#9a77de':'#c9b4ee'):'#38495f',stroke:'#ccb8e7','stroke-dasharray':used?'none':'3 3'});add('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':10},String(i+1));add('text',{x:cx,y:cy+9,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':8},used?roles[role]:'빈자리');});list.append(svg);
   const catalog=cloneAvatarCatalog();
   for(let r=0;r<=cloneSettings.count;r++){
    const row=document.createElement('div');row.className='motion-row';row.style.cssText='display:block;margin:8px 0';const title=document.createElement('strong');title.textContent=roles[r];row.append(title);list.append(row);

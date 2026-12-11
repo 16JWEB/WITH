@@ -14,7 +14,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=taught-lock2');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=taught-lock2');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=playback3');
         motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
         motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);

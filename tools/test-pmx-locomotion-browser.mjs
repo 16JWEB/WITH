@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-const origin='http://127.0.0.1:8765',browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const origin='http://127.0.0.1:8765',browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
 const page=await browser.newPage({viewport:{width:960,height:720}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{const rel=new URL(route.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return route.abort();try{await route.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{await route.abort();}});
@@ -23,7 +23,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=2');
+    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=playback3');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -38,9 +38,21 @@ try{
     }
     if(maxDrift>1e-5)throw Error('Felix native bone offset drift '+maxDrift);
     const d=dance.diagnostics;
-    assert(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001,JSON.stringify(d));
+    if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
+    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=playback3');
+    const actualPlay=HTMLMediaElement.prototype.play;let media=null;
+    HTMLMediaElement.prototype.play=function(){media=this;return actualPlay.call(this);};
+    let session;
+    try{
+     session=await startArrest2(T,{parent,original:mesh,characterId:'felix',canPlay:()=>true,groundHeightAt:()=>0});
+     const startTime=media?.currentTime??-1;
+     await new Promise(resolve=>setTimeout(resolve,650));
+     session.tick();
+     if(!session.active||!media||media.paused||media.currentTime<=startTime+.05)throw Error('Felix audio did not advance');
+     results.push({id:'felix-audio-playback',advanced:media.currentTime-startTime,active:session.active});
+    }finally{session?.stop();HTMLMediaElement.prototype.play=actualPlay;}
    }
    const motion=factory(T,{mesh,group}),sit=createPmxSeat(T,{mesh,group}),v=new T.Vector3(),g=mesh.geometry.attributes.position;
    const capture=()=>{parent.updateMatrixWorld(true);mesh.skeleton.update();const a=[];for(let i=0;i<g.count;i+=Math.max(1,Math.floor(g.count/256))){mesh.applyBoneTransform(i,v.fromBufferAttribute(g,i));a.push(v.x,v.y,v.z);}if(!a.every(Number.isFinite))throw Error('nonfinite skin '+id);return a;};
@@ -61,7 +73,7 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

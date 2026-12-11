@@ -2,12 +2,12 @@
 import {MEADOW_SQUARE_SPEC} from './with-square-admin.js?v=2';
 import {buildDutchWindmill} from './dutch-windmill-admin.js?v=3';
 import {buildTulipGarden} from './tulip-garden-admin.js?v=5';
-import {buildSummitView} from './windmill-view-admin.js?v=3';
+import {buildSummitView} from './windmill-view-admin.js?v=4';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,lakeCliffCameraClearance,createLakeBoundary,buildLakeStage1} from './lake-landscape-admin.js?v=8';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-admin.js?v=4';
 import {buildWaterfall} from './waterfall-admin.js?v=2';
 import {buildLakeWater} from './lake-water-admin.js?v=3';
-import {buildLakeNature} from './lake-nature-admin.js?v=8';
+import {buildLakeNature} from './lake-nature-admin.js?v=9';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;
@@ -88,14 +88,14 @@ export function buildMeadowPreview(T,{compact=false}={}){
  block(0,0,1.3,10,crown.map(([x,y,z,sx,sy,sz])=>({x,y,z,r:Math.max(sx,sy,sz)})).concat([{x:0,y:2,z:0,r:1}]));
  const centralTree=createCentralTreeSelector(T,outer,originalTree,{compact,obstacle:obstacles[obstacles.length-1]});
  function bench(id,x,z,yaw){
-  const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;outer.add(group);group.name='Bench '+id;
+  const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;group.scale.x=1.5;outer.add(group);group.name='Bench '+id;
   const part=(m,x,y,z,sx,sy,sz)=>mesh(box,m,x,y,z,sx,sy,sz,group);
   for(let i=0;i<4;i++)part(i%2?lightWood:wood,0,.8,-.39+i*.26,3.35,.14,.235);
   for(let i=0;i<3;i++)part(lightWood,0,1.13+i*.23,-.53,3.35,.19,.12);
   for(const dx of [-1.35,1.35]){part(bark,dx,.4,-.3,.16,.8,.16);part(bark,dx,.4,.3,.16,.8,.16);part(bark,dx,1.16,-.55,.15,1.2,.15);}
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.92,0,3.6,1.85,1.28,group,false);pick.userData.benchId=id;benchTargets.push(pick);
-  benches.push({id,x,z,yaw,seatY:.87,front:{x:x+Math.sin(yaw)*1.65,z:z+Math.cos(yaw)*1.65}});
-  for(const d of [-1.15,0,1.15]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
+  benches.push({id,x,z,yaw,seatY:.87,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],front:{x:x+Math.sin(yaw)*1.65,z:z+Math.cos(yaw)*1.65}});
+  for(const d of [-2,-1,0,1,2]){const xx=x+Math.cos(yaw)*d,zz=z-Math.sin(yaw)*d;obstacles.push({x:xx,z:zz,r:.67,h:1.65,benchId:id,cameraSpheres:[{x:xx,y:.8,z:zz,r:.75}]});}
  }
  for(const [id,x,z,yaw] of [...centralGardenBenchLayout(),['picnic-one',-26.5,12,0],['picnic-two',-31.5,17,Math.PI/2]])bench(id,x,z,yaw);
  const lakeArea=buildLakeStage1(T,{compact,customWater:true,customBridge:true});outer.add(lakeArea.root);obstacles.push(...lakeArea.obstacles);const waterfall=buildWaterfall(T,{spec:lakeArea.spec,containsWater:(x,z)=>lakeNorm(x,z,lakeArea.spec)<.99,compact});outer.add(waterfall.root);const lakeWater=buildLakeWater(T,{spec:lakeArea.spec,point:lakePoint,impact:waterfall.impact,basin,compact});outer.add(lakeWater.root);const bridge=buildLakeBridge(T,{spec:lakeArea.spec,compact});outer.add(bridge.root);obstacles.push(...bridge.obstacles);

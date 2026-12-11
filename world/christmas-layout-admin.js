@@ -663,7 +663,7 @@ export function buildChristmas(T){
  const pickMat=new T.MeshBasicMaterial({visible:false});
  for(let i=0;i<3;i++){
   const id='rink-bench-'+i,x=-7+i*7,z=RINK.minZ-3,seatY=.87;
-  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);root.add(group);
+  const group=new T.Group();group.name='Backless rink bench '+(i+1);group.position.set(x,0,z);group.scale.x=1.5;root.add(group);
   function part(w,h,d,px,py,pz,mat,shadow=true){const m=new T.Mesh(box,mat);m.scale.set(w,h,d);m.position.set(px,py,pz);m.castShadow=shadow;m.receiveShadow=true;group.add(m);return m;}
   for(const dz of [-.30,-.10,.10,.30])part(3.20,.14,.185,0,seatY-.07,dz,benchWood);
   for(const dx of [-1.16,1.16]){
@@ -672,8 +672,8 @@ export function buildChristmas(T){
   }
   part(2.50,.13,.14,0,.59,0,benchEdge);
   const pick=part(3.35,1.03,1.04,0,.515,0,pickMat,false);pick.userData.benchId=id;benchTargets.push(pick);
-  for(const offset of [-1.14,0,1.14])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
-  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,front:{x,z:z+Math.cos(yaw)*1.65}});
+  for(const offset of [-1.9,-.95,0,.95,1.9])obstacles.push({x:x+offset,z,r:.59,h:seatY,benchId:id,cameraSpheres:[{x:x+offset,y:.52,z,r:.62}]});
+  for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
  return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
@@ -1544,7 +1544,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinWidthScale:1.65,cabinSeatOffsets:[0,-.95,.95,-1.9,1.9],cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function winterLandLightPlan(w=WINTER_LAND.wheel,ca=WINTER_LAND.carousel,cl=WINTER_LAND.clock,decor=WINTER_LAND_DECOR){
  return [
  {x:decor.gate.x,y:3.9,z:decor.gate.z,color:0xffbc70,power:105,range:17},
@@ -1902,7 +1902,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   if(!Number.isFinite(t))return;
   const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
   if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
-   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,w.cabinOffset);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
+   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeScale(w.cabinWidthScale??1,1,1);matrix.setPosition(p.x,p.y,w.cabinOffset);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
@@ -2472,7 +2472,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
 export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
  const specs={
-  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
+  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,seatOffsets:WINTER_LAND.wheel.cabinSeatOffsets,period:WINTER_LAND.wheel.seconds},
   carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8*WINTER_LAND.carousel.scale},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};
@@ -2500,7 +2500,12 @@ export function createWinterRideController(){
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
   const s=ca.scale;return {x:ca.x+s*(q.x*Math.cos(a)+q.z*Math.sin(a)),y:s*(q.y+.36),z:ca.z+s*(-q.x*Math.sin(a)+q.z*Math.cos(a)),heading:q.yaw+a+Math.PI/2,scale:1};
  }
- return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,
+ function groupSeat(id,index,member){
+  if(id!=='carousel'||!Number.isInteger(index)||index<0||index>=specs.carousel.count||!Number.isInteger(member)||member<0||member>4)return null;
+  const offsets=[0,1,-1,2,-2],seatIndex=mod(index+offsets[member],specs.carousel.count);
+  return {...sample(id,seatIndex),seatIndex};
+ }
+ return {specs,advance,time:id=>state[id].time,index:id=>state[id].index,requestDock,groupSeat,
   docked:id=>state[id].target!==null&&Math.abs(state[id].time-state[id].target)<1e-7,
   cabinView(index,yaw,pitch,distance){return winterCabinView(sample('wheel',index),yaw,pitch,distance);},
   release(id){state[id].target=null;},setOccupied(id,v){if(state[id])state[id].occupied=!!v;},occupied:id=>!!state[id]?.occupied,sample};

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeExpression,solveEyeGaze,boundedChannelStep,createFaceTemporalControl} from './expression-controls.mjs';
+import {normalizeExpression,solveEyeGaze,boundedChannelStep,createFaceTemporalControl,gazeCandidateBetter,createCoordinatedGaze} from './expression-controls.mjs';
 function verify(check){
  for(let i=0;i<=360;i++){
  const v=i/180-.5,a=normalizeExpression({blinkL:v,jawOpen:.3,smileR:.7},["blinkL","jawOpen","blinkR"]);
@@ -76,3 +76,46 @@ for(const fps of [30,60,120]){
  e.reset();tc(e.step({time:0,expression:{blinkL:.5}}).resetReason==="initial","explicit reset");
 }
 console.log("A10c temporal face assertions:",temporalChecks);
+
+function verifyGazeRank(check){
+ for(let j=1;j<=360;j++){
+  const b={maxResidualDeg:j/100,sumResidualDeg:j/50,eyeEffortDeg:20,bodyEffortDeg:10};
+  check(gazeCandidateBetter({...b,maxResidualDeg:b.maxResidualDeg-.001},b),"accuracy priority");
+  check(!gazeCandidateBetter({...b,maxResidualDeg:b.maxResidualDeg+.001,eyeEffortDeg:0},b),"no worst-eye regression");
+  check(gazeCandidateBetter({...b,eyeEffortDeg:19},b),"reduce eye effort");
+  check(!gazeCandidateBetter({...b,eyeEffortDeg:21,bodyEffortDeg:0},b),"eye effort priority");
+  check(gazeCandidateBetter({...b,bodyEffortDeg:9},b),"minimize body effort on tie");
+  check(!gazeCandidateBetter({...b},b),"stable tie");
+ }
+}
+import {createProfile} from './profiles.mjs';
+import {createSkeleton} from './skeleton.mjs';
+import {createBodyControls} from './body-controls.mjs';
+import {ikMath} from './limb-ik.mjs';
+let coordinationChecks=0;const gc=(v,msg)=>{assert.ok(v,msg);coordinationChecks++};
+verifyGazeRank(gc);
+const gm=ikMath();
+for(const profile of ['male','female','usagi']){
+ const d=createProfile(profile),s=createSkeleton(d),b=createBodyControls(profile),engine=createCoordinatedGaze({def:d,skeleton:s,body:b,m:gm});
+ let improved=0,maxBefore=0,maxAfter=0;
+ for(const rootYaw of [0,40,-40])for(const yaw of [-75,-45,0,45,75])for(const pitch of [-20,0,20]){
+  const rad=Math.PI/180,a=yaw*rad,c=pitch*rad,h=rootYaw*rad/2;
+  const pose={root:[0,Math.sin(h),0,Math.cos(h)],upperArmL:[0,0,0,1]},root=[.2,.1,-.3],w=s.forward(pose,root);
+  const target=gm.add(w.head.position,gm.rotate(w.root.rotation,[3*Math.sin(a)*Math.cos(c),3*Math.sin(c),3*Math.cos(a)*Math.cos(c)]));
+  const fixed=engine.solve({target,pose,root,allowHead:false}),out=engine.solve({target,pose,root});
+  gc(out.metrics.maxResidualDeg<=fixed.metrics.maxResidualDeg+1e-7,"worst eye not worse");
+  gc(out.candidates.length===6&&fixed.candidates.length===1,"bounded candidates");
+  gc(out.pose.root===pose.root&&out.pose.upperArmL===pose.upperArmL,"unrelated motion unchanged");
+  gc(JSON.stringify(out.root)===JSON.stringify(root),"root unchanged");
+  gc(Object.values(out.eyes).every(e=>Math.abs(e.yawDeg)<=35+1e-9&&Math.abs(e.pitchDeg)<=25+1e-9),"eye limits");
+  gc(!out.meshVerified&&!out.temporalVerified&&out.derived,"scope");
+  for(const id of ['neck','head'])if(out.pose[id])gc(b.constrain(id,out.pose[id]).errorDeg<1e-5,"body limits");
+  const f=s.forward(out.pose,root);
+  for(const id of ['eyeL','eyeR']){const x=gm.unit(gm.sub(target,f[id].position)),v=gm.rotate(f[id].rotation,[0,0,1]);gc(Math.abs(Math.atan2(gm.len(gm.cross(x,v)),gm.dot(x,v))*180/Math.PI-out.eyes[id].residualDeg)<1e-9,"actual FK eye direction");}
+  if(out.metrics.maxResidualDeg<fixed.metrics.maxResidualDeg-1e-5)improved++;
+  maxBefore=Math.max(maxBefore,fixed.metrics.maxResidualDeg);maxAfter=Math.max(maxAfter,out.metrics.maxResidualDeg);
+ }
+ gc(improved>0,"head coordination improves some targets");
+ console.log("A10d coordinated gaze fixture",JSON.stringify({profile,targets:45,improved,maxBeforeDeg:maxBefore,maxAfterDeg:maxAfter}));
+}
+console.log("A10d coordinated gaze assertions:",coordinationChecks);

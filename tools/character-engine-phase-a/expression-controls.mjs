@@ -65,3 +65,50 @@ export function createFaceTemporalControl({available,expressionRate=8,yawRateDeg
  }
  return {step,reset};
 }
+
+// A10d: bounded neck/head candidate search, independent binocular world-target gaze.
+export function gazeCandidateBetter(candidate,best,epsilon=1e-8){
+ const keys=["maxResidualDeg","sumResidualDeg","eyeEffortDeg","bodyEffortDeg"];
+ if(![candidate,best].every(x=>keys.every(k=>Number.isFinite(x[k])&&x[k]>=0))||!Number.isFinite(epsilon)||epsilon<0)throw Error("invalid gaze ranking");
+ // Never trade worse worst-eye accuracy for lower eye effort.
+ if(candidate.maxResidualDeg>best.maxResidualDeg+epsilon)return false;
+ for(const k of keys){if(candidate[k]<best[k]-epsilon)return true;if(candidate[k]>best[k]+epsilon)return false;}
+ return false;
+}
+export function createCoordinatedGaze({def,skeleton,body,m}){
+ const ids=["neck","head","eyeL","eyeR"],I=[0,0,0,1],defs=new Map(def.joints.map(j=>[j.id,j]));
+ if(ids.some(id=>!defs.has(id))||defs.get("head").parent!=="neck"||["eyeL","eyeR"].some(id=>defs.get(id).parent!=="head"))throw Error("unsupported gaze hierarchy");
+ const angle=(a,b)=>{a=m.unit(a);b=m.unit(b);return Math.atan2(m.len(m.cross(a,b)),m.dot(a,b))*180/Math.PI;};
+ const qangle=(a,b)=>{a=m.qnorm(a);b=m.qnorm(b);return 4*Math.asin(Math.min(1,m.len(m.sub(a,m.scale(b,m.dot(a,b)<0?-1:1)))/2))*180/Math.PI;};
+ function solve({target,pose={},root=[0,0,0],allowHead=true,yawLimitDeg=35,pitchLimitDeg=25}={}){
+  if(!m.finite(target,3)||!m.finite(root,3)||typeof allowHead!=="boolean")throw Error("invalid coordinated gaze request");
+  const initial=skeleton.forward(pose,root),base={...pose};
+  function steer(q,id,fraction){
+   const w=skeleton.forward(q,root),j=defs.get(id),local=m.rotate(m.inv(w[id].rotation),m.sub(target,w[id].position));
+   const g=solveEyeGaze({target:local,yawLimitDeg:89,pitchLimitDeg:89}),a=g.yawDeg*fraction*Math.PI/180,b=g.pitchDeg*fraction*Math.PI/180;
+   const delta=[-Math.cos(a/2)*Math.sin(b/2),Math.sin(a/2)*Math.cos(b/2),Math.sin(a/2)*Math.sin(b/2),Math.cos(a/2)*Math.cos(b/2)];
+   q[id]=body.constrain(id,m.qnorm(m.mul(q[id]??I,delta))).q;
+  }
+  function evaluate(q){
+   const w=skeleton.forward(q,root),eyes={};
+   for(const id of ["eyeL","eyeR"]){
+    const j=defs.get(id),basis=m.qnorm(m.mul(w.head.rotation,m.qnorm(j.rest??I)));
+    const local=m.rotate(m.inv(basis),m.sub(target,w[id].position));
+    const g=solveEyeGaze({target:local,yawLimitDeg,pitchLimitDeg});
+    q[id]=g.rotation;eyes[id]={yawDeg:g.yawDeg,pitchDeg:g.pitchDeg,clamped:g.clamped};
+   }
+   const final=skeleton.forward(q,root);
+   for(const id of ["eyeL","eyeR"])eyes[id].residualDeg=angle(m.rotate(final[id].rotation,[0,0,1]),m.sub(target,final[id].position));
+   const rr=Object.values(eyes),metrics={maxResidualDeg:Math.max(...rr.map(x=>x.residualDeg)),sumResidualDeg:rr.reduce((s,x)=>s+x.residualDeg,0),eyeEffortDeg:rr.reduce((s,x)=>s+Math.hypot(x.yawDeg,x.pitchDeg),0),bodyEffortDeg:["neck","head"].reduce((s,id)=>s+qangle(q[id]??I,base[id]??I),0)};
+   return {pose:q,eyes,metrics};
+  }
+  const before=evaluate({...base});let best=before;const candidates=[{neck:0,head:0,metrics:before.metrics}];
+  if(allowHead)for(const [neck,head] of [[.2,.25],[.4,.35],[.6,.5],[.8,.65],[1,1]]){
+   const q={...base};steer(q,"neck",neck);steer(q,"head",head);
+   const c=evaluate(q);candidates.push({neck,head,metrics:c.metrics});
+   if(gazeCandidateBetter(c.metrics,best.metrics))best=c;
+  }
+  return {...best,before:before.metrics,candidates,root:[...root],derived:true,meshVerified:false,temporalVerified:false};
+ }
+ return {solve};
+}

@@ -76,5 +76,5 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false}={}){
   }
   return Math.max(.05,max);
  }
- return {root,obstacles,benches:[],benchTargets:[],limit:11.5,spawn:{x:0,z:9.6,heading:Math.PI},wallBoundary,cameraLimit,academyInterior:true,update(){}};
+ return {root,walkableSurfaces:[{x:0,z:2.5,r:4.1,y:.022},{x:-7,z:-2.1,r:2.05,y:.028},{x:-7,z:3.25,r:2.05,y:.028},{x:7,z:2.2,r:3.35,y:.024}],obstacles,benches:[],benchTargets:[],limit:11.5,spawn:{x:0,z:9.6,heading:Math.PI},wallBoundary,cameraLimit,academyInterior:true,update(){}};
 }

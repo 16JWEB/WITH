@@ -147,5 +147,5 @@ export function buildFashionRoom(T,{compact=false}={}){
   const light=new T.PointLight(0xffd6a5,compact?28:38,17,2);light.position.set(0,5.6,z);light.castShadow=false;root.add(light);
  }
  for(const {g,k,rows} of batches.values()){const b=new T.InstancedMesh(g,m[k],rows.length);b.receiveShadow=true;rows.forEach(([x,y,z,sx,sy,sz,ry,rz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();root.add(b);}
- return {root,obstacles,benches,benchTargets,limit:FASHION_ROOM.limit,spawn:{...FASHION_ROOM.spawn},door:{...FASHION_ROOM.door,front:{...FASHION_ROOM.door.front}},cameraLimit:fashionCameraLimit,npc:FASHION_NPC,nearNPC:nearFashionClerk,update:updateClerk};
+ return {root,walkableSurfaces:[{x:0,z:4.6,w:4.8,d:10.1,y:.042},{x:6.7,z:-8.7,w:3.6,d:2.7,y:.036}],obstacles,benches,benchTargets,limit:FASHION_ROOM.limit,spawn:{...FASHION_ROOM.spawn},door:{...FASHION_ROOM.door,front:{...FASHION_ROOM.door.front}},cameraLimit:fashionCameraLimit,npc:FASHION_NPC,nearNPC:nearFashionClerk,update:updateClerk};
 }

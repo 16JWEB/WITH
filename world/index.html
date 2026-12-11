@@ -570,7 +570,7 @@ doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors
 if(!indoors){
  startupStep='시간과 날씨';
 const {createAtmosphere}=await import(adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4');
- atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld&&!winter?'with-admin-meadow-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
+ atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld?'with-admin-'+activeMap+'-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
  // Time preview is administrator meadow only; public worlds and weather remain fixed.
  toggle.hidden=!(adminWorld&&!winter&&hasAdminAccess());panel.hidden=true;weatherRow.hidden=true;

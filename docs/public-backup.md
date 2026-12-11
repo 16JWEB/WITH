@@ -14,3 +14,8 @@
 - Same-origin Web Locks shared by public world and stable ABC frames; exclusive lock during backup snapshot and restore. Other active game tabs prevent capture/restore. Restore disabled on browsers without Web Locks; no unsafe fallback. Restore marker blocks fresh public gameplay and BFCache resumes reload. Stable game iframe removed when leaving route. Test world remains separate.
 - Marker set before journal; cleared only after verified apply and journal deletion. In case of crash before journal insertion, recovery clears orphan marker (no writes occurred).
 - Existing deployed old pages do not yet participate in lock; close all old game tabs before rollout. Browser e2e, full key audit and OAuth consent remain outstanding.
+
+## Phase 4: storage audit and OAuth preparation
+- Added four public per-game play counters, standalone ABC keyboard profile, released lake audio volume and public atmosphere settings. Fixed future admin Christmas atmosphere writes sharing the public key. Historic shared Christmas settings cannot be attributed retroactively. Device-only session orientation/cast state, admin PMX files, admin test keys and unrelated JINI records excluded.
+- Google setup follows JINI's Web OAuth public client configuration, but requires a WITH-specific OAuth client to avoid sharing app scope. Authorized JavaScript origin: https://16jweb.github.io ; enable Google Drive API and consent screen, add test users in testing mode. Client ID only, no secrets. OAuth consent and live account validation cannot be completed from GitHub.
+- Browser restore and concurrent-tab testing, current main integration and retention pruning still required before release.

@@ -5,7 +5,8 @@ import {withExclusiveSave} from './with-save-lock.mjs';
 const home=document.getElementById('homeView');if(home){
 const section=document.createElement('section');section.style.cssText='margin:12px 0;padding:12px;border:1px solid #a78ce9;border-radius:14px;background:#30254f;color:#fff7ff';
 section.innerHTML='<h3 style="margin:0 0 6px">💾 게임 데이터 백업</h3><p style="margin:4px 0 10px;font-size:13px">정식 서버 전용 · 코인과 구매 기록 포함</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button data-export>파일 내보내기</button><button data-import>파일 복원</button><input data-file type="file" accept=".json,application/json" hidden><button data-connect>Google Drive 연결</button><button data-save disabled>Drive 백업</button><button data-read disabled>Drive 백업 확인·다운로드</button><button data-restore disabled>Drive 복원</button><button data-history disabled>이전 백업</button><button data-disconnect disabled>연결 해제</button><button data-recover hidden>중단된 복원 복구</button></div><p data-status role="status" style="font-size:13px;line-height:1.5;margin:8px 0 0">개인용 백업 · 다른 게임 창을 닫은 뒤 복원하세요.</p>';
-home.append(section);const $=q=>section.querySelector(q),status=$('[data-status]'),drive=createDriveBackup({clientId:globalThis.WITH_GOOGLE_CLIENT_ID||''});let busy=false,last='',timer=null;
+home.append(section);const $=q=>section.querySelector(q),status=$('[data-status]'),drive=createDriveBackup({clientId:globalThis.WITH_GOOGLE_CLIENT_ID||''});
+if(!globalThis.WITH_GOOGLE_CLIENT_ID)$('[data-connect]').textContent='Google 연결 (설정 준비 중)';let busy=false,last='',timer=null;
 function available(){return !home.hidden&&home.getClientRects().length>0&&!location.hash.toLowerCase().includes('admin')&&!document.querySelector('iframe');}
 const restore=createRestore({guard:available});
 const safeCapture=()=>withExclusiveSave(()=>{if(!available())throw Error('홈에서만 백업할 수 있습니다.');return capture();});let recovery=true;

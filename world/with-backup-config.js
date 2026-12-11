@@ -1,3 +1,7 @@
-// Set the WITH-specific public OAuth Web Client ID after enabling Drive API and authorizing the deployed origin.
-// Never place a client secret or token here.
+/* Public OAuth Web Client ID for WITH (not JINI).
+ * Cloud Console: enable Google Drive API, create Web application OAuth client,
+ * authorize JavaScript origin https://16jweb.github.io (no /WITH path).
+ * Add test accounts while consent screen is in testing mode.
+ * Use drive.file scope. Do not add a secret, API key or access token here.
+ */
 window.WITH_GOOGLE_CLIENT_ID='';

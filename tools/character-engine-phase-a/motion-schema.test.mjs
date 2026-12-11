@@ -196,3 +196,47 @@ for(const patch of [{assumeCommonWorld:false},{frames:[ca,ca]},{frames:[ca,{...c
 }
 cc(compareLandmarkEvidence({...cs,frames:[ca,cb,cf("c",cp([.2,0,0])),cf("d",cp([.21,0,0]))]}).landmarks.handL.kind==="missing","equal groups rejected");
 console.log("A11d consensus assertions:",consensusChecks);
+
+
+import {createLandmarkContinuityGate} from './motion-schema.mjs';
+let continuityChecks=0;
+const ec=(v,msg)=>{assert.ok(v,msg);continuityChecks++};
+for(const profile of ["male","female","usagi"])for(const fps of [30,60,120]){
+ const def=createProfile(profile),skeleton=createSkeleton(def),ids=["upperArmL","forearmL","handL","handR"],root=[.1,0,.2];
+ const gate=createLandmarkContinuityGate({landmarkIds:ids,maxSpeedMps:2,perLandmarkSpeed:{handR:4}});
+ const solver=createLandmarkDirectionSolver({def,skeleton,m:dm,edges:[{joint:"upperArmL",child:"forearmL"},{joint:"forearmL",child:"handL"}]});
+ let maxEndpoint=0,rejected=0;
+ for(let j=0;j<=fps;j++){
+  const time=j/fps,goal={upperArmL:oq([0,0,1],time),forearmL:oq([0,1,0],time*.5)},w=skeleton.forward(goal,root);
+  const landmarks=Object.fromEntries(ids.map(id=>[id,cp(w[id].position)]));
+  if(j===Math.floor(fps/2))landmarks.handL.value=landmarks.handL.value.map((v,k)=>v+(k===0?1:0));
+  const frame={time,subjectId:profile,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks};
+  const out=gate.step(frame),fit=solver.solve({frame:out.frame,referencePose:{},root,assumeWorldAligned:true});
+  ec(!out.identityVerified&&!out.frame.captureAccuracyVerified,"declared identity is not verified");
+  ec(out.frame.landmarks.handR.kind==="observed","unrelated point preserved");
+  if(j===Math.floor(fps/2)){
+   ec(out.diagnostics.handL.status==="speed-rejected"&&out.frame.landmarks.handL.kind==="missing","spike rejected");
+   ec(fit.joints.forearmL.kind==="missing","rejected evidence not used for direction fit");rejected++;
+  }else{
+   ec(out.frame.landmarks.handL.kind==="observed","valid point retained");
+   const actual=skeleton.forward(fit.pose,root),error=dm.len(dm.sub(actual.handL.position,w.handL.position));
+   maxEndpoint=Math.max(maxEndpoint,error);ec(error<1e-8,"accepted points to FK");
+  }
+ }
+ ec(rejected===1,"one isolated spike per fixture");
+ console.log("A11e continuity FK fixture",JSON.stringify({profile,fps,rejected,maxEndpointM:maxEndpoint}));
+}
+const eg=createLandmarkContinuityGate({landmarkIds:["handL","handR"],maxSpeedMps:2,maxGapSeconds:.15});
+const ef=(time,x,subjectId="m3")=>({time,subjectId,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks:{handL:cp([x,0,0]),handR:cp([x,0,0],"inferred")}});
+const e0=eg.step(ef(0,0));e0.frame.landmarks.handL.value[0]=99;
+ec(eg.step(ef(.01,.01)).diagnostics.handL.status==="accepted","no aliasing");
+assert.throws(()=>eg.step(ef(.02,.02,"other")));continuityChecks++;
+const invalid=ef(.02,.02);invalid.landmarks.handR.value=[NaN,0,0];
+assert.throws(()=>eg.step(invalid));continuityChecks++;
+const e1=eg.step(ef(.02,.02));ec(e1.diagnostics.handL.status==="accepted","atomic rejection");
+ec(e1.frame.landmarks.handR.confidence===null,"inferred confidence absent");
+const gap=eg.step(ef(1,5));ec(gap.frameGap&&gap.diagnostics.handL.status==="frame-gap-reseed","explicit gap reseed");
+const em=ef(1.01,5);delete em.landmarks.handL;ec(eg.step(em).frame.landmarks.handL.kind==="missing","missing not filled");
+const er=eg.step(ef(1.02,5.02));ec(er.diagnostics.handL.status==="accepted","short gap uses last valid point");
+eg.reset();ec(eg.step(ef(0,0,"other")).diagnostics.handL.status==="initial","explicit subject reset");
+console.log("A11e continuity assertions:",continuityChecks);

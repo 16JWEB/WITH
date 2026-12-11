@@ -263,3 +263,42 @@ const lipTrack=createLipCueTrack({available:["jawOpen"],cues:[cue]});
 for(const t of [-1,NaN,Infinity]){assert.throws(()=>lipTrack.sample(t));lipChecks++;}
 lc(createLipCueTrack({available:["jawOpen"],cues:[cue,{start:1,end:2,values:{jawOpen:1}}],maxTransition:0}).sample(1).values.jawOpen===1,"explicit hard cut");
 console.log("A10g lip cue assertions:",lipChecks);
+
+
+import {mixFaceChannels,createCompositeFaceTrack} from './expression-controls.mjs';
+let mixChecks=0;
+const mc=(v,msg)=>{assert.ok(v,msg);mixChecks++};
+for(let j=0;j<=360;j++){
+ const x=j/360,available=["blinkL","blinkR","jawOpen","smileL","smileR","browRaiseL","lipClose","lipRound","lipWide"],base={blinkL:.8,blinkR:.1,jawOpen:.4,smileL:x,smileR:1-x,browRaiseL:.6},blink={blinkL:x,blinkR:x},lip={jawOpen:x,lipRound:x,lipClose:1-x};
+ const a=mixFaceChannels({available,base,blink,lip}),b=mixFaceChannels({available,base,blink,lip,smileConflictWeight:.5});
+ mc(a.values.blinkL===Math.max(.8,x));mc(a.values.blinkR===Math.max(.1,x));mc(a.values.jawOpen===x&&a.sources.jawOpen==="lip");mc(a.values.smileL===x&&a.values.smileR===1-x);mc(a.values.browRaiseL===.6);mc(a.missing.join()==="lipWide");mc(Math.abs(b.values.smileL-x*(1-.5*Math.max(x,1-x)))<1e-12);mc(b.values.smileR<=a.values.smileR);mc(base.jawOpen===.4&&base.smileL===x);mc(!b.meshVerified);
+}
+for(const profile of ['male','female','usagi'])for(const fps of [30,60,120]){
+ const skeleton=createSkeleton(createProfile(profile)),pose={upperArmL:[0,0,0,1]},root=[.1,0,.2],before=skeleton.forward(pose,root);
+ const available=["blinkL","blinkR","jawOpen","smileL","smileR","browRaiseL","lipClose","lipRound","lipWide"],base={blinkL:.1,blinkR:.3,jawOpen:.4,smileL:.8,smileR:.6,browRaiseL:.5};
+ const settings={available,blinkEvents:[{start:.2,close:.1,hold:.1,open:.1,peak:1,sides:["blinkL"]}],lipCues:[{start:0,end:.6,values:{jawOpen:.8,lipRound:.4}},{start:.6,end:.8,values:{jawOpen:0,lipClose:1}}]};
+ const plain=createCompositeFaceTrack(settings),guarded=createCompositeFaceTrack({...settings,smileConflictWeight:.5});
+ let peak=0,overlap=0,gaps=0;
+ for(let j=0;j<=fps;j++){
+  const t=j/fps,a=plain.sample({time:t,base}),b=guarded.sample({time:t,base});
+  mc(a.values.blinkR===.3&&a.values.browRaiseL===.5,"independent unrelated expression");
+  mc(a.values.smileL===.8&&a.values.smileR===.6,"default preserves expression");
+  mc(a.values.blinkL>=.1&&a.values.blinkL<=1,"blink max blend");
+  mc(a.values.jawOpen>=0&&a.values.jawOpen<=.8,"jaw bounds");
+  mc(b.values.smileL<=a.values.smileL&&b.values.smileR<=a.values.smileR,"optional attenuation");
+  mc(a.missing.includes("lipWide")&&!a.meshVerified,"missing and scope");
+  mc(JSON.stringify(a)===JSON.stringify(plain.sample({time:t,base})),"deterministic seek");
+  if(t>=.8){mc(a.values.jawOpen===.4&&a.sources.jawOpen==="base"&&a.lipProvenance==="missing","restore known base outside cues");gaps++;}
+  else {mc(a.sources.jawOpen==="lip","lip owns active jaw");if(a.values.blinkL>.5&&a.values.jawOpen>.5)overlap++;}
+  peak=Math.max(peak,a.values.blinkL);
+ }
+ mc(peak===1&&overlap>0&&gaps>0,"simultaneous face layers");
+ mc(JSON.stringify(skeleton.forward(pose,root))===JSON.stringify(before),"skeletal pose untouched");
+ console.log("A10h composite face fixture",JSON.stringify({profile,fps,peakBlink:peak,simultaneousFrames:overlap,gaps}));
+}
+const reduced=mixFaceChannels({available:["blinkL"],base:{jawOpen:.3},blink:{blinkL:.8},lip:{lipRound:.5}});
+mc(reduced.unsupported.length===2&&reduced.values.blinkL===.8,"explicit unsupported capabilities");
+for(const s of [{available:["bad"]},{available:["jawOpen","jawOpen"]},{available:["jawOpen"],blink:{jawOpen:.4}},{available:["blinkL"],lip:{blinkL:.4}},{available:["jawOpen"],base:{jawOpen:NaN}},{available:["jawOpen"],smileConflictWeight:2}]){
+ assert.throws(()=>mixFaceChannels(s));mixChecks++;
+}
+console.log("A10h composite face assertions:",mixChecks);

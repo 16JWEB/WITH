@@ -1394,8 +1394,8 @@ function clearArrest2Test(){if(arrest2Loading||arrest2TestDance?.active)document
 async function startArrest2Test(){
  const state=document.documentElement.dataset,characterId=originalPmxTest?.selected||'usagi';
  const fail=msg=>{state.arrest2State='error';state.arrest2Error=msg;setSkillHint(msg);status.textContent=msg;oldStatus=msg;console.warn(msg);};
- if(!ownsDance('arrest2')||!canMojiriDance()||cloneFormation){fail('체포당했어: 지상에서 이동을 멈추고 다시 눌러 주세요.');return;}
- if(!['usagi','leni','felix'].includes(characterId)){fail('체포당했어: 지원하지 않는 캐릭터');return;}
+ if(!ownsDance('arrest2')||!canMojiriDance()||cloneFormation){fail('체포: 지상에서 이동을 멈추고 다시 눌러 주세요.');return;}
+ if(!['usagi','leni','felix'].includes(characterId)){fail('체포: 지원하지 않는 캐릭터');return;}
  const token=++arrest2TestToken,original=originalPmxTest?.motionRig??rig;
  arrest2Loading=true;state.arrest2State='loading';state.arrest2Character=characterId;delete state.arrest2Error;
  syncDanceHeldItems?.(true);
@@ -1411,8 +1411,8 @@ async function startArrest2Test(){
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay});
   if(!canPlay())throw Error('재생 준비 중 취소');
-  arrest2TestDance=session;state.arrest2State='playing';status.textContent='체포당했어 춤';oldStatus='체포당했어 춤';
- }catch(e){session?.stop();if(primedAudio){primedAudio.pause();primedAudio.removeAttribute('src');primedAudio.load();}if(token===arrest2TestToken)fail('체포당했어 재생 실패: '+e.message);}
+  arrest2TestDance=session;state.arrest2State='playing';status.textContent='체포 춤';oldStatus='체포 춤';
+ }catch(e){session?.stop();if(primedAudio){primedAudio.pause();primedAudio.removeAttribute('src');primedAudio.load();}if(token===arrest2TestToken)fail('체포 재생 실패: '+e.message);}
  finally{if(token===arrest2TestToken)arrest2Loading=false;}
 }
 function formationDanceLocked(dance=null){return arrest2Loading||!!arrest2TestDance?.active||itemIdleBlocked(mojiriDance?.active,inventoryDanceRepeat,originalPmxTest?.dancing,dance);}
@@ -5298,7 +5298,7 @@ async function mountMojiriDance(){
    startDance(id);
   }
   restartInventoryDance=id=>startDance(id,true);
-  playWorldDance=id=>{if(!adminWorld||!hasAdminAccess()||!worldAccess()||!ownsDance(id)||!['firestarter','arrest','arrest2'].includes(id))return;stopMojiriDance();if(id==='arrest2'){if(cloneFormation){setSkillHint('체포당했어는 현재 단독 테스트만 가능합니다.');return;}void startArrest2Test();return;}if(id==='firestarter'&&originalPmxTest?.selected&&!originalPmxTest.firestarterReady){setSkillHint('캐릭터의 FIRESTARTER 안무 골격 준비 중 또는 연결 실패');return;}if(id==='arrest'&&originalPmxTest?.selected&&!originalPmxTest.arrestReady){setSkillHint('캐릭터의 체포 안무 골격 준비 실패');return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
+  playWorldDance=id=>{if(!adminWorld||!hasAdminAccess()||!worldAccess()||!ownsDance(id)||!['firestarter','arrest','arrest2'].includes(id))return;stopMojiriDance();if(id==='arrest2'){if(cloneFormation){setSkillHint('체포는 현재 단독 테스트만 가능합니다.');return;}void startArrest2Test();return;}if(id==='firestarter'&&originalPmxTest?.selected&&!originalPmxTest.firestarterReady){setSkillHint('캐릭터의 FIRESTARTER 안무 골격 준비 중 또는 연결 실패');return;}if(id==='arrest'&&originalPmxTest?.selected&&!originalPmxTest.arrestReady){setSkillHint('캐릭터의 체포 안무 골격 준비 실패');return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
   b.addEventListener('click',()=>toggleDance());
   if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});

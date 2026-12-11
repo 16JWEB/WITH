@@ -158,7 +158,8 @@ export function createTemporalCoordinatedGaze({def,skeleton,body,m,neckRateDeg=9
 export function createAuthoredBlinkTrack({available,events=[],maxEvents=4096}={}){
  const names=["blinkL","blinkR"];
  if(!Array.isArray(available)||available.some(k=>typeof k!=="string")||new Set(available).size!==available.length||!Number.isInteger(maxEvents)||maxEvents<0||maxEvents>4096||!Array.isArray(events)||events.length>maxEvents)throw Error("invalid blink track");
- const enabled=names.filter(k=>available.includes(k)),tracks={blinkL:[],blinkR:[]};
+ normalizeExpression({},available);
+ const capabilities=[...available],enabled=names.filter(k=>capabilities.includes(k)),tracks={blinkL:[],blinkR:[]};
  for(const e of events){
   if(!e||typeof e!=="object"||!Array.isArray(e.sides)||!e.sides.length||new Set(e.sides).size!==e.sides.length||e.sides.some(k=>!enabled.includes(k))||![e.start,e.close,e.hold,e.open,e.peak].every(Number.isFinite)||e.start<0||e.close<=0||e.hold<0||e.open<=0||e.peak<=0||e.peak>1)throw Error("invalid authored blink event");
   const closed=e.start+e.close,opening=closed+e.hold,end=opening+e.open;
@@ -172,7 +173,7 @@ export function createAuthoredBlinkTrack({available,events=[],maxEvents=4096}={}
  const smooth=u=>u*u*(3-2*u);
  function sample({time,base={}}={}){
   if(!Number.isFinite(time)||time<0||!base||typeof base!=="object"||Array.isArray(base))throw Error("invalid blink sample");
-  for(const [key,v] of Object.entries(base))if(!available.includes(key)||!Number.isFinite(v)||v<0||v>1)throw Error("invalid base expression");
+  for(const [key,v] of Object.entries(base))if(!capabilities.includes(key)||!Number.isFinite(v)||v<0||v>1)throw Error("invalid base expression");
   const values={...base},authored=[],missing=[];
   for(const side of enabled){
    const t=tracks[side];let lo=0,hi=t.length;

@@ -61,6 +61,30 @@ function createPmxTone(mesh){
   }
  }};
 }
+export async function readOriginalPmxZip(id,canAccess=()=>true){
+ if(!['leni','felix'].includes(id)||!canAccess())throw Error('Invalid character or access denied');
+   let file=null;
+   const assets={leni:{name:'Leni.zip',bytes:2655227},felix:{name:'Summer Fest_Felix.zip',bytes:3688136}};
+   const asset=assets[id];
+   if(asset){
+    try{
+     const res=await fetch(new URL('./assets/character-test/'+encodeURIComponent(asset.name),import.meta.url),{cache:'no-cache'});
+     if(res.ok){
+      const candidate=await res.blob();
+      if(candidate.size===asset.bytes){
+       const header=new Uint8Array(await candidate.slice(0,4).arrayBuffer());
+       if(header[0]===80&&header[1]===75&&header[2]===3&&header[3]===4)file=candidate;
+      }
+     }
+    }catch(e){console.warn('Bundled character unavailable',id,e);}
+   }
+   if(!canAccess())throw Error('Access denied');
+   if(!file)try{file=await modelStorage('readonly',id);}catch(e){console.warn('Stored model unavailable',e);}
+   if(!canAccess())throw Error('Access denied');
+   if(!(file instanceof Blob))throw Error('원본 파일 없음 · ZIP 등록 필요');
+
+ return file;
+}
 export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
@@ -92,25 +116,8 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(!canAccess()||busy)return;
   setBusy(true);report(label(id)+' 원본 불러오는 중');
   try{
-   let file=null;
-   const assets={leni:{name:'Leni.zip',bytes:2655227},felix:{name:'Summer Fest_Felix.zip',bytes:3688136}};
-   const asset=assets[id];
-   if(asset){
-    try{
-     const res=await fetch(new URL('./assets/character-test/'+encodeURIComponent(asset.name),import.meta.url),{cache:'no-cache'});
-     if(res.ok){
-      const candidate=await res.blob();
-      if(candidate.size===asset.bytes){
-       const header=new Uint8Array(await candidate.slice(0,4).arrayBuffer());
-       if(header[0]===80&&header[1]===75&&header[2]===3&&header[3]===4)file=candidate;
-      }
-     }
-    }catch(e){console.warn('Bundled character unavailable',id,e);}
-   }
+   const file=await readOriginalPmxZip(id,canAccess);
    if(!canAccess())return;
-   if(!file)try{file=await modelStorage('readonly',id);}catch(e){console.warn('Stored model unavailable',e);}
-   if(!canAccess())return;
-   if(!(file instanceof Blob)){report(label(id)+' 원본 파일을 찾을 수 없습니다. ZIP 등록으로 테스트할 수 있습니다.');return;}
    await showModel(id,file,false);
   }catch(e){report('원본 모델 읽기 실패: '+(e?.message||e));}
   finally{setBusy(false);}

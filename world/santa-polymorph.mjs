@@ -47,3 +47,11 @@ export function createRockForm(T,{player}){
  function update(dt){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();}else if(reveal&&elapsed>=2){glow.visible=true;const t=elapsed-2;gm.opacity=.65+.25*Math.sin(t*7);rays.forEach((m,i)=>{const a=i*2.39996+t*2,r=.25+.55*((i/18+t*.5)%1);m.position.set(Math.cos(a)*r,.15+((i*.137+t*.55)%1)*1.1,Math.sin(a)*r);m.scale.setScalar(.7+.6*Math.sin(i+t*4)**2);});}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
  return {set,update};
  }
+
+// Follow-up activates automatically after learning polymorph; public/admin storage is separate.
+export function createDiscipleQuest({santaQuest,canAccess,storage=()=>localStorage}){
+ const key=santaQuest.key+'.disciple.v1';
+ function state(){if(!canAccess())return null;if(santaQuest.state!=='learned')return santaQuest.state===null?null:'new';try{const v=storage().getItem(key);return v==='met'?'done':v===null?'active':null;}catch{return null;}}
+ function meet(){const s=state();if(s==='done')return {ok:true,first:false};if(s!=='active')return {ok:false,first:false};try{storage().setItem(key,'met');return {ok:true,first:true};}catch{return {ok:false,first:false};}}
+ return {key,get state(){return state();},meet};
+}

@@ -211,3 +211,55 @@ for(const sample of [{time:-1},{time:NaN},{time:0,base:{blinkL:2}},{time:0,base:
  assert.throws(()=>track.sample(sample));blinkChecks++;
 }
 console.log("A10f authored blink assertions:",blinkChecks);
+
+
+import {createLipCueTrack} from './expression-controls.mjs';
+let lipChecks=0;
+const lc=(v,msg)=>{assert.ok(v,msg);lipChecks++};
+for(let j=1;j<=360;j++){
+ const a=j/360,b=1-a,track=createLipCueTrack({available:["jawOpen","lipClose","lipRound","lipWide"],cues:[{start:0,end:1,values:{jawOpen:a,lipClose:.2,lipWide:a}},{start:1,end:2,values:{jawOpen:b,lipRound:.8,lipWide:b}}]});
+ const l=track.sample(.98),m=track.sample(1),r=track.sample(1.02);
+ lc(Math.abs(m.values.jawOpen-.5)<1e-12,"midpoint");
+ lc(Math.abs(l.values.jawOpen-.5)<=Math.abs(a-.5)+1e-12,"left bound");
+ lc(Math.abs(r.values.jawOpen-.5)<=Math.abs(b-.5)+1e-12,"right bound");
+ lc(l.missing.includes("lipRound"),"no missing round fill");
+ lc(m.missing.includes("lipClose"),"no missing close fill");
+ lc(track.sample(2).provenance==="missing","end missing");
+ lc(track.sample(.5).values.jawOpen===a,"original left");
+ lc(track.sample(1.5).values.jawOpen===b,"original right");
+ lc(Math.abs(m.values.lipWide-.5)<1e-12,"wide midpoint");
+ lc(Math.abs(track.sample(1-1e-8).values.jawOpen-track.sample(1+1e-8).values.jawOpen)<1e-6,"continuous shared channel");
+}
+for(const profile of ['male','female','usagi'])for(const fps of [30,60,120]){
+ const skeleton=createSkeleton(createProfile(profile)),pose={upperArmL:[0,0,0,1]},root=[.1,0,.2],before=skeleton.forward(pose,root);
+ const available=["jawOpen","lipClose","lipRound","lipWide"],cues=[
+ {start:0,end:.4,values:{jawOpen:.8,lipClose:0,lipRound:0,lipWide:.9}},
+ {start:.4,end:.6,values:{jawOpen:.2,lipClose:0,lipRound:.9,lipWide:0}},
+ {start:.6,end:.8,values:{jawOpen:0,lipClose:1,lipRound:0,lipWide:0}},
+ {start:.9,end:1,values:{jawOpen:0,lipClose:0,lipRound:0,lipWide:0}}
+ ];
+ const track=createLipCueTrack({available,cues});
+ available.push("invalid");cues[0].values.jawOpen=NaN;
+ let peakRound=0,peakClose=0,maxStep=0,prev=null;
+ for(let j=0;j<=fps;j++){
+  const t=j/fps,out=track.sample(t);
+  lc(JSON.stringify(out)===JSON.stringify(track.sample(t)),"seek deterministic");
+  lc(!out.meshVerified,"synthetic scope");
+  if(t>=.8&&t<.9||t===1){lc(out.provenance==="missing"&&out.missing.length===4,"gap no fill");prev=null;continue;}
+  lc(Object.values(out.values).length===4&&Object.values(out.values).every(v=>Number.isFinite(v)&&v>=0&&v<=1),"bounded complete sample");
+  peakRound=Math.max(peakRound,out.values.lipRound);peakClose=Math.max(peakClose,out.values.lipClose);
+  if(prev)maxStep=Math.max(maxStep,Math.abs(out.values.jawOpen-prev.values.jawOpen));
+  prev=out;
+ }
+ lc(peakRound===.9&&peakClose===1,"peak shapes");
+ lc(JSON.stringify(skeleton.forward(pose,root))===JSON.stringify(before),"unrelated pose unchanged");
+ console.log("A10g lip cue fixture",JSON.stringify({profile,fps,peakRound,peakClose,maxJawStep:maxStep}));
+}
+const cue={start:0,end:1,values:{jawOpen:.5}};
+for(const settings of [{available:["bad"]},{available:["jawOpen","jawOpen"]},{available:["jawOpen"],cues:[cue,{...cue,start:.5,end:2}]},{available:["jawOpen"],cues:[{...cue,values:{jawOpen:NaN}}]},{available:["jawOpen"],cues:[{...cue,values:{lipRound:.4}}]},{available:["jawOpen"],maxTransition:-1}]){
+ assert.throws(()=>createLipCueTrack(settings));lipChecks++;
+}
+const lipTrack=createLipCueTrack({available:["jawOpen"],cues:[cue]});
+for(const t of [-1,NaN,Infinity]){assert.throws(()=>lipTrack.sample(t));lipChecks++;}
+lc(createLipCueTrack({available:["jawOpen"],cues:[cue,{start:1,end:2,values:{jawOpen:1}}],maxTransition:0}).sample(1).values.jawOpen===1,"explicit hard cut");
+console.log("A10g lip cue assertions:",lipChecks);

@@ -7,7 +7,7 @@ import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,lakeCliffC
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-admin.js?v=4';
 import {buildWaterfall} from './waterfall-admin.js?v=2';
 import {buildLakeWater} from './lake-water-admin.js?v=3';
-import {buildLakeNature} from './lake-nature-admin.js?v=8';
+import {buildLakeNature} from './lake-nature-admin.js?v=9';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;
@@ -59,7 +59,15 @@ export function buildMeadowPreview(T,{compact=false}={}){
  const box=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,16,12),cyl=new T.CylinderGeometry(1,1,1,20),dummy=new T.Object3D();
  function mesh(g,m,x,y,z,sx=1,sy=1,sz=1,parent=outer,shadow=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;}
  function flat(g,m,x,z,y,sx=1,sy=1,parent=outer){const o=mesh(g,m,x,y,z,sx,sy,1,parent,false);o.rotation.x=-Math.PI/2;return o;}
- function batch(g,m,items,shadow=false,parent=outer){if(!items.length)return;const b=new T.InstancedMesh(g,m,items.length);b.castShadow=shadow;b.receiveShadow=true;items.forEach(([x,y,z,sx,sy,sz,ry=0,color],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(color!==undefined)b.setColorAt(i,new T.Color(color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();parent.add(b);return b;}
+ // Large static batches are partitioned spatially, so Three.js can cull offscreen cells.
+ function batch(g,m,items,shadow=false,parent=outer){
+  if(!items.length)return;
+  function build(rows){const b=new T.InstancedMesh(g,m,rows.length);b.castShadow=shadow;b.receiveShadow=true;rows.forEach(([x,y,z,sx,sy,sz,ry=0,color],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,ry,0);dummy.updateMatrix();b.setMatrixAt(i,dummy.matrix);if(color!==undefined)b.setColorAt(i,new T.Color(color));});b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere();parent.add(b);return b;}
+  if(parent!==outer||items.length<80)return build(items);
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(const row of items){minX=Math.min(minX,row[0]);maxX=Math.max(maxX,row[0]);minZ=Math.min(minZ,row[2]);maxZ=Math.max(maxZ,row[2]);}
+  if(Math.max(maxX-minX,maxZ-minZ)<40)return build(items);
+  const cells=new Map(),size=32;for(const row of items){const key=Math.floor(row[0]/size)+':'+Math.floor(row[2]/size);let cell=cells.get(key);if(!cell)cells.set(key,cell=[]);cell.push(row);}for(const rows of cells.values())build(rows);
+ }
  function block(x,z,r,h=2,cameraSpheres){obstacles.push({x,z,r,h,...(cameraSpheres?{cameraSpheres}:{})});}
  const terrain=new T.PlaneGeometry(340,340,100,100),p=terrain.attributes.position,uv=terrain.attributes.uv,colors=[],axis=meadowGroundAxis(),indices=[];
  const darkGrass=new T.Color(0x87b865),lightGrass=new T.Color(0xb9d78b),shade=new T.Color();

@@ -1,16 +1,18 @@
+import {arrangePreviewTools,bindPreviewHold,stopPreviewHold} from './preview-camera-controls.mjs?v=1';
 // Isolated preview uses the same original PMX and locomotion controllers as the world.
 export function createReagentPreview(T,{host,canAccess}){
  const panel=document.createElement('section'),title=document.createElement('strong'),view=document.createElement('div'),controls=document.createElement('div'),status=document.createElement('p');
  panel.hidden=true;panel.style.cssText='margin:8px 0;padding:8px;border:1px solid #d9c6e9;border-radius:12px;background:#f7f0fc';
  view.style.cssText='height:clamp(150px,30dvh,250px);width:100%;overflow:hidden;border-radius:8px;touch-action:none';
- controls.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px';status.style.cssText='font-size:12px;margin:6px 0 0';status.setAttribute('role','status');panel.append(title,view,controls,status);host.append(panel);
+ controls.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px';status.style.cssText='font-size:12px;margin:6px 0 0';status.setAttribute('role','status');const cameraTools=document.createElement('div');panel.append(title,view,cameraTools,controls,status);arrangePreviewTools(view,cameraTools);host.append(panel);
  let renderer,scene,camera,model,motion,root,id=null,raf=0,serial=0,kind='idle',clock=0,last=0,yaw=.3,zoom=1,drag=null;
  const buttons=new Map();
+ for(const [label,name,action] of [['↶','왼쪽 회전',hold=>yaw-=hold?.12:.4],['↷','오른쪽 회전',hold=>yaw+=hold?.12:.4],['＋','확대',hold=>zoom=Math.max(.75,zoom-(hold?.025:.10))],['−','축소',hold=>zoom=Math.min(1.45,zoom+(hold?.025:.10))],['정면','정면',()=>{yaw=0;zoom=1;}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',name);b.style.cssText='border:1px solid #c4afd9;background:#eee4f6;color:#4c3567';cameraTools.append(b);bindPreviewHold(b,action,{repeat:label!=='정면',canUse:()=>!!motion&&canAccess()&&!panel.hidden});}
  for(const [k,label] of [['walk','걷기'],['dash','기본 대시'],['jump','대시 점프']]){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:38px;font-size:12px;border:1px solid #c4afd9;border-radius:8px;background:#eee4f6;color:#4c3567';b.disabled=true;b.onclick=()=>{if(!motion||!canAccess())return;kind=k;clock=0;motion.reset();for(const [n,x] of buttons){x.setAttribute('aria-pressed',String(n===k));x.style.background=n===k?'#765698':'#eee4f6';x.style.color=n===k?'white':'#4c3567';}status.textContent=label+' · 반복 재생';};buttons.set(k,b);controls.append(b);
  }
  function release(mesh){if(!mesh)return;const textures=new Set();for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material]){if(!mat)continue;for(const v of Object.values(mat))if(v?.isTexture)textures.add(v);mat.dispose();}textures.forEach(t=>t.dispose());mesh.geometry?.dispose();mesh.skeleton?.dispose();}
- function stop(){serial++;cancelAnimationFrame(raf);motion?.dispose();motion=null;if(model){model.removeFromParent();release(model);model=null;}scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});renderer?.dispose();renderer?.forceContextLoss();renderer=scene=camera=root=null;view.replaceChildren();panel.hidden=true;id=null;drag=null;for(const b of buttons.values())b.disabled=true;}
+ function stop(){stopPreviewHold(panel);serial++;cancelAnimationFrame(raf);motion?.dispose();motion=null;if(model){model.removeFromParent();release(model);model=null;}scene?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();o.material?.dispose();}});renderer?.dispose();renderer?.forceContextLoss();renderer=scene=camera=root=null;view.replaceChildren();panel.hidden=true;id=null;drag=null;for(const b of buttons.values())b.disabled=true;}
  function resize(){const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
  function tick(now){
   if(!renderer||!motion||!canAccess()){stop();return;}

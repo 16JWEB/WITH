@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {publicKey,validateBackup,summary} from '../world/with-backup-core.mjs';
+assert(publicKey('WITH.world.avatar.v1'));
+assert(publicKey('WITH.world.santa-poly.v1.normal-form.v1'));
+for(const k of ['WITH.admin.world.avatar.v1','WITH.world.santa-poly.v1.test-complete','WITH.world.oauth.token','jini-backup','WITH.world.test.key'])assert(!publicKey(k));
+const b={format:'WITH-public-save',version:1,environment:'public',createdAt:new Date().toISOString(),local:{'WITH.world.avatar.v1':'{}'},databases:{'WITH.world.currency.v1':{wallet:[{id:'wallet',balance:70,revision:2}],receipts:[{id:'earn',kind:'earn',amount:100,revision:1,balanceAfter:100},{id:'spend',kind:'spend',amount:30,revision:2,balanceAfter:70}]}}};
+assert.equal(summary(validateBackup(b)).balance,70);
+assert.throws(()=>validateBackup({...b,environment:'admin'}));
+assert.throws(()=>validateBackup({...b,local:{'WITH.admin.world.avatar.v1':'{}'}}));
+const c=structuredClone(b);c.databases['WITH.world.currency.v1'].wallet[0].balance=71;assert.throws(()=>validateBackup(c));
+const d=structuredClone(b);d.databases['WITH.world.currency.v1'].receipts.push(d.databases['WITH.world.currency.v1'].receipts[0]);assert.throws(()=>validateBackup(d));
+console.log('Public backup schema checks passed');

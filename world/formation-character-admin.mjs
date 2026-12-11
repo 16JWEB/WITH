@@ -1,8 +1,8 @@
 // Independent PMX member adapter. Each member owns its skeleton and pose drivers.
 // ZIP bytes may be shared within a formation, but mutable meshes and bones never are.
 import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=27';
-import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=8';
-import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=4';
+import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=9';
+import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=5';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=2';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';
 export function createFormationAssetPool(canAccess){
@@ -30,10 +30,11 @@ export async function createIndependentPmxMember(T,{id,root,playerScale,assets,c
   return {id,group,mesh,dispose,update(dt,motion={}){
    if(disposed)return;const next=motion.seat&&seatPose?'seat':motion.skate&&skate&&!motion.blocked?'skate':'locomotion';
    if(mode!==next){if(mode==='skate')skate.reset();locomotion.reset();mode=next;}
+   const input={...motion,gaitPhase:motion.gaitPhases?.[id]??null};
    root.updateWorldMatrix(true,true);
    if(next==='seat')seatPose.apply(motion.seat.progress,motion.seat.height);
    else if(next==='skate')skate.update(dt,motion);
-   else locomotion.update(dt,motion);
+   else locomotion.update(dt,input);
    root.updateMatrixWorld(true);mesh.skeleton.update();
   }};
  }catch(e){dispose();throw e;}

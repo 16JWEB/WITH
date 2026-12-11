@@ -164,3 +164,50 @@ for(const profile of ['male','female','usagi']){
  }
 }
 console.log("A10e temporal coordinated gaze assertions:",movingGazeChecks);
+
+
+import {createAuthoredBlinkTrack} from './expression-controls.mjs';
+let blinkChecks=0;
+const bc=(v,msg)=>{assert.ok(v,msg);blinkChecks++};
+for(let j=1;j<=360;j++){
+ const start=j/10,close=.08,hold=.02,open=.12,peak=j/360;
+ const track=createAuthoredBlinkTrack({available:["blinkL","blinkR","smileL"],events:[{start,close,hold,open,peak,sides:["blinkL"]}]});
+ const at=t=>track.sample({time:t,base:{smileL:.3}});
+ bc(!Object.hasOwn(at(start-.01).values,"blinkL"),"no invented pre-event value");
+ bc(at(start).values.blinkL===0,"zero envelope onset");
+ bc(Math.abs(at(start+close/2).values.blinkL-peak/2)<1e-10,"closing midpoint");
+ bc(Math.abs(at(start+close+hold/2).values.blinkL-peak)<1e-10,"hold peak");
+ bc(Math.abs(at(start+close+hold+open/2).values.blinkL-peak/2)<1e-10,"opening midpoint");
+ bc(!Object.hasOwn(at(start+close+hold+open+.01).values,"blinkL"),"no stale value");
+ bc(at(start+.09).missing.includes("blinkR"),"independent eye");
+ bc(at(start+.09).values.smileL===.3,"other expressions unchanged");
+ bc(track.sample({time:start+.09,base:{blinkL:1}}).values.blinkL===1,"no reopening a closed base eye");
+}
+for(const profile of ['male','female','usagi'])for(const fps of [30,60,120]){
+ const def=createProfile(profile),skeleton=createSkeleton(def),pose={upperArmL:[0,0,0,1]},root=[.1,0,.2],before=skeleton.forward(pose,root);
+ const track=createAuthoredBlinkTrack({available:["blinkL","blinkR","jawOpen"],events:[
+ {start:.1,close:.1,hold:.05,open:.15,peak:1,sides:["blinkL"]},
+ {start:.2,close:.1,hold:0,open:.2,peak:.8,sides:["blinkR"]}
+ ]});
+ let peakL=0,peakR=0;
+ for(let j=0;j<=fps;j++){
+  const time=j/fps,frame=track.sample({time,base:{blinkL:.1,blinkR:.2,jawOpen:.4}});
+  bc(frame.values.blinkL>=.1&&frame.values.blinkL<=1,"L bounds");
+  bc(frame.values.blinkR>=.2&&frame.values.blinkR<=.8+1e-12,"R bounds");
+  bc(frame.values.jawOpen===.4&&!frame.meshVerified,"sparse unrelated expression");
+  bc(JSON.stringify(track.sample({time,base:{blinkL:.1,blinkR:.2,jawOpen:.4}}))===JSON.stringify(frame),"seek deterministic");
+  peakL=Math.max(peakL,frame.values.blinkL);peakR=Math.max(peakR,frame.values.blinkR);
+ }
+ bc(Math.abs(peakL-1)<1e-10&&Math.abs(peakR-.8)<1e-10,"sampled peak");
+ bc(JSON.stringify(skeleton.forward(pose,root))===JSON.stringify(before),"skeletal pose unaffected");
+ console.log("A10f authored blink fixture",JSON.stringify({profile,fps,peakL,peakR}));
+}
+const event={start:0,close:.1,hold:0,open:.1,peak:1,sides:["blinkL"]};
+for(const events of [[{...event,close:0}],[{...event,peak:1.1}],[{...event,sides:["blinkR"]}],[event,{...event,start:.1}]]){
+ assert.throws(()=>createAuthoredBlinkTrack({available:["blinkL"],events}));blinkChecks++;
+}
+const track=createAuthoredBlinkTrack({available:["blinkL"],events:[event]});
+for(const sample of [{time:-1},{time:NaN},{time:0,base:{blinkL:2}},{time:0,base:{blinkR:.5}}]){
+ assert.throws(()=>track.sample(sample));blinkChecks++;
+}
+console.log("A10f authored blink assertions:",blinkChecks);

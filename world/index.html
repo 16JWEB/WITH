@@ -293,7 +293,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.94':'1.98';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.95':'1.99';
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -4793,7 +4793,7 @@ if(adminWorld&&hasAdminAccess())try{
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.
 try{
- const {mountWorldMap}=await import('./world-map.mjs?v=5');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=6');
  const loadMap=async id=>{
   const isWinter=id==='christmas';
   const {squareSpec}=await import('./with-square-admin.js?v=2');
@@ -4804,7 +4804,7 @@ try{
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=37':'./meadow-layout-release.js?v=9');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
- mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction});
+ mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES}):[],refreshQuests:async()=>{if(!worldAccess())return;christmasGiftStore.read();await santaQuest.refresh();}});
 }catch(error){console.warn('World map unavailable',error);}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();

@@ -4,6 +4,8 @@ on:
     paths:
       - 'world/santa-polymorph.mjs'
       - 'world/index.html'
+      - 'world/world-map.mjs'
+      - 'tools/test-world-quest-journal.mjs'
       - 'tools/test-santa-polymorph.mjs'
       - '.github/workflows/santa-polymorph.yml'
   workflow_dispatch:
@@ -16,6 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: node tools/test-santa-polymorph.mjs
+      - run: node tools/test-world-quest-journal.mjs
+      - run: node --check world/world-map.mjs
       - run: |
           python - <<'PY'
           import re

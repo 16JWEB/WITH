@@ -242,8 +242,8 @@ export function createLandmarkContinuityGate({landmarkIds,maxSpeedMps=6,perLandm
 }
 
 // A11f: batch integration, explicit world-alignment assumption, sparse inferred rotations.
-export function createLandmarkPipeline({def,skeleton,m,models,landmarkIds,edges,consensus={},continuity={},assumeCommonWorld=false,maxFrames=10000}={}){
- if(assumeCommonWorld!==true||!Array.isArray(models)||models.length<2||models.length>8||!Array.isArray(landmarkIds)||!landmarkIds.length||!Number.isInteger(maxFrames)||maxFrames<1||maxFrames>20000||!Array.isArray(edges)||edges.some(e=>!landmarkIds.includes(e?.joint)||!landmarkIds.includes(e?.child)))throw Error("invalid pipeline config");
+export function createLandmarkPipeline({def,skeleton,m,models,landmarkIds,edges=[],orientations=[],consensus={},continuity={},assumeCommonWorld=false,maxFrames=10000}={}){
+ if(assumeCommonWorld!==true||!Array.isArray(models)||models.length<2||models.length>8||!Array.isArray(landmarkIds)||!landmarkIds.length||!Number.isInteger(maxFrames)||maxFrames<1||maxFrames>20000||!Array.isArray(edges)||!Array.isArray(orientations)||edges.some(e=>!landmarkIds.includes(e?.joint)||!landmarkIds.includes(e?.child))||orientations.some(e=>!landmarkIds.includes(e?.joint)||!landmarkIds.includes(e?.primary)||!landmarkIds.includes(e?.secondary)))throw Error("invalid pipeline config");
  const ids=[...landmarkIds],adapters=new Map(),sources=[];
  for(const model of models){
   const id=model?.manifest?.modelId;
@@ -258,7 +258,8 @@ export function createLandmarkPipeline({def,skeleton,m,models,landmarkIds,edges,
  if(!Number.isFinite(limits.maxDistanceM)||limits.maxDistanceM<=0||!Number.isFinite(limits.maxTimeSkew)||limits.maxTimeSkew<0)throw Error("invalid consensus settings");
  const gateConfig={landmarkIds:ids,maxSpeedMps:continuity.maxSpeedMps??6,maxGapSeconds:continuity.maxGapSeconds??.15,perLandmarkSpeed:{...continuity.perLandmarkSpeed}};
  createLandmarkContinuityGate(gateConfig);
- const solver=createLandmarkDirectionSolver({def,skeleton,m,edges});
+ const orientationEnabled=orientations.length>0;
+ const solver=orientationEnabled?createLandmarkPoseSolver({def,skeleton,m,edges,orientations}):createLandmarkDirectionSolver({def,skeleton,m,edges});
  function run({groups,referencePose,root}={}){
   if(!Array.isArray(groups)||!groups.length||groups.length>maxFrames||groups.length*ids.length*adapters.size>1000000||!referencePose||typeof referencePose!=="object"||Array.isArray(referencePose)||!m.finite(root,3))throw Error("invalid pipeline batch");
   skeleton.forward(referencePose,root);
@@ -272,7 +273,69 @@ export function createLandmarkPipeline({def,skeleton,m,models,landmarkIds,edges,
    audit.push({time:fit.time,sourceTimes:fused.sourceTimes,consensus:fused.diagnostics,continuity:checked.diagnostics,direction:fit.diagnostics});
    for(const d of Object.values(checked.diagnostics)){if(d.status==="speed-rejected")counts.rejected++;else if(d.status==="missing")counts.missing++;else counts.accepted++;}
   }
-  return {frames,audit,counts,sources:sources.map(s=>({...s})),rootInferred:false,orientationFitIntegrated:false,identityVerified:false,captureAccuracyVerified:false,meshVerified:false};
+  return {frames,audit,counts,sources:sources.map(s=>({...s})),rootInferred:false,orientationFitIntegrated:orientationEnabled,identityVerified:false,captureAccuracyVerified:false,meshVerified:false};
  }
  return {run};
+}
+
+// A11g: topological mixed single-direction and two-vector fit, explicit sparse motion export.
+export function createLandmarkPoseSolver({def,skeleton,m,edges=[],orientations=[]}={}){
+ if(!Array.isArray(edges)||!Array.isArray(orientations)||!edges.length&&!orientations.length)throw Error("invalid pose plan");
+ const defs=new Map(def.joints.map(j=>[j.id,j])),order=new Map(skeleton.order.map((id,i)=>[id,i])),plans=new Map(),I=[0,0,0,1];
+ for(const e of edges){
+  if(!e||plans.has(e.joint))throw Error("duplicate pose owner");
+  plans.set(e.joint,{direction:createLandmarkDirectionSolver({def,skeleton,m,edges:[e]})});
+ }
+ for(const e of orientations){
+  if(!e||plans.has(e.joint)||!order.has(e.joint)||!order.has(e.primary)||!order.has(e.secondary)||e.primary===e.secondary||defs.get(e.primary)?.parent!==e.joint||defs.get(e.secondary)?.parent!==e.joint)throw Error("invalid orientation plan");
+  const j=defs.get(e.joint),a=[...defs.get(e.primary).offset],b=[...defs.get(e.secondary).offset];
+  if(!m.finite(a,3)||!m.finite(b,3))throw Error("invalid orientation offsets");
+  plans.set(e.joint,{primary:e.primary,secondary:e.secondary,parent:j.parent,rest:m.qnorm(j.rest??I),a,b});
+ }
+ const sorted=[...plans].sort((a,b)=>order.get(a[0])-order.get(b[0]));
+ function solve({frame,referencePose,root,assumeWorldAligned=false}={}){
+  if(assumeWorldAligned!==true||frame?.space!=="world"||frame.units!=="m"||frame.axes!=="RH_Y_UP_Z_FORWARD"||!Number.isFinite(frame.time)||frame.time<0||!frame.landmarks||typeof frame.landmarks!=="object"||Array.isArray(frame.landmarks)||!referencePose||typeof referencePose!=="object"||Array.isArray(referencePose)||!m.finite(root,3))throw Error("invalid pose frame");
+  let pose={...referencePose};skeleton.forward(pose,root);
+  const joints=Object.create(null),diagnostics=Object.create(null);
+  const point=id=>{
+   const s=Object.hasOwn(frame.landmarks,id)?frame.landmarks[id]:null;
+   if(s===null)return null;
+   if(s.kind==="missing"){if(s.value!==null||s.confidence!==null)throw Error("invalid missing point");return null;}
+   if(!["observed","inferred"].includes(s.kind)||!m.finite(s.value,3)||!["visible","occluded","unknown"].includes(s.visibility)||s.kind==="observed"&&s.visibility!=="visible")throw Error("invalid orientation evidence");
+   return s;
+  };
+  for(const [id,p] of sorted){
+   if(p.direction){
+    const r=p.direction.solve({frame,referencePose:pose,root,assumeWorldAligned:true});
+    pose=r.pose;joints[id]=r.joints[id];diagnostics[id]={...r.diagnostics[id],method:"direction"};continue;
+   }
+   const a=point(id),b=point(p.primary),c=point(p.secondary);
+   let fit=null;
+   if(a&&b&&c){
+    const state=skeleton.forward(pose,root);
+    fit=fitLandmarkOrientation({localPrimary:p.a,localSecondary:p.b,worldPrimary:m.sub(b.value,a.value),worldSecondary:m.sub(c.value,a.value),parentRotation:p.parent===null?I:state[p.parent].rotation,restRotation:p.rest},m);
+   }
+   if(fit?.delta){pose[id]=[...fit.delta];joints[id]={value:[...fit.delta],kind:"inferred",confidence:null};}
+   else joints[id]={value:null,kind:"missing",confidence:null};
+   diagnostics[id]={method:"two-vector",reason:fit?fit.reason:"missing-endpoint",primaryResidualDeg:fit?.primaryResidualDeg??null,planeResidualDeg:fit?.planeResidualDeg??null,endpointKinds:[a?.kind??"missing",b?.kind??"missing",c?.kind??"missing"],orientationVerified:false,referenceDependent:true};
+  }
+  return {time:frame.time,subjectId:frame.subjectId,pose,joints,diagnostics,root:[...root],rootInferred:false,limitsApplied:false,worldRegistrationVerified:false,captureAccuracyVerified:false,meshVerified:false};
+ }
+ return {solve};
+}
+export function exportLandmarkMotionClip({result,skeleton,skeletonId,clipId,category,derivedSource}={}){
+ if(!result||!Array.isArray(result.frames)||!result.frames.length||!Array.isArray(result.sources)||!derivedSource||typeof derivedSource.reference!=="string"||!derivedSource.reference.trim()||typeof derivedSource.license!=="string"||!derivedSource.license.trim())throw Error("invalid landmark export");
+ const missing=()=>({value:null,kind:"missing",confidence:null,sourceId:null}),timeOrigin=result.frames[0].time,subject=result.frames[0].subjectId;
+ const frames=result.frames.map(f=>{
+  if(f.subjectId!==subject||!Number.isFinite(f.time)||f.time<timeOrigin||!f.joints||typeof f.joints!=="object"||Array.isArray(f.joints))throw Error("invalid export frame");
+  const joints=Object.create(null);
+  for(const [id,s] of Object.entries(f.joints)){
+   if(s?.kind==="missing"&&s.value===null&&s.confidence===null)joints[id]=missing();
+   else if(s?.kind==="inferred"&&s.confidence===null)joints[id]={value:s.value,kind:"inferred",confidence:null,sourceId:"landmark-fit"};
+   else throw Error("invalid exported evidence");
+  }
+  return {time:f.time-timeOrigin,root:missing(),joints,contacts:{}};
+ });
+ const normalized=createMotionSchema(skeleton).normalizeClip({schema:"WITH_MOTION_V1",units:"m",axes:"RH_Y_UP_Z_FORWARD",rotation:"LOCAL_REST_DELTA_XYZW",timeUnit:"s",skeletonId,clipId,category,sources:[{id:"landmark-fit",kind:"derived",reference:derivedSource.reference,method:"A11 landmark pipeline",license:derivedSource.license}],frames});
+ return {...normalized,timeOrigin,subjectId:subject,sourceManifests:result.sources.map(s=>({...s})),rootExported:false,captureAccuracyVerified:false};
 }

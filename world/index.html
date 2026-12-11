@@ -1493,39 +1493,64 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestApprentice(){if(!nearApprentice())return false;clear();menu(false);apprenticeDialog.querySelector('[data-greeting]').textContent=santaQuest.learned?'스승님께 이야기를 들었어! 폴리모프를 배웠구나. 특별한 변신 시약과 분신술을 가르쳐 줄게!':'마법사 산타의 제자야. 스승님께 폴리모프를 먼저 배우고 다시 찾아와!';apprenticeDialog.querySelector('[data-reagents]').hidden=!santaQuest.learned;apprenticeDialog.querySelector('[data-clone-lessons]').hidden=!santaQuest.learned;apprenticeDialog.showModal();if(santaQuest.learned){paintCloneLessons();paintReagentShop();void refreshCloneLearned().then(()=>{if(apprenticeDialog.open)paintCloneLessons();});void refreshReagents().then(()=>{if(apprenticeDialog.open)paintReagentShop();});}apprenticeAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshApprenticeAction(){if(!apprenticeAction)return;const show=!touchInteractionMedia.matches&&nearApprentice();apprenticeAction.hidden=!show;if(!show)return;const p=academyApprentice.label;apprenticePoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(apprenticePoint.x)<=.85&&Math.abs(apprenticePoint.y)<=.85&&Math.abs(apprenticePoint.z)<=1;apprenticeAction.style.left=visible?(apprenticePoint.x*.5+.5)*100+'%':'50%';apprenticeAction.style.top=visible?(.5-apprenticePoint.y*.5)*100+'%':'76%';}
  function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();academyWindowFit?.();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
+ function openCloneAvatarPicker(role,member,onSave,trigger){
+  if(!worldAccess()||role>cloneAvailableCount()||document.getElementById('cloneAvatarPicker'))return;
+  const dialog=document.createElement('dialog');dialog.id='cloneAvatarPicker';dialog.setAttribute('aria-label','분신 '+role+' 아바타 선택');dialog.style.cssText='width:min(390px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:80dvh;overflow:auto;box-sizing:border-box;padding:14px;background:#23364c;color:#eee8ff;border:1px solid #a68bc9;border-radius:12px;box-shadow:0 10px 36px #0008';
+  const heading=document.createElement('h3');heading.textContent='분신 '+role+' · 아바타 선택';heading.style.cssText='margin:0 0 10px';dialog.append(heading);
+  const draft={...member.avatar};const catalog=cloneAvatarCatalog();const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트'],['costume','의상']];
+  const style='min-height:38px;padding:7px;border-radius:7px;background:#675189;color:#fff;border:1px solid #b7a1dc;';
+  const button=(label,fn,parent=dialog)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.style.cssText=style;el.onclick=fn;parent.append(el);return el;};
+  const finish=(mode)=>{if(!worldAccess()||role>cloneAvailableCount())return;if(mode==='custom'){const owned=new Set(catalog.map(i=>i.id));member.avatar=Object.fromEntries(Object.entries(draft).filter(([k,v])=>cloneAvatarSlots.includes(k)&&owned.has(v)));}member.avatarMode=mode;dialog.close();onSave();};
+  const same=button('본체와 동일',()=>finish('same'));same.style.width='100%';same.setAttribute('aria-pressed',String(member.avatarMode==='same'));
+  const note=document.createElement('p');note.textContent='보유 중인 아바타';note.style.cssText='font-size:12px;margin:12px 0 6px';dialog.append(note);
+  if(member.character==='leni'||member.character==='felix'||member.character==='same'&&originalPmxTest?.selected){const info=document.createElement('small');info.textContent='레니·펠릭스 일부 코디는 설정만 저장되며 체형 맞춤은 개발 중입니다.';dialog.append(info);}
+  const items=document.createElement('div');items.style.cssText='display:grid;gap:8px';dialog.append(items);
+  if(!catalog.length){const msg=document.createElement('small');msg.textContent='보유 중인 아바타가 없습니다.';items.append(msg);}
+  for(const [slot,name] of slots){const owned=catalog.filter(i=>i.slot===slot);if(!owned.length)continue;const group=document.createElement('section');const title=document.createElement('strong');title.textContent=name;title.style.cssText='display:block;font-size:12px;margin-bottom:4px';group.append(title);const choices=document.createElement('div');choices.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px';group.append(choices);items.append(group);
+   const options=[['','착용 안 함'],...owned.map(i=>[i.id,i.name])],buttons=[];const refresh=()=>{for(const [id,b] of buttons){const active=(draft[slot]||'')===id;b.setAttribute('aria-pressed',String(active));b.style.background=active?'#9a77de':'#39445e';}};
+   for(const [id,label] of options){const b=button(label,()=>{if(id)draft[slot]=id;else delete draft[slot];refresh();},choices);b.style.cssText+=';min-width:0;font-size:12px;overflow-wrap:anywhere';buttons.push([id,b]);}refresh();
+  }
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;margin-top:12px;position:sticky;bottom:0;background:#23364c;padding:6px 0';dialog.append(actions);button('취소',()=>dialog.close(),actions).style.flex='1';button('적용',()=>finish('custom'),actions).style.flex='1';
+  dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});document.body.append(dialog);try{dialog.showModal();}catch{dialog.remove();}
+ }
  function renderCloneSettings(list){
-  const desc=document.createElement('p');desc.textContent='대형 번호와 본체·분신의 위치를 저장합니다. 동일 캐릭터 중복 및 우사기·레니·펠릭스 혼합 소환을 지원합니다. 우사기는 개별 코디를 지원합니다. 레니·펠릭스는 손 소품 및 FIRESTARTER 공통 시간 안무를 시험 지원합니다. 다른 안무와 의상 체형 맞춤은 개발 중입니다.';desc.style.cssText='font-size:12px;line-height:1.5';list.append(desc);
+  const desc=document.createElement('p');desc.textContent='대형 번호와 본체·분신의 위치를 저장합니다. 동일 캐릭터 중복 및 우사기·레니·펠릭스 혼합 소환을 지원합니다. 우사기는 개별 코디를 지원합니다. 레니·펠릭스는 손 소품 및 FIRESTARTER 공통 시간 안무를 시험 지원합니다. 다른 안무와 의상 체형 맞춤은 개발 중입니다.';desc.style.cssText='font-size:12px;line-height:1.5';const help=document.createElement('details');const summary=document.createElement('summary');summary.textContent='분신술 설정 안내';summary.style.cssText='font-size:11px;color:#b8c8de;cursor:pointer';help.append(summary,desc);list.append(help);
   const status=document.createElement('small');status.setAttribute('role','status');
   const save=()=>{status.textContent=saveCloneSettings()?'설정 저장 완료':'기기 저장 실패 · 현재 페이지에서만 유지';};
   const makeSelect=(label,options,value,change,parent=list)=>{const row=document.createElement('label');row.style.cssText='display:grid;gap:4px;margin:6px 0;font-size:12px';const t=document.createElement('span');t.textContent=label;const select=document.createElement('select');select.style.cssText='width:100%;min-height:38px';for(const [v,name] of options){const o=document.createElement('option');o.value=v;o.textContent=name;select.append(o);}select.value=String(value);select.onchange=()=>change(select.value);row.append(t,select);parent.append(row);return select;};
-  list.prepend(cloneCountPanel(()=>{},false));
+  list.prepend(cloneCountPanel(()=>{save();renderMotion();}));
   const available=cloneAvailableCount();
   if(!available){const p=document.createElement('p');p.textContent=cloneLessonReady?'마법사 산타의 제자에게 분신술을 먼저 배우세요.':'습득 정보를 확인할 수 없습니다.';list.append(p);}
   const formationSelect=makeSelect('대형 선택',allowedCloneLayouts(),cloneGroup(cloneSettings.formation),v=>{if(!cloneAvailableCount())return;selectCloneGroup(Number(v));if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});formationSelect.disabled=!available;
   const group=cloneGroup(cloneSettings.formation);
   if(available&&cloneVariantLabels[group]){const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin:6px 0';for(const [v,name] of cloneVariantLabels[group].entries()){const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='flex:1;min-height:38px;'+(cloneSettings.variants[group]===v?'background:#9a77de;color:white;':'');b.setAttribute('aria-pressed',String(cloneSettings.variants[group]===v));b.onclick=()=>{setCloneVariant(group,v);save();renderMotion();};row.append(b);}list.append(row);}
   const layout=cloneSettings.layouts[cloneSettings.formation-1],roles=['본체','분신 1','분신 2','분신 3','분신 4'];
-  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 240 160');svg.style.cssText='width:100%;max-height:180px;background:#23364c;border-radius:9px';const add=(tag,attr,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))el.setAttribute(k,v);if(value!==undefined)el.textContent=value;svg.append(el);return el;};
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 240 160');svg.style.cssText='width:100%;max-height:124px;background:#23364c;border-radius:9px';const add=(tag,attr,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))el.setAttribute(k,v);if(value!==undefined)el.textContent=value;svg.append(el);return el;};
   add('text',{x:120,y:14,'text-anchor':'middle',fill:'#e9d9ff','font-size':10},'↑ 정면');
   cloneLayoutPoints(cloneSettings).forEach(([x,z],i)=>{const role=layout.positions.indexOf(i),used=role===0||available>0&&role>=1&&role<=cloneSettings.count,cx=120+x*(layout.positions.length===5?14:18),cy=88-z*13;add('circle',{cx,cy,r:16,fill:used?(role===0?'#9a77de':'#c9b4ee'):'#38495f',stroke:'#ccb8e7','stroke-dasharray':used?'none':'3 3'});add('text',{x:cx,y:cy-2,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':10},String(i+1));add('text',{x:cx,y:cy+9,'text-anchor':'middle',fill:role===0?'white':used?'#392b58':'#c2cddd','font-size':8},used?roles[role]:'빈자리');});list.append(svg);
-  const catalog=cloneAvatarCatalog();
+  const grid=document.createElement('div');grid.style.cssText='display:grid;gap:5px;width:100%;min-width:0';
+  const columns='minmax(44px,.78fr) minmax(44px,.72fr) minmax(70px,1.25fr) minmax(58px,1fr)';
+  const header=document.createElement('div');header.style.cssText='display:grid;grid-template-columns:'+columns+';gap:4px;padding:0 5px;text-align:center;font-size:11px;color:#d4c5ef';
+  for(const label of ['구분','위치','캐릭터','아바타']){const el=document.createElement('span');el.textContent=label;header.append(el);}grid.append(header);
+  const compactStyle='width:100%;min-width:0;box-sizing:border-box;min-height:36px;padding:3px 2px;font-size:12px;border-radius:6px;';
+  const lockedStyle='background:#555b65;color:#b6bbc3;border:1px solid #69717c;opacity:1;';
+  const compactSelect=(label,options,value,enabled,change)=>{const el=document.createElement('select');el.setAttribute('aria-label',label);for(const [v,name] of options){const o=document.createElement('option');o.value=v;o.textContent=name;el.append(o);}el.value=String(value);el.disabled=!enabled;el.style.cssText=compactStyle+(enabled?'background:#36334e;color:#fff;border:1px solid #a68bc9;':lockedStyle);el.onchange=()=>{if(enabled&&worldAccess())change(el.value);};return el;};
   for(let r=0;r<=4;r++){
-   const unlocked=r===0?available>0:r<=available, included=r===0||unlocked&&r<=cloneSettings.count;
-   const row=document.createElement('div');row.className='motion-row';row.style.cssText='display:block;margin:8px 0;padding:10px;border-radius:10px;border:1px solid '+(unlocked?'#a68bc9':'#68717d')+';background:'+(unlocked?'#31344e':'#383e48');
-   const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px';const title=document.createElement('strong');title.textContent=roles[r];title.style.color=unlocked?'#e6d6ff':'#b6bbc3';head.append(title);row.append(head);list.append(row);
-   if(r){const pick=document.createElement('button');pick.type='button';pick.disabled=!unlocked;pick.textContent=!unlocked?'미습득':r===cloneSettings.count?'소환 '+r+'개 선택 중':r+'개 소환 설정';pick.setAttribute('aria-pressed',String(unlocked&&r===cloneSettings.count));pick.style.cssText='min-height:34px;padding:4px 8px;font-size:11px;border-radius:7px;'+(!unlocked?'background:#555b65;color:#b6bbc3;opacity:1;':r===cloneSettings.count?'background:#9a77de;color:#fff;':'background:#675189;color:#fff;');pick.onclick=()=>{if(r>cloneAvailableCount()||!worldAccess())return;cloneSettings.count=r;selectCloneGroup(cloneGroup(cloneSettings.formation));if(cloneFormation)setCloneFormation(r);save();renderMotion();};head.append(pick);}
-   if(!unlocked||!included){for(const label of r?['자리 번호','캐릭터','아바타']:['자리 번호']){const field=makeSelect(label,[['',!unlocked?'미습득':'소환 인원 설정 후 선택']],'',()=>{},row);field.disabled=true;field.style.cssText+=';background:#555b65;color:#b6bbc3;border-color:#69717c;opacity:1';}continue;}
-   makeSelect('자리 번호',layout.positions.map((_,i)=>[i,(i+1)+'번']),layout.positions[r],v=>{setClonePosition(cloneSettings,cloneSettings.formation,r,Number(v));save();renderMotion();},row);
-   if(!r)continue;
-   const member=layout.members[r-1];
-   makeSelect('캐릭터',[['same','본체와 동일'],['usagi','우사기'],['leni','레니'],['felix','펠릭스']],member.character,v=>{member.character=v;save();renderMotion();},row);
-   makeSelect('아바타',[['same','본체와 동일'],['custom','개별 설정']],member.avatarMode,v=>{member.avatarMode=v;save();renderMotion();},row);
-   if(member.avatarMode==='custom'&&(member.character==='leni'||member.character==='felix'||member.character==='same'&&originalPmxTest?.selected)){const info=document.createElement('small');info.textContent='레니·펠릭스: 문 스틱·황금 접부채·물총은 손 골격에 맞춰 시험 장착됩니다. 나머지 코디는 설정만 저장됩니다.';row.append(info);}
-   if(member.avatarMode==='custom')for(const [slot,name] of [['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트'],['costume','의상']]){
-    const owned=catalog.filter(i=>i.slot===slot),options=[['','착용 안 함'],...owned.map(i=>[i.id,i.name||i.id])];if(!owned.length&&!member.avatar[slot])continue;if(member.avatar[slot]&&!owned.some(i=>i.id===member.avatar[slot]))options.push([member.avatar[slot],member.avatar[slot]+' · 보유 확인 필요']);
-    makeSelect(name,options,member.avatar[slot]||'',v=>{if(v)member.avatar[slot]=v;else delete member.avatar[slot];save();},row);
+   const unlocked=r===0?available>0:r<=available, included=r===0||unlocked&&r<=cloneSettings.count, enabled=unlocked&&included;
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:'+columns+';align-items:center;gap:4px;padding:5px;border:1px solid '+(unlocked?'#a68bc9':'#68717d')+';border-radius:8px;background:'+(unlocked?'#31344e':'#383e48');
+   const label=document.createElement('strong');label.textContent=roles[r];label.style.cssText='font-size:12px;white-space:nowrap;color:'+(unlocked?'#e6d6ff':'#b6bbc3');row.append(label);
+   const empty=[['','—']];
+   row.append(compactSelect(roles[r]+' 위치',enabled?layout.positions.map((_,i)=>[i,(i+1)+'번']):empty,enabled?layout.positions[r]:'',enabled,v=>{setClonePosition(cloneSettings,cloneSettings.formation,r,Number(v));save();renderMotion();}));
+   const member=r?layout.members[r-1]:null;
+   if(!r){for(const label of ['본체','—']){const el=document.createElement('span');el.textContent=label;el.style.cssText='font-size:11px;color:#b9c6d9;text-align:center';row.append(el);}}
+   else{
+    row.append(compactSelect(roles[r]+' 캐릭터',enabled?[['same','본체와 동일'],['usagi','우사기'],['leni','레니'],['felix','펠릭스']]:empty,enabled?member.character:'',enabled,v=>{member.character=v;save();renderMotion();}));
+    const avatar=document.createElement('button');avatar.type='button';avatar.disabled=!enabled;avatar.textContent=!unlocked?'미습득':!included?'—':member.avatarMode==='custom'?'개별 설정':'본체 동일';avatar.setAttribute('aria-label',roles[r]+' 아바타 선택');avatar.style.cssText=compactStyle+(enabled?'background:#675189;color:white;border:1px solid #b7a1dc;':lockedStyle);
+    avatar.onclick=()=>{if(!enabled||r>cloneAvailableCount()||!worldAccess())return;openCloneAvatarPicker(r,member,()=>{save();renderMotion();},avatar);};row.append(avatar);
    }
+   grid.append(row);
   }
+  list.append(grid);
   list.append(status);
  }
  function buildMotionPanel(panel){

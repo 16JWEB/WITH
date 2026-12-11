@@ -23,7 +23,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindFelixFromLeni}=await import('/world/felix-arrest2-donor.mjs?v=proportion1');
+    const {bindFelixFromLeni}=await import('/world/felix-arrest2-donor.mjs?v=foot-axis1');
     const dance=await bindFelixFromLeni(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -37,6 +37,8 @@ try{
      frames++;
     }
     if(maxDrift>1e-5)throw Error('Felix native bone offset drift '+maxDrift);
+    const feet=dance.diagnostics.footAudit;
+    if(feet.samples!==4944||feet.maxGroundRoll>24.0001||feet.maxAirRoll>52.0001||feet.minSoleUp<=0)throw Error('Invalid anatomical foot frame '+JSON.stringify(feet));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
    }

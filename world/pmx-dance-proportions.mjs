@@ -33,6 +33,52 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
  const ratios={horizontal:(shoulders.ratio+hips.ratio)/2,vertical:legRatio,depth:armRatio,torso:torso.ratio,neck:neck.ratio,shoulders:shoulders.ratio,hips:hips.ratio,arms:armRatio,legs:legRatio};
  const sourceWorld=Q(),targetWorld=Q(),parentQ=Q(),desiredQ=Q(),endQ=Q(),turn=Q();
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const footFrames=[],footAudit={samples:0,maxGroundRoll:0,maxAirRoll:0,minSoleUp:1};
+ const inRigQ=(mesh,b)=>mesh.getWorldQuaternion(Q()).invert().multiply(b.getWorldQuaternion(Q()));
+ const basis=(forward,up)=>{const z=forward.clone().normalize(),x=up.clone().cross(z).normalize(),y=z.clone().cross(x).normalize();return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));};
+ const nativeForward=(mesh,ankle,toe)=>{const v=point(mesh,toe).sub(point(mesh,ankle));v.y=0;if(v.lengthSq()<1e-8)throw Error('Invalid native foot axis '+ankle.name);return v.normalize();};
+ for(const side of ['左','右']){
+  const sa=sb.get(side+'足首D'),st=sb.get(side+'足先EX'),ta=tb.get(side+'足首D'),tt=tb.get(side+'足先EX');
+  if(!sa||!st||!ta||!tt)throw Error('Missing native foot axis '+side);
+  const sf=nativeForward(source,sa,st),tf=nativeForward(target,ta,tt),up=V().set(0,1,0);
+  const sRest=inRigQ(source,sa),tRest=inRigQ(target,ta);
+  const sBasis=basis(sf,up),tBasis=basis(tf,up);
+  footFrames.push({sa,st,ta,tt,sRestInv:sRest.invert(),sourceToTarget:tBasis.clone().multiply(sBasis.clone().invert()),sourceForward:sf,sourceHeight:point(source,sa).y,targetBind:tBasis.clone().invert().multiply(tRest),sToeRest:st.quaternion.clone().invert(),tToeRest:tt.quaternion.clone(),legLength:chains.find(c=>c.kind==='leg'&&c.s[2]===sa).upper.source+chains.find(c=>c.kind==='leg'&&c.s[2]===sa).lower.source});
+ }
+ function correctFeet(){
+  const up=V().set(0,1,0),rad=Math.PI/180;
+  target.getWorldQuaternion(targetWorld);
+  for(const f of footFrames){
+   // Reconstruct anatomical foot forward and sole normal from the donor's
+   // rest-relative rotation, expressed in the target foot's own bind axes.
+   const d=inRigQ(source,f.sa).multiply(f.sRestInv);
+   const forward=f.sourceForward.clone().applyQuaternion(d).applyQuaternion(f.sourceToTarget).normalize();
+   const normal=up.clone().applyQuaternion(d).applyQuaternion(f.sourceToTarget).normalize();
+   const lift=point(source,f.sa).y-f.sourceHeight;
+   const ground=lift<=f.legLength*.075;
+   const horizontal=forward.clone();horizontal.y=0;
+   if(horizontal.lengthSq()<1e-7){horizontal.copy(f.sourceForward).applyQuaternion(f.sourceToTarget);horizontal.y=0;}
+   horizontal.normalize();
+   const pitch=clamp(Math.asin(clamp(forward.y,-1,1)),(ground?-42:-75)*rad,(ground?42:75)*rad);
+   const z=horizontal.multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch)).normalize();
+   const x=up.clone().cross(z).normalize(),y=z.clone().cross(x).normalize();
+   const n=normal.addScaledVector(z,-normal.dot(z));
+   const requested=n.lengthSq()>1e-8?Math.atan2(-n.dot(x),n.dot(y)):0;
+   const limit=(ground?24:52)*rad,roll=clamp(requested,-limit,limit);
+   const sole=y.applyAxisAngle(z,roll);
+   const q=basis(z,sole).multiply(f.targetBind);
+   f.ta.parent.getWorldQuaternion(parentQ).invert();f.ta.quaternion.copy(parentQ.multiply(targetWorld).multiply(q)).normalize();f.ta.updateWorldMatrix(false,true);
+   // Toe flexion is local to the actual Felix toe, never an independent
+   // world rotation that could counter-rotate the sandal after ankle IK.
+   const toeDelta=f.sToeRest.clone().multiply(f.st.quaternion).normalize();
+   if(toeDelta.w<0)toeDelta.set(-toeDelta.x,-toeDelta.y,-toeDelta.z,-toeDelta.w);
+   const angle=2*Math.acos(clamp(toeDelta.w,-1,1));
+   if(angle>35*rad)toeDelta.copy(Q().slerp(toeDelta,35*rad/angle));
+   f.tt.quaternion.copy(f.tToeRest).multiply(toeDelta).normalize();f.tt.updateWorldMatrix(false,true);
+   footAudit.samples++;footAudit.minSoleUp=Math.min(footAudit.minSoleUp,sole.y);
+   const key=ground?'maxGroundRoll':'maxAirRoll';footAudit[key]=Math.max(footAudit[key],Math.abs(roll)/rad);
+  }
+ }
  function aim(b,child,direction){
   const current=child.getWorldPosition(V()).sub(b.getWorldPosition(V()));
   if(current.lengthSq()<1e-12||direction.lengthSq()<1e-12)return;
@@ -86,6 +132,7 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
    c.t[2].parent.getWorldQuaternion(parentQ).invert();c.t[2].quaternion.copy(parentQ.multiply(endQ)).normalize();
    c.t[2].updateWorldMatrix(false,true);
   }
+  correctFeet();
  }
- return {ratios,segments,apply};
+ return {ratios,segments,footAudit,apply};
 }

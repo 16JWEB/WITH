@@ -49,6 +49,18 @@ export async function loadOriginalPmx(T,file){
  }catch(e){dispose(mesh);throw e;}
  finally{for(const url of urls.values())URL.revokeObjectURL(url);}
 }
+// Preserve original PMX texture/color data. With unstable body-shadow reception
+// disabled, gently reduce diffuse and emissive washout without adding another
+// shadow pass or changing alpha, depth, skinning or original toon maps.
+function createPmxTone(mesh){
+ const originals=(Array.isArray(mesh.material)?mesh.material:[mesh.material]).filter(Boolean).map(material=>({material,color:material.color?.clone(),emissiveIntensity:material.emissiveIntensity}));
+ return {apply(shadowEnabled){
+  for(const {material,color,emissiveIntensity} of originals){
+   if(color)material.color.copy(color).multiplyScalar(shadowEnabled?1:.88);
+   if(Number.isFinite(emissiveIntensity))material.emissiveIntensity=emissiveIntensity*(shadowEnabled?1:.82);
+  }
+ }};
+}
 export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
@@ -105,7 +117,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  }
  reset.onclick=()=>{remove();report('기존 우사기 복원');};
  turn.onclick=()=>{if(current&&canAccess())current.group.rotation.y+=Math.PI;};
- shadowToggle.onclick=()=>{if(!current||!canAccess())return;current.mesh.receiveShadow=!current.mesh.receiveShadow;shadowToggle.textContent='몸체 그림자: '+(current.mesh.receiveShadow?'켬':'끔');};
+ shadowToggle.onclick=()=>{if(!current||!canAccess())return;current.mesh.receiveShadow=!current.mesh.receiveShadow;current.tone.apply(current.mesh.receiveShadow);shadowToggle.textContent='몸체 그림자: '+(current.mesh.receiveShadow?'켬':'끔');};
  pick.onchange=async()=>{
   const file=pick.files?.[0],id=registrationId;pick.value='';registrationId=null;if(!file||!id||!canAccess()||busy)return;
   setBusy(true);try{await showModel(id,file,true);}finally{setBusy(false);}
@@ -120,7 +132,8 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.5:2.7;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
    mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.castShadow=true;mesh.receiveShadow=false;mesh.frustumCulled=false; // PMX-only self-shadow isolation; keep ground shadow.
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
-   current={id,group,mesh,dance:null,locomotion:null,skate:null,seatPose:null,motionError:null,motionState:null,lastSample:0,lastPose:null,poseDelta:0};holder.dataset.character=id;holder.dataset.motionState='loading';delete holder.dataset.motionError;delete holder.dataset.poseDelta;mesh=null;reset.disabled=turn.disabled=shadowToggle.disabled=false;shadowToggle.textContent='몸체 그림자: 끔';
+   const tone=createPmxTone(mesh);tone.apply(false);
+   current={id,group,mesh,tone,dance:null,locomotion:null,skate:null,seatPose:null,motionError:null,motionState:null,lastSample:0,lastPose:null,poseDelta:0};holder.dataset.character=id;holder.dataset.motionState='loading';delete holder.dataset.motionError;delete holder.dataset.poseDelta;mesh=null;reset.disabled=turn.disabled=shadowToggle.disabled=false;shadowToggle.textContent='몸체 그림자: 끔';
    try{current.locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh:current.mesh,group});}catch(e){current.motionError=e?.message||String(e);holder.dataset.motionError=current.motionError;holder.dataset.motionState='error';console.error('PMX locomotion initialization failed',id,e);report(label(id)+' 이동 연결 실패: '+current.motionError);}
    try{current.skate=createPmxSkate(T,{mesh:current.mesh,group});}catch(e){console.warn('PMX skate initialization failed',id,e);}
    try{current.seatPose=createPmxSeat(T,{mesh:current.mesh,group});}catch(e){console.warn('PMX seat initialization failed',id,e);}

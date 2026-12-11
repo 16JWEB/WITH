@@ -361,7 +361,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=23');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=24');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -1261,6 +1261,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearFashion(){return !!(fashionClerk&&fashionOpen&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
+ const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=1');
  let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null;
  function chooseMotionPreview(kind){motionPreviewKind=kind;motionPreviewSerial++;}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
@@ -1291,6 +1292,11 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    return;
   }
   const pending=document.createElement('div');pending.setAttribute('role','status');pending.className='motion-pending';pending.textContent='준비 중';list.append(pending);
+  if(academyMode){const price=document.createElement('p');price.style.cssText='margin:3px 0;text-align:center;font-size:12px';price.textContent='출시 예정가 · 1곡 '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';list.append(price);}
+  // Existing verified preview routes only; unfinished tracks remain unavailable for purchase.
+  if(adminWorld&&hasAdminAccess()&&worldAccess()){
+   for(const [id,route] of [['firestarter','usagi'],['arrest','arrest']]){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=DANCE_PRODUCTS[id].name;const play=document.createElement('button');play.type='button';play.textContent='기존 안무 · 음원 검수';play.onclick=()=>{if(!worldAccess()||!hasAdminAccess())return;try{if(parent===window||parent.withWorldAccess?.(window)!==true)throw Error('access');const picker=parent.document.getElementById('motionDance');if(!picker||![...picker.options].some(o=>o.value===route))throw Error('route');picker.value=route;parent.location.hash='admin-motion';}catch{panel.querySelector('[data-error]').textContent='관리자 모션검증 메뉴에서 재생해 주세요.';}};row.append(title,play);list.append(row);}
+  }
  }
  // Shared inventory/academy window drag, independent of preview gestures.
  function attachMovableWorldWindow(dialog,dragHead,{center=false,modal=false}={}){

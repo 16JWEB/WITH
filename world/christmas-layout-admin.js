@@ -1138,6 +1138,54 @@ export function terraceDeckMove(state,dx,dz,spec=TOWER_SPEC){
  }
  return {...p,level:'lower',y:spec.height,progress:0};
 }
+// Five-person lift and deck positions, independently testable.
+export function planAuroraGroup({mode,level,progress,origin,heading,offsets,spec,terrace,moveTerrace,stairPoint,spacing=1.45}) {
+  if(!origin||![origin.x,origin.y,origin.z,heading,spacing].every(Number.isFinite)||spacing<=0||!Array.isArray(offsets)||offsets.length>4)throw new TypeError("Invalid aurora formation");
+  if(mode==="ascending"||mode==="descending"){
+    const corners=[[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]];
+    return offsets.map((_,i)=>({x:spec.x+corners[i][0],y:origin.y,z:spec.z+corners[i][1],heading}));
+  }
+  if(mode!=="top"||!terrace||typeof moveTerrace!=="function")return offsets.map(()=>null);
+  if(level==="stair"){
+    if(typeof stairPoint!=="function")return offsets.map(()=>null);
+    const total=stairPoint(0).total,occupied=[progress],result=[];
+    // Follow in single file. Near an endpoint use the available side instead.
+    for(let i=0;i<offsets.length;i++){
+      let best=null;
+      for(let k=1;k<=4;k++)for(const sign of [-1,1]){
+        const q=progress+sign*k*spacing;
+        if(best===null&&q>=0&&q<=total&&occupied.every(v=>Math.abs(q-v)>=spacing-.00001))best=q;
+      }
+      if(best===null){result.push(null);continue;}
+      occupied.push(best);const p=stairPoint(best);
+      result.push({x:p.x,y:p.y,z:p.z,heading:Math.atan2(p.tx,p.tz)*(1)+ (Math.cos(heading-Math.atan2(p.tx,p.tz))<0?Math.PI:0)});
+    }
+    return result;
+  }
+  const occupied=[origin],result=[];
+  const candidates=(offset)=>{
+    const list=[offset];
+    for(const radius of [spacing,spacing*1.5,spacing*2,spacing*2.5])for(let j=0;j<16;j++){const a=heading+j*Math.PI/8;list.push([Math.sin(a)*radius,Math.cos(a)*radius]);}
+    return list;
+  };
+  for(const offset of offsets){
+    let selected=null;
+    for(const [dx,dz] of candidates(offset)){
+      const d=Math.hypot(dx,dz);if(d<spacing-.00001)continue;
+      // Sample the entire short segment through the existing deck constraints.
+      let safe=true,p=null;const steps=Math.ceil(d/.25);
+      for(let k=1;k<=steps;k++){
+        const x=dx*k/steps,z=dz*k/steps;
+        p=moveTerrace({level,progress,x:origin.x,z:origin.z},x,z);
+        if(!p||p.level!==level||Math.hypot(p.x-origin.x-x,p.z-origin.z-z)>.08){safe=false;break;}
+      }
+      if(!safe||!p||!Number.isFinite(p.y)||occupied.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<spacing-.00001))continue;
+      selected={x:p.x,y:p.y,z:p.z,heading};break;
+    }
+    result.push(selected);if(selected)occupied.push(selected);
+  }
+  return result;
+}
 export function buildCrystalTower(T){
  const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 6';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
@@ -1539,7 +1587,7 @@ export function buildCrystalTower(T){
   setCab(frame.height,frame.open);
  }
  function celebrateArrival(){arrivalAge=0;}
- setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit,cabinFloorY,terrace:AURORA_TERRACE,moveTerrace:terraceDeckMove};
+ setCab(0,1);updateLighting(0,'night');return {root,obstacles,spec,boardingTargets:kiosk.targets,setCab,updateLighting,rideFrame:towerRideFrame,setRideFrame,celebrateArrival,rideAudio,rideHeight:towerRideHeight,constrain:constrainTowerWalk,cameraLimit:towerCameraLimit,cabinFloorY,terrace:AURORA_TERRACE,moveTerrace:terraceDeckMove,groupPositions:options=>planAuroraGroup({...options,spec,terrace:AURORA_TERRACE,moveTerrace:terraceDeckMove,stairPoint:q=>terraceStairPoint(q,spec)})};
 }
 
 

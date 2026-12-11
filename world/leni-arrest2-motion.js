@@ -1,4 +1,4 @@
-import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=codex1';
+import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=parallel2';
 
 export function decodeLeniArrest2(T,buffer,rig){
     const view=new DataView(buffer);
@@ -72,6 +72,8 @@ export async function bindLeniArrest2(T,rig){
     let previousTime=0;
     return {
         duration:clip.duration,
+        animatedBones:new Set(clip.tracks.map(t=>t.name.split('.')[0])),
+        translatedBones:new Set(clip.tracks.filter(t=>t.name.endsWith('.position')).map(t=>t.name.split('.')[0])),
         apply(seconds){
             if(seconds<previousTime)action.reset().play();
             mixer.setTime(seconds);

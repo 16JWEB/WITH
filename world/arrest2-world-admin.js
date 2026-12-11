@@ -1,5 +1,4 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=2';
-import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=parallel2';
 import {ARREST2_MOTION} from './motion-academy-products.js';
 import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=bindspace1';
 
@@ -10,18 +9,13 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     const audio=new Audio(audioFile);
     audio.preload='auto';
     const nativeRig=characterId!=='usagi';
-    let motion,felixFix=null,felixRest=null;
+    let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=codex-hands1');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=donor1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs?v=felix1');
-        const response=await fetch(new URL('./assets/motion/arrest2-shared.motion',import.meta.url));
-        if(!response.ok)throw Error('Shared dance motion unavailable');
-        motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
-        felixFix=createLeniArrest2Fix(T,original,{correctNeck:false});
-        felixRest=original.skeleton?.bones.map(b=>({b,q:b.quaternion.clone()}))??[];
-        if(felixFix.mappedHands!==2)console.warn('Arrest2 Felix hand cue mapping:',felixFix.mappedHands,'/2');
+        const {bindFelixFromLeni}=await import('./felix-arrest2-donor.mjs?v=1');
+        motion=await bindFelixFromLeni(T,original,canPlay);
     }else{
         motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
     }
@@ -31,8 +25,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    function resetFelix(){if(felixRest)for(const {b,q} of felixRest)b.quaternion.copy(q);}
-    function applyPose(seconds){floorGuard?.clear();resetFelix();motion.apply(seconds);felixFix?.(seconds);floorGuard?.apply();}
+    function applyPose(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply();}
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
     let active=true;
@@ -51,7 +44,6 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         if(started)original.visible=previousVisibility;
         floorGuard?.dispose();
         motion.dispose();
-        resetFelix();
         original.updateWorldMatrix(true,true);
     }
 

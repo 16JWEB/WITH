@@ -5,7 +5,7 @@ import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=9';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=5';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=2';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';
-import {createLeniFirestarter,preloadLeniFirestarter} from './leni-firestarter-retarget-admin.mjs?v=4';
+import {createLeniFirestarter,preloadLeniFirestarter} from './leni-firestarter-retarget-admin.mjs?v=6';
 import {createPmxArrestSampler} from './pmx-arrest-retarget-admin.mjs?v=1';
 export function createFormationAssetPool(canAccess){
  const files=new Map();
@@ -33,7 +33,7 @@ export async function createIndependentPmxMember(T,{id,root,playerScale,assets,c
   locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh,group});
   try{skate=createPmxSkate(T,{mesh,group});}catch(e){console.warn('Formation skate unavailable',id,e);}
   try{seatPose=createPmxSeat(T,{mesh,group});}catch(e){console.warn('Formation seat unavailable',id,e);}
-  return {id,group,mesh,dispose,stopDance(){if(disposed)return;leaveDance();danceKey=null;group.updateWorldMatrix(true,true);mesh.skeleton.update();},get danceError(){return danceError;},get arrestError(){return arrestError;},get danceReady(){return !!danceClip&&!danceError;},get mappedDanceBones(){return danceDriver?.mappedBones??0;},update(dt,motion={}){
+  return {id,group,mesh,dispose,stopDance(){if(disposed)return;leaveDance();danceKey=null;group.updateWorldMatrix(true,true);mesh.skeleton.update();},get danceError(){return danceError;},get arrestError(){return arrestError;},get danceReady(){return !!danceClip&&!danceError;},get mappedDanceBones(){return danceDriver?.mappedBones??0;},get sourceStats(){return danceDriver?.sourceStats??null;},get motionMode(){return mode;},update(dt,motion={}){
    if(disposed)return;
    const frame=motion.danceFrame;
    if(frame?.id==='arrest'&&frame.ready&&frame.phase==='playing'&&motion.arrestPose&&!arrestError){try{if(mode!=='arrest'){leaveDance();if(mode==='skate')skate?.reset();locomotion.reset();restoreBind();arrestDriver??=createPmxArrestSampler(T,{mesh,group});mode='arrest';}if(!arrestDriver.sample(motion.arrestPose))throw Error('ARREST pose missing');return;}catch(e){arrestError=e?.message||String(e);leaveDance();console.warn('Formation ARREST unavailable',id,e);}}

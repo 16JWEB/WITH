@@ -37,6 +37,10 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
  const jointAudit={samples:0,maxElbowBend:0,maxKneeBend:0,maxWristFrameError:0,palmSamples:0,maxHeadDown:0,headSamples:0};
  let previousSeconds=-Infinity;
  const rad=Math.PI/180;
+ const supportAudit={samples:0,lockedSamples:0,sourceContactSamples:0,maxRootShiftRatio:0,maxAnchorErrorRatio:0,maxSourceStepRatio:0,maxTargetStepRatio:0};
+ const supportRoot=['センター','グルーブ','全ての親'].map(n=>tb.get(n)).find(b=>b&&legs.every(c=>{for(let p=c.t[0].parent;p;p=p.parent)if(p===b)return true;return false;}));
+ const nativeLeg=sum(legs,'target')/legs.length;
+ const horizontal=v=>{v.y=0;return v;};
  const inRigQ=(mesh,b)=>mesh.getWorldQuaternion(Q()).invert().multiply(b.getWorldQuaternion(Q()));
  const basis=(forward,up)=>{const z=forward.clone().normalize(),x=up.clone().cross(z).normalize(),y=z.clone().cross(x).normalize();return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));};
  const nativeForward=(mesh,ankle,toe)=>{const v=point(mesh,toe).sub(point(mesh,ankle));v.y=0;if(v.lengthSq()<1e-8)throw Error('Invalid native foot axis '+ankle.name);return v.normalize();};
@@ -134,10 +138,53 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
   b.quaternion.copy(parentQ.multiply(desiredQ)).normalize();
   b.updateWorldMatrix(false,true);
  }
+ function naturalLegGoal(c){
+  const [s0,s1,s2]=c.s.map(b=>point(source,b)),a=point(target,c.t[0]);
+  const goal=a.add(s1.clone().sub(s0).normalize().multiplyScalar(c.upper.target)).add(s2.clone().sub(s1).normalize().multiplyScalar(c.lower.target));
+  const sp=point(source,sb.get('下半身')),tp=point(target,tb.get('下半身')),d=s2.clone().sub(sp);
+  d.set(d.x*ratios.hips,d.y*legRatio,d.z*legRatio);
+  return goal.lerp(tp.add(d),.35);
+ }
+ function updateSupport(seconds,dt,reset){
+  const shift=V();let weights=0;
+  for(const c of legs){
+   const f=footFrames.find(x=>x.sa===c.s[2]),p=point(source,c.s[2]),toe=point(source,f.st);
+   if(reset||!c.support)c.support={previous:null,previousTarget:null,age:0,weight:0,anchor:null,previousToe:null};
+   const s=c.support,goal=naturalLegGoal(c);
+   const ankleSpeed=s.previous&&dt>0?horizontal(p.clone().sub(s.previous)).length()/dt/f.legLength:Infinity;
+   const toeSpeed=s.previousToe&&dt>0?horizontal(toe.clone().sub(s.previousToe)).length()/dt/f.legLength:Infinity;
+   const near=p.y-f.sourceHeight<=f.legLength*.065;
+   const enter=near&&ankleSpeed<.20&&toeSpeed<.28;
+   const stay=p.y-f.sourceHeight<=f.legLength*.095&&ankleSpeed<.38&&toeSpeed<.46;
+   if(dt>0){
+    s.age=enter?s.age+dt:0;
+    if(!s.anchor&&s.age>=.055)s.anchor=(s.previousTarget??goal).clone();
+    const requested=s.anchor&&stay?1:0;
+    s.weight=clamp(s.weight+(requested?dt/.075:-dt/.06),0,1);
+    if(!requested&&s.weight===0)s.anchor=null;
+   }
+   s.previous=p;s.previousToe=toe;s.sourceStep=Number.isFinite(ankleSpeed)?ankleSpeed*dt:0;
+   if(near)supportAudit.sourceContactSamples++;
+   if(s.anchor&&s.weight>0){
+    shift.addScaledVector(horizontal(s.anchor.clone().sub(goal)),s.weight);weights+=s.weight;
+   }
+  }
+  if(supportRoot&&weights>0){
+   shift.divideScalar(weights).multiplyScalar(.38*Math.min(1,weights));
+   if(shift.length()>nativeLeg*.045)shift.setLength(nativeLeg*.045);
+   const a=supportRoot.parent.worldToLocal(target.localToWorld(V()));
+   const b=supportRoot.parent.worldToLocal(target.localToWorld(shift.clone()));
+   supportRoot.position.add(b.sub(a));target.updateMatrixWorld(true);
+   supportAudit.maxRootShiftRatio=Math.max(supportAudit.maxRootShiftRatio,shift.length()/nativeLeg);
+  }
+ }
  function apply(seconds){
   source.updateMatrixWorld(true);target.updateMatrixWorld(true);
-  if(seconds<previousSeconds||seconds-previousSeconds>.15)for(const c of chains)c.lastPole=null;
+  const reset=seconds<previousSeconds||seconds-previousSeconds>.15||!Number.isFinite(previousSeconds);
+  const dt=reset?0:Math.max(0,seconds-previousSeconds);
+  if(reset)for(const c of chains)c.lastPole=null;
   previousSeconds=seconds;
+  updateSupport(seconds,dt,reset);
   source.getWorldQuaternion(sourceWorld).invert();target.getWorldQuaternion(targetWorld);
   const sChest=sb.get('上半身2')??sb.get('上半身'),tChest=tb.get('上半身2')??tb.get('上半身');
   const sPelvis=sb.get('下半身'),tPelvis=tb.get('下半身');
@@ -159,6 +206,8 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
     const sp=point(source,sPelvis),tp=point(target,tPelvis),d=s2.clone().sub(sp);
     d.set(d.x*ratios.hips,d.y*legRatio,d.z*legRatio);
     goal.lerp(tp.add(d),.35);
+    const s=c.support;
+    if(s?.anchor&&s.weight>0){goal.x+=(s.anchor.x-goal.x)*s.weight;goal.z+=(s.anchor.z-goal.z)*s.weight;}
    }
    const axis=goal.clone().sub(a),distance=axis.length();
    if(distance<1e-7)continue;axis.divideScalar(distance);
@@ -192,6 +241,10 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
    jointAudit.samples++;const key=c.kind==='leg'?'maxKneeBend':'maxElbowBend';jointAudit[key]=Math.max(jointAudit[key],actual);
   }
   correctHead();correctPalms();correctFeet();
+  for(const c of legs){const s=c.support,p=point(target,c.t[2]);supportAudit.samples++;
+   if(s.anchor&&s.weight>.9){supportAudit.lockedSamples++;supportAudit.maxAnchorErrorRatio=Math.max(supportAudit.maxAnchorErrorRatio,horizontal(p.clone().sub(s.anchor)).length()/nativeLeg);supportAudit.maxSourceStepRatio=Math.max(supportAudit.maxSourceStepRatio,s.sourceStep);if(s.previousTarget)supportAudit.maxTargetStepRatio=Math.max(supportAudit.maxTargetStepRatio,horizontal(p.clone().sub(s.previousTarget)).length()/nativeLeg);}
+   s.previousTarget=p;
+  }
  }
- return {ratios,segments,footAudit,jointAudit,apply};
+ return {ratios,segments,footAudit,jointAudit,supportAudit,apply};
 }

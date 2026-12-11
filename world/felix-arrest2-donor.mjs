@@ -2,7 +2,7 @@
 // rather than rebuilding choreography from the lower-fidelity position stream.
 import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs';
 import {bindLeniArrest2} from './leni-arrest2-motion.js?v=donor1';
-import {createProportionSolver} from './pmx-dance-proportions.mjs?v=joint-axis1';
+import {createProportionSolver} from './pmx-dance-proportions.mjs?v=support1';
 const norm=n=>String(n).normalize('NFKC');
 const standard=/^(?:全ての親|センター|グルーブ|腰|下半身|上半身[123]?|首|頭|[左右](?:肩[PC]?|腕|腕捩\d*|ひじ|手捩\d*|手首|足D?|ひざD?|足首D?|足先EX|(?:親指|人指|中指|薬指|小指)[0123]))$/;
 const children=new Map([['腰','上半身'],['上半身','上半身2'],['上半身2','首'],['首','頭']]);
@@ -92,7 +92,7 @@ export async function bindFelixFromLeni(T,target,canPlay){
    proportions.apply(seconds);
    target.updateMatrixWorld(true);target.skeleton.update();
   }
-  return {duration:motion.duration,apply,diagnostics:{mapped:mapping.length,translation:mapping.filter(x=>x.translate).length,proportions:proportions.ratios,segments:proportions.segments,footAudit:proportions.footAudit,jointAudit:proportions.jointAudit},dispose(){
+  return {duration:motion.duration,apply,diagnostics:{mapped:mapping.length,translation:mapping.filter(x=>x.translate).length,proportions:proportions.ratios,segments:proportions.segments,footAudit:proportions.footAudit,jointAudit:proportions.jointAudit,supportAudit:proportions.supportAudit},dispose(){
    motion.dispose();restore(original);target.updateMatrixWorld(true);target.skeleton.update();release(source);
   }};
  }catch(e){

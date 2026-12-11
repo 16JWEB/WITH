@@ -23,7 +23,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindFelixFromLeni}=await import('/world/felix-arrest2-donor.mjs?v=joint-axis1');
+    const {bindFelixFromLeni}=await import('/world/felix-arrest2-donor.mjs?v=support1');
     const dance=await bindFelixFromLeni(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -41,6 +41,8 @@ try{
     if(feet.samples!==4944||feet.maxGroundRoll>24.0001||feet.maxAirRoll>52.0001||feet.minSoleUp<=0)throw Error('Invalid anatomical foot frame '+JSON.stringify(feet));
     const joints=dance.diagnostics.jointAudit;
     if(joints.samples!==9888||joints.headSamples!==2472||joints.palmSamples!==4944||joints.maxHeadDown>3.001||joints.maxWristFrameError>.05||joints.maxElbowBend>155.1||joints.maxKneeBend>150.1)throw Error('Invalid anatomical joint frame '+JSON.stringify(joints));
+    const support=dance.diagnostics.supportAudit;
+    if(support.samples!==4944||!Object.values(support).every(Number.isFinite)||support.maxRootShiftRatio>.045001)throw Error('Invalid support tracking '+JSON.stringify(support));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
    }

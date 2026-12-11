@@ -1407,7 +1407,7 @@ async function startArrest2Test(){
    primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
    primedPlay=primedAudio.play().then(()=>null,e=>e);
   }
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=master-polish1');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=gun-clearance3');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay});
   if(!canPlay())throw Error('재생 준비 중 취소');

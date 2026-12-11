@@ -1514,15 +1514,19 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const view=document.createElement('div');view.style.cssText='height:clamp(110px,25dvh,200px);border-radius:8px;overflow:hidden;touch-action:none;background:#ded5eb';panel.append(view);
   const controls=document.createElement('div');controls.style.cssText='display:flex;gap:4px;margin-top:4px';
   const status=document.createElement('small');status.setAttribute('role','status');status.style.cssText='display:block;font-size:11px;line-height:1.3;color:#d8c9ee';panel.append(controls,status);dialog.append(panel);
-  let render=null,previewScene=null,cam=null,root=null,record=null,assets=null,serial=0,closed=false,yaw=0,zoom=1,drag=null,frame=0,centerY=1,distance=5,lastCharacter=null,lastMember=null,observer=null;
+  let render=null,previewScene=null,cam=null,root=null,record=null,assets=null,serial=0,closed=false,yaw=0,zoom=1,drag=null,frame=0,centerY=1,distance=5,lastCharacter=null,observer=null,queuedFrame=0,readyKey=null,requestedKey=null;
   const alive=()=>!closed&&dialog.open&&worldAccess();
   function draw(){if(!alive()||!render||!root)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);render.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();cam.position.set(Math.sin(yaw)*distance*zoom,centerY+.25*distance*zoom,Math.cos(yaw)*distance*zoom);cam.lookAt(0,centerY,0);render.render(previewScene,cam);}
   function requestDraw(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=0;try{draw();}catch(e){status.textContent='미리보기 렌더링 실패';console.warn(e);}});}
-  function disposeRecord(){const c=record;record=null;if(!c)return;c.cancelled=true;c.avatarRuntime?.dispose();c.pmxAvatarRuntime?.dispose();if(c.native)c.native.dispose();else if(c.model){const sk=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)sk.add(n.skeleton);});sk.forEach(x=>x?.dispose());}c.root.removeFromParent();}
+  function disposeRecord(){const c=record;record=null;readyKey=null;if(!c)return;c.cancelled=true;for(const resource of [c.avatarRuntime,c.pmxAvatarRuntime,c.native])try{resource?.dispose();}catch(e){console.warn('Clone preview cleanup',e);}if(!c.native&&c.model){const sk=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)sk.add(n.skeleton);});for(const x of sk)try{x?.dispose();}catch(e){console.warn(e);}}c.root.removeFromParent();}
   function init(){if(render)return;render=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});render.setPixelRatio(Math.min(devicePixelRatio||1,1.25));render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.domElement.style.cssText='display:block;width:100%;height:100%';view.append(render.domElement);previewScene=new T.Scene();previewScene.background=new T.Color(0xe4dced);cam=new T.PerspectiveCamera(36,1,.05,100);previewScene.add(new T.HemisphereLight(0xfffaf5,0xc9c0dd,2));const light=new T.DirectionalLight(0xfff5e6,2);light.position.set(3,5,4);previewScene.add(light);root=new T.Group();previewScene.add(root);if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(requestDraw);observer.observe(view);}}
-  async function select(member){
-   if(!alive())return;const ticket=++serial,id=member.character==='same'?(originalPmxTest?.selected||'usagi'):member.character;
-   lastMember={...member,avatar:{...member.avatar}};status.textContent='캐릭터 불러오는 중…';
+  function select(member){
+   if(!alive())return;const snapshot={...member,avatar:{...member.avatar}},id=snapshot.character==='same'?(originalPmxTest?.selected||'usagi'):snapshot.character;
+   const avatarKey=id==='usagi'?cloneAvatarRuntime?.key(cloneAvatarRuntime.selection(snapshot)):JSON.stringify(cloneAvatarRuntime?.pmxSelection(snapshot));const nextKey=id+':'+avatarKey;
+   if(nextKey===requestedKey)return;requestedKey=nextKey;const ticket=++serial;cancelAnimationFrame(queuedFrame);status.textContent='캐릭터 불러오는 중…';queuedFrame=requestAnimationFrame(()=>{queuedFrame=0;void build(snapshot,id,ticket,nextKey);});
+  }
+  async function build(member,id,ticket,nextKey){
+   if(!alive()||ticket!==serial)return;if(readyKey===nextKey&&record){status.textContent=id==='usagi'?'우사기 · 드래그로 회전':(id==='leni'?'레니':'펠릭스')+' · 지원 소품만 반영';requestDraw();return;}
    try{
     init();
     if(id==='usagi'||lastCharacter!==id||!record?.native){disposeRecord();lastCharacter=id;const group=new T.Group();root.add(group);const c={root:group,id,nodes:[],copies:[],model:null,native:null,avatarRuntime:null,pmxAvatarRuntime:null,cancelled:false};record=c;
@@ -1531,13 +1535,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     }
     if(!alive()||ticket!==serial)return;const c=record;
     if(c.native){c.pmxAvatarRuntime?.dispose();c.pmxAvatarRuntime=null;const requested=cloneAvatarRuntime?.pmxSelection(member);if(requested){const mod=await import('./pmx-avatar-fit-admin.mjs?v=1');if(!alive()||ticket!==serial||c.cancelled)return;c.pmxAvatarRuntime=cloneAvatarRuntime.attachPmx(mod,mod.createPmxFitProfile(T,c.native.mesh),requested);}}
-    root.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(c.root,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 오류');
-    c.root.position.x-=center.x;c.root.position.z-=center.z;centerY=center.y;distance=Math.max(1.8,size.y*2.05,size.x*1.7/Math.max(.8,view.clientWidth/Math.max(1,view.clientHeight)));status.textContent=id==='usagi'?'우사기 · 드래그로 회전':(id==='leni'?'레니':'펠릭스')+' · 지원 소품만 반영';requestDraw();
-   }catch(e){if(ticket===serial&&alive()){status.textContent='미리보기 실패 · '+e.message;console.warn(e);}}
+    root.updateMatrixWorld(true);const bounds=new T.Box3(),partBounds=new T.Box3();c.root.traverseVisible(n=>{if(!n.isMesh||!n.geometry)return;if(n.isSkinnedMesh){n.skeleton?.update();n.computeBoundingBox?.();}else if(!n.geometry.boundingBox)n.geometry.computeBoundingBox();const local=n.isSkinnedMesh?n.boundingBox:n.geometry.boundingBox;if(local&&!local.isEmpty())bounds.union(partBounds.copy(local).applyMatrix4(n.matrixWorld));});const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 오류');
+    c.root.position.x-=center.x;c.root.position.z-=center.z;centerY=center.y;distance=Math.max(1.8,size.y*2.05,Math.max(size.x,size.z)*1.7/Math.max(.55,view.clientWidth/Math.max(1,view.clientHeight)));readyKey=nextKey;status.textContent=id==='usagi'?'우사기 · 드래그로 회전':(id==='leni'?'레니':'펠릭스')+' · 지원 소품만 반영';requestDraw();
+   }catch(e){if(ticket===serial&&alive()){requestedKey=null;disposeRecord();status.textContent='미리보기 실패 · 다시 선택해 주세요';requestDraw();console.warn(e);}}
   }
   for(const [label,action] of [['↶',()=>yaw-=Math.PI/4],['↷',()=>yaw+=Math.PI/4],['＋',()=>zoom=Math.max(.65,zoom-.12)],['−',()=>zoom=Math.min(1.65,zoom+.12)],['정면',()=>{yaw=0;zoom=1;}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:30px;padding:2px;font-size:12px';b.onclick=()=>{action();requestDraw();};controls.append(b);}
   view.addEventListener('pointerdown',e=>{drag={x:e.clientX,yaw};view.setPointerCapture(e.pointerId);});view.addEventListener('pointermove',e=>{if(drag){yaw=drag.yaw+(e.clientX-drag.x)*.012;requestDraw();}});for(const event of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(event,()=>drag=null);view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.65,Math.min(1.65,zoom+e.deltaY*.001));requestDraw();},{passive:false});
-  function dispose(){closed=true;serial++;cancelAnimationFrame(frame);observer?.disconnect();disposeRecord();assets?.clear();render?.dispose();render?.forceContextLoss();view.replaceChildren();}
+  function dispose(){if(closed)return;closed=true;serial++;cancelAnimationFrame(frame);cancelAnimationFrame(queuedFrame);observer?.disconnect();disposeRecord();assets?.clear();render?.dispose();render?.forceContextLoss();view.replaceChildren();render=previewScene=cam=root=null;}
+  dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();dialog.close();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
   return {select,dispose};
  }
  const cloneCharacterLabels={same:'본체와 동일',usagi:'우사기',leni:'레니',felix:'펠릭스'};

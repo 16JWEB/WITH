@@ -1,8 +1,8 @@
 // Independent PMX member adapter. Each member owns its skeleton and pose drivers.
 // ZIP bytes may be shared within a formation, but mutable meshes and bones never are.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=33';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=roadsole1';
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=10';
-import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=5';
+import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=roadsole1';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';
 import {createLeniFirestarter,preloadLeniFirestarter} from './leni-firestarter-retarget-admin.mjs?v=6';

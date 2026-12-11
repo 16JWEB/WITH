@@ -34,6 +34,17 @@ try{
  await page.screenshot({path:out+'/'+label+'-general.png',timeout:60000});
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());await canvas.waitFor({state:'visible',timeout:30000});
  await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
+ await dialog.getByRole('button',{name:'모션',exact:true}).evaluate(b=>b.click());
+ const motionTabs=dialog.locator('.inventory-motion-tabs'),motionRects=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};return {window:rect(d),primary:rect(d.querySelector('.avatar-item-tabs')),tabs:rect(d.querySelector('.inventory-motion-tabs')),preview:rect(d.querySelector('.avatar-preview')),buttons:[...d.querySelectorAll('.inventory-motion-tabs button')].map(rect)};});
+ await motionTabs.waitFor({state:'visible'});const motionBefore=await motionRects();
+ assert(motionBefore.tabs[1]>=motionBefore.primary[1]+motionBefore.primary[3]-1,'Motion tabs must follow main tabs');
+ assert(motionBefore.preview[1]>=motionBefore.tabs[1]+motionBefore.tabs[3]-1,'Preview must be below motion tabs');
+ assert(motionBefore.preview[2]>0&&motionBefore.preview[3]>0,'Preview is not visible');
+ assert(motionBefore.buttons.length>=3&&motionBefore.buttons.every(b=>Math.abs(b[1]-motionBefore.buttons[0][1])<1),'Motion tabs wrapped');
+ for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of ['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));}
+ await page.screenshot({path:out+'/'+label+'-motion.png',timeout:60000});
+ await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());
+
  await list.evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:out+'/'+label+'-scrolled.png',timeout:60000});
  assert(!errors.length,errors.join('\n'));report={label,ok:true,before,after,msg,errors};
 }catch(e){report={...report,error:String(e),stack:e?.stack||null,errors};await page.screenshot({path:out+'/'+label+'-failure.png',timeout:10000}).catch(()=>{});}

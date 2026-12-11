@@ -1725,13 +1725,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function buildMotionPanel(panel){
   panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
   if(clonePreviewEnabled&&panel===motionInventoryPanel){const b=document.createElement('button');b.type='button';b.dataset.tab='clone';b.textContent='분신술';panel.querySelector('[data-tabs]').append(b);}
-  for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');if(motionTab==='dance'){void refreshDanceOwned();}renderMotion();};
+  panel.motionTabs=panel.querySelector('[data-tabs]');
+  for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');if(motionTab==='dance'){void refreshDanceOwned();}renderMotion();};
  }
  function renderMotion(){
   const panel=academyMode?motionDialog?.querySelector('.with-motion-panel'):motionInventoryPanel;if(!panel)return;
   const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner)owner.dataset.motionDance=String(motionTab==='dance');
   panel.querySelector('[data-error]').textContent='';
-  for(const b of panel.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
+  for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
   const list=panel.querySelector('[data-list]');list.replaceChildren();
   if(motionTab==='clone'){if(!academyMode)renderCloneSettings(list);return;}
   const owned=motionLoadout.owned,selected=motionLoadout.value;
@@ -4654,19 +4655,21 @@ function makeScarf(){
    html body #avatarInventory .avatar-item-tabs button:focus-visible{outline:2px solid #674591;outline-offset:1px}
 
    /* Dance: reserve a real viewport; only the catalog scrolls. */
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]{width:min(460px,calc(100vw - 16px));height:min(590px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh));max-height:min(calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]{height:min(330px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
+   /* Inventory motion tabs are outside the scroll area, immediately under the primary tabs. */
+   html body #avatarInventory .inventory-motion-tabs:not([hidden]){display:block;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0}
+   html body #avatarInventory .inventory-motion-tabs [data-tabs]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3px;padding:0}
+   html body #avatarInventory .inventory-motion-tabs [data-tabs] button{min-width:0;min-height:30px;padding:2px 1px;font-size:11px;white-space:nowrap}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-rows:minmax(0,1fr) minmax(0,45%)}
+   html body #avatarInventory[data-inventory-tab=motion] .preview-status{flex:0 0 auto;line-height:1.1;margin:2px 0;font-size:10px}
+   html body #avatarInventory[data-inventory-tab=motion] .preview-status:empty{display:none}
    html body #motionAcademyDialog[data-motion-dance=true]{height:min(590px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
    html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-rows:auto minmax(0,1fr) minmax(82px,32%)}
-   html body #avatarInventory[data-motion-dance=true] .avatar-preview-section>h3{display:none}
-   html body #avatarInventory[data-motion-dance=true] .preview-status,html body #motionAcademyDialog[data-motion-dance=true] .preview-status{flex:0 0 auto;line-height:1.1;margin:2px 0;font-size:10px}
+   html body #motionAcademyDialog[data-motion-dance=true] .preview-status{flex:0 0 auto;line-height:1.1;margin:2px 0;font-size:10px}
    html body #avatarInventory[data-motion-dance=true] .dance-transport button,html body #motionAcademyDialog[data-motion-dance=true] .dance-transport button{min-height:30px;padding:3px 5px;font-size:11px}
    html body #avatarInventory[data-motion-dance=true] .dance-transport,html body #motionAcademyDialog[data-motion-dance=true] .dance-transport{margin:2px 0}
    @media(max-height:460px) and (orientation:landscape){
-    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true],html body #motionAcademyDialog[data-motion-dance=true]{width:min(720px,calc(100vw - 16px));height:min(360px,calc(100dvh - 12px),var(--inventory-control-clearance,100dvh))}
-    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+    html body #motionAcademyDialog[data-motion-dance=true]{width:min(720px,calc(100vw - 16px));height:min(360px,calc(100dvh - 12px),var(--inventory-control-clearance,100dvh))}
+    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr)}
     html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
     html body #motionAcademyDialog[data-motion-dance=true] [data-head]{grid-column:1/-1}
    }
@@ -4697,7 +4700,7 @@ function makeScarf(){
   if(portalBook&&worldAccess()){
    const layout=dialog.querySelector('.avatar-layout'),tabs=document.createElement('div');tabs.className='avatar-item-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','인벤토리 분류');
    const avatarTab=document.createElement('button'),motionTabButton=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,motionTabButton,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';motionTabButton.textContent='모션';generalTab.textContent='일반 아이템';
-   motionInventoryPanel=document.createElement('section');motionInventoryPanel.hidden=true;buildMotionPanel(motionInventoryPanel);layout.querySelector('.avatar-scroll').append(motionInventoryPanel);
+   motionInventoryPanel=document.createElement('section');motionInventoryPanel.hidden=true;buildMotionPanel(motionInventoryPanel);layout.querySelector('.avatar-scroll').append(motionInventoryPanel);const motionTabsHost=document.createElement('div');motionTabsHost.className='with-motion-panel inventory-motion-tabs';motionTabsHost.hidden=true;motionTabsHost.append(motionInventoryPanel.motionTabs);
    const spell=document.createElement('section');spell.id='avatarGeneralItems';spell.className='avatar-spellbook';spell.hidden=true;
    const heading=document.createElement('h3');heading.textContent='일반 아이템';
    const card=document.createElement('div');card.className='spellbook-card';card.hidden=true;
@@ -4708,7 +4711,7 @@ function makeScarf(){
    const bookReadability=document.createElement('style');bookReadability.textContent='#avatarInventory .avatar-spellbook .spellbook-card{padding:10px 11px;margin-bottom:6px;border:1px solid #cbb183;background:#352a43;color:#fff7e5}#avatarInventory .avatar-spellbook .spellbook-card>strong{display:block;font-size:16px;font-weight:800;line-height:1.4;letter-spacing:.01em;color:#fff4d6}#avatarInventory .avatar-spellbook .spellbook-card>p{font-size:13px;font-weight:500;line-height:1.55;color:#f6efff;margin:5px 0 9px;overflow-wrap:anywhere}#avatarInventory .avatar-spellbook .spellbook-card>button{min-height:38px;font-size:14px;font-weight:700;line-height:1.3;padding:6px 8px}#avatarInventory .avatar-spellbook .spellbook-status:empty{display:none!important}#avatarInventory .avatar-spellbook .spellbook-status:not(:empty){font-size:13px;font-weight:600;line-height:1.5;margin:6px 0;color:inherit;overflow-wrap:anywhere}';document.head.append(bookReadability);
    const polyCard=document.createElement('div');polyCard.className='spellbook-card';polyCard.hidden=true;const polyTitle=document.createElement('strong');polyTitle.textContent='📖 알 수 없는 책 ×1';const polyDesc=document.createElement('p');polyDesc.textContent='알 수 없는 마력이 느껴지는 오래된 책이다.';let polyRevealed=false;const polyRead=document.createElement('button');polyRead.type='button';polyRead.textContent='책 읽기';polyCard.append(polyTitle,polyDesc,polyRead);spell.append(heading,card,polyCard);const reagentCards=new Map();for(const [id,p] of Object.entries(reagentProducts)){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='🧪 '+p.name+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 해당 캐릭터로 변신하는 마법을 영구 습득합니다.';const b=document.createElement('button');b.type='button';b.textContent='시약 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||reagentStates[id]!=='owned'||reagentBusy)return;reagentBusy=true;b.disabled=true;try{const q=await withCoinWallet?.usePolymorphReagent(id);if(q?.ok){reagentStates[id]=q.state;refreshSpellbook();syncPoly();desc.textContent='✦ 변신 습득 완료! K 스킬 → 폴리모프에서 선택하세요.';}else desc.textContent='시약 사용 실패';}finally{reagentBusy=false;b.disabled=false;}};c.append(title,detail,b);spell.append(c);reagentCards.set(id,c);}const cloneBookCards=new Map();
    if(clonePreviewEnabled)for(let tier=1;tier<=4;tier++){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='📖 분신술 : '+cloneTierNames[tier-1]+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 분신술 '+cloneTierNames[tier-1]+' 등급을 영구 습득합니다. 최대 분신 '+tier+'명.';const b=document.createElement('button');b.type='button';b.textContent='스킬북 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||!cloneLessonReady||cloneLessonBusy||cloneBookStates[tier-1]!=='owned'||tier!==cloneLearnedTier+1)return;cloneLessonBusy=true;b.disabled=true;try{const p=await withCoinWallet?.useCloneBook(tier);if(p?.ok){cloneBookStates=p.states;applyCloneLearned(p.tier);refreshSpellbook();desc.textContent='✦ 분신술 '+cloneTierNames[p.tier-1]+' 습득 완료! K 스킬 메뉴에서 발동하세요.';}else desc.textContent='스킬북 사용 실패 · '+(p?.code||'지갑 연결 실패');}finally{cloneLessonBusy=false;b.disabled=false;}};c.append(title,detail,b);spell.append(c);cloneBookCards.set(tier,c);}
-   spell.append(desc);layout.before(tabs,spell);let active='avatar';
+   spell.append(desc);layout.before(tabs,motionTabsHost,spell);let active='avatar';
    const learnedDialog=document.createElement('dialog');learnedDialog.id='portalLearnedDialog';learnedDialog.setAttribute('aria-labelledby','portalLearnedTitle');learnedDialog.setAttribute('aria-describedby','portalLearnedDescription');
    learnedDialog.style.cssText='position:fixed;inset:0;margin:auto;width:min(380px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;padding:22px 18px 18px;border:1px solid #e7c889;border-radius:19px;background:radial-gradient(ellipse at top,#544079,#292044 70%);color:#fff2dc;text-align:center;box-shadow:0 0 30px #a18be855,0 14px 40px #0007';
    learnedDialog.innerHTML='<div aria-hidden="true" style="font-size:44px;line-height:1.15;color:#ffdf98;text-shadow:0 0 18px #d6aaff">✦</div><h2 id="portalLearnedTitle" style="font-size:21px;margin:9px 0;color:#ffe2a5">순간이동 스킬 습득 완료!</h2><p id="portalLearnedDescription" style="font-size:14px;line-height:1.6;margin:8px 0">마법서를 읽어 순간이동 스킬을 영구 습득했어요.<br>마법서는 사용되었습니다.</p><p style="font-size:13px;line-height:1.6;color:#e4d5ff;margin:14px 0">스킬 메뉴 또는 K 키를 눌러<br>크리스마스 마을로 여행해 보세요.</p><button type="button" style="width:100%;min-height:44px;border:1px solid #f5dba6;border-radius:10px;background:#e5c88d;color:#372b43;font-weight:800;font-size:15px">확인</button>';
@@ -4719,7 +4722,7 @@ function makeScarf(){
    learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
    function showLearned(){clear();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
 
-   function selectTab(tab){active=tab==='general'?'general':tab==='motion'?'motion':'avatar';dialog.dataset.inventoryTab=active;layout.hidden=active==='general';spell.hidden=active!=='general';motionInventoryPanel.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
+   function selectTab(tab){active=tab==='general'?'general':tab==='motion'?'motion':'avatar';dialog.dataset.inventoryTab=active;layout.hidden=active==='general';spell.hidden=active!=='general';motionInventoryPanel.hidden=active!=='motion';motionTabsHost.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
    refreshSpellbook=()=>{const state=portalBook.state,poly=santaQuest.state==='received',n=Number(state==='received')+Number(poly)+[...reagentCards.keys()].filter(id=>reagentReady&&reagentStates[id]==='owned').length+[...cloneBookCards.keys()].filter(t=>cloneLessonReady&&cloneBookStates[t-1]==='owned').length;for(const [tier,c] of cloneBookCards)c.hidden=!cloneLessonReady||cloneBookStates[tier-1]!=='owned';for(const [id,c] of reagentCards)c.hidden=!reagentReady||reagentStates[id]!=='owned';card.hidden=state!=='received';polyCard.hidden=!poly;generalTab.textContent='일반 아이템 ('+n+')';generalTab.classList.toggle('has-book',n>0);desc.textContent='';};
    polyRead.onclick=()=>{if(!dialog.open||!avatarAccess()||santaQuest.state!=='received')return;if(!polyRevealed){polyRevealed=true;polyTitle.textContent='📖 폴리모프 마법서';polyDesc.textContent='잊혀진 변신 마법이 기록된 책이다. 다른 모습으로 변신할 수 있다.';polyRead.textContent='마법 배우기';return;}if(santaQuest.learn()){refreshSpellbook();syncPortalSkill();desc.textContent='';}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    avatarTab.onclick=()=>selectTab('avatar');motionTabButton.onclick=()=>selectTab('motion');generalTab.onclick=()=>selectTab('general');
@@ -4830,7 +4833,7 @@ function makeScarf(){
   }
   let moonPreviewAt=0;
   // One isolated animation driver and two fixed-size particle pools; reuse the world WebGL context.
-  function isMotionPreview(){return !fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion')&&motionTab!=='dance';}
+  function isMotionPreview(){return !fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion')&&motionTab!=='dance'&&motionTab!=='clone';}
   function prepareMotionPreview(){
    if(motionPreviewState)return motionPreviewState;
    const pa=arms.map(a=>{const o=new T.Object3D();o.position.copy(a.position);return o;}),pf=feet.map(f=>{const o=new T.Object3D();o.position.copy(f.position);return o;});
@@ -4894,7 +4897,6 @@ function makeScarf(){
   function previewFrame(){
    if(!previewActive)return;
    const activeDialog=academyPreviewMode?motionDialog:fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
-   if(!fashionMode&&!academyPreviewMode&&dialog.dataset.inventoryTab==='motion'&&motionTab==='dance')return;
    try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
@@ -4913,8 +4915,8 @@ function makeScarf(){
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     // Keep the same framing for all motion tabs, including the neutral dance placeholder.
     const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'),danceView=motionView&&motionTab==='dance';
-    const fit=danceView?inlineDance?.framing():null;
-    const radius=fit?.radius??(danceView?1.75:motionView?2.9:1.85),d=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=fit?.y??(danceView?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
+    const fit=danceView&&academyPreviewMode?inlineDance?.framing():null;
+    const staticInventoryMotion=!academyPreviewMode&&motionView&&(motionTab==='dance'||motionTab==='clone');const radius=fit?.radius??(danceView||staticInventoryMotion?1.75:motionView?2.9:1.85),d=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=fit?.y??(danceView||staticInventoryMotion?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
     previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(cx,cy,cz);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;

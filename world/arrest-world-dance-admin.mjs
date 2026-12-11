@@ -62,5 +62,5 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
   }catch(e){fail(serial,e);return false;}
  }
  audio.addEventListener('error',()=>{if(rest)fail(serial,Error('음원 연결 실패'));});
- return {get active(){return !!rest;},get costumesUpdated(){return false;},get motion(){return null;},start,stop,tick,prepare,dispose(){stop();trial?.dispose();trial=null;audio.removeAttribute('src');audio.load();}};
+ return {get active(){return !!rest;},get sampleTime(){return ready?Math.min(DURATION,Math.max(0,audio.currentTime)):0;},get ready(){return ready;},get costumesUpdated(){return false;},get motion(){return null;},start,stop,tick,prepare,dispose(){stop();trial?.dispose();trial=null;audio.removeAttribute('src');audio.load();}};
 }

@@ -21,14 +21,19 @@ try{
  await dialog.locator('[data-clear]').evaluate(b=>b.click());
  const snapshot=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom};};const p=d.querySelector('.avatar-preview'),l=d.querySelector('.avatar-scroll');return {preview:rect(p),dialog:rect(d),list:rect(l),scrollTop:l.scrollTop,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,outerScroll:d.scrollTop,clearHeight:d.querySelector('[data-clear]').getBoundingClientRect().height};});
  const side=await dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};return {view:rect(d.querySelector('.avatar-preview')),tools:rect(d.querySelector('.preview-side-tools')),buttons:[...d.querySelectorAll('.preview-side-tools button')].map(rect)};});assert(side.tools[0]>=side.view[0]+side.view[2]-1&&side.buttons.length===5&&side.buttons.every((b,i)=>i===0||b[1]>side.buttons[i-1][1]),JSON.stringify(side));
+ const geometry=()=>dialog.evaluate(d=>{const r=d.getBoundingClientRect();return [r.width,r.height];});
+ const avatarSize=await geometry();
+ assert.equal(await dialog.locator('.avatar-bag').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),8);
  const before=await snapshot();assert(before.preview.h>=50&&before.clientHeight>0,JSON.stringify(before));assert(before.preview.bottom<=before.dialog.bottom+1,JSON.stringify(before));assert(before.scrollHeight>before.clientHeight,JSON.stringify(before));assert(before.clearHeight<=32,JSON.stringify(before));
  await list.evaluate(el=>el.scrollTop=el.scrollHeight);const after=await snapshot();assert(after.scrollTop>0,JSON.stringify(after));assert(Math.abs(after.preview.y-before.preview.y)<1&&Math.abs(after.preview.h-before.preview.h)<1,JSON.stringify({before,after}));assert.equal(after.outerScroll,0);
  await list.evaluate(el=>el.scrollTop=0);
  const item=dialog.getByRole('button',{name:/^감스트 물총 · 장착$/});
  await item.evaluate(b=>b.click());const slot=dialog.locator('[data-equipment-slot="hands"]');assert.equal(await slot.isEnabled(),true);
  await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');
+ await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'true');await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');
+ const set=dialog.locator('.avatar-set-button:visible').first();if(await set.count()){await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'true');assert.equal(await set.evaluate(b=>getComputedStyle(b).color),'rgb(255, 255, 255)');await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'false');}
  const saved=await dialog.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.avatar.v1')||'{}'));assert(!saved.hands);
- await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const general=dialog.locator('#avatarGeneralItems'),status=general.locator('.spellbook-status');
+ await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const general=dialog.locator('#avatarGeneralItems'),status=general.locator('.spellbook-status');assert((await geometry()).every((v,i)=>Math.abs(v-avatarSize[i])<2),'General inventory size changed');
  await general.locator('.spellbook-card:visible').count().then(n=>assert.equal(n,0,'Learned book or unowned item is visible'));
  assert.equal((await dialog.getByRole('button',{name:/^일반 아이템/}).textContent()).trim(),'일반 아이템 (0)','Empty inventory count mismatch');
  const msg=(await status.textContent()).trim();assert.equal(msg,'','Redundant idle guidance returned');assert(await status.isHidden(),'Empty status occupies screen space');
@@ -37,7 +42,7 @@ try{
  await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
  await dialog.getByRole('button',{name:'모션',exact:true}).evaluate(b=>b.click());
  const motionTabs=dialog.locator('.inventory-motion-tabs'),motionRects=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};return {window:rect(d),primary:rect(d.querySelector('.avatar-item-tabs')),tabs:rect(d.querySelector('.inventory-motion-tabs')),preview:rect(d.querySelector('.avatar-preview')),buttons:[...d.querySelectorAll('.inventory-motion-tabs button')].map(rect)};});
- await motionTabs.waitFor({state:'visible'});const motionBefore=await motionRects();
+ await motionTabs.waitFor({state:'visible'});assert((await geometry()).every((v,i)=>Math.abs(v-avatarSize[i])<2),'Motion inventory size changed');const motionBefore=await motionRects();
  assert(motionBefore.tabs[1]>=motionBefore.primary[1]+motionBefore.primary[3]-1,'Motion tabs must follow main tabs');
  assert(motionBefore.preview[1]>=motionBefore.tabs[1]+motionBefore.tabs[3]-1,'Preview must be below motion tabs');
  assert(motionBefore.preview[2]>0&&motionBefore.preview[3]>0,'Preview is not visible');

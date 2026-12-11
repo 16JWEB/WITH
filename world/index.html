@@ -3245,7 +3245,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   const ownedListeners=new Set();
   if(worldAccess())try{const products=await import('./with-fashion-products.js?v=14');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-|gamst-)/.test(id)));
-  const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=4');
+  const {AVATAR_SETS:allAvatarSets,ownedSetParts,toggleOwnedSet}=await import('./avatar-set-shortcuts.js?v=5');
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
@@ -4693,10 +4693,45 @@ function makeScarf(){
     html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
     html body #motionAcademyDialog[data-motion-dance=true] [data-head]{grid-column:1/-1}
    }
+
+   /* All inventory tabs share one draggable viewport; eight item columns at every width. */
+   html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(680px,calc(100vw - 16px))!important;height:min(540px,calc(100dvh - 20px),var(--inventory-control-clearance,100dvh))!important;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)!important;min-height:0}
+   html body #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+   html body #avatarInventory .avatar-item-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px;min-height:32px}
+   html body #avatarInventory .avatar-bag{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;align-items:stretch}
+   html body #avatarInventory .avatar-bag .avatar-cell{height:auto;min-height:38px;aspect-ratio:1;min-width:0;padding:2px 1px;font-size:10px;line-height:1.15}
+   html body #avatarInventory .avatar-bag .avatar-cell>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+   html body #avatarInventory .avatar-bag .avatar-cell .with-fashion-icon{width:clamp(14px,4vw,23px);height:clamp(14px,4vw,23px)}
+   html body #avatarInventory .avatar-bag [data-fit-unavailable]{font-size:8px!important}
+   html body #avatarInventory .avatar-scroll{padding:0 3px 5px 0}
+   html body #avatarInventory .avatar-equipment-section,html body #avatarInventory .avatar-presets-section{display:grid;gap:5px;min-width:0}
+   html body #avatarInventory .avatar-equipment-section h3,html body #avatarInventory .avatar-presets-section h3{margin:4px 0 0;font-size:12px;font-weight:800}
+   html body #avatarInventory .avatar-actions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0;padding:6px;border:1px solid #c8b7dc;border-radius:8px;background:#f5effb}
+   html body #avatarInventory .avatar-set-heading{grid-column:1/-1;margin:0;color:#49345e;font-weight:800}
+   html body #avatarInventory button.avatar-set-button{min-width:0;min-height:34px;padding:4px 5px;font-size:12px;font-weight:750;white-space:normal;line-height:1.2;overflow-wrap:anywhere;color:#352647!important;background:#eee4f8!important;border:1px solid #bba6d5}
+   html body #avatarInventory button.avatar-set-button[aria-pressed=true]{color:#fff!important;background:#67488f!important;border-color:#543575!important;font-weight:800}
+   html body #avatarInventory button.avatar-set-button[aria-pressed=true]::before{content:"✓ ";color:inherit}
+   html body #avatarInventory button.avatar-set-button:disabled{opacity:.65}
+   html body #avatarInventory .avatar-info{min-height:0;margin:3px 0;color:#49345e;font-size:11px}
+   html body #avatarInventory .preset-list{gap:4px}
+   html body #avatarInventory .preset-row{grid-template-columns:minmax(0,1fr) repeat(3,minmax(36px,auto));gap:4px;padding:5px}
+   html body #avatarInventory .preset-row button{min-height:32px;font-size:11px;padding:3px 5px}
+   html body #avatarInventory .preset-row strong{font-size:12px}
+   html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+   @media(max-width:650px) and (orientation:portrait){
+    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(460px,calc(100vw - 16px))!important;height:min(540px,65dvh,var(--inventory-control-clearance,65dvh))!important}
+    html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{display:flex;flex-direction:column;align-items:stretch}
+    html body #avatarInventory[data-inventory-tab=avatar] .avatar-preview{height:clamp(90px,17dvh,150px)}
+    html body #avatarInventory .avatar-bag .avatar-cell{min-height:34px;font-size:9px}
+   }
+   @media(max-height:460px) and (orientation:landscape){
+    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(680px,calc(100vw - 16px))!important;height:min(330px,70dvh,var(--inventory-control-clearance,70dvh))!important}
+    html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr)}
+   }
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
-  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><div class="avatar-scroll"><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / '+AVATAR_INVENTORY_CAPACITY+'</h3><div class="avatar-bag"></div><p class="avatar-info" role="status" aria-live="polite"></p><div class="avatar-actions" data-set-actions hidden></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div></div>';
+  dialog.innerHTML='<div class="avatar-head"><h2 id="avatarTitle">인벤토리</h2><button type="button" data-close>닫기</button></div><div class="avatar-layout"><section class="avatar-preview-section"><h3>캐릭터 미리보기</h3><div class="avatar-preview" tabindex="0" aria-label="캐릭터 미리보기. 한 손가락 회전, 두 손가락 이동 및 핀치 확대, Alt와 방향키로 회전"></div><div class="preview-tools"><button type="button" data-preview="left" aria-label="왼쪽 회전">↶</button><button type="button" data-preview="right" aria-label="오른쪽 회전">↷</button><button type="button" data-preview="in" aria-label="확대">＋</button><button type="button" data-preview="out" aria-label="축소">−</button><button type="button" data-preview="reset">정면</button></div><button type="button" class="preview-clear" data-clear>모두 해제</button><p class="preview-status" role="status"></p></section><div class="avatar-scroll"><section class="avatar-equipment-section"><h3>장착 부위</h3><div class="avatar-slots"></div><div class="avatar-actions" data-set-actions hidden></div><p class="avatar-info" role="status" aria-live="polite"></p><h3 data-owned-count>보유 아이템 · '+items.filter(i=>isOwned(i.id)).length+' / '+AVATAR_INVENTORY_CAPACITY+'</h3><div class="avatar-bag"></div></section><section class="avatar-presets-section"><h3>코디 프리셋 · 5개</h3><div class="preset-list"></div><p class="preset-status" role="status" aria-live="polite"></p></section></div></div>';
   if(worldAccess()){
    const coinStyle=document.createElement('style');coinStyle.textContent='#avatarInventory .with-coin-wallet{display:flex;align-items:center;justify-content:flex-end;gap:3px;padding:2px 4px;margin:0;border:1px solid #977345;border-radius:6px;background:#332b22;color:#ffe4a1;min-width:0;flex:1 1 auto}#avatarInventory .with-coin-wallet img{width:17px;height:17px;flex:none}#avatarInventory .with-coin-wallet span{display:none}#avatarInventory .with-coin-wallet strong{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}#avatarInventory .with-coin-wallet small{color:#edc391;font-size:9px}#avatarInventory .with-coin-wallet[hidden],#avatarInventory .with-coin-wallet small[hidden]{display:none!important}';document.head.append(coinStyle);
    const row=document.createElement('div');row.className='with-coin-wallet';row.setAttribute('role','status');row.setAttribute('aria-live','polite');row.setAttribute('aria-label','위드코인 잔액');
@@ -5056,12 +5091,12 @@ function makeScarf(){
   const setHeading=document.createElement('p');setHeading.className='avatar-set-heading';setHeading.textContent='보유 세트 장착';setActions.append(setHeading);
   for(const set of AVATAR_SETS){
    const b=document.createElement('button');b.type='button';b.className='avatar-set-button';b.hidden=true;
-   b.onclick=()=>{if(!avatarAccess()||fashionMode||!dialog.open||avatarFitLocked())return;const result=equipOwnedSet(equipped,set,items,isOwned);if(!result)return;equipped=result.equipped;commit(set.name+' 장착 · '+result.count+'/'+result.total+' 부위');};
+   b.onclick=()=>{if(!avatarAccess()||fashionMode||!dialog.open||avatarFitLocked())return;const result=toggleOwnedSet(equipped,set,items,isOwned,itemOn);if(!result)return;equipped=result.equipped;commit(set.name+(result.removed?' 해제':' 장착')+' · '+result.count+'/'+result.total+' 부위');};
    setButtons.set(set.id,b);setActions.append(b);
   }
   function refreshSets(){
    let visible=0;
-   for(const set of AVATAR_SETS){const b=setButtons.get(set.id),parts=ownedSetParts(set,items,isOwned);b.hidden=!parts.length;b.disabled=!parts.length||avatarFitLocked();b.textContent=set.name.replace(/\s*세트\s*$/u,'')+' '+parts.length+'/'+set.parts.length;b.setAttribute('aria-pressed',String(!avatarFitLocked()&&parts.length>0&&parts.every(itemOn)));b.setAttribute('aria-label',set.name+' · 보유 '+parts.length+'/'+set.parts.length+' 부위 장착');if(parts.length)visible++;}
+   for(const set of AVATAR_SETS){const b=setButtons.get(set.id),parts=ownedSetParts(set,items,isOwned);b.hidden=!parts.length;b.disabled=!parts.length||avatarFitLocked();b.textContent=set.name.replace(/\s*세트\s*$/u,'')+' '+parts.length+'/'+set.parts.length;b.setAttribute('aria-pressed',String(!avatarFitLocked()&&parts.length>0&&parts.every(itemOn)));b.setAttribute('aria-label',set.name+' · 보유 '+parts.length+'/'+set.parts.length+' 부위 '+(b.getAttribute('aria-pressed')==='true'?'해제':'장착'));if(parts.length)visible++;}
    setActions.hidden=!visible;
   }
   function refresh(message='보유한 아바타를 선택하세요.'){

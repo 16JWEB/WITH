@@ -4,17 +4,18 @@ import {runInNewContext} from 'node:vm';
 const html=readFileSync(new URL('../world/index.html',import.meta.url),'utf8');
 function slice(a,b){const start=html.indexOf(a),end=html.indexOf(b,start);assert(start>=0&&end>start);return html.slice(start,end);}
 const code=slice(' const cloneSettingsKey=',' let clonePresetNotice=');
+const layoutCode=slice(' const cloneFormationOffsets=',' function setCloneVariant(');
 const db=new Map(),flags={tier:4,dance:false,world:true,readFail:false,writeFail:false,ownership:true,reagentReady:true};
 const localStorage={getItem(k){if(flags.readFail)throw Error('read');return db.get(k)??null;},setItem(k,v){if(flags.writeFail)throw Error('quota');db.set(k,v);}};
 function boot(){
  return runInNewContext(`
  let clonePreviewEnabled=true,cloneFormation=0,reagentReady=flags.reagentReady,reagentStates={leni:'learned',felix:'owned'};
  const worldAccess=()=>flags.world,cloneAvailableCount=()=>flags.tier,formationDanceLocked=()=>flags.dance;
- const cloneGroup=id=>id>=9?5:id>4?id-4:id,cloneLayoutId=(g,n)=>g===5?(n===4?10:9):g+(n===4?4:0);
+ ${layoutCode}
  const setCloneFormation=n=>{cloneFormation=n;},syncCloneSkill=()=>{};
  ${code}
  cloneAvatarRuntime={};cloneAvatarOwnershipReady=()=>flags.ownership;cloneAvatarCatalog=()=>[{id:'royal-fan',slot:'hands'},{id:'hat',slot:'head'}];
- ({read:readClonePresets,state:readClonePresetState,store:storeClonePreset,remove:deleteClonePreset,load:loadClonePreset,normalize:normalizeCloneSettings,save:saveCloneSettings,active:()=>cloneSettings,set:v=>{cloneSettings=v;},summon:n=>{cloneFormation=n;},summoned:()=>cloneFormation,allowed:cloneCharacterAllowed,supported:cloneItemSupported,filter:filterCloneAvatar,resolved:cloneResolvedCharacter,blocked:clonePresetCharacterBlocked,presetKey:clonePresetKey,activeKey:cloneSettingsKey})
+ ({read:readClonePresets,state:readClonePresetState,store:storeClonePreset,remove:deleteClonePreset,load:loadClonePreset,normalize:normalizeCloneSettings,save:saveCloneSettings,active:()=>cloneSettings,set:v=>{cloneSettings=v;},group:selectCloneGroup,points:cloneLayoutPoints,summon:n=>{cloneFormation=n;},summoned:()=>cloneFormation,allowed:cloneCharacterAllowed,supported:cloneItemSupported,filter:filterCloneAvatar,resolved:cloneResolvedCharacter,blocked:clonePresetCharacterBlocked,presetKey:clonePresetKey,activeKey:cloneSettingsKey})
  `,{flags,localStorage});
 }
 let api=boot(),passed=0;
@@ -33,4 +34,6 @@ test('locked explicit character cannot inherit unlocked main',()=>{assert.equal(
 test('avatar eligibility rejects wrong slot, unknown and unsupported items',()=>{const catalog=[{id:'royal-fan',slot:'hands'},{id:'hat',slot:'head'}];const raw={hands:'royal-fan',head:'hat',top:'hat',costume:'not-owned'};assert.equal(JSON.stringify(api.filter(raw,catalog,'leni')),JSON.stringify({hands:'royal-fan'}));assert.equal(Object.keys(api.filter(raw,catalog,'usagi')).length,2);assert.equal(Object.keys(api.filter(raw,[],'usagi')).length,0);});
 test('preset restore filters incompatible fixed-character clothing without altering snapshot',()=>{const s=api.normalize({count:1,formation:1});s.layouts[0].members[0]={character:'leni',avatarMode:'custom',avatar:{head:'hat',hands:'royal-fan'}};api.set(s);assert(api.store(2));assert(api.load(2).includes('1개 제외'));assert.equal(api.active().layouts[0].members[0].avatar.head,undefined);assert.equal(api.active().layouts[0].members[0].avatar.hands,'royal-fan');assert.equal(api.read()[2].settings.layouts[0].members[0].avatar.head,'hat');});
 test('same-character preset retains owned clothing for later main changes',()=>{const s=api.normalize({count:1,formation:1});s.layouts[0].members[0]={character:'same',avatarMode:'custom',avatar:{head:'hat'}};api.set(s);assert(api.store(2));assert(api.load(2).includes('완료'));assert.equal(api.active().layouts[0].members[0].avatar.head,'hat');});
+test('formation switches retain role identity and separate positions',()=>{const s=api.normalize({count:2,formation:1});s.layouts[0].members[0]={character:'leni',avatarMode:'custom',avatar:{hands:'royal-fan'}};s.layouts[1].positions=[0,3,1,2];api.set(s);api.group(2);assert.equal(api.active().layouts[1].members[0].character,'leni');assert.equal(api.active().layouts[1].members[0].avatar.hands,'royal-fan');assert.equal(api.active().layouts[1].positions.join(','),'0,3,1,2');api.active().layouts[1].members[0].avatar.hands='other';api.group(1);assert.equal(api.active().layouts[0].members[0].avatar.hands,'other');assert.equal(api.active().layouts[0].positions.join(','),'1,0,2,3');api.active().count=4;api.group(1);assert.equal(api.active().formation,5);assert.equal(api.active().layouts[4].members[0].character,'leni');});
+test('spacing preserves old saves and scales the same preview points',()=>{const s=api.normalize({count:2,formation:1});assert.equal(s.spacing,'normal');assert.equal(api.normalize({spacing:'bogus'}).spacing,'normal');const base=api.points(s)[0][0];s.spacing='wide';assert.equal(api.points(s)[0][0],base*1.25);s.spacing='compact';assert.equal(api.points(s)[0][0],base*.9);api.set(s);assert(api.store(0));assert.equal(api.read()[0].settings.spacing,'compact');assert(api.load(0).includes('완료'));assert.equal(api.active().spacing,'compact');});
 console.log(passed+' clone preset regression tests passed');

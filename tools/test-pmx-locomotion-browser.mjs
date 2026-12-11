@@ -101,7 +101,8 @@ try{
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');
  await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
  await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).evaluate(b=>b.click());
- const integration=[];
+ const integration=[];let phase='initial';
+ const waitIdle=async id=>{phase=id+' release-to-idle';await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:60000});const d=await panel.evaluate(e=>({...e.dataset}));assert.equal(d.inputKeys,'',JSON.stringify(d));assert.equal(d.inputDash,'false',JSON.stringify(d));assert.equal(d.dashPhase,'none',JSON.stringify(d));assert(Number(d.inputSpeed)<=.08,JSON.stringify(d));};
  for(const [id,label,dashState] of [['leni','레니 테스트','스킵 대시'],['felix','Felix 테스트','달리기 대시']]){
   await panel.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
   await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});
@@ -112,14 +113,14 @@ try{
   assert.equal(await panel.getAttribute('data-hidden-parts'),'hat,top,bottom,shoes,accessory');
   await panel.getByRole('button',{name:'기본 의상 모두 복원',exact:true}).evaluate(b=>b.click());
   assert.equal(await panel.getAttribute('data-hidden-parts'),'');
-  await page.evaluate(()=>document.querySelector('#world').contentWindow.focus());
+  phase=id+' walk and dash';await frame.locator('canvas[aria-label="우사기 3D 월드"]').focus();
   await page.keyboard.down('ArrowUp');
   await frame.locator('#localPmxPanel[data-motion-state="걷기"]').waitFor({timeout:20000});
   await page.waitForTimeout(700);await page.keyboard.down('Shift');
   await frame.locator('#localPmxPanel[data-motion-state="'+dashState+'"]').waitFor({timeout:20000});
   await page.waitForTimeout(650);await page.keyboard.up('Shift');await page.keyboard.up('ArrowUp');
+  await waitIdle(id);
   if(id==='felix'){
-   await frame.locator('#localPmxPanel[data-motion-state="대기"]').waitFor({timeout:20000});
    await frame.locator('#avatarToggle').click();
    await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();
    await frame.locator('#avatarInventory [data-tab="dance"]').click();
@@ -135,5 +136,5 @@ try{
   await panel.getByRole('button',{name:'우사기 복원',exact:true}).evaluate(b=>b.click());
  }
  report={actual,integration,errors,ok:true};
-}catch(e){report={...report,error:String(e),errors};}finally{await fs.mkdir('pmx-evidence',{recursive:true});await fs.writeFile('pmx-evidence/report.json',JSON.stringify(report,null,2));await page.screenshot({path:'pmx-evidence/final.png'}).catch(()=>{});await browser.close();}
+}catch(e){const diagnostic=await page.frameLocator('#world').locator('#localPmxPanel').evaluate(e=>({...e.dataset}),undefined,{timeout:3000}).catch(()=>null);report={...report,error:String(e),stack:e?.stack||null,diagnostic,errors};}finally{await fs.mkdir('pmx-evidence',{recursive:true});await fs.writeFile('pmx-evidence/report.json',JSON.stringify(report,null,2));await page.screenshot({path:'pmx-evidence/final.png'}).catch(()=>{});await browser.close();}
 console.log(JSON.stringify(report,null,2));assert(report.ok,JSON.stringify(report));

@@ -234,7 +234,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    else if(current.locomotion){current.locomotion.update(dt,motion);state=motion.blocked?'대기':motion.dashJump?'대시 점프 '+motion.dashJump.stage:motion.air?(motion.airDash?'공중 대시':motion.jumpCount>=2?'2단 점프':'점프'):motion.speed>.08?(motion.dash?(current.id==='leni'?'스킵 대시':'달리기 대시'):'걷기'):'대기';}
    else if(current.motionError){holder.dataset.motionState='error';return;}
    player.updateMatrixWorld(true);current.mesh.skeleton.update();
-   if(state!==current.motionState){current.motionState=state;info.textContent=label(current.id)+' 모션 연결 · '+state;holder.dataset.motionState=state;}
+   if(state!==current.motionState||holder.dataset.motionState!==state){current.motionState=state;info.textContent=label(current.id)+' 모션 연결 · '+state;holder.dataset.motionState=state;}
    if(new URLSearchParams(location.search).has('pmxVerify')&&performance.now()-current.lastSample>100){
     current.lastSample=performance.now();const g=current.mesh.geometry.attributes.position,v=new T.Vector3(),sample=[];
     for(let i=0;i<g.count;i+=Math.max(1,Math.floor(g.count/128))){current.mesh.applyBoneTransform(i,v.fromBufferAttribute(g,i));sample.push(v.x,v.y,v.z);}

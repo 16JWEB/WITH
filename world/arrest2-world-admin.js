@@ -24,7 +24,7 @@ export async function bindArrest2Member(T,{parent,original,canPlay,characterId='
     if(!canPlay())throw Error('Playback was cancelled');
     floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
     let disposed=false;
-    return {duration:motion.duration,apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply();},dispose(){
+    return {duration:motion.duration,apply(seconds){floorGuard?.clear();motion.apply(seconds);cleanup?.capture?.();floorGuard?.apply();},dispose(){
         if(disposed)return;disposed=true;
         try{floorGuard?.dispose();}finally{try{motion.dispose();}finally{cleanup?.();original.updateWorldMatrix(true,true);}}
     }};

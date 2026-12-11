@@ -34,6 +34,9 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
  const sourceWorld=Q(),targetWorld=Q(),parentQ=Q(),desiredQ=Q(),endQ=Q(),turn=Q();
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const footFrames=[],footAudit={samples:0,maxGroundRoll:0,maxAirRoll:0,minSoleUp:1};
+ const jointAudit={samples:0,maxElbowBend:0,maxKneeBend:0,maxWristFrameError:0,palmSamples:0,maxHeadDown:0,headSamples:0};
+ let previousSeconds=-Infinity;
+ const rad=Math.PI/180;
  const inRigQ=(mesh,b)=>mesh.getWorldQuaternion(Q()).invert().multiply(b.getWorldQuaternion(Q()));
  const basis=(forward,up)=>{const z=forward.clone().normalize(),x=up.clone().cross(z).normalize(),y=z.clone().cross(x).normalize();return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));};
  const nativeForward=(mesh,ankle,toe)=>{const v=point(mesh,toe).sub(point(mesh,ankle));v.y=0;if(v.lengthSq()<1e-8)throw Error('Invalid native foot axis '+ankle.name);return v.normalize();};
@@ -44,6 +47,49 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
   const sRest=inRigQ(source,sa),tRest=inRigQ(target,ta);
   const sBasis=basis(sf,up),tBasis=basis(tf,up);
   footFrames.push({sa,st,ta,tt,sRestInv:sRest.invert(),sourceToTarget:tBasis.clone().multiply(sBasis.clone().invert()),sourceForward:sf,sourceHeight:point(source,sa).y,targetBind:tBasis.clone().invert().multiply(tRest),sToeRest:st.quaternion.clone().invert(),tToeRest:tt.quaternion.clone(),legLength:chains.find(c=>c.kind==='leg'&&c.s[2]===sa).upper.source+chains.find(c=>c.kind==='leg'&&c.s[2]===sa).lower.source});
+ }
+ // Anatomical palm calibration uses two independent axes, not a wrist's
+ // local Euler axes (which vary between PMX models).
+ const palms=[];
+ function palmFrame(mesh,map,side){
+  const wrist=map.get(side+'手首'),middle=map.get(side+'中指1'),index=map.get(side+'人指1'),pinky=map.get(side+'小指1');
+  if(!wrist||!middle||!index||!pinky)return null;
+  const z=point(mesh,middle).sub(point(mesh,wrist)).normalize();
+  const x=point(mesh,index).sub(point(mesh,pinky));x.addScaledVector(z,-x.dot(z)).normalize();
+  if(z.lengthSq()<.9||x.lengthSq()<.9)return null;
+  const y=z.clone().cross(x).normalize();
+  return {wrist,q:Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
+ }
+ for(const side of ['左','右']){
+  const s=palmFrame(source,sb,side),t=palmFrame(target,tb,side);
+  if(s&&t)palms.push({s:s.wrist,t:t.wrist,sourceLocal:inRigQ(source,s.wrist).invert().multiply(s.q),targetLocal:t.q.clone().invert().multiply(inRigQ(target,t.wrist))});
+ }
+ const sourceHead=sb.get('頭'),targetHead=tb.get('頭');
+ const sourceHeadRest=sourceHead?inRigQ(source,sourceHead).invert():null,targetHeadRest=targetHead?inRigQ(target,targetHead):null;
+ function correctHead(){
+  if(!sourceHeadRest||!targetHeadRest)return;
+  // Transfer the donor's already leveled head delta in model space.
+  const d=inRigQ(source,sourceHead).multiply(sourceHeadRest);
+  const e=new T.Euler().setFromQuaternion(d,'XYZ');
+  // Same head-only downward ceiling as Leni; keep yaw and side tilt.
+  e.x=Math.min(e.x,3*rad);
+  const wanted=Q().setFromEuler(e).multiply(targetHeadRest);
+  target.getWorldQuaternion(targetWorld);
+  targetHead.parent.getWorldQuaternion(parentQ).invert();
+  targetHead.quaternion.copy(parentQ.multiply(targetWorld).multiply(wanted)).normalize();
+  targetHead.updateWorldMatrix(false,true);
+  jointAudit.headSamples++;jointAudit.maxHeadDown=Math.max(jointAudit.maxHeadDown,e.x/rad);
+ }
+ function correctPalms(){
+  target.getWorldQuaternion(targetWorld);
+  for(const p of palms){
+   const frame=inRigQ(source,p.s).multiply(p.sourceLocal);
+   const desired=frame.clone().multiply(p.targetLocal);
+   p.t.parent.getWorldQuaternion(parentQ).invert();
+   p.t.quaternion.copy(parentQ.multiply(targetWorld).multiply(desired)).normalize();
+   p.t.updateWorldMatrix(false,true);
+   jointAudit.palmSamples++;jointAudit.maxWristFrameError=Math.max(jointAudit.maxWristFrameError,inRigQ(target,p.t).angleTo(desired)/rad);
+  }
  }
  function correctFeet(){
   const up=V().set(0,1,0),rad=Math.PI/180;
@@ -90,6 +136,8 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
  }
  function apply(seconds){
   source.updateMatrixWorld(true);target.updateMatrixWorld(true);
+  if(seconds<previousSeconds||seconds-previousSeconds>.15)for(const c of chains)c.lastPole=null;
+  previousSeconds=seconds;
   source.getWorldQuaternion(sourceWorld).invert();target.getWorldQuaternion(targetWorld);
   const sChest=sb.get('上半身2')??sb.get('上半身'),tChest=tb.get('上半身2')??tb.get('上半身');
   const sPelvis=sb.get('下半身'),tPelvis=tb.get('下半身');
@@ -117,12 +165,20 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
    // Actual current target chain lengths include any intervening PMX helper bones.
    const A=b.distanceTo(a),B=end.distanceTo(b);
    if(Math.min(A,B)<1e-7)continue;
-   const r=clamp(distance,Math.abs(A-B)+1e-5,A+B-1e-5);
+   // Limit anatomical flexion using actual lengths; straight = 0 degrees.
+   const maxBend=(c.kind==='leg'?150:155)*rad;
+   const minReach=Math.sqrt(Math.max(0,A*A+B*B+2*A*B*Math.cos(maxBend)));
+   const r=clamp(distance,Math.max(Math.abs(A-B)+1e-5,minReach),A+B-1e-5);
    const x=(A*A+r*r-B*B)/(2*r),h=Math.sqrt(Math.max(0,A*A-x*x));
    const pole=u.clone().addScaledVector(axis,-u.dot(axis));
    if(pole.lengthSq()<1e-8){pole.copy(b).sub(a);pole.addScaledVector(axis,-pole.dot(axis));}
    if(pole.lengthSq()<1e-8){pole.set(0,0,1).addScaledVector(axis,-axis.z);if(pole.lengthSq()<1e-8)pole.set(1,0,0).addScaledVector(axis,-axis.x);}
-   const elbow=a.clone().addScaledVector(axis,x).addScaledVector(pole.normalize(),h);
+   // Near extension the bend plane is poorly conditioned. Reuse its
+   // last reliable direction only in this narrow region, avoiding knee flips.
+   pole.normalize();
+   if(c.lastPole&&h/Math.min(A,B)<.12){const old=c.lastPole.clone().addScaledVector(axis,-c.lastPole.dot(axis));if(old.lengthSq()>1e-6){old.normalize();if(old.dot(pole)<0)pole.copy(old);else pole.lerp(old,.65).normalize();}}
+   c.lastPole=pole.clone();
+   const elbow=a.clone().addScaledVector(axis,x).addScaledVector(pole,h);
    const wrist=a.clone().addScaledVector(axis,r);
    c.t[2].getWorldQuaternion(endQ);
    const worldElbow=target.localToWorld(elbow),worldWrist=target.localToWorld(wrist);
@@ -131,8 +187,11 @@ export function createProportionSolver(T,source,target,sb,tb,fallback){
    // Preserve donor wrist/ankle orientation after the IK chain correction.
    c.t[2].parent.getWorldQuaternion(parentQ).invert();c.t[2].quaternion.copy(parentQ.multiply(endQ)).normalize();
    c.t[2].updateWorldMatrix(false,true);
+   const aa=point(target,c.t[0]),bb=point(target,c.t[1]),ee=point(target,c.t[2]);
+   const actual=bb.sub(aa).angleTo(ee.sub(point(target,c.t[1])))/rad;
+   jointAudit.samples++;const key=c.kind==='leg'?'maxKneeBend':'maxElbowBend';jointAudit[key]=Math.max(jointAudit[key],actual);
   }
-  correctFeet();
+  correctHead();correctPalms();correctFeet();
  }
- return {ratios,segments,footAudit,apply};
+ return {ratios,segments,footAudit,jointAudit,apply};
 }

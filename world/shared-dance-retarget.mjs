@@ -40,7 +40,8 @@ for(const [side,long,japanese] of [['L','Left','左'],['R','Right','右']]){
     }
 }
 
-export function resolveDanceSkeleton(rig){
+const felixAliases=Object.freeze({pelvis:['腰'],chest:['上半身2','上半身'],thighL:['左足D'],shinL:['左ひざD'],footL:['左足首D'],thighR:['右足D'],shinR:['右ひざD'],footR:['右足首D']});
+export function resolveDanceSkeleton(rig,{characterId}={}){
     const explicit=rig.userData.motionBones??{}, bones=new Map(), repeated=new Set();
     rig.traverse(bone=>{
         if(!bone.isBone)return;
@@ -49,7 +50,7 @@ export function resolveDanceSkeleton(rig){
         else bones.set(key,bone);
     });
     const mapping={};
-    for(const [key,choices] of Object.entries({...aliases,...fingerKeys})){
+    for(const [key,choices] of Object.entries({...aliases,...fingerKeys,...(characterId==='felix'?felixAliases:{})})){
         const selected=typeof explicit[key]==='string'
             ? rig.getObjectByName(explicit[key])
             : choices.map(norm).filter(candidate=>!repeated.has(candidate)).map(candidate=>bones.get(candidate)).find(Boolean);
@@ -77,8 +78,8 @@ export function decodeSharedDance(buffer){
     return {fps,count,positions:new Int16Array(buffer,12)};
 }
 
-export function bindSharedDance(T,rig,clip){
-    const {mapping,missing,malformed,compatible}=resolveDanceSkeleton(rig);
+export function bindSharedDance(T,rig,clip,options={}){
+    const {mapping,missing,malformed,compatible}=resolveDanceSkeleton(rig,options);
     if(!compatible)throw Error('Dance skeleton mapping incomplete: '+[...missing,...malformed].join(', '));
     const rigFacing=new T.Quaternion(),parentFacing=new T.Quaternion();
     const point=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();

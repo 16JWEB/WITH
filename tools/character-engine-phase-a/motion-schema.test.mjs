@@ -152,3 +152,47 @@ for(const bad of [{localSecondary:[1,0,0]},{worldSecondary:[-1,.001,0]},{worldPr
 }
 assert.throws(()=>fitLandmarkOrientation({...standard,minSin:0},dm));orientationChecks++;
 console.log("A11c orientation assertions:",orientationChecks);
+
+
+import {compareLandmarkEvidence} from './motion-schema.mjs';
+let consensusChecks=0;
+const cc=(v,msg)=>{assert.ok(v,msg);consensusChecks++};
+const cp=(value,kind="observed")=>({value,kind,confidence:null,visibility:kind==="observed"?"visible":"occluded"});
+const cf=(modelId,s,time=0)=>({subjectId:"m3",time,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",model:{modelId},landmarks:{handL:s}});
+for(let j=1;j<=360;j++){
+ const x=j/100,opts={landmarkIds:["handL","handR"],assumeCommonWorld:true,maxDistanceM:.03};
+ const a=cf("a",cp([x,0,0]),.001),b=cf("b",cp([x+.01,0,0]),.002),c=cf("c",cp([x+.2,0,0])),d=cf("d",cp([x,0,0],"inferred"));
+ const out=compareLandmarkEvidence({...opts,frames:[a,b,c,d]});
+ cc(out.landmarks.handL.kind==="inferred"&&out.landmarks.handL.confidence===null);cc(Math.abs(out.landmarks.handL.value[0]-x-.005)<1e-12);cc(out.diagnostics.handL.acceptedModels.join()==="a,b");cc(out.diagnostics.handL.rejectedObserved.join()==="c");cc(out.diagnostics.handL.inferredModels.join()==="d");cc(out.landmarks.handR.kind==="missing");cc(!out.captureAccuracyVerified&&!out.modelIndependenceVerified);cc(compareLandmarkEvidence({...opts,frames:[a,d]}).diagnostics.handL.reason==="insufficient-observed");cc(compareLandmarkEvidence({...opts,frames:[a,c]}).landmarks.handL.kind==="missing");
+ const middle=cf("e",cp([x+.025,0,0])),far=cf("f",cp([x+.05,0,0]));
+ cc(compareLandmarkEvidence({...opts,frames:[a,middle,far]}).diagnostics.handL.reason==="ambiguous-consensus");
+ cc(JSON.stringify(out)===JSON.stringify(compareLandmarkEvidence({...opts,frames:[d,c,b,a]})));cc(out.time===0&&out.timeSkewSeconds===.002);
+}
+for(const profile of ["male","female","usagi"]){
+ const def=createProfile(profile),skeleton=createSkeleton(def);
+ for(const side of ["L","R"]){
+  const a="upperArm"+side,b="forearm"+side,c="hand"+side,landmarkIds=[a,b,c],root=[.1,0,.2];
+  const solver=createLandmarkDirectionSolver({def,skeleton,m:dm,edges:[{joint:a,child:b},{joint:b,child:c}]});
+  const adapters=["a","b","c"].map(modelId=>createLandmarkAdapter({manifest:{modelId,version:"1",license:"test-only",artifactRef:"synthetic-fixture",units:"m",space:"world",axes:[1,2,3],handedness:"RH"},mapping:landmarkIds.map(id=>({source:id,target:id}))}));
+  let maxEndpoint=0;
+  for(let j=1;j<=60;j++){
+   const goal={[a]:oq([0,0,1],j/60),[b]:oq([0,1,0],j/90)},world=skeleton.forward(goal,root);
+   // Deliberately simulated visible observations exercise the policy; not real capture.
+   const frames=adapters.map((adapter,i)=>adapter.normalize({time:j/30,subjectId:profile,landmarks:Object.fromEntries(landmarkIds.map(id=>[id,cp(world[id].position.map((v,k)=>v+(k===0?[0,.01,.2][i]:0)))]))}));
+   const fused=compareLandmarkEvidence({frames,landmarkIds,assumeCommonWorld:true}),fit=solver.solve({frame:fused,referencePose:{},root,assumeWorldAligned:true}),actual=skeleton.forward(fit.pose,root),error=dm.len(dm.sub(actual[c].position,world[c].position));
+   maxEndpoint=Math.max(maxEndpoint,error);
+   cc(error<1e-8,"aligned synthetic consensus to actual FK");
+   cc(landmarkIds.every(id=>fused.landmarks[id].kind==="inferred"&&fused.diagnostics[id].acceptedModels.join()==="a,b"),"no observed promotion");
+   cc(fit.joints[a].kind==="inferred"&&fit.joints[b].kind==="inferred","derived motion evidence");
+   cc(landmarkIds.every(id=>fused.diagnostics[id].rejectedObserved.join()==="c"),"outlier detection");
+   cc(!fused.worldRegistrationVerified&&!fit.captureAccuracyVerified,"scope");
+  }
+  console.log("A11d consensus FK fixture",JSON.stringify({profile,side,maxEndpointM:maxEndpoint}));
+ }
+}
+const ca=cf("a",cp([0,0,0])),cb=cf("b",cp([.01,0,0])),cs={frames:[ca,cb],landmarkIds:["handL"],assumeCommonWorld:true};
+for(const patch of [{assumeCommonWorld:false},{frames:[ca,ca]},{frames:[ca,{...cb,subjectId:"other"}]},{frames:[ca,{...cb,time:.1}]},{frames:[ca,{...cb,space:"camera"}]},{frames:[ca,{...cb,landmarks:{handL:{...cp([0,0,0]),visibility:"occluded"}}}]}]){
+ assert.throws(()=>compareLandmarkEvidence({...cs,...patch}));consensusChecks++;
+}
+cc(compareLandmarkEvidence({...cs,frames:[ca,cb,cf("c",cp([.2,0,0])),cf("d",cp([.21,0,0]))]}).landmarks.handL.kind==="missing","equal groups rejected");
+console.log("A11d consensus assertions:",consensusChecks);

@@ -3138,8 +3138,7 @@ function renderArrest2Formation(dt){
  const measure=!!formationMeter&&!!cloneFormation&&worldAccess(),start=measure?performance.now():0;
  const session=arrest2TestDance;
  try{
-  if(session?.active){for(const c of formationClones)c?.avatarRuntime?.step(dt,{dance:true,blocked:true});if(!session.tick())return;}
-  if(!originalPmxTest?.selected)updateAdminAvatar?.(dt,0,{dance:true,id:'arrest2',speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false});
+  if(session?.active&&!session.tick(()=>{for(const c of formationClones)c?.avatarRuntime?.step(dt,{dance:true,blocked:true});},()=>{if(!originalPmxTest?.selected)updateAdminAvatar?.(dt,0,{dance:true,id:'arrest2',speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false});}))return;
   followCamera(dt,firstFrame);const pose=measure?performance.now():0;renderer.render(scene,camera);
   if(formationMeter){formationMeterPanel.hidden=!measure;if(measure){const end=performance.now();formationMeter.record(start,pose-start,end-pose);const r=formationMeter.report(end);if(r)formationMeterPanel.textContent=['체포2 군무 '+session.count+'인 · 표시 '+(1+formationClones.filter(c=>c?.root.visible).length)+'명',r.fps.toFixed(1)+' FPS · p95 '+r.frameP95.toFixed(1)+'ms','전체 안무 갱신 '+r.cloneMs.toFixed(2)+'ms · 렌더 제출 '+r.renderMs.toFixed(2)+'ms','draw '+renderer.info.render.calls+' · tris '+renderer.info.render.triangles,'공통 음원 '+session.time.toFixed(3)+'s · '+(session.gap?'반복 대기':'재생')].join('\\n');}}
  }catch(e){stopMojiriDance(true);setSkillHint('체포2 군무 중단: '+(e?.message||e));}

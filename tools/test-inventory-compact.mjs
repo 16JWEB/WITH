@@ -7,8 +7,15 @@ assert(source.includes('#avatarInventory .avatar-scroll{min-width:0;min-height:0
 assert(source.includes('button.preview-clear{margin-top:3px;min-height:27px'));
 assert(source.includes('cell.dataset.equipmentSlot=id;'));
 assert(source.includes("delete equipped[id];commit(item.name+' 해제');"));
-assert(source.includes('순간이동 스킬 습득 완료 · 보유한 일반 아이템이 없습니다.'));
+// The current general inventory intentionally suppresses redundant guidance.
+assert(!source.includes('순간이동 스킬 습득 완료 · 보유한 일반 아이템이 없습니다.'));
+assert(source.includes(".spellbook-status:empty{display:none!important}"));
+const refresh=source.split('refreshSpellbook=()=>{const state=portalBook.state,')[1]?.split('};')[0];
+assert(refresh,'General inventory refresh missing');
+assert(refresh.includes("card.hidden=state!=='received'"),'Learned books must not remain visible');
+assert(refresh.includes("generalTab.textContent='일반 아이템 ('+n+')'"),'Owned item count missing');
+assert(refresh.includes("desc.textContent=''"),'Idle guidance must remain empty');
 assert(!source.includes('보유한 일반 아이템이 없습니다. 시작 길목의 산타에게 마법서를 받으세요.'));
 const scripts=[...source.matchAll(/<script\s+type="module"[^>]*>([\s\S]*?)<\/script>/g)];
 assert(scripts.length>0);
-console.log('Inventory compact layout, fixed preview, slot removal and learned copy source checks passed');
+console.log('Inventory compact layout, fixed preview, slot removal and empty general inventory source checks passed');

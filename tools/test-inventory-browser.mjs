@@ -27,12 +27,15 @@ try{
  await item.evaluate(b=>b.click());const slot=dialog.locator('[data-equipment-slot="hands"]');assert.equal(await slot.isEnabled(),true);
  await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');
  const saved=await dialog.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.avatar.v1')||'{}'));assert(!saved.hands);
- await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const msg=await dialog.locator('.spellbook-status').textContent();assert(msg.includes('순간이동 스킬 습득 완료')&&!msg.includes('산타'),msg);
+ await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const general=dialog.locator('#avatarGeneralItems'),status=general.locator('.spellbook-status');
+ await general.locator('.spellbook-card:visible').count().then(n=>assert.equal(n,0,'Learned book or unowned item is visible'));
+ assert.equal((await dialog.getByRole('button',{name:/^일반 아이템/}).textContent()).trim(),'일반 아이템 (0)','Empty inventory count mismatch');
+ const msg=(await status.textContent()).trim();assert.equal(msg,'','Redundant idle guidance returned');assert(await status.isHidden(),'Empty status occupies screen space');
  await page.screenshot({path:out+'/'+label+'-general.png',timeout:60000});
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());await canvas.waitFor({state:'visible',timeout:30000});
  await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
  await list.evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:out+'/'+label+'-scrolled.png',timeout:60000});
  assert(!errors.length,errors.join('\n'));report={label,ok:true,before,after,msg,errors};
-}catch(e){report={...report,error:String(e),errors};await page.screenshot({path:out+'/'+label+'-failure.png',timeout:10000}).catch(()=>{});}
+}catch(e){report={...report,error:String(e),stack:e?.stack||null,errors};await page.screenshot({path:out+'/'+label+'-failure.png',timeout:10000}).catch(()=>{});}
 finally{await fs.writeFile(out+'/report.json',JSON.stringify(report,null,2));await browser.close();}
 assert(report.ok,JSON.stringify(report));

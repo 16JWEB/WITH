@@ -1223,7 +1223,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
  }
- let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarRuntime=null;
+ let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
@@ -1497,19 +1497,23 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!worldAccess()||role>cloneAvailableCount()||document.getElementById('cloneAvatarPicker'))return;
   const dialog=document.createElement('dialog');dialog.id='cloneAvatarPicker';dialog.setAttribute('aria-label','분신 '+role+' 아바타 선택');dialog.style.cssText='width:min(390px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:80dvh;overflow:auto;box-sizing:border-box;padding:14px;background:#23364c;color:#eee8ff;border:1px solid #a68bc9;border-radius:12px;box-shadow:0 10px 36px #0008';
   const heading=document.createElement('h3');heading.textContent='분신 '+role+' · 아바타 선택';heading.style.cssText='margin:0 0 10px';dialog.append(heading);
-  const draft={...member.avatar};const catalog=cloneAvatarCatalog();const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트'],['costume','의상']];
+  const draft={...member.avatar};const catalog=cloneAvatarCatalog();
   const style='min-height:38px;padding:7px;border-radius:7px;background:#675189;color:#fff;border:1px solid #b7a1dc;';
   const button=(label,fn,parent=dialog)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.style.cssText=style;el.onclick=fn;parent.append(el);return el;};
   const finish=(mode)=>{if(!worldAccess()||role>cloneAvailableCount())return;if(mode==='custom'){const owned=new Set(catalog.map(i=>i.id));member.avatar=Object.fromEntries(Object.entries(draft).filter(([k,v])=>cloneAvatarSlots.includes(k)&&owned.has(v)));}member.avatarMode=mode;dialog.close();onSave();};
   const same=button('본체와 동일',()=>finish('same'));same.style.width='100%';same.setAttribute('aria-pressed',String(member.avatarMode==='same'));
   const note=document.createElement('p');note.textContent='보유 중인 아바타';note.style.cssText='font-size:12px;margin:12px 0 6px';dialog.append(note);
   if(member.character==='leni'||member.character==='felix'||member.character==='same'&&originalPmxTest?.selected){const info=document.createElement('small');info.textContent='레니·펠릭스 일부 코디는 설정만 저장되며 체형 맞춤은 개발 중입니다.';dialog.append(info);}
-  const items=document.createElement('div');items.style.cssText='display:grid;gap:8px';dialog.append(items);
+  const clearButton=button('모두 해제',()=>{for(const key of Object.keys(draft))delete draft[key];refresh();});clearButton.style.cssText+=';width:100%;margin:6px 0';
+  const items=document.createElement('div');items.className='avatar-bag';items.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(55px,1fr));gap:4px';dialog.append(items);
+  const cells=[];const refresh=()=>{for(const [item,cell] of cells){const active=draft[item.slot]===item.id;cell.setAttribute('aria-pressed',String(active));cell.style.background=active?'#2b5146':'#263c50';cell.style.borderColor=active?'#8ce9c6':'#617b9a';}};
   if(!catalog.length){const msg=document.createElement('small');msg.textContent='보유 중인 아바타가 없습니다.';items.append(msg);}
-  for(const [slot,name] of slots){const owned=catalog.filter(i=>i.slot===slot);if(!owned.length)continue;const group=document.createElement('section');const title=document.createElement('strong');title.textContent=name;title.style.cssText='display:block;font-size:12px;margin-bottom:4px';group.append(title);const choices=document.createElement('div');choices.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px';group.append(choices);items.append(group);
-   const options=[['','착용 안 함'],...owned.map(i=>[i.id,i.name])],buttons=[];const refresh=()=>{for(const [id,b] of buttons){const active=(draft[slot]||'')===id;b.setAttribute('aria-pressed',String(active));b.style.background=active?'#9a77de':'#39445e';}};
-   for(const [id,label] of options){const b=button(label,()=>{if(id)draft[slot]=id;else delete draft[slot];refresh();},choices);b.style.cssText+=';min-width:0;font-size:12px;overflow-wrap:anywhere';buttons.push([id,b]);}refresh();
+  for(const item of catalog){
+   const cell=document.createElement('button');cell.type='button';cell.className='avatar-cell';cell.title=item.name;cell.setAttribute('aria-label',item.name);cell.style.cssText='min-width:0;min-height:62px;aspect-ratio:1;display:grid;place-content:center;justify-items:center;gap:2px;padding:3px 1px;overflow:hidden;overflow-wrap:anywhere;text-align:center;font-size:10px;line-height:1.2;border:1px solid #617b9a;border-radius:7px;background:#263c50;color:#fff';
+   const icon=document.createElement('span');icon.className='avatar-icon';icon.style.cssText='display:grid;place-items:center;width:32px;height:32px;font-size:24px';cloneAvatarIcon(icon,item);const img=icon.querySelector('img');if(img)img.style.cssText='width:32px;height:32px;object-fit:contain';
+   const label=document.createElement('span');label.textContent=item.shortName||item.name;cell.append(icon,label);cell.onclick=()=>{if(draft[item.slot]===item.id)delete draft[item.slot];else{if(item.id!=='pikachu-outfit'&&item.id!=='pikachu-tail'&&draft.costume==='pikachu-outfit'&&item.slot!=='effect'&&item.id!=='royal-fan')delete draft.costume;if(draft.costume==='elsa-dress'&&['neck','top','bottom'].includes(item.slot))delete draft.costume;draft[item.slot]=item.id;}refresh();};cells.push([item,cell]);items.append(cell);
   }
+  refresh();
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;margin-top:12px;position:sticky;bottom:0;background:#23364c;padding:6px 0';dialog.append(actions);button('취소',()=>dialog.close(),actions).style.flex='1';button('적용',()=>finish('custom'),actions).style.flex='1';
   dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});document.body.append(dialog);try{dialog.showModal();}catch{dialog.remove();}
  }
@@ -3024,8 +3028,11 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;rockForm.up
   const ownedListeners=new Set();
   if(worldAccess())try{const products=await import('./with-fashion-products.js?v=14');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-|gamst-)/.test(id)));
-  if(clonePreviewEnabled)cloneAvatarCatalog=()=>items.filter(i=>isOwned(i.id)).map(i=>({id:i.id,slot:i.slot,name:i.name||i.label||i.id}));
   const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=4');
+  // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
+  const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
+  const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
+  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id));cloneAvatarIcon=setFashionIcon;}
   const AVATAR_SETS=allAvatarSets.filter(set=>(set.id!=='moon'||(worldAccess()&&moonCostume))&&(set.id!=='royal'||(adminWorld&&royalCostume)));
   const isHat=item=>item.id==='santa-hat'||item.id==='fashion-lavender-hat'||item.id==='fashion-ivory-hat';
   async function readOwnership(){
@@ -4509,7 +4516,7 @@ function makeScarf(){
   const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'));
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
-  for(const item of items){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.textContent=item.shortName||item.name;b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
+  for(const item of orderedAvatarItems()){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.textContent=item.shortName||item.name;b.append(icon,label);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id))return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
 
 
 

@@ -54,3 +54,32 @@ export function createMotionSchema(skeleton){
  }
  return {normalizeClip,framePose};
 }
+
+// A11a: normalize declared metric point axes and evidence, without world registration or IK.
+export function createLandmarkAdapter({manifest,mapping}={}){
+ const validId=v=>typeof v==="string"&&/^[A-Za-z0-9_.-]{1,128}$/.test(v);
+ if(!manifest||!validId(manifest.modelId)||!validId(manifest.version)||typeof manifest.license!=="string"||!manifest.license.trim()||typeof manifest.artifactRef!=="string"||!manifest.artifactRef.trim()||!["m","cm","mm"].includes(manifest.units)||!["camera","world","person"].includes(manifest.space)||!Array.isArray(manifest.axes)||manifest.axes.length!==3||manifest.axes.some(x=>!Number.isInteger(x)||Math.abs(x)<1||Math.abs(x)>3)||new Set(manifest.axes.map(Math.abs)).size!==3||!["RH","LH"].includes(manifest.handedness))throw Error("invalid adapter manifest");
+ const axes=[...manifest.axes],a=axes.map(x=>Math.abs(x)-1),inversions=Number(a[0]>a[1])+Number(a[0]>a[2])+Number(a[1]>a[2]),det=(inversions%2?-1:1)*axes.reduce((p,x)=>p*Math.sign(x),1);
+ if(det!==(manifest.handedness==="RH"?1:-1))throw Error("inconsistent handedness");
+ if(!Array.isArray(mapping)||!mapping.length||mapping.length>512)throw Error("invalid landmark mapping");
+ const keys=new Set(),dest=new Set(),pairs=[];
+ for(const p of mapping){if(!p||!validId(p.source)||!validId(p.target)||keys.has(p.source)||dest.has(p.target))throw Error("invalid landmark mapping");keys.add(p.source);dest.add(p.target);pairs.push({source:p.source,target:p.target});}
+ const scale={m:1,cm:.01,mm:.001}[manifest.units],meta={modelId:manifest.modelId,version:manifest.version,license:manifest.license,artifactRef:manifest.artifactRef,units:manifest.units,space:manifest.space,handedness:manifest.handedness};
+ function normalize({time,subjectId,landmarks}={}){
+  if(!Number.isFinite(time)||time<0||!validId(subjectId)||!landmarks||typeof landmarks!=="object"||Array.isArray(landmarks)||Object.keys(landmarks).some(k=>!keys.has(k)))throw Error("invalid landmark frame");
+  const result=Object.create(null),counts={observed:0,inferred:0,missing:0};
+  for(const {source,target} of pairs){
+   const s=Object.hasOwn(landmarks,source)?landmarks[source]:null;
+   if(s===null||s?.kind==="missing"){
+    if(s!==null&&(s.value!==null||s.confidence!==null||s.visibility!=="unknown"))throw Error("invalid missing evidence");
+    result[target]={value:null,kind:"missing",confidence:null,visibility:"unknown"};counts.missing++;continue;
+   }
+   if(!s||!["observed","inferred"].includes(s.kind)||!["visible","occluded","unknown"].includes(s.visibility)||!Array.isArray(s.value)||s.value.length!==3||!s.value.every(Number.isFinite)||!(s.confidence===null||Number.isFinite(s.confidence)&&s.confidence>=0&&s.confidence<=1)||s.kind==="observed"&&s.visibility!=="visible")throw Error("invalid landmark evidence");
+   const value=axes.map(x=>Math.sign(x)*s.value[Math.abs(x)-1]*scale);
+   if(!value.every(Number.isFinite))throw Error("invalid converted coordinates");
+   result[target]={value,kind:s.kind,confidence:s.kind==="inferred"?null:s.confidence,visibility:s.visibility};counts[s.kind]++;
+  }
+  return {time,subjectId,landmarks:result,counts,axes:"RH_Y_UP_Z_FORWARD",units:"m",space:meta.space,model:{...meta,axes:[...axes]},confidenceCalibrated:false,captureAccuracyVerified:false,worldRegistrationVerified:false};
+ }
+ return {normalize};
+}

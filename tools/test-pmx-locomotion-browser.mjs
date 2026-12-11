@@ -11,11 +11,17 @@ let report={ok:false};
 try{
  await page.goto(origin+'/__pmx_test__');
  const actual=await page.evaluate(async()=>{
-  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=4'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
+  const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=4'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
   for(const [id,file,factory] of [['leni','Leni.zip',createLeniLocomotion],['felix','Summer%20Fest_Felix.zip',createFelixLocomotion]]){
    const response=await fetch('/world/assets/character-test/'+file);if(!response.ok)throw Error('ZIP unavailable '+id);
    const mesh=await loadOriginalPmx(T,await response.blob()),parent=new T.Group(),group=new T.Group();parent.add(group);group.add(mesh);group.scale.setScalar(.14);parent.scale.setScalar(.9);parent.updateMatrixWorld(true);
+   const wardrobe=createPmxWardrobe(mesh,id),originals=mesh.material.map(m=>m.visible);
+   if(wardrobe.parts.some(p=>!p.materials.length))throw Error('Missing verified wardrobe part '+id);
+   const hairBody=mesh.material.filter((m,i)=> (id==='leni'?[8,9,10]:[10,11]).includes(i));
+   for(const part of wardrobe.parts){if(!wardrobe.set(part.key,true)||part.materials.some(m=>m.visible))throw Error('Wardrobe hide '+id+' '+part.key);}
+   if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
+   wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    const motion=factory(T,{mesh,group}),sit=createPmxSeat(T,{mesh,group}),v=new T.Vector3(),g=mesh.geometry.attributes.position;
    const capture=()=>{parent.updateMatrixWorld(true);mesh.skeleton.update();const a=[];for(let i=0;i<g.count;i+=Math.max(1,Math.floor(g.count/256))){mesh.applyBoneTransform(i,v.fromBufferAttribute(g,i));a.push(v.x,v.y,v.z);}if(!a.every(Number.isFinite))throw Error('nonfinite skin '+id);return a;};
    const delta=(a,b)=>a.reduce((d,v,i)=>Math.max(d,Math.abs(v-b[i])),0);
@@ -45,6 +51,13 @@ try{
  for(const [id,label,dashState] of [['leni','레니 테스트','스킵 대시'],['felix','Felix 테스트','달리기 대시']]){
   await panel.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
   await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});
+  for(const key of ['hat','top','bottom','shoes','accessory']){
+   const check=panel.locator('[data-pmx-part="'+key+'"]');assert(await check.isEnabled(),id+' '+key);
+   await check.evaluate(e=>e.click());
+  }
+  assert.equal(await panel.getAttribute('data-hidden-parts'),'hat,top,bottom,shoes,accessory');
+  await panel.getByRole('button',{name:'기본 의상 모두 복원',exact:true}).evaluate(b=>b.click());
+  assert.equal(await panel.getAttribute('data-hidden-parts'),'');
   await page.evaluate(()=>document.querySelector('#world').contentWindow.focus());
   await page.keyboard.down('ArrowUp');
   await frame.locator('#localPmxPanel[data-motion-state="걷기"]').waitFor({timeout:20000});

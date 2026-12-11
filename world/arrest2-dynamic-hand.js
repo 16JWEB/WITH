@@ -126,7 +126,11 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  // Preserve original bind matrices for legacy bones; bind new bones at rest.
  skin.updateWorldMatrix(true,true);
  const oldSkeleton=skin.skeleton,newBones=digits.flatMap(d=>d.bones);
- const inverses=[...oldSkeleton.boneInverses.map(m=>m.clone()),...newBones.map(b=>b.matrixWorld.clone().invert())];
+ // The live avatar is already translated/rotated in the world. New fingers
+ // must share the original wrist's bind coordinate system, not today's world pose.
+ const wristBind=oldSkeleton.boneInverses[2].clone().invert();
+ const currentWristInverse=wrist.matrixWorld.clone().invert();
+ const inverses=[...oldSkeleton.boneInverses.map(m=>m.clone()),...newBones.map(b=>wristBind.clone().multiply(currentWristInverse).multiply(b.matrixWorld).invert())];
  skin.bind(new T.Skeleton([...baseBones,...newBones],inverses),skin.bindMatrix.clone());
  let active=false,amount=0;const current=Array.from({length:15},()=>new T.Quaternion());
  const cache={};

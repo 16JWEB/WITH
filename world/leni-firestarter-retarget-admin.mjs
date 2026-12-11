@@ -31,11 +31,11 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify}){
  }
  const depth=b=>{let d=0;while(b.parent?.isBone){d++;b=b.parent;}return d;};map.sort((a,b)=>depth(a.b)-depth(b.b));
  const restMeshQ=Q(),parentQ=Q(),want=Q(),q=Q(),tmp=Q(),srcQ=Q();
- const audio=new Audio(new URL('./assets/firestarter/FIRESTARTER_16s.m4a',import.meta.url).href);audio.preload='auto';let active=false,gap=0,startAt=0,tailAt=0,serial=0,media=false,wait=false;
+ const audio=new Audio(new URL('./assets/firestarter/FIRESTARTER_16s.m4a',import.meta.url).href);audio.preload='auto';let active=false,gap=0,startAt=0,tailAt=0,serial=0,media=false,wait=false,sampleTime=0,cycle=0;
  const restore=()=>{for(let i=0;i<bones.length;i++){bones[i].position.copy(bind[i].p);bones[i].quaternion.copy(bind[i].q);bones[i].scale.copy(bind[i].s);}group.position.copy(baseP);group.quaternion.copy(baseQ);group.updateMatrixWorld(true);};
  // Rotation-only mapping keeps target native bone lengths. Root travel is visual-only and bounded.
  const scale=group.scale.x,rootScale=1.45/scale;
- function apply(t){
+ function apply(t){sampleTime=t;
   const f=Math.max(0,Math.min(clip.duration,t))*clip.rate,i=Math.floor(f),j=Math.min(i+1,clip.count-1),u=f-i;
   for(const n of names){const k=idx.get(n)*10,a=i*clip.stride+k,b=j*clip.stride+k;local[n].fromArray(clip.poses,a+3).slerp(tmp.fromArray(clip.poses,b+3),u).normalize();pos[n].fromArray(clip.poses,a).lerp(V().fromArray(clip.poses,b),u);}
   const done=new Set();function resolve(n){if(done.has(n))return world[n];const p=parent(n);world[n].copy(p?resolve(p):Q()).multiply(local[n]);done.add(n);return world[n];}for(const n of names)resolve(n);
@@ -52,6 +52,6 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify}){
  }
  function stop(){serial++;active=false;gap=0;wait=false;media=false;audio.pause();restore();}
  function start(){if(!canAccess())return false;const token=++serial;active=true;gap=0;tailAt=0;startAt=performance.now();wait=true;media=false;try{audio.currentTime=0;const p=audio.play();p.then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('레니 FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
- function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(now>=gap){gap=0;start();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){audio.pause();restore();gap=now+1000;return;}apply(t);}
- return {start,stop,update,get active(){return active;},dispose(){stop();audio.removeAttribute('src');audio.load();}};
+ function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(now>=gap){gap=0;cycle++;start();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){audio.pause();restore();gap=now+1000;return;}apply(t);}
+ return {start,stop,update,get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){stop();audio.removeAttribute('src');audio.load();}};
 }

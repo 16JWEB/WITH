@@ -62,6 +62,12 @@
 #worldAudioControls{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%;pointer-events:none}
 #worldAudioControls>button{min-height:30px!important;padding:5px 8px!important;font-size:11px!important;font-weight:750;color:#fff4db;background:#37294f80;border:1px solid #d9bdfb;border-radius:8px;max-width:100%;pointer-events:auto;touch-action:manipulation}
 #stage.admin-ui-hidden #worldAudioControls{display:none!important}
+#meadowPerfControls{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:100%;pointer-events:none}
+#meadowPerfControls>button{min-height:32px;padding:5px 8px;font:750 12px system-ui;color:#fff4db;background:#49385fe8;border:1px solid #d9bdfb;border-radius:8px;pointer-events:auto;touch-action:manipulation;white-space:normal}
+#meadowPerfHud{margin:0;max-width:min(280px,75vw);background:#15202de8;color:#fff;padding:8px;font:12px/1.5 monospace;pointer-events:none;border-radius:8px;white-space:pre-wrap}
+#meadowPerfHud[hidden],#stage.admin-ui-hidden #meadowPerfControls{display:none!important}
+@media(any-pointer:coarse){#meadowPerfControls>button{min-height:36px}}
+
 @media(any-pointer:coarse){#worldAudioControls>button{min-height:36px!important;padding:6px 8px!important}}
 #towerScenicToggle[hidden],#stage.admin-ui-hidden #towerScenicToggle{display:none!important}
 @media(any-pointer:coarse){#towerScenicToggle{min-height:36px;padding:6px 8px}}
@@ -379,7 +385,18 @@ const meadowPerf=!winter&&!indoors,meadowMobile=matchMedia('(any-pointer:coarse)
 const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadowMinRatio=Math.min(meadowMaxRatio,meadowMobile?.75:.85);
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0,meadowShadowTime=-Infinity;
 const meadowTestPerf=meadowPerf&&adminWorld;let meadowShadowHz=meadowMobile?24:30,meadowP95=0,meadowFrameTimes=[],meadowSlowWindows=0,meadowHud=null;
-if(meadowTestPerf){window.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat||!hasAdminAccess())return;e.preventDefault();if(!meadowHud){meadowHud=document.createElement('pre');meadowHud.style.cssText='position:absolute;left:8px;top:64px;z-index:15;background:#15202de8;color:#fff;padding:8px;font:12px/1.5 monospace;pointer-events:none;border-radius:8px;';stage.append(meadowHud);}else meadowHud.hidden=!meadowHud.hidden;});}
+function mountMeadowPerfControls(stack){
+ if(!meadowTestPerf||!hasAdminAccess())return;
+ const controls=document.createElement('div');controls.id='meadowPerfControls';
+ const button=document.createElement('button');button.type='button';button.textContent='성능 진단 (F8)';button.title='FPS 및 렌더링 부하 진단 열기/닫기';button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','meadowPerfHud');controls.append(button);
+ meadowHud=document.createElement('pre');meadowHud.id='meadowPerfHud';meadowHud.hidden=true;meadowHud.textContent='성능 측정 중…';controls.append(meadowHud);stack.append(controls);
+ function toggleMeadowHud(){
+  if(!hasAdminAccess()||!worldAccess()||!loading.hidden||stage.classList.contains('admin-ui-hidden')||document.querySelector('dialog[open]')||arcadeUI?.isOpen)return;
+  meadowHud.hidden=!meadowHud.hidden;button.setAttribute('aria-expanded',String(!meadowHud.hidden));button.textContent=meadowHud.hidden?'성능 진단 (F8)':'성능 진단 닫기 (F8)';
+ }
+ button.addEventListener('click',()=>{toggleMeadowHud();canvas.focus({preventScroll:true});});
+ window.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat||!hasAdminAccess())return;e.preventDefault();toggleMeadowHud();});
+}
 if(meadowPerf){renderer.setPixelRatio(meadowRatio);sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;}
 function updateMeadowPerformance(now){
  if(!meadowPerf)return;
@@ -5078,7 +5095,7 @@ function mountWorldUiToggle(){
  const locationHud=document.getElementById('worldLocationHud')||document.getElementById('hud');
  if(!locationHud)return;
  const stack=document.createElement('div');stack.id='adminLocationStack';
- locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);if(worldAudioControls.childElementCount)stack.append(worldAudioControls);
+ locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);mountMeadowPerfControls(stack);if(worldAudioControls.childElementCount)stack.append(worldAudioControls);
  let hidden=false;
  function setHidden(next){
   if(next&&(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;

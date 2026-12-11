@@ -1,5 +1,5 @@
 import {createObjectAttachment} from './object-attachment.mjs';
-import {createAdaptiveGrasp,expandPalmSamples,expandPalmSwivelSamples} from './adaptive-grasp.mjs';
+import {createAdaptiveGrasp,expandPalmSamples,expandPalmSwivelSamples,graspPairIndices} from './adaptive-grasp.mjs';
 import {createPalmAlignment,palmSwivelQuaternion} from './palm-alignment.mjs';
 import {createInteractionFrames} from './interaction-frames.mjs';
 import {ikMath} from './limb-ik.mjs';
@@ -95,6 +95,20 @@ for(let j=1;j<=360;j++){
  check(out.every(s=>Math.abs(s.swivelDeg??0)<=30&&(s.palmFraction??.48)>=.20&&(s.palmFraction??.48)<=.76&&s.clearance===seed.clearance),"bounded swivel candidates");
  check(new Set(out.map(s=>`${s.swivelDeg??0}:${s.palmFraction??.48}`)).size===out.length,"unique");
 }
+function verifyPairOrder(check){
+ for(let i=1;i<=9;i++)for(let j=1;j<=9;j++){
+  const balanced=graspPairIndices([i,j],"balanced"),row=graspPairIndices([i,j]);
+  check(balanced.length===i*j&&new Set(balanced.map(x=>x.join(","))).size===i*j,"complete unique pairs");
+  check(balanced.every(([x,y])=>x>=0&&x<i&&y>=0&&y<j),"valid indices");
+  check(balanced[0].join(",")==="0,0","baseline first");
+  check(balanced.every((v,k)=>k===0||v[0]+v[1]>=balanced[k-1][0]+balanced[k-1][1]),"rank diagonal order");
+  check(JSON.stringify(balanced)===JSON.stringify(graspPairIndices([i,j],"balanced")),"deterministic");
+  check(row.every(([x,y],k)=>x===Math.floor(k/j)&&y===k%j),"legacy enumeration");
+  if(i>1&&j>1)check(balanced.slice(0,3).some(x=>x[0]===1)&&balanced.slice(0,3).some(x=>x[1]===1),"both hands explored");
+ }
+ for(let i=1;i<=9;i++)check(JSON.stringify(graspPairIndices([i],"balanced"))===JSON.stringify(graspPairIndices([i])),"single hand unchanged");
+}
+verifyPairOrder(check);
 const identity=[0,0,0,1];
 for(const id of ['male','female','usagi']){
  const d=createProfile(id),s=createSkeleton(d),b=createBodyControls(id),h=createHandControls(id);
@@ -108,6 +122,29 @@ for(const id of ['male','female','usagi']){
  const interHand=createInterHandAudit({def:d,skeleton:s,fingers,controls:h,geometry:geo,m});
  const grasp=createInteractionGrasp({reach,grip,frames,skeleton:s,m,interHand}),alignment=createPalmAlignment(d,frames,m);
  const engine=createAdaptiveGrasp({alignment,grasp});
+ // A09d6: one shared cylinder along X, both arms flexed forward, no readiness stubs.
+ const dualPose={};
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,a=70*Math.PI/360;
+  dualPose['upperArm'+side]=b.constrain('upperArm'+side,[0,-sign*Math.sin(a),0,Math.cos(a)]).q;
+  Object.assign(dualPose,h.pose(side,{forearm:[20,0]}).joints);
+ }
+ const dw=s.forward(dualPose),left=dw.handL.position,right=dw.handR.position;
+ const halfWidth=Math.max(.06,(left[0]-right[0])*.5+.06),midX=(left[0]+right[0])*.5;
+ const radius=d.proportions.digit*.28,clearance=d.proportions.digit*.135,palmRadius=d.proportions.palm*(id==='usagi'?.30:.22);
+ const dualObject={position:[midX,(left[1]+right[1])*.5-palmRadius-radius-clearance,(left[2]+right[2])*.5+d.proportions.palm*.48],rotation:identity,capsule:{a:[halfWidth,0,0],b:[-halfWidth,0,0],radius}};
+ const contactDigits=['index','middle','ring','pinky'];
+ const hands=['L','R'].map(side=>({side,contactDigits,samples:[0,16,24].map(swivelDeg=>({axisFraction:(halfWidth-(dw['hand'+side].position[0]-midX))/(2*halfWidth),radial:[0,1,0],clearance,swivelDeg,curl:.65}))}));
+ const dual=engine.solve({object:dualObject,hands,pose:dualPose,stance:['L','R'],pairOrder:'balanced',maxCandidates:9,graspOptions:{reachOptions:{iterations:1,limbIterations:6,maxRootShift:0},gripIterations:3,contactRefinementPasses:10,coupledRefinement:true}});
+ check(dual.diagnostics.length===9&&dual.totalCandidates===9,'all dual combinations');
+ check(new Set(dual.diagnostics.map(x=>x.indices.join(','))).size===9,'dual unique combinations');
+ check(dual.reach.stanceWithinTolerance,'dual stance');
+ check(dual.mutual.checked===256,'dual actual mutual audit');
+ check(dual.allProxyGraspsReady===(dual.reports.L.graspReady&&dual.reports.R.graspReady&&dual.mutual.withinTolerance),'dual readiness from actual evidence');
+ const binding=createObjectAttachment({frames,skeleton:s}).start({objectId:'dual-'+id,object:dualObject,side:'L',secondarySide:'R',pose:dual.pose,root:dual.root,mode:'synthetic-preview',graspResult:dual,requireObjectEvidence:true});
+ check((binding.state==='preview-bound')===dual.allProxyGraspsReady,'real dual attachment gate');
+ check(!binding.attachmentAuthorized&&!dual.attachmentAuthorized&&!dual.meshVerified,'dual scope');
+ console.log('A09d6 shared object fixture',JSON.stringify({profile:id,selected:dual.selectedSampleIndices,ready:dual.allProxyGraspsReady,binding:binding.state,mutualMm:dual.mutual.maxPenetrationM*1000,reports:Object.fromEntries(['L','R'].map(side=>{const q=dual.reports[side];return [side,{status:q.status,reachMm:q.residual.positionM*1000,rotationDeg:q.residual.rotationDeg,overlapMm:q.maxObjectOverlap===undefined?null:q.maxObjectOverlap*1000,gapMm:q.gaps?Math.max(...contactDigits.map(k=>Math.abs(q.gaps[k])))*1000:null}]})),candidates:dual.diagnostics.map(x=>({indices:x.indices,ready:x.ready,hands:x.hands}))}));
  const w=s.forward({});
  for(const side of ['L','R']){
   // Calibrate a synthetic capsule to the rest wrist, not a real hand or captured pose.

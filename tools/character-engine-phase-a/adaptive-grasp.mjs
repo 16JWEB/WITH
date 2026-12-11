@@ -24,11 +24,20 @@ export function expandPalmSwivelSamples(seed){
  }
  return out;
 }
+// A09d6: fair bounded pair enumeration, preserve row-major default.
+export function graspPairIndices(lengths,order="row-major"){
+ if(!Array.isArray(lengths)||lengths.length<1||lengths.length>2||lengths.some(n=>!Number.isInteger(n)||n<1||n>9)||!["row-major","balanced"].includes(order))throw Error("invalid pair order");
+ if(lengths.length===1)return Array.from({length:lengths[0]},(_,i)=>[i]);
+ const out=[];
+ for(let i=0;i<lengths[0];i++)for(let j=0;j<lengths[1];j++)out.push([i,j]);
+ if(order==="balanced")out.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1])||Math.max(...a)-Math.max(...b)||a[0]-b[0]);
+ return out;
+}
 export function createAdaptiveGrasp({alignment,grasp}){
- function solve({object,hands,pose={},root=[0,0,0],stance=[],maxCandidates=9,graspOptions={}}={}){
+ function solve({object,hands,pose={},root=[0,0,0],stance=[],maxCandidates=9,graspOptions={},pairOrder="row-major"}={}){
   if(!Array.isArray(hands)||hands.length<1||hands.length>2||new Set(hands.map(h=>h.side)).size!==hands.length||!Number.isInteger(maxCandidates)||maxCandidates<1||maxCandidates>81)throw Error("invalid adaptive request");
   const choices=hands.map(h=>{if(!Array.isArray(h.samples)||!h.samples.length||h.samples.length>9)throw Error("invalid samples");return h.samples.map(s=>({...alignment.plan({...s,side:h.side,object}).request,pole:h.pole,curl:s.curl,thumb:s.thumb,spread:s.spread,contactDigits:h.contactDigits}));});
-  const combinations=choices.length===1?choices[0].map(a=>[a]):choices[0].flatMap(a=>choices[1].map(b=>[a,b]));
+  const combinations=graspPairIndices(choices.map(c=>c.length),pairOrder);
   function score(r){
    const reports=hands.map(h=>r.reports[h.side]);
    const reach=reports.reduce((s,h)=>s+h.residual.positionM+h.residual.rotationDeg*Math.PI/180*.05,0);
@@ -46,12 +55,13 @@ export function createAdaptiveGrasp({alignment,grasp}){
   }
   const better=(a,b)=>{for(let i=0;i<a.length;i++){if(a[i]<b[i]-1e-12)return true;if(a[i]>b[i]+1e-12)return false;}return false;};
   let best=null;const diagnostics=[];
-  for(const requests of combinations.slice(0,maxCandidates)){
+  for(const indices of combinations.slice(0,maxCandidates)){
+   const requests=indices.map((index,i)=>choices[i][index]);
    const result=grasp.solve({...graspOptions,object,requests,pose,root,stance}),rank=score(result);
-   diagnostics.push({rank,ready:result.allProxyGraspsReady,hands:requests.map(q=>({side:q.side,status:result.reports[q.side].status,objectOverlap:result.reports[q.side].maxObjectOverlap??null,palmGap:result.reports[q.side].palmGap??null}))});
+   diagnostics.push({indices:[...indices],rank,ready:result.allProxyGraspsReady,hands:requests.map(q=>({side:q.side,status:result.reports[q.side].status,objectOverlap:result.reports[q.side].maxObjectOverlap??null,palmGap:result.reports[q.side].palmGap??null}))});
    if(!best||better(rank,best.rank))best={result,rank,index:diagnostics.length-1};
   }
-  return {...best.result,selectedIndex:best.index,diagnostics,totalCandidates:combinations.length,truncated:combinations.length>maxCandidates,attachmentAuthorized:false,meshVerified:false,forceVerified:false};
+  return {...best.result,selectedIndex:best.index,selectedSampleIndices:[...diagnostics[best.index].indices],pairOrder,diagnostics,totalCandidates:combinations.length,truncated:combinations.length>maxCandidates,attachmentAuthorized:false,meshVerified:false,forceVerified:false};
  }
  return {solve};
 }

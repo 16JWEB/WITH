@@ -155,6 +155,8 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    item.p.group.position.x+=clamp((v.x-side*x0)*widthRatio,arm?-.045:-.035,arm?.085:.035);
    item.p.group.position.y+=clamp((v.y-y0)*lengthRatio,arm?-.055:-.035,arm?.075:.035);
    item.p.group.position.z+=clamp((v.z-z0)*lengthRatio,arm?-.055:-.05,arm?.12:.05);
+   // Small dance-only shoulder clearance, symmetric on both sides.
+   if(arm){item.p.group.position.x=side*clamp(Math.abs(item.p.group.position.x)+.045,Math.abs(item.pos.x)+.015,Math.abs(item.pos.x)+.085);item.p.group.position.z+=.045;}
    orient(item.p.group.quaternion);
    for(const bone of item.p.bones)orient(bone.quaternion);
    const sourceUpper=value(),sourceLower=value();
@@ -162,7 +164,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    item.p.bones[2].position.copy(item.bones[2].p);
    // Bounded reach via the continuous hand/arm skin; no absolute donor lengths.
    if(arm&&Number.isFinite(sourceUpper)&&upper>1e-5){
-    const extra=clamp((-sourceUpper-.219)*upper/.219,0,.035);
+    const extra=clamp(Math.max(0,(-sourceUpper-.219)*upper/.219)+.012,0,.040);
     item.p.bones[1].position.multiplyScalar((upper+extra)/upper);
    }
   }
@@ -172,7 +174,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    if(cue?.pose==='waist'){
     const sign=side==='right'?-1:1;
     const shoulder=arm.group.position;
-    targetPoint.set(sign*Math.abs(shoulder.x)*.79,shoulder.y-(arm.bones[1].position.length()+arm.bones[2].position.length())*.83,shoulder.z+.02);
+    targetPoint.set(sign*(Math.abs(shoulder.x)+.035),shoulder.y-(arm.bones[1].position.length()+arm.bones[2].position.length())*.72,shoulder.z+.19);
     aimArrest2Arm(T,...arm.bones,rig.localToWorld(targetPoint),cue.weight);
    }
    hand.setUpperExtension(Math.max(0,arm.bones[1].position.length()-.219));
@@ -194,7 +196,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
   rig.updateMatrixWorld(true);
  }
  return {duration:frameCount/fps,apply,dispose(){
-  for(const h of hands){h.hand.reset();h.skin.geometry=h.original;h.skin.updateMorphTargets();}
+  for(const h of hands){h.hand.setUpperExtension(0);h.hand.reset();h.skin.geometry=h.original;h.skin.updateMorphTargets();}
   for(const {p,pos,q,bones} of base){p.group.position.copy(pos);p.group.quaternion.copy(q);for(const x of bones){x.b.position.copy(x.p);x.b.quaternion.copy(x.q);}}
   rig.position.copy(rootP);rig.quaternion.copy(rootQ);rig.updateMatrixWorld(true);
  }};

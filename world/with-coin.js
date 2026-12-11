@@ -101,7 +101,7 @@ export function polymorphPurchasePlan(w,old,id,expected=null,now=Date.now()){
  const r=applyOperation(w,undefined,'spend',{source:'shop',id:'polymorph-v1:'+id,amount:price},now);
  return r.ok?{...r,receipt:{...r.receipt,productId:id},productId:id}:r;
 }
-export const POLYMORPH_REAGENTS=Object.freeze({leni:Object.freeze({name:'폴리모프시약 : 레니',price:3000}),felix:Object.freeze({name:'폴리모프시약 : 펠릭스',price:3000})});
+export const POLYMORPH_REAGENTS=Object.freeze({leni:Object.freeze({name:'폴리모프시약 : 레니',price:3000,onSale:true}),felix:Object.freeze({name:'폴리모프시약 : 펠릭스',price:3000,onSale:false})});
 const reagentIds=Object.keys(POLYMORPH_REAGENTS),reagentKey=id=>'shop:polymorph-v1:'+id,useReagentKey=id=>'polymorph-use-v1:'+id;
 export function reagentState(id,bought,used){
  if(!Object.hasOwn(POLYMORPH_REAGENTS,id))return 'invalid';
@@ -112,7 +112,7 @@ export function reagentState(id,bought,used){
 export function reagentPlan(w,id,bought,used,action,expected=null,now=Date.now()){
  if(!validWallet(w))return fail('corrupt');const state=reagentState(id,bought,used);
  if(state==='invalid'||state==='corrupt')return fail(state);
- if(action==='buy'){if(state!=='none')return {ok:true,duplicate:true,state,balance:w.balance,revision:w.revision};const p=polymorphPurchasePlan(w,undefined,id,expected,now);return p.ok?{...p,state:'owned'}:p;}
+ if(action==='buy'){if(state!=='none')return {ok:true,duplicate:true,state,balance:w.balance,revision:w.revision};if(!POLYMORPH_REAGENTS[id].onSale)return fail('preview-only');const p=polymorphPurchasePlan(w,undefined,id,expected,now);return p.ok?{...p,state:'owned'}:p;}
  if(action==='use'){if(state==='none')return fail('not-owned');if(state==='learned')return {ok:true,duplicate:true,state,balance:w.balance,revision:w.revision};return {ok:true,duplicate:false,state:'learned',balance:w.balance,revision:w.revision,receipt:{id:useReagentKey(id),kind:'polymorph-unlock',character:id,createdAt:now}};}
  return fail('invalid');
 }
@@ -299,7 +299,7 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   });return access()&&!disposed?r:fail('denied');}catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
  async function purchasePolymorph(id,expected=null){
-  if(disposed||!access())return fail('denied');if(!Object.hasOwn(POLYMORPH_PRODUCTS,id))return fail('invalid');if(database!==ADMIN_WALLET_DB)return fail('preview-only');
+  if(disposed||!access())return fail('denied');if(!Object.hasOwn(POLYMORPH_PRODUCTS,id))return fail('invalid');if(database!==ADMIN_WALLET_DB||!POLYMORPH_REAGENTS[id]?.onSale)return fail('preview-only');
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get('shop:polymorph-v1:'+id);let n=0;
     const proceed=run(()=>{if(++n!==2)return;if(disposed||!access()){done(fail('denied'));return;}const p=polymorphPurchasePlan(a.result,b.result,id,expected);if(p.ok&&!p.duplicate){wallets.put(p.next);receipts.add(p.receipt);delete p.next;}done(p);});a.onsuccess=proceed;b.onsuccess=proceed;

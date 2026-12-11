@@ -27,3 +27,18 @@ test('runtime errors and cancellation restore all five members',async()=>{
  f.audio.currentTime=3;assert.equal(s.tick(),false);assert.equal(f.disposed.length,5);assert.equal(f.errors.length,1);
  const g=fixture(),t=await start(g.opts);g.deny();assert.equal(t.tick(),false);assert.equal(g.disposed.length,5);
 });
+
+test('preactivated audio resets silent preparation to the common zero frame',async()=>{
+ const f=fixture();
+ Object.assign(f.audio,{currentTime:8,volume:0,paused:false});
+ const session=await start({...f.opts,primedPlay:Promise.resolve(null)});
+ assert.equal(f.audio.currentTime,0);assert.equal(f.audio.volume,1);
+ assert.equal(f.audio.plays,0);
+ assert.equal(f.traces.length,5);assert.ok(f.traces.every(x=>x[1]===0));
+ session.stop();assert.equal(f.disposed.length,5);
+});
+test('rejected audio activation rolls back all prepared members',async()=>{
+ const f=fixture();
+ await assert.rejects(()=>start({...f.opts,primedPlay:Promise.resolve(Error('activation denied'))}),/activation denied/);
+ assert.equal(f.disposed.length,5);assert.equal(f.audio.plays,0);
+});

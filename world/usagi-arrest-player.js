@@ -1,5 +1,5 @@
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand} from './arrest2-dynamic-hand.js';
+import {createDynamicHand} from './arrest2-dynamic-hand.js?v=inflation2';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION} from './motion-academy-products.js';
@@ -115,4 +115,47 @@ export function createArrestPlayer(T,canvas,clip,product=ARREST_MOTION){
         },
         dispose(){motion.dispose();renderer.dispose();}
     };
+}
+
+/* Live player adapter: never replace the avatar, its material, or its accessories. */
+const liveHands=new WeakMap();
+export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
+ const {frameCount,fps}=product;
+ if(!limbs||limbs.length!==2)throw Error('Live Usagi limbs missing');
+ const parts=limbs.flatMap(l=>[l.arm,l.leg]),base=parts.map(p=>({p,pos:p.group.position.clone(),q:p.group.quaternion.clone(),bones:p.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone()}))}));
+ const rootP=rig.position.clone(),rootQ=rig.quaternion.clone();
+ const hands=limbs.map(l=>{
+  let h=liveHands.get(l.arm.skin);
+  if(!h){const original=l.arm.skin.geometry;h={original,hand:createDynamicHand(T,l.arm,l.side,{continuous:true})};liveHands.set(l.arm.skin,h);}
+  return {...h,arm:l.arm,skin:l.arm.skin};
+ });
+ const scratch=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
+ // The preview has different proportions. Preserve native offsets and bone lengths.
+ function apply(seconds){
+  const index=Math.min(frameCount-1,Math.max(0,seconds*fps)),frame=Math.floor(index),f=index-frame,a=frame*stride,b=Math.min(frame+1,frameCount-1)*stride;
+  let k=0;
+  const value=()=>{const n=k++;return (clip[a+n]+f*(clip[b+n]-clip[a+n]))/units;};
+  const orient=out=>{out.set(clip[a+k],clip[a+k+1],clip[a+k+2],clip[a+k+3]).normalize();scratch.set(clip[b+k],clip[b+k+1],clip[b+k+2],clip[b+k+3]).normalize();out.slerp(scratch,f);k+=4;};
+  // Keep the live world scale and heading. Root rotation and vertical dance displacement are relative to frame zero.
+  v.set(value(),value(),value());rig.position.copy(rootP);rig.position.y+=v.y-clip[1]/units;
+  orient(q);rig.quaternion.copy(rootQ).multiply(q);
+  k+=6; // preview-only neck and facial expression channels
+  for(const item of base){
+   v.set(value(),value(),value());item.p.group.position.copy(item.pos);orient(item.p.group.quaternion);
+   for(const bone of item.p.bones)orient(bone.quaternion);
+   k+=2; // do not stretch the live limb's bone lengths
+  }
+  for(const {skin,hand,original} of hands){
+   const amount=value(),geometry=amount>1e-5?hand.geometry:original;
+   if(skin.geometry!==geometry){skin.geometry=geometry;skin.updateMorphTargets();}
+   for(const digit of hand.digits)for(const bone of digit.bones)orient(bone.quaternion);
+   hand.updateShape(amount);
+  }
+  rig.updateMatrixWorld(true);
+ }
+ return {duration:frameCount/fps,apply,dispose(){
+  for(const h of hands){h.hand.reset();h.skin.geometry=h.original;h.skin.updateMorphTargets();}
+  for(const {p,pos,q,bones} of base){p.group.position.copy(pos);p.group.quaternion.copy(q);for(const x of bones){x.b.position.copy(x.p);x.b.quaternion.copy(x.q);}}
+  rig.position.copy(rootP);rig.quaternion.copy(rootQ);rig.updateMatrixWorld(true);
+ }};
 }

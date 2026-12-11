@@ -3,7 +3,7 @@ import {createArrestRig,loadArrestMotion} from './usagi-arrest-player.js?v=soft-
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi'}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',onError=()=>{}}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=new Audio(audioFile);
     audio.preload='auto';
@@ -13,10 +13,13 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=headfix1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs?v=felix1');
+        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs?v=felix-stability2');
         const response=await fetch(new URL('./assets/motion/arrest2-shared.motion',import.meta.url));
         if(!response.ok)throw Error('Shared dance motion unavailable');
-        motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
+        const clip=decodeSharedDance(await response.arrayBuffer());
+        if(clip.fps!==ARREST2_MOTION.fps||clip.count!==ARREST2_MOTION.frameCount)throw Error('체포2 공통 안무 길이 불일치');
+        motion=bindSharedDance(T,original,clip);
+        if(new URLSearchParams(location.search).has('pmxVerify'))console.info('Felix Arrest2 retarget diagnostics',motion.diagnostics);
     }else{
         motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
     }
@@ -69,7 +72,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         motion.apply(audio.currentTime);
         return {
             get active(){return active;},
-            tick(){if(active)motion.apply(Math.min(audio.currentTime,motion.duration));},
+            tick(){if(!active)return;try{motion.apply(Math.min(audio.currentTime,motion.duration));}catch(error){stop();onError(error?.message||String(error));}},
             stop
         };
     }catch(error){

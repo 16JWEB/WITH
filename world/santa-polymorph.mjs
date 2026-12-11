@@ -50,10 +50,11 @@ export function createRockForm(T,{player}){
  return {set,update};
  }
 
-// Follow-up activates automatically after learning polymorph; public/admin storage is separate.
+// Follow-up must be accepted from Santa after learning polymorph; legacy completed records remain valid.
 export function createDiscipleQuest({santaQuest,canAccess,storage=()=>localStorage}){
  const key=santaQuest.key+'.disciple.v1';
- function state(){if(!canAccess())return null;if(santaQuest.state!=='learned')return santaQuest.state===null?null:'new';try{const v=storage().getItem(key);return v==='met'?'done':v===null?'active':null;}catch{return null;}}
+ function state(){if(!canAccess())return null;const p=santaQuest.state;if(p!=='learned')return p===null?null:'new';try{const v=storage().getItem(key);return v==='met'?'done':v==='accepted'?'active':v===null?'available':null;}catch{return null;}}
+ function accept(){if(state()!=='available')return false;try{storage().setItem(key,'accepted');return true;}catch{return false;}}
  function meet(){const s=state();if(s==='done')return {ok:true,first:false};if(s!=='active')return {ok:false,first:false};try{storage().setItem(key,'met');return {ok:true,first:true};}catch{return {ok:false,first:false};}}
- return {key,get state(){return state();},meet};
+ return {key,get state(){return state();},accept,meet};
 }

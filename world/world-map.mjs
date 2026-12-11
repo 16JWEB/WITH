@@ -32,8 +32,8 @@ export function worldQuestEntries({portal,giftOpened,giftOwned,poly,counts,games
  const steps=valid?games.map((g,j)=>({label:g[1],value:Math.min(10,counts[j]),max:10})):null;
  const ready=valid&&steps.every(s=>s.value===10),state=poly==='learned'?'done':poly==='accepted'||poly==='received'?'active':'new';
  rows.push(entry('poly','산타의 새로운 재미',state,poly==='learned'?'퀘스트 완료 · 알 수 없는 책 수령':poly==='received'?'알 수 없는 책을 인벤토리에서 읽으세요.':poly==='accepted'?(ready?'조건 달성! 마법사 산타에게 돌아가세요.':valid?'게임 4종 각각 10회 정상 완료':'완료 기록을 확인하지 못했습니다.'):(portal==='learned'?'바람의 정원 · 마법사 산타에게 수령':'순간이동 스킬 습득 후 수령'),{steps:poly==='accepted'?steps:null,ready:poly==='accepted'&&ready}));
- const discipleState=poly==='learned'?(disciple==='done'?'done':'active'):'new';
- rows.push(entry('disciple','모션 아카데미 수제자 만나기',discipleState,discipleState==='done'?'마법사 산타의 수제자와 대화 완료':discipleState==='active'?(disciple===null?'퀘스트 기록 확인 실패 · 다시 시도하세요.':'위드스퀘어 · 모션 아카데미 내부의 마법사 수제자와 대화하세요.'):'산타의 새로운 재미 퀘스트 완료 필요',{ready:discipleState==='active'&&disciple!==null}));
+ const discipleState=poly==='learned'?(disciple==='done'?'done':disciple==='active'?'active':'new'):'new';
+ rows.push(entry('disciple','모션 아카데미 수제자 만나기',discipleState,discipleState==='done'?'마법사 산타의 수제자와 대화 완료':discipleState==='active'?'위드스퀘어 · 모션 아카데미 내부의 마법사 수제자와 대화하세요.':poly==='learned'?(disciple===null?'퀘스트 기록 확인 실패 · 다시 시도하세요.':'바람의 정원 · 마법사 산타에게 퀘스트 수령'):'산타의 새로운 재미 퀘스트 완료 필요',{ready:discipleState==='active'}));
  return rows;
 }
 export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition,loadMap,canOpen,onOpen,back,getQuests,refreshQuests}){

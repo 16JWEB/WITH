@@ -1,5 +1,5 @@
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand} from './arrest2-dynamic-hand.js?v=inflation2';
+import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';

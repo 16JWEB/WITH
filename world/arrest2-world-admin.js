@@ -1,5 +1,5 @@
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=live-avatar1';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=codex-hands1';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
@@ -10,7 +10,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     const nativeRig=characterId!=='usagi';
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=headfix1');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=codex-hands1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
         const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs?v=felix1');

@@ -2,7 +2,8 @@ import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js?v=inflation2';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
-import {ARREST_MOTION} from './motion-academy-products.js';
+import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
+import {arrest2FingerAngles,arrest2HandCue} from './arrest2-quick-fix.mjs?v=codex1';
 
 const stride=219,header=12,units=8192;
 const clipRequests=new Map();
@@ -127,9 +128,11 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const hands=limbs.map(l=>{
   let h=liveHands.get(l.arm.skin);
   if(!h){const original=l.arm.skin.geometry;h={original,hand:createDynamicHand(T,l.arm,l.side,{continuous:true})};liveHands.set(l.arm.skin,h);}
-  return {...h,arm:l.arm,skin:l.arm.skin};
+  return {...h,arm:l.arm,skin:l.arm.skin,side:l.side<0?'right':'left'};
  });
  const scratch=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
+ const fingerShape=new T.Quaternion(),fingerEuler=new T.Euler();
+ const quickFix=product.id===ARREST2_MOTION.id;
  // The preview has different proportions. Preserve native offsets and bone lengths.
  function apply(seconds){
   const index=Math.min(frameCount-1,Math.max(0,seconds*fps)),frame=Math.floor(index),f=index-frame,a=frame*stride,b=Math.min(frame+1,frameCount-1)*stride;
@@ -145,10 +148,21 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    for(const bone of item.p.bones)orient(bone.quaternion);
    k+=2; // do not stretch the live limb's bone lengths
   }
-  for(const {skin,hand,original} of hands){
-   const amount=value(),geometry=amount>1e-5?hand.geometry:original;
+  for(const {skin,hand,original,side} of hands){
+   const cue=quickFix?arrest2HandCue(seconds,side):null;
+   const originalAmount=value(),amount=cue?T.MathUtils.lerp(originalAmount,cue.pose==='waist'?.76:.95,cue.weight):originalAmount;
+   const geometry=cue||amount>1e-5?hand.geometry:original;
    if(skin.geometry!==geometry){skin.geometry=geometry;skin.updateMorphTargets();}
-   for(const digit of hand.digits)for(const bone of digit.bones)orient(bone.quaternion);
+   const bends=cue?arrest2FingerAngles(cue.pose,cue.promise,cue.grip):null;
+   const promise=cue?.pose==='promise'?1:cue?.promise??0;
+   for(const [i,digit] of hand.digits.entries())for(const [j,bone] of digit.bones.entries()){
+    orient(bone.quaternion);
+    if(cue){
+     const spread=j===0?(side==='right'?-1:1)*(i===0?(cue.pose==='threeFinger'?.25:promise*.38):i===4?-promise*.22:0):0;
+     fingerShape.setFromEuler(fingerEuler.set(-bends[i][j],0,spread));
+     bone.quaternion.slerp(fingerShape,cue.weight);
+    }
+   }
    hand.updateShape(amount);
   }
   rig.updateMatrixWorld(true);

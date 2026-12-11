@@ -1,3 +1,5 @@
+import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=codex1';
+
 export function decodeLeniArrest2(T,buffer,rig){
     const view=new DataView(buffer);
     if(view.byteLength<12||view.getUint32(0)!==0x574c4132)throw Error('Invalid Leni motion header');
@@ -44,6 +46,7 @@ export async function bindLeniArrest2(T,rig){
     if(!response.ok)throw Error('Leni motion unavailable');
     const clip=decodeLeniArrest2(T,await response.arrayBuffer(),rig);
     const mixer=new T.AnimationMixer(rig);
+    const fix=createLeniArrest2Fix(T,rig);
     const action=mixer.clipAction(clip);
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;
@@ -72,6 +75,7 @@ export async function bindLeniArrest2(T,rig){
         apply(seconds){
             if(seconds<previousTime)action.reset().play();
             mixer.setTime(seconds);
+            fix(seconds);
             levelHead();
             previousTime=seconds;
         },

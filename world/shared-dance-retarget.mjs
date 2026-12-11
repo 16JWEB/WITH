@@ -42,16 +42,18 @@ for(const [side,long,japanese] of [['L','Left','左'],['R','Right','右']]){
 
 export function resolveDanceSkeleton(rig){
     const explicit=rig.userData.motionBones??{}, bones=new Map(), repeated=new Set();
-    rig.traverse(bone=>{
+    const collect=bone=>{
         if(!bone.isBone)return;
         const key=norm(bone.name);
         if(bones.has(key))repeated.add(key);
         else bones.set(key,bone);
-    });
+    };
+    if(Array.isArray(rig.skeleton?.bones))rig.skeleton.bones.forEach(collect);
+    else rig.traverse(collect);
     const mapping={};
     for(const [key,choices] of Object.entries({...aliases,...fingerKeys})){
         const selected=typeof explicit[key]==='string'
-            ? rig.getObjectByName(explicit[key])
+            ? (rig.skeleton?.bones?.find(b=>b.name===explicit[key])??rig.getObjectByName(explicit[key]))
             : choices.map(norm).filter(candidate=>!repeated.has(candidate)).map(candidate=>bones.get(candidate)).find(Boolean);
         if(selected?.isBone)mapping[key]=selected;
     }
@@ -82,16 +84,16 @@ export function bindSharedDance(T,rig,clip){
     if(!compatible)throw Error('Dance skeleton mapping incomplete: '+[...missing,...malformed].join(', '));
     const rigFacing=new T.Quaternion(),parentFacing=new T.Quaternion();
     const point=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
-    const delta=new T.Vector3(),pose=new T.Quaternion();
-    const definitions=[];
+    const delta=new T.Vector3(),pose=new T.Quaternion(),axisRest=new T.Vector3(),interpolated=new T.Vector3();
+    const definitions=[],skipped=[];
     rig.updateWorldMatrix(true,true);
     function define(joint,child,source,target){
         const n=mapping[joint], next=mapping[child];
-        if(!n||!next)return;
+        if(!n||!next){skipped.push(joint);return;}
         const anchor=n.getWorldPosition(new T.Vector3());
         const axis=n.worldToLocal(next.getWorldPosition(new T.Vector3())).normalize();
-        if(axis.lengthSq()<.8||!Number.isFinite(anchor.lengthSq()))return;
-        definitions.push({n,axis,rest:n.quaternion.clone(),source,target});
+        if(axis.lengthSq()<.8||!Number.isFinite(anchor.lengthSq())){skipped.push(joint);return;}
+        definitions.push({joint,n,axis,rest:n.quaternion.clone(),source,target});
     }
     define('pelvis','chest',-1,-2);
     define('neck','head',69,0);
@@ -108,6 +110,11 @@ export function bindSharedDance(T,rig,clip){
             define(key+'2'+side,key+'3'+side,base-1,base-2);
         }
     }
+    const depth=n=>{let d=0;for(let p=n.parent;p;p=p.parent)d++;return d;};
+    definitions.sort((a,b)=>depth(a.n)-depth(b.n));
+    const essential=['pelvis',...chains.flatMap(([names])=>names.slice(0,2))];
+    const unavailable=essential.filter(key=>!definitions.some(d=>d.joint===key));
+    if(unavailable.length)throw Error('Dance joint axis unavailable: '+unavailable.join(', '));
     function sourcePoint(frame,joint,out){
         const offset=frame*210;
         const take=i=>out.fromArray(clip.positions,offset+i*3).multiplyScalar(.0001);
@@ -117,26 +124,36 @@ export function bindSharedDance(T,rig,clip){
         point.fromArray(clip.positions,offset+right*3).multiplyScalar(.0001);
         return out.lerp(point,.5);
     }
+    function samplePoint(frame,next,alpha,joint,out){
+        sourcePoint(frame,joint,out);
+        if(alpha>0&&next!==frame)out.lerp(sourcePoint(next,joint,interpolated),alpha);
+        return out;
+    }
     const restore=()=>{for(const item of definitions)item.n.quaternion.copy(item.rest);};
+    const diagnostics=Object.freeze({mapped:Object.freeze(Object.keys(mapping)),driven:Object.freeze(definitions.map(d=>d.joint)),skipped:Object.freeze([...new Set(skipped)]),fps:clip.fps,frames:clip.count});
     return {
-        duration:clip.count/clip.fps,
+        duration:clip.count/clip.fps,diagnostics,
         apply(seconds){
-            const current=Math.min(clip.count-1,Math.max(0,Math.floor(seconds*clip.fps)));
+            if(!Number.isFinite(seconds))throw Error('Invalid dance playback time');
+            const position=Math.min(clip.count-1,Math.max(0,seconds*clip.fps));
+            const current=Math.floor(position),next=Math.min(current+1,clip.count-1),alpha=position-current;
             rig.getWorldQuaternion(rigFacing);
             restore();
             rig.updateWorldMatrix(true,true);
             for(const {n,axis,rest,source,target} of definitions){
-                sourcePoint(current,source,a);
-                sourcePoint(current,target,b);
+                samplePoint(current,next,alpha,source,a);
+                samplePoint(current,next,alpha,target,b);
                 delta.copy(b).sub(a);
                 if(delta.lengthSq()<1e-9)continue;
                 n.parent.getWorldQuaternion(parentFacing).invert();
                 delta.normalize().applyQuaternion(rigFacing).applyQuaternion(parentFacing);
-                pose.setFromUnitVectors(axis.clone().applyQuaternion(rest),delta).multiply(rest);
+                pose.setFromUnitVectors(axisRest.copy(axis).applyQuaternion(rest),delta).multiply(rest).normalize();
+                if(![pose.x,pose.y,pose.z,pose.w].every(Number.isFinite))throw Error('Invalid dance joint rotation: '+n.name);
                 n.quaternion.copy(pose);
-                n.updateMatrixWorld(true);
+                n.updateWorldMatrix(false,true);
             }
+            rig.skeleton?.update();
         },
-        dispose(){restore();rig.updateWorldMatrix(true,true);}
+        dispose(){restore();rig.updateWorldMatrix(true,true);rig.skeleton?.update();}
     };
 }

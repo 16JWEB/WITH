@@ -1375,9 +1375,10 @@ if(clonePreviewEnabled&&new URLSearchParams(location.search).get('formationVerif
 if(clonePreviewEnabled)try{const {createFormationDanceClock,repeatDeadline,repeatDue}=await import('./formation-dance-clock-admin.mjs?v=2');danceRepeatDeadline=repeatDeadline;danceRepeatDue=repeatDue;formationDanceClock=createFormationDanceClock();formationDanceFrame=formationDanceClock.snapshot();}catch(e){console.warn('Formation clock unavailable',e);}
 function sampleFormationDance(){if(!formationDanceClock)return null;const c=formationDanceClock,p=originalPmxTest?.danceSample;let last=c.snapshot();if(p){if(last.id!==p.id||last.phase==='idle')c.begin(p.id);else if(!p.gap&&last.phase==='gap')c.begin(p.id,{repeat:true});return p.gap?c.gap():c.sample(p.time,{ready:p.ready});}if(mojiriDance?.active){if(last.id!==danceMode||last.phase==='idle')c.begin(danceMode);return c.sample(mojiriDance.sampleTime,{ready:mojiriDance.ready!==false,recovering:!!mojiriDance.stopping});}if(inventoryDanceRepeat!==null&&inventoryDanceResumeAt!==null)return c.gap();return c.stop();}
 function itemIdleBlocked(active,repeat,pmx,dance){return !!(active||repeat!==null||pmx||dance);}
+let syncDanceHeldItems=null;
 let arrest2TestDance=null,arrest2TestToken=0,arrest2Loading=false;
 function clearArrest2Test(){arrest2TestToken++;arrest2Loading=false;arrest2TestDance?.stop();arrest2TestDance=null;}
-async function startArrest2Test(){if(!ownsDance('arrest2')||!canMojiriDance()||cloneFormation)return;const characterId=originalPmxTest?.selected||'usagi';if(!['usagi','leni','felix'].includes(characterId))return;const token=++arrest2TestToken,original=originalPmxTest?.motionRig??rig;arrest2Loading=true;const canPlay=()=>token===arrest2TestToken&&canMojiriDance()&&!cloneFormation&&(originalPmxTest?.motionRig??rig)===original;try{const {startArrest2}=await import('./arrest2-world-admin.js?v=donor1');if(!canPlay())return;const result=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt});if(!canPlay()){result.stop();return;}arrest2TestDance=result;}catch(e){if(token===arrest2TestToken)setSkillHint('체포2 재생 실패: '+e.message);}finally{if(token===arrest2TestToken)arrest2Loading=false;}}
+async function startArrest2Test(){if(!ownsDance('arrest2')||!canMojiriDance()||cloneFormation)return;const characterId=originalPmxTest?.selected||'usagi';if(!['usagi','leni','felix'].includes(characterId))return;const token=++arrest2TestToken,original=originalPmxTest?.motionRig??rig;arrest2Loading=true;syncDanceHeldItems?.(true);const canPlay=()=>token===arrest2TestToken&&canMojiriDance()&&!cloneFormation&&(originalPmxTest?.motionRig??rig)===original;try{const {startArrest2}=await import('./arrest2-world-admin.js?v=donor1');if(!canPlay())return;const result=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt});if(!canPlay()){result.stop();return;}arrest2TestDance=result;}catch(e){if(token===arrest2TestToken)setSkillHint('체포2 재생 실패: '+e.message);}finally{if(token===arrest2TestToken)arrest2Loading=false;}}
 function formationDanceLocked(dance=null){return arrest2Loading||!!arrest2TestDance?.active||itemIdleBlocked(mojiriDance?.active,inventoryDanceRepeat,originalPmxTest?.dancing,dance);}
 function canCharacterItemIdle(speed,dance=null){return worldAccess()&&!document.hidden&&loading.hidden&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!formationDanceLocked(dance)&&towerMode==='ground'&&speed<.02&&!target&&!keys.size&&Math.hypot(stickX,stickY)<.01&&!seat&&!rideState&&!isCasting()&&!jumpCount&&!groundDash&&!dashing&&!axel&&!axelLanding&&castClock.mode==='idle';}
 function cancelInventoryDanceRepeat(){inventoryDanceRepeat=null;inventoryDanceResumeAt=null;}
@@ -4289,7 +4290,16 @@ function makeScarf(){
    weights[0]=Math.min(scarfMotionEight.scarfArmLimit(samples[0],m.left*danceGain,motionArmPoints),weights[0]+recover);
    weights[1]=Math.min(scarfMotionEight.scarfArmLimit(samples[1],m.right*danceGain,motionArmPoints),weights[1]+recover);
   }
+  let heldItemsHidden=false;
+  function syncHeldItems(hide){
+   hide=!!hide;if(hide===heldItemsHidden)return;heldItemsHidden=hide;
+   for(const item of items)if(item.slot==='hands'){const obj=cache.get(item.id);if(obj)obj.visible=!hide&&itemOn(item);}
+   const held=hide?null:items.filter(item=>item.slot==='hands').map(item=>cache.get(item.id)).find(obj=>obj?.visible);
+   gamstCostume?.syncGamstGrip(T,rig,held,activeParts.get('L arm skin'));
+  }
+  syncDanceHeldItems=syncHeldItems;
   function updateCloth(dt,speed,dance=null){
+   syncHeldItems(formationDanceLocked(dance));
    // Partial dance adapters must never inject NaN into equipped cloth or hair.
    if(dance){const finite=v=>Number.isFinite(v)?v:0;dance={...dance,speed:finite(dance.speed),turn:finite(dance.turn),yaw:finite(dance.yaw),vy:finite(dance.vy),floor:finite(dance.floor)};}
    royalCostume?.resetRoyalShoulders(rig);
@@ -4402,10 +4412,10 @@ function makeScarf(){
     if(on&&isMojiri(item)&&obj&&obj.userData.mojiriFitKey!==pikachuFitKey()){disposeElsa(obj);cache.delete(item.id);obj=null;}
     if(on&&isGamst(item)&&obj&&obj.userData.gamstFitKey!==pikachuFitKey()){if(isRoyal(item))disposeElsa(obj);else disposePikachu(obj);cache.delete(item.id);obj=null;}
     if(on&&!obj){if(isGamst(item)){if(!(isRoyal(item)?royalCostume:isMoon(item)?moonCostume:gamstCostume)||!gamstAccess(item))continue;obj=buildGamst(rig,item);}else if(isMojiri(item)){if(!mojiriModule(item)||!worldAccess())continue;obj=buildMojiri(rig,item);}else if(isElsa(item)){if(!elsaCostume||!worldAccess())continue;obj=buildElsa(item);}else if(isPikachu(item)){if(!pikachuCostume||!worldAccess())continue;obj=buildPikachu(item);}else if(isHat(item))obj=makeHat(ears[1],true,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);rig.add(obj);}else continue;cache.set(item.id,obj);}
-    if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on;}
+    if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on&&!(item.slot==='hands'&&heldItemsHidden);}
    }
    syncPikachuLive();
-   gamstCostume?.syncGamstGrip(T,rig,cache.get('royal-fan')?.visible?cache.get('royal-fan'):cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun'),activeParts.get('L arm skin'));
+   gamstCostume?.syncGamstGrip(T,rig,cache.get('royal-fan')?.visible?cache.get('royal-fan'):cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun')?.visible?cache.get('gamst-watergun'):null,activeParts.get('L arm skin'));
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(equipped));storageWarning=false;}catch{storageWarning=true;}}
   // Each custom Usagi outfit is attached to its own cloned skeleton. Never equip the main rig.
@@ -4463,12 +4473,13 @@ function makeScarf(){
       pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),suit,tail);
       pikachuCostume?.stepPikachuMotion(own.get('pikachu-tail'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.dashJump,motion.dashJump?.stage==='land',calm);
       moonCostume?.stepMoonHair(own.get('moon-hair'),dt,drive,calm);moonCostume?.stepMoonWand(own.get('moon-wand'),dt);
+      for(const item of items)if(item.slot==='hands'){const prop=own.get(item.id);if(prop)prop.visible=!formationDanceLocked(motion.dance);}
       const idle=c.root.visible&&!calm&&canCharacterItemIdle(motion.speed||0,motion.dance);const wand=own.get('moon-wand'),fan=own.get('royal-fan');
       moonCostume?.stepMoonIdle(T,wand,dt,idle&&!!wand?.visible,model);royalCostume?.stepRoyalItem(T,fan,dt,idle&&!!fan?.visible,model);
       if(canElectric)pikachuElectric?.stepPikachuElectric(T,model,cloneLimbs,dt,idle&&suit&&tail&&!!own.get('pikachu-tail')?.visible&&!fan?.visible,()=>{},false,{silent:true});
       elsaCostume?.stepElsaClothMotion(own.get('elsa-dress'),own.get('elsa-cape'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
       elsaCostume?.stepElsaHairMotion(own.get('elsa-hair'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
-      const gripBase=activeParts.get('L arm skin'),held=own.get('royal-fan')||own.get('moon-wand')||own.get('gamst-watergun');if(gripBase&&!held){const arm=model.getObjectByName('L arm skin');if(arm)arm.geometry=gripBase;}gamstCostume?.syncGamstGrip(T,model,held,gripBase);
+      const gripBase=activeParts.get('L arm skin'),held=[own.get('royal-fan'),own.get('moon-wand'),own.get('gamst-watergun')].find(o=>o?.visible);if(gripBase&&!held){const arm=model.getObjectByName('L arm skin');if(arm)arm.geometry=gripBase;}gamstCostume?.syncGamstGrip(T,model,held,gripBase);
       phase=(phase+dt*(3+drive*7))%(2*Math.PI);const hat=own.get(avatar.head);if(hat?.userData.hatMotion){const p=hat.children.find(n=>n.isGroup);if(p){p.rotation.z=calm?0:Math.sin(phase)*(.009+.045*drive);p.rotation.x=calm?0:Math.cos(phase*2)*.032*drive;}}
      }};
     }

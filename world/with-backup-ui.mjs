@@ -1,0 +1,34 @@
+import {capture,validateBackup,summary,fingerprint} from './with-backup-core.mjs';
+import {createDriveBackup} from './with-drive-backup.mjs';
+import {createRestore,requireComplete} from './with-backup-restore.mjs';
+import {withExclusiveSave} from './with-save-lock.mjs';
+const home=document.getElementById('homeView');if(home){
+const section=document.createElement('section');section.style.cssText='margin:12px 0;padding:12px;border:1px solid #a78ce9;border-radius:14px;background:#30254f;color:#fff7ff';
+section.innerHTML='<h3 style="margin:0 0 6px">💾 게임 데이터 백업</h3><p style="margin:4px 0 10px;font-size:13px">정식 서버 전용 · 코인과 구매 기록 포함</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button data-export>파일 내보내기</button><button data-import>파일 복원</button><input data-file type="file" accept=".json,application/json" hidden><button data-connect>Google Drive 연결</button><button data-save disabled>Drive 백업</button><button data-read disabled>Drive 백업 확인·다운로드</button><button data-restore disabled>Drive 복원</button><button data-history disabled>이전 백업</button><button data-disconnect disabled>연결 해제</button><button data-recover hidden>중단된 복원 복구</button></div><p data-status role="status" style="font-size:13px;line-height:1.5;margin:8px 0 0">개인용 백업 · 연결은 현재 탭에서만 유지됩니다. 다른 게임 창을 닫은 뒤 복원하세요.</p>';
+home.append(section);const $=q=>section.querySelector(q),status=$('[data-status]'),drive=createDriveBackup({clientId:globalThis.WITH_GOOGLE_CLIENT_ID||'',session:sessionStorage});
+if(!globalThis.WITH_GOOGLE_CLIENT_ID)$('[data-connect]').textContent='Google 연결 (설정 준비 중)';let busy=false,last='',timer=null;
+function available(){return !home.hidden&&home.getClientRects().length>0&&!location.hash.toLowerCase().includes('admin')&&!document.querySelector('iframe');}
+const restore=createRestore({guard:available});
+const safeCapture=()=>withExclusiveSave(()=>{if(!available())throw Error('홈에서만 백업할 수 있습니다.');return capture();});let recovery=true;
+function setRecovery(on){recovery=on;$('[data-recover]').hidden=!on;if(on)status.textContent='중단된 복원 기록이 있습니다. 먼저 원래 데이터로 복구하세요.';sync();}
+function sync(){for(const el of section.querySelectorAll('button'))el.disabled=busy||(recovery&&!el.hasAttribute('data-recover'))||(['save','read','restore','history','disconnect'].some(k=>el.hasAttribute('data-'+k))&&!drive.connected());}
+function download(x){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'}));a.href=url;a.download='with-backup-'+x.createdAt.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function task(fn){if(busy)return;if(recovery&&fn!==recoverTask){status.textContent='먼저 중단된 복원을 복구해 주세요.';return;}if(!available()){status.textContent='게임을 종료하고 홈페이지를 새로고침한 뒤 이용해 주세요.';return;}busy=true;sync();try{await fn();}catch(e){status.textContent=e.message||'백업 실패';}finally{busy=false;sync();}}
+$('[data-export]').onclick=()=>task(async()=>{const x=await safeCapture();download(x);status.textContent='백업 파일 생성 완료 · '+summary(x).balance.toLocaleString()+' 코인';});
+$('[data-connect]').onclick=()=>task(async()=>{if(!globalThis.WITH_GOOGLE_CLIENT_ID)throw Error('Google 인증 설정이 아직 완료되지 않았습니다. 파일 백업은 이용할 수 있습니다.');if(!confirm('Google Drive 파일 접근 권한을 연결합니다. 이 탭 안에서만 만료되는 인증 정보가 유지됩니다. 연결을 해제하거나 탭을 닫으면 종료됩니다.'))return;await drive.connect();last='';status.textContent='Google 연결 완료 · Drive 백업 버튼으로 처음 저장해 주세요.';});
+$('[data-save]').onclick=()=>task(async()=>{const x=await safeCapture(),remote=await drive.inspect();if(remote&&fingerprint(remote)!==fingerprint(x)){const s=summary(remote);if(!confirm('기존 Drive 백업: '+s.balance+' 코인, '+s.createdAt+'\n현재 기기의 데이터로 백업할까요? 기존 데이터는 history에 보관됩니다.'))return;}const saved=await drive.save(x,{confirmOverwrite:true,expectedRemote:remote?fingerprint(remote):null});last=fingerprint(x);status.textContent='Google Drive / WITH / with-backup.json 저장 완료'+(saved.historyWarning?' · 이전 기록 정리 실패 (백업은 정상)':'');});
+$('[data-read]').onclick=()=>task(async()=>{const x=await drive.inspect();if(!x){status.textContent='Drive 백업 없음';return;}validateBackup(x);download(x);status.textContent='Drive 백업 다운로드 · '+summary(x).balance.toLocaleString()+' 코인';});
+async function restoreSnapshot(x){requireComplete(x);const before=await safeCapture(),a=summary(before),b=summary(x);if(!confirm('현재 '+a.balance.toLocaleString()+' 코인 → 백업 '+b.balance.toLocaleString()+' 코인\n백업 일시: '+b.createdAt+'\n현재 데이터는 복구용 파일로 저장합니다. 모든 정식 진행 기록을 교체할까요?'))return;download(before);last='';drive.disconnect();try{await restore.restore(x,{expectedLocal:fingerprint(before)});status.textContent='복원 및 검증 완료 · 새로고침합니다.';location.reload();}catch(e){setRecovery(await restore.pending());throw e;}}
+$('[data-import]').onclick=()=>{if(!busy&&!recovery&&available())$('[data-file]').click();};
+$('[data-file]').onchange=()=>task(async()=>{const f=$('[data-file]').files?.[0];$('[data-file]').value='';if(!f)return;if(f.size>30*1024*1024)throw Error('백업 파일 크기 제한 초과');await restoreSnapshot(JSON.parse(await f.text()));});
+$('[data-restore]').onclick=()=>task(async()=>{const x=await drive.inspect();if(!x)throw Error('Drive 백업 없음');await restoreSnapshot(x);});
+$('[data-history]').onclick=()=>task(async()=>{const rows=await drive.listHistory();if(!rows.length){status.textContent='이전 백업 없음';return;}const panel=document.createElement('div');panel.style.cssText='display:grid;gap:6px;margin:10px 0';section.querySelector('[data-history-list]')?.remove();panel.dataset.historyList='';for(const f of rows.slice(0,10)){const b=document.createElement('button');b.textContent=new Date(f.modifiedTime).toLocaleString()+' 복원';b.onclick=()=>task(async()=>restoreSnapshot(await drive.readHistory(f.id)));panel.append(b);}section.append(panel);status.textContent='복원할 이전 기록을 선택하세요.';});
+async function recoverTask(){await restore.recover();setRecovery(false);status.textContent='원래 데이터 복구 완료 · 새로고침합니다.';location.reload();}
+$('[data-recover]').onclick=()=>task(recoverTask);
+$('[data-disconnect]').onclick=()=>{drive.disconnect();last='';status.textContent='연결 해제됨';sync();};
+function auto(){if(recovery||!drive.autoReady()||document.hidden||!available())return;void task(async()=>{const x=await safeCapture(),p=fingerprint(x);if(p===last)return;const saved=await drive.save(x);last=p;status.textContent='자동 백업 확인 완료 · '+new Date().toLocaleTimeString()+(saved.historyWarning?' · 이전 기록 정리 실패':'');});}
+timer=setInterval(()=>{sync();auto();},300000);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+window.addEventListener('hashchange',()=>setTimeout(auto,500));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(auto,500);});
+sync();void restore.pending().then(on=>{setRecovery(on);if(!on&&drive.connected()){status.textContent='Google 연결 유지 중';setTimeout(auto,800);}}).catch(e=>{setRecovery(true);status.textContent='복구 기록 확인 실패 · '+e.message;});}

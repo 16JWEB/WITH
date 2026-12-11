@@ -1,6 +1,13 @@
 const waistSections=[[0,6.18],[9.95,13.25]];
 const threeFingerSections=[[6.96,9.65],[26.42,39.60]];
 const pinky=[13.54,17.18];
+const promiseStart=20, fistStart=21.72, fistClosed=21.80;
+const whistleStart=23.45, whistleHeld=23.55;
+
+function ramp(t,start,end){
+    const u=clamp((t-start)/(end-start),0,1);
+    return u*u*(3-2*u);
+}
 
 function phase(t,[start,end],fade=.1){
     if(t<start||t>=end)return 0;
@@ -13,17 +20,44 @@ export function arrest2HandCue(seconds,side){
     if(sweepWeight)return {pose:'threeFinger',weight:sweepWeight};
     const pinkyWeight=side==='right'?phase(seconds,pinky,.065):0;
     if(pinkyWeight)return {pose:'pinky',weight:pinkyWeight};
+    if(side==='right'&&seconds>=19.92&&seconds<=fistStart){
+        return {pose:'promise',weight:ramp(seconds,19.92,promiseStart)};
+    }
+    if(seconds>fistStart&&seconds<fistClosed){
+        const close=ramp(seconds,fistStart,fistClosed);
+        return side==='right'
+            ?{pose:'fist',weight:1,promise:1-close}
+            :{pose:'fist',weight:close};
+    }
+    if(side==='left'&&seconds>=whistleStart&&seconds<25.94){
+        const grip=ramp(seconds,whistleStart,whistleHeld);
+        return {pose:'whistle',weight:1-ramp(seconds,25.78,25.94),grip};
+    }
+    const fistEnd=side==='left'?whistleStart:25.10;
+    if(seconds>=fistClosed&&seconds<fistEnd){
+        return {pose:'fist',weight:side==='left'?1:1-ramp(seconds,25.00,fistEnd)};
+    }
     const waist=Math.max(...waistSections.map((section,i)=>
         i===0&&seconds>=0&&seconds<section[0]+.1?1:phase(seconds,section)));
     return waist?{pose:'waist',weight:waist}:null;
 }
 
-export function arrest2FingerAngles(pose){
-    return Array.from({length:5},(_,i)=>{
-        if(pose==='waist')return [.20,.29,.22];
-        const straight=pose==='threeFinger'?i<3:i===4;
-        return straight?[.035,.045,.035]:[i===0?.44:1.02,1.22,.85];
-    });
+const straight=[.035,.045,.035];
+const thumb=[.44,1.22,.85], curled=[1.02,1.22,.85], relaxed=[.20,.29,.22];
+const poses={
+    waist:Array(5).fill(relaxed),
+    threeFinger:[straight,straight,straight,curled,curled],
+    pinky:[thumb,curled,curled,curled,straight],
+    promise:[straight,curled,curled,curled,straight],
+    fist:[thumb,curled,curled,curled,curled],
+    whistle:[[.36,.68,.57],[.75,.72,.51],curled,curled,curled],
+};
+
+export function arrest2FingerAngles(pose,promise=0,grip=1){
+    const from=promise?poses.promise:grip<1?poses.fist:null;
+    const weight=promise||1-grip;
+    const target=poses[pose];
+    return from?target.map((digit,i)=>digit.map((angle,j)=>angle+(from[i][j]-angle)*weight)):target;
 }
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -100,16 +134,21 @@ export function createLeniArrest2Fix(T,rig){
         if(!upper||!elbow||!wrist||!hip||chains.some(finger=>finger.some(n=>!n)))continue;
         const point=node=>node.getWorldPosition(new T.Vector3());
         const along=point(chains[2][0]).sub(point(wrist)).normalize();
-        const palm=point(chains[1][0]).sub(point(chains[4][0])).cross(along).normalize()
+        const across=point(chains[1][0]).sub(point(chains[4][0])).normalize();
+        const palm=across.clone().cross(along).normalize()
             .multiplyScalar(side==='right'?1:-1);
         const inverse=wrist.getWorldQuaternion(new T.Quaternion()).invert();
         const restBasis=basis(T,along.clone().applyQuaternion(inverse),palm.clone().applyQuaternion(inverse));
-        const fingers=chains.map(chain=>chain.map((bone,i)=>{
+        const fingers=chains.map((chain,digit)=>chain.map((bone,i)=>{
             const ray=i<2?point(chain[i+1]).sub(point(bone)):point(bone).sub(point(chain[i-1]));
             let axis=ray.normalize().cross(palm).normalize();
             if(axis.lengthSq()<1e-6)axis=along.clone().cross(palm);
-            axis.applyQuaternion(bone.getWorldQuaternion(new T.Quaternion()).invert());
-            return {bone,axis,rest:bone.quaternion.clone()};
+            const inverse=bone.getWorldQuaternion(new T.Quaternion()).invert();
+            axis.applyQuaternion(inverse);
+            const spread=i===0&&(digit===0||digit===4)
+                ?ray.cross(across).normalize().multiplyScalar(digit===0?1:-1).applyQuaternion(inverse)
+                :null;
+            return {bone,axis,spread,rest:bone.quaternion.clone()};
         }));
         corrections.push({side,upper,elbow,wrist,hip,restBasis,fingers});
     }
@@ -145,9 +184,11 @@ export function createLeniArrest2Fix(T,rig){
                 const direction=up.clone().negate().addScaledVector(forward,-.14);
                 orientPalm(T,part.wrist,part.restBasis,direction,outside,cue.weight);
             }
-            const bends=arrest2FingerAngles(cue.pose);
-            part.fingers.forEach((chain,i)=>chain.forEach(({bone,axis,rest},j)=>{
+            const bends=arrest2FingerAngles(cue.pose,cue.promise,cue.grip);
+            const promise=cue.pose==='promise'?1:cue.promise??0;
+            part.fingers.forEach((chain,i)=>chain.forEach(({bone,axis,spread,rest},j)=>{
                 const target=rest.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,bends[i][j]));
+                if(spread&&promise)target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
                 bone.quaternion.slerp(target,cue.weight);
             }));
         }
@@ -163,4 +204,18 @@ export function fixUsagiArrest2Waist(T,rig,arm,side,weight){
     const down=new T.Vector3(0,-1,-.15).applyQuaternion(rotation);
     const outward=new T.Vector3(side==='right'?-1:1,0,0).applyQuaternion(rotation);
     orientPalm(T,wrist,restBasis,down,outward,weight);
+}
+
+export function fixUsagiArrest2Whistle(T,shell,arm,weight){
+    const face=shell.shell;
+    // Stay beside the mouth and leave room for the rounded hand mesh.
+    const x=.23,y=.91,scale=face.scale.y;
+    const z=(shell.frontAt(x*scale,y*scale)??0)/scale+.17;
+    const target=face.localToWorld(new T.Vector3(x,y,z));
+    aimArrest2Arm(T,...arm.bones,target,weight);
+    const rotation=face.getWorldQuaternion(new T.Quaternion());
+    const along=new T.Vector3(-.64,1,0).applyQuaternion(rotation);
+    const palm=new T.Vector3(0,0,-1).applyQuaternion(rotation);
+    const restBasis=basis(T,new T.Vector3(0,-1,0),new T.Vector3(0,0,1));
+    orientPalm(T,arm.bones[2],restBasis,along,palm,weight);
 }

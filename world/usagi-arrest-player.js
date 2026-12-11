@@ -3,7 +3,7 @@ import {createDynamicHand} from './arrest2-dynamic-hand.js';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
-import {arrest2FingerAngles,arrest2HandCue,fixUsagiArrest2Waist} from './arrest2-quick-fix.mjs';
+import {arrest2FingerAngles,arrest2HandCue,fixUsagiArrest2Waist,fixUsagiArrest2Whistle} from './arrest2-quick-fix.mjs';
 
 const stride=219,header=12,units=8192;
 const clipRequests=new Map();
@@ -80,17 +80,21 @@ export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={
             for(const {arm,side,skin,hand,original} of hands){
                 const cue=quickFix?arrest2HandCue(seconds,side):null;
                 if(cue?.pose==='waist')fixUsagiArrest2Waist(T,rig,arm,side,cue.weight);
+                if(cue?.pose==='whistle')fixUsagiArrest2Whistle(T,shell,arm,cue.weight*cue.grip);
                 hand.setUpperExtension(Math.max(0,-arm.bones[1].position.y-.219));
                 const originalAmount=value();
                 const amount=cue?T.MathUtils.lerp(originalAmount,cue.pose==='waist'?.76:.95,cue.weight):originalAmount;
                 const geometry=quickFix||amount>1e-5?hand.geometry:original;
                 if(skin.geometry!==geometry){skin.geometry=geometry;skin.updateMorphTargets();}
-                const bends=cue?arrest2FingerAngles(cue.pose):null;
+                const bends=cue?arrest2FingerAngles(cue.pose,cue.promise,cue.grip):null;
+                const promise=cue?.pose==='promise'?1:cue?.promise??0;
                 for(const [i,digit] of hand.digits.entries()){
                     for(const [j,bone] of digit.bones.entries()){
                         orient(bone.quaternion);
                         if(cue){
-                            const spread=i===0&&j===0&&cue.pose==='threeFinger'?(side==='right'?-.25:.25):0;
+                            const spread=j===0
+                                ?(side==='right'?-1:1)*(i===0?(cue.pose==='threeFinger'?.25:promise*.38):i===4?-promise*.22:0)
+                                :0;
                             fingerShape.setFromEuler(fingerEuler.set(-bends[i][j],0,spread));
                             bone.quaternion.slerp(fingerShape,cue.weight);
                         }

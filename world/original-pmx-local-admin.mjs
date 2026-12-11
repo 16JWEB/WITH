@@ -46,7 +46,7 @@ async function load(T,file){
 export function installOriginalPmx(T,{player,rig,anchor,canAccess,notify}){
  const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
  const open=document.createElement('button'),reset=document.createElement('button'),turn=document.createElement('button');
- for(const [b,label] of [[open,'Felix 원본 ZIP'],[reset,'우사기 복원'],[turn,'방향 180°']]){
+ for(const [b,label] of [[open,'Felix / 레니 원본 ZIP'],[reset,'우사기 복원'],[turn,'방향 180°']]){
   b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:42px;background:#35465d';row.append(b);
  }
  const pick=document.createElement('input');pick.type='file';pick.accept='.zip,application/zip';pick.hidden=true;row.append(pick);

@@ -361,7 +361,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=24');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=25');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -1262,8 +1262,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=1');
- let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null;
- function chooseMotionPreview(kind){motionPreviewKind=kind;motionPreviewSerial++;}
+ let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null,playInlineDance=null,stopInlineDance=null;
+ const danceOwned=new Set();let danceOwnershipLoading=false,dancePurchaseBusy=false;
+ async function refreshDanceOwned(){if(danceOwnershipLoading||!withCoinWallet)return;danceOwnershipLoading=true;try{const r=await withCoinWallet.readDanceOwnership();if(r.ok){danceOwned.clear();r.ids.forEach(id=>danceOwned.add(id));}}finally{danceOwnershipLoading=false;}if(motionTab==='dance')renderMotion();}
+ function chooseMotionPreview(kind){stopInlineDance?.();motionPreviewKind=kind;motionPreviewSerial++;}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
  if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
@@ -1272,7 +1274,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();academyWindowFit?.();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
  function buildMotionPanel(panel){
   panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
-  for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');renderMotion();};
+  for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');renderMotion();if(motionTab==='dance')void refreshDanceOwned();};
  }
  function renderMotion(){
   const panel=academyMode?motionDialog?.querySelector('.with-motion-panel'):motionInventoryPanel;if(!panel)return;
@@ -1291,12 +1293,19 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     const play=document.createElement('button');play.type='button';play.className='motion-preview-play';play.textContent='미리보기';play.setAttribute('aria-label',name+' 미리보기');play.onclick=()=>chooseMotionPreview(key);controls.append(pick,play);row.append(controls);list.append(row);}
    return;
   }
-  const pending=document.createElement('div');pending.setAttribute('role','status');pending.className='motion-pending';pending.textContent='준비 중';list.append(pending);
-  if(academyMode){const price=document.createElement('p');price.style.cssText='margin:3px 0;text-align:center;font-size:12px';price.textContent='출시 예정가 · 1곡 '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';list.append(price);}
-  // Existing verified preview routes only; unfinished tracks remain unavailable for purchase.
-  if(adminWorld&&hasAdminAccess()&&worldAccess()){
-   for(const [id,route] of [['firestarter','usagi'],['arrest','arrest']]){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=DANCE_PRODUCTS[id].name;const play=document.createElement('button');play.type='button';play.textContent='기존 안무 · 음원 검수';play.onclick=()=>{if(!worldAccess()||!hasAdminAccess())return;try{if(parent===window||parent.withWorldAccess?.(window)!==true)throw Error('access');const picker=parent.document.getElementById('motionDance');if(!picker||![...picker.options].some(o=>o.value===route))throw Error('route');picker.value=route;parent.location.hash='admin-motion';}catch{panel.querySelector('[data-error]').textContent='관리자 모션검증 메뉴에서 재생해 주세요.';}};row.append(title,play);list.append(row);}
+  const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
+  for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
+   const row=document.createElement('div');row.className='dance-product-row';
+   const title=document.createElement('strong');title.textContent=product.name;
+   const price=document.createElement('small');price.textContent='우사기 · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const controls=document.createElement('div');controls.className='dance-product-controls';
+   const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!allowed;play.onclick=()=>{if(allowed&&worldAccess())void playInlineDance?.(id);};
+   const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=danceOwned.has(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||danceOwned.has(id)||dancePurchaseBusy;
+   buy.onclick=async()=>{if(!academyMode||!allowed||!worldAccess()||dancePurchaseBusy||danceOwned.has(id))return;if(!confirm(product.name+' · 2,000 위드코인으로 테스트 구매할까요?'))return;dancePurchaseBusy=true;buy.disabled=true;
+    let message='구매 실패';try{const r=await withCoinWallet.purchaseDance(id,DANCE_PRICE);if(r.ok){danceOwned.add(id);message='구매 완료 · '+r.balance.toLocaleString('ko-KR')+' 위드코인 남음';}else message=r.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패: '+r.code;}catch(e){message='구매 실패: '+e.message;}finally{dancePurchaseBusy=false;renderMotion();panel.querySelector('[data-error]').textContent=message;}};
+   controls.append(play,buy);row.append(title,price,controls);list.append(row);
   }
+  if(!allowed){const info=document.createElement('small');info.textContent='안무 검수 중 · 관리자 테스트에서 미리보기 및 구매 가능';list.append(info);}
  }
  // Shared inventory/academy window drag, independent of preview gestures.
  function attachMovableWorldWindow(dialog,dragHead,{center=false,modal=false}={}){
@@ -1358,6 +1367,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    #motionAcademyDialog .with-motion-panel{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
    #motionAcademyDialog .with-motion-panel [data-tabs]{flex:0 0 auto}
    #motionAcademyDialog .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+   #motionAcademyDialog .dance-product-row,.with-motion-panel .dance-product-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 7px;padding:7px 2px;border-bottom:1px solid #d7c9e8;align-items:center}
+   .dance-product-row strong{grid-column:1;white-space:normal!important;overflow-wrap:anywhere;min-width:0;font-size:13px}.dance-product-row small{grid-column:1;font-size:11px;color:#695781}
+   .dance-product-controls{grid-column:2;grid-row:1/3;display:flex;gap:4px;align-items:center}.dance-product-controls button{font-size:12px;white-space:nowrap}.dance-product-controls .dance-buy:not(:disabled){background:#eac875!important;color:#433016!important;border-color:#b58f43!important}
+   .dance-transport{display:flex;align-items:center;gap:5px;flex:0 0 auto;font-size:11px}.dance-transport[hidden]{display:none!important}.dance-transport input{min-width:0;flex:1;accent-color:#705492;touch-action:pan-x}.dance-transport span{white-space:nowrap}.dance-transport button{white-space:nowrap;font-size:11px}
    #motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
    html body #motionAcademyDialog button,html body .with-motion-panel button{border:1px solid #bba8d7;border-radius:8px;background:#e8e0f1;color:#30233f;min-height:32px;padding:4px 6px;font-weight:750;touch-action:manipulation}
    html body #motionAcademyDialog .with-motion-panel [data-tabs] button[aria-pressed=true],html body #avatarInventory .with-motion-panel [data-tabs] button[aria-pressed=true]{background:#705492!important;border-color:#594174!important;color:#fff!important;font-weight:800;box-shadow:inset 0 0 0 1px #ffffff30}
@@ -1397,15 +1410,15 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
    /* Academy: size the settings from their content, not a fixed 150px scroll pane. */
    html body #motionAcademyDialog{width:min(460px,calc(100vw - 16px));height:min(390px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh));padding:8px}
-   html body #motionAcademyDialog[open]{grid-template-rows:auto minmax(0,1fr) auto;gap:5px}
+   html body #motionAcademyDialog[open]{grid-template-rows:auto minmax(0,1fr) minmax(82px,38%);gap:5px}
    html body #motionAcademyDialog [data-head]{margin:0;gap:6px}
    html body #motionAcademyDialog h2{font-size:17px;line-height:1.2}
    html body #motionAcademyDialog [data-close]{min-height:32px;padding:3px 9px}
    html body #motionAcademyDialog .avatar-preview-section>h3{display:none}
    html body #motionAcademyDialog .preview-tools{margin:3px 0 0;gap:3px}
    html body #motionAcademyDialog .preview-tools button{min-height:30px}
-   html body #motionAcademyDialog .with-motion-panel{overflow:visible}
-   html body #motionAcademyDialog .with-motion-panel [data-list]{flex:0 0 auto;overflow:visible}
+   html body #motionAcademyDialog .with-motion-panel{overflow:hidden;min-height:0}
+   html body #motionAcademyDialog .with-motion-panel [data-list]{flex:1 1 auto;overflow-y:auto;min-height:0}
    html body #motionAcademyDialog .with-motion-panel [data-tabs]{padding:0 0 3px}
    html body #motionAcademyDialog .with-motion-panel .motion-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:4px;padding:4px 0}
    html body #motionAcademyDialog .motion-row strong{font-size:12px;white-space:nowrap}
@@ -1418,7 +1431,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     html body #motionAcademyDialog{width:min(640px,calc(100vw - 16px));height:min(290px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
     html body #motionAcademyDialog[open]{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr)}
     html body #motionAcademyDialog [data-head]{grid-column:1/-1}
-    html body #motionAcademyDialog .with-motion-panel{justify-content:center}
+    html body #motionAcademyDialog .with-motion-panel{justify-content:flex-start}
    }
    /* Only exceptionally short viewports may scroll the whole modal; no nested list scrollbar. */
    @media(max-height:250px){html body #motionAcademyDialog[open]{overflow-y:auto;grid-template-rows:auto minmax(72px,1fr) auto}html body #motionAcademyDialog[open] [data-academy-preview]{min-height:72px}}
@@ -4110,7 +4123,7 @@ function makeScarf(){
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
   const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status'),previewSection=dialog.querySelector('.avatar-preview-section'),homePreviewLayout=dialog.querySelector('.avatar-layout');
-  let academyPreviewMode=false,motionPreviewState=null,previewMotionWasActive=false,previewMotionAt=0;
+  let academyPreviewMode=false,motionPreviewState=null,previewMotionWasActive=false,previewMotionAt=0,inlineDance=null,inlineDanceRequest=0;
   let previewScene=null,previewRig=null,previewCamera=null,previewEar=null,previewActive=false,previewDirty=true,previewAppearanceRevision=-1;
   let previewYaw=0,previewPitch=.06,previewZoom=1,previewPanX=0,previewPanY=0,previewW=0,previewH=0;
   let previewCanvas=null,previewCtx=null;
@@ -4192,7 +4205,7 @@ function makeScarf(){
    previewStatus.textContent='';
   }
   function stopPreview(){
-   previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
+   stopInlineDance?.();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
    if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
@@ -4247,12 +4260,22 @@ function makeScarf(){
    }else{p.trail.clear();p.wind.clear();}
    p.trail.update(dt);p.wind.update(dt);p.stage=stage;previewDirty=true;
   }
-  startAcademyMotionPreview=()=>{if(previewActive)stopPreview();academyPreviewMode=true;motionDialog.querySelector('[data-academy-preview]').append(previewSection);startPreview();};
+  stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
+   playInlineDance=async id=>{
+    const ticket=++inlineDanceRequest;try{
+     if(!previewActive||!adminWorld||!hasAdminAccess()||!worldAccess())return;
+     if(!inlineDance){const {createInlineDance}=await import('./motion-dance-inline-admin.mjs?v=1');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
+      inlineDance=createInlineDance(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
+     }
+     if(ticket===inlineDanceRequest)await inlineDance.select(id);
+    }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}
+   };
+   startAcademyMotionPreview=()=>{if(previewActive)stopPreview();academyPreviewMode=true;motionDialog.querySelector('[data-academy-preview]').append(previewSection);startPreview();};
   stopAcademyMotionPreview=()=>{if(!academyPreviewMode)return;stopPreview();academyPreviewMode=false;homePreviewLayout.prepend(previewSection);};
   function previewFrame(){
    if(!previewActive)return;
    const activeDialog=academyPreviewMode?motionDialog:fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
-   try{stepMotionPreview(performance.now());}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
+   try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1)return;
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}

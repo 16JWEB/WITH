@@ -38,10 +38,10 @@ export function fashionBatchPlan(w,old,id,expected=null,now=Date.now()){
  return {ok:true,duplicate:false,balance:next.balance,revision:next.revision,amount,receipts,next};
 }
 const validDanceReceipt=(old,id)=>old?.id==='shop:dance-v1:'+id&&old.kind==='spend'&&old.source==='shop'&&old.productId===id&&validInt(old.amount)&&old.amount>0;
-export function dancePurchasePlan(w,old,id,expected=null,now=Date.now()){
+export function dancePurchasePlan(w,old,id,expected=null,now=Date.now(),adminTest=false){
  const product=danceProduct(id);if(!product)return fail('invalid');if(!validWallet(w))return fail('corrupt');
  if(old!==undefined){if(!validDanceReceipt(old,id))return fail('corrupt');return {ok:true,duplicate:true,balance:w.balance,revision:w.revision,productId:id};}
- if(!canPurchaseDance(id))return fail('preview-only');if(expected!==null&&expected!==product.price)return fail('price-changed');
+ if(!canPurchaseDance(id)&&!adminTest)return fail('preview-only');if(expected!==null&&expected!==product.price)return fail('price-changed');
  const r=applyOperation(w,undefined,'spend',{source:'shop',id:'dance-v1:'+id,amount:product.price},now);
  return r.ok?{...r,receipt:{...r.receipt,productId:id},productId:id}:r;
 }
@@ -212,10 +212,10 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   });return access()&&!disposed?r:fail('denied');}catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
  async function purchaseDance(id,expected=null){
-  if(disposed||!access())return fail('denied');if(!danceProduct(id))return fail('invalid');if(!canPurchaseDance(id))return fail('preview-only');
+  if(disposed||!access())return fail('denied');if(!danceProduct(id))return fail('invalid');if(!canPurchaseDance(id)&&database!==ADMIN_WALLET_DB)return fail('preview-only');
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=wallets.get('wallet'),b=receipts.get('shop:dance-v1:'+id);let n=0;
-    const proceed=run(()=>{if(++n!==2)return;if(disposed||!access()){done(fail('denied'));return;}const p=dancePurchasePlan(a.result,b.result,id,expected);if(p.ok&&!p.duplicate){wallets.put(p.next);receipts.add(p.receipt);delete p.next;}done(p);});a.onsuccess=proceed;b.onsuccess=proceed;
+    const proceed=run(()=>{if(++n!==2)return;if(disposed||!access()){done(fail('denied'));return;}const p=dancePurchasePlan(a.result,b.result,id,expected,Date.now(),database===ADMIN_WALLET_DB);if(p.ok&&!p.duplicate){wallets.put(p.next);receipts.add(p.receipt);delete p.next;}done(p);});a.onsuccess=proceed;b.onsuccess=proceed;
    });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});if(!r.duplicate)try{channel?.postMessage({type:'changed'});}catch{}}return r;
   }catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }

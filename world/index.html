@@ -1242,7 +1242,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
  }
- let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
+ let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarOwnershipReady=()=>false,cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  // Clone presets are independent snapshots; the active-settings key remains unchanged.
@@ -1254,24 +1254,30 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    return {settings:normalizeCloneSettings(p.settings)};
   });
  }
- function readClonePresets(){try{return normalizeClonePresets(JSON.parse(localStorage.getItem(clonePresetKey)||'null'));}catch{return normalizeClonePresets(null);}}
+ function readClonePresetState(){
+  try{const raw=localStorage.getItem(clonePresetKey);if(raw===null)return {ok:true,slots:normalizeClonePresets(null)};
+   const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.length!==clonePresetSlots||parsed.some(p=>p!==null&&(!p||typeof p.settings!=='object'||!p.settings||!Array.isArray(p.settings.layouts)||p.settings.layouts.length!==10)))return {ok:false,slots:normalizeClonePresets(null)};
+   return {ok:true,slots:normalizeClonePresets(parsed)};
+  }catch{return {ok:false,slots:normalizeClonePresets(null)};}
+ }
+ function readClonePresets(){return readClonePresetState().slots;}
  function writeClonePresets(next){try{localStorage.setItem(clonePresetKey,JSON.stringify(next));return true;}catch{return false;}}
  function clonePresetAccess(){return clonePreviewEnabled&&worldAccess()&&cloneAvailableCount()>0&&!formationDanceLocked();}
  function storeClonePreset(index){
   if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return false;
-  const next=readClonePresets();next[index]={settings:normalizeCloneSettings(cloneSettings)};return writeClonePresets(next);
+  const state=readClonePresetState();if(!state.ok)return false;const next=state.slots;next[index]={settings:normalizeCloneSettings(cloneSettings)};return writeClonePresets(next);
  }
  function deleteClonePreset(index){
   if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return false;
-  const next=readClonePresets();next[index]=null;return writeClonePresets(next);
+  const state=readClonePresetState();if(!state.ok)return false;const next=state.slots;next[index]=null;return writeClonePresets(next);
  }
  function loadClonePreset(index){
   if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return '현재 프리셋을 적용할 수 없습니다.';
-  const p=readClonePresets()[index];if(!p)return '비어 있는 프리셋입니다.';
+  const state=readClonePresetState();if(!state.ok)return '프리셋 읽기 실패 · 기존 데이터를 유지합니다.';const p=state.slots[index];if(!p)return '비어 있는 프리셋입니다.';
   const next=normalizeCloneSettings(p.settings);
   if(next.count>cloneAvailableCount())return '이 프리셋의 분신 인원을 아직 소환할 수 없습니다.';
   if(next.layouts[next.formation-1].members.slice(0,next.count).some(m=>!cloneCharacterAllowed(m.character)))return '이 프리셋에 아직 해금하지 않은 캐릭터가 있습니다.';
-  if(!cloneAvatarRuntime)return '아바타 정보 준비 중 · 다시 시도해 주세요.';
+  if(!cloneAvatarRuntime||!cloneAvatarOwnershipReady())return '아바타 보유 정보 준비 중 · 다시 시도해 주세요.';
   const owned=new Map(cloneAvatarCatalog().map(item=>[item.id,item.slot]));let removed=0;
   for(const layout of next.layouts)for(const m of layout.members)for(const [slot,id] of Object.entries(m.avatar))if(owned.get(id)!==slot){delete m.avatar[slot];removed++;}
   try{localStorage.setItem(cloneSettingsKey,JSON.stringify(next));}catch{return '기기 저장 실패 · 기존 설정을 유지합니다.';}
@@ -1283,7 +1289,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const box=document.createElement('section');box.setAttribute('aria-label','분신술 프리셋');box.style.cssText='display:grid;gap:5px;padding:8px;border:1px solid #a68bc9;border-radius:9px;background:#29344c';
   const title=document.createElement('strong');title.textContent='프리셋 · 5개';title.style.cssText='font-size:13px;color:#e6d6ff';box.append(title);
   const hint=document.createElement('small');hint.textContent='현재 인원·대형·위치·캐릭터·아바타 설정을 저장합니다. 군무 중에는 변경할 수 없습니다.';hint.style.cssText='font-size:11px;color:#b8c8de';box.append(hint);
-  const slots=readClonePresets(),allowed=clonePresetAccess();
+  const state=readClonePresetState(),slots=state.slots,allowed=state.ok&&clonePresetAccess();
   const refresh=message=>{clonePresetNotice=message;renderMotion();};
   for(let i=0;i<clonePresetSlots;i++){
    const p=slots[i],row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:3px;align-items:center';
@@ -1294,7 +1300,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    button('삭제',!allowed||!p,()=>{if(!clonePresetAccess()||!confirm('프리셋 '+(i+1)+'을 삭제할까요?'))return;refresh(deleteClonePreset(i)?'프리셋 삭제 완료':'삭제 실패 · 기존 프리셋 유지');});
    box.append(row);
   }
-  const notice=document.createElement('small');notice.setAttribute('role','status');notice.textContent=clonePresetNotice;notice.style.cssText='color:#e6d6ff;font-size:11px';box.append(notice);list.append(box);
+  const notice=document.createElement('small');notice.setAttribute('role','status');notice.textContent=state.ok?clonePresetNotice:'프리셋을 읽지 못했습니다. 기존 데이터 보호를 위해 저장·삭제를 잠갔습니다.';notice.style.cssText='color:#e6d6ff;font-size:11px';box.append(notice);list.append(box);
  }
  function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
  // Choreography turns belong to the character, never to the formation coordinate frame.
@@ -3328,7 +3334,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
-  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id));cloneAvatarIcon=setFashionIcon;}
+  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id));cloneAvatarOwnershipReady=()=>ownershipReady;cloneAvatarIcon=setFashionIcon;}
   const AVATAR_SETS=allAvatarSets.filter(set=>(set.id!=='moon'||(worldAccess()&&moonCostume))&&(set.id!=='royal'||(adminWorld&&royalCostume)));
   if(clonePreviewEnabled){
    cloneAvatarSets=()=>AVATAR_SETS.map(set=>({set,parts:ownedSetParts(set,items,isOwned)})).filter(entry=>entry.parts.length);

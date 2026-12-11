@@ -30,7 +30,7 @@ export function createRockForm(T,{player}){
 }
 
  // Hidden transformation pool. Persist unlock only after the reveal completes.
- export function createMysteryForm(T,{player,rock,key,storage=()=>localStorage,random=Math.random}){
+ export function createMysteryForm(T,{player,rock,key,storage=()=>localStorage,random=Math.random,onCue=()=>{}}){
  const colors=[0xe94b58,0xffcf42,0xf48cb7,0x915bc8,0xfff3df,0xf58245];
  const pool=[{id:'rock',unlock:0},{id:'tulip',unlock:10}];
  const saveKey=key+'.mystery.v1';let progress={count:0,unlocked:0};
@@ -50,7 +50,7 @@ export function createRockForm(T,{player}){
  for(let i=0;i<18;i++){const ray=new T.Mesh(new T.SphereGeometry(.055,6,4),gm);glow.add(ray);rays.push(ray);}
  let active=false,form='rock',elapsed=0,reveal=false;
  function show(id){runBlend=runPhase=0;posePlant(0,0);form=id;rock.set(id==='rock');root.visible=id==='tulip';if(root.visible)petals.color.setHex(colors[Math.floor(random()*colors.length)]);}
- function set(on){active=!!on;glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);}
- function update(dt,speed=0){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();}else if(reveal&&elapsed>=2){glow.visible=true;const t=elapsed-2;gm.opacity=.65+.25*Math.sin(t*7);rays.forEach((m,i)=>{const a=i*2.39996+t*2,r=.25+.55*((i/18+t*.5)%1);m.position.set(Math.cos(a)*r,.15+((i*.137+t*.55)%1)*1.1,Math.sin(a)*r);m.scale.setScalar(.7+.6*Math.sin(i+t*4)**2);});}if(form==='rock')rock.update(dt,speed);else posePlant(Math.min(.05,Math.max(0,dt||0)),speed);}
+ function set(on){active=!!on;glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);onCue(form);}
+ function update(dt,speed=0){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');onCue('reveal');progress.unlocked=10;save();}else if(reveal&&elapsed>=2){glow.visible=true;const t=elapsed-2;gm.opacity=.65+.25*Math.sin(t*7);rays.forEach((m,i)=>{const a=i*2.39996+t*2,r=.25+.55*((i/18+t*.5)%1);m.position.set(Math.cos(a)*r,.15+((i*.137+t*.55)%1)*1.1,Math.sin(a)*r);m.scale.setScalar(.7+.6*Math.sin(i+t*4)**2);});}if(form==='rock')rock.update(dt,speed);else posePlant(Math.min(.05,Math.max(0,dt||0)),speed);}
  return {set,update};
  }

@@ -1264,6 +1264,21 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   danceFormationLock=lock;return true;
  }
  function setClonePosition(settings,formation,role,slot){const p=settings.layouts[formation-1].positions,other=p.indexOf(slot);if(other<0||role<0||role>=p.length)return false;[p[role],p[other]]=[p[other],p[role]];return true;}
+ let cloneHandoff=null,pendingCloneArrival=null;
+ if(clonePreviewEnabled)try{
+  const {createCloneHandoff}=await import('./clone-world-adapter.mjs?v=1');
+  cloneHandoff=createCloneHandoff({storage:sessionStorage,key:'WITH.admin.clone.navigation.v1',ttl:120000,validateConfig:c=>Number.isInteger(c?.count)&&c.count>=1&&c.count<=4&&typeof c?.token==='string'&&/^[a-f0-9]{32}$/.test(c.token)&&c.settings?.count===c.count&&Array.isArray(c.settings?.layouts)});
+  const token=mapParams.get('cloneArrival');
+  const saved=cloneHandoff.take(activeMap,houseId||null);
+  if(token&&saved?.token===token&&worldAccess())pendingCloneArrival=saved;
+  if(token){const clean=new URL(location.href);clean.searchParams.delete('cloneArrival');history.replaceState(null,'',clean.href);}
+ }catch(e){console.warn('Clone transition storage unavailable',e);}
+ function saveCloneTransition(map,house,url){
+  if(!cloneHandoff||!url)return;
+  url.searchParams.delete('cloneArrival');
+  if(!cloneFormation||!worldAccess()){cloneHandoff.cancel();return;}
+  try{const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');const settings=normalizeCloneSettings({...cloneSettings,count:cloneFormation});if(cloneHandoff.save({desired:true,config:{token,count:cloneFormation,settings}},map,house))url.searchParams.set('cloneArrival',token);}catch(e){cloneHandoff.cancel();console.warn('Clone handoff unavailable',e);}
+ }
  let cloneFormation=0,formationClones=[],formationAssets=null,formationModule=null,cloneFrameMotion={},cloneFrameDt=0;const cloneBasePose=new WeakMap();const cloneGaitPhases={leni:0,felix:0};
  const clonePreviewButton=clonePreviewEnabled?document.createElement('button'):null,clonePreviewChoices=clonePreviewEnabled?document.createElement('div'):null;
  function disposeFormationMember(c){if(!c)return;c.cancelled=true;c.avatarRuntime?.dispose();c.pmxAvatarRuntime?.dispose();scene.remove(c.root);if(c.native){c.native.dispose();return;}if(c.model){const skeletons=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)skeletons.add(n.skeleton);});for(const skeleton of skeletons)skeleton?.dispose();}}
@@ -1310,7 +1325,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   for(let n=1;n<=4;n++){const b=document.createElement('button');b.type='button';b.textContent=n+'개';b.setAttribute('aria-label','분신 '+n+'개');b.disabled=n>cloneAvailableCount();const selected=!b.disabled&&n===cloneSettings.count;b.setAttribute('aria-pressed',String(selected));b.className='clone-option';b.style.cssText='min-height:40px;min-width:0;padding:4px 2px;border-radius:8px;font-size:13px;font-weight:700';b.disabled=b.disabled||formationDanceLocked();b.onclick=()=>{if(n>cloneAvailableCount()||!worldAccess()||formationDanceLocked())return;cloneSettings.count=n;selectCloneGroup(cloneGroup(cloneSettings.formation));saveCloneSettings();if(cloneFormation)setCloneFormation(n);onChange();};row.append(b);}panel.append(row);return panel;
  }
  function syncCloneSkill(){if(!clonePreviewButton)return;clonePreviewButton.hidden=false;clonePreviewButton.style.display='';clonePreviewButton.setAttribute('aria-expanded',String(!clonePreviewChoices.hidden));clonePreviewButton.replaceChildren();const title=document.createElement('strong');title.className='clone-skill-title';title.append(makeSpellIcon('clone'),document.createTextNode('분신술'));const grade=document.createElement('small');grade.style.cssText='display:block;margin-top:3px;font-size:13px;font-weight:700;color:inherit';grade.textContent='( '+cloneGradeText()+' ) · 소환 가능 '+(cloneLessonReady?cloneAvailableCount()+'개':'확인 중');clonePreviewButton.append(title,grade);if(cloneFormation){const active=document.createElement('small');active.style.cssText='display:block;font-size:11px';active.textContent='대형 '+cloneGroup(cloneSettings.formation)+(cloneVariantLabel(cloneSettings)?' '+cloneVariantLabel(cloneSettings):'')+' / 소환 '+cloneFormation+'개';clonePreviewButton.append(active);}if(!clonePreviewChoices.hidden)renderCloneSkillChoices();}
- function applyCloneLearned(tier){cloneLearnedTier=tier;cloneLessonReady=true;if(tier>0){cloneSettings.count=Math.min(cloneSettings.count,tier);selectCloneGroup(cloneGroup(cloneSettings.formation));}if(cloneFormation>tier)setCloneFormation(0);syncCloneSkill();}
+ function applyCloneLearned(tier){cloneLearnedTier=tier;cloneLessonReady=true;if(tier>0){cloneSettings.count=Math.min(cloneSettings.count,tier);selectCloneGroup(cloneGroup(cloneSettings.formation));}if(cloneFormation>tier)setCloneFormation(0);if(pendingCloneArrival){const saved=pendingCloneArrival;pendingCloneArrival=null;if(tier>0&&worldAccess()){const count=Math.min(saved.count,tier,4);cloneSettings=normalizeCloneSettings({...saved.settings,count});setCloneFormation(count);}}syncCloneSkill();}
  async function refreshCloneLearned(){if(!clonePreviewEnabled)return false;const p=await withCoinWallet?.readCloneLesson();if(!p?.ok){cloneLessonReady=false;syncCloneSkill();refreshCloneBookInventory();return false;}cloneBookStates=p.states;applyCloneLearned(p.tier);refreshCloneBookInventory();return true;}
  function allowedCloneLayouts(){return cloneFormationNames.map((name,i)=>[i+1,'대형 '+(i+1)+' · '+name]);}
  function renderCloneSkillChoices(){
@@ -1498,7 +1513,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.93':'1.97');prepareCheckpointTransition(chosen.id,null);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.93':'1.97');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1998,7 +2013,7 @@ function changeHouse(d){
  doorTransition=true;cancelRoute();keys.clear();resetStick();resetJumpTouch();resetDashTouch();dashTrail.clear();windFX?.clear();skateWindFX?.clear();houseAction.hidden=true;loading.textContent='월드에 진입하는 중';loading.hidden=false;
  const url=new URL(location.href);url.searchParams.set('map',activeMap);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('house');
  if(indoors)url.searchParams.set('fromHouse',d.id);else url.searchParams.set('house',d.id);url.searchParams.set('v',adminWorld?'2.93':'1.97');
- prepareCheckpointTransition(activeMap,indoors?null:d.id);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
+ prepareCheckpointTransition(activeMap,indoors?null:d.id,url);try{location.replace(url.href);return true;}catch(error){cancelCheckpointTransition();doorTransition=false;loading.hidden=true;console.warn(error);return false;}
 }
 function requestDoor(d){
  stopMojiriDance();
@@ -2280,8 +2295,8 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
   if(!checkpointReady||checkpointTransition||!worldAccess())return false;
   snapshotSafe();return checkpoint.write({version:1,map:activeMap,house:houseId||null,position:lastSafePosition,camera:rideState?.cameraBefore||{yaw,pitch,distance}});
  }
- function prepareCheckpointTransition(map,house){saveCheckpoint();checkpointTransition=true;checkpoint.write({version:1,map,house,position:null,camera:null});}
- function cancelCheckpointTransition(){checkpointTransition=false;saveCheckpoint();}
+ function prepareCheckpointTransition(map,house,url){saveCheckpoint();saveCloneTransition(map,house,url);checkpointTransition=true;checkpoint.write({version:1,map,house,position:null,camera:null});}
+ function cancelCheckpointTransition(){cloneHandoff?.cancel();checkpointTransition=false;saveCheckpoint();}
  function initCheckpoint(){
   if(!worldAccess())return;
   if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
@@ -5181,7 +5196,7 @@ function makeScarf(){
    if(indoors&&zone&&chosen.id===activeMap&&entries.some(e=>e.name===zone))url.searchParams.set('adminZone',zone);
    url.searchParams.set('v',document.getElementById('worldVersionNumber').textContent);
    if(towerScenic)setTowerScenic(false);
-   clear();menu(false);prepareCheckpointTransition(chosen.id,null);doorTransition=true;
+   clear();menu(false);prepareCheckpointTransition(chosen.id,null,url);doorTransition=true;
    dialog.close();loading.textContent='월드에 진입하는 중';loading.hidden=false;
    try{location.replace(url.href);}catch(error){doorTransition=false;loading.hidden=true;cancelCheckpointTransition();feedback.textContent='맵 이동에 실패했습니다. 다시 시도해 주세요.';dialog.showModal();toggle.setAttribute('aria-expanded','true');mapButton.setAttribute('aria-expanded','true');console.warn(error);}
   }

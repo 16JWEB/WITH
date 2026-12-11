@@ -50,7 +50,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
  const row=document.createElement('div');row.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
- const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='레니는 기본 원본을 자동 로딩합니다. 서버 파일이 없으면 기기에 등록한 ZIP을 사용합니다.';
+ const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='레니와 Felix는 서버 원본을 자동 로딩합니다. 서버 파일이 없으면 기기에 등록한 ZIP을 사용합니다.';
  const report=message=>{info.textContent=message;notify?.(message);};
  panel.append(row,info);holder.append(launcher,panel);stage.append(holder);
  launcher.onclick=()=>{if(!canAccess())return;panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));};
@@ -76,17 +76,19 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
   setBusy(true);report(label(id)+' 원본 불러오는 중');
   try{
    let file=null;
-   if(id==='leni'){
+   const assets={leni:{name:'Leni.zip',bytes:2655227},felix:{name:'Summer Fest_Felix.zip',bytes:3688136}};
+   const asset=assets[id];
+   if(asset){
     try{
-     const res=await fetch(new URL('./assets/character-test/Leni.zip',import.meta.url),{cache:'default'});
+     const res=await fetch(new URL('./assets/character-test/'+encodeURIComponent(asset.name),import.meta.url),{cache:'no-cache'});
      if(res.ok){
       const candidate=await res.blob();
-      if(candidate.size===2655227){
+      if(candidate.size===asset.bytes){
        const header=new Uint8Array(await candidate.slice(0,4).arrayBuffer());
        if(header[0]===80&&header[1]===75&&header[2]===3&&header[3]===4)file=candidate;
       }
      }
-    }catch(e){console.warn('Bundled Leni unavailable',e);}
+    }catch(e){console.warn('Bundled character unavailable',id,e);}
    }
    if(!canAccess())return;
    if(!file)try{file=await modelStorage('readonly',id);}catch(e){console.warn('Stored model unavailable',e);}

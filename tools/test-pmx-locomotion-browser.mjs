@@ -11,7 +11,7 @@ let report={ok:false};
 try{
  await page.goto(origin+'/__pmx_test__');
  const actual=await page.evaluate(async()=>{
-  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=6'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=2'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=1');
+  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=7'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=3'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=1');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
   for(const [id,file,factory] of [['leni','Leni.zip',createLeniLocomotion],['felix','Summer%20Fest_Felix.zip',createFelixLocomotion]]){
    const response=await fetch('/world/assets/character-test/'+file);if(!response.ok)throw Error('ZIP unavailable '+id);

@@ -19,7 +19,7 @@ export function createLeniLocomotion(T,{mesh,group}){
  const footY=()=>Math.min(...sides.flatMap(s=>[s.foot,s.toe].map(b=>mesh.worldToLocal(b.getWorldPosition(V())).y)));
  const floor=footY();let phase=0,walk=0,skip=0,hop=0,airBlend=0;
  const smooth=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
- const front=sides.reduce((v,s)=>v.add(mesh.worldToLocal(s.toe.getWorldPosition(V())).sub(mesh.worldToLocal(s.foot.getWorldPosition(V()))).z),0)>=0?1:-1;
+ const front=sides.reduce((v,s)=>v+mesh.worldToLocal(s.toe.getWorldPosition(V())).sub(mesh.worldToLocal(s.foot.getWorldPosition(V()))).z,0)>=0?1:-1;
  // Fixed pool, local visual effect only, no hit or movement logic.
  const fx=new T.Group();fx.name='Leni dash jump burst';group.add(fx);fx.visible=false;
  const sphere=new T.SphereGeometry(1,8,6),ringGeo=new T.RingGeometry(.80,1,32);

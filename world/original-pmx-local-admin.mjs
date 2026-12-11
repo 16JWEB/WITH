@@ -1,6 +1,6 @@
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
-import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=1';
+import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=2';
 const DB='WITH.admin.original-pmx.v1',STORE='models';
 function modelStorage(mode,id,file){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('저장소 연결 차단'));req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),op=mode==='readwrite'?store.put(file,id):store.get(id);tx.oncomplete=()=>{db.close();resolve(op.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('저장 실패'));};}catch(e){db.close();reject(e);}};});}
 const ROOT='https://with-local.invalid/';
@@ -67,7 +67,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  const label=id=>id==='leni'?'레니':'Felix';
  const setBusy=value=>{busy=value;for(const b of buttons)b.disabled=value;};
  function remove(){
-  if(!current)return;current.dance?.dispose();player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
+  if(!current)return;current.dance?.dispose();current.locomotion?.dispose();player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
  }
  registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
  registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
@@ -117,10 +117,10 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
    current={id,group,mesh,dance:null,locomotion:null};mesh=null;reset.disabled=turn.disabled=false;
    if(id==='leni')try{current.locomotion=createLeniLocomotion(T,{mesh:current.mesh,group});}catch(e){report('레니 이동 연결 실패: '+e.message);}
-   if(id==='leni'){const selected=current;import('./leni-firestarter-retarget-admin.mjs?v=1').then(async mod=>{const clip=await mod.preloadLeniFirestarter();if(current!==selected||!canAccess())return;selected.locomotion?.reset();selected.dance=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,canAccess:()=>canAccess()&&current===selected&&canDance(),notify:report});report('레니 · 걷기 / 스킵 대시 / FIRESTARTER 시험 연결 준비 완료');}).catch(e=>{if(current===selected)report('레니 안무 연결 실패: '+e.message);});}
+   if(id==='leni'){const selected=current;import('./leni-firestarter-retarget-admin.mjs?v=1').then(async mod=>{const clip=await mod.preloadLeniFirestarter();if(current!==selected||!canAccess())return;selected.locomotion?.reset();selected.dance=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,canAccess:()=>canAccess()&&current===selected&&canDance(),notify:report});report('레니 · 걷기 / 스킵 대시 / 전방 대시 점프 / FIRESTARTER 시험 연결 준비 완료');}).catch(e=>{if(current===selected)report('레니 안무 연결 실패: '+e.message);});}
    const g=current.mesh.geometry;
-   let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · '+(current?.locomotion?'걷기 / 스킵 대시 시험 연결':'이동 가능, 관절 모션 미연결')+saved);
+   let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · '+(current?.locomotion?'걷기 / 스킵 대시 / 대시 점프 시험 연결':'이동 가능, 관절 모션 미연결')+saved);
   }catch(e){dispose(mesh);console.warn('Local PMX failed',e);report('PMX 불러오기 실패: '+(e?.message||e));}
  }
- return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current){rig.visible=false;try{if(current.dance?.active)current.dance.update(performance.now());else current.locomotion?.update(dt,motion);}catch(e){current.dance?.stop();current.locomotion?.reset();current.locomotion=null;report('레니 모션 오류: '+e.message);}}},dispose(){remove();holder.remove();}};
+ return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current){rig.visible=false;try{if(current.dance?.active)current.dance.update(performance.now());else current.locomotion?.update(dt,motion);}catch(e){current.dance?.stop();current.locomotion?.dispose();current.locomotion=null;report('레니 모션 오류: '+e.message);}}},dispose(){remove();holder.remove();}};
 }

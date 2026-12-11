@@ -148,3 +148,52 @@ export function fitLandmarkOrientation({localPrimary,localSecondary,worldPrimary
  const residual=(a,b)=>Math.atan2(m.len(m.cross(a,b)),m.dot(a,b))*180/Math.PI;
  return {delta,world,kind:"inferred",confidence:null,reason:null,primaryResidualDeg:residual(m.rotate(world,l.x),w.x),planeResidualDeg:residual(m.rotate(world,l.y),w.y),localCondition:l.sin,landmarkCondition:w.sin,orientationVerified:false};
 }
+
+// A11d: bounded geometric consensus; no model independence or capture accuracy claim.
+export function compareLandmarkEvidence({frames,landmarkIds,maxDistanceM=.03,maxTimeSkew=.005,assumeCommonWorld=false}={}){
+ if(assumeCommonWorld!==true||!Array.isArray(frames)||frames.length<2||frames.length>8||!Array.isArray(landmarkIds)||!landmarkIds.length||landmarkIds.length>512||new Set(landmarkIds).size!==landmarkIds.length||landmarkIds.some(k=>typeof k!=="string"||!k)||!Number.isFinite(maxDistanceM)||maxDistanceM<=0||!Number.isFinite(maxTimeSkew)||maxTimeSkew<0)throw Error("invalid comparison settings");
+ const ids=new Set(),subject=frames[0]?.subjectId;
+ for(const f of frames){
+  if(!f||typeof f.subjectId!=="string"||!f.subjectId||f.subjectId!==subject||!Number.isFinite(f.time)||f.time<0||f.space!=="world"||f.units!=="m"||f.axes!=="RH_Y_UP_Z_FORWARD"||typeof f.model?.modelId!=="string"||!f.model.modelId||ids.has(f.model.modelId)||!f.landmarks||typeof f.landmarks!=="object"||Array.isArray(f.landmarks))throw Error("invalid comparison frame");
+  ids.add(f.model.modelId);
+ }
+ const sorted=[...frames].sort((a,b)=>a.model.modelId<b.model.modelId?-1:a.model.modelId>b.model.modelId?1:0),times=sorted.map(f=>f.time),time=Math.min(...times),skew=Math.max(...times)-time;
+ if(skew>maxTimeSkew+1e-12)throw Error("time mismatch");
+ const landmarks=Object.create(null),diagnostics=Object.create(null),distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(const id of landmarkIds){
+  const observed=[],inferred=[],missing=[];
+  for(const f of sorted){
+   const s=Object.hasOwn(f.landmarks,id)?f.landmarks[id]:null,modelId=f.model.modelId;
+   if(s===null||s?.kind==="missing"){
+    if(s!==null&&(s.value!==null||s.confidence!==null||s.visibility!=="unknown"))throw Error("invalid missing evidence");
+    missing.push(modelId);continue;
+   }
+   if(!s||!["observed","inferred"].includes(s.kind)||!["visible","occluded","unknown"].includes(s.visibility)||s.kind==="observed"&&s.visibility!=="visible"||!Array.isArray(s.value)||s.value.length!==3||!s.value.every(Number.isFinite)||!(s.confidence===null||Number.isFinite(s.confidence)&&s.confidence>=0&&s.confidence<=1))throw Error("invalid comparison evidence");
+   (s.kind==="observed"?observed:inferred).push({modelId,value:[...s.value]});
+  }
+  const pairs=[],matrix=observed.map(()=>Array(observed.length).fill(0));
+  for(let i=0;i<observed.length;i++)for(let j=i+1;j<observed.length;j++){
+   const d=distance(observed[i].value,observed[j].value);
+   if(!Number.isFinite(d))throw Error("comparison distance overflow");
+   matrix[i][j]=matrix[j][i]=d;
+   pairs.push({models:[observed[i].modelId,observed[j].modelId],distanceM:d});
+  }
+  let winner=[],size=0,ties=0;
+  for(let mask=1;mask<(1<<observed.length);mask++){
+   const group=observed.map((_,i)=>i).filter(i=>mask&(1<<i));
+   if(group.length<size||group.length<2||group.some((a,i)=>group.slice(i+1).some(b=>matrix[a][b]>maxDistanceM)))continue;
+   if(group.length>size){size=group.length;winner=group;ties=1;}else ties++;
+  }
+  const accepted=ties===1&&size>observed.length/2;
+  const reason=accepted?"agreement":observed.length<2?"insufficient-observed":ties>1?"ambiguous-consensus":"no-majority";
+  const group=accepted?winner.map(i=>observed[i]):[];
+  let value=null;
+  if(accepted){
+   value=[0,1,2].map(i=>group.reduce((sum,p)=>sum+p.value[i]/group.length,0));
+   if(!value.every(Number.isFinite))throw Error("fused coordinate overflow");
+  }
+  landmarks[id]=accepted?{value,kind:"inferred",confidence:null,visibility:"unknown"}:{value:null,kind:"missing",confidence:null,visibility:"unknown"};
+  diagnostics[id]={reason,acceptedModels:group.map(p=>p.modelId),rejectedObserved:observed.filter(p=>!group.includes(p)).map(p=>p.modelId),inferredModels:inferred.map(p=>p.modelId),missingModels:missing,pairs,consensusSize:size};
+ }
+ return {time,subjectId:subject,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks,diagnostics,sourceTimes:sorted.map(f=>({modelId:f.model.modelId,time:f.time})),timeSkewSeconds:skew,confidenceCalibrated:false,worldRegistrationVerified:false,captureAccuracyVerified:false,modelIndependenceVerified:false};
+}

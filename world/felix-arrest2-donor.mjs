@@ -2,6 +2,7 @@
 // rather than rebuilding choreography from the lower-fidelity position stream.
 import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs';
 import {bindLeniArrest2} from './leni-arrest2-motion.js?v=donor1';
+import {createProportionSolver} from './pmx-dance-proportions.mjs?v=1';
 const norm=n=>String(n).normalize('NFKC');
 const standard=/^(?:全ての親|センター|グルーブ|腰|下半身|上半身[123]?|首|頭|[左右](?:肩[PC]?|腕|腕捩\d*|ひじ|手捩\d*|手首|足D?|ひざD?|足首D?|足先EX|(?:親指|人指|中指|薬指|小指)[0123]))$/;
 const children=new Map([['腰','上半身'],['上半身','上半身2'],['上半身2','首'],['首','頭']]);
@@ -32,20 +33,22 @@ export async function bindFelixFromLeni(T,target,canPlay){
   source=await loadOriginalPmx(T,await readOriginalPmxZip('leni',canPlay));
   if(!canPlay())throw Error('Playback was cancelled');
   source.updateMatrixWorld(true);target.updateWorldMatrix(true,true);
+  motion=await bindLeniArrest2(T,source);
+  if(!canPlay())throw Error('Playback was cancelled');
   original=target.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
   target.skeleton.pose();target.updateMatrixWorld(true);
   const sb=mapBones(source),tb=mapBones(target),Q=()=>new T.Quaternion(),V=()=>new T.Vector3();
   const rootQ=Q(),inverse=Q(),parentQ=Q(),delta=Q(),wanted=Q(),now=Q(),temp=V();
   const inRigQ=(mesh,b)=>mesh.getWorldQuaternion(Q()).invert().multiply(b.getWorldQuaternion(Q()));
   const inRigP=(mesh,b)=>mesh.worldToLocal(b.getWorldPosition(V()));
-  motion=await bindLeniArrest2(T,source);
-  if(!canPlay())throw Error('Playback was cancelled');
   const required=['腰','下半身','上半身','首','頭',...['左','右'].flatMap(s=>['腕','ひじ','手首','足D','ひざD','足首D'].map(n=>s+n))];
   const missing=required.filter(n=>!sb.has(n)||!tb.has(n));
   if(missing.length)throw Error('Felix donor mapping missing: '+missing.join(', '));
   const ratio=height(target)/height(source);
   if(!Number.isFinite(ratio)||ratio<=0)throw Error('Invalid donor scale');
   const depth=b=>{let n=0;while(b.parent?.isBone){n++;b=b.parent;}return n;};
+  const proportions=createProportionSolver(T,source,target,sb,tb,ratio);
+  const rootNames=new Set(['全ての親','センター','グルーブ']);
   const mapping=[];
   for(const [key,s] of sb){
    const t=tb.get(key);if(!t||(!standard.test(key)&&!motion.animatedBones.has(s.uuid)))continue;
@@ -56,7 +59,8 @@ export async function bindFelixFromLeni(T,target,canPlay){
     const b=inRigP(source,sc).sub(inRigP(source,s)).normalize();
     if(a.lengthSq()>.9&&b.lengthSq()>.9)tq.premultiply(Q().setFromUnitVectors(a,b));
    }
-   const translate=motion.translatedBones.has(s.uuid);
+   // Root displacement only. Never copy translations of elbows, knees, fingers or other fixed-length bones.
+   const translate=rootNames.has(key)&&motion.translatedBones.has(s.uuid);
    mapping.push({s,t,sInv:sq.invert(),tRest:tq,sp:s.position.clone(),tp:t.position.clone(),translate,
     sourceParent:inRigQ(source,s.parent),targetParent:inRigQ(target,t.parent).invert()});
   }
@@ -69,7 +73,8 @@ export async function bindFelixFromLeni(T,target,canPlay){
    target.getWorldQuaternion(rootQ);source.getWorldQuaternion(inverse).invert();
    for(const item of mapping){
     const {s,t,sInv,tRest,sp,tp,translate,sourceParent,targetParent}=item;
-    if(translate)t.position.copy(tp).add(temp.copy(s.position).sub(sp).applyQuaternion(sourceParent).applyQuaternion(targetParent).multiplyScalar(ratio));
+    if(translate)t.position.copy(tp).add(temp.copy(s.position).sub(sp).applyQuaternion(sourceParent).applyQuaternion(targetParent));
+    if(translate){temp.copy(t.position).sub(tp);temp.set(temp.x*proportions.ratios.horizontal,temp.y*proportions.ratios.vertical,temp.z*proportions.ratios.depth);t.position.copy(tp).add(temp);}
     s.getWorldQuaternion(now);
     delta.copy(inverse).multiply(now).multiply(sInv);
     wanted.copy(rootQ).multiply(delta).multiply(tRest);
@@ -77,9 +82,11 @@ export async function bindFelixFromLeni(T,target,canPlay){
     t.quaternion.copy(parentQ.multiply(wanted)).normalize();
     t.updateWorldMatrix(false,false);
    }
+   target.updateMatrixWorld(true);
+   proportions.apply(seconds);
    target.updateMatrixWorld(true);target.skeleton.update();
   }
-  return {duration:motion.duration,apply,diagnostics:{mapped:mapping.length,translation:mapping.filter(x=>x.translate).length},dispose(){
+  return {duration:motion.duration,apply,diagnostics:{mapped:mapping.length,translation:mapping.filter(x=>x.translate).length,proportions:proportions.ratios,segments:proportions.segments},dispose(){
    motion.dispose();restore(original);target.updateMatrixWorld(true);target.skeleton.update();release(source);
   }};
  }catch(e){

@@ -4,7 +4,8 @@ export function createLeniLocomotion(T,{mesh,group}){
  const bind=bones.map(b=>({b,q:b.quaternion.clone(),p:b.position.clone()}));
  const baseY=group.position.y;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
- const get=n=>{const b=byName.get(n);if(!b)throw Error('레니 이동 골격 없음: '+n);return b;};
+ const nativeIndices={'上半身':11,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':68,'左ひじ':73,'左手首':78,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32};
+ const get=n=>{const indexed=bones[nativeIndices[n]],b=indexed?.name===n?indexed:byName.get(n);if(!b)throw Error('레니 이동 골격 없음: '+n);return b;};
  const spine=get('上半身'),head=get('頭'),pelvis=get('下半身');
  const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));
  const rest=new Map(bind.map(x=>[x.b,x.q]));const e=new T.Euler(0,0,0,'XYZ'),q=Q();
@@ -102,15 +103,23 @@ export function createLeniLocomotion(T,{mesh,group}){
   const a=phase*Math.PI*2,amp=walk+skip,rad=Math.PI/180;
   const desiredHop=air||blocked?0:Math.pow(Math.max(0,Math.sin(a*2-.35)),1.6)*.065*skip;
   hop=blend(hop,desiredHop,22,dt);
-  rotate(spine,(3*walk+7*skip)*rad,Math.sin(a)*4*amp*rad,Math.sin(a)*3*skip*rad);
+  rotate(spine,(3*walk+7*skip)*front*rad,Math.sin(a)*4*amp*rad,Math.sin(a)*3*skip*rad);
   rotate(pelvis,0,-Math.sin(a)*4*amp*rad,Math.sin(a)*2.5*amp*rad);rotate(head,-3*skip*rad,0,-Math.sin(a)*2*skip*rad);
   for(const s of sides){
    const p=a+(s.d===1?0:Math.PI),swing=Math.sin(p),lift=Math.max(0,swing),back=Math.max(0,-swing);
-   const thigh=(-27*swing*walk+(-45*lift+23*back)*skip-12*airBlend)*rad;
-   const knee=(8*walk+32*lift*walk+10*skip+49*lift*skip+15*airBlend)*rad;
-   rotate(s.thigh,thigh,0,s.d*2*skip*rad);rotate(s.shin,knee);rotate(s.foot,-(thigh+knee)*.65+back*8*skip*rad);rotate(s.toe,back*8*skip*rad);
-   s.arm.quaternion.copy(rest.get(s.arm)).multiply(s.armIdle).multiply(q.setFromEuler(e.set((22*swing*walk+17*swing*skip)*rad,0,s.d*(5+24*skip+5*lift*skip)*rad))).normalize();
-   rotate(s.elbow,-(9+16*walk+32*skip+10*lift*skip)*rad);rotate(s.wrist,0,0,-s.d*5*skip*rad);
+   // Drive the native PMX axes in mesh space instead of assuming Euler X is the hinge.
+   rotate(s.thigh);rotate(s.shin);rotate(s.foot);rotate(s.toe);
+   s.arm.quaternion.copy(rest.get(s.arm)).multiply(s.armIdle).normalize();rotate(s.elbow);rotate(s.wrist);
+   const weight=Math.min(1,amp),dashWeight=amp>1e-5?skip/amp:0;
+   if(weight>.001){
+    const hip=swing*(.50+.23*dashWeight),kneeBack=.10+lift*(.62+.34*dashWeight);
+    aim(s.thigh,s.thighAxis,V().set(s.d*.055,-1,front*hip),weight);
+    aim(s.shin,s.shinAxis,V().set(s.d*.035,-1,front*(hip-kneeBack)),weight);
+    aim(s.foot,s.footAxis,V().set(0,-.10-.28*back,front),weight);
+    aim(s.arm,s.armAxis,V().set(s.d*(.13+.22*dashWeight),-.94,front*(-swing*(.42+.10*dashWeight))),weight);
+    aim(s.elbow,s.foreAxis,V().set(s.d*.10,-.80+.25*dashWeight,front*(.24-swing*.35+.30*dashWeight)),weight);
+    rotate(s.toe,back*8*skip*front*rad);rotate(s.wrist,0,0,-s.d*5*skip*rad);
+   }
   }
   if(dashJump&&!blocked){
    const {stage:kind}=dashJump,p=T.MathUtils.clamp(dashJump.progress||0,0,1);

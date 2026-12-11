@@ -50,7 +50,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
  const row=document.createElement('div');row.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
- const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='등록된 레니 또는 Felix 모델을 바로 테스트합니다. 최초 등록은 아래 ZIP 등록 버튼을 사용하세요.';
+ const info=document.createElement('div');info.setAttribute('role','status');info.style.cssText='font-size:12px;line-height:1.4;margin-top:5px;overflow-wrap:anywhere';info.textContent='레니는 기본 원본을 자동 로딩합니다. 서버 파일이 없으면 기기에 등록한 ZIP을 사용합니다.';
  const report=message=>{info.textContent=message;notify?.(message);};
  panel.append(row,info);holder.append(launcher,panel);stage.append(holder);
  launcher.onclick=()=>{if(!canAccess())return;panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));};
@@ -71,7 +71,31 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
  registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
  registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
  leni.onclick=()=>void test('leni');felix.onclick=()=>void test('felix');
- async function test(id){if(!canAccess()||busy)return;setBusy(true);report(label(id)+' 저장 모델 확인 중');try{const file=await modelStorage('readonly',id);if(!canAccess())return;if(!(file instanceof Blob)){report(label(id)+' 원본이 이 기기에 아직 등록되지 않았습니다. 최초 1회 ZIP 등록이 필요합니다.');return;}await showModel(id,file,false);}catch(e){report('저장 모델 읽기 실패: '+(e?.message||e));}finally{setBusy(false);}}
+ async function test(id){
+  if(!canAccess()||busy)return;
+  setBusy(true);report(label(id)+' 원본 불러오는 중');
+  try{
+   let file=null;
+   if(id==='leni'){
+    try{
+     const res=await fetch(new URL('./assets/character-test/Leni.zip',import.meta.url),{cache:'default'});
+     if(res.ok){
+      const candidate=await res.blob();
+      if(candidate.size===2655227){
+       const header=new Uint8Array(await candidate.slice(0,4).arrayBuffer());
+       if(header[0]===80&&header[1]===75&&header[2]===3&&header[3]===4)file=candidate;
+      }
+     }
+    }catch(e){console.warn('Bundled Leni unavailable',e);}
+   }
+   if(!canAccess())return;
+   if(!file)try{file=await modelStorage('readonly',id);}catch(e){console.warn('Stored model unavailable',e);}
+   if(!canAccess())return;
+   if(!(file instanceof Blob)){report(label(id)+' 원본 파일을 찾을 수 없습니다. ZIP 등록으로 테스트할 수 있습니다.');return;}
+   await showModel(id,file,false);
+  }catch(e){report('원본 모델 읽기 실패: '+(e?.message||e));}
+  finally{setBusy(false);}
+ }
  reset.onclick=()=>{remove();report('기존 우사기 복원');};
  turn.onclick=()=>{if(current&&canAccess())current.group.rotation.y+=Math.PI;};
  pick.onchange=async()=>{

@@ -1234,7 +1234,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  function clearFormationClones(){for(const c of formationClones)disposeFormationMember(c);formationClones=[];formationAssets?.clear();formationAssets=null;}
  function makeFormationMember(i,id,source,nodes,avatarKey='',member=null){
   const root=new T.Group(),c={root,id,source,nodes,model:null,copies:[],standing:null,native:null,cancelled:false,error:null,wasSeated:false,returnPose:null,lastPosition:null,avatarKey,avatarRuntime:null};root.name='Formation clone '+(i+1)+' · '+id;root.scale.copy(player.scale);root.visible=false;scene.add(root);
-  if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);if(id==='usagi'&&member?.avatarMode==='custom'&&cloneAvatarRuntime)c.avatarRuntime=cloneAvatarRuntime.attach(c,member.avatar);}catch(e){disposeFormationMember(c);throw e;}return c;}
+  if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);if(id==='usagi'&&member?.avatarMode==='custom'&&cloneAvatarRuntime){try{c.avatarRuntime=cloneAvatarRuntime.attach(c,member.avatar);}catch(e){c.error=e?.message||String(e);console.warn('Clone outfit failed',i,e);setSkillHint('분신 '+(i+1)+' 아바타 연결 실패 · 설정 확인');}}}catch(e){disposeFormationMember(c);throw e;}return c;}
   const canAccess=()=>!c.cancelled&&clonePreviewEnabled&&worldAccess()&&!!cloneFormation;
   (formationModule??=import('./formation-character-admin.mjs?v=2').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
   return c;
@@ -1291,10 +1291,10 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(clone.returnPose&&blocked(x,z))root.visible=false;
    root.position.set(x,y,z);clone.lastPosition={x,z};root.quaternion.copy(player.quaternion);root.scale.copy(player.scale);
    if(clone.native){if(root.visible&&!clone.error){const motion=waiting?{blocked:true,speed:0}:seatPlan&&cloneFrameMotion.seat?{...cloneFrameMotion,seat:{...cloneFrameMotion.seat,height:Math.max(0,benchSeatTop(seat.bench)-y)}}:cloneFrameMotion;try{clone.native.update(cloneFrameDt,motion);}catch(e){root.visible=false;clone.error=e?.message||String(e);console.warn('Independent clone pose failed',clone.id,e);}}else if(clone.error)root.visible=false;continue;}
-   if(!clone.model)continue;
+   if(!clone.model||clone.error){root.visible=false;continue;}
    if(!seat){if(!clone.standing)clone.standing=nodes.map(n=>({position:n.position.clone(),quaternion:n.quaternion.clone(),scale:n.scale.clone()}));else nodes.forEach((n,j)=>{const p=clone.standing[j];p.position.copy(n.position);p.quaternion.copy(n.quaternion);p.scale.copy(n.scale);});}
-   for(let j=0;j<nodes.length;j++){const from=nodes[j],to=copies[j];if(waiting&&clone.standing){const p=clone.standing[j];to.position.copy(p.position);to.quaternion.copy(p.quaternion);to.scale.copy(p.scale);continue;}to.position.copy(from.position);to.quaternion.copy(from.quaternion);to.scale.copy(from.scale);to.visible=j===0&&clone.id==='usagi'?true:from.visible;if(from.isMesh){if(!clone.avatarRuntime?.protectMaterial(from))to.material=from.material;to.geometry=from.geometry;}if(from.morphTargetInfluences&&to.morphTargetInfluences)for(let k=0;k<from.morphTargetInfluences.length;k++)to.morphTargetInfluences[k]=from.morphTargetInfluences[k];}
-   clone.avatarRuntime?.step(cloneFrameDt,cloneFrameMotion);
+   for(let j=0;j<nodes.length;j++){const from=nodes[j],to=copies[j];if(waiting&&clone.standing){const p=clone.standing[j];to.position.copy(p.position);to.quaternion.copy(p.quaternion);to.scale.copy(p.scale);continue;}to.position.copy(from.position);to.quaternion.copy(from.quaternion);to.scale.copy(from.scale);to.visible=j===0&&clone.id==='usagi'?true:from.visible;if(from.isMesh){if(!clone.avatarRuntime?.protectMaterial(from))to.material=from.material;if(!clone.avatarRuntime?.protectGeometry(from))to.geometry=from.geometry;}if(from.morphTargetInfluences&&to.morphTargetInfluences)for(let k=0;k<from.morphTargetInfluences.length;k++)to.morphTargetInfluences[k]=from.morphTargetInfluences[k];}
+   if(clone.avatarRuntime)try{clone.avatarRuntime.step(cloneFrameDt,cloneFrameMotion);}catch(e){clone.error=e?.message||String(e);root.visible=false;console.warn('Clone avatar motion failed',clone.id,e);}
   }
  }
  const rockCss=document.createElement('style');rockCss.textContent='.rock-polymorph #touchJump,.rock-polymorph #touchDash,.rock-polymorph #portalSkill{display:none!important}.rock-polymorph [data-key="Space"],.rock-polymorph [data-key="Shift"]{display:none!important}';document.head.append(rockCss);
@@ -4195,7 +4195,7 @@ function makeScarf(){
      // All new skinned items bind to the cloned body skeleton, not the player's.
      const wear=item=>avatar[item.slot]===item.id&&(!suit||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dress||!['neck','top','bottom'].includes(item.slot));
      const collect=()=>{for(const obj of own.values())resources(obj,geos,mats,textures);};
-     const dispose=()=>{try{pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),false,false);}catch{}for(const obj of own.values())obj.removeFromParent();for(const m of Object.values(materials))sharedM.add(m);for(const g of geos)if(!sharedG.has(g))g.dispose();for(const m of mats)if(!sharedM.has(m))m.dispose();for(const t of textures)if(!sharedT.has(t))t.dispose();};
+     const dispose=()=>{try{gamstCostume?.syncGamstGrip(T,model,null,activeParts.get('L arm skin'));pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),false,false);}catch{}for(const obj of own.values())obj.removeFromParent();for(const m of Object.values(materials))sharedM.add(m);for(const g of geos)if(!sharedG.has(g))g.dispose();for(const m of mats)if(!sharedM.has(m))m.dispose();for(const t of textures)if(!sharedT.has(t))t.dispose();};
      try{
       for(const item of items){if(!wear(item))continue;let obj=null;
        if(isGamst(item)&&gamstAccess(item))obj=buildGamst(model,item);
@@ -4209,9 +4209,9 @@ function makeScarf(){
       collect();pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),suit,tail);
       for(const n of c.copies)if(n.isMesh&&pikaNames.has(n.name)){const list=Array.isArray(n.material)?n.material:[n.material];for(const m of list)if(m&&!sharedM.has(m)&&![...baseMaterials.values()].includes(m))mats.add(m);}
      }catch(e){collect();dispose();throw e;}
-     const protectMaterial=from=>pikaNames.has(from.name)&&baseMaterials.has(from);
+     const protectMaterial=from=>pikaNames.has(from.name)&&baseMaterials.has(from),protectGeometry=from=>from.name==='L arm skin';
      let phase=0;
-     return {protectMaterial,dispose,step(dt,motion){
+     return {protectMaterial,protectGeometry,dispose,step(dt,motion){
       for(let j=0;j<c.nodes.length;j++){const from=c.nodes[j],to=c.copies[j];if(hidden.has(from))to.visible=false;if(from.name==='Tail')to.visible=!tail&&(baseVisibility.get(from)??true);}
       const drive=Math.min(1,Math.max(0,(motion.speed||0)/Math.max(1,RUN_SPEED))),calm=!!(motion.seat||motion.blocked),yaw=c.root.rotation.y;
       pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),suit,tail);
@@ -4219,7 +4219,7 @@ function makeScarf(){
       moonCostume?.stepMoonHair(own.get('moon-hair'),dt,drive,calm);moonCostume?.stepMoonWand(own.get('moon-wand'),dt);
       elsaCostume?.stepElsaClothMotion(own.get('elsa-dress'),own.get('elsa-cape'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
       elsaCostume?.stepElsaHairMotion(own.get('elsa-hair'),dt,drive,yaw,motion.verticalSpeed||0,!!motion.dash,!!motion.air,motion.dashJump?.stage==='land',calm,null);
-      gamstCostume?.syncGamstGrip(T,model,own.get('royal-fan')||own.get('moon-wand')||own.get('gamst-watergun'),activeParts.get('L arm skin'));
+      const gripBase=activeParts.get('L arm skin'),held=own.get('royal-fan')||own.get('moon-wand')||own.get('gamst-watergun');if(gripBase&&!held){const arm=model.getObjectByName('L arm skin');if(arm)arm.geometry=gripBase;}gamstCostume?.syncGamstGrip(T,model,held,gripBase);
       phase=(phase+dt*(3+drive*7))%(2*Math.PI);const hat=own.get(avatar.head);if(hat?.userData.hatMotion){const p=hat.children.find(n=>n.isGroup);if(p){p.rotation.z=calm?0:Math.sin(phase)*(.009+.045*drive);p.rotation.x=calm?0:Math.cos(phase*2)*.032*drive;}}
      }};
     }

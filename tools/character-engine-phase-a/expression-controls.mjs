@@ -1,3 +1,4 @@
+import {motionInterpolation} from './motion-sampler.mjs';
 // A10a: sparse semantic expression controls, independent of skeletal motion and mesh.
 export function normalizeExpression(input,available){
  const names=["blinkL","blinkR","jawOpen","smileL","smileR","browRaiseL","browRaiseR"];
@@ -111,4 +112,44 @@ export function createCoordinatedGaze({def,skeleton,body,m}){
   return {...best,before:before.metrics,candidates,root:[...root],derived:true,meshVerified:false,temporalVerified:false};
  }
  return {solve};
+}
+
+// A10e: bounded local temporal coordination, not a calibrated motion or world angular-speed guarantee.
+export function gazeStepFraction(angleDeg,rateDeg,dt){
+ if(![angleDeg,rateDeg,dt].every(x=>Number.isFinite(x)&&x>=0))throw Error("invalid gaze angular step");
+ return angleDeg===0?1:Math.min(1,rateDeg*dt/angleDeg);
+}
+export function createTemporalCoordinatedGaze({def,skeleton,body,m,neckRateDeg=90,headRateDeg=120,eyeRateDeg=240,maxGapSeconds=.15,yawLimitDeg=35,pitchLimitDeg=25}={}){
+ if(![neckRateDeg,headRateDeg,eyeRateDeg,maxGapSeconds].every(v=>Number.isFinite(v)&&v>0)||![yawLimitDeg,pitchLimitDeg].every(v=>Number.isFinite(v)&&v>=0&&v<=89))throw Error("invalid gaze temporal settings");
+ const staticEngine=createCoordinatedGaze({def,skeleton,body,m}),interp=motionInterpolation(),I=[0,0,0,1],ids=["neck","head","eyeL","eyeR"],rad=Math.PI/180;
+ const qangle=(a,b)=>{a=m.qnorm(a);b=m.qnorm(b);return 4*Math.asin(Math.min(1,m.len(m.sub(a,m.scale(b,m.dot(a,b)<0?-1:1)))/2))/rad;};
+ let last=null,previous=null;
+ function reset(){last=null;previous=null;}
+ function step({time,target=null,pose={},root=[0,0,0]}={}){
+  if(!Number.isFinite(time)||time<0||(last!==null&&time<=last)||!m.finite(root,3)||(target!==null&&!m.finite(target,3)))throw Error("invalid temporal gaze frame");
+  skeleton.forward(pose,root);
+  if(target===null){last=time;previous=null;return {time,pose:{...pose},root:[...root],missing:true,derived:false,resetReason:"missing-target",meshVerified:false};}
+  const dt=last===null?0:time-last,fresh=previous===null||dt>maxGapSeconds+1e-12,reason=fresh?(last===null?"initial":dt>maxGapSeconds+1e-12?"gap":"reappearance"):null;
+  const desired=staticEngine.solve({target,pose,root,yawLimitDeg,pitchLimitDeg}),out={...pose},held=[];
+  for(const id of ["neck","head"]){
+   const goal=body.constrain(id,desired.pose[id]??I).q;
+   if(fresh){out[id]=goal;continue;}
+   const rate=id==="neck"?neckRateDeg:headRateDeg,prev=previous.pose[id],fraction=gazeStepFraction(qangle(prev,goal),rate,dt);
+   const q=body.constrain(id,interp.slerp(prev,goal,fraction)).q;
+   // Projection can move a candidate beyond the speed bound; retain the previous valid delta in that case.
+   if(qangle(prev,q)>rate*dt+1e-8){out[id]=[...prev];held.push(id);}else out[id]=q;
+  }
+  const eyeGoal=staticEngine.solve({target,pose:out,root,allowHead:false,yawLimitDeg,pitchLimitDeg}),angles={};
+  for(const id of ["eyeL","eyeR"]){
+   const g=eyeGoal.eyes[id],yaw=fresh?g.yawDeg:boundedChannelStep(previous.angles[id].yawDeg,g.yawDeg,eyeRateDeg,dt),pitch=fresh?g.pitchDeg:boundedChannelStep(previous.angles[id].pitchDeg,g.pitchDeg,eyeRateDeg,dt),a=yaw*rad,b=pitch*rad;
+   const e=solveEyeGaze({target:[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)],yawLimitDeg,pitchLimitDeg});
+   out[id]=e.rotation;angles[id]={yawDeg:e.yawDeg,pitchDeg:e.pitchDeg};
+  }
+  const w=skeleton.forward(out,root),eyes={};
+  for(const id of ["eyeL","eyeR"]){const v=m.rotate(w[id].rotation,[0,0,1]),d=m.unit(m.sub(target,w[id].position));eyes[id]={...angles[id],residualDeg:Math.atan2(m.len(m.cross(v,d)),m.dot(v,d))/rad};}
+  const angularStepsDeg=fresh?null:Object.fromEntries(ids.map(id=>[id,qangle(previous.pose[id],out[id])]));
+  previous={pose:Object.fromEntries(ids.map(id=>[id,[...out[id]]])),angles:Object.fromEntries(Object.entries(angles).map(([id,v])=>[id,{...v}]))};last=time;
+  return {time,pose:out,root:[...root],eyes,angularStepsDeg,held,missing:false,derived:true,resetReason:reason,eyeRateScope:"local-yaw-pitch-per-axis",bodyRateScope:"local-quaternion-angle",meshVerified:false};
+ }
+ return {step,reset};
 }

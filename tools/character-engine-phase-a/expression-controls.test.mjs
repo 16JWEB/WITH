@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeExpression,solveEyeGaze,boundedChannelStep,createFaceTemporalControl,gazeCandidateBetter,createCoordinatedGaze} from './expression-controls.mjs';
+import {normalizeExpression,solveEyeGaze,boundedChannelStep,createFaceTemporalControl,gazeCandidateBetter,createCoordinatedGaze,gazeStepFraction,createTemporalCoordinatedGaze} from './expression-controls.mjs';
 function verify(check){
  for(let i=0;i<=360;i++){
  const v=i/180-.5,a=normalizeExpression({blinkL:v,jawOpen:.3,smileR:.7},["blinkL","jawOpen","blinkR"]);
@@ -119,3 +119,48 @@ for(const profile of ['male','female','usagi']){
  console.log("A10d coordinated gaze fixture",JSON.stringify({profile,targets:45,improved,maxBeforeDeg:maxBefore,maxAfterDeg:maxAfter}));
 }
 console.log("A10d coordinated gaze assertions:",coordinationChecks);
+
+function verifyGazeStep(check){
+ for(let j=1;j<=360;j++){
+  const angle=j/2,rate=30+j/2,dt=1/(30+j%91),f=gazeStepFraction(angle,rate,dt);
+  check(f>=0&&f<=1,"bounded fraction");
+  check(f*angle<=rate*dt+1e-12,"angular speed bound");
+  check(Math.abs(f*angle-Math.min(angle,rate*dt))<1e-12,"maximal bounded step");
+  check(gazeStepFraction(angle,rate,0)===0,"zero time");
+  check(gazeStepFraction(0,rate,dt)===1,"identical direction");
+  check(gazeStepFraction(angle,rate,10)===1,"no overshoot");
+ }
+}
+let movingGazeChecks=0;const mgc=(v,msg)=>{assert.ok(v,msg);movingGazeChecks++};verifyGazeStep(mgc);
+for(const profile of ['male','female','usagi']){
+ const d=createProfile(profile),s=createSkeleton(d),b=createBodyControls(profile),m=ikMath();
+ for(const fps of [30,60,120]){
+  const e=createTemporalCoordinatedGaze({def:d,skeleton:s,body:b,m,neckRateDeg:90,headRateDeg:120,eyeRateDeg:240});
+  const pose={upperArmL:[0,0,0,1]},root=[.2,0,.1],center=s.forward(pose,root).head.position;
+  const target=a=>m.add(center,[3*Math.sin(a),0,3*Math.cos(a)]);
+  let prev=e.step({time:0,target:target(-1),pose,root}),maxNeck=0,maxHead=0,maxEye=0;
+  mgc(prev.resetReason==="initial","initial");
+  for(let j=1;j<=fps/2;j++){
+   const now=e.step({time:j/fps,target:target(1),pose,root});
+   mgc(now.angularStepsDeg.neck<=90/fps+1e-7,"neck rate");
+   mgc(now.angularStepsDeg.head<=120/fps+1e-7,"head rate");
+   for(const id of ["eyeL","eyeR"]){
+    const p=prev.eyes[id],v=now.eyes[id];
+    mgc(Math.abs(v.yawDeg-p.yawDeg)<=240/fps+1e-7&&Math.abs(v.pitchDeg-p.pitchDeg)<=240/fps+1e-7,"eye rate");
+    mgc(Math.abs(v.yawDeg)<=35+1e-8&&Math.abs(v.pitchDeg)<=25+1e-8,"eye bounds");
+    maxEye=Math.max(maxEye,Math.abs(v.yawDeg-p.yawDeg)*fps,Math.abs(v.pitchDeg-p.pitchDeg)*fps);
+   }
+   mgc(["neck","head"].every(id=>b.constrain(id,now.pose[id]).errorDeg<1e-5),"body bounds");
+   mgc(now.pose.upperArmL===pose.upperArmL&&JSON.stringify(now.root)===JSON.stringify(root),"ownership");
+   mgc(now.derived&&!now.meshVerified,"scope");
+   maxNeck=Math.max(maxNeck,now.angularStepsDeg.neck*fps);maxHead=Math.max(maxHead,now.angularStepsDeg.head*fps);prev=now;
+  }
+  const missing=e.step({time:.5+1/fps,pose,root});
+  mgc(missing.missing&&!Object.hasOwn(missing.pose,"eyeL")&&!missing.derived,"no target no derived gaze");
+  const next=e.step({time:.5+2/fps,target:target(-1),pose,root});mgc(next.resetReason==="reappearance","explicit reseed");
+  const gap=e.step({time:1,target:target(1),pose,root});mgc(gap.resetReason==="gap","gap reset");
+  e.reset();mgc(e.step({time:0,target:target(0),pose,root}).resetReason==="initial","seek reset");
+  console.log("A10e temporal coordinated gaze fixture",JSON.stringify({profile,fps,maxNeckDegS:maxNeck,maxHeadDegS:maxHead,maxEyeAxisDegS:maxEye,finalResidualDeg:Math.max(...Object.values(prev.eyes).map(v=>v.residualDeg))}));
+ }
+}
+console.log("A10e temporal coordinated gaze assertions:",movingGazeChecks);

@@ -48,12 +48,31 @@ export async function bindLeniArrest2(T,rig){
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;
     action.play();
+    // Administrator review: recover the head-only pitch correction from the
+    // interrupted local quick-fix. Keep captured yaw and side tilt.
+    const head=rig.getObjectByName('頭')??rig.skeleton?.bones.find(b=>b.name==='頭');
+    const parentQ=new T.Quaternion(),facing=new T.Quaternion(),inRig=new T.Quaternion(),corrected=new T.Quaternion();
+    const euler=new T.Euler(0,0,0,'XYZ'),downLimit=T.MathUtils.degToRad(3);
+    function levelHead(){
+        if(!head?.parent)return;
+        rig.updateWorldMatrix(true,true);
+        head.parent.getWorldQuaternion(parentQ);
+        rig.getWorldQuaternion(facing);
+        inRig.copy(facing).invert().multiply(parentQ).multiply(head.quaternion);
+        euler.setFromQuaternion(inRig,'XYZ');
+        if(euler.x>downLimit){
+            euler.x=downLimit;
+            head.quaternion.copy(parentQ.invert().multiply(facing).multiply(corrected.setFromEuler(euler))).normalize();
+            head.updateWorldMatrix(false,true);
+        }
+    }
     let previousTime=0;
     return {
         duration:clip.duration,
         apply(seconds){
             if(seconds<previousTime)action.reset().play();
             mixer.setTime(seconds);
+            levelHead();
             previousTime=seconds;
         },
         dispose(){mixer.stopAllAction();mixer.uncacheRoot(rig);}

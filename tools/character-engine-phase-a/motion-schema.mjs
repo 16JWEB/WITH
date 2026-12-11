@@ -197,3 +197,46 @@ export function compareLandmarkEvidence({frames,landmarkIds,maxDistanceM=.03,max
  }
  return {time,subjectId:subject,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks,diagnostics,sourceTimes:sorted.map(f=>({modelId:f.model.modelId,time:f.time})),timeSkewSeconds:skew,confidenceCalibrated:false,worldRegistrationVerified:false,captureAccuracyVerified:false,modelIndependenceVerified:false};
 }
+
+// A11e: temporal evidence rejection; no identity tracking or repair claim.
+export function createLandmarkContinuityGate({landmarkIds,maxSpeedMps=6,perLandmarkSpeed={},maxGapSeconds=.15}={}){
+ if(!Array.isArray(landmarkIds)||!landmarkIds.length||landmarkIds.length>512||new Set(landmarkIds).size!==landmarkIds.length||landmarkIds.some(k=>typeof k!=="string"||!k)||!Number.isFinite(maxSpeedMps)||maxSpeedMps<=0||!Number.isFinite(maxGapSeconds)||maxGapSeconds<=0||!perLandmarkSpeed||typeof perLandmarkSpeed!=="object"||Array.isArray(perLandmarkSpeed)||Object.entries(perLandmarkSpeed).some(([k,v])=>!landmarkIds.includes(k)||!Number.isFinite(v)||v<=0))throw Error("invalid continuity settings");
+ const ids=[...landmarkIds],limits=new Map(ids.map(k=>[k,Object.hasOwn(perLandmarkSpeed,k)?perLandmarkSpeed[k]:maxSpeedMps]));
+ let lastTime=null,subject=null,history=new Map();
+ const missing=()=>({value:null,kind:"missing",confidence:null,visibility:"unknown"});
+ function reset(){lastTime=null;subject=null;history=new Map();}
+ function step(frame){
+  if(!frame||typeof frame.subjectId!=="string"||!frame.subjectId||!Number.isFinite(frame.time)||frame.time<0||lastTime!==null&&frame.time<=lastTime||frame.space!=="world"||frame.units!=="m"||frame.axes!=="RH_Y_UP_Z_FORWARD"||!frame.landmarks||typeof frame.landmarks!=="object"||Array.isArray(frame.landmarks))throw Error("invalid continuity frame");
+  if(subject!==null&&frame.subjectId!==subject)throw Error("subject changed; explicit reset required");
+  const landmarks=Object.create(null),diagnostics=Object.create(null),counts={observed:0,inferred:0,missing:0},next=new Map(history);
+  const globalGap=lastTime!==null&&frame.time-lastTime>maxGapSeconds+1e-12;
+  if(globalGap)next.clear();
+  for(const id of ids){
+   const s=Object.hasOwn(frame.landmarks,id)?frame.landmarks[id]:null,prev=next.get(id),limit=limits.get(id);
+   if(prev&&frame.time-prev.time>maxGapSeconds+1e-12)next.delete(id);
+   if(s===null||s?.kind==="missing"){
+    if(s!==null&&(s.value!==null||s.confidence!==null||s.visibility!=="unknown"))throw Error("invalid missing evidence");
+    landmarks[id]=missing();counts.missing++;diagnostics[id]={status:"missing",speedMps:null,limitMps:limit};continue;
+   }
+   if(!s||!["observed","inferred"].includes(s.kind)||!["visible","occluded","unknown"].includes(s.visibility)||s.kind==="observed"&&s.visibility!=="visible"||!Array.isArray(s.value)||s.value.length!==3||!s.value.every(Number.isFinite)||!(s.confidence===null||Number.isFinite(s.confidence)&&s.confidence>=0&&s.confidence<=1))throw Error("invalid landmark evidence");
+   const prior=next.get(id);
+   let speed=null;
+   if(prior){
+    speed=Math.hypot(...s.value.map((v,i)=>v-prior.value[i]))/(frame.time-prior.time);
+    if(!Number.isFinite(speed))throw Error("landmark speed overflow");
+   }
+   if(speed!==null&&speed>limit+1e-9){
+    landmarks[id]=missing();counts.missing++;diagnostics[id]={status:"speed-rejected",speedMps:speed,limitMps:limit,inputKind:s.kind};continue;
+   }
+   const value=[...s.value];
+   landmarks[id]={value,kind:s.kind,confidence:s.kind==="inferred"?null:s.confidence,visibility:s.visibility};
+   counts[s.kind]++;
+   diagnostics[id]={status:prior?"accepted":lastTime===null?"initial":globalGap?"frame-gap-reseed":"landmark-reseed",speedMps:speed,limitMps:limit,inputKind:s.kind};
+   next.set(id,{time:frame.time,value:[...value]});
+  }
+  // Atomic commit after all requested evidence is validated. Rejected points never become the reference.
+  history=next;lastTime=frame.time;subject=frame.subjectId;
+  return {frame:{time:frame.time,subjectId:frame.subjectId,space:frame.space,units:frame.units,axes:frame.axes,landmarks,counts,model:frame.model?{...frame.model}:undefined,worldRegistrationVerified:false,captureAccuracyVerified:false},diagnostics,frameGap:globalGap,identityVerified:false,confidenceCalibrated:false};
+ }
+ return {step,reset};
+}

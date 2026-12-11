@@ -270,3 +270,36 @@ for(const profile of ["male","female","usagi"])for(const fps of [30,60,120]){
  console.log("A11f pipeline fixture",JSON.stringify({profile,fps,maxEndpointM,rejected:out.counts.rejected}));
 }
 console.log("A11f pipeline assertions:",pipelineChecks);
+
+
+import {exportLandmarkMotionClip,createLandmarkPoseSolver} from './motion-schema.mjs';
+let exportChecks=0;
+const xc=(v,msg)=>{assert.ok(v,msg);exportChecks++};
+for(const profile of ["male","female","usagi"])for(const side of ["L","R"]){
+ const def=createProfile(profile),skeleton=createSkeleton(def),a="upperArm"+side,b="forearm"+side,c="hand"+side,d="index1"+side,e="pinky1"+side,ids=[a,b,c,d,e],root=[.1,.2,.3];
+ const models=["a","b","c"].map(modelId=>({manifest:{modelId,version:"1",license:"test-only",artifactRef:"fixture",units:"m",space:"world",axes:[1,2,3],handedness:"RH"},mapping:ids.map(id=>({source:id,target:id}))}));
+ const pipeline=createLandmarkPipeline({def,skeleton,m:dm,models,landmarkIds:ids,edges:[{joint:b,child:c},{joint:a,child:b}],orientations:[{joint:c,primary:d,secondary:e}],assumeCommonWorld:true,continuity:{maxSpeedMps:10}});
+ const groups=[],expected=[];
+ for(let j=0;j<=120;j++){
+  const t=j/120,pose={[a]:oq([0,0,1],t),[b]:oq([0,1,0],t*.5),[c]:oq([1,2,3],t*2*Math.PI)},w=skeleton.forward(pose,root);expected.push(w);
+  groups.push(models.map((model,i)=>({modelId:model.manifest.modelId,frame:{time:1+t,subjectId:profile,landmarks:Object.fromEntries(ids.filter(id=>j!==60||id!==e).map(id=>[id,{value:w[id].position.map((v,k)=>v+(k===0?(i===2?.2:i===1?.01:0):0)),kind:"observed",visibility:"visible",confidence:.8}]))}})));
+ }
+ const out=pipeline.run({groups,referencePose:{},root});xc(out.orientationFitIntegrated);xc(out.frames.length===121);
+ const settings={result:out,skeleton,skeletonId:profile,clipId:"test",category:"dance",derivedSource:{reference:"fixture",license:"test-only"}};
+ const exported=exportLandmarkMotionClip(settings);
+ xc(exported.timeOrigin===1&&exported.clip.frames[0].time===0);xc(exported.clip.frames[120].time===1);xc(!exported.rootExported&&exported.diagnostics.observedCoverage===0);
+ let maxPalmEndpointM=0;
+ for(let j=0;j<=120;j++){
+  const f=out.frames[j],x=exported.clip.frames[j];xc(x.root.kind==="missing"&&x.joints[a].kind==="inferred"&&x.joints[b].kind==="inferred");
+  if(j===60){xc(f.joints[c].kind==="missing"&&x.joints[c].kind==="missing");continue;}
+  xc(f.joints[c].kind==="inferred"&&x.joints[c].sourceId==="landmark-fit");
+  const pose=Object.fromEntries(Object.entries(f.joints).map(([k,v])=>[k,v.value])),w=skeleton.forward(pose,root),err=dm.len(dm.sub(w[d].position,expected[j][d].position))+dm.len(dm.sub(w[e].position,expected[j][e].position));maxPalmEndpointM=Math.max(maxPalmEndpointM,err);xc(err<1e-8);
+ }
+ assert.throws(()=>createLandmarkPoseSolver({def,skeleton,m:dm,edges:[{joint:c,child:d}],orientations:[{joint:c,primary:d,secondary:e}]}));exportChecks++;
+ assert.throws(()=>exportLandmarkMotionClip({...settings,derivedSource:{reference:"fixture",license:""}}));exportChecks++;
+ assert.throws(()=>exportLandmarkMotionClip({...settings,result:{...out,frames:[{...out.frames[0],joints:{[a]:{kind:"observed",value:[0,0,0,1],confidence:null}}}]}}));exportChecks++;
+ xc(exported.sourceManifests.length===3&&exported.clip.sources[0].kind==="derived","provenance separated");
+ assert.throws(()=>createMotionSchema(skeleton).framePose(exported.clip.frames[0]));exportChecks++;
+ console.log("A11g orientation export fixture",JSON.stringify({profile,side,maxPalmEndpointM}));
+}
+console.log("A11g orientation export assertions:",exportChecks);

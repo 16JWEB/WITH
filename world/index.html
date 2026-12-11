@@ -1409,7 +1409,7 @@ async function startArrest2Test(){
    primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
    primedPlay=primedAudio.play().then(()=>null,e=>e);
   }
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=gun-clearance3');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=shared-preview4');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -1739,6 +1739,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(motionTab==='clone'){if(!academyMode)renderCloneSettings(list);return;}
   const owned=motionLoadout.owned,selected=motionLoadout.value;
   if(motionTab!=='dance'){
+   if(motionTab==='move'&&adminWorld){const walk=document.createElement('button');walk.type='button';walk.className='motion-preview-play';walk.textContent='걷기 미리보기';walk.onclick=()=>chooseMotionPreview('walk');list.append(walk);}
    const rows=motionTab==='move'?[['대시','dash','전력질주(기본)'],['대시점프','jump','전방도약(기본)']]:[['이펙트','effect','없음(기본)']];
    for(const [name,key,basic] of rows){const row=document.createElement('div');row.className='motion-row';const title=document.createElement('strong');title.textContent=name;row.append(title);
     const controls=document.createElement('div');controls.className='motion-row-controls';
@@ -1767,7 +1768,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     if(adminWorld&&id==='arrest')continue; // Retire legacy Arrest from test UI; keep ownership and assets.
    const row=document.createElement('div');row.className='dance-product-row';
    const title=document.createElement('strong');title.textContent=product.name;
-   const price=document.createElement('small');price.textContent='우사기 · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const price=document.createElement('small');price.textContent=(id==='arrest2'?'우사기·레니·펠릭스':'우사기')+' · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!allowed;play.onclick=()=>{if(allowed&&worldAccess())void playInlineDance?.(id);};
    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=ownsDance(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||ownsDance(id)||dancePurchaseBusy;
@@ -4829,7 +4830,7 @@ function makeScarf(){
    previewStatus.textContent=avatarFitLocked()?'우사기 기준 미리보기 · 현재 변신 상태에서는 장착 불가':'';
   }
   function stopPreview(){
-   stopPreviewHold(previewSection);stopInlineDance?.();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
+   stopPreviewHold(previewSection);stopInlineDance?.();clearNativePreview();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
    if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
@@ -4854,20 +4855,20 @@ function makeScarf(){
    p.driver.poseCharacter(.04,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:0});p.bridge.sync();p.trail.clear();p.wind.clear();previewDirty=true;
   }
   function stepMotionPreview(now){
-   if(!isMotionPreview()){if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}return;}
+   if(!isMotionPreview()){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}return;}
    if(previewMotionWasActive&&now-previewMotionAt<32)return;
-   const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
-   if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
+   const np=ensureNativePreview(),p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
+   if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
    previewMotionWasActive=true;p.age+=dt;
    const cfg=motionLoadout.value,kind=motionPreviewKind,showFx=cfg.effect==='skate',jumpDemo=kind==='jump'||kind==='effect',prep=dashJumpPrep(cfg.jump,kind==='effect'?1:0,DASH_SPEED),prepTime=prep.turn+prep.hold+prep.forward,landTime=jumpRecovery(prep);
    // A five-second held Shift uses the same alternating .90 s ground-dash
    // activations as live movement, with no idle/reset between foot changes.
-   const dashTime=kind==='jump'?GROUND_DASH_DURATION:5,lead=.35,cycle=jumpDemo?lead+dashTime+prepTime+AXEL_DURATION+landTime+.55:lead+dashTime+GROUND_DASH_RELEASE+.55;
+   const walkDemo=kind==='walk',dashTime=kind==='jump'?GROUND_DASH_DURATION:5,lead=.35,cycle=walkDemo?3.4:jumpDemo?lead+dashTime+prepTime+AXEL_DURATION+landTime+.55:lead+dashTime+GROUND_DASH_RELEASE+.55;
    const heldStride=elapsed=>{const step=Math.floor(elapsed/GROUND_DASH_DURATION);return {age:elapsed-step*GROUND_DASH_DURATION,support:step%2};};
    const cycleId=Math.floor(p.age/cycle),time=p.age%cycle;
-   if(cycleId!==p.lastCycle){resetMotionPose(p);p.stage='';p.lastCycle=cycleId;}
+   if(cycleId!==p.lastCycle){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.stage='';p.lastCycle=cycleId;}
    let d=null,a=null,l=null,h=0,v=0,speed=0,stage='idle';
-   if(time>=lead){const x=time-lead;
+   if(walkDemo){if(time>=lead&&time<2.9){stage='walk';speed=RUN_SPEED;}}else if(time>=lead){const x=time-lead;
     if(x<dashTime){stage='dash';speed=Math.min(DASH_SPEED,RUN_SPEED+GROUND_DASH_ACCEL*x);d={...heldStride(x),skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],prep:null,releaseAge:null};}
     else if(jumpDemo){let q=x-dashTime;
      if(q<prepTime){stage='prep';speed=DASH_SPEED;d={age:.72,skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:kind==='effect'?1:0,prep:{...prep,age:q},releaseAge:null};}
@@ -4877,21 +4878,70 @@ function makeScarf(){
    }
    p.driver.poseCharacter(dt,speed,{groundDash:d,axel:a,axelLanding:l,jump:h,vy:v,jumpCount:a?1:0,dashing:false,t:p.age});
    p.bridge.sync({dash:d&&(d.prep?d.prep.skin!=='basic':d.skin!=='basic')?d:null,axel:a?.skin==='basic'?null:a,landing:l?.skin==='basic'?null:l,air:!!a,dt,blendKey:a?a.skin+'-air':l?l.skin+'-land':d?(d.prep?d.prep.skin+'-prep':d.skin+'-dash'):'normal'});
+   if(np)nativePreviewMotion(np,dt,{d,a,l,h,v,speed,stage});
    const pos={x:0,y:0,z:0};
    if(showFx){if(stage!==p.stage){if(stage==='dash')p.wind.burst('groundDash',pos,0,0,.75);if(stage==='air')p.wind.burst('jump',pos,h,0,1.15);if(stage==='land')p.wind.burst('land',pos,0,0,1.15);}
     if(d&&!d.prep||a)p.wind.trail(dt,pos,h,0,speed*dt,!!a);else p.wind.idle();
-    if(d||l)p.trail.emit(dt,p.bridge.contacts,(d||l).support,0,speed*dt,(d?.prep||l)? .45:d.age);else p.trail.idle();
-   }else{p.trail.clear();p.wind.clear();}
+    if(d||l)p.trail.emit(dt,np?.skate.active?np.skate.contacts:p.bridge.contacts,(d||l).support,0,speed*dt,(d?.prep||l)? .45:d.age);else p.trail.idle();
+   }else{p.trail.clear();if(np?.target.id==='leni'&&cfg.jump==='basic'&&jumpDemo){if(stage==='land'&&p.stage!=='land')p.wind.burst('leniLand',pos,0,0);}else p.wind.clear();}
    p.trail.update(dt);p.wind.update(dt);p.stage=stage;previewDirty=true;
   }
+  // Match the current world model and use its same Arrest2 binding, never the legacy generated shell.
+  let arrestPreviewGeneration=0;
+  function currentArrest2Preview(){
+   const generation=++arrestPreviewGeneration,id=originalPmxTest?.selected||'usagi';
+   if(id==='usagi'){
+    const p=prepareMotionPreview();resetMotionPose(p);syncCharacterShape(previewRig);syncPreview();
+    previewRig.visible=true;
+    return {id,label:'우사기',group:previewRig,parent:previewScene,original:previewRig,limbs:p.bridge.limbs,dispose(){if(generation===arrestPreviewGeneration){resetMotionPose(p);previewRig.visible=true;}}};
+   }
+   const live=originalPmxTest?.motionRig,source=live?.parent;
+   if(!live?.isSkinnedMesh||!source||!cloneSkeleton)throw Error('현재 변신 모델 연결 준비 중');
+   const group=new T.Group(),carrier=cloneSkeleton(source);group.scale.copy(player.scale);
+   const path=[];let n=live;while(n!==source){if(!n.parent)throw Error('현재 모델 계층 오류');path.unshift(n.parent.children.indexOf(n));n=n.parent;}
+   let mesh=carrier;for(const index of path)mesh=mesh.children[index];
+   if(!mesh?.isSkinnedMesh)throw Error('미리보기 골격 연결 실패');
+   const skeletons=new Set();carrier.traverse(o=>{if(o.isSkinnedMesh){skeletons.add(o.skeleton);o.skeleton.pose();}});
+   carrier.visible=true;mesh.visible=true;group.add(carrier);previewScene.add(group);previewRig.visible=false;
+   group.updateMatrixWorld(true);
+   return {id,label:id==='leni'?'레니':'펠릭스',group,parent:group,original:mesh,dispose(){group.removeFromParent();for(const skeleton of skeletons)skeleton.dispose();if(generation===arrestPreviewGeneration)previewRig.visible=true;}};
+  }
+  let nativePreview=null,nativeFactories=null;
+  if(adminWorld&&hasAdminAccess())try{
+   const [leni,felix,skate]=await Promise.all([import('./leni-locomotion-admin.mjs?v=10'),import('./felix-locomotion-admin.mjs?v=roadsole1'),import('./pmx-skate-admin.mjs?v=1')]);
+   nativeFactories={leni:leni.createLeniLocomotion,felix:felix.createFelixLocomotion,skate:skate.createPmxSkate};
+  }catch(e){console.warn('Native movement preview unavailable',e);}
+  function clearNativePreview(){
+   if(!nativePreview)return;const p=nativePreview;nativePreview=null;
+   try{p.skate?.dispose();p.move?.dispose();}finally{p.target.dispose();}
+  }
+  function ensureNativePreview(){
+   const id=adminWorld&&originalPmxTest?.selected;
+   if(!id||!nativeFactories?.[id]){clearNativePreview();return null;}
+   const source=originalPmxTest.motionRig;
+   if(nativePreview?.source===source)return nativePreview;
+   clearNativePreview();const target=currentArrest2Preview();
+   try{
+    const group=target.original.parent,mesh=target.original;
+    nativePreview={source,target,move:nativeFactories[id](T,{mesh,group}),skate:nativeFactories.skate(T,{mesh,group})};
+    return nativePreview;
+   }catch(e){target.dispose();throw e;}
+  }
+  function nativePreviewMotion(p,dt,{d,a,l,h,v,speed,stage}){
+   const skate=a?.skin==='skate'?{stage:'flight',progress:a.age/AXEL_DURATION,support:a.support,yaw:a.spin*AXEL_TURNS*Math.PI*2*smooth01(a.age/AXEL_DURATION)}:l?.skin==='skate'?{stage:'land',progress:l.age/jumpRecovery(l),support:l.support,yaw:landingFacing(l),bend:(1-smooth01((l.age/AXEL_RECOVERY_SCALE-.14)/(AXEL_RECOVERY_BASE-.14)))*(.45+.55*smooth01(l.age/AXEL_RECOVERY_SCALE/.10))}:d?.prep?.skin==='skate'?{stage:'prep',progress:d.prep.age/Math.max(.001,d.prep.turn+d.prep.hold+d.prep.forward),support:d.support,yaw:prepFacing(d.prep),bend:smooth01(d.prep.age/.20)*(1-smooth01((d.prep.age-d.prep.turn-d.prep.hold)/d.prep.forward))}:d&&!d.prep&&d.skin==='skate'?{stage:'glide',progress:d.age/GROUND_DASH_DURATION,support:d.support,yaw:0,weight:smooth01(d.age/.15)*(1-smooth01((d.age-.67)/.23))*(d.releaseAge===null?1:1-smooth01(d.releaseAge/GROUND_DASH_RELEASE))}:null;
+   const motion={speed,dash:!!d,air:!!a,jumpHeight:h,jumpCount:a?1:0,verticalSpeed:v,dashJump:a?{stage:'flight',progress:a.age/AXEL_DURATION}:d?.prep?{stage:'prep',progress:d.prep.age/Math.max(.001,d.prep.turn+d.prep.hold+d.prep.forward)}:l?{stage:'land',progress:l.age/Math.max(.001,jumpRecovery(l))}:null,blocked:false,skate};
+   if(skate){if(!p.skate.active)p.move.reset();p.skate.update(dt,motion);}else{if(p.skate.active){p.skate.reset();p.move.reset();}p.move.update(dt,motion);}
+   previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
+  }
   let inlineDanceFactory=null;
-   if(adminWorld&&hasAdminAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=3'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(adminWorld&&hasAdminAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=6'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!adminWorld||!hasAdminAccess()||!worldAccess())return;
+     clearNativePreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:currentArrest2Preview,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}

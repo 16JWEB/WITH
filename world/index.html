@@ -1377,7 +1377,7 @@ function sampleFormationDance(){if(!formationDanceClock)return null;const c=form
 function itemIdleBlocked(active,repeat,pmx,dance){return !!(active||repeat!==null||pmx||dance);}
 let syncDanceHeldItems=null;
 let arrest2TestDance=null,arrest2TestToken=0,arrest2Loading=false;
-function clearArrest2Test(){arrest2TestToken++;arrest2Loading=false;const session=arrest2TestDance;arrest2TestDance=null;session?.stop();}
+function clearArrest2Test(){const wasActive=arrest2Loading||!!arrest2TestDance;arrest2TestToken++;arrest2Loading=false;const session=arrest2TestDance;arrest2TestDance=null;session?.stop();if(wasActive){syncDanceHeldItems?.(false);formationMeter?.reset();}}
 async function startArrest2Test(){
  if(!ownsDance('arrest2')||!canMojiriDance()||arrest2Loading)return;
  const characterId=originalPmxTest?.selected||'usagi';

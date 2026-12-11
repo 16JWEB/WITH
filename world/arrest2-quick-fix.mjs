@@ -119,16 +119,16 @@ function orientPalm(T,wrist,restBasis,along,palm,weight){
 const digits=['親指','人指','中指','薬指','小指'];
 const fullwidth='０１２３';
 
-export function createLeniArrest2Fix(T,rig){
-    const find=name=>rig.getObjectByName(name);
-    const neck=find('首');
-    const pelvis=find('腰');
+export function createLeniArrest2Fix(T,rig,{correctNeck=true}={}){
+    const find=name=>rig.getObjectByName(name)??rig.getObjectByName(name.normalize('NFKC'))??rig.skeleton?.bones.find(b=>b.name.normalize('NFKC')===name.normalize('NFKC'));
+    const neck=correctNeck?find('首'):null;
+    const pelvis=find('腰')??find('下半身');
     const restNeck=neck?.quaternion.clone();
     const euler=new T.Euler(0,0,0,'YXZ');
     const corrections=[];
     rig.updateWorldMatrix(true,true);
     for(const [side,letter] of [['right','右'],['left','左']]){
-        const upper=find(letter+'腕'),elbow=find(letter+'ひじ'),wrist=find(letter+'手首'),hip=find(letter+'足');
+        const upper=find(letter+'腕'),elbow=find(letter+'ひじ'),wrist=find(letter+'手首'),hip=find(letter+'足')??find(letter+'足D');
         const chains=digits.map((name,i)=>Array.from({length:3},(_,j)=>
             find(letter+name+fullwidth[j+(i===0?0:1)])));
         if(!upper||!elbow||!wrist||!hip||chains.some(finger=>finger.some(n=>!n)))continue;
@@ -152,7 +152,7 @@ export function createLeniArrest2Fix(T,rig){
         }));
         corrections.push({side,upper,elbow,wrist,hip,restBasis,fingers});
     }
-    return function apply(seconds){
+    function apply(seconds){
         if(neck&&restNeck){
             const delta=restNeck.clone().invert().multiply(neck.quaternion);
             euler.setFromQuaternion(delta);
@@ -193,7 +193,9 @@ export function createLeniArrest2Fix(T,rig){
             }));
         }
         rig.updateMatrixWorld(true);
-    };
+    }
+    apply.mappedHands=corrections.length;
+    return apply;
 }
 
 export function fixUsagiArrest2Waist(T,rig,arm,side,weight){

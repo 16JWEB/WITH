@@ -26,7 +26,7 @@ export function createArrest2FloorGuard(T,{mesh,player,groundHeightAt}){
         return {material:materials[id],samples};
     }).filter(p=>p.samples.length);
     if(!pools.length)return null;
-    const v=new T.Vector3(),scale=new T.Vector3();
+    const v=new T.Vector3(),scale=new T.Vector3(),origin=new T.Vector3();
     let offset=0;
     function clear(){
         carrier.position.y-=offset;offset=0;
@@ -43,7 +43,7 @@ export function createArrest2FloorGuard(T,{mesh,player,groundHeightAt}){
             for(const i of pool.samples){
                 mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i));
                 mesh.localToWorld(v);
-                const floor=typeof groundHeightAt==='function'?groundHeightAt(v.x,v.z):player.getWorldPosition(scale).y;
+                const floor=typeof groundHeightAt==='function'?groundHeightAt(v.x,v.z):player.getWorldPosition(origin).y;
                 if(Number.isFinite(floor)&&Number.isFinite(v.y))depth=Math.max(depth,floor-v.y);
             }
         }
@@ -56,5 +56,39 @@ export function createArrest2FloorGuard(T,{mesh,player,groundHeightAt}){
             mesh.skeleton.update();
         }
     }
-    return {apply,dispose(){clear();player.updateMatrixWorld(true);mesh.skeleton.update();},get offset(){return offset;}};
+    return {clear,apply,dispose(){clear();player.updateMatrixWorld(true);mesh.skeleton.update();},get offset(){return offset;}};
+}
+
+// Same positive-only floor constraint for the native Usagi articulated legs.
+// Clear the previous visual offset BEFORE the motion overwrites rig.position.
+export function createUsagiArrest2FloorGuard(T,{rig,limbs,player,groundHeightAt}){
+    const legs=limbs?.map(l=>l.leg.skin).filter(s=>s?.isSkinnedMesh)??[];
+    if(!legs.length||rig.parent!==player)return null;
+    const v=new T.Vector3(),scale=new T.Vector3(),origin=new T.Vector3();
+    let offset=0;
+    function clear(){rig.position.y-=offset;offset=0;}
+    function apply(){
+        player.updateMatrixWorld(true);
+        player.getWorldScale(scale);
+        if(!Number.isFinite(scale.y)||scale.y<=0)return;
+        let depth=0;
+        for(const skin of legs){
+            skin.skeleton.update();
+            const count=skin.geometry.attributes.position.count;
+            for(let i=0;i<count;i++){
+                if(i!==count-1&&i%3!==0)continue;
+                skin.getVertexPosition(i,v);
+                v.applyMatrix4(skin.matrixWorld);
+                const floor=typeof groundHeightAt==='function'?groundHeightAt(v.x,v.z):player.getWorldPosition(origin).y;
+                if(Number.isFinite(floor)&&Number.isFinite(v.y))depth=Math.max(depth,floor-v.y);
+            }
+        }
+        if(depth>0&&Number.isFinite(depth)){
+            offset=depth/scale.y;
+            rig.position.y+=offset;
+            player.updateMatrixWorld(true);
+            for(const skin of legs)skin.skeleton.update();
+        }
+    }
+    return {clear,apply,dispose(){clear();player.updateMatrixWorld(true);},get offset(){return offset;}};
 }

@@ -4072,6 +4072,22 @@ function makeScarf(){
    html body #avatarInventory .avatar-item-tabs button[aria-pressed=true]{font-weight:800;color:#2f1b48;background:#d8c7ef;border-color:#9677b9}
    html body #avatarInventory .avatar-item-tabs button.has-book{color:#503409;border-color:#ad884d;background:#f4e6c9}
    html body #avatarInventory .avatar-item-tabs button:focus-visible{outline:2px solid #674591;outline-offset:1px}
+
+   /* Dance: reserve a real viewport; only the catalog scrolls. */
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]{width:min(460px,calc(100vw - 16px));height:min(590px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh));max-height:min(calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){grid-template-rows:minmax(0,1fr) minmax(80px,32%);gap:5px}
+   html body #motionAcademyDialog[data-motion-dance=true]{height:min(590px,calc(100dvh - 16px),var(--inventory-control-clearance,100dvh))}
+   html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-rows:auto minmax(0,1fr) minmax(82px,32%)}
+   html body #avatarInventory[data-motion-dance=true] .avatar-preview-section>h3{display:none}
+   html body #avatarInventory[data-motion-dance=true] .preview-status,html body #motionAcademyDialog[data-motion-dance=true] .preview-status{flex:0 0 auto;line-height:1.1;margin:2px 0;font-size:10px}
+   html body #avatarInventory[data-motion-dance=true] .dance-transport button,html body #motionAcademyDialog[data-motion-dance=true] .dance-transport button{min-height:30px;padding:3px 5px;font-size:11px}
+   html body #avatarInventory[data-motion-dance=true] .dance-transport,html body #motionAcademyDialog[data-motion-dance=true] .dance-transport{margin:2px 0}
+   @media(max-height:460px) and (orientation:landscape){
+    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true],html body #motionAcademyDialog[data-motion-dance=true]{width:min(720px,calc(100vw - 16px));height:min(360px,calc(100dvh - 12px),var(--inventory-control-clearance,100dvh))}
+    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+    html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+    html body #motionAcademyDialog[data-motion-dance=true] [data-head]{grid-column:1/-1}
+   }
   `;document.head.append(css);
   const toggle=document.createElement('button');toggle.id='avatarToggle';toggle.type='button';toggle.innerHTML='<span>인벤토리</span> <kbd>I</kbd>';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','avatarInventory');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-avatar-menu');
   const dialog=document.createElement('dialog');dialog.id='avatarInventory';dialog.setAttribute('aria-labelledby','avatarTitle');
@@ -4272,12 +4288,14 @@ function makeScarf(){
    }else{p.trail.clear();p.wind.clear();}
    p.trail.update(dt);p.wind.update(dt);p.stage=stage;previewDirty=true;
   }
-  stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
+  let inlineDanceFactory=null;
+   if(adminWorld&&hasAdminAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=2'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!adminWorld||!hasAdminAccess()||!worldAccess())return;
-     if(!inlineDance){const {createInlineDance}=await import('./motion-dance-inline-admin.mjs?v=1');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=createInlineDance(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
+     if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,canAccess:()=>previewActive&&motionTab==='dance'&&adminWorld&&hasAdminAccess()&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}
@@ -4304,8 +4322,10 @@ function makeScarf(){
     previewCamera.aspect=pw/ph;previewCamera.updateProjectionMatrix();
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     // Keep the same framing for all motion tabs, including the neutral dance placeholder.
-    const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion');const d=((motionView?2.9:1.85)/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=motionView?2.35:1.56;
-    previewCamera.position.set(d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(0,cy,0);
+    const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'),danceView=motionView&&motionTab==='dance';
+    const fit=danceView?inlineDance?.framing():null;
+    const radius=fit?.radius??(danceView?1.75:motionView?2.9:1.85),d=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=fit?.y??(danceView?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
+    previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(cx,cy,cz);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;
     const cameraRight=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),cameraUp=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);

@@ -41,7 +41,7 @@ try{
     if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
-    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=playback3');
+    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=felix-click4');
     const actualPlay=HTMLMediaElement.prototype.play;let media=null;
     HTMLMediaElement.prototype.play=function(){media=this;return actualPlay.call(this);};
     let session;
@@ -96,6 +96,19 @@ try{
   await page.waitForTimeout(700);await page.keyboard.down('Shift');
   await frame.locator('#localPmxPanel[data-motion-state="'+dashState+'"]').waitFor({timeout:20000});
   await page.waitForTimeout(650);await page.keyboard.up('Shift');await page.keyboard.up('ArrowUp');
+  if(id==='felix'){
+   await frame.locator('#localPmxPanel[data-motion-state="대기"]').waitFor({timeout:20000});
+   await frame.locator('#avatarToggle').click();
+   await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();
+   await frame.locator('#avatarInventory [data-tab="dance"]').click();
+   const row=frame.locator('#avatarInventory .dance-owned-row').filter({hasText:'체포2'});
+   await row.getByRole('button',{name:'춤추기',exact:true}).click();
+   await frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="felix"]').waitFor({timeout:20000});
+   await page.waitForTimeout(1000);
+   const live=await frame.locator('html').evaluate(e=>({...e.dataset}));
+   assert(live.arrest2State==='playing'&&Number(live.arrest2Time)>.1,JSON.stringify(live));
+   await page.keyboard.press('ArrowUp');
+  }
   const d=await panel.evaluate(e=>({...e.dataset}));assert(!d.motionError&&Number(d.poseDelta)>.05,JSON.stringify(d));integration.push(d);
   await panel.getByRole('button',{name:'우사기 복원',exact:true}).evaluate(b=>b.click());
  }

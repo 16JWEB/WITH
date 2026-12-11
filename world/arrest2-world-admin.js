@@ -4,9 +4,9 @@ import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=t
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
-    const audio=new Audio(audioFile);
+    const audio=primedAudio??new Audio(audioFile);
     audio.preload='auto';
     const nativeRig=characterId!=='usagi';
     let motion;
@@ -59,7 +59,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     };
     audio.onerror=stop;
     try{
-        await audio.play();
+        if(primedPlay){const error=await primedPlay;if(error)throw error;audio.currentTime=0;audio.volume=1;if(audio.paused)await audio.play();}else await audio.play();
         if(!active||!canPlay()){
             stop();
             throw Error('Playback was cancelled');
@@ -69,6 +69,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         applyPose(audio.currentTime);
         return {
             get active(){return active;},
+            get time(){return audio.currentTime;},
             tick(){if(active)applyPose(Math.min(audio.currentTime,motion.duration));},
             stop
         };

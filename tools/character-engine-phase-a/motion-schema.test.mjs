@@ -113,3 +113,42 @@ assert.throws(()=>solver.solve({...request,assumeWorldAligned:false}));direction
 assert.throws(()=>solver.solve({...request,frame:{...frame,space:"camera"}}));directionChecks++;
 assert.throws(()=>createLandmarkDirectionSolver({def:dd,skeleton:ds,m:dm,edges:[{joint:"upperArmL",child:"handL"}]}));directionChecks++;
 console.log("A11b landmark direction assertions:",directionChecks);
+
+
+import {fitLandmarkOrientation} from './motion-schema.mjs';
+let orientationChecks=0;
+const oc=(v,msg)=>{assert.ok(v,msg);orientationChecks++};
+const oq=(axis,a)=>[...dm.scale(dm.unit(axis),Math.sin(a/2)),Math.cos(a/2)];
+for(const profile of ["male","female","usagi"]){
+ const def=createProfile(profile),skeleton=createSkeleton(def),defs=new Map(def.joints.map(j=>[j.id,j]));
+ for(const side of ["L","R"]){
+  const joint="hand"+side,a="index1"+side,b="pinky1"+side,localPrimary=defs.get(a).offset,localSecondary=defs.get(b).offset;
+  let maxError=0,maxPlane=0;
+  for(let j=0;j<=120;j++){
+   const root=[.1,.2,-.3],base={root:oq([0,1,0],.4),["forearm"+side]:oq([0,0,1],.3),["index2"+side]:oq([0,0,1],.2)},goal=oq([1,2,3],j*Math.PI/60),world=skeleton.forward({...base,[joint]:goal},root);
+   const fit=fitLandmarkOrientation({localPrimary,localSecondary,worldPrimary:dm.sub(world[a].position,world[joint].position),worldSecondary:dm.sub(world[b].position,world[joint].position),parentRotation:world[defs.get(joint).parent].rotation,restRotation:defs.get(joint).rest},dm);
+   const actual=skeleton.forward({...base,[joint]:fit.delta},root);
+   const err=dm.len(dm.sub(actual[a].position,world[a].position))+dm.len(dm.sub(actual[b].position,world[b].position));
+   maxError=Math.max(maxError,err);maxPlane=Math.max(maxPlane,fit.planeResidualDeg);
+   oc(err<1e-8,"two landmark positions");
+   oc(Math.abs(dm.dot(fit.delta,goal))>1-1e-10,"local orientation including twist");
+   oc(fit.primaryResidualDeg<1e-5&&fit.planeResidualDeg<1e-5,"basis residual");
+   oc(fit.kind==="inferred"&&fit.confidence===null&&!fit.orientationVerified,"no observed rotation claim");
+   oc(Math.abs(dm.len(fit.delta)-1)<1e-10,"unit quaternion");
+  }
+  console.log("A11c palm orientation fixture",JSON.stringify({profile,side,maxEndpointM:maxError,maxPlaneDeg:maxPlane}));
+ }
+ const joint="pelvis",a="thighL",b="spine",localPrimary=defs.get(a).offset,localSecondary=defs.get(b).offset;
+ for(let j=0;j<=60;j++){
+  const root=[0,.1,0],base={root:oq([0,1,0],.3)},goal=oq([1,2,3],j*Math.PI/30),w=skeleton.forward({...base,[joint]:goal},root);
+  const fit=fitLandmarkOrientation({localPrimary,localSecondary,worldPrimary:dm.sub(w[a].position,w[joint].position),worldSecondary:dm.sub(w[b].position,w[joint].position),parentRotation:w.root.rotation},dm);
+  oc(Math.abs(dm.dot(fit.delta,goal))>1-1e-10,"pelvis two-axis recovery");
+ }
+}
+const standard={localPrimary:[1,0,0],localSecondary:[0,1,0],worldPrimary:[-1,0,0],worldSecondary:[0,1,0]};
+oc(fitLandmarkOrientation(standard,dm).planeResidualDeg<1e-8,"second axis resolves antipode");
+for(const bad of [{localSecondary:[1,0,0]},{worldSecondary:[-1,.001,0]},{worldPrimary:[0,0,0]}]){
+ const f=fitLandmarkOrientation({...standard,...bad},dm);oc(f.kind==="missing"&&f.delta===null,"degenerate evidence is missing");
+}
+assert.throws(()=>fitLandmarkOrientation({...standard,minSin:0},dm));orientationChecks++;
+console.log("A11c orientation assertions:",orientationChecks);

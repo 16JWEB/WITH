@@ -71,3 +71,45 @@ for(const landmarks of [{left:{kind:"observed",value:[1,2,3],visibility:"occlude
  assert.throws(()=>adapter.normalize({time:0,subjectId:"m3",landmarks}));adapterChecks++;
 }
 console.log("A11a landmark adapter assertions:",adapterChecks);
+
+
+import {createLandmarkDirectionSolver} from './motion-schema.mjs';
+import {ikMath} from './limb-ik.mjs';
+let directionChecks=0;
+const dc=(v,msg)=>{assert.ok(v,msg);directionChecks++};
+const dm=ikMath(),identity=[0,0,0,1];
+for(const profile of ["male","female","usagi"]){
+ const def=createProfile(profile),skeleton=createSkeleton(def);
+ for(const side of ["L","R"]){
+  const a="upperArm"+side,b="forearm"+side,c="hand"+side;
+  const solver=createLandmarkDirectionSolver({def,skeleton,m:dm,edges:[{joint:b,child:c},{joint:a,child:b}]});
+  let maxEndpoint=0,maxDirection=0;
+  for(let j=1;j<=120;j++){
+   const x=j/120,y=j/180,root=[.1,.2,.3],base={root:[0,Math.sin(.15),0,Math.cos(.15)],index2L:[0,0,Math.sin(.1),Math.cos(.1)]},pose={...base,[a]:[0,0,Math.sin(x/2),Math.cos(x/2)],[b]:[0,Math.sin(y/2),0,Math.cos(y/2)]},world=skeleton.forward(pose,root);
+   const landmarks=Object.fromEntries([a,b,c].map(id=>[id,{value:world[id].position,kind:"inferred",confidence:null,visibility:"unknown"}]));
+   const frame={time:j/30,subjectId:profile,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks};
+   const out=solver.solve({frame,referencePose:base,root,assumeWorldAligned:true}),actual=skeleton.forward(out.pose,root),err=dm.len(dm.sub(actual[c].position,world[c].position));
+   maxEndpoint=Math.max(maxEndpoint,err);maxDirection=Math.max(maxDirection,out.diagnostics[a].residualDeg,out.diagnostics[b].residualDeg);
+   dc(err<1e-8,"two-link FK endpoint");
+   dc(dm.len(dm.sub(actual[b].position,world[b].position))<1e-8,"intermediate FK point");
+   dc([a,b].every(id=>out.joints[id].kind==="inferred"&&out.joints[id].confidence===null&&!out.diagnostics[id].twistObserved),"derived rotations not observed");
+   dc(out.pose.index2L===base.index2L&&out.pose.root===base.root,"unrelated channels retained");
+   dc(!out.meshVerified&&!out.worldRegistrationVerified&&!out.limitsApplied,"explicit scope");
+   delete landmarks[c];
+   const missing=solver.solve({frame,referencePose:base,root,assumeWorldAligned:true});
+   dc(missing.joints[b].kind==="missing"&&!Object.hasOwn(missing.pose,b),"missing endpoint not fabricated");
+  }
+  console.log("A11b landmark direction fixture",JSON.stringify({profile,side,maxEndpointM:maxEndpoint,maxDirectionDeg:maxDirection}));
+ }
+}
+const dd=createProfile("male"),ds=createSkeleton(dd),solver=createLandmarkDirectionSolver({def:dd,skeleton:ds,m:dm,edges:[{joint:"upperArmL",child:"forearmL"}]});
+const state=ds.forward({},[0,0,0]),origin=state.upperArmL.position,tip=state.forearmL.position,point=value=>({value,kind:"observed",visibility:"visible",confidence:.9});
+const frame={time:0,subjectId:"m3",space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",landmarks:{upperArmL:point(origin),forearmL:point(origin.map((x,i)=>2*x-tip[i]))}};
+const request={frame,referencePose:{},root:[0,0,0],assumeWorldAligned:true};
+dc(solver.solve(request).diagnostics.upperArmL.reason==="ambiguous-half-turn","reject ambiguous antipode");
+frame.landmarks.forearmL=point(origin);
+dc(solver.solve(request).diagnostics.upperArmL.reason==="degenerate","reject zero direction");
+assert.throws(()=>solver.solve({...request,assumeWorldAligned:false}));directionChecks++;
+assert.throws(()=>solver.solve({...request,frame:{...frame,space:"camera"}}));directionChecks++;
+assert.throws(()=>createLandmarkDirectionSolver({def:dd,skeleton:ds,m:dm,edges:[{joint:"upperArmL",child:"handL"}]}));directionChecks++;
+console.log("A11b landmark direction assertions:",directionChecks);

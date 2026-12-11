@@ -1,10 +1,11 @@
 name: Public backup browser verification
 on:
   push:
-    branches: [feature/public-drive-backup, feature/public-drive-backup-integration]
+    branches: [feature/public-drive-backup, feature/public-drive-backup-integration, feature/cross-device-backup]
     paths:
       - 'world/with-*backup*.mjs'
       - 'world/with-save-lock.mjs'
+      - 'world/with-cross-device-sync.mjs'
       - 'index.html'
       - 'world/index.html'
       - 'games/stable/abc.html'
@@ -28,6 +29,7 @@ jobs:
           node tools/test-public-backup-lock.mjs
           node tools/test-public-backup-restore.mjs
           node tools/test-public-backup-drive.mjs
+          node tools/test-public-backup-cross-device.mjs
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
       - run: |

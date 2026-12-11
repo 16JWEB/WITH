@@ -36,3 +36,6 @@
 - Based on main dc56bd8e6f2b9fbe138d58271ee20b12557e56bc; reapplied only backup integration anchors in current home/world/ABC files. Other main changes retained. Original development branch preserved. Candidate is not production.
 - Previous feature branch CI 48861610099 passed isolated Chromium and mock Drive tests. Candidate adds a home UI export/admin visibility regression. Google account tests and actual mobile tests remain outstanding.
 - OAuth setup: create a dedicated Web client in Google Cloud, enable Drive API, set authorized origin https://16jweb.github.io, configure consent screen and test users. Insert only the public client ID in world/with-backup-config.js. Do not reuse JINI's credentials or share a client secret. No deployed account has been connected.
+
+## Cross-device candidate
+JINI latest shared mobile/desktop sync inspired reconciliation. Keep a device-local common fingerprint + Drive file ID (no credential), auto upload only if remote remains unchanged, auto restore only if local remains unchanged, require choice on unknown/divergent data. No wallet ledger merges. First upload remains explicit. Compare UI shown after connection. Cross-device candidate not released until CI and live verification.

@@ -294,6 +294,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
  document.getElementById('worldVersionNumber').textContent=adminWorld?'2.95':'1.99';
+ if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
@@ -570,7 +571,7 @@ doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors
 if(!indoors){
  startupStep='시간과 날씨';
 const {createAtmosphere}=await import(adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4');
- atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld&&!winter?'with-admin-meadow-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
+ atmosphere=createAtmosphere(T,{scene,hemisphere,sun,winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,sky:skyAtmosphere,festival:festivalControl,storageKey:adminWorld?'with-admin-'+activeMap+'-atmosphere-v1':'with-world-atmosphere-'+activeMap,skyRadius:!winter?260:145,allowMeadowTime:adminWorld&&!winter});
  const panel=document.getElementById('atmospherePanel'),toggle=document.getElementById('atmosphereToggle'),weatherRow=document.getElementById('weatherChoices');
  // Time preview is administrator meadow only; public worlds and weather remain fixed.
  toggle.hidden=!(adminWorld&&!winter&&hasAdminAccess());panel.hidden=true;weatherRow.hidden=true;

@@ -1,7 +1,7 @@
 /* Shared humanoid adapter. New rigs can supply canonical names in userData.motionBones. */
 const aliases=Object.freeze({
     pelvis:['hips','pelvis','腰','下半身'],
-    chest:['chest','upperchest','spine2','上半身3','上半身2'],
+    chest:['chest','upperchest','spine2','上半身3','上半身2','上半身'],
     neck:['neck','首'], head:['head','頭'],
     upperArmL:['leftarm','leftupperarm','lupperarm','左腕'],
     lowerArmL:['leftforearm','leftlowerarm','lforearm','左ひじ'],
@@ -9,12 +9,12 @@ const aliases=Object.freeze({
     upperArmR:['rightarm','rightupperarm','rupperarm','右腕'],
     lowerArmR:['rightforearm','rightlowerarm','rforearm','右ひじ'],
     handR:['righthand','rightwrist','rhand','右手首'],
-    thighL:['leftupleg','leftthigh','lthigh','左足'],
-    shinL:['leftleg','leftlowerleg','leftshin','左ひざ'],
-    footL:['leftfoot','leftankle','lfoot','左足首'],
-    thighR:['rightupleg','rightthigh','rthigh','右足'],
-    shinR:['rightleg','rightlowerleg','rightshin','右ひざ'],
-    footR:['rightfoot','rightankle','rfoot','右足首']
+    thighL:['leftupleg','leftthigh','lthigh','左足D','左足'],
+    shinL:['leftleg','leftlowerleg','leftshin','左ひざD','左ひざ'],
+    footL:['leftfoot','leftankle','lfoot','左足首D','左足首'],
+    thighR:['rightupleg','rightthigh','rthigh','右足D','右足'],
+    shinR:['rightleg','rightlowerleg','rightshin','右ひざD','右ひざ'],
+    footR:['rightfoot','rightankle','rfoot','右足首D','右足首']
 });
 const required=Object.keys(aliases).filter(key=>key!=='neck'&&key!=='head');
 const norm=name=>String(name).normalize('NFKC').toLowerCase().replace(/^mixamorig[:_]?/,'').replace(/[\s._-]/g,'');

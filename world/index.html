@@ -44,7 +44,7 @@
 #destinationPanel{width:min(258px,calc(100vw - 40px));background:#122338f5;border:1px solid #617b9a;border-radius:12px;padding:10px;box-shadow:0 6px 24px #0004;max-height:calc(var(--skill-stage-height,280px) - 60px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .destination-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:13px}.destination-heading button{padding:5px 9px;font-size:11px;min-height:34px}
 #destinationList{display:grid;gap:6px}.destination-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 8px;min-height:52px;background:#263a51;touch-action:pan-y}.destination-item strong,.destination-item small{display:block}.destination-item strong{font-size:13px}.destination-item small{font-size:10px;margin-top:3px}.destination-item:disabled{opacity:.58;cursor:default}.destination-icon{font-size:22px;flex:none}.destination-copy{flex:1}.destination-current{font-size:10px;white-space:nowrap;color:#b9d4e7}#destinationHint{margin:7px 0 0;font-size:11px;color:#b9cce0;line-height:1.5}
-#skillPanel>small{display:block;margin-bottom:7px}#portalSkill{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:11px 8px;background:#2a3d55}#portalSkill:disabled{opacity:.56}#portalIcon{width:29px;height:33px;flex:none;border:2px solid #c0d6ff;border-radius:50%;background:radial-gradient(ellipse,#29467a,#8b83c5 65%,#c3e8ff);box-shadow:0 0 9px #aacbff66}#portalSkill strong,#portalSkill small{display:block}#portalSkill small{font-size:11px;margin-top:4px}#skillHint{margin:8px 0 0;color:#b9cce0;font-size:11px;line-height:1.5}
+#skillPanel>small{display:block;margin-bottom:7px}#portalSkill{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:11px 8px;background:#2a3d55}#portalSkill:disabled{opacity:.56}#portalIcon{width:29px;height:33px;flex:none;border:2px solid #c0d6ff;border-radius:50%;background:radial-gradient(ellipse,#29467a,#8b83c5 65%,#c3e8ff);box-shadow:0 0 9px #aacbff66}#portalSkill strong,#portalSkill small{display:block}#portalSkill small{font-size:11px;margin-top:4px}#skillHint{margin:8px 0 0;color:#b9cce0;font-size:12px;line-height:1.5}#skillHint:empty{display:none!important}
 #hud{max-width:calc(100% - 100px)}
 #worldLocationHud{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 100px);pointer-events:none}
 #stage.has-avatar-menu #worldLocationHud{max-width:max(55px,calc(100% - 220px))}
@@ -1284,13 +1284,13 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  function cloneGradeText(){return !cloneLessonReady?'확인 중':cloneAvailableCount()?cloneTierNames[cloneAvailableCount()-1]:'미습득';}
  function cloneCountPanel(onChange,showButtons=true){
   const panel=document.createElement('div');panel.style.cssText='display:grid;gap:6px;width:100%;margin:4px 0 8px';
-  const grade=document.createElement('strong');grade.textContent='( '+cloneGradeText()+' )';grade.style.cssText='color:#e3d4ff;font-size:13px;text-align:center';panel.append(grade);
-  const label=document.createElement('small');label.textContent='소환 가능 분신: '+(cloneLessonReady?cloneAvailableCount()+'개':'확인 중');label.style.cssText='color:#d6e2f2;font-size:12px;text-align:center';panel.append(label);
+  const grade=document.createElement('strong');grade.textContent='( '+cloneGradeText()+' )';grade.style.cssText='color:inherit;font-size:14px;text-align:center';panel.append(grade);
+  const label=document.createElement('small');label.textContent='소환 가능 분신: '+(cloneLessonReady?cloneAvailableCount()+'개':'확인 중');label.style.cssText='color:inherit;font-size:13px;text-align:center';panel.append(label);
   if(!showButtons)return panel;
   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px';
   for(let n=1;n<=4;n++){const b=document.createElement('button');b.type='button';b.textContent=n+'개';b.setAttribute('aria-label','분신 '+n+'개');b.disabled=n>cloneAvailableCount();const selected=!b.disabled&&n===cloneSettings.count;b.setAttribute('aria-pressed',String(selected));b.style.cssText='min-height:38px;min-width:0;padding:4px 2px;border-radius:7px;font-size:12px;'+(b.disabled?'background:#555b65;color:#b6bbc3;border:1px solid #69717c;opacity:1;cursor:not-allowed;':selected?'background:#9a77de;color:white;border:1px solid #e4d3ff;':'background:#675189;color:white;border:1px solid #b7a1dc;');b.onclick=()=>{if(n>cloneAvailableCount()||!worldAccess())return;cloneSettings.count=n;selectCloneGroup(cloneGroup(cloneSettings.formation));saveCloneSettings();if(cloneFormation)setCloneFormation(n);onChange();};row.append(b);}panel.append(row);return panel;
  }
- function syncCloneSkill(){if(!clonePreviewButton)return;clonePreviewButton.hidden=false;clonePreviewButton.style.display='';clonePreviewButton.setAttribute('aria-expanded',String(!clonePreviewChoices.hidden));clonePreviewButton.replaceChildren();const title=document.createElement('strong');title.textContent='✦ 분신술';const grade=document.createElement('small');grade.style.cssText='display:block;margin-top:3px;font-size:11px;color:#ddd0f5';grade.textContent='( '+cloneGradeText()+' ) · 소환 가능 '+(cloneLessonReady?cloneAvailableCount()+'개':'확인 중');clonePreviewButton.append(title,grade);if(cloneFormation){const active=document.createElement('small');active.style.cssText='display:block;font-size:11px';active.textContent='대형 '+cloneGroup(cloneSettings.formation)+(cloneVariantLabel(cloneSettings)?' '+cloneVariantLabel(cloneSettings):'')+' / 소환 '+cloneFormation+'개';clonePreviewButton.append(active);}if(!clonePreviewChoices.hidden)renderCloneSkillChoices();}
+ function syncCloneSkill(){if(!clonePreviewButton)return;clonePreviewButton.hidden=false;clonePreviewButton.style.display='';clonePreviewButton.setAttribute('aria-expanded',String(!clonePreviewChoices.hidden));clonePreviewButton.replaceChildren();const title=document.createElement('strong');title.textContent='✦ 분신술';const grade=document.createElement('small');grade.style.cssText='display:block;margin-top:3px;font-size:13px;font-weight:700;color:inherit';grade.textContent='( '+cloneGradeText()+' ) · 소환 가능 '+(cloneLessonReady?cloneAvailableCount()+'개':'확인 중');clonePreviewButton.append(title,grade);if(cloneFormation){const active=document.createElement('small');active.style.cssText='display:block;font-size:11px';active.textContent='대형 '+cloneGroup(cloneSettings.formation)+(cloneVariantLabel(cloneSettings)?' '+cloneVariantLabel(cloneSettings):'')+' / 소환 '+cloneFormation+'개';clonePreviewButton.append(active);}if(!clonePreviewChoices.hidden)renderCloneSkillChoices();}
  function applyCloneLearned(tier){cloneLearnedTier=tier;cloneLessonReady=true;if(tier>0){cloneSettings.count=Math.min(cloneSettings.count,tier);selectCloneGroup(cloneGroup(cloneSettings.formation));}if(cloneFormation>tier)setCloneFormation(0);syncCloneSkill();}
  async function refreshCloneLearned(){if(!clonePreviewEnabled)return false;const p=await withCoinWallet?.readCloneLesson();if(!p?.ok){cloneLessonReady=false;syncCloneSkill();refreshCloneBookInventory();return false;}cloneBookStates=p.states;applyCloneLearned(p.tier);refreshCloneBookInventory();return true;}
  function allowedCloneLayouts(){return cloneFormationNames.map((name,i)=>[i+1,'대형 '+(i+1)+' · '+name]);}
@@ -1349,7 +1349,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(clone.avatarRuntime)try{clone.avatarRuntime.step(cloneFrameDt,cloneFrameMotion);}catch(e){clone.error=e?.message||String(e);root.visible=false;console.warn('Clone avatar motion failed',clone.id,e);}
   }
  }
- const rockCss=document.createElement('style');rockCss.textContent='.rock-polymorph #touchJump,.rock-polymorph #touchDash,.rock-polymorph #portalSkill{display:none!important}.rock-polymorph [data-key="Space"],.rock-polymorph [data-key="Shift"]{display:none!important}';document.head.append(rockCss);
+ const rockCss=document.createElement('style');rockCss.textContent='.rock-polymorph #touchJump,.rock-polymorph #touchDash{display:none!important}.rock-polymorph [data-key="Space"],.rock-polymorph [data-key="Shift"]{display:none!important}';document.head.append(rockCss);
 var mojiriDance=null,mojiriDanceButton=null,firestarterDanceButton=null,firestarterAudio=null,firestarterHeadRig=null,danceMode='mojiri';
 // Inventory playback repeats only after natural completion. The world frame owns the one-second gap.
 let inventoryDanceRepeat=null,inventoryDanceResumeAt=null,restartInventoryDance=null;
@@ -1378,8 +1378,8 @@ function stopMojiriDance(immediate=true){
 }
 const portalLearned=()=>worldAccess()&&portalBook.unlocked===true;
 let openSpellInventory=null,notifySpellInventory=null;
-function syncPortalSkill(){syncPoly();syncCloneSkill();const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'시작 길목의 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
-const defaultSkillHint='시전 5초 · 안전한 바닥에서 사용 / 이동·점프·대시로 시전 취소';
+function syncPortalSkill(){syncPoly();syncCloneSkill();const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'flex':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'시작 길목의 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
+const defaultSkillHint='';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'현재 마을을 선택하면 시작 위치로 이동합니다. 벤치에서는 자동으로 일어납니다.';
 let selectedDestination=null;
@@ -1390,6 +1390,7 @@ function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
 function menu(open){polyChoices.hidden=true;polyChoices.style.display='none';if(clonePreviewChoices){clonePreviewChoices.hidden=true;clonePreviewChoices.style.display='none';}syncPortalSkill();skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
 function openDestinations(){
  if(!portalLearned()){menu(true);return;}
+ if(rockActive){setSkillHint('기본 우사기로 돌아온 후 순간이동을 사용할 수 있습니다.');return;}
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
  destinationList.replaceChildren();
  for(const map of MAPS){const b=document.createElement('button');b.type='button';b.className='destination-item';const icon=document.createElement('span');icon.className='destination-icon';icon.textContent=map.icon;icon.setAttribute('aria-hidden','true');
@@ -5177,7 +5178,7 @@ async function mountMojiriDance(){
   let firestarter=null;try{const [{firestarterDancePose,FIRESTARTER_DURATION},{createFirestarterNeck}]=await Promise.all([import('./firestarter-dance-admin.js?v=16'),import('./firestarter-neck-admin.js?v=1')]);if(hasAdminAccess())firestarterHeadRig=createFirestarterNeck(T,{rig,body:bodyMesh,ears});if(hasAdminAccess())firestarter=createMojiriDance(T,{...danceOptions,headRig:firestarterHeadRig,moveRoot:moveFirestarterRoot,floorMeshes:firestarterFloorMeshes,isFloorCostume:isFirestarterFloorCostume,updateFloorCostumes:(dt,motion)=>updateAdminAvatar?.(dt,0,motion),floorCacheKey:()=>[activeMap,indoors,appearanceMode],canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');},pose:firestarterDancePose,duration:FIRESTARTER_DURATION,advancedContact:true,oneShot:true,bodyGroundPoints:(()=>{let cacheMode=-1,points=[];return ()=>{if(cacheMode===appearanceMode)return points;cacheMode=appearanceMode;points=[];const mode=appearanceMode;for(let i=0;i<=16;i++){const y=low+(high-low)*i/16,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);for(let j=0;j<20;j++)points.push(bodySurface(y,j*Math.PI/10,rx,rz,mode>=2,mode>=4&&mode<7));}return points;};})(),heightAt:(x,z)=>indoors?0:rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),bodyClearance:(x,y,z,r)=>{if(y<=low||y>=high)return 0;const mode=appearanceMode,rx=mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),rz=mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2);if(rx<.001||rz<.001)return 0;const a=Math.atan2(x/rx,z/rz),p=bodySurface(y,a,rx,rz,mode>=2,mode>=4&&mode<7);return Math.hypot(p[0],p[2])+r-Math.hypot(x,z);},footMeshes:()=>{const result=danceOptions.footMeshes();const shoes=rig.getObjectByName('Avatar · elsa-shoes');if(shoes?.visible)shoes.traverse(o=>{if(o.isSkinnedMesh&&o.visible)result.push(o);});return result;}});}catch(error){console.warn('FIRESTARTER dance unavailable',error);}
   if(!hasAdminAccess())return;
   let arrest=null;try{const {createArrestWorldDance}=await import('./arrest-world-dance-admin.mjs?v=3');if(hasAdminAccess())arrest=createArrestWorldDance(T,{rig,limbs:articulatedRig.limbs,heightAt:danceOptions.heightAt,onError:msg=>{cancelInventoryDanceRepeat();setSkillHint('안무 재생 실패: '+msg);console.warn('Arrest world dance',msg);}});}catch(error){console.warn('Arrest world dance unavailable',error);}
-  const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';skillHint.before(b);mojiriDanceButton=b;syncMojiriDanceButton();
+  const b=document.createElement('button');b.id='mojiriDanceSkill';b.type='button';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d;touch-action:manipulation';mojiriDanceButton=b;syncMojiriDanceButton();
   function startDance(id='mojiri',repeat=false){
    if(!canMojiriDance()){if(!repeat)menu(true);setSkillHint('지상에서 이동을 멈춘 뒤 춤을 시작해 주세요.');return false;}
    if(originalPmxTest?.selected&&(id==='firestarter'&&!originalPmxTest.firestarterReady||id==='arrest'&&!originalPmxTest.arrestReady||id==='mojiri')){setSkillHint('선택한 캐릭터의 안무 연결 준비 중입니다.');return false;}
@@ -5194,7 +5195,7 @@ async function mountMojiriDance(){
   restartInventoryDance=id=>startDance(id,true);
   playWorldDance=id=>{if(!adminWorld||!hasAdminAccess()||!worldAccess()||!danceOwned.has(id)||!['firestarter','arrest'].includes(id))return;stopMojiriDance();if(id==='firestarter'&&originalPmxTest?.selected&&!originalPmxTest.firestarterReady){setSkillHint('캐릭터의 FIRESTARTER 안무 골격 준비 중 또는 연결 실패');return;}if(id==='arrest'&&originalPmxTest?.selected&&!originalPmxTest.arrestReady){setSkillHint('캐릭터의 체포 안무 골격 준비 실패');return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
   b.addEventListener('click',()=>toggleDance());
-  if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;skillHint.before(c);firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
+  if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});
   if(firestarter&&hasAdminAccess())try{
    const {createFirestarterAudio}=await import('./firestarter-audio-admin.js?v=5');
@@ -5202,7 +5203,7 @@ async function mountMojiriDance(){
     const label=document.createElement('button');label.type='button';label.id='firestarterSoundtrack';label.style.cssText=b.style.cssText;label.textContent='♪ FIRESTARTER 음원 등록 (16초)';
     const file=document.createElement('input');file.type='file';file.accept='audio/*,.m4a,.mp3,.wav';file.hidden=true;
     const note=document.createElement('small');note.textContent='기본 음원 자동 연결 · 미설치 시 기기 음원 등록 가능';note.style.cssText='display:block;padding:4px 0;color:inherit;opacity:.85';
-    skillHint.before(label,file,note);
+    // Soundtrack restoration remains active; legacy file controls are not mounted in the skill menu.
     firestarterAudio=createFirestarterAudio({canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),onStatus:t=>{note.textContent=t;label.textContent=firestarterAudio?.ready?'♪ FIRESTARTER 음원 변경':'♪ FIRESTARTER 음원 등록 (16초)';}});
     label.onclick=()=>{if(!hasAdminAccess())return;stopMojiriDance();file.click();};
     file.onchange=async()=>{const picked=file.files?.[0];file.value='';if(!picked||!hasAdminAccess())return;stopMojiriDance();await firestarterAudio.load(picked,true);};
@@ -5221,22 +5222,7 @@ initCheckpoint();
 mountAdminFastTravel();
 mountWorldUiToggle();
 await mountMojiriDance();
- // Stage 1 diagnostic only; no dancer rendering, production loading, save changes or legacy dance rewrites.
- if(adminWorld&&hasAdminAccess())try{
-  const check=document.createElement('button');check.type='button';check.id='masterMotionStage1';check.textContent='MASTER MOTION · 관절 엔진 검증';check.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';
-  skillHint.before(check);
-  check.onclick=async()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;check.disabled=true;try{const m=await import('./master-motion-admin.js?v=1');if(!hasAdminAccess()||!worldAccess())return;const result=m.selfTest(T);setSkillHint('MASTER MOTION · '+result.joints+' 관절 / '+result.checks+'개 검증 통과');}catch(e){console.warn('Master motion diagnostic',e);setSkillHint('MASTER MOTION 검증 실패: '+e.message);}finally{check.disabled=false;}};
- }catch(e){console.warn('Master motion diagnostic unavailable',e);}
- if(adminWorld&&hasAdminAccess())try{
-  const b=document.createElement('button');b.type='button';b.id='masterMotionStage2';b.textContent='MASTER MOTION · 인간형/손가락 테스트';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
-  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createMasterMotionLab}=await import('./master-motion-lab-admin.js?v=2');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createMasterMotionLab(T).preview(()=>adminWorld&&hasAdminAccess()&&worldAccess());}catch(e){console.warn('Master motion lab',e);setSkillHint('인간형 테스트 실패: '+e.message);}finally{b.disabled=false;}};
- }catch(e){console.warn('Master motion lab unavailable',e);}
- if(adminWorld&&hasAdminAccess())try{
-  const b=document.createElement('button');b.type='button';b.id='masterMotionFirestarter';b.textContent='MASTER MOTION · FIRESTARTER 인간형 초안';b.style.cssText='width:100%;min-height:42px;margin-top:6px;background:#35465d';skillHint.before(b);
-  b.onclick=async()=>{if(!hasAdminAccess()||!worldAccess())return;b.disabled=true;try{const {createHumanFirestarter}=await import('./master-motion-firestarter-admin.js?v=1');if(!hasAdminAccess()||!worldAccess())return;stopMojiriDance();createHumanFirestarter(T).preview({canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),audio:firestarterAudio});}catch(e){console.warn('Human FIRESTARTER',e);setSkillHint('인간형 안무 테스트 실패: '+e.message);}finally{b.disabled=false;}};
- }catch(e){console.warn('Human FIRESTARTER unavailable',e);}
-
-
+ // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
   const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=33');

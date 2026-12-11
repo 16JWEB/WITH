@@ -83,3 +83,45 @@ export function createLandmarkAdapter({manifest,mapping}={}){
  }
  return {normalize};
 }
+
+// A11b: reference-dependent direction fit; no twist observation, world calibration or joint limits.
+export function createLandmarkDirectionSolver({def,skeleton,m,edges,minLength=1e-6}={}){
+ if(!def||!Array.isArray(def.joints)||!skeleton||!Array.isArray(skeleton.order)||!m||!Array.isArray(edges)||!edges.length||!Number.isFinite(minLength)||minLength<=0)throw Error("invalid direction adapter");
+ const defs=new Map(def.joints.map(j=>[j.id,j])),order=new Map(skeleton.order.map((id,i)=>[id,i])),seen=new Set(),I=[0,0,0,1],plans=[];
+ for(const e of edges){
+  if(!e||!order.has(e.joint)||!order.has(e.child)||defs.get(e.child)?.parent!==e.joint||seen.has(e.joint)||!m.finite(defs.get(e.child).offset,3)||!m.finite(defs.get(e.joint).rest??I,4))throw Error("invalid direction edge");
+  seen.add(e.joint);plans.push({joint:e.joint,child:e.child,parent:defs.get(e.joint).parent,offset:[...defs.get(e.child).offset],rest:m.qnorm(defs.get(e.joint).rest??I)});
+ }
+ plans.sort((a,b)=>order.get(a.joint)-order.get(b.joint));
+ function solve({frame,referencePose,root,assumeWorldAligned=false}={}){
+  if(assumeWorldAligned!==true||!frame||frame.space!=="world"||frame.units!=="m"||frame.axes!=="RH_Y_UP_Z_FORWARD"||!Number.isFinite(frame.time)||frame.time<0||!frame.landmarks||typeof frame.landmarks!=="object"||Array.isArray(frame.landmarks)||!referencePose||typeof referencePose!=="object"||Array.isArray(referencePose)||!m.finite(root,3))throw Error("invalid direction frame or alignment");
+  let state=skeleton.forward(referencePose,root);const pose={...referencePose},joints=Object.create(null),diagnostics=Object.create(null);
+  const point=id=>{
+   const s=Object.hasOwn(frame.landmarks,id)?frame.landmarks[id]:null;
+   if(s===null)return null;
+   if(s.kind==="missing"){if(s.value!==null||s.confidence!==null)throw Error("invalid missing landmark");return null;}
+   if(!["observed","inferred"].includes(s.kind)||!m.finite(s.value,3)||!["visible","occluded","unknown"].includes(s.visibility)||(s.kind==="observed"&&s.visibility!=="visible"))throw Error("invalid direction evidence");
+   return s;
+  };
+  for(const p of plans){
+   const a=point(p.joint),b=point(p.child);
+   let reason=null,dir,sourceLength,boneLength=m.len(p.offset);
+   if(!a||!b)reason="missing-endpoint";
+   else{dir=m.sub(b.value,a.value);sourceLength=m.len(dir);if(!Number.isFinite(sourceLength)||!Number.isFinite(boneLength)||sourceLength<minLength||boneLength<minLength)reason="degenerate";}
+   if(!reason){
+    const current=m.unit(m.rotate(state[p.joint].rotation,p.offset)),target=m.unit(dir);
+    if(m.dot(current,target)<-1+1e-10)reason="ambiguous-half-turn";
+    else{
+     const world=m.qnorm(m.mul(m.aim(current,target),state[p.joint].rotation)),parent=p.parent===null?I:state[p.parent].rotation,basis=m.qnorm(m.mul(parent,p.rest));
+     const delta=m.qnorm(m.mul(m.inv(basis),world));pose[p.joint]=delta;state=skeleton.forward(pose,root);
+     const actual=m.unit(m.sub(state[p.child].position,state[p.joint].position)),residualDeg=Math.atan2(m.len(m.cross(actual,target)),m.dot(actual,target))*180/Math.PI;
+     joints[p.joint]={value:[...delta],kind:"inferred",confidence:null};
+     diagnostics[p.joint]={reason:null,residualDeg,sourceLength,boneLength,endpointKinds:[a.kind,b.kind],twistObserved:false,referenceDependent:true};
+    }
+   }
+   if(reason){joints[p.joint]={value:null,kind:"missing",confidence:null};diagnostics[p.joint]={reason,twistObserved:false,referenceDependent:true};}
+  }
+  return {time:frame.time,subjectId:frame.subjectId,pose,joints,diagnostics,root:[...root],rootInferred:false,limitsApplied:false,worldRegistrationVerified:false,captureAccuracyVerified:false,meshVerified:false};
+ }
+ return {solve};
+}

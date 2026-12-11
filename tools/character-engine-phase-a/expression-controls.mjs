@@ -153,3 +153,38 @@ export function createTemporalCoordinatedGaze({def,skeleton,body,m,neckRateDeg=9
  }
  return {step,reset};
 }
+
+// A10f: authored, seekable per-eye blink envelopes; no inferred blink timing or mesh binding.
+export function createAuthoredBlinkTrack({available,events=[],maxEvents=4096}={}){
+ const names=["blinkL","blinkR"];
+ if(!Array.isArray(available)||available.some(k=>typeof k!=="string")||new Set(available).size!==available.length||!Number.isInteger(maxEvents)||maxEvents<0||maxEvents>4096||!Array.isArray(events)||events.length>maxEvents)throw Error("invalid blink track");
+ const enabled=names.filter(k=>available.includes(k)),tracks={blinkL:[],blinkR:[]};
+ for(const e of events){
+  if(!e||typeof e!=="object"||!Array.isArray(e.sides)||!e.sides.length||new Set(e.sides).size!==e.sides.length||e.sides.some(k=>!enabled.includes(k))||![e.start,e.close,e.hold,e.open,e.peak].every(Number.isFinite)||e.start<0||e.close<=0||e.hold<0||e.open<=0||e.peak<=0||e.peak>1)throw Error("invalid authored blink event");
+  const closed=e.start+e.close,opening=closed+e.hold,end=opening+e.open;
+  if(!Number.isFinite(end)||closed<=e.start||opening<closed||end<=opening||(e.hold>0&&opening===closed))throw Error("unrepresentable blink interval");
+  for(const side of e.sides)tracks[side].push({start:e.start,closed,opening,end,peak:e.peak});
+ }
+ for(const side of enabled){
+  const t=tracks[side];t.sort((a,b)=>a.start-b.start);
+  for(let i=1;i<t.length;i++)if(t[i].start<t[i-1].end)throw Error("overlapping blink events on same eye");
+ }
+ const smooth=u=>u*u*(3-2*u);
+ function sample({time,base={}}={}){
+  if(!Number.isFinite(time)||time<0||!base||typeof base!=="object"||Array.isArray(base))throw Error("invalid blink sample");
+  for(const [key,v] of Object.entries(base))if(!available.includes(key)||!Number.isFinite(v)||v<0||v>1)throw Error("invalid base expression");
+  const values={...base},authored=[],missing=[];
+  for(const side of enabled){
+   const t=tracks[side];let lo=0,hi=t.length;
+   while(lo<hi){const mid=(lo+hi)>>>1;if(t[mid].start<=time)lo=mid+1;else hi=mid;}
+   const e=t[lo-1];
+   if(e&&time<=e.end){
+    const v=time<=e.closed?e.peak*smooth((time-e.start)/(e.closed-e.start)):time<=e.opening?e.peak:e.peak*smooth((e.end-time)/(e.end-e.opening));
+    values[side]=Math.max(base[side]??0,Math.min(1,Math.max(0,v)));
+    authored.push(side);
+   }else if(!Object.hasOwn(base,side))missing.push(side);
+  }
+  return {time,values,authored,missing,derived:authored.length>0,meshVerified:false};
+ }
+ return {sample};
+}

@@ -378,16 +378,19 @@ const scene=new T.Scene();scene.background=new T.Color(0xc4e6ef);scene.fog=new T
 const meadowPerf=!winter&&!indoors,meadowMobile=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadowMinRatio=Math.min(meadowMaxRatio,meadowMobile?.75:.85);
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0,meadowShadowTime=-Infinity;
+const meadowTestPerf=meadowPerf&&adminWorld;let meadowShadowHz=meadowMobile?24:30,meadowP95=0,meadowFrameTimes=[],meadowSlowWindows=0,meadowHud=null;
+if(meadowTestPerf){window.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat||!hasAdminAccess())return;e.preventDefault();if(!meadowHud){meadowHud=document.createElement('pre');meadowHud.style.cssText='position:absolute;left:8px;top:64px;z-index:15;background:#15202de8;color:#fff;padding:8px;font:12px/1.5 monospace;pointer-events:none;border-radius:8px;';stage.append(meadowHud);}else meadowHud.hidden=!meadowHud.hidden;});}
 if(meadowPerf){renderer.setPixelRatio(meadowRatio);sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;}
 function updateMeadowPerformance(now){
  if(!meadowPerf)return;
- if(now-meadowShadowTime>=(meadowMobile?1000/24:1000/30)){sun.shadow.needsUpdate=true;meadowShadowTime=now;}
+ if(now-meadowShadowTime>=1000/meadowShadowHz){sun.shadow.needsUpdate=true;meadowShadowTime=now;}
  if(!loading.hidden||document.hidden||document.querySelector('dialog[open]')||arcadeUI?.isOpen||doorTransition||!meadowLastFrame||now-meadowLastFrame>250){
-  meadowLastFrame=now;meadowSampleStart=now;meadowSampleFrames=0;meadowFastWindows=0;return;
+  meadowLastFrame=now;meadowSampleStart=now;meadowSampleFrames=0;meadowFastWindows=0;meadowFrameTimes.length=0;return;
  }
- meadowLastFrame=now;meadowSampleFrames++;
+ if(meadowTestPerf)meadowFrameTimes.push(now-meadowLastFrame);meadowLastFrame=now;meadowSampleFrames++;
  const span=now-meadowSampleStart;if(span<2000)return;
  const fps=meadowSampleFrames*1000/span;let next=meadowRatio;
+ if(meadowTestPerf&&meadowFrameTimes.length){meadowFrameTimes.sort((a,b)=>a-b);meadowP95=meadowFrameTimes[Math.ceil(meadowFrameTimes.length*.95)-1];meadowFrameTimes.length=0;const slow=fps<48||meadowP95>28;if(slow){meadowSlowWindows++;meadowShadowHz=Math.max(meadowMobile?12:15,meadowShadowHz-5);}else{meadowSlowWindows=0;if(fps>57&&meadowP95<21)meadowShadowHz=Math.min(meadowMobile?24:30,meadowShadowHz+2);}if(meadowHud&&!meadowHud.hidden)meadowHud.textContent=['바람의 정원 성능 · F8 닫기',fps.toFixed(1)+' FPS / p95 '+meadowP95.toFixed(1)+' ms','draw '+renderer.info.render.calls+' / tris '+renderer.info.render.triangles,'해상도 배율 '+meadowRatio.toFixed(2)+' / 그림자 '+meadowShadowHz+' Hz'].join('\n');}
  if(fps<43){next=Math.max(meadowMinRatio,meadowRatio-.15);meadowFastWindows=0;}
  else if(fps>57){if(++meadowFastWindows>=3){next=Math.min(meadowMaxRatio,meadowRatio+.10);meadowFastWindows=0;}}
  else meadowFastWindows=0;
@@ -513,7 +516,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=37')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=9')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=38')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=9')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
  // Administrator-only garden selector. Persist independently of world checkpoints.
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
@@ -5234,7 +5237,7 @@ try{
    const m=await import(adminWorld?'./christmas-layout-admin.js?v=59':'./christmas-layout-release.js?v=13');
    return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS,rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
   }
-  const m=await import(adminWorld?'./meadow-layout-admin.js?v=37':'./meadow-layout-release.js?v=9');
+  const m=await import(adminWorld?'./meadow-layout-admin.js?v=38':'./meadow-layout-release.js?v=9');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
  mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES}):[],refreshQuests:async()=>{if(!worldAccess())return;christmasGiftStore.read();await santaQuest.refresh();}});

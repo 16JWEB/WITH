@@ -143,7 +143,7 @@ export async function loadKingV2Wear(T,rig,royal,canWear){
  if(!response.ok)throw Error('King V2 binding unavailable');
  const metadata=await response.json();
  if(!canWear())return null;
- const {scene:outfit}=await new GLTFLoader().loadAsync(new URL('outfit.glb',assets).href);
+ const {scene:outfit}=await new GLTFLoader().loadAsync(new URL('outfit.glb?v=2',assets).href);
  if(!canWear()){releaseObjects([outfit]);return null;}
  const existing=new Set();rig.traverse(o=>existing.add(o));
  try{return attachNativeFashion(T,outfit,rig,metadata,royal);}

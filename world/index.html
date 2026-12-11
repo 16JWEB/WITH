@@ -604,8 +604,8 @@ function updateAppearanceLight(){
 }
 const player=new T.Group();player.name='Usagi';player.position.set(spawn.x,groundHeightAt(spawn.x,spawn.z),spawn.z);player.rotation.y=spawn.heading;scene.add(player);
 const rig=new T.Group();rig.name='Character';player.add(rig);
-// Administrator-only character proportion test: 3.0 → 2.6; production remains unchanged.
-const adminUsagiScale=adminWorld&&hasAdminAccess()?2.6/3:1;player.scale.setScalar(adminUsagiScale);
+// Administrator-only character proportion test: 3.0 → 2.7; production remains unchanged.
+const adminUsagiScale=adminWorld&&hasAdminAccess()?2.7/3:1;player.scale.setScalar(adminUsagiScale);
 const plush=new T.MeshStandardMaterial({name:'Usagi satin fur',color:appearancePalette().hex,roughness:appearancePalette().rough,metalness:0});
 const tailMat=new T.MeshStandardMaterial({name:'Cream soft tail',color:0xfff9ef,roughness:vividAppearance?.77:.88,metalness:0});
 // Height, half-width and half-depth. The neck is a shallow continuous inflection, not a joint.
@@ -4766,7 +4766,7 @@ await mountMojiriDance();
 
 
 if(adminWorld&&hasAdminAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=9');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=10');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),canDance:canMojiriDance,notify:setSkillHint});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

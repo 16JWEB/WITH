@@ -111,7 +111,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    mesh.updateMatrixWorld(true);
    const bounds=new T.Box3().setFromObject(mesh,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
    if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 계산 실패');
-   const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.7:3.0;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
+   const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.7:2.8;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
    mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
    current={id,group,mesh,dance:null};mesh=null;reset.disabled=turn.disabled=false;

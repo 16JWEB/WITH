@@ -36,9 +36,9 @@ export async function createArrest2FormationSession({members,bindMember,audio,ca
   };
   audio.onerror=()=>fail(Error('체포2 음원 재생 실패'));
   await audio.play();ensure();apply(audio.currentTime);
-  return {get active(){return active;},get time(){return Math.min(duration,Math.max(0,Number(audio.currentTime)||0));},get gap(){return gap;},get count(){return members.length;},tick(){
+  return {get active(){return active;},get time(){return Math.min(duration,Math.max(0,Number(audio.currentTime)||0));},get gap(){return gap;},get count(){return members.length;},tick(beforePose=()=>{},afterPose=()=>{}){
    if(!active)return false;
-   try{ensure();if(!gap&&audio.currentTime!==lastTime)apply(audio.currentTime);return true;}catch(e){fail(e);return false;}
+   try{ensure();if(!gap&&audio.currentTime!==lastTime){beforePose();apply(audio.currentTime);afterPose();}return true;}catch(e){fail(e);return false;}
   },stop};
  }catch(e){stop();throw e;}
 }

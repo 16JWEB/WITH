@@ -240,3 +240,33 @@ const em=ef(1.01,5);delete em.landmarks.handL;ec(eg.step(em).frame.landmarks.han
 const er=eg.step(ef(1.02,5.02));ec(er.diagnostics.handL.status==="accepted","short gap uses last valid point");
 eg.reset();ec(eg.step(ef(0,0,"other")).diagnostics.handL.status==="initial","explicit subject reset");
 console.log("A11e continuity assertions:",continuityChecks);
+
+
+import {createLandmarkPipeline} from './motion-schema.mjs';
+let pipelineChecks=0;
+const pc=(v,msg)=>{assert.ok(v,msg);pipelineChecks++};
+for(const profile of ["male","female","usagi"])for(const fps of [30,60,120]){
+ const def=createProfile(profile),skeleton=createSkeleton(def),ids=["upperArmL","forearmL","handL"],root=[.1,.2,.3];
+ const models=["a","b","c"].map(modelId=>({manifest:{modelId,version:"1",license:"test-only",artifactRef:"fixture",units:"m",space:"world",axes:[1,2,3],handedness:"RH"},mapping:ids.map(id=>({source:id,target:id}))}));
+ const pipeline=createLandmarkPipeline({def,skeleton,m:dm,models,landmarkIds:ids,edges:[{joint:ids[0],child:ids[1]},{joint:ids[1],child:ids[2]}],assumeCommonWorld:true,continuity:{maxSpeedMps:2}});
+ const groups=[],expected=[];
+ for(let j=0;j<=fps;j++){
+  const t=j/fps,pose={upperArmL:oq([0,0,1],t),forearmL:oq([0,1,0],t*.5)},w=skeleton.forward(pose,root);expected.push(w.handL.position);
+  groups.push(models.map((model,i)=>({modelId:model.manifest.modelId,frame:{time:t,subjectId:profile,landmarks:Object.fromEntries(ids.map(id=>[id,{value:w[id].position.map((v,k)=>v+(k===0?(i===2?.2:i===1?.01:0)+(id==="handL"&&j===Math.floor(fps/2)?1:0):0)),kind:"observed",visibility:"visible",confidence:.8}]))}})));
+ }
+ const out=pipeline.run({groups,referencePose:{},root});pc(out.frames.length===fps+1);pc(out.counts.rejected===1);pc(!out.captureAccuracyVerified&&!out.orientationFitIntegrated);
+ let maxEndpointM=0;
+ for(let j=0;j<=fps;j++){
+  const f=out.frames[j],a=out.audit[j];pc(a.consensus.handL.rejectedObserved.join()==="c");pc(f.joints.upperArmL.kind==="inferred");
+  if(j===Math.floor(fps/2)){pc(f.joints.forearmL.kind==="missing");pc(a.continuity.handL.status==="speed-rejected");}
+  else{pc(f.joints.forearmL.kind==="inferred");const pose=Object.fromEntries(Object.entries(f.joints).map(([k,v])=>[k,v.value])),actual=skeleton.forward(pose,root),err=dm.len(dm.sub(actual.handL.position,expected[j]));maxEndpointM=Math.max(maxEndpointM,err);pc(err<1e-8);}
+ }
+ pc(JSON.stringify(out)===JSON.stringify(pipeline.run({groups:groups.map(g=>[...g].reverse()),referencePose:{},root})));
+ const request={groups,referencePose:{},root};
+ for(const bad of [{groups:[groups[0].slice(0,2)]},{groups:[groups[0],groups[0]]},{groups:[groups[0],[...groups[1]].map(x=>({...x,frame:{...x.frame,subjectId:"other"}}))]}]){
+  assert.throws(()=>pipeline.run({...request,...bad}));pipelineChecks++;
+ }
+ pc(JSON.stringify(out)===JSON.stringify(pipeline.run(request)),"failed batch cannot poison next run");
+ console.log("A11f pipeline fixture",JSON.stringify({profile,fps,maxEndpointM,rejected:out.counts.rejected}));
+}
+console.log("A11f pipeline assertions:",pipelineChecks);

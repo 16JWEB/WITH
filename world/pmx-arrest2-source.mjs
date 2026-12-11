@@ -112,6 +112,19 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }
- return {duration:clip.count/clip.fps,apply,diagnostics,dispose(){restore(original);rig.updateWorldMatrix(true,true);rig.skeleton.update();}};
+ // The stabilized source uses Y-up ground near zero. Preserve its air height;
+ // during a verified contact bring the lowest visible sole to ground.
+ function groundClearance(seconds){
+  const f=clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(f),j=ARREST2_SOURCE.cuts.includes(i+1)?i:Math.min(i+1,clip.count-1),t=f-i;
+  const low=Math.min(...[15,17,18,20].map(k=>sample(i,j,t,k).y));
+  let weight=0;
+  for(const ranges of ARREST2_SOURCE.contact)for(const [a,b] of ranges){
+   const distance=f<a?a-f:f>b-1?f-(b-1):0;
+   const u=clamp(1-distance/4,0,1);
+   weight=Math.max(weight,u*u*(3-2*u));
+  }
+  return Math.max(0,low)*scale*Math.abs(rig.getWorldScale(V()).y)*(1-weight);
+ }
+ return {duration:clip.count/clip.fps,apply,groundClearance,diagnostics,dispose(){restore(original);rig.updateWorldMatrix(true,true);rig.skeleton.update();}};
  }catch(e){restore(original);rig.updateWorldMatrix(true,true);throw e;}
 }

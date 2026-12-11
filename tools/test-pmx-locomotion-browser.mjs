@@ -23,7 +23,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=playback3');
+    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=felix-ground5');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -37,11 +37,22 @@ try{
      frames++;
     }
     if(maxDrift>1e-5)throw Error('Felix native bone offset drift '+maxDrift);
+    // Actual visible low shoe vertices on the native Felix mesh.
+    const {createArrest2FloorGuard}=await import('/world/arrest2-floor-guard.mjs?v=felix-ground5');
+    const guard=createArrest2FloorGuard(T,{mesh,player:parent,groundHeightAt:()=>0});
+    if(!guard)throw Error('Felix floor guard missing');
+    const pos=mesh.geometry.attributes.position,v=new T.Vector3();let lo=Infinity,hi=-Infinity;
+    for(let k=0;k<pos.count;k++){lo=Math.min(lo,pos.getY(k));hi=Math.max(hi,pos.getY(k));}
+    const shoes=[];for(let k=0;k<pos.count;k++)if(pos.getY(k)<=lo+(hi-lo)*.075)shoes.push(k);
+    const lowest=()=>{parent.updateMatrixWorld(true);mesh.skeleton.update();let y=Infinity;for(const k of shoes){mesh.applyBoneTransform(k,v.fromBufferAttribute(pos,k));mesh.localToWorld(v);y=Math.min(y,v.y);}return y;};
+    const first=group.position.y;group.position.y+=(.15-lowest())/parent.getWorldScale(new T.Vector3()).y;guard.apply(0);
+    const grounded=lowest();if(!(Math.abs(grounded)<.025&&guard.offset<0))throw Error('Felix downward correction '+JSON.stringify({grounded,offset:guard.offset}));
+    guard.clear();group.position.y=first;parent.updateMatrixWorld(true);
     const d=dance.diagnostics;
     if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
-    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=felix-click4');
+    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=felix-ground5');
     const actualPlay=HTMLMediaElement.prototype.play;let media=null;
     HTMLMediaElement.prototype.play=function(){media=this;return actualPlay.call(this);};
     let session;

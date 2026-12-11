@@ -1,4 +1,4 @@
-import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=2';
+import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js';
 import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=taught-lock2';
 
@@ -14,7 +14,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=taught-lock2');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=playback3');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=felix-ground5');
         motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
         motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
@@ -25,7 +25,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    function applyPose(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply();}
+    function applyPose(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
     let active=true;

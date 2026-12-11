@@ -31,25 +31,29 @@ export function createArrest2FloorGuard(T,{mesh,player,groundHeightAt}){
     function clear(){
         carrier.position.y-=offset;offset=0;
     }
-    function apply(){
+    function apply(targetClearance=null){
         clear();
         player.updateMatrixWorld(true);
         mesh.skeleton.update();
         player.getWorldScale(scale);
         if(!Number.isFinite(scale.y)||scale.y<=0)return;
-        let depth=0;
+        let clearance=Infinity;
         for(const pool of pools){
             if(!pool.material||pool.material.visible===false)continue;
             for(const i of pool.samples){
                 mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i));
                 mesh.localToWorld(v);
                 const floor=typeof groundHeightAt==='function'?groundHeightAt(v.x,v.z):player.getWorldPosition(origin).y;
-                if(Number.isFinite(floor)&&Number.isFinite(v.y))depth=Math.max(depth,floor-v.y);
+                if(Number.isFinite(floor)&&Number.isFinite(v.y))clearance=Math.min(clearance,v.y-floor);
             }
         }
         player.getWorldScale(scale);
-        // Positive correction only: already airborne frames retain their jump height.
-        if(depth>0&&Number.isFinite(depth)){
+        // All other characters keep the existing upward-only guard.
+        // Felix supplies the source's expected lowest sole clearance, including air frames.
+        const desired=Number.isFinite(targetClearance)?Math.max(0,targetClearance):null;
+        const depth=Number.isFinite(clearance)?(clearance<0?-clearance:
+            desired===null?0:-Math.min(.40,Math.max(0,clearance-desired))):0;
+        if(depth!==0&&Number.isFinite(depth)){
             offset=depth/scale.y;
             carrier.position.y+=offset;
             player.updateMatrixWorld(true);

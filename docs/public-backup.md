@@ -29,3 +29,5 @@
 - OAuth access token and expiry plus SHA-256 remote fingerprint are stored only in same-tab sessionStorage after explicit consent. Never persisted in localStorage or backup; expires naturally, disconnect clears session. Token is accessible to scripts on this origin, so same-origin script security matters. No refresh token or background login.
 - Returning from a public world to home resumes a previously authorized auto-backup, provided the verified remote baseline still matches. Five-minute polling remains home-only. During gameplay, local saves remain authoritative; no claim of background cloud backup. Restoring disconnects to prevent accidental upload of restored data.
 - Prior backup copied and read back before replacement. Verified current upload precedes history cleanup; keep latest ten app-tagged history files, move older ones to Drive trash, never permanently delete. Cleanup errors are nonfatal. Actual Google integration remains unverified.
+
+- Added mocked Drive session/retention/conflict regression test to CI. Actual Google account not used.

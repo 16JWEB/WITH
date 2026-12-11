@@ -8,7 +8,7 @@ export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'hard',name:'하드',speed:'1.5×',description:'연속 재생 · 빠른 속도',icon:'◆'}),
  Object.freeze({id:'hell',name:'헬',speed:'2.0×',description:'연속 재생 · 최고 속도',icon:'♛'})
 ]);
-export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelease=false}){
+export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelease=false,onReaction=null}){
  if(publicRelease)throw new Error('Admin effect module is not a public arcade');
  const rewards=createAbcRewardSession({wallet,canAccess});
  const style=document.createElement('style');style.textContent=`
@@ -75,7 +75,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
   let bonus=0;if(result.ok){try{bonus=await playStats.complete(id);}catch{if(frame===f&&allowed(child)){settling=false;syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
-  if(frame===f&&allowed(child)){settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 획득 코인 없음'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
+  if(frame===f&&allowed(child)){if(result.ok)onReaction?.(result.eligible?'success':'failure');settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 획득 코인 없음'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
   return result;
  };
  window.withArcadeBegin=child=>{if(!allowed(child)||!ready)return null;const id=rewards.begin(mode.id);playStats.start();return id;};

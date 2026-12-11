@@ -45,7 +45,7 @@ export function createFelixLocomotion(T,{mesh,group}){
  let phase=0,gait=0,run=0,mode='ground',age=0,from=null,lead=1,landing=Infinity,lastAir=false;
  const capture=()=>controlled.map(b=>b.quaternion.clone());
  function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));setSpin(0);group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;}
- function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false}={}){
+ function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
   const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
   if(next!==mode){from=capture();age=0;if(next==='skill-prep')lead=Math.sin(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.sin(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
@@ -53,7 +53,7 @@ export function createFelixLocomotion(T,{mesh,group}){
   const moving=mode==='ground'&&!blocked&&speed>.09;
   const mix=(v,target)=>v+(target-v)*(1-Math.exp(-12*dt));
   gait=mix(gait,moving?1:0);run=mix(run,moving&&dash?1:0);
-  if(moving)phase=(phase+dt/(dash?.60:.91))%1;
+  if(moving)phase=Number.isFinite(gaitPhase)?((gaitPhase%1)+1)%1:(phase+dt/(dash?.60:.91))%1;
   const a=phase*2*Math.PI,amp=gait,fast=run,swing=Math.sin(a);
   setSpin(0);let spinAngle=0;
   for(const b of controlled)b.quaternion.copy(rest.get(b));

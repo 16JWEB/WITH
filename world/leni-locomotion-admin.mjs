@@ -73,7 +73,7 @@ export function createLeniLocomotion(T,{mesh,group}){
  const blend=(v,target,k,dt)=>v+(target-v)*(1-Math.exp(-k*dt));
  function restore(){for(const {b,q,p} of bind){b.quaternion.copy(q);b.position.copy(p);}group.position.y=baseY;group.updateMatrixWorld(true);}
  function reset(){restore();phase=walk=skip=hop=airBlend=0;goldLeap.reset();airMode='ground';airAge=0;airFrom=landingFrom=null;landingAge=Infinity;}
- function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false}={}){
+ function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=Math.min(.05,Math.max(0,Number(dt)||0));speed=Math.max(0,Number(speed)||0);
   const nextAir=!blocked&&!dashJump&&air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
   if(nextAir!==airMode){if(nextAir!=='ground'){airFrom=captureAir();airAge=0;landingAge=Infinity;landingFrom=null;}else if(!dashJump&&!blocked){landingFrom=captureAir();landingAge=0;}airMode=nextAir;}
@@ -82,7 +82,7 @@ export function createLeniLocomotion(T,{mesh,group}){
   const moving=speed>.08&&!air&&!blocked&&!dashJump,skipping=moving&&dash;
   walk=blend(walk,moving&&!skipping?1:0,12,dt);skip=blend(skip,skipping?1:0,12,dt);airBlend=blend(airBlend,air?1:0,12,dt);
   const cycle=skipping?.76:Math.max(.64,Math.min(.88,.78/Math.max(.8,speed/3.5)));
-  if(moving)phase=(phase+dt/cycle)%1;
+  if(moving)phase=Number.isFinite(gaitPhase)?((gaitPhase%1)+1)%1:(phase+dt/cycle)%1;
   const a=phase*Math.PI*2,amp=walk+skip,rad=Math.PI/180;
   // Each half-cycle has a brief foot contact followed by a real visual flight arc.
   // At peak both shoes clear the floor; the gameplay jump state remains zero.

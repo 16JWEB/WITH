@@ -497,5 +497,5 @@ export function createMojiriDance(T,{rig,limbs,ears,heightAt,footMeshes=()=>[],p
   if(advancedContact&&p.contactV3) supportContact(p,w,clock);
   contact((p.air||0)*w,lastFloor,(p.handPlant||0)*w,floorApproved,clock);driveMotion(p,clock);finishFloorCostumes(dt,lastFloor);if(oneShot&&time>=duration&&!stopping)stop(false);return true;
  }
- return {get active(){return !!rest;},get stopping(){return stopping;},get costumesUpdated(){return costumesUpdated;},get motion(){return advancedContact&&rest?motion:null;},start,stop,tick};
+ return {get active(){return !!rest;},get sampleTime(){return time;},get stopping(){return stopping;},get costumesUpdated(){return costumesUpdated;},get motion(){return advancedContact&&rest?motion:null;},start,stop,tick};
 }

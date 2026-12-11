@@ -108,15 +108,15 @@ function drawFX(f,t,p){
  }
  f.core.instanceMatrix.needsUpdate=f.glow.instanceMatrix.needsUpdate=f.halo.instanceMatrix.needsUpdate=true;
 }
-export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes){
+export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes,{silent=false}={}){
  let s=states.get(rig);
  if(!s){if(!eligible)return false;s={wait:0,age:-1,fx:null,eyes:false,original:false};states.set(rig,s);}
  function reset(){if(s.original)stopOriginal();s.original=false;s.wait=0;s.age=-1;if(s.fx){s.fx.group.visible=false;s.fx.light.intensity=0;};if(s.eyes&&mayResetEyes)setEyes(0);s.eyes=false;}
  if(!eligible){reset();return false;}
  dt=Math.min(.25,Math.max(0,Number.isFinite(dt)?dt:0));
- if(s.age<0){s.wait+=dt;if(s.wait<PIKACHU_IDLE_WAIT)return false;s.age=0;s.original=startOriginal();}
+ if(s.age<0){s.wait+=dt;if(s.wait<PIKACHU_IDLE_WAIT)return false;s.age=0;s.original=!silent&&startOriginal();}
  const previousAge=s.age;s.age=s.original&&originalSource?Math.min(PIKACHU_IDLE_DURATION,cheekAudio.currentTime-originalStart):s.age+dt;
- if(!s.original&&previousAge<PIKACHU_CHEEK_TAP&&s.age>=PIKACHU_CHEEK_TAP)playCheekTap();
+ if(!silent&&!s.original&&previousAge<PIKACHU_CHEEK_TAP&&s.age>=PIKACHU_CHEEK_TAP)playCheekTap();
  if(s.age>=PIKACHU_IDLE_DURATION){reset();return false;}
  const p=samplePikachuElectric(s.age),mix=T.MathUtils.lerp;
  const handGain=Math.max(p.hands,p.tap);
@@ -146,3 +146,6 @@ export function stepPikachuElectric(T,rig,limbs,dt,eligible,setEyes,mayResetEyes
  if(s.fx)drawFX(s.fx,s.age,p);
  return true;
 }
+
+// A summoned member has its own local visual state and no shared audio ownership.
+export function disposePikachuIdle(rig){const s=states.get(rig);if(!s)return;if(s.original)stopOriginal();if(s.fx){const g=s.fx.group,gs=new Set(),ms=new Set();g.traverse(n=>{if(n.geometry)gs.add(n.geometry);if(n.material)for(const m of Array.isArray(n.material)?n.material:[n.material])ms.add(m);});g.removeFromParent();for(const x of gs)x.dispose();for(const x of ms)x.dispose();}states.delete(rig);}

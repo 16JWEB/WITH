@@ -2,15 +2,16 @@
 // No replacement avatar, second renderer, movement of the physical player, or save-data changes.
 import {createArrestReference} from './human-arrest-reference-v2-admin.mjs?v=19';
 import {createUsagiMotionV2} from './usagi-motion-v2-admin.js';
+import {captureArrestSource} from './pmx-arrest-retarget-admin.mjs?v=1';
 const D=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),DURATION=41.2;
 export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
  const motion=createUsagiMotionV2(limbs),audio=new Audio();
  audio.preload='auto';audio.src=new URL('./assets/motion/arrest-41s.m4a',import.meta.url).href;
- let trial=null,pending=null,rest=null,serial=0,ready=false;
+ let trial=null,pending=null,rest=null,serial=0,ready=false,capture=null,poseFrame=null;
  const Q=()=>new T.Quaternion(),V=()=>new T.Vector3(),down=new T.Vector3(0,-1,0),tmp=V();
  function prepare(){
   if(trial)return Promise.resolve();
-  if(!pending)pending=fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('안무 파일 HTTP '+r.status);return r.json();}).then(data=>{trial=createArrestReference(T,data,{fullPositionLock:true});}).finally(()=>{pending=null;});
+  if(!pending)pending=fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('안무 파일 HTTP '+r.status);return r.json();}).then(data=>{trial=createArrestReference(T,data,{fullPositionLock:true});capture=captureArrestSource(T,trial.target);}).finally(()=>{pending=null;});
   return pending;
  }
  function limb(a,b,kind){
@@ -24,7 +25,7 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
  const bones=limbs.flatMap(l=>[...l.arm.bones,...l.leg.bones]);
  function stop(){
   if(!rest)return false;
-  serial++;ready=false;audio.pause();try{audio.currentTime=0;}catch{}
+  serial++;ready=false;poseFrame=null;audio.pause();try{audio.currentTime=0;}catch{}
   rig.position.copy(rest.p);rig.quaternion.copy(rest.q);
   bones.forEach((b,i)=>{b.position.copy(rest.b[i].p);b.quaternion.copy(rest.b[i].q);});
   rest=null;rig.updateMatrixWorld(true);return true;
@@ -33,7 +34,7 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
  function start(){
   if(rest)return false;
   rest={p:rig.position.clone(),q:rig.quaternion.clone(),b:bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}))};
-  const token=++serial;ready=false;
+  const token=++serial;ready=false;poseFrame=null;
   try{audio.currentTime=0;}catch{}
   // Called in the user's click handler to preserve audio activation.
   const activation=audio.play();
@@ -45,7 +46,7 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
   if(!ready)return true;
   if(audio.ended||audio.currentTime>=DURATION){stop();return false;}
   try{
-   trial.apply(Math.min(1235,Math.max(0,audio.currentTime*30)));
+   trial.apply(Math.min(1235,Math.max(0,audio.currentTime*30)));poseFrame=capture();
    const human=trial.target,b=human.rig.bones;human.group.updateMatrixWorld(true);
    const q=b.chest.getWorldQuaternion(Q()),body=Q().slerp(q,Math.min(1,.55/Math.max(1e-8,Q().angleTo(q)))),inv=body.clone().invert(),pose={};
    const point=name=>b[name].getWorldPosition(V());
@@ -62,5 +63,5 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
   }catch(e){fail(serial,e);return false;}
  }
  audio.addEventListener('error',()=>{if(rest)fail(serial,Error('음원 연결 실패'));});
- return {get active(){return !!rest;},get costumesUpdated(){return false;},get motion(){return null;},start,stop,tick,prepare,dispose(){stop();trial?.dispose();trial=null;audio.removeAttribute('src');audio.load();}};
+ return {get active(){return !!rest;},get sampleTime(){return ready?Math.min(DURATION,Math.max(0,audio.currentTime)):0;},get ready(){return ready;},get poseFrame(){return poseFrame;},get costumesUpdated(){return false;},get motion(){return null;},start,stop,tick,prepare,dispose(){stop();trial?.dispose();trial=null;audio.removeAttribute('src');audio.load();}};
 }

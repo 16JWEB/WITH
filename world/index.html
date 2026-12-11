@@ -401,7 +401,7 @@ const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,ben
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyEntrance=null;
+let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -421,7 +421,26 @@ let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLi
   room.obstacles.push({x:0,z:-4.5,r:.7,h:2.45});
   return {x:0,z:-4.5,label:{x:0,y:3.55,z:-4.5},near:p=>Math.hypot(p.x,p.z+4.5)<=2.5};
  }
-// Indoor camera collision is independent of locomotion. Only the room shell limits the orbit.
+ // The Santa apprentice has a separate counter/interaction; never replace Lumi.
+ function decorateApprentice(room){
+  const x=4.8,z=-4.4,root=room.root,g=new T.Group();g.name='Santa wizard apprentice';g.position.set(x,0,z);root.add(g);
+  const fur=mat(0xffe8ba),robe=mat(0x7053a7),dark=mat(0x392b58),gold=mat(0xeac278),pink=mat(0xf1b4c4);
+  const oval=(m,x,y,z,a,b,c)=>{const o=mesh(new T.SphereGeometry(1,16,12),m,g,x,y,z);o.scale.set(a,b,c);return o;};
+  mesh(new T.CylinderGeometry(.31,.58,.88,24),robe,g,0,.61,0);
+  oval(fur,0,1.35,.03,.48,.43,.40);
+  for(const side of [-1,1]){oval(fur,side*.17,1.76,-.04,.12,.25,.11);oval(dark,side*.18,1.39,.40,.043,.063,.025);oval(pink,side*.30,1.28,.37,.075,.038,.025);oval(robe,side*.43,.78,.04,.15,.27,.16);oval(fur,side*.44,.54,.12,.12,.12,.12);oval(dark,side*.20,.12,.13,.18,.12,.22);}
+  oval(dark,0,1.22,.43,.034,.026,.02);
+  mesh(new T.CylinderGeometry(.59,.59,.09,32),dark,g,0,1.80,0);
+  const hat=mesh(new T.ConeGeometry(.43,.79,24),robe,g,0,2.19,0);hat.rotation.z=-.13;
+  mesh(new T.CylinderGeometry(.43,.46,.075,24),gold,g,0,1.89,0);
+  mesh(new T.CylinderGeometry(.038,.045,1.57,10),gold,g,.63,.79,.11);
+  const star=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.075:.17;const u=Math.cos(a)*r,v=Math.sin(a)*r;i?star.lineTo(u,v):star.moveTo(u,v);}star.closePath();
+  mesh(new T.ExtrudeGeometry(star,{depth:.045,bevelEnabled:false}),gold,g,.63,1.64,.11);
+  academySign(root,'마법사 산타의 수제자',x,3.03,z,3.2,.65);
+  room.obstacles.push({x,z,r:.70,h:2.6});
+  return {x,z,label:{x,y:3.52,z},near:p=>Math.hypot(p.x-x,p.z-z)<=2.25};
+ }
+ // Indoor camera collision is independent of locomotion. Only the room shell limits the orbit.
 function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
  let max=wanted;
  for(const [p,d] of [[o.x,dx],[o.z,dz]]){if(d>1e-6)max=Math.min(max,(half-p)/d);else if(d< -1e-6)max=Math.min(max,(-half-p)/d);}
@@ -440,7 +459,7 @@ if(indoors){
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=13':'./game-house-room-release.js?v=7');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
- const premiumRoom=!!room;room??=buildCottageRoom(T);if(isAcademy)academyCoach=decorateAcademy(room);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
+ const premiumRoom=!!room;room??=buildCottageRoom(T);if(isAcademy){academyCoach=decorateAcademy(room);if(adminWorld&&hasAdminAccess())academyApprentice=decorateApprentice(room);}scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
  else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,11.85,7.60);
@@ -1297,6 +1316,17 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
  function requestAcademy(){if(!nearAcademy())return false;openMotion(true);academyAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshAcademyAction(){if(!academyAction)return;const show=!touchInteractionMedia.matches&&nearAcademy();academyAction.hidden=!show;if(!show)return;const p=academyCoach.label;academyPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(academyPoint.x)<=.85&&Math.abs(academyPoint.y)<=.85&&Math.abs(academyPoint.z)<=1;academyAction.style.left=visible?(academyPoint.x*.5+.5)*100+'%':'50%';academyAction.style.top=visible?(.5-academyPoint.y*.5)*100+'%':'76%';}
+ const apprenticeAction=academyApprentice?document.createElement('button'):null,apprenticePoint=new T.Vector3();
+ const apprenticeDialog=academyApprentice?document.createElement('dialog'):null;
+ if(apprenticeAction&&apprenticeDialog){
+  apprenticeAction.id='academyApprenticeAction';apprenticeAction.type='button';apprenticeAction.textContent='마법사 제자와 대화 [F]';apprenticeAction.hidden=true;apprenticeAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(apprenticeAction);apprenticeAction.onclick=()=>requestApprentice();
+  apprenticeDialog.id='academyApprenticeDialog';apprenticeDialog.setAttribute('aria-labelledby','apprenticeTitle');apprenticeDialog.style.cssText='width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #d7b67b;border-radius:16px;background:#fcf4e6;color:#40334e;padding:18px';
+  apprenticeDialog.innerHTML='<h2 id="apprenticeTitle" style="margin:0 0 10px;color:#644b8e">✦ 마법사 산타의 수제자</h2><p data-greeting style="line-height:1.65"></p><section data-reagents hidden><h3>폴리모프 시약</h3><p>레니 변신 시약 · 준비 중</p><p>펠릭스 변신 시약 · 준비 중</p><p style="font-size:13px">판매가와 캐릭터 변신 연결이 확정되면 구매할 수 있어요.</p></section><button type="button" style="width:100%;min-height:42px;background:#675189;color:white;border:1px solid #d7b67b;border-radius:8px">대화 마치기</button>';
+  apprenticeDialog.querySelector('button').onclick=()=>apprenticeDialog.close();document.body.append(apprenticeDialog);
+ }
+ function nearApprentice(){return !!(academyApprentice&&apprenticeDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyApprentice.near(player.position));}
+ function requestApprentice(){if(!nearApprentice())return false;clear();menu(false);apprenticeDialog.querySelector('[data-greeting]').textContent=santaQuest.learned?'스승님께 이야기를 들었어! 폴리모프를 배웠구나. 특별한 변신 시약을 준비하고 있어.':'마법사 산타의 제자야. 스승님께 폴리모프를 먼저 배우고 다시 찾아와!';apprenticeDialog.querySelector('[data-reagents]').hidden=!santaQuest.learned;apprenticeDialog.showModal();apprenticeAction.hidden=true;touchInteract.hidden=true;return true;}
+ function refreshApprenticeAction(){if(!apprenticeAction)return;const show=!touchInteractionMedia.matches&&nearApprentice();apprenticeAction.hidden=!show;if(!show)return;const p=academyApprentice.label;apprenticePoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(apprenticePoint.x)<=.85&&Math.abs(apprenticePoint.y)<=.85&&Math.abs(apprenticePoint.z)<=1;apprenticeAction.style.left=visible?(apprenticePoint.x*.5+.5)*100+'%':'50%';apprenticeAction.style.top=visible?(.5-apprenticePoint.y*.5)*100+'%':'76%';}
  function openMotion(atAcademy=false){if(!motionDialog||!worldAccess()||!loading.hidden||!canUseDoor()||seat||rideState||document.querySelector('dialog[open]'))return;stopMojiriDance();clear();menu(false);academyMode=atAcademy;motionTab='move';renderMotion();motionDialog.showModal();academyWindowFit?.();chooseMotionPreview('dash');try{startAcademyMotionPreview?.();}catch(error){console.warn('Academy preview unavailable',error);motionDialog.querySelector('[data-error]').textContent='미리보기 표시 실패';}}
  function buildMotionPanel(panel){
   panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
@@ -1488,7 +1518,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const matchingArcade=worldAccess()&&isGameHouse?wordCabinets?.cabinetResults?.find(c=>c.kind==='word-matching')??null:null;
  const allArcades=[arcade,catchArcade,alchemyArcade,matchingArcade];
  const arcadeAction=allArcades.some(Boolean)?document.createElement('button'):null,arcadeLabelPoint=new T.Vector3();let arcadeUI=null,abcUI=null,catchUI=null,alchemyUI=null,matchingUI=null;
- window.withWorldBackAction=()=>{const motion=document.getElementById('motionAcademyDialog');if(motion?.open){motion.close();return true;}if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const learned=document.getElementById('portalLearnedDialog');if(learned?.open){learned.close();return true;}const gift=document.getElementById('christmasGiftDialog');if(gift?.open){gift.close();return true;}const wizard=document.getElementById('wizardDialog');if(wizard?.open){wizard.close();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled){const subnav=shop.querySelector('.fashion-subnav');if(subnav&&!subnav.hidden)subnav.querySelector('[data-set-back]')?.click();else shop.close();}return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
+ window.withWorldBackAction=()=>{if(apprenticeDialog?.open){apprenticeDialog.close();return true;}const motion=document.getElementById('motionAcademyDialog');if(motion?.open){motion.close();return true;}if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const learned=document.getElementById('portalLearnedDialog');if(learned?.open){learned.close();return true;}const gift=document.getElementById('christmasGiftDialog');if(gift?.open){gift.close();return true;}const wizard=document.getElementById('wizardDialog');if(wizard?.open){wizard.close();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled){const subnav=shop.querySelector('.fashion-subnav');if(subnav&&!subnav.hidden)subnav.querySelector('[data-set-back]')?.click();else shop.close();}return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
   try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=11':'./abc-arcade-ui.js?v=14');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
@@ -1657,6 +1687,7 @@ function refreshBenchAction(){
   if(nearMeadowWizard())consider('대화',meadowWizard,requestWizard);
   if(nearFashion())consider('상점',fashionClerk,requestFashion);
    if(nearAcademy())consider('모션 배우기',academyCoach,requestAcademy);
+   if(nearApprentice())consider('마법사 제자와 대화',academyApprentice,requestApprentice);
   const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===matchingArcade?'워드 매칭':nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
   const door=nearDoor();if(door)consider(indoors?'나가기':(door.id==='motion-academy'||winter&&door.id==='east-south')?'모션 아카데미 입장':'들어가기',door.front,()=>requestDoor(door));
   const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
@@ -1685,7 +1716,7 @@ function tryBenchTap(e){
  requestBench(b);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearWelcomeGift()){e.preventDefault();requestChristmasGift();return;}if(nearMeadowWizard()){e.preventDefault();requestWizard();return;}if(nearFashion()){e.preventDefault();requestFashion();return;}if(nearAcademy()){e.preventDefault();requestAcademy();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}if(!seat&&!document.querySelector('dialog[open]')&&(pendingDoor||nearDoor())){e.preventDefault();if(pendingDoor)cancelRoute();else requestDoor(nearDoor());return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
+window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearWelcomeGift()){e.preventDefault();requestChristmasGift();return;}if(nearMeadowWizard()){e.preventDefault();requestWizard();return;}if(nearFashion()){e.preventDefault();requestFashion();return;}if(nearApprentice()){e.preventDefault();requestApprentice();return;}if(nearAcademy()){e.preventDefault();requestAcademy();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}if(!seat&&!document.querySelector('dialog[open]')&&(pendingDoor||nearDoor())){e.preventDefault();if(pendingDoor)cancelRoute();else requestDoor(nearDoor());return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
 function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState||rockActive&&(k==='Space'||k==='Shift'))return;interruptInventoryDance();standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k);if(k==='Shift'&&!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(){interruptInventoryDance();cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();skateWindFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
@@ -2496,7 +2527,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 

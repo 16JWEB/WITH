@@ -1,5 +1,5 @@
 const waistSections=[[0,6.18],[9.95,13.25]];
-const threeFingerSections=[[6.96,9.65],[26.42,33.27]];
+const threeFingerSections=[[6.96,9.65],[26.42,39.60]];
 const pinky=[13.54,17.18];
 
 function phase(t,[start,end],fade=.1){

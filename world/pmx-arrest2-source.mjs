@@ -2,7 +2,7 @@
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
-import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=parallel2';
+import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=taught-lock2';
 export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  const response=await fetch(new URL(ARREST2_SOURCE.asset,import.meta.url));
  if(!response.ok)throw Error('Arrest2 shared source unavailable');

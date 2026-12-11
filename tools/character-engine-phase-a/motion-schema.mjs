@@ -240,3 +240,39 @@ export function createLandmarkContinuityGate({landmarkIds,maxSpeedMps=6,perLandm
  }
  return {step,reset};
 }
+
+// A11f: batch integration, explicit world-alignment assumption, sparse inferred rotations.
+export function createLandmarkPipeline({def,skeleton,m,models,landmarkIds,edges,consensus={},continuity={},assumeCommonWorld=false,maxFrames=10000}={}){
+ if(assumeCommonWorld!==true||!Array.isArray(models)||models.length<2||models.length>8||!Array.isArray(landmarkIds)||!landmarkIds.length||!Number.isInteger(maxFrames)||maxFrames<1||maxFrames>20000||!Array.isArray(edges)||edges.some(e=>!landmarkIds.includes(e?.joint)||!landmarkIds.includes(e?.child)))throw Error("invalid pipeline config");
+ const ids=[...landmarkIds],adapters=new Map(),sources=[];
+ for(const model of models){
+  const id=model?.manifest?.modelId;
+  if(adapters.has(id)||model?.manifest?.space!=="world")throw Error("invalid pipeline model");
+  const adapter=createLandmarkAdapter(model);
+  if(model.mapping.some(p=>!ids.includes(p.target)))throw Error("mapping outside pipeline");
+  adapters.set(id,adapter);
+  sources.push({modelId:id,version:model.manifest.version,license:model.manifest.license,artifactRef:model.manifest.artifactRef});
+ }
+ sources.sort((a,b)=>a.modelId<b.modelId?-1:a.modelId>b.modelId?1:0);
+ const limits={maxDistanceM:consensus.maxDistanceM??.03,maxTimeSkew:consensus.maxTimeSkew??.005};
+ if(!Number.isFinite(limits.maxDistanceM)||limits.maxDistanceM<=0||!Number.isFinite(limits.maxTimeSkew)||limits.maxTimeSkew<0)throw Error("invalid consensus settings");
+ const gateConfig={landmarkIds:ids,maxSpeedMps:continuity.maxSpeedMps??6,maxGapSeconds:continuity.maxGapSeconds??.15,perLandmarkSpeed:{...continuity.perLandmarkSpeed}};
+ createLandmarkContinuityGate(gateConfig);
+ const solver=createLandmarkDirectionSolver({def,skeleton,m,edges});
+ function run({groups,referencePose,root}={}){
+  if(!Array.isArray(groups)||!groups.length||groups.length>maxFrames||groups.length*ids.length*adapters.size>1000000||!referencePose||typeof referencePose!=="object"||Array.isArray(referencePose)||!m.finite(root,3))throw Error("invalid pipeline batch");
+  skeleton.forward(referencePose,root);
+  const gate=createLandmarkContinuityGate(gateConfig),frames=[],audit=[],counts={accepted:0,rejected:0,missing:0};
+  for(const group of groups){
+   if(!Array.isArray(group)||group.length!==adapters.size||new Set(group.map(x=>x?.modelId)).size!==adapters.size||group.some(x=>!adapters.has(x?.modelId)))throw Error("invalid model group");
+   const normalized=group.map(x=>adapters.get(x.modelId).normalize(x.frame));
+   const fused=compareLandmarkEvidence({frames:normalized,landmarkIds:ids,...limits,assumeCommonWorld:true});
+   const checked=gate.step(fused),fit=solver.solve({frame:checked.frame,referencePose,root,assumeWorldAligned:true});
+   frames.push({time:fit.time,subjectId:fit.subjectId,joints:fit.joints});
+   audit.push({time:fit.time,sourceTimes:fused.sourceTimes,consensus:fused.diagnostics,continuity:checked.diagnostics,direction:fit.diagnostics});
+   for(const d of Object.values(checked.diagnostics)){if(d.status==="speed-rejected")counts.rejected++;else if(d.status==="missing")counts.missing++;else counts.accepted++;}
+  }
+  return {frames,audit,counts,sources:sources.map(s=>({...s})),rootInferred:false,orientationFitIntegrated:false,identityVerified:false,captureAccuracyVerified:false,meshVerified:false};
+ }
+ return {run};
+}

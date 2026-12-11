@@ -189,3 +189,39 @@ export function createAuthoredBlinkTrack({available,events=[],maxEvents=4096}={}
  }
  return {sample};
 }
+
+// A10g: authored timed mouth shapes; independent of audio extraction and mesh binding.
+export function createLipCueTrack({available,cues=[],maxTransition=.08,maxCues=4096}={}){
+ const supported=["jawOpen","lipClose","lipRound","lipWide"];
+ if(!Array.isArray(available)||new Set(available).size!==available.length||available.some(k=>!supported.includes(k))||!Array.isArray(cues)||!Number.isInteger(maxCues)||maxCues<0||maxCues>4096||cues.length>maxCues||!Number.isFinite(maxTransition)||maxTransition<0||maxTransition>.5)throw Error("invalid lip track");
+ const keys=[...available],rows=[];
+ for(const c of cues){
+  if(!c||!Number.isFinite(c.start)||!Number.isFinite(c.end)||c.start<0||c.end<=c.start||!c.values||typeof c.values!=="object"||Array.isArray(c.values)||!Object.keys(c.values).length)throw Error("invalid lip cue");
+  for(const [k,v] of Object.entries(c.values))if(!keys.includes(k)||!Number.isFinite(v)||v<0||v>1)throw Error("invalid lip value");
+  if(rows.length&&c.start<rows.at(-1).end)throw Error("overlapping or unordered lip cues");
+  rows.push({start:c.start,end:c.end,values:{...c.values}});
+ }
+ function sample(time){
+  if(!Number.isFinite(time)||time<0)throw Error("invalid lip time");
+  let lo=0,hi=rows.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].start<=time)lo=mid+1;else hi=mid;}
+  const i=lo-1,c=rows[i];
+  if(!c||time>=c.end)return {time,values:{},missing:[...keys],provenance:"missing",meshVerified:false};
+  const p=rows[i-1],next=rows[i+1],values={...c.values};
+  // Center a smooth transition on each shared boundary, limited to half of each cue.
+  const neighbors=[[p,p&&p.end===c.start,c.start,true],[next,next&&c.end===next.start,c.end,false]];
+  for(const [other,touch,boundary,left] of neighbors){
+   if(!touch)continue;
+   const width=Math.min(maxTransition/2,(c.end-c.start)/2,(other.end-other.start)/2);
+   if(width<=0||Math.abs(time-boundary)>width)continue;
+   const u=Math.max(0,Math.min(1,(time-boundary+width)/(2*width))),w=u*u*(3-2*u);
+   for(const k of Object.keys(c.values)){
+    if(!Object.hasOwn(other.values,k))continue;
+    const a=left?other.values[k]:c.values[k],b=left?c.values[k]:other.values[k];
+    values[k]=a+(b-a)*w;
+   }
+  }
+  return {time,values,missing:keys.filter(k=>!Object.hasOwn(values,k)),provenance:"authored-derived",meshVerified:false};
+ }
+ return {sample};
+}

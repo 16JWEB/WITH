@@ -1,0 +1,29 @@
+name: Santa polymorph quest verification
+on:
+  push:
+    paths:
+      - 'world/santa-polymorph.mjs'
+      - 'world/index.html'
+      - 'tools/test-santa-polymorph.mjs'
+      - '.github/workflows/santa-polymorph.yml'
+  workflow_dispatch:
+jobs:
+  quest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/test-santa-polymorph.mjs
+      - run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('world/index.html').read_text()
+          scripts = re.findall(r'<script\\b[^>]*type=["\x27]module["\x27][^>]*>(.*?)</script>', html, re.S)
+          assert scripts
+          for i, script in enumerate(scripts):
+              Path(f'/tmp/with-world-{i}.mjs').write_text(script)
+          PY
+          for f in /tmp/with-world-*.mjs; do node --check "$f"; done

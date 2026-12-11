@@ -1,5 +1,5 @@
 // One audio clock, independently bound member poses. No character-specific retarget math here.
-export async function createArrest2FormationSession({members,bindMember,audio,canPlay,onError=()=>{},onStop=()=>{},schedule=setTimeout,cancel=clearTimeout}){
+export async function createArrest2FormationSession({members,bindMember,audio,canPlay,onError=()=>{},onStop=()=>{},schedule=setTimeout,cancel=clearTimeout,primedPlay=null}){
  const drivers=[];let active=true,timer=null,gap=false,lastTime=null;
  function stop(){
   if(!active)return;active=false;cancel(timer);timer=null;
@@ -35,7 +35,8 @@ export async function createArrest2FormationSession({members,bindMember,audio,ca
    },1000);
   };
   audio.onerror=()=>fail(Error('체포2 음원 재생 실패'));
-  await audio.play();ensure();apply(audio.currentTime);
+  if(primedPlay){const error=await primedPlay;if(error)throw error;ensure();audio.currentTime=0;audio.volume=1;if(audio.paused)await audio.play();}else await audio.play();
+  ensure();apply(audio.currentTime);
   return {get active(){return active;},get time(){return Math.min(duration,Math.max(0,Number(audio.currentTime)||0));},get gap(){return gap;},get count(){return members.length;},tick(beforePose=()=>{},afterPose=()=>{}){
    if(!active)return false;
    try{ensure();if(!gap&&audio.currentTime!==lastTime){beforePose();apply(audio.currentTime);afterPose();}return true;}catch(e){fail(e);return false;}

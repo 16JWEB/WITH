@@ -4173,11 +4173,12 @@ function makeScarf(){
   }
   let fashionFittingVisible=()=>false;
   const wrapYaw=v=>Math.atan2(Math.sin(v),Math.cos(v));
-  const clampZoom=v=>Math.max(.72,Math.min(2.3,v));
+  const clampZoom=v=>Math.max(.72,Math.min(fashionMode?4:2.8,v));
   function previewChange(dx=0,dy=0,z=1){
    previewYaw=wrapYaw(previewYaw+dx);previewPitch=Math.max(-.55,Math.min(.55,previewPitch+dy));previewZoom=clampZoom(previewZoom*z);previewDirty=true;
   }
-  function resetPreview(){previewYaw=0;previewPitch=.06;previewZoom=1;previewPanX=previewPanY=0;previewDirty=true;}
+  function resetPreview(){previewYaw=0;previewPitch=.06;previewZoom=fashionMode?1.65:1;previewPanX=previewPanY=0;previewDirty=true;}
+  function panPreview(dx,dy){const w=Math.max(1,previewHost.clientWidth),h=Math.max(1,previewHost.clientHeight);previewPanX=Math.max(-.85,Math.min(.85,previewPanX+dx/w));previewPanY=Math.max(-.85,Math.min(.85,previewPanY+dy/h));previewDirty=true;}
   function syncPreview(){
    if(!previewRig)return;
    if(fashionMode){syncFashionPreview();return;}
@@ -4348,21 +4349,21 @@ function makeScarf(){
     previewDirty=false;
    }catch(error){stopPreview();previewStatus.textContent='미리보기 표시 실패 · 월드와 장착 기능은 사용 가능';console.warn('Avatar preview failed',error);}
   }
+  previewHost.title='왼쪽 드래그: 회전 · 오른쪽 드래그 또는 Shift+드래그: 이동 · 휠: 확대/축소';
+  previewHost.setAttribute('aria-label','캐릭터 미리보기. 왼쪽 드래그 회전, 오른쪽 또는 Shift 드래그 이동, 휠 확대, 모바일 두 손가락 이동 및 확대');
   function span(){const a=[...pointers.values()];return a.length===2?Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)):0;}
   // The preview canvas is separate from the world input surface; only its wrapper handles preview gestures.
   previewHost.addEventListener('pointerdown',e=>{
-   if(!previewActive)return;e.stopPropagation();e.preventDefault();if(e.button!==0||pointers.size>=2)return;
-   previewHost.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previewHost.setPointerCapture(e.pointerId);
+   if(!previewActive)return;e.stopPropagation();if(![0,1,2].includes(e.button)||pointers.size>=2)return;e.preventDefault();
+   previewHost.focus({preventScroll:true});pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.pointerType==='mouse'&&(e.button!==0||e.shiftKey)});previewHost.setPointerCapture(e.pointerId);
   },true);
   previewHost.addEventListener('pointermove',e=>{
    if(!previewActive)return;e.stopPropagation();const p=pointers.get(e.pointerId);if(!p)return;e.preventDefault();
    const before=span(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
    if(pointers.size===2){
-    const width=Math.max(1,previewHost.clientWidth),height=Math.max(1,previewHost.clientHeight);
-    previewPanX=Math.max(-.85,Math.min(.85,previewPanX+dx/(2*width)));
-    previewPanY=Math.max(-.85,Math.min(.85,previewPanY+dy/(2*height)));
+    panPreview(dx/2,dy/2);
     previewChange(0,0,span()/Math.max(1,before));
-   }else previewChange(-dx*.012,dy*.008);
+   }else if(p.pan||e.pointerType==='mouse'&&e.shiftKey)panPreview(dx,dy);else previewChange(-dx*.012,dy*.008);
   },true);
   for(const event of ['pointerup','pointercancel','lostpointercapture'])previewHost.addEventListener(event,e=>{
    if(!previewActive)return;e.stopPropagation();pointers.delete(e.pointerId);if(previewHost.hasPointerCapture(e.pointerId))previewHost.releasePointerCapture(e.pointerId);

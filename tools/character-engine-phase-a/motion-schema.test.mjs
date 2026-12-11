@@ -303,3 +303,46 @@ for(const profile of ["male","female","usagi"])for(const side of ["L","R"]){
  console.log("A11g orientation export fixture",JSON.stringify({profile,side,maxPalmEndpointM}));
 }
 console.log("A11g orientation export assertions:",exportChecks);
+
+import {createMotionSampler,motionInterpolation} from './motion-sampler.mjs';
+function verifyPipelineRoundTrip(api,check){
+ const m=api.ikMath(),q=(axis,a)=>[...m.scale(m.unit(axis),Math.sin(a/2)),Math.cos(a/2)],reports=[];
+ for(const profile of ["male","female","usagi"]){
+  const def=api.createProfile(profile),skeleton=api.createSkeleton(def),schema=api.createMotionSchema(skeleton),root=[.1,.2,.3],ids=["upperArmL","forearmL","handL","index1L","pinky1L"],[a,b,c,d,e]=ids;
+  const models=["a","b","c"].map(modelId=>({manifest:{modelId,version:"1",license:"test-only",artifactRef:"fixture",units:"m",space:"world",axes:[1,2,3],handedness:"RH"},mapping:ids.map(id=>({source:id,target:id}))}));
+  const pipeline=api.createLandmarkPipeline({def,skeleton,m,models,landmarkIds:ids,edges:[{joint:a,child:b},{joint:b,child:c}],orientations:[{joint:c,primary:d,secondary:e}],assumeCommonWorld:true,continuity:{maxSpeedMps:10}});
+  const groups=[];
+  for(let j=0;j<=30;j++){
+   const t=j/30,pose={[a]:q([0,0,1],t),[b]:q([0,1,0],t*.5),[c]:q([1,2,3],t*2)},w=skeleton.forward(pose,root);
+   groups.push(models.map((model,i)=>({modelId:model.manifest.modelId,frame:{time:2+t,subjectId:profile,landmarks:Object.fromEntries(ids.filter(id=>j!==15||id!==e).map(id=>[id,{value:w[id].position.map((v,k)=>v+(k===0?(i===2?.2:i===1?.01:0):0)),kind:"observed",visibility:"visible",confidence:.8}]))}})));
+  }
+  const result=pipeline.run({groups,referencePose:{},root}),exported=api.exportLandmarkMotionClip({result,skeleton,skeletonId:profile,clipId:"a12-fixture",category:"dance",derivedSource:{reference:"synthetic",license:"test-only"}});
+  const sampler=api.createMotionSampler(schema,api.motionInterpolation(),exported.clip);
+  let maxError=0,missing=0,known=0;
+  for(const fps of [30,60,120]){
+   const res=sampler.resample(fps),frames=res.clip.frames;
+   check(frames.length===fps+1);check(frames[0].time===0&&frames.at(-1).time===1);check(res.diagnostics.observedCoverage===0);
+   for(const f of frames){
+    check(f.root.kind==="missing"&&Object.values(f.contacts).every(s=>s.kind==="missing"));
+    check(f.joints[a].kind==="inferred"&&f.joints[b].kind==="inferred");
+    const t=f.time,absent=t>14/30+1e-9&&t<16/30-1e-9;
+    check(f.joints[c].kind===(absent?"missing":"inferred"));
+    if(absent){missing++;continue;}
+    known++;
+    const pose=Object.fromEntries([a,b,c].map(id=>[id,f.joints[id].value])),actual=skeleton.forward(pose,root),goal=skeleton.forward({[a]:q([0,0,1],t),[b]:q([0,1,0],t*.5),[c]:q([1,2,3],t*2)},root);
+    const err=m.len(m.sub(actual[d].position,goal[d].position))+m.len(m.sub(actual[e].position,goal[e].position));maxError=Math.max(maxError,err);
+    check(err<.002);
+    check([a,b,c].every(id=>Math.abs(m.len(f.joints[id].value)-1)<1e-10));
+    check([a,b,c].every(id=>f.joints[id].confidence===null&&res.clip.sources.some(s=>s.id===f.joints[id].sourceId)));
+   }
+   let rejected=false;try{schema.framePose(frames[0]);}catch{rejected=true;}check(rejected);
+   check(schema.framePose(frames[0],{missingPolicy:"rest"}).restFallbackUsed);
+  }
+  reports.push({profile,known,missing,maxPalmErrorM:maxError});
+ }
+ return reports;
+}
+let roundTripChecks=0;
+const roundTripReports=verifyPipelineRoundTrip({createLandmarkPipeline,exportLandmarkMotionClip,createSkeleton,createProfile,ikMath,createMotionSchema,createMotionSampler,motionInterpolation},v=>{assert.ok(v,"A12a round-trip assertion "+roundTripChecks);roundTripChecks++;});
+for(const report of roundTripReports)console.log("A12a round-trip fixture",JSON.stringify(report));
+console.log("A12a round-trip assertions:",roundTripChecks);

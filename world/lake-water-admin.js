@@ -110,5 +110,5 @@ export function buildLakeWater(T,{spec:L,point,impact,basin,compact=false}){
  }`});
  const water=new T.Mesh(geo,shader);water.name='Emerald depth water';water.renderOrder=1;water.castShadow=false;water.receiveShadow=false;root.add(water);
  let last=-Infinity;
- return {root,water,bed,update(camera,t){const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);const near=d<(compact?55:90);detail.value=near?1:0;const hz=near?(compact?30:60):(compact?12:20);if(t-last>=1/hz||t<last){clock.value=t;last=t;}}};
+ return {root,water,bed,update(camera,t){const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);const near=d<(compact?55:90);detail.value=near?1:0;const hz=near?(compact?30:60):(compact?8:12);if(t-last>=1/hz||t<last){clock.value=t;last=t;}}};
 }

@@ -79,11 +79,13 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
  function update(camera,t){
   const dx=camera.position.x-impact.x,dz=camera.position.z-impact.z,d=Math.hypot(dx,dz);root.visible=d<(compact?155:215);if(!root.visible)return;
   clock.value=t;near.visible=d<(compact?48:76);far.visible=!near.visible;
-  const active=d<(compact?62:95),detail=d<(compact?36:58);
+  const active=d<(compact?62:95),detail=d<(compact?36:58),wasActive=foam.visible,wasDetail=spray.visible;
   foam.visible=active;spray.visible=detail;mist.visible=active;rainbow.visible=active&&dx>2;rings.forEach(o=>o.visible=active);
   if(!active)return;
   rainbow.material.opacity=.21*Math.max(0,dx/Math.max(1,d))*Math.max(0,1-d/95);
-  if(t-last<(compact?1/22:1/35))return;last=t;
+  if((active&&!wasActive)||(detail&&!wasDetail))last=-Infinity;
+  const hz=detail?(compact?22:35):(compact?10:15);
+  if(t-last<1/hz&&t>=last)return;last=t;
   for(let i=0;i<foamN;i++){const f=foamSeeds[i],a=(t*.52+f.phase)%1,x=impact.x+f.x+a*2.7,z=impact.z+f.z+.25*Math.sin(t*2+i),s=f.s*(.5+.5*Math.sin(Math.PI*a));if(!containsWater(x,z))put(foam,i,x,-10,z,0,0,0);else put(foam,i,x,.073,z,s*1.7,s*.28,s);}
   foam.instanceMatrix.needsUpdate=true;
   if(detail){for(let i=0;i<sprayN;i++){const f=spraySeeds[i],a=((t/f.life+f.phase)%1)*f.life,x=impact.x+f.vx*a,z=impact.z+f.z+f.vz*a,y=.12+f.vy*a-4.905*a*a,s=y>.06?f.s:0;put(spray,i,x,Math.max(.06,y),z,s,s*(1.2+a),s);}spray.instanceMatrix.needsUpdate=true;}

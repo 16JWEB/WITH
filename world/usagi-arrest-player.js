@@ -3,7 +3,7 @@ import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
-import {arrest2FingerAngles,arrest2HandCue} from './arrest2-quick-fix.mjs?v=codex1';
+import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=parallel2';
 
 const stride=219,header=12,units=8192;
 const clipRequests=new Map();
@@ -125,6 +125,8 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  if(!limbs||limbs.length!==2)throw Error('Live Usagi limbs missing');
  const parts=limbs.flatMap(l=>[l.arm,l.leg]),base=parts.map(p=>({p,pos:p.group.position.clone(),q:p.group.quaternion.clone(),bones:p.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone()}))}));
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone();
+ const dimensions=base.map(item=>({upper:item.bones[1].p.length(),lower:item.bones[2].p.length(),arm:item.p.bones[0].name==='Shoulder'}));
+ const targetPoint=new T.Vector3(),sourceRootQ=new T.Quaternion().set(clip[3],clip[4],clip[5],clip[6]).normalize().invert();
  const hands=limbs.map(l=>{
   let h=liveHands.get(l.arm.skin);
   if(!h){const original=l.arm.skin.geometry;h={original,hand:createDynamicHand(T,l.arm,l.side,{continuous:true})};liveHands.set(l.arm.skin,h);}
@@ -141,33 +143,39 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
   const orient=out=>{out.set(clip[a+k],clip[a+k+1],clip[a+k+2],clip[a+k+3]).normalize();scratch.set(clip[b+k],clip[b+k+1],clip[b+k+2],clip[b+k+3]).normalize();out.slerp(scratch,f);k+=4;};
   // Keep the live world scale and heading. Root rotation and vertical dance displacement are relative to frame zero.
   v.set(value(),value(),value());rig.position.copy(rootP);rig.position.y+=v.y-clip[1]/units;
-  orient(q);rig.quaternion.copy(rootQ).multiply(q);
+  orient(q);rig.quaternion.copy(rootQ).multiply(sourceRootQ).multiply(q);
   k+=6; // preview-only neck and facial expression channels
-  for(const item of base){
+  for(const [i,item] of base.entries()){
+   const {upper,lower,arm}=dimensions[i];
    v.set(value(),value(),value());item.p.group.position.copy(item.pos);
-   const isArm=item.p.bones[0].name==='Shoulder';
-   if(isArm){
-    // Transfer the measured shoulder displacement relative to the preview's
-    // native shoulder, not its absolute model coordinates.
-    const side=Math.sign(item.pos.x)||1,clamp=T.MathUtils.clamp;
-    const dx=clamp(v.x-side*.54,-.045,.085),dy=clamp(v.y-.72,-.055,.075),dz=clamp(v.z-.015,-.055,.12);
-    item.p.group.position.x+=dx;
-    item.p.group.position.y+=dy;
-    item.p.group.position.z+=dz;
-   }
+   const side=Math.sign(item.pos.x)||1,clamp=T.MathUtils.clamp;
+   const x0=arm?.54:.245,y0=arm?.72:.39,z0=arm?.015:.035;
+   const widthRatio=Math.abs(item.pos.x)/x0;
+   const lengthRatio=(upper+lower)/(arm?.388:.325);
+   item.p.group.position.x+=clamp((v.x-side*x0)*widthRatio,arm?-.045:-.035,arm?.085:.035);
+   item.p.group.position.y+=clamp((v.y-y0)*lengthRatio,arm?-.055:-.035,arm?.075:.035);
+   item.p.group.position.z+=clamp((v.z-z0)*lengthRatio,arm?-.055:-.05,arm?.12:.05);
    orient(item.p.group.quaternion);
    for(const bone of item.p.bones)orient(bone.quaternion);
-   const upper=value(),lower=value();
-   if(isArm){
-    // Bounded joint translation preserves the measured reach without
-    // stretching the mesh topology or modifying finger bind matrices.
-    const clamp=T.MathUtils.clamp;
-    item.p.bones[1].position.y=clamp(upper,-.265,-.219);
-    item.p.bones[2].position.y=clamp(lower,-.195,-.169);
+   const sourceUpper=value(),sourceLower=value();
+   item.p.bones[1].position.copy(item.bones[1].p);
+   item.p.bones[2].position.copy(item.bones[2].p);
+   // Bounded reach via the continuous hand/arm skin; no absolute donor lengths.
+   if(arm&&Number.isFinite(sourceUpper)&&upper>1e-5){
+    const extra=clamp((-sourceUpper-.219)*upper/.219,0,.035);
+    item.p.bones[1].position.multiplyScalar((upper+extra)/upper);
    }
   }
-  for(const {skin,hand,original,side} of hands){
+  rig.updateMatrixWorld(true);
+  for(const {skin,hand,original,side,arm} of hands){
    const cue=quickFix?arrest2HandCue(seconds,side):null;
+   if(cue?.pose==='waist'){
+    const sign=side==='right'?-1:1;
+    const shoulder=arm.group.position;
+    targetPoint.set(sign*Math.abs(shoulder.x)*.79,shoulder.y-(arm.bones[1].position.length()+arm.bones[2].position.length())*.83,shoulder.z+.02);
+    aimArrest2Arm(T,...arm.bones,rig.localToWorld(targetPoint),cue.weight);
+   }
+   hand.setUpperExtension(Math.max(0,arm.bones[1].position.length()-.219));
    const originalAmount=value(),amount=cue?T.MathUtils.lerp(originalAmount,cue.pose==='waist'?.76:.95,cue.weight):originalAmount;
    const geometry=cue||amount>1e-5?hand.geometry:original;
    if(skin.geometry!==geometry){skin.geometry=geometry;skin.updateMorphTargets();}

@@ -1,12 +1,13 @@
+import {buildTreeChunks,updateTreeShadows} from './meadow-performance.mjs?v=1';
 // Released complete meadow snapshot, with lake, waterfall, bridge and nature.
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
 import {buildTulipGarden} from './tulip-garden-release.js?v=2';
 import {buildSummitView} from './windmill-view-release.js?v=2';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,createLakeBoundary,buildLakeStage1} from './lake-landscape-release.js?v=2';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=2';
-import {buildWaterfall} from './waterfall-release.js?v=1';
-import {buildLakeWater} from './lake-water-release.js?v=1';
-import {buildLakeNature} from './lake-nature-release.js?v=2';
+import {buildWaterfall} from './waterfall-release.js?v=2';
+import {buildLakeWater} from './lake-water-release.js?v=2';
+import {buildLakeNature} from './lake-nature-release.js?v=3';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;
@@ -119,10 +120,10 @@ export function buildMeadowReleased(T,{compact=false}={}){
  const open=(x,z)=>!lakeClear(x,z,3)&&!samplingRoads.some(p=>Math.abs(x-p.x)<p.w/2+2&&Math.abs(z-p.z)<p.d/2+2)&&!treePlots.some(p=>p.id!=='lake-reserve'&&Math.abs(x-p.x)<p.half+1.8&&Math.abs(z-p.z)<p.half+1.8);
  const trunks=[],crowns=[];
  for(let x=-layout.limit+6;x<=layout.limit-6;x+=7.5)for(let z=-layout.limit+6;z<=layout.limit-6;z+=7.5){const xx=x+(rand()-.5)*2,zz=z+(rand()-.5)*2;if(!open(xx,zz)||rand()>(xx>0&&zz<0?.9:.24))continue;const h=3.4+rand()*2;if(xx>=36&&zz<=-36)continue;if(lakePathDistance(xx,zz,bridge.paths)<=3.5||bridge.clearGrass(xx,zz)||lakeNature.clearTrees(xx,zz))continue;trunks.push([xx,h*.43,zz,.24,h*.86,.24,0]);for(let j=0;j<3;j++)crowns.push([xx+(j-1)*.65,h*(j===1?.9:.74),zz,1.25,1.45,1.25,0,[0x699d52,0x8cbb66,0x78ad58][j]]);block(xx,zz,.66,h);}
- batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
+ const treeChunks=[...buildTreeChunks(batch,cyl,bark,trunks),...buildTreeChunks(batch,ball,white,crowns)];
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){updateTreeShadows(treeChunks,cherry,focus??camera.position,sun,compact);garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
 }
 
 // Approved central garden geometry snapshot from admin meadow.

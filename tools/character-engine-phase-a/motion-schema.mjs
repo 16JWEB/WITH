@@ -125,3 +125,26 @@ export function createLandmarkDirectionSolver({def,skeleton,m,edges,minLength=1e
  }
  return {solve};
 }
+
+// A11c: explicit ordered geometric basis, inferred orientation only.
+export function fitLandmarkOrientation({localPrimary,localSecondary,worldPrimary,worldSecondary,parentRotation=[0,0,0,1],restRotation=[0,0,0,1],minLength=1e-6,minSin=.05}={},m){
+ if(![localPrimary,localSecondary,worldPrimary,worldSecondary].every(v=>m.finite(v,3))||![parentRotation,restRotation].every(v=>m.finite(v,4))||!Number.isFinite(minLength)||minLength<=0||!Number.isFinite(minSin)||minSin<=0||minSin>=1)throw Error("invalid orientation fit");
+ const missing=reason=>({delta:null,kind:"missing",confidence:null,reason,orientationVerified:false});
+ function basis(a,b){
+  const la=m.len(a),lb=m.len(b);
+  if(!Number.isFinite(la)||!Number.isFinite(lb)||la<minLength||lb<minLength)return null;
+  const x=m.unit(a),raw=m.unit(b),cross=m.cross(x,raw),sin=m.len(cross);
+  if(sin<minSin)return null;
+  const z=m.unit(cross),y=m.unit(m.cross(z,x));
+  return {x,y,z,sin};
+ }
+ const l=basis(localPrimary,localSecondary),w=basis(worldPrimary,worldSecondary);
+ if(!l||!w)return missing(!l?"degenerate-local-basis":"degenerate-landmark-basis");
+ // Primary axis alignment followed by a signed rotation about that axis; the second vector resolves the antipode.
+ const swing=m.aim(l.x,w.x,l.y),rotY=m.rotate(swing,l.y);
+ const angle=Math.atan2(m.dot(w.x,m.cross(rotY,w.y)),m.dot(rotY,w.y));
+ const twist=[...m.scale(w.x,Math.sin(angle/2)),Math.cos(angle/2)],world=m.qnorm(m.mul(twist,swing));
+ const delta=m.qnorm(m.mul(m.inv(m.qnorm(m.mul(m.qnorm(parentRotation),m.qnorm(restRotation)))),world));
+ const residual=(a,b)=>Math.atan2(m.len(m.cross(a,b)),m.dot(a,b))*180/Math.PI;
+ return {delta,world,kind:"inferred",confidence:null,reason:null,primaryResidualDeg:residual(m.rotate(world,l.x),w.x),planeResidualDeg:residual(m.rotate(world,l.y),w.y),localCondition:l.sin,landmarkCondition:w.sin,orientationVerified:false};
+}

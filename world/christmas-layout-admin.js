@@ -1544,7 +1544,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinWidthScale:1.65,cabinSeatOffsets:[0,-.95,.95,-1.9,1.9],cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-23,r:6,scale:1.65},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function winterLandLightPlan(w=WINTER_LAND.wheel,ca=WINTER_LAND.carousel,cl=WINTER_LAND.clock,decor=WINTER_LAND_DECOR){
  return [
  {x:decor.gate.x,y:3.9,z:decor.gate.z,color:0xffbc70,power:105,range:17},
@@ -1902,7 +1902,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
   if(!Number.isFinite(t))return;
   const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
   if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
-   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,w.cabinOffset);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
+   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeScale(w.cabinWidthScale??1,1,1);matrix.setPosition(p.x,p.y,w.cabinOffset);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
@@ -2472,7 +2472,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
 export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
  const specs={
-  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
+  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,seatOffsets:WINTER_LAND.wheel.cabinSeatOffsets,period:WINTER_LAND.wheel.seconds},
   carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8*WINTER_LAND.carousel.scale},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};

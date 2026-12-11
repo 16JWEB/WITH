@@ -1230,6 +1230,13 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  function cloneResolvedCharacter(member,main){const id=member?.character;return !id||id==='same'?main:cloneCharacterAllowed(id)?id:'usagi';}
  function cloneItemSupported(id,item){return id==='usagi'||(['leni','felix'].includes(id)&&item.slot==='hands'&&['moon-wand','royal-fan','gamst-watergun'].includes(item.id));}
  const cloneAvatarSlots=['head','face','neck','top','bottom','back','feet','hands','accessory','effect','costume'];
+ function filterCloneAvatar(raw,catalog,characterId=null){
+  const allowed=new Map(catalog.filter(item=>!characterId||cloneItemSupported(characterId,item)).map(item=>[item.id,item.slot]));
+  return Object.fromEntries(cloneAvatarSlots.flatMap(slot=>typeof raw?.[slot]==='string'&&allowed.get(raw[slot])===slot?[[slot,raw[slot]]]:[]));
+ }
+ function clonePresetCharacterBlocked(settings){
+  return settings.layouts[settings.formation-1].members.slice(0,settings.count).some(member=>!cloneCharacterAllowed(member.character));
+ }
  function normalizeCloneSettings(raw){
   const count=Number.isInteger(raw?.count)&&raw.count>=1&&raw.count<=4?raw.count:1;
   const formation=Number.isInteger(raw?.formation)&&raw.formation>=1&&raw.formation<=10?raw.formation:1;
@@ -1276,13 +1283,13 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const state=readClonePresetState();if(!state.ok)return '프리셋 읽기 실패 · 기존 데이터를 유지합니다.';const p=state.slots[index];if(!p)return '비어 있는 프리셋입니다.';
   const next=normalizeCloneSettings(p.settings);
   if(next.count>cloneAvailableCount())return '이 프리셋의 분신 인원을 아직 소환할 수 없습니다.';
-  if(next.layouts[next.formation-1].members.slice(0,next.count).some(m=>!cloneCharacterAllowed(m.character)))return '이 프리셋에 아직 해금하지 않은 캐릭터가 있습니다.';
+  if(clonePresetCharacterBlocked(next))return '이 프리셋에 아직 해금하지 않은 캐릭터가 있습니다.';
   if(!cloneAvatarRuntime||!cloneAvatarOwnershipReady())return '아바타 보유 정보 준비 중 · 다시 시도해 주세요.';
-  const owned=new Map(cloneAvatarCatalog().map(item=>[item.id,item.slot]));let removed=0;
-  for(const layout of next.layouts)for(const m of layout.members)for(const [slot,id] of Object.entries(m.avatar))if(owned.get(id)!==slot){delete m.avatar[slot];removed++;}
+  const catalog=cloneAvatarCatalog();let removed=0;
+  for(const layout of next.layouts)for(const m of layout.members){const filtered=filterCloneAvatar(m.avatar,catalog,m.character==='same'?null:m.character);removed+=Object.keys(m.avatar).length-Object.keys(filtered).length;m.avatar=filtered;}
   try{localStorage.setItem(cloneSettingsKey,JSON.stringify(next));}catch{return '기기 저장 실패 · 기존 설정을 유지합니다.';}
   cloneSettings=next;if(cloneFormation)setCloneFormation(next.count);syncCloneSkill();
-  return removed?'프리셋 적용 완료 · 미보유 아이템 '+removed+'개 제외':'프리셋 적용 완료';
+  return removed?'프리셋 적용 완료 · 미보유·미지원 아이템 '+removed+'개 제외':'프리셋 적용 완료';
  }
  let clonePresetNotice='';
  function renderClonePresets(list){
@@ -1296,7 +1303,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    const label=document.createElement('span');label.style.cssText='font-size:11px;overflow-wrap:anywhere';label.textContent='프리셋 '+(i+1)+(p?' · '+cloneFormationNames[cloneGroup(p.settings.formation)-1]+' '+cloneVariantLabel(p.settings)+' · '+(p.settings.count+1)+'인':' · 비어 있음');row.append(label);
    const button=(name,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.disabled=disabled;b.setAttribute('aria-label','프리셋 '+(i+1)+' '+name);b.style.cssText='min-height:36px;padding:3px 5px;border-radius:6px;font-size:11px;border:1px solid #a68bc9;background:'+(disabled?'#555b65':'#675189')+';color:white';b.onclick=fn;row.append(b);};
    button('저장',!allowed,()=>{if(!clonePresetAccess())return;if(readClonePresets()[i]&&!confirm('프리셋 '+(i+1)+'을 덮어쓸까요?'))return;refresh(storeClonePreset(i)?'프리셋 '+(i+1)+' 저장 완료':'저장 실패 · 기존 프리셋 유지');});
-   button('적용',!allowed||!p||p.settings.count>cloneAvailableCount(),()=>{if(!clonePresetAccess())return;refresh(loadClonePreset(i));});
+   button('적용',!allowed||!p||p.settings.count>cloneAvailableCount()||clonePresetCharacterBlocked(p.settings)||!cloneAvatarOwnershipReady(),()=>{if(!clonePresetAccess())return;refresh(loadClonePreset(i));});
    button('삭제',!allowed||!p,()=>{if(!clonePresetAccess()||!confirm('프리셋 '+(i+1)+'을 삭제할까요?'))return;refresh(deleteClonePreset(i)?'프리셋 삭제 완료':'삭제 실패 · 기존 프리셋 유지');});
    box.append(row);
   }
@@ -1714,7 +1721,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const preview=createClonePickerPreview(dialog);let draftMode=member.avatarMode;const draft={...(cloneAvatarRuntime?.selection(member)||member.avatar)};const catalog=cloneAvatarCatalog(),characterId=cloneResolvedCharacter(member,originalPmxTest?.selected||'usagi');
   const style='min-height:38px;padding:7px;border-radius:7px;background:#675189;color:#fff;border:1px solid #b7a1dc;';
   const button=(label,fn,parent=dialog)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.style.cssText=style;el.onclick=fn;parent.append(el);return el;};
-  const finish=(mode)=>{if(!worldAccess()||role>cloneAvailableCount()||formationDanceLocked())return;if(!cloneAvatarOwnershipReady()||!cloneCharacterAllowed(member.character)||cloneResolvedCharacter(member,originalPmxTest?.selected||'usagi')!==characterId){note.textContent='캐릭터 또는 보유 정보가 변경되었거나 확인 중입니다. 다시 선택해 주세요.';return;}if(mode==='custom'){const owned=new Map(cloneAvatarCatalog().filter(i=>cloneItemSupported(characterId,i)).map(i=>[i.id,i.slot]));member.avatar=Object.fromEntries(Object.entries(draft).filter(([k,v])=>cloneAvatarSlots.includes(k)&&owned.get(v)===k));}member.avatarMode=mode;dialog.close();onSave();};
+  const finish=(mode)=>{if(!worldAccess()||role>cloneAvailableCount()||formationDanceLocked())return;if(!cloneAvatarOwnershipReady()||!cloneCharacterAllowed(member.character)||cloneResolvedCharacter(member,originalPmxTest?.selected||'usagi')!==characterId){note.textContent='캐릭터 또는 보유 정보가 변경되었거나 확인 중입니다. 다시 선택해 주세요.';return;}if(mode==='custom'){member.avatar=filterCloneAvatar(draft,cloneAvatarCatalog(),characterId);}member.avatarMode=mode;dialog.close();onSave();};
   const same=button('본체와 동일',()=>{draftMode='same';for(const key of Object.keys(draft))delete draft[key];Object.assign(draft,cloneAvatarRuntime?.selection({avatarMode:'same'})||{});refresh();});same.style.width='100%';same.setAttribute('aria-pressed',String(member.avatarMode==='same'));
   const note=document.createElement('p');note.textContent='보유 중인 아바타';note.style.cssText='font-size:12px;margin:12px 0 6px';dialog.append(note);
   if(member.character==='leni'||member.character==='felix'||member.character==='same'&&originalPmxTest?.selected){const info=document.createElement('small');info.textContent='레니·펠릭스는 지원 손 소품만 장착할 수 있습니다. 나머지는 사용 불가입니다.';dialog.append(info);}
@@ -3334,11 +3341,11 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
-  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id));cloneAvatarOwnershipReady=()=>ownershipReady;cloneAvatarIcon=setFashionIcon;}
+  if(clonePreviewEnabled){cloneAvatarCatalog=()=>orderedAvatarItems().filter(i=>isOwned(i.id)&&(!isGamst(i)||gamstAccess(i)));cloneAvatarOwnershipReady=()=>ownershipReady;cloneAvatarIcon=setFashionIcon;}
   const AVATAR_SETS=allAvatarSets.filter(set=>(set.id!=='moon'||(worldAccess()&&moonCostume))&&(set.id!=='royal'||(adminWorld&&royalCostume)));
   if(clonePreviewEnabled){
-   cloneAvatarSets=()=>AVATAR_SETS.map(set=>({set,parts:ownedSetParts(set,items,isOwned)})).filter(entry=>entry.parts.length);
-   cloneEquipAvatarSet=(draft,set)=>equipOwnedSet(draft,set,items,isOwned);
+   cloneAvatarSets=()=>AVATAR_SETS.map(set=>({set,parts:ownedSetParts(set,cloneAvatarCatalog(),()=>true)})).filter(entry=>entry.parts.length);
+   cloneEquipAvatarSet=(draft,set)=>equipOwnedSet(draft,set,cloneAvatarCatalog(),()=>true);
   }
   const isHat=item=>item.id==='santa-hat'||item.id==='fashion-lavender-hat'||item.id==='fashion-ivory-hat';
   async function readOwnership(){
@@ -4568,12 +4575,12 @@ function makeScarf(){
    const baseMaterials=new Map(),baseVisibility=new Map();
    rig.traverse(n=>{if(n.isMesh)baseMaterials.set(n,n.material);baseVisibility.set(n,n.visible);});
    const pikaNames=new Set(['Sculpted seamless head and body','L arm skin','R arm skin','L leg skin','R leg skin','Ear L','Ear R']);
-   const allowedAvatar=raw=>{const result=normalize(raw);for(const item of items)if(result[item.slot]===item.id&&(!isOwned(item.id)||(isGamst(item)&&!gamstAccess(item))))delete result[item.slot];return result;};
+   const allowedAvatar=raw=>filterCloneAvatar(normalize(raw),cloneAvatarCatalog());
    const resources=(root,g,m,tx)=>root.traverse(n=>{if(n.geometry)g.add(n.geometry);if(n.material)for(const mat of Array.isArray(n.material)?n.material:[n.material]){if(!mat)continue;m.add(mat);for(const v of Object.values(mat))if(v?.isTexture)tx.add(v);}});
    cloneAvatarRuntime={
     selection:member=>member?.avatarMode==='custom'?member.avatar:equipped,
     key:raw=>JSON.stringify([appearanceRevision,allowedAvatar(raw)]),
-    pmxSelection(member){const raw=member?.avatarMode==='custom'?member.avatar:equipped;const id=allowedAvatar(raw).hands;return ['moon-wand','royal-fan','gamst-watergun'].includes(id)?id:null;},
+    pmxSelection(member){const raw=member?.avatarMode==='custom'?member.avatar:equipped;return filterCloneAvatar(raw,cloneAvatarCatalog(),'leni').hands||null;},
     attachPmx(mod,profile,id){
      if(!mod.FITTED_PMX_ITEMS.includes(id)||!isOwned(id))throw Error('Unsupported or unowned accessory');
      const item=items.find(x=>x.id===id&&x.slot==='hands');if(!item||!gamstAccess(item))throw Error('Accessory unavailable');

@@ -62,7 +62,7 @@ export function resolveDanceSkeleton(rig){
         for(let n=bone.parent;n;n=n.parent)if(n===ancestor)return true;
         return false;
     };
-    const malformed=chains.filter(([a,b,c])=>mapping[a]&&mapping[b]&&mapping[c]&&
+    const malformed=chains.filter(([[a,b,c]])=>mapping[a]&&mapping[b]&&mapping[c]&&
         (!descendant(mapping[b],mapping[a])||!descendant(mapping[c],mapping[b]))).map(([a])=>a[0]);
     return {mapping,missing,malformed,compatible:!missing.length&&!malformed.length};
 }

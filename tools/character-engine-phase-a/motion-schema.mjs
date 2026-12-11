@@ -178,12 +178,22 @@ export function compareLandmarkEvidence({frames,landmarkIds,maxDistanceM=.03,max
    matrix[i][j]=matrix[j][i]=d;
    pairs.push({models:[observed[i].modelId,observed[j].modelId],distanceM:d});
   }
-  let winner=[],size=0,ties=0;
-  for(let mask=1;mask<(1<<observed.length);mask++){
-   const group=observed.map((_,i)=>i).filter(i=>mask&(1<<i));
-   if(group.length<size||group.length<2||group.some((a,i)=>group.slice(i+1).some(b=>matrix[a][b]>maxDistanceM)))continue;
-   if(group.length>size){size=group.length;winner=group;ties=1;}else ties++;
+  // A12b: count complete agreement groups using compact masks, without per-subset arrays.
+  const count=observed.length,full=(1<<count)-1,adj=new Uint8Array(count);
+  for(let i=0;i<count;i++)for(let j=0;j<count;j++)if(i!==j&&matrix[i][j]<=maxDistanceM)adj[i]|=1<<j;
+  let bestMask=0,size=0,ties=0;
+  if(count>=2&&adj.every((v,i)=>v===(full^(1<<i)))){bestMask=full;size=count;ties=1;}
+  else if(count>=2){
+   const cliqueSize=new Uint8Array(full+1);
+   for(let mask=1;mask<=full;mask++){
+    const low=mask&-mask,rest=mask^low,i=31-Math.clz32(low);
+    if(rest&&(!cliqueSize[rest]||(rest&adj[i])!==rest))continue;
+    const n=cliqueSize[rest]+1;cliqueSize[mask]=n;
+    if(n<2||n<size)continue;
+    if(n>size){size=n;bestMask=mask;ties=1;}else ties++;
+   }
   }
+  const winner=observed.map((_,i)=>i).filter(i=>bestMask&(1<<i));
   const accepted=ties===1&&size>observed.length/2;
   const reason=accepted?"agreement":observed.length<2?"insufficient-observed":ties>1?"ambiguous-consensus":"no-majority";
   const group=accepted?winner.map(i=>observed[i]):[];

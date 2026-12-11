@@ -78,6 +78,18 @@ export function buildMeadowPreview(T,{compact=false}={}){
  for(let i=0;i<bp.count;i++){const x=lx+bp.getX(i),z=lz-bp.getY(i),y=lakeBedHeight(x,z,layout.lake);bp.setZ(i,y);bu.setXY(i,(x+170)/340,(170-z)/340);shade.copy(darkGrass).lerp(lightGrass,meadowGroundColor(x,z)).lerp(bedColor,Math.min(1,-y/.8));bc.push(shade.r,shade.g,shade.b);}
  basinGeo.setAttribute('color',new T.Float32BufferAttribute(bc,3));basinGeo.computeVertexNormals();const basin=flat(basinGeo,grass,lx,lz,0,1,1,root);basin.name='Recessed lake basin';
  function roadSurface(w,d,m,x,z,y){const near=Math.abs(x+57)<=w/2+50&&Math.abs(z+57)<=d/2+50;const step=compact?.9:.65;const g=new T.PlaneGeometry(w,d,near?Math.max(1,Math.ceil(w/step)):1,near?Math.max(1,Math.ceil(d/step)):1);if(near){const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,hillHeight(x+p.getX(i),z-p.getY(i)));g.computeVertexNormals();}return flat(g,m,x,z,y+.003);}
+ // Sample the same road footprint and elevation used by the visible surface.
+ function walkSurfaceHeight(x,z){
+  let y=meadowSurfaceHeight(x,z);
+  for(const [i,r] of layout.roads.entries()){
+   const dx=Math.abs(x-r.x),dz=Math.abs(z-r.z);
+   if(dx>r.w/2+.21||dz>r.d/2+.21)continue;
+   const offset=(dx<=r.w/2&&dz<=r.d/2?.018:.009)+i*.0001;
+   y=Math.max(y,hillHeight(x,z)+offset);
+  }
+  return y;
+ }
+ layout.heightAt=walkSurfaceHeight;
  for(const [i,r] of layout.roads.entries()){roadSurface(r.w+.42,r.d+.42,edge,r.x,r.z,.006+i*.0001);roadSurface(r.w,r.d,sand,r.x,r.z,.015+i*.0001);}
  flat(new T.CircleGeometry(9.65,64),edge,0,0,.024);flat(new T.CircleGeometry(9.35,64),sand,0,0,.027);
  flat(new T.CircleGeometry(3,40),green,0,0,.034);
@@ -122,7 +134,7 @@ export function buildMeadowPreview(T,{compact=false}={}){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:meadowSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,centralTree,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:walkSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){if(!bedLinked&&grass.map){lakeWater.bed.map=grass.map;lakeWater.bed.bumpMap=grass.bumpMap;lakeWater.bed.bumpScale=grass.bumpScale;lakeWater.bed.needsUpdate=true;bedLinked=true;}garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
 }
 
 /** WITH central garden concept variants, admin only. The original stays default.

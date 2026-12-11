@@ -1,7 +1,8 @@
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
-import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=5';
-import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=1';
+import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=6';
+import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=2';
+import {createPmxSeat} from './pmx-seat-admin.mjs?v=1';
 const DB='WITH.admin.original-pmx.v1',STORE='models';
 function modelStorage(mode,id,file){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('저장소 연결 차단'));req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),op=mode==='readwrite'?store.put(file,id):store.get(id);tx.oncomplete=()=>{db.close();resolve(op.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('저장 실패'));};}catch(e){db.close();reject(e);}};});}
 const ROOT='https://with-local.invalid/';
@@ -16,7 +17,7 @@ function dispose(mesh){
  }
  textures.forEach(t=>t.dispose());mesh.geometry?.dispose();mesh.skeleton?.dispose();
 }
-async function load(T,file){
+export async function loadOriginalPmx(T,file){
  const [{MMDLoader},{unzipSync}]=await Promise.all([import('three/addons/loaders/MMDLoader.js'),import('three/addons/libs/fflate.module.js')]);
  if(file.size>24*1024*1024)throw Error('ZIP 24MB 초과');
  let size=0;
@@ -68,7 +69,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  const label=id=>id==='leni'?'레니':'Felix';
  const setBusy=value=>{busy=value;for(const b of buttons)b.disabled=value;};
  function remove(){
-  if(!current)return;current.dance?.dispose();current.locomotion?.dispose();player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
+  if(!current)return;current.dance?.dispose();current.locomotion?.dispose();player.remove(current.group);dispose(current.mesh);current=null;delete holder.dataset.character;delete holder.dataset.motionState;delete holder.dataset.motionError;delete holder.dataset.poseDelta;rig.visible=previous;reset.disabled=turn.disabled=true;
  }
  registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
  registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
@@ -109,19 +110,37 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  async function showModel(id,file,persist){
   report(label(id)+' PMX 원본과 텍스처 불러오는 중');let mesh=null;
   try{
-   mesh=await load(T,file);if(!canAccess()){dispose(mesh);return;}
+   mesh=await loadOriginalPmx(T,file);if(!canAccess()){dispose(mesh);return;}
    mesh.updateMatrixWorld(true);
    const bounds=new T.Box3().setFromObject(mesh,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
    if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 계산 실패');
    const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.5:2.7;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
    mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
-   current={id,group,mesh,dance:null,locomotion:null,motionError:null,motionState:null};mesh=null;reset.disabled=turn.disabled=false;
-   try{current.locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh:current.mesh,group});}catch(e){current.motionError=e?.message||String(e);console.error('PMX locomotion initialization failed',id,e);report(label(id)+' 이동 연결 실패: '+current.motionError);}
+   current={id,group,mesh,dance:null,locomotion:null,seatPose:null,motionError:null,motionState:null,lastSample:0,lastPose:null,poseDelta:0};holder.dataset.character=id;holder.dataset.motionState='loading';delete holder.dataset.motionError;delete holder.dataset.poseDelta;mesh=null;reset.disabled=turn.disabled=false;
+   try{current.locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh:current.mesh,group});}catch(e){current.motionError=e?.message||String(e);holder.dataset.motionError=current.motionError;holder.dataset.motionState='error';console.error('PMX locomotion initialization failed',id,e);report(label(id)+' 이동 연결 실패: '+current.motionError);}
+   try{current.seatPose=createPmxSeat(T,{mesh:current.mesh,group});}catch(e){console.warn('PMX seat initialization failed',id,e);}
    if(id==='leni'){const selected=current;import('./leni-firestarter-retarget-admin.mjs?v=1').then(async mod=>{const clip=await mod.preloadLeniFirestarter();if(current!==selected||!canAccess())return;selected.locomotion?.reset();selected.dance=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,canAccess:()=>canAccess()&&current===selected&&canDance(),notify:report});report(selected.motionError?'레니 이동 연결 실패: '+selected.motionError+' · FIRESTARTER 준비 완료':'레니 · 걷기 / 스킵 대시 / 전방 대시 점프 / FIRESTARTER 시험 연결 준비 완료');}).catch(e=>{if(current===selected)report((selected.motionError?'레니 이동 연결 실패: '+selected.motionError+' · ':'')+'레니 안무 연결 실패: '+e.message);});}
    const g=current.mesh.geometry;
    let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · '+(current?.locomotion?(id==='leni'?'걷기 / 스킵 대시 / 대시 점프 시험 연결':'걷기 / 달리기 대시 / 회전 도약 시험 연결'):'이동 가능, 관절 모션 미연결: '+(current?.motionError||'원인 미확인'))+saved);
   }catch(e){dispose(mesh);console.warn('Local PMX failed',e);report('PMX 불러오기 실패: '+(e?.message||e));}
  }
- return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current){rig.visible=false;try{if(current.dance?.active&&!motion.blocked&&(motion.speed>.08||motion.air||motion.dashJump||motion.dash))current.dance.stop();if(current.dance?.active)current.dance.update(performance.now());else if(current.locomotion){current.locomotion.update(dt,motion);if(current.id==='leni'){const state=motion.blocked?'대기':motion.dashJump?'대시 점프 '+motion.dashJump.stage:motion.air?(motion.airDash?'공중 대시':motion.jumpCount>=2?'2단 점프':'점프'):motion.speed>.08?(motion.dash?'스킵 대시':'걷기'):'대기';if(state!==current.motionState){current.motionState=state;info.textContent='레니 이동 연결 · '+state;holder.dataset.motionState=state;}}}}catch(e){current.dance?.stop();current.locomotion?.dispose();current.locomotion=null;current.motionError=e?.message||String(e);console.error('PMX locomotion runtime failed',current.id,e);report(label(current.id)+' 모션 오류: '+current.motionError);}}},dispose(){remove();holder.remove();}};
+ return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.dance?.active)current.dance.stop();},update(dt,motion={}){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(!current)return;rig.visible=false;
+  try{
+   if(current.dance?.active&&(motion.blocked||motion.seat||motion.speed>.08||motion.air||motion.dashJump||motion.dash))current.dance.stop();
+   let state='대기';
+   if(current.dance?.active){current.dance.update(performance.now());state='FIRESTARTER';}
+   else if(motion.seat&&current.seatPose){current.seatPose.apply(motion.seat.progress,motion.seat.height);state='앉기';}
+   else if(current.locomotion){current.locomotion.update(dt,motion);state=motion.blocked?'대기':motion.dashJump?'대시 점프 '+motion.dashJump.stage:motion.air?(motion.airDash?'공중 대시':motion.jumpCount>=2?'2단 점프':'점프'):motion.speed>.08?(motion.dash?(current.id==='leni'?'스킵 대시':'달리기 대시'):'걷기'):'대기';}
+   else if(current.motionError){holder.dataset.motionState='error';return;}
+   current.group.updateMatrixWorld(true);current.mesh.skeleton.update();
+   if(state!==current.motionState){current.motionState=state;info.textContent=label(current.id)+' 모션 연결 · '+state;holder.dataset.motionState=state;}
+   if(new URLSearchParams(location.search).has('pmxVerify')&&performance.now()-current.lastSample>100){
+    current.lastSample=performance.now();const g=current.mesh.geometry.attributes.position,v=new T.Vector3(),sample=[];
+    for(let i=0;i<g.count;i+=Math.max(1,Math.floor(g.count/128))){current.mesh.applyBoneTransform(i,v.fromBufferAttribute(g,i));sample.push(v.x,v.y,v.z);}
+    if(current.lastPose){let delta=0;for(let i=0;i<sample.length;i++)delta=Math.max(delta,Math.abs(sample[i]-current.lastPose[i]));current.poseDelta=Math.max(current.poseDelta,delta);}
+    current.lastPose=sample;holder.dataset.poseDelta=String(current.poseDelta);
+   }
+  }catch(e){current.dance?.stop();current.locomotion?.dispose();current.locomotion=null;current.motionError=e?.message||String(e);holder.dataset.motionError=current.motionError;holder.dataset.motionState='error';console.error('PMX locomotion runtime failed',current.id,e);report(label(current.id)+' 모션 오류: '+current.motionError);}
+ },dispose(){remove();holder.remove();}};
 }

@@ -1,0 +1,53 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const origin='http://127.0.0.1:8765',browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:960,height:720}}),errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async route=>{const rel=new URL(route.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return route.abort();try{await route.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{await route.abort();}});
+await page.route(origin+'/__pmx_test__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><iframe id="world" style="width:960px;height:680px"></iframe><script>window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;</script>'}));
+let report={ok:false};
+try{
+ await page.goto(origin+'/__pmx_test__');
+ const actual=await page.evaluate(async()=>{
+  const T=await import('three'),{loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=6'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=2'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=1');
+  const results=[];
+  for(const [id,file,factory] of [['leni','Leni.zip',createLeniLocomotion],['felix','Summer%20Fest_Felix.zip',createFelixLocomotion]]){
+   const response=await fetch('/world/assets/character-test/'+file);if(!response.ok)throw Error('ZIP unavailable '+id);
+   const mesh=await loadOriginalPmx(T,await response.blob()),parent=new T.Group(),group=new T.Group();parent.add(group);group.add(mesh);group.scale.setScalar(.14);parent.scale.setScalar(.9);parent.updateMatrixWorld(true);
+   const motion=factory(T,{mesh,group}),sit=createPmxSeat(T,{mesh,group}),v=new T.Vector3(),g=mesh.geometry.attributes.position;
+   const capture=()=>{parent.updateMatrixWorld(true);mesh.skeleton.update();const a=[];for(let i=0;i<g.count;i+=Math.max(1,Math.floor(g.count/256))){mesh.applyBoneTransform(i,v.fromBufferAttribute(g,i));a.push(v.x,v.y,v.z);}if(!a.every(Number.isFinite))throw Error('nonfinite skin '+id);return a;};
+   const delta=(a,b)=>a.reduce((d,v,i)=>Math.max(d,Math.abs(v-b[i])),0);
+   motion.update(1/60,{});const idle=capture();let walk=0,dash=0;
+   for(let i=0;i<60;i++){motion.update(1/60,{speed:3.5});walk=Math.max(walk,delta(idle,capture()));}
+   const walking=capture();
+   for(let i=0;i<60;i++){motion.update(1/60,{speed:8.2,dash:true});dash=Math.max(dash,delta(walking,capture()));}
+   motion.reset();const before=capture();sit.apply(1,.6);const seated=delta(before,capture()),seatY=group.position.y;
+   motion.reset();motion.update(1/60,{air:true,jumpCount:1,jumpHeight:.8,verticalSpeed:1});const jumpY=group.position.y*parent.scale.y;
+   results.push({id,bones:mesh.skeleton.bones.length,walk,dash,seated,seatY,jumpY});motion.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();
+  }
+  return results;
+ });
+ for(const a of actual){assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));}
+ report={actual,ok:false};
+ await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
+ const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');
+ await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
+ await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).evaluate(b=>b.click());
+ const integration=[];
+ for(const [id,label,dashState] of [['leni','레니 테스트','스킵 대시'],['felix','Felix 테스트','달리기 대시']]){
+  await panel.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
+  await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});
+  await page.evaluate(()=>document.querySelector('#world').contentWindow.focus());
+  await page.keyboard.down('ArrowUp');
+  await frame.locator('#localPmxPanel[data-motion-state="걷기"]').waitFor({timeout:20000});
+  await page.waitForTimeout(700);await page.keyboard.down('Shift');
+  await frame.locator('#localPmxPanel[data-motion-state="'+dashState+'"]').waitFor({timeout:20000});
+  await page.waitForTimeout(650);await page.keyboard.up('Shift');await page.keyboard.up('ArrowUp');
+  const d=await panel.evaluate(e=>({...e.dataset}));assert(!d.motionError&&Number(d.poseDelta)>.05,JSON.stringify(d));integration.push(d);
+  await panel.getByRole('button',{name:'우사기 복원',exact:true}).evaluate(b=>b.click());
+ }
+ report={actual,integration,errors,ok:true};
+}catch(e){report={...report,error:String(e),errors};}finally{await fs.mkdir('pmx-evidence',{recursive:true});await fs.writeFile('pmx-evidence/report.json',JSON.stringify(report,null,2));await page.screenshot({path:'pmx-evidence/final.png'}).catch(()=>{});await browser.close();}
+console.log(JSON.stringify(report,null,2));assert(report.ok,JSON.stringify(report));

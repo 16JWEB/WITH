@@ -160,7 +160,7 @@ export function createLeniLocomotion(T,{mesh,group}){
   // Approximate ankle/toe clearance (not measured skin contact). Visual hop only;
   // no alteration of world jump, collisions or movement speed.
   const correction=(floor-footY())*group.scale.y;
-  if(Number.isFinite(correction)){const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0):T.MathUtils.clamp(correction,-.25,.35)+hop/Math.max(.001,parentScale));}
+  if(Number.isFinite(correction)){const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale):T.MathUtils.clamp(correction,-.25,.35)+hop/Math.max(.001,parentScale));}
   group.updateMatrixWorld(true);
  }
  return {update,reset,dispose(){reset();group.remove(fx);sphere.dispose();ringGeo.dispose();for(const p of particles)p.material.dispose();ring.material.dispose();}};

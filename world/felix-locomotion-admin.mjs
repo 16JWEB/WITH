@@ -1,6 +1,6 @@
 // Felix only. Authored reference-inspired motions; no measured video rotations.
 export function createFelixLocomotion(T,{mesh,group}){
- const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),get=n=>{const b=byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
+ const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),native={'腰':4,'上半身':11,'上半身2':12,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':53,'左ひじ':58,'左手首':63,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32},get=n=>{const b=all[native[n]]?.name===n?all[native[n]]:byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
  const waist=get('腰'),spine=get('上半身'),chest=get('上半身2'),head=get('頭'),hips=get('下半身');
  const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));
  const controlled=[waist,spine,chest,head,hips,...sides.flatMap(s=>[s.arm,s.elbow,s.wrist,s.thigh,s.shin,s.foot,s.toe])];

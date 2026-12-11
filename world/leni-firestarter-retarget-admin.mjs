@@ -1,6 +1,7 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
 import {loadRecoveryClip} from './human-recovery-clip-admin.js';
 import {defs} from './master-motion-admin.js';
+import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
 let pending=null;
 export const preloadLeniFirestarter=()=>pending??=(loadRecoveryClip().catch(e=>{pending=null;throw e;}));
 export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true}){
@@ -51,7 +52,7 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{}
   if(rootTravel){group.position.x+=T.MathUtils.clamp(-(g.x+root.x)*1.45,-1.2,1.2);group.position.z+=T.MathUtils.clamp((g.z+root.z)*1.45,-1.2,1.2);}group.updateMatrixWorld(true);
  }
  function stop(){serial++;active=false;gap=0;wait=false;media=false;audio?.pause();restore();}
- function start(){if(externalClock||!canAccess())return false;const token=++serial;active=true;gap=0;tailAt=0;startAt=performance.now();wait=true;media=false;try{audio.currentTime=0;const p=audio.play();p.then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('레니 FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
- function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(now>=gap){gap=0;cycle++;start();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){audio.pause();restore();gap=now+1000;return;}apply(t);}
+ function start(repeat=false){if(externalClock||!canAccess())return false;if(!repeat)cycle=0;const token=++serial;active=true;gap=0;tailAt=0;startAt=performance.now();wait=true;media=false;try{audio.currentTime=0;const p=audio.play();p.then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('레니 FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
+ function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(repeatDue(now,gap)){gap=0;cycle++;if(!start(true))stop();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){sampleTime=clip.duration;audio.pause();restore();gap=repeatDeadline(now);return;}apply(t);}
  return {start,stop,update,sampleAt(t){if(!externalClock||!canAccess()||!Number.isFinite(t))return false;apply(Math.min(clip.duration,Math.max(0,t)));return true;},restore,get mappedBones(){return map.length;},get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){stop();audio?.removeAttribute('src');audio?.load();}};
 }

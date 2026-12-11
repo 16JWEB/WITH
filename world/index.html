@@ -4765,7 +4765,7 @@ await mountMojiriDance();
 
 
 if(adminWorld&&hasAdminAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=7');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=8');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),notify:setSkillHint});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

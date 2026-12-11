@@ -363,7 +363,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=25');
+  const {createAdminWallet,createWorldWallet}=await import('./with-coin.js?v=26');
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -1312,15 +1312,27 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
  if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
  const apprenticeAction=academyApprentice?document.createElement('button'):null,apprenticePoint=new T.Vector3();
- let apprenticeDialog=null;
+ let apprenticeDialog=null,apprenticeShop=null,apprenticeShopBusy=false;
  if(apprenticeAction){
  apprenticeAction.id='apprenticeNpcAction';apprenticeAction.type='button';apprenticeAction.textContent='대화 [F]';apprenticeAction.hidden=true;apprenticeAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap';stage.append(apprenticeAction);
  apprenticeDialog=document.createElement('dialog');apprenticeDialog.id='apprenticeDialog';apprenticeDialog.style.cssText='width:min(380px,90vw);padding:20px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:14px';
- const title=document.createElement('h3');title.textContent='마법사의 수제자';const speech=document.createElement('p');speech.dataset.apprenticeSpeech='';const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>apprenticeDialog.close();apprenticeDialog.append(title,speech,close);document.body.append(apprenticeDialog);
+ const title=document.createElement('h3');title.textContent='마법사의 수제자';const speech=document.createElement('p');speech.dataset.apprenticeSpeech='';const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>apprenticeDialog.close();apprenticeShop=document.createElement('section');apprenticeShop.hidden=true;apprenticeShop.style.cssText='display:grid;gap:8px;margin:12px 0';apprenticeDialog.append(title,speech,apprenticeShop,close);document.body.append(apprenticeDialog);
  apprenticeDialog.addEventListener('keydown',e=>e.stopPropagation());apprenticeDialog.addEventListener('keyup',e=>e.stopPropagation());apprenticeDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));apprenticeAction.onclick=()=>requestApprentice();
  }
+ async function renderApprenticeShop(){
+ if(!apprenticeShop)return;apprenticeShop.replaceChildren();apprenticeShop.hidden=!santaQuest.learned;apprenticeShop.style.display=santaQuest.learned?'grid':'none';if(!santaQuest.learned)return;
+ const heading=document.createElement('strong');heading.textContent='폴리모프 시약 상점';const status=document.createElement('p');status.setAttribute('role','status');status.textContent='보유 정보 확인 중…';apprenticeShop.append(heading,status);
+ const r=await withCoinWallet?.readPolymorphOwnership();if(!status.isConnected)return;if(!r?.ok){status.textContent='보유 정보를 불러오지 못했습니다.';return;}
+ status.textContent='보유 위드코인: '+r.balance.toLocaleString('ko-KR')+(adminWorld?'':' · 변신 연결 준비 중');
+ for(const [id,label] of [['leni','레니'],['felix','펠릭스']]){
+ const row=document.createElement('div');row.style.cssText='border:1px solid #c7b5e2;border-radius:9px;padding:10px;display:grid;gap:7px';const name=document.createElement('strong');name.textContent='폴리모프 시약 : '+label;
+ const buy=document.createElement('button');buy.type='button';buy.textContent=r.ids.includes(id)?'보유 중':'3,000 코인 · 구매';buy.disabled=r.ids.includes(id)||!adminWorld||apprenticeShopBusy||r.balance<3000;
+ buy.onclick=async()=>{if(apprenticeShopBusy||!apprenticeDialog.open||!worldAccess()||!santaQuest.learned||!adminWorld)return;if(!window.confirm(label+' 시약을 3,000 위드코인에 구매할까요?'))return;apprenticeShopBusy=true;for(const b of apprenticeShop.querySelectorAll('button'))b.disabled=true;let result;try{result=await withCoinWallet.purchasePolymorph(id,3000);}catch{}finally{apprenticeShopBusy=false;}await renderApprenticeShop();const message=document.createElement('p');message.setAttribute('role','status');message.textContent=result?.ok?'구매 완료':result?.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패 · 다시 시도해 주세요.';apprenticeShop.append(message);};
+ row.append(name,buy);apprenticeShop.append(row);
+ }
+ }
  function nearApprentice(){return !!(academyApprentice&&apprenticeDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyApprentice.near(player.position));}
- function requestApprentice(){if(!nearApprentice())return false;clear();menu(false);apprenticeDialog.querySelector('[data-apprentice-speech]').textContent=santaQuest.learned?'스승님께 변신 마법을 배우셨군요! 새로운 변신 시약과 분신술을 준비하고 있어요.':'안녕하세요! 저는 산타 마법사의 제자예요. 바람의 정원에서 스승님을 먼저 만나 보세요.';apprenticeDialog.showModal();apprenticeAction.hidden=true;touchInteract.hidden=true;return true;}
+ function requestApprentice(){if(!nearApprentice())return false;clear();menu(false);apprenticeDialog.querySelector('[data-apprentice-speech]').textContent=santaQuest.learned?'스승님께 변신 마법을 배우셨군요! 새로운 변신 시약과 분신술을 준비하고 있어요.':'안녕하세요! 저는 산타 마법사의 제자예요. 바람의 정원에서 스승님을 먼저 만나 보세요.';apprenticeDialog.showModal();void renderApprenticeShop();apprenticeAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshApprenticeAction(){if(!apprenticeAction)return;const show=!touchInteractionMedia.matches&&nearApprentice();apprenticeAction.hidden=!show;if(!show)return;const p=academyApprentice.label;apprenticePoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(apprenticePoint.x)<=.85&&Math.abs(apprenticePoint.y)<=.85&&Math.abs(apprenticePoint.z)<=1;apprenticeAction.style.left=visible?(apprenticePoint.x*.5+.5)*100+'%':'50%';apprenticeAction.style.top=visible?(.5-apprenticePoint.y*.5)*100+'%':'76%';}
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
  function requestAcademy(){if(!nearAcademy())return false;openMotion(true);academyAction.hidden=true;touchInteract.hidden=true;return true;}

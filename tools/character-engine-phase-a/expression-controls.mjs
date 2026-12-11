@@ -225,3 +225,37 @@ export function createLipCueTrack({available,cues=[],maxTransition=.08,maxCues=4
  }
  return {sample};
 }
+
+// A10h: explicit sparse face layer ownership, optional authored smile conflict proxy.
+export function mixFaceChannels({available,base={},blink={},lip={},smileConflictWeight=0}={}){
+ const channels=["blinkL","blinkR","jawOpen","smileL","smileR","browRaiseL","browRaiseR","lipClose","lipRound","lipWide"],eyes=["blinkL","blinkR"],mouth=["jawOpen","lipClose","lipRound","lipWide"];
+ if(!Array.isArray(available)||new Set(available).size!==available.length||available.some(k=>!channels.includes(k))||!Number.isFinite(smileConflictWeight)||smileConflictWeight<0||smileConflictWeight>1)throw Error("invalid face mixer settings");
+ const unsupported=[],values={},sources={},attenuated=[];
+ for(const [name,frame,allowed] of [["base",base,channels],["blink",blink,eyes],["lip",lip,mouth]]){
+  if(!frame||typeof frame!=="object"||Array.isArray(frame))throw Error("invalid face layer");
+  for(const [k,v] of Object.entries(frame)){
+   if(!allowed.includes(k)||!Number.isFinite(v)||v<0||v>1)throw Error("invalid face layer channel");
+   if(!available.includes(k)){unsupported.push({layer:name,channel:k});continue;}
+   if(name==="blink"&&Object.hasOwn(values,k)&&values[k]>=v)continue;
+   values[k]=v;sources[k]=name;
+  }
+ }
+ // An optional authored proxy, not a mesh collision or anatomical constraint.
+ const conflict=Math.max(Object.hasOwn(values,"lipClose")?values.lipClose:0,Object.hasOwn(values,"lipRound")?values.lipRound:0);
+ for(const k of ["smileL","smileR"])if(Object.hasOwn(values,k)){
+  const before=values[k],after=before*(1-smileConflictWeight*conflict);
+  if(after<before){values[k]=after;attenuated.push({channel:k,before,after});}
+ }
+ return {values,sources,unsupported,attenuated,missing:available.filter(k=>!Object.hasOwn(values,k)),derived:true,meshVerified:false};
+}
+export function createCompositeFaceTrack({available,blinkEvents=[],lipCues=[],maxTransition=.08,smileConflictWeight=0}={}){
+ mixFaceChannels({available,smileConflictWeight});
+ const channels=[...available],eyeNames=["blinkL","blinkR"],mouthNames=["jawOpen","lipClose","lipRound","lipWide"];
+ const blink=createAuthoredBlinkTrack({available:channels.filter(k=>eyeNames.includes(k)),events:blinkEvents});
+ const lip=createLipCueTrack({available:channels.filter(k=>mouthNames.includes(k)),cues:lipCues,maxTransition});
+ function sample({time,base={}}={}){
+  const eyeFrame=blink.sample({time}),lipFrame=lip.sample(time);
+  return {time,...mixFaceChannels({available:channels,base,blink:eyeFrame.values,lip:lipFrame.values,smileConflictWeight}),blinkAuthored:eyeFrame.authored,lipProvenance:lipFrame.provenance};
+ }
+ return {sample};
+}

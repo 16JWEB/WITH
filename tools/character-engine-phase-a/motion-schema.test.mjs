@@ -346,3 +346,36 @@ let roundTripChecks=0;
 const roundTripReports=verifyPipelineRoundTrip({createLandmarkPipeline,exportLandmarkMotionClip,createSkeleton,createProfile,ikMath,createMotionSchema,createMotionSampler,motionInterpolation},v=>{assert.ok(v,"A12a round-trip assertion "+roundTripChecks);roundTripChecks++;});
 for(const report of roundTripReports)console.log("A12a round-trip fixture",JSON.stringify(report));
 console.log("A12a round-trip assertions:",roundTripChecks);
+
+
+ // A12b independent brute-force oracle for the optimized consensus policy.
+let optimizedChecks=0;
+let optSeed=16342;
+const optRandom=()=>{optSeed=(Math.imul(optSeed,1664525)+1013904223)>>>0;return optSeed/4294967296;};
+function optOracle(frames,id,threshold){
+ const observed=frames.filter(f=>f.landmarks[id]?.kind==="observed").map(f=>({id:f.model.modelId,value:f.landmarks[id].value})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ let best=[],ties=0;
+ for(let mask=1;mask<(1<<observed.length);mask++){
+  const group=observed.filter((_,i)=>mask&(1<<i));
+  if(group.length<2||group.length<best.length||group.some((a,i)=>group.slice(i+1).some(b=>Math.hypot(...a.value.map((v,k)=>v-b.value[k]))>threshold)))continue;
+  if(group.length>best.length){best=group;ties=1;}else ties++;
+ }
+ const accepted=ties===1&&best.length>observed.length/2;
+ return {size:best.length,reason:accepted?"agreement":observed.length<2?"insufficient-observed":ties>1?"ambiguous-consensus":"no-majority",ids:accepted?best.map(p=>p.id):[],value:accepted?[0,1,2].map(i=>best.reduce((sum,p)=>sum+p.value[i]/best.length,0)):null};
+}
+const optIds=Array.from({length:7},(_,i)=>"p"+i);
+for(let n=2;n<=8;n++)for(let j=0;j<150;j++){
+ const mode=j%3?"mixed":"agree";
+ const frames=Array.from({length:n},(_,i)=>({subjectId:"m3",time:.001*i/n,space:"world",units:"m",axes:"RH_Y_UP_Z_FORWARD",model:{modelId:"model"+i},landmarks:Object.fromEntries(optIds.flatMap((id,k)=>{
+  if(mode==="mixed"&&optRandom()<.12)return [];
+  const inferred=mode==="mixed"&&optRandom()<.2;
+  return [[id,{value:[k*.01+(mode==="agree"?optRandom()*.005:optRandom()*.12),optRandom()*.01,0],kind:inferred?"inferred":"observed",visibility:inferred?"occluded":"visible",confidence:null}]];
+ }))}));
+ const result=compareLandmarkEvidence({frames,landmarkIds:optIds,assumeCommonWorld:true});
+ for(const id of optIds){
+  const expected=optOracle(frames,id,.03),actual=result.diagnostics[id];
+  assert.deepEqual({size:actual.consensusSize,reason:actual.reason,ids:actual.acceptedModels,value:result.landmarks[id].value},expected);
+  optimizedChecks++;
+ }
+}
+console.log("A12b consensus oracle comparisons:",optimizedChecks);

@@ -1,0 +1,60 @@
+// Visual-only native PMX floor guard. Never modify player travel, wardrobe or captured rotations.
+export function createArrest2FloorGuard(T,{mesh,player,groundHeightAt}){
+    const carrier=mesh.parent, geo=mesh.geometry, pos=geo?.attributes?.position;
+    if(!mesh.isSkinnedMesh||!carrier||carrier.parent!==player||!pos||!pos.count)return null;
+    const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+    let lo=Infinity,hi=-Infinity;
+    for(let i=0;i<pos.count;i++){const y=pos.getY(i);lo=Math.min(lo,y);hi=Math.max(hi,y);}
+    if(!Number.isFinite(lo)||hi<=lo)return null;
+    // Match native locomotion's low shoe band, but keep material visibility
+    // so hiding shoes switches the contact surface to the visible bare feet.
+    const cut=lo+(hi-lo)*.075;
+    const groups=geo.groups?.length?geo.groups:[{start:0,count:geo.index?.count??pos.count,materialIndex:0}];
+    const byMaterial=new Map();
+    for(const g of groups){
+        const ids=byMaterial.get(g.materialIndex)??new Set();
+        for(let k=g.start;k<g.start+g.count;k++){
+            const i=geo.index?geo.index.getX(k):k;
+            if(i>=0&&i<pos.count&&pos.getY(i)<=cut)ids.add(i);
+        }
+        byMaterial.set(g.materialIndex,ids);
+    }
+    const pools=[...byMaterial].map(([id,ids])=>{
+        const ordered=[...ids].sort((a,b)=>pos.getY(a)-pos.getY(b));
+        // Always keep the lowest rest-pose points as well as distributed samples.
+        const samples=ordered.length<=256?ordered:[...new Set([...ordered.slice(0,48),...ordered.filter((_,i)=>i%Math.ceil(ordered.length/208)===0)])];
+        return {material:materials[id],samples};
+    }).filter(p=>p.samples.length);
+    if(!pools.length)return null;
+    const v=new T.Vector3(),scale=new T.Vector3();
+    let offset=0;
+    function clear(){
+        carrier.position.y-=offset;offset=0;
+    }
+    function apply(){
+        clear();
+        player.updateMatrixWorld(true);
+        mesh.skeleton.update();
+        player.getWorldScale(scale);
+        if(!Number.isFinite(scale.y)||scale.y<=0)return;
+        let depth=0;
+        for(const pool of pools){
+            if(!pool.material||pool.material.visible===false)continue;
+            for(const i of pool.samples){
+                mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i));
+                mesh.localToWorld(v);
+                const floor=typeof groundHeightAt==='function'?groundHeightAt(v.x,v.z):player.getWorldPosition(scale).y;
+                if(Number.isFinite(floor)&&Number.isFinite(v.y))depth=Math.max(depth,floor-v.y);
+            }
+        }
+        player.getWorldScale(scale);
+        // Positive correction only: already airborne frames retain their jump height.
+        if(depth>0&&Number.isFinite(depth)){
+            offset=depth/scale.y;
+            carrier.position.y+=offset;
+            player.updateMatrixWorld(true);
+            mesh.skeleton.update();
+        }
+    }
+    return {apply,dispose(){clear();player.updateMatrixWorld(true);mesh.skeleton.update();},get offset(){return offset;}};
+}

@@ -1,9 +1,10 @@
+import {createArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=1';
 import {ARREST2_MOTION} from './motion-academy-products.js';
 import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=codex-hands1';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=new Audio(audioFile);
     audio.preload='auto';
@@ -25,6 +26,8 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         throw Error('Playback was cancelled');
     }
 
+    const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):null;
+    function applyPose(seconds){motion.apply(seconds);floorGuard?.apply();}
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
     let active=true;
@@ -41,6 +44,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         audio.load();
         carrier.removeFromParent();
         if(started)original.visible=previousVisibility;
+        floorGuard?.dispose();
         motion.dispose();
     }
 
@@ -63,10 +67,10 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         }
         previousVisibility=original.visible;
         started=true;
-        motion.apply(audio.currentTime);
+        applyPose(audio.currentTime);
         return {
             get active(){return active;},
-            tick(){if(active)motion.apply(Math.min(audio.currentTime,motion.duration));},
+            tick(){if(active)applyPose(Math.min(audio.currentTime,motion.duration));},
             stop
         };
     }catch(error){

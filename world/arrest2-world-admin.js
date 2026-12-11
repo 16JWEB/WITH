@@ -13,10 +13,10 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs');
+        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs?v=felix-first');
         const response=await fetch(new URL('./assets/motion/arrest2-shared.motion',import.meta.url));
         if(!response.ok)throw Error('Shared dance motion unavailable');
-        motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
+        motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()),{characterId});
     }else{
         motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
     }

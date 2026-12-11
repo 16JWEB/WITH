@@ -101,7 +101,7 @@ export function polymorphPurchasePlan(w,old,id,expected=null,now=Date.now()){
  const r=applyOperation(w,undefined,'spend',{source:'shop',id:'polymorph-v1:'+id,amount:price},now);
  return r.ok?{...r,receipt:{...r.receipt,productId:id},productId:id}:r;
 }
-export const POLYMORPH_REAGENTS=Object.freeze({leni:Object.freeze({name:'폴리모프시약 : 레니',price:3000,onSale:true}),felix:Object.freeze({name:'폴리모프시약 : 펠릭스',price:3000,onSale:false})});
+export const POLYMORPH_REAGENTS=Object.freeze({leni:Object.freeze({name:'폴리모프시약 : 레니',price:3000,onSale:true}),felix:Object.freeze({name:'폴리모프시약 : 펠릭스',price:3000,onSale:true})});
 const reagentIds=Object.keys(POLYMORPH_REAGENTS),reagentKey=id=>'shop:polymorph-v1:'+id,useReagentKey=id=>'polymorph-use-v1:'+id;
 export function reagentState(id,bought,used){
  if(!Object.hasOwn(POLYMORPH_REAGENTS,id))return 'invalid';

@@ -1156,10 +1156,10 @@ var mojiriDance=null,mojiriDanceButton=null,firestarterDanceButton=null,firestar
 // Inventory playback repeats only after natural completion. The world frame owns the one-second gap.
 let inventoryDanceRepeat=null,inventoryDanceResumeAt=null,restartInventoryDance=null;
 function cancelInventoryDanceRepeat(){inventoryDanceRepeat=null;inventoryDanceResumeAt=null;}
-function interruptInventoryDance(){if(inventoryDanceRepeat!==null||mojiriDance?.active)stopMojiriDance();}
+function interruptInventoryDance(){if(originalPmxTest?.dancing)originalPmxTest.stop();if(inventoryDanceRepeat!==null||mojiriDance?.active)stopMojiriDance();}
 function stepInventoryDanceRepeat(now){if(inventoryDanceRepeat===null)return;if(!canMojiriDance()||document.hidden){stopMojiriDance();return;}if(inventoryDanceResumeAt===null||now<inventoryDanceResumeAt)return;const id=inventoryDanceRepeat;inventoryDanceResumeAt=null;if(!danceOwned.has(id)||!restartInventoryDance?.(id))cancelInventoryDanceRepeat();}
 function syncMojiriDanceButton(){for(const [b,id,label] of [[mojiriDanceButton,'mojiri','모지리 춤 (J)'],[firestarterDanceButton,'firestarter','FIRESTARTER 춤']]){if(!b)continue;const active=!!mojiriDance?.active&&danceMode===id;b.textContent=(active?'■ ':'♫ ')+label+(active?' 중단':'');b.setAttribute('aria-pressed',String(active));b.hidden=!hasAdminAccess();}}
-function stopMojiriDance(immediate=true){cancelInventoryDanceRepeat();if(danceMode==='firestarter')firestarterAudio?.stop();if(mojiriDance?.stop(immediate)){if(immediate&&danceMode==='firestarter')saveCheckpoint();syncMojiriDanceButton();return true;}return false;}
+function stopMojiriDance(immediate=true){originalPmxTest?.stop();cancelInventoryDanceRepeat();if(danceMode==='firestarter')firestarterAudio?.stop();if(mojiriDance?.stop(immediate)){if(immediate&&danceMode==='firestarter')saveCheckpoint();syncMojiriDanceButton();return true;}return false;}
 const portalLearned=()=>worldAccess()&&portalBook.unlocked===true;
 let openSpellInventory=null,notifySpellInventory=null;
 function syncPortalSkill(){const learned=portalLearned();skillButton.hidden=!learned;skillButton.style.display=learned?'':'none';skillHint.hidden=!learned;skillHint.style.display=learned?'':'none';skillPanel.querySelector(':scope > small').textContent=learned?'보유 스킬':portalBook?.state==='received'?'인벤토리(I)에서 마법서를 읽어 주세요.':'시작 길목의 마법사 산타에게 마법서를 받으세요.';if(!learned)destinationPanel.hidden=true;}
@@ -1305,6 +1305,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    if(!danceOwnershipReady||danceOwnershipError||danceOwned.size===0){const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipError?'보유 춤을 불러오지 못했습니다.':danceOwnershipLoading?'보유 춤 확인 중':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
     if(!danceOwned.has(id))continue;
+    if(originalPmxTest?.selected&&!(originalPmxTest.selected==='leni'&&id==='firestarter'))continue;
     const row=document.createElement('div');row.className='dance-product-row dance-owned-row';
     const title=document.createElement('strong');title.textContent=product.name;
     const controls=document.createElement('div');controls.className='dance-product-controls';
@@ -4718,7 +4719,7 @@ async function mountMojiriDance(){
    startDance(id);
   }
   restartInventoryDance=id=>startDance(id,true);
-  playWorldDance=id=>{if(!adminWorld||!hasAdminAccess()||!worldAccess()||!danceOwned.has(id)||!['firestarter','arrest'].includes(id))return;stopMojiriDance();if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
+  playWorldDance=id=>{if(!adminWorld||!hasAdminAccess()||!worldAccess()||!danceOwned.has(id)||!['firestarter','arrest'].includes(id))return;stopMojiriDance();if(originalPmxTest?.selected){if(canMojiriDance())originalPmxTest.play(id);return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
   b.addEventListener('click',()=>toggleDance());
   if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;skillHint.before(c);firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});
@@ -4765,8 +4766,8 @@ await mountMojiriDance();
 
 
 if(adminWorld&&hasAdminAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=8');
-  originalPmxTest=installOriginalPmx(T,{player,rig,stage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),notify:setSkillHint});
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=9');
+  originalPmxTest=installOriginalPmx(T,{player,rig,stage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),canDance:canMojiriDance,notify:setSkillHint});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.

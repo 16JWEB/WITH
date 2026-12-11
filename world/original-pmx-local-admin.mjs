@@ -45,7 +45,7 @@ async function load(T,file){
  }catch(e){dispose(mesh);throw e;}
  finally{for(const url of urls.values())URL.revokeObjectURL(url);}
 }
-export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
+export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
@@ -66,7 +66,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
  const label=id=>id==='leni'?'레니':'Felix';
  const setBusy=value=>{busy=value;for(const b of buttons)b.disabled=value;};
  function remove(){
-  if(!current)return;player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
+  if(!current)return;current.dance?.dispose();player.remove(current.group);dispose(current.mesh);current=null;rig.visible=previous;reset.disabled=turn.disabled=true;
  }
  registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
  registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
@@ -114,10 +114,11 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify}){
    const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.7:3.0;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
    mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
-   current={group,mesh};mesh=null;reset.disabled=turn.disabled=false;
+   current={id,group,mesh,dance:null};mesh=null;reset.disabled=turn.disabled=false;
+   if(id==='leni'){const selected=current;import('./leni-firestarter-retarget-admin.mjs?v=1').then(async mod=>{const clip=await mod.preloadLeniFirestarter();if(current!==selected||!canAccess())return;selected.dance=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,canAccess:()=>canAccess()&&current===selected&&canDance(),notify:report});report('레니 · FIRESTARTER 시험 연결 준비 완료');}).catch(e=>{if(current===selected)report('레니 안무 연결 실패: '+e.message);});}
    const g=current.mesh.geometry;
    let saved='';if(persist){try{await modelStorage('readwrite',id,file);saved=' · 이 기기에 저장 완료';}catch(e){saved=' · 이번 실행만 사용 가능(저장 실패)';}}if(canAccess())report(label(id)+' PMX 원본 · '+g.attributes.position.count.toLocaleString()+' 정점 / '+(g.index?g.index.count/3:g.attributes.position.count/3).toLocaleString()+' 삼각형 · 이동 가능, 관절 모션 미연결'+saved);
   }catch(e){dispose(mesh);console.warn('Local PMX failed',e);report('PMX 불러오기 실패: '+(e?.message||e));}
  }
- return {update(){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current)rig.visible=false;},dispose(){remove();holder.remove();}};
+ return {get selected(){return current?.id??null;},get dancing(){return !!current?.dance?.active;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){current?.dance?.stop();},update(){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(current){rig.visible=false;try{current.dance?.update(performance.now());}catch(e){current.dance?.stop();report('레니 안무 오류: '+e.message);}}},dispose(){remove();holder.remove();}};
 }

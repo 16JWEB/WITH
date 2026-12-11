@@ -1270,8 +1270,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=1');
  let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null,playInlineDance=null,stopInlineDance=null,playWorldDance=null;
- const danceOwned=new Set();let danceOwnershipLoading=false,danceOwnershipReady=false,danceOwnershipError=false,dancePurchaseBusy=false;
- async function refreshDanceOwned(){if(danceOwnershipLoading)return;danceOwnershipLoading=true;danceOwnershipError=false;try{const r=await withCoinWallet?.readDanceOwnership();if(r?.ok){danceOwned.clear();r.ids.forEach(id=>danceOwned.add(id));danceOwnershipReady=true;}else{danceOwnershipError=true;danceOwnershipReady=false;}}catch{danceOwnershipError=true;danceOwnershipReady=false;}finally{danceOwnershipLoading=false;}if(motionTab==='dance')renderMotion();}
+ const danceOwned=new Set();let danceOwnershipLoading=false,danceOwnershipReady=false,danceOwnershipError=false,dancePurchaseBusy=false,danceOwnershipVersion=0;
+ async function refreshDanceOwned(){if(danceOwnershipLoading)return;danceOwnershipLoading=true;danceOwnershipError=false;const version=danceOwnershipVersion;try{const r=await withCoinWallet?.readDanceOwnership();if(version!==danceOwnershipVersion)return;if(r?.ok){danceOwned.clear();r.ids.forEach(id=>danceOwned.add(id));danceOwnershipReady=true;}else{danceOwnershipError=true;danceOwnershipReady=false;}}catch{if(version===danceOwnershipVersion){danceOwnershipError=true;danceOwnershipReady=false;}}finally{danceOwnershipLoading=false;if(motionTab==='dance')renderMotion();}}
  function chooseMotionPreview(kind){stopInlineDance?.();motionPreviewKind=kind;motionPreviewSerial++;}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
  if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
@@ -1305,11 +1305,11 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    if(!danceOwnershipReady||danceOwnershipError||danceOwned.size===0){const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipError?'보유 춤을 불러오지 못했습니다.':danceOwnershipLoading?'보유 춤 확인 중':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
     if(!danceOwned.has(id))continue;
-    if(originalPmxTest?.selected&&!(originalPmxTest.selected==='leni'&&id==='firestarter'))continue;
+    const compatible=!originalPmxTest?.selected||(originalPmxTest.selected==='leni'&&id==='firestarter');
     const row=document.createElement('div');row.className='dance-product-row dance-owned-row';
     const title=document.createElement('strong');title.textContent=product.name;
     const controls=document.createElement('div');controls.className='dance-product-controls';
-    const play=document.createElement('button');play.type='button';play.textContent='춤추기';play.disabled=!allowed;play.onclick=()=>{if(!allowed||!worldAccess()||!danceOwned.has(id))return;const inventory=panel.closest('#avatarInventory');if(!playWorldDance){panel.querySelector('[data-error]').textContent='월드 안무 준비 중';return;}inventory?.close();playWorldDance(id);};
+    const play=document.createElement('button');play.type='button';play.textContent=compatible?'춤추기':'연결 준비 중';play.disabled=!allowed||!compatible;play.onclick=()=>{if(!allowed||!compatible||!worldAccess()||!danceOwned.has(id))return;const inventory=panel.closest('#avatarInventory');if(!playWorldDance){panel.querySelector('[data-error]').textContent='월드 안무 준비 중';return;}inventory?.close();playWorldDance(id);};
     controls.append(play);row.append(title,controls);list.append(row);
    }
    return;
@@ -1322,7 +1322,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!allowed;play.onclick=()=>{if(allowed&&worldAccess())void playInlineDance?.(id);};
    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=danceOwned.has(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||danceOwned.has(id)||dancePurchaseBusy;
    buy.onclick=async()=>{if(!academyMode||!allowed||!worldAccess()||dancePurchaseBusy||danceOwned.has(id))return;if(!confirm(product.name+' · 2,000 위드코인으로 테스트 구매할까요?'))return;dancePurchaseBusy=true;buy.disabled=true;
-    let message='구매 실패';try{const r=await withCoinWallet.purchaseDance(id,DANCE_PRICE);if(r.ok){danceOwned.add(id);message='구매 완료 · '+r.balance.toLocaleString('ko-KR')+' 위드코인 남음';}else message=r.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패: '+r.code;}catch(e){message='구매 실패: '+e.message;}finally{dancePurchaseBusy=false;renderMotion();panel.querySelector('[data-error]').textContent=message;}};
+    let message='구매 실패';try{const r=await withCoinWallet.purchaseDance(id,DANCE_PRICE);if(r.ok){danceOwnershipVersion++;danceOwned.add(id);danceOwnershipReady=true;danceOwnershipError=false;message='구매 완료 · '+r.balance.toLocaleString('ko-KR')+' 위드코인 남음';}else message=r.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패: '+r.code;}catch(e){message='구매 실패: '+e.message;}finally{dancePurchaseBusy=false;renderMotion();panel.querySelector('[data-error]').textContent=message;}};
    controls.append(play,buy);row.append(title,price,controls);list.append(row);
   }
   if(!allowed){const info=document.createElement('small');info.textContent='안무 검수 중 · 관리자 테스트에서 미리보기 및 구매 가능';list.append(info);}

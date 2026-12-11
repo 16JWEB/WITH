@@ -1229,6 +1229,56 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
+ // Clone presets are independent snapshots; the active-settings key remains unchanged.
+ const clonePresetKey='WITH.admin.clone.presets.v1',clonePresetSlots=5;
+ function normalizeClonePresets(raw){
+  return Array.from({length:clonePresetSlots},(_,i)=>{
+   const p=Array.isArray(raw)?raw[i]:null;
+   if(!p||typeof p.settings!=='object'||!p.settings||!Array.isArray(p.settings.layouts)||p.settings.layouts.length!==10)return null;
+   return {settings:normalizeCloneSettings(p.settings)};
+  });
+ }
+ function readClonePresets(){try{return normalizeClonePresets(JSON.parse(localStorage.getItem(clonePresetKey)||'null'));}catch{return normalizeClonePresets(null);}}
+ function writeClonePresets(next){try{localStorage.setItem(clonePresetKey,JSON.stringify(next));return true;}catch{return false;}}
+ function clonePresetAccess(){return clonePreviewEnabled&&worldAccess()&&cloneAvailableCount()>0&&!formationDanceLocked();}
+ function storeClonePreset(index){
+  if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return false;
+  const next=readClonePresets();next[index]={settings:normalizeCloneSettings(cloneSettings)};return writeClonePresets(next);
+ }
+ function deleteClonePreset(index){
+  if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return false;
+  const next=readClonePresets();next[index]=null;return writeClonePresets(next);
+ }
+ function loadClonePreset(index){
+  if(!clonePresetAccess()||!Number.isInteger(index)||index<0||index>=clonePresetSlots)return '현재 프리셋을 적용할 수 없습니다.';
+  const p=readClonePresets()[index];if(!p)return '비어 있는 프리셋입니다.';
+  const next=normalizeCloneSettings(p.settings);
+  if(next.count>cloneAvailableCount())return '이 프리셋의 분신 인원을 아직 소환할 수 없습니다.';
+  if(!cloneAvatarRuntime)return '아바타 정보 준비 중 · 다시 시도해 주세요.';
+  const owned=new Map(cloneAvatarCatalog().map(item=>[item.id,item.slot]));let removed=0;
+  for(const layout of next.layouts)for(const m of layout.members)for(const [slot,id] of Object.entries(m.avatar))if(owned.get(id)!==slot){delete m.avatar[slot];removed++;}
+  try{localStorage.setItem(cloneSettingsKey,JSON.stringify(next));}catch{return '기기 저장 실패 · 기존 설정을 유지합니다.';}
+  cloneSettings=next;if(cloneFormation)setCloneFormation(next.count);syncCloneSkill();
+  return removed?'프리셋 적용 완료 · 미보유 아이템 '+removed+'개 제외':'프리셋 적용 완료';
+ }
+ let clonePresetNotice='';
+ function renderClonePresets(list){
+  const box=document.createElement('section');box.setAttribute('aria-label','분신술 프리셋');box.style.cssText='display:grid;gap:5px;padding:8px;border:1px solid #a68bc9;border-radius:9px;background:#29344c';
+  const title=document.createElement('strong');title.textContent='프리셋 · 5개';title.style.cssText='font-size:13px;color:#e6d6ff';box.append(title);
+  const hint=document.createElement('small');hint.textContent='현재 인원·대형·위치·캐릭터·아바타 설정을 저장합니다. 군무 중에는 변경할 수 없습니다.';hint.style.cssText='font-size:11px;color:#b8c8de';box.append(hint);
+  const slots=readClonePresets(),allowed=clonePresetAccess();
+  const refresh=message=>{clonePresetNotice=message;renderMotion();};
+  for(let i=0;i<clonePresetSlots;i++){
+   const p=slots[i],row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:3px;align-items:center';
+   const label=document.createElement('span');label.style.cssText='font-size:11px;overflow-wrap:anywhere';label.textContent='프리셋 '+(i+1)+(p?' · '+cloneFormationNames[cloneGroup(p.settings.formation)-1]+' '+cloneVariantLabel(p.settings)+' · '+(p.settings.count+1)+'인':' · 비어 있음');row.append(label);
+   const button=(name,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.disabled=disabled;b.setAttribute('aria-label','프리셋 '+(i+1)+' '+name);b.style.cssText='min-height:36px;padding:3px 5px;border-radius:6px;font-size:11px;border:1px solid #a68bc9;background:'+(disabled?'#555b65':'#675189')+';color:white';b.onclick=fn;row.append(b);};
+   button('저장',!allowed,()=>{if(!clonePresetAccess())return;if(readClonePresets()[i]&&!confirm('프리셋 '+(i+1)+'을 덮어쓸까요?'))return;refresh(storeClonePreset(i)?'프리셋 '+(i+1)+' 저장 완료':'저장 실패 · 기존 프리셋 유지');});
+   button('적용',!allowed||!p||p.settings.count>cloneAvailableCount(),()=>{if(!clonePresetAccess())return;refresh(loadClonePreset(i));});
+   button('삭제',!allowed||!p,()=>{if(!clonePresetAccess()||!confirm('프리셋 '+(i+1)+'을 삭제할까요?'))return;refresh(deleteClonePreset(i)?'프리셋 삭제 완료':'삭제 실패 · 기존 프리셋 유지');});
+   box.append(row);
+  }
+  const notice=document.createElement('small');notice.setAttribute('role','status');notice.textContent=clonePresetNotice;notice.style.cssText='color:#e6d6ff;font-size:11px';box.append(notice);list.append(box);
+ }
  function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
  // Choreography turns belong to the character, never to the formation coordinate frame.
  function rotateFormationOffsets(offsets,yaw){const c=Math.cos(yaw),s=Math.sin(yaw);return offsets.map(([x,z])=>[x*c+z*s,-x*s+z*c]);}
@@ -1654,6 +1704,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   list.prepend(cloneCountPanel(()=>{save();renderMotion();}));
   const available=cloneAvailableCount();
   if(!available){const p=document.createElement('p');p.textContent=cloneLessonReady?'마법사 산타의 제자에게 분신술을 먼저 배우세요.':'습득 정보를 확인할 수 없습니다.';list.append(p);}
+  renderClonePresets(list);
   const formationSelect=makeSelect('대형 선택',allowedCloneLayouts(),cloneGroup(cloneSettings.formation),v=>{if(!cloneAvailableCount())return;selectCloneGroup(Number(v));if(cloneFormation)setCloneFormation(cloneSettings.count);save();renderMotion();});formationSelect.disabled=!available;
   const group=cloneGroup(cloneSettings.formation);
   if(available&&cloneVariantLabels[group]){const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin:6px 0';for(const [v,name] of cloneVariantLabels[group].entries()){const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='flex:1;min-height:38px;'+(cloneSettings.variants[group]===v?'background:#9a77de;color:white;':'');b.setAttribute('aria-pressed',String(cloneSettings.variants[group]===v));b.onclick=()=>{setCloneVariant(group,v);save();renderMotion();};row.append(b);}list.append(row);}

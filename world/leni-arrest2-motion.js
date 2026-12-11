@@ -1,4 +1,4 @@
-import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=parallel2';
+import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=taught-lock2';
 
 export function decodeLeniArrest2(T,buffer,rig){
     const view=new DataView(buffer);

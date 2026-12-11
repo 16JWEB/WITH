@@ -13,3 +13,21 @@ export function questPresentation(state,ready=false){
  if(state==='available'||state==='new'||state==='none')return {status:'available',label:'수락 가능한 퀘스트'};
  return {status:'hidden',label:''};
 }
+
+ // Shared NPC overhead marker. The glow is screen-space only, not an extra world light.
+ export function paintQuestMarker(el,presentation){
+  if(!el||!presentation)return;
+  const status=presentation.status;
+  if(el.dataset.status===status)return;
+  el.dataset.status=status;
+  const glow=status==='available'||status==='reward';
+  el.textContent=status==='reward'?'🎁':'📝';
+  el.style.filter=glow?'none':'grayscale(1)';
+  el.style.background=glow?'#fff3cc':'#e9e9e9';
+  el.style.borderColor=glow?'#d6a745':'#aaa';
+  el.style.boxShadow=glow?'0 0 9px 3px #ffd35cb3, 0 0 23px 7px #ffc83c65':'0 3px 8px #0003';
+  el.style.whiteSpace='nowrap';
+  el.getAnimations().forEach(a=>a.cancel());
+  el.setAttribute('aria-label',presentation.label);
+  el.title=presentation.label;
+ }

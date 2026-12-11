@@ -126,7 +126,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const parts=limbs.flatMap(l=>[l.arm,l.leg]),base=parts.map(p=>({p,pos:p.group.position.clone(),q:p.group.quaternion.clone(),bones:p.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone()}))}));
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone();
  const dimensions=base.map(item=>({upper:item.bones[1].p.length(),lower:item.bones[2].p.length(),arm:item.p.bones[0].name==='Shoulder'}));
- const targetPoint=new T.Vector3(),sourceRootQ=new T.Quaternion().set(clip[3],clip[4],clip[5],clip[6]).normalize().invert();
+ const sourceRootQ=new T.Quaternion().set(clip[3],clip[4],clip[5],clip[6]).normalize().invert();
  const hands=limbs.map(l=>{
   let h=liveHands.get(l.arm.skin);
   if(!h){const original=l.arm.skin.geometry;h={original,hand:createDynamicHand(T,l.arm,l.side,{continuous:true})};liveHands.set(l.arm.skin,h);}
@@ -135,6 +135,38 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const scratch=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
  const fingerShape=new T.Quaternion(),fingerEuler=new T.Euler();
  const quickFix=product.id===ARREST2_MOTION.id;
+ const body=rig.getObjectByName('Sculpted seamless head and body');
+ // Sample the actual live body silhouette once; no modification to the mesh.
+ const bands=Array.from({length:64},()=>({x:0,z:0}));
+ const bp=body?.geometry?.attributes?.position;
+ if(bp){body.geometry.computeBoundingBox();}
+ const bounds=body?.geometry?.boundingBox;
+ const h=bounds?bounds.max.y-bounds.min.y:0;
+ if(bp&&h>0)for(let i=0;i<bp.count;i++){const j=Math.min(63,Math.max(0,Math.round((bp.getY(i)-bounds.min.y)/h*63)));bands[j].x=Math.max(bands[j].x,Math.abs(bp.getX(i)));bands[j].z=Math.max(bands[j].z,Math.abs(bp.getZ(i)));}
+ if(bp&&h>0)for(let j=0;j<64;j++)if(!bands[j].x){let a=j-1,b=j+1;while(a>=0&&!bands[a].x)a--;while(b<64&&!bands[b].x)b++;if(a>=0&&b<64){const f=(j-a)/(b-a);bands[j]={x:T.MathUtils.lerp(bands[a].x,bands[b].x,f),z:T.MathUtils.lerp(bands[a].z,bands[b].z,f)};}}
+ const sample=new T.Vector3(),local=new T.Vector3(),shift=new T.Vector3(),wristWorld=new T.Vector3();
+ function avoidBody(arm,hand,skin,amount){
+  if(!bp||h<=0)return;
+  rig.updateMatrixWorld(true);skin.skeleton.update();
+  // Check the distal forearm and all visible hand vertices at bounded cost.
+  // Use body-local radial direction, never force hands toward the face front.
+  const score=()=>{shift.set(0,0,0);let max=0;const pos=skin.geometry.attributes.position;
+   for(let i=0;i<pos.count;i+=3){if(pos.getY(i)>-.30)continue;
+    skin.getVertexPosition(i,sample);sample.applyMatrix4(skin.matrixWorld);body.worldToLocal(sample);
+    const t=(sample.y-bounds.min.y)/h*63;if(t<1||t>62)continue;
+    const j=Math.floor(t),f=t-j,rx=T.MathUtils.lerp(bands[j].x,bands[j+1].x,f)+.012,rz=T.MathUtils.lerp(bands[j].z,bands[j+1].z,f)+.012;
+    const d=Math.hypot(sample.x/rx,sample.z/rz);if(d>=1)continue;
+    const penetration=(1-d)*Math.min(rx,rz);if(penetration<=max)continue;max=penetration;
+    if(d>.04)shift.set(sample.x*(1/d-1),0,sample.z*(1/d-1));else shift.set(Math.sign(arm.group.position.x)*penetration,0,0);
+   }return max;};
+  const before=score();if(before<.004)return;
+  const [upper,elbow,wrist]=arm.bones,uq=upper.quaternion.clone(),eq=elbow.quaternion.clone(),wq=wrist.getWorldQuaternion(new T.Quaternion());
+  wrist.getWorldPosition(wristWorld);body.worldToLocal(wristWorld);local.copy(wristWorld).add(shift.clampLength(0,.085));body.localToWorld(local);
+  aimArrest2Arm(T,upper,elbow,wrist,local,T.MathUtils.smoothstep(before,.004,.045)*.8);
+  wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wq));
+  rig.updateMatrixWorld(true);skin.skeleton.update();
+  if(score()>before){upper.quaternion.copy(uq);elbow.quaternion.copy(eq);wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(wq));rig.updateMatrixWorld(true);}
+ }
  // The preview has different proportions. Preserve native offsets and bone lengths.
  function apply(seconds){
   const index=Math.min(frameCount-1,Math.max(0,seconds*fps)),frame=Math.floor(index),f=index-frame,a=frame*stride,b=Math.min(frame+1,frameCount-1)*stride;
@@ -159,25 +191,15 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    if(arm){item.p.group.position.x=side*clamp(Math.abs(item.p.group.position.x)+.045,Math.abs(item.pos.x)+.015,Math.abs(item.pos.x)+.085);item.p.group.position.z+=.045;}
    orient(item.p.group.quaternion);
    for(const bone of item.p.bones)orient(bone.quaternion);
-   const sourceUpper=value(),sourceLower=value();
+   value();value(); // consume donor lengths without stretching native bones
    item.p.bones[1].position.copy(item.bones[1].p);
    item.p.bones[2].position.copy(item.bones[2].p);
-   // Bounded reach via the continuous hand/arm skin; no absolute donor lengths.
-   if(arm&&Number.isFinite(sourceUpper)&&upper>1e-5){
-    const extra=clamp(Math.max(0,(-sourceUpper-.219)*upper/.219)+.012,0,.040);
-    item.p.bones[1].position.multiplyScalar((upper+extra)/upper);
-   }
+   // Keep native arm and leg lengths for every frame.
   }
   rig.updateMatrixWorld(true);
   for(const {skin,hand,original,side,arm} of hands){
    const cue=quickFix?arrest2HandCue(seconds,side):null;
-   if(cue?.pose==='waist'){
-    const sign=side==='right'?-1:1;
-    const shoulder=arm.group.position;
-    targetPoint.set(sign*(Math.abs(shoulder.x)+.035),shoulder.y-(arm.bones[1].position.length()+arm.bones[2].position.length())*.72,shoulder.z+.19);
-    aimArrest2Arm(T,...arm.bones,rig.localToWorld(targetPoint),cue.weight);
-   }
-   hand.setUpperExtension(Math.max(0,arm.bones[1].position.length()-.219));
+   hand.setUpperExtension(0);
    const originalAmount=value(),amount=cue?T.MathUtils.lerp(originalAmount,cue.pose==='waist'?.76:.95,cue.weight):originalAmount;
    const geometry=cue||amount>1e-5?hand.geometry:original;
    if(skin.geometry!==geometry){skin.geometry=geometry;skin.updateMorphTargets();}
@@ -192,6 +214,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
     }
    }
    hand.updateShape(amount);
+   if(quickFix)avoidBody(arm,hand,skin,amount);
   }
   rig.updateMatrixWorld(true);
  }

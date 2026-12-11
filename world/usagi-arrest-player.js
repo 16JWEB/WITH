@@ -144,9 +144,27 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
   orient(q);rig.quaternion.copy(rootQ).multiply(q);
   k+=6; // preview-only neck and facial expression channels
   for(const item of base){
-   v.set(value(),value(),value());item.p.group.position.copy(item.pos);orient(item.p.group.quaternion);
+   v.set(value(),value(),value());item.p.group.position.copy(item.pos);
+   const isArm=item.p.bones[0].name==='Shoulder';
+   if(isArm){
+    // Transfer the measured shoulder displacement relative to the preview's
+    // native shoulder, not its absolute model coordinates.
+    const side=Math.sign(item.pos.x)||1,clamp=T.MathUtils.clamp;
+    const dx=clamp(v.x-side*.54,-.045,.085),dy=clamp(v.y-.72,-.055,.075),dz=clamp(v.z-.015,-.055,.12);
+    item.p.group.position.x+=dx;
+    item.p.group.position.y+=dy;
+    item.p.group.position.z+=dz;
+   }
+   orient(item.p.group.quaternion);
    for(const bone of item.p.bones)orient(bone.quaternion);
-   k+=2; // do not stretch the live limb's bone lengths
+   const upper=value(),lower=value();
+   if(isArm){
+    // Bounded joint translation preserves the measured reach without
+    // stretching the mesh topology or modifying finger bind matrices.
+    const clamp=T.MathUtils.clamp;
+    item.p.bones[1].position.y=clamp(upper,-.265,-.219);
+    item.p.bones[2].position.y=clamp(lower,-.195,-.169);
+   }
   }
   for(const {skin,hand,original,side} of hands){
    const cue=quickFix?arrest2HandCue(seconds,side):null;

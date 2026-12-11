@@ -37,12 +37,16 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
     const id=vertex(row+dy,column+dx);
     affected.push(id);
-    const influence=[.22,.81,1,.97,.56][dy+2]*(dx===0?1:.83);
+    // Rounded broad crown: adjacent columns reach almost the same height.
+    const axial=[.30,.85,1,.98,.62][dy+2],influence=axial*(dx===0?1:.94);
     const tip=influence*influence;
     const k=id*3,w=id*4;
     target[k]+=thumb?side*.045*influence:0;
     target[k+1]-=p.len*influence;
-    target[k+2]+=.014*influence;
+    // Expand the existing skin sideways around the crown, not separate finger geometry.
+    const sideWidth=.10*Math.sin(Math.PI*(dy+2)/4);
+    target[k]+=(xyz[k]-center.x)*sideWidth;
+    target[k+2]+=(xyz[k+2]-center.z)*sideWidth+.014*influence;
     si.splice(w,4,2,bidx,bidx+1,bidx+2);
     sw.splice(w,4,1-influence,influence*(1-influence),tip*(1-tip),tip*tip);
    }
@@ -87,7 +91,15 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    }
    return new T.Float32BufferAttribute(delta,3);
   });
-  delete geo.morphAttributes.normal;
+  // Recompute smooth normals for each relative shape instead of retaining fist shading.
+  geo.morphAttributes.normal=geo.morphAttributes.position.map(delta=>{
+   const g=new T.BufferGeometry(),p=new Float32Array(xyz.length);
+   for(let i=0;i<p.length;i++)p[i]=xyz[i]+delta.array[i];
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(next);g.computeVertexNormals();
+   const n=g.attributes.normal;
+   for(let r=1;r<32;r++){const a=vertex(r,0),b=vertex(r,24),v=new T.Vector3().fromBufferAttribute(n,a).add(new T.Vector3().fromBufferAttribute(n,b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);}
+   const d=new Float32Array(n.array.length);for(let i=0;i<d.length;i++)d[i]=n.array[i]-normal.array[i];g.dispose();return new T.Float32BufferAttribute(d,3);
+  });
  }
  geo.computeBoundingSphere();
  const neutralPositions=continuous?original.attributes.position.array.slice():null;

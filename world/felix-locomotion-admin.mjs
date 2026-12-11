@@ -13,6 +13,15 @@ export function createFelixLocomotion(T,{mesh,group}){
  const front=Math.sign(sides.reduce((a,s)=>a+point(s.toe).sub(point(s.foot)).z,0))||1;
  const axis=(b,c)=>c.getWorldPosition(V()).sub(b.getWorldPosition(V())).normalize().applyQuaternion(b.getWorldQuaternion(Q()).invert());
  for(const s of sides){s.armAxis=axis(s.arm,s.elbow);s.foreAxis=axis(s.elbow,s.wrist);s.thighAxis=axis(s.thigh,s.shin);s.shinAxis=axis(s.shin,s.foot);s.footAxis=axis(s.foot,s.toe);if([s.armAxis,s.foreAxis,s.thighAxis,s.shinAxis,s.footAxis].some(v=>v.lengthSq()<.9))throw Error('Felix invalid limb axis');}
+ // Save complete neutral foot orientation in mesh space, including the sole roll.
+ for(const s of sides)s.flatFoot=mesh.getWorldQuaternion(Q()).invert().multiply(s.foot.getWorldQuaternion(Q()));
+ function alignWalkingFoot(s,pitch,weight){
+  s.foot.updateWorldMatrix(true,false);
+  const desired=mesh.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(V().set(1,0,0),front*pitch*rad)).multiply(s.flatFoot);
+  const local=s.foot.parent.getWorldQuaternion(Q()).invert().multiply(desired);
+  s.foot.quaternion.slerp(local,weight).normalize();
+  s.foot.updateWorldMatrix(false,true);
+ }
  const lowest=()=>Math.min(...sides.flatMap(s=>[point(s.foot).y,point(s.toe).y]));
  const floor=lowest();
  // Correct the native sagittal torso axis, not a guessed PMX Euler sign.
@@ -102,6 +111,9 @@ export function createFelixLocomotion(T,{mesh,group}){
     const lower=[s.thigh,s.shin,s.foot,s.toe],idleWeight=1-clamp(amp+bend,0,1);
     limbs(s,hip,knee,-f*(20*amp+22*fast),10+23*amp+53*fast,.12+.05*fast,Math.max(0,-f)*16*fast);
     for(const b of lower)b.quaternion.slerp(rest.get(b),idleWeight).normalize();
+    // Match the complete shoe orientation, not only its toe direction. Preserve
+    // a small sagittal lift on swing and a neutral sole during support.
+    if(amp>1e-4){alignWalkingFoot(s,-Math.max(0,Math.cos(p))*6*(1-fast)+Math.max(0,-f)*12*fast,clamp(amp*(1-fast*.25),0,1));s.toe.quaternion.copy(rest.get(s.toe));}
    }
   }
   const duration=mode==='ground'?.20:.12;

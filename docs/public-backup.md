@@ -19,3 +19,5 @@
 - Added four public per-game play counters, standalone ABC keyboard profile, released lake audio volume and public atmosphere settings. Fixed future admin Christmas atmosphere writes sharing the public key. Historic shared Christmas settings cannot be attributed retroactively. Device-only session orientation/cast state, admin PMX files, admin test keys and unrelated JINI records excluded.
 - Google setup follows JINI's Web OAuth public client configuration, but requires a WITH-specific OAuth client to avoid sharing app scope. Authorized JavaScript origin: https://16jweb.github.io ; enable Google Drive API and consent screen, add test users in testing mode. Client ID only, no secrets. OAuth consent and live account validation cannot be completed from GitHub.
 - Browser restore and concurrent-tab testing, current main integration and retention pruning still required before release.
+
+- Public arcade keyboard profile `with-world-abc-v1` added; `with-abc-test-v1` excluded. Storage-filter and shared/exclusive lock policy executed in a simulated JS environment; backup modules syntax-compiled. No actual browser storage or Drive calls performed.

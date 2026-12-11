@@ -101,7 +101,8 @@ export function createLeniLocomotion(T,{mesh,group}){
   const cycle=skipping?.80:Math.max(.65,Math.min(1.15,1.05/Math.max(.75,speed/2.5)));
   if(moving)phase=(phase+dt/cycle)%1;
   const a=phase*Math.PI*2,amp=walk+skip,rad=Math.PI/180;
-  const desiredHop=air||blocked?0:Math.pow(Math.max(0,Math.sin(a*2-.35)),1.6)*.065*skip;
+  // Two alternating light hops per gait cycle, in world-height units.
+  const desiredHop=!moving?0:Math.pow(Math.max(0,Math.sin(a*2-.35)),1.25)*.135*skip;
   hop=blend(hop,desiredHop,22,dt);
   rotate(spine,(3*walk+7*skip)*front*rad,Math.sin(a)*4*amp*rad,Math.sin(a)*3*skip*rad);
   rotate(pelvis,0,-Math.sin(a)*4*amp*rad,Math.sin(a)*2.5*amp*rad);rotate(head,-3*skip*rad,0,-Math.sin(a)*2*skip*rad);
@@ -112,12 +113,14 @@ export function createLeniLocomotion(T,{mesh,group}){
    s.arm.quaternion.copy(rest.get(s.arm)).multiply(s.armIdle).normalize();rotate(s.elbow);rotate(s.wrist);
    const weight=Math.min(1,amp),dashWeight=amp>1e-5?skip/amp:0;
    if(weight>.001){
-    const hip=swing*(.50+.23*dashWeight),kneeBack=.10+lift*(.62+.34*dashWeight);
+    const hip=swing*(.50+.42*dashWeight),kneeBack=.10+lift*(.62+.62*dashWeight);
     aim(s.thigh,s.thighAxis,V().set(s.d*.055,-1,front*hip),weight);
     aim(s.shin,s.shinAxis,V().set(s.d*.035,-1,front*(hip-kneeBack)),weight);
     aim(s.foot,s.footAxis,V().set(0,-.10-.28*back,front),weight);
-    aim(s.arm,s.armAxis,V().set(s.d*(.13+.22*dashWeight),-.94,front*(-swing*(.42+.10*dashWeight))),weight);
-    aim(s.elbow,s.foreAxis,V().set(s.d*.10,-.80+.25*dashWeight,front*(.24-swing*.35+.30*dashWeight)),weight);
+    // Leni's skip: open both arms like wings, gently flutter with alternating steps.
+    const flutter=.5+.5*Math.sin(a*2-.35),spread=.13+(.40+.30*flutter)*dashWeight;
+    aim(s.arm,s.armAxis,V().set(s.d*spread,-.94+.30*dashWeight,front*(-swing*(.42-.16*dashWeight))),weight);
+    aim(s.elbow,s.foreAxis,V().set(s.d*(.10+.26*dashWeight),-.80+.24*dashWeight,front*(.24-swing*.35+.18*dashWeight)),weight);
     rotate(s.toe,back*8*skip*front*rad);rotate(s.wrist,0,0,-s.d*5*skip*rad);
    }
   }
@@ -157,7 +160,7 @@ export function createLeniLocomotion(T,{mesh,group}){
   // Approximate ankle/toe clearance (not measured skin contact). Visual hop only;
   // no alteration of world jump, collisions or movement speed.
   const correction=(floor-footY())*group.scale.y;
-  if(Number.isFinite(correction))group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0):T.MathUtils.clamp(correction,-.25,.35)+hop);
+  if(Number.isFinite(correction)){const parentScale=group.parent?group.parent.getWorldScale(V()).y:1;group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0):T.MathUtils.clamp(correction,-.25,.35)+hop/Math.max(.001,parentScale));}
   group.updateMatrixWorld(true);
  }
  return {update,reset,dispose(){reset();group.remove(fx);sphere.dispose();ringGeo.dispose();for(const p of particles)p.material.dispose();ring.material.dispose();}};

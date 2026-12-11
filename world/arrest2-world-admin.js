@@ -1,9 +1,9 @@
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {createArrestRig,loadArrestMotion} from './usagi-arrest-player.js?v=soft-hand1';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=live-avatar1';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi'}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=new Audio(audioFile);
     audio.preload='auto';
@@ -18,7 +18,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         if(!response.ok)throw Error('Shared dance motion unavailable');
         motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
     }else{
-        motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
+        motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
     }
     if(!canPlay()){
         motion.dispose();
@@ -27,7 +27,6 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
 
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
-    if(!nativeRig)carrier.add(motion.group);
     let active=true;
     let timer=null;
     let started=false;
@@ -63,9 +62,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
             throw Error('Playback was cancelled');
         }
         previousVisibility=original.visible;
-        if(!nativeRig)original.visible=false;
         started=true;
-        if(!nativeRig)parent.add(carrier);
         motion.apply(audio.currentTime);
         return {
             get active(){return active;},

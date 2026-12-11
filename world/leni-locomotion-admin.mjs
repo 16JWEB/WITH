@@ -28,16 +28,47 @@ export function createLeniLocomotion(T,{mesh,group}){
  });
  const ring=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xffd8ef,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));fx.add(ring);
  let burstAge=Infinity,fired=false,stage=null;
+ let airMode='ground',airAge=0,airFrom=null,landingAge=Infinity,landingFrom=null;
  const unit=1/Math.max(.00001,group.scale.x);
  for(const s of sides){
   s.armAxis=s.elbow.getWorldPosition(V()).sub(s.arm.getWorldPosition(V())).normalize().applyQuaternion(s.arm.getWorldQuaternion(Q()).invert());
   s.foreAxis=s.wrist.getWorldPosition(V()).sub(s.elbow.getWorldPosition(V())).normalize().applyQuaternion(s.elbow.getWorldQuaternion(Q()).invert());
+  const axis=(b,c)=>c.getWorldPosition(V()).sub(b.getWorldPosition(V())).normalize().applyQuaternion(b.getWorldQuaternion(Q()).invert());
+  s.thighAxis=axis(s.thigh,s.shin);s.shinAxis=axis(s.shin,s.foot);s.footAxis=axis(s.foot,s.toe);
  }
  function aim(b,axis,dir,amount){
   b.updateWorldMatrix(true,false);
   const desired=dir.normalize().applyQuaternion(mesh.getWorldQuaternion(Q())).applyQuaternion(b.getWorldQuaternion(Q()).invert());
   const goal=b.quaternion.clone().multiply(Q().setFromUnitVectors(axis,desired));
   b.quaternion.slerp(goal,amount).normalize();b.updateWorldMatrix(false,true);
+ }
+ // Separate ordinary human air motion from the authored energy-burst dash jump.
+ const airBones=[spine,pelvis,head,...sides.flatMap(s=>[s.arm,s.elbow,s.wrist,s.thigh,s.shin,s.foot,s.toe])];
+ const captureAir=()=>airBones.map(b=>b.quaternion.clone());
+ const transition=(from,a)=>{if(from)airBones.forEach((b,i)=>b.quaternion.copy(from[i].clone().slerp(b.quaternion,a)).normalize());};
+ function poseHumanAir(mode,vy,age,rad){
+  // Use actual vertical velocity to move from take-off to apex and descent.
+  const rising=smooth(Math.max(0,vy)/4.7),falling=smooth(Math.max(0,-vy)/4.7);
+  const apex=1-Math.max(rising,falling),second=mode==='double',rush=mode==='rush';
+  const kick=second?1-smooth(age/.38):0;
+  const tuck=rush?.28:(.18+.55*apex+.26*kick)*(1-.77*falling);
+  rotate(spine,(rush?24:8*rising+5*tuck-3*falling)*front*rad);
+  rotate(pelvis,0,0,0);rotate(head,(rush?-8:-3*rising+3*falling)*front*rad);
+  for(const s of sides){
+   const lead=s.d===1?1:-1;
+   // Directions in native mesh space; do not assume the PMX local Euler axis
+   // has the same knee/shoulder orientation as the legacy rabbit.
+   const hipZ=rush?(-.30+lead*.23):.58*tuck+lead*(second?.17:.06)*tuck-.13*rising;
+   const shinZ=rush?(-.62+lead*.17):-.85*tuck-.22*rising;
+   aim(s.thigh,s.thighAxis,V().set(s.d*.065,-1,front*hipZ),1);
+   aim(s.shin,s.shinAxis,V().set(s.d*.045,-1,front*shinZ),1);
+   aim(s.foot,s.footAxis,V().set(0,-.14-.28*rising-.25*(rush?1:0),front),1);
+   const shoulderZ=rush?-.78:.56*rising+.70*kick+.32*apex-.14*falling;
+   const elbowZ=rush?-.44:.85*rising+.95*kick+.35*apex+.12*falling;
+   aim(s.arm,s.armAxis,V().set(s.d*(rush?.23:.20+.16*apex),rush?-.45:-.82+.56*rising+.38*kick,front*shoulderZ),1);
+   aim(s.elbow,s.foreAxis,V().set(s.d*.11,rush?-.70:-.65+.72*rising+.30*kick,front*elbowZ),1);
+   rotate(s.wrist,0,0,0);rotate(s.toe,0,0,0);
+  }
  }
  function beginBurst(){
   group.updateMatrixWorld(true);
@@ -57,9 +88,13 @@ export function createLeniLocomotion(T,{mesh,group}){
  }
  const blend=(v,target,k,dt)=>v+(target-v)*(1-Math.exp(-k*dt));
  function restore(){for(const {b,q,p} of bind){b.quaternion.copy(q);b.position.copy(p);}group.position.y=baseY;group.updateMatrixWorld(true);}
- function reset(){restore();phase=walk=skip=hop=airBlend=0;burstAge=Infinity;fired=false;stage=null;fx.visible=false;}
- function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,dashJump=null,blocked=false}={}){
+ function reset(){restore();phase=walk=skip=hop=airBlend=0;burstAge=Infinity;fired=false;stage=null;fx.visible=false;airMode='ground';airAge=0;airFrom=landingFrom=null;landingAge=Infinity;}
+ function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false}={}){
   dt=Math.min(.05,Math.max(0,Number(dt)||0));speed=Math.max(0,Number(speed)||0);
+  const nextAir=!blocked&&!dashJump&&air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
+  if(nextAir!==airMode){if(nextAir!=='ground'){airFrom=captureAir();airAge=0;landingAge=Infinity;landingFrom=null;}else if(!dashJump&&!blocked){landingFrom=captureAir();landingAge=0;}airMode=nextAir;}
+  if(dashJump||blocked){airFrom=landingFrom=null;landingAge=Infinity;}
+  if(airMode!=='ground')airAge+=dt;else landingAge+=dt;
   const moving=speed>.08&&!air&&!blocked&&!dashJump,skipping=moving&&dash;
   walk=blend(walk,moving&&!skipping?1:0,12,dt);skip=blend(skip,skipping?1:0,12,dt);airBlend=blend(airBlend,air?1:0,12,dt);
   const cycle=skipping?.80:Math.max(.65,Math.min(1.15,1.05/Math.max(.75,speed/2.5)));
@@ -96,7 +131,18 @@ export function createLeniLocomotion(T,{mesh,group}){
    }
    if(kind==='flight'&&p>=.32&&!fired){fired=true;beginBurst();}
    stage=kind;
-  }else{stage=null;fired=false;}
+  }else{stage=null;fired=false;
+   if(airMode!=='ground'){
+    poseHumanAir(airMode,Number(verticalSpeed)||0,airAge,rad);
+    transition(airFrom,smooth(airAge/(airMode==='rush'?.11:.14)));
+    if(airAge>=.14)airFrom=null;
+   }else if(landingAge<.26&&landingFrom&&!blocked){
+    const u=smooth(landingAge/.26);const flex=Math.sin(Math.PI*u);
+    rotate(spine,10*flex*front*rad);
+    for(const s of sides){aim(s.thigh,s.thighAxis,V().set(s.d*.06,-1,front*.38*flex),flex);aim(s.shin,s.shinAxis,V().set(s.d*.04,-1,-front*.50*flex),flex);}
+    transition(landingFrom,u);
+   }else landingFrom=null;
+  }
   stepBurst(dt);
   group.position.y=baseY;group.updateMatrixWorld(true);
   // Approximate ankle/toe clearance (not measured skin contact). Visual hop only;

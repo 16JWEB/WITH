@@ -1,6 +1,6 @@
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
-import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=2';
+import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=3';
 const DB='WITH.admin.original-pmx.v1',STORE='models';
 function modelStorage(mode,id,file){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('저장소 연결 차단'));req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),op=mode==='readwrite'?store.put(file,id):store.get(id);tx.oncomplete=()=>{db.close();resolve(op.result);};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||Error('저장 실패'));};}catch(e){db.close();reject(e);}};});}
 const ROOT='https://with-local.invalid/';

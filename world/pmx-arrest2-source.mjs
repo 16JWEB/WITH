@@ -1,5 +1,6 @@
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
+import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
 import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=taught-lock2';
@@ -8,6 +9,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  if(!response.ok)throw Error('Arrest2 shared source unavailable');
  const clip=decodeSharedDance(await response.arrayBuffer());
  if(clip.fps!==60||clip.count!==2472||!canPlay())throw Error('Invalid or cancelled Arrest2 source');
+ const polishedPositions=polishMasterPositions(T,clip.positions,clip.count);
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),clamp=T.MathUtils.clamp,rad=Math.PI/180;
  const bones=rig.skeleton.bones,byName=new Map(bones.map(b=>[b.name.normalize('NFKC'),b])),get=n=>byName.get(n);
  const original=bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
@@ -25,7 +27,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  }
  function calibrate(b,q){if(!b||!q)return null;return {b,offset:q.clone().invert().multiply(modelQ(b))};}
  function orient(c,q,weight=1){if(c&&q){const desired=q.clone().multiply(c.offset);setQ(c.b,modelQ(c.b).slerp(desired,weight));}}
- const sourcePoint=(i,k)=>V().fromArray(clip.positions,i*210+k*3).multiplyScalar(.0001);
+ const sourcePoint=(i,k)=>V().fromArray(polishedPositions,i*210+k*3).multiplyScalar(.0001);
  const sample=(i,j,t,k)=>sourcePoint(i,k).lerp(sourcePoint(j,k),t);
  const sideDefs=[{letter:'左',index:0,shoulder:5,elbow:7,wrist:62,hip:9,knee:11,ankle:13,toe:15,heel:17},{letter:'右',index:1,shoulder:6,elbow:8,wrist:41,hip:10,knee:12,ankle:14,toe:18,heel:20}];
  const descendant=(b,a)=>{for(let n=b.parent;n;n=n.parent)if(n===a)return true;return false;};

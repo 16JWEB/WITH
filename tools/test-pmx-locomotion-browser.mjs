@@ -13,6 +13,17 @@ try{
  const actual=await page.evaluate(async()=>{
   const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=4'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
+  const {polishMasterPositions}=await import('/world/arrest2-motion-polish.mjs?v=1'),{decodeSharedDance}=await import('/world/shared-dance-retarget.mjs');
+  const master=decodeSharedDance(await (await fetch('/world/assets/motion/arrest2-shared.motion')).arrayBuffer());
+  const polished=polishMasterPositions(T,master.positions,master.count);
+  const point=(arr,i,k)=>new T.Vector3().fromArray(arr,i*210+k*3);
+  const hip=(arr,i)=>point(arr,i,9).lerp(point(arr,i,10),.5);
+  const maxStep=arr=>{let max=0;for(let i=2370;i<2462;i++){const v=hip(arr,i).sub(hip(arr,i-1));max=Math.max(max,Math.hypot(v.x,v.z));}return max;};
+  if(!(maxStep(polished)<maxStep(master.positions)))throw Error('Master root spikes not reduced');
+  let maxFingerError=0;
+  for(let i=0;i<2472;i+=7)for(const wrist of [41,62])for(let k=wrist-20;k<wrist;k++)maxFingerError=Math.max(maxFingerError,Math.abs(point(master.positions,i,k).distanceTo(point(master.positions,i,wrist))-point(polished,i,k).distanceTo(point(polished,i,wrist))));
+  if(maxFingerError>.05||!polished.every(Number.isFinite))throw Error('Master hand geometry changed '+maxFingerError);
+  results.push({id:'arrest2-master-polish',rawStep:maxStep(master.positions),polishedStep:maxStep(polished),maxFingerError});
   for(const [id,file,factory] of [['leni','Leni.zip',createLeniLocomotion],['felix','Summer%20Fest_Felix.zip',createFelixLocomotion]]){
    const response=await fetch('/world/assets/character-test/'+file);if(!response.ok)throw Error('ZIP unavailable '+id);
    const mesh=await loadOriginalPmx(T,await response.blob()),parent=new T.Group(),group=new T.Group();parent.add(group);group.add(mesh);group.scale.setScalar(.14);parent.scale.setScalar(.9);parent.updateMatrixWorld(true);
@@ -23,7 +34,7 @@ try{
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    if(id==='felix'){
-    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=felix-ground5');
+    const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=master-polish1');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -52,7 +63,7 @@ try{
     if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     results.push({id:'felix-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
-    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=felix-ground5');
+    const {startArrest2}=await import('/world/arrest2-world-admin.js?v=master-polish1');
     const actualPlay=HTMLMediaElement.prototype.play;let media=null;
     HTMLMediaElement.prototype.play=function(){media=this;return actualPlay.call(this);};
     let session;
@@ -84,7 +95,7 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

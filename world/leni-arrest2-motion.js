@@ -1,3 +1,4 @@
+import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
 import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=taught-lock2';
 
 export function decodeLeniArrest2(T,buffer,rig){
@@ -26,7 +27,7 @@ export function decodeLeniArrest2(T,buffer,rig){
         if(position){
             const values=new Float32Array(buffer,start+offset,length);
             if(!values.every(Number.isFinite))throw Error('Invalid Leni root motion');
-            return new T.VectorKeyframeTrack(target.uuid+'.position',times,values);
+            return new T.VectorKeyframeTrack(target.uuid+'.position',times,polishScalars(values,frameCount,3,'root',[0,2]));
         }
         const original=new Int16Array(buffer,start+offset,length);
         const values=new Float32Array(length),q=new T.Quaternion();
@@ -35,7 +36,9 @@ export function decodeLeniArrest2(T,buffer,rig){
             if(q.lengthSq()===0)throw Error('Invalid Leni joint rotation');
             q.normalize().toArray(values,i);
         }
-        return new T.QuaternionKeyframeTrack(target.uuid+'.quaternion',times,values);
+        const name=bone.normalize('NFKC');
+        const kind=/^[左右]手首$/.test(name)?'wrist':/^(首|頭)$/.test(name)?'head':null;
+        return new T.QuaternionKeyframeTrack(target.uuid+'.quaternion',times,kind?polishQuaternions(T,values,frameCount,kind):values);
     });
     return new T.AnimationClip('체포2',frameCount/fps,channels);
 }

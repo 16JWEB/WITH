@@ -1,3 +1,4 @@
+import {polishUsagiClip} from './arrest2-motion-polish.mjs?v=1';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
@@ -48,6 +49,7 @@ export function loadArrestMotion(product=ARREST_MOTION){
 
 export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={}){
     const {frameCount,fps}=product;
+    if(product.id===ARREST2_MOTION.id)clip=polishUsagiClip(T,clip,frameCount);
     const rig=new T.Group();
     rig.name=product.name;
     const material=new T.MeshStandardMaterial({color:0xffeab5,roughness:.8});
@@ -139,6 +141,7 @@ export function createArrestPlayer(T,canvas,clip,product=ARREST_MOTION){
 const liveHands=new WeakMap();
 export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const {frameCount,fps}=product;
+ if(product.id===ARREST2_MOTION.id)clip=polishUsagiClip(T,clip,frameCount);
  if(!limbs||limbs.length!==2)throw Error('Live Usagi limbs missing');
  const parts=limbs.flatMap(l=>[l.arm,l.leg]),base=parts.map(p=>({p,pos:p.group.position.clone(),q:p.group.quaternion.clone(),bones:p.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone()}))}));
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone();

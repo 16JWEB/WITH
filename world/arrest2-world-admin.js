@@ -1,6 +1,6 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=taught-lock2';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=master-polish1';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
@@ -11,10 +11,10 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     const nativeRig=characterId!=='usagi';
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=taught-lock2');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=master-polish1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=felix-ground5');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=master-polish1');
         motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
         motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);

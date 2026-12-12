@@ -39,3 +39,21 @@ export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=
  function shift(delta){const d=new Date(Date.UTC(year,month-1+delta,1));year=d.getUTCFullYear();month=d.getUTCMonth()+1;void refresh();}
  prev.onclick=()=>shift(-1);next.onclick=()=>shift(1);return {refresh,dispose(){revision++;section.remove();}};
 }
+
+ // Attach to the independently developed player settings dialog without replacing its form.
+ export function connectDailyHistorySettings({stage,wallet,canAccess=()=>true}){
+  const doc=stage.ownerDocument,win=doc.defaultView;
+  let dialog=null,view=null,openObserver=null;
+  function attach(){
+   const next=stage.querySelector('#playerSettings');
+   if(next===dialog)return;
+   openObserver?.disconnect();view?.dispose();dialog=next;view=null;
+   if(!dialog)return;
+   view=mountDailyHistory({host:dialog,wallet,doc,canAccess});
+   openObserver=new win.MutationObserver(()=>{if(dialog?.open&&canAccess())void view.refresh();});
+   openObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
+   if(dialog.open&&canAccess())void view.refresh();
+  }
+  const observer=new win.MutationObserver(attach);observer.observe(stage,{childList:true,subtree:true});attach();
+  return {dispose(){observer.disconnect();openObserver?.disconnect();view?.dispose();}};
+ }

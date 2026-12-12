@@ -1359,18 +1359,29 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const t=clonePlacementTools,origin=player.position,slots=offsets.map(([x,z],id)=>({id,x,z})),revision=JSON.stringify(offsets),spacing=.85;
   const project=p=>Math.abs(p.x)<WORLD_LIMIT-.55&&Math.abs(p.z)<WORLD_LIMIT-.55?{...p,y:groundHeightAt(p.x,p.z)}:null;
   const safe=p=>p&&Number.isFinite(p.y)&&Math.abs(p.y-groundHeightAt(origin.x,origin.z))<=.8&&segmentClear(p,p,obstacles,.12);
+  const valid=p=>safe(p)&&Math.hypot(p.x-origin.x,p.z-origin.z)>=spacing;
+  const separated=(p,others)=>others.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>=spacing);
   if(t.clock.shouldPlan({now:performance.now(),origin,heading,revision})){
-   const plan=t.planClonePlacement({origin,slots,project,isSafe:p=>safe(p)&&segmentClear(origin,p,obstacles,.12),minSpacing:spacing,searchRadius:4,step:.5});
-   const previous=clonePlacementCache?.current;
-   clonePlacementCache={targets:plan.ok?plan.placements:null,current:previous?.length===slots.length?previous:null};
+   const plan=t.planClonePlacement({origin,slots,project,isSafe:p=>safe(p)&&segmentClear(origin,p,obstacles,.12),minSpacing:spacing,searchRadius:4,step:.5,allowPartial:true});
+   const previous=clonePlacementCache?.current||[];
+   clonePlacementCache={targets:plan.placements,current:previous};
    if(!plan.ok&&!cloneSpaceWarning)setSkillHint('분신 소환 공간 부족 · 넓은 곳으로 이동해 주세요.');
    cloneSpaceWarning=!plan.ok;
   }
   const c=clonePlacementCache;if(!c)return [];
-  const valid=arr=>arr?.length===slots.length&&arr.every((p,i)=>safe(p)&&Math.hypot(p.x-origin.x,p.z-origin.z)>=spacing&&arr.slice(0,i).every(q=>Math.hypot(p.x-q.x,p.z-q.z)>=spacing));
-  if(!valid(c.current))c.current=valid(c.targets)?c.targets.map(p=>({...p})):null;
-  if(c.current&&valid(c.targets))c.current=t.advanceCloneFormation({current:c.current,targets:c.targets,dt:Math.max(0,cloneFrameDt),project,segmentClear:(a,b)=>segmentClear(a,b,obstacles,.12),origin,minSpacing:spacing,maxSpeed:12}).members;
-  return c.current||[];
+  const current=[];
+  for(const slot of slots){
+   const p=c.current.find(q=>q.id===slot.id);
+   if(valid(p)&&separated(p,current))current.push(p);
+  }
+  for(const slot of slots){
+   if(current.some(p=>p.id===slot.id))continue;
+   const p=c.targets.find(q=>q.id===slot.id);
+   if(valid(p)&&separated(p,current))current.push({...p});
+  }
+  const targets=current.map(p=>{const q=c.targets.find(q=>q.id===p.id);return valid(q)?q:p;});
+  c.current=t.advanceCloneFormation({current,targets,dt:Math.max(0,cloneFrameDt),project,segmentClear:(a,b)=>segmentClear(a,b,obstacles,.12),origin,minSpacing:spacing,maxSpeed:12}).members;
+  return slots.map(slot=>c.current.find(p=>p.id===slot.id)||null);
  }
  function resetClonePlacement(){clonePlacementCache=null;cloneSpaceWarning=false;clonePlacementTools?.clock.reset();}
  function updateFormationClones(){

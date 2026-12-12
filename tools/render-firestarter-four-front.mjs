@@ -13,7 +13,10 @@ try{
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&fourFrontCapture=1');
  await page.frameLocator('#world').locator('#loading').waitFor({state:'hidden',timeout:120000});
  await page.waitForFunction(()=>!!document.querySelector('#world')?.contentWindow?.__fourFrontCapture,{},{timeout:120000});
- const info=await page.evaluate(async()=>{
+ const world=page.frames().find(f=>f.url().includes('fourFrontCapture=1'));
+ if(!world)throw Error('Current world capture frame unavailable');
+ // Use the same JavaScript realm as the actual world mesh: WebGL checks typed-array constructors.
+ const info=await world.evaluate(async()=>{
   const T=await import('three'),{clone}=await import('three/addons/utils/SkeletonUtils.js');
   const {loadOriginalPmx}=await import('/world/original-pmx-local-admin.mjs');
   const {resolveDanceSkeleton}=await import('/world/shared-dance-retarget.mjs');
@@ -60,14 +63,14 @@ try{
    p.pose=t=>driver.apply(t);
   }
   const us=panel('USAGI','current default world rig / unchanged correction');
-  const src=document.querySelector('#world').contentWindow.__fourFrontCapture;
+  const src=window.__fourFrontCapture;
   const rig=clone(src.rig);rig.position.set(0,0,0);rig.quaternion.identity();rig.scale.setScalar(1);
   const parent=new T.Group();parent.add(rig);us.scene.add(parent);parent.updateMatrixWorld(true);
   const limbs=src.limbs.map(l=>{const resolve=part=>{const group=rig.getObjectByName(part.group.name),skin=group?.getObjectByName(part.skin.name);if(!skin?.skeleton)throw Error('Missing actual Usagi limb '+part.group.name);return {group,skin,bones:skin.skeleton.bones};};return {side:l.side,arm:resolve(l.arm),leg:resolve(l.leg)};});
   const body=rig.getObjectByName(src.body.name);if(!body?.geometry)throw Error('Missing current Usagi body');
   const bounds=new T.Box3().setFromObject(rig,true),size=bounds.getSize(V());parent.scale.setScalar(2.25/Math.max(.01,size.y));rig.position.y=-bounds.min.y;parent.updateMatrixWorld(true);
   const usPose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,heightAt:()=>0});us.pose=t=>usPose.apply(t);
-  document.querySelector('#world').style.display='none';
+  // Keep the source iframe alive; rendering uses its own WebGL context.
   window.renderFourFront=(frame)=>{
    const t=frame/30;
    panels.forEach((p,i)=>{p.pose(t);p.scene.updateMatrixWorld(true);const x=(i%2)*640,y=(1-Math.floor(i/2))*360;renderer.setViewport(x,y,640,360);renderer.setScissor(x,y,640,360);renderer.render(p.scene,p.cam);});
@@ -76,13 +79,13 @@ try{
    ctx.fillStyle='#708195';ctx.fillRect(639,0,2,720);ctx.fillRect(0,359,1280,2);
    return output.toDataURL('image/jpeg',.91).split(',')[1];
   };
-  return {frames:Math.ceil(clip.count/clip.fps*30),sourceFrames:clip.count,sourceFPS:clip.fps,labels:panels.map(p=>p.label)};
+  return {frames:Math.round(clip.count/clip.fps*30),sourceFrames:clip.count,sourceFPS:clip.fps,labels:panels.map(p=>p.label)};
  });
  console.log(JSON.stringify(info));
  for(let i=0;i<info.frames;i++){
-  const data=await page.evaluate(i=>window.renderFourFront(i),i);
+  const data=await world.evaluate(i=>window.renderFourFront(i),i);
   await fs.writeFile('four-front-frames/'+String(i).padStart(5,'0')+'.jpg',Buffer.from(data,'base64'));
   if(i%60===0){console.log('Rendered '+i+'/'+info.frames);if(i===0)await fs.copyFile('four-front-frames/00000.jpg','four-front-evidence/first-frame.jpg');}
  }
  await fs.writeFile('four-front-evidence/report.json',JSON.stringify({...info,errors},null,2));
-}finally{await browser.close();}
+}catch(e){await fs.writeFile('four-front-evidence/error.json',JSON.stringify({error:String(e).slice(0,1500),stack:String(e.stack).slice(0,3000),errors},null,2));throw e;}finally{await browser.close();}

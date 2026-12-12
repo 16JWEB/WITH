@@ -15,7 +15,13 @@ try{
  await page.goto(origin+'/__inventory_test__');const frame=page.frameLocator('#world'),dialog=frame.locator('#avatarInventory');
  await frame.locator('#avatarToggle').waitFor({state:'attached',timeout:120000});
  await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
- await frame.locator('#avatarToggle').evaluate(b=>b.click());await dialog.waitFor({state:'visible',timeout:30000});
+ const menu=frame.locator('#worldMenuToggle'),host=frame.locator('#worldMenuButtons');
+ await menu.waitFor({state:'visible'});assert(await frame.locator('#avatarToggle').isHidden(),'Legacy inventory button is visible when menu is closed');
+ await menu.click();assert.equal(await menu.getAttribute('aria-expanded'),'true');
+ assert.deepEqual(await host.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['worldMenuToggle','avatarToggle','skillToggle','worldMapToggle','worldQuestToggle','worldSettingsToggle']);
+ await host.locator('#worldQuestToggle').click();const map=frame.locator('#withWorldMap');await map.locator('#wmQuestPanel').waitFor({state:'visible'});await map.locator('[data-close]').click();
+ await menu.click();await host.locator('#worldSettingsToggle').click();const settings=frame.locator('#playerSettings');await settings.waitFor({state:'visible'});await settings.locator('[name=nickname]').fill('Menu test');await settings.locator('[type=submit]').click();assert.equal(await settings.locator('[role=status]').textContent(),'저장했습니다.');await settings.locator('[data-close]').click();
+ await menu.click();await frame.locator('#avatarToggle').click();await dialog.waitFor({state:'visible',timeout:30000});assert.equal(await menu.getAttribute('aria-expanded'),'false');
  const preview=dialog.locator('.avatar-preview'),canvas=preview.locator('canvas'),list=dialog.locator('.avatar-scroll');
  await canvas.waitFor({state:'visible',timeout:30000});
  await dialog.locator('[data-clear]').evaluate(b=>b.click());
@@ -52,7 +58,7 @@ try{
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());await canvas.waitFor({state:'visible',timeout:30000});
  await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
  await dialog.getByRole('button',{name:'모션',exact:true}).evaluate(b=>b.click());
- const verifyMotionOptions=async names=>{const catalog=dialog.locator('.avatar-scroll > section.with-motion-panel > [data-list]');await catalog.waitFor({state:'visible'});for(const name of names){const row=catalog.locator('.motion-row').filter({has:dialog.getByText(name,{exact:true})});await row.waitFor({state:'visible'});const box=await row.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('[data-list]').getBoundingClientRect();return {width:r.width,height:r.height,listHeight:p.height,listWidth:p.width,intersects:r.bottom>p.top&&r.top<p.bottom};});assert(box.width>20&&box.height>20&&box.listWidth>40&&box.listHeight>30&&box.intersects,JSON.stringify({name,box}));}};
+ const verifyMotionOptions=async names=>{const catalog=dialog.locator('.avatar-scroll > section.with-motion-panel > [data-list]');await catalog.waitFor({state:'visible'});for(const name of names){const row=catalog.locator('.motion-row:has(> strong:text-is('+JSON.stringify(name)+'))');await row.waitFor({state:'visible'});const box=await row.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('[data-list]').getBoundingClientRect();return {width:r.width,height:r.height,listHeight:p.height,listWidth:p.width,intersects:r.bottom>p.top&&r.top<p.bottom};});assert(box.width>20&&box.height>20&&box.listWidth>40&&box.listHeight>30&&box.intersects,JSON.stringify({name,box}));}};
  const motionTabs=dialog.locator('.inventory-motion-tabs'),motionRects=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};return {window:rect(d),primary:rect(d.querySelector('.avatar-item-tabs')),tabs:rect(d.querySelector('.inventory-motion-tabs')),preview:rect(d.querySelector('.avatar-preview')),buttons:[...d.querySelectorAll('.inventory-motion-tabs button')].map(rect)};});
  await motionTabs.waitFor({state:'visible'});assert((await geometry()).every((v,i)=>Math.abs(v-avatarSize[i])<2),'Motion inventory size changed');const motionBefore=await motionRects();
  assert(motionBefore.tabs[1]>=motionBefore.primary[1]+motionBefore.primary[3]-1,'Motion tabs must follow main tabs');

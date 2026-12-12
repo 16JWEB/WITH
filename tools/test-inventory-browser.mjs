@@ -18,9 +18,9 @@ try{
  const menu=frame.locator('#worldMenuToggle'),host=frame.locator('#worldMenuButtons');
  await menu.waitFor({state:'visible'});assert(await frame.locator('#avatarToggle').isHidden(),'Legacy inventory button is visible when menu is closed');
  await menu.click();assert.equal(await menu.getAttribute('aria-expanded'),'true');
- assert.deepEqual(await host.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['worldMenuToggle','avatarToggle','skillToggle','worldMapToggle','worldQuestToggle','worldSettingsToggle']);
+ assert.deepEqual(await host.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.id)),['worldMenuToggle','avatarToggle','skillToggle','worldMapToggle','worldQuestToggle','worldPhotoToggle','worldSettingsToggle']);
  await host.locator('#worldQuestToggle').click();const map=frame.locator('#withWorldMap');await map.locator('#wmQuestPanel').waitFor({state:'visible'});await map.locator('[data-close]').click();
- await menu.click();await host.locator('#worldSettingsToggle').click();const settings=frame.locator('#playerSettings');await settings.waitFor({state:'visible'});await settings.locator('[name=nickname]').fill('Menu test');await settings.locator('[type=submit]').click();assert.equal(await settings.locator('[role=status]').textContent(),'저장했습니다.');await settings.locator('[data-close]').click();
+ await menu.click();await host.locator('#worldSettingsToggle').click();const settings=frame.locator('#playerSettings');await settings.waitFor({state:'visible'});await settings.locator('[data-nickname-change]').click();await settings.locator('[name=nickname]').fill('Menu test');await settings.locator('[type=submit]').click();assert.equal(await settings.locator('[role=status]').textContent(),'저장했습니다.');await settings.locator('[data-close]').click();
  await menu.click();await frame.locator('#avatarToggle').click();await dialog.waitFor({state:'visible',timeout:30000});assert.equal(await menu.getAttribute('aria-expanded'),'false');
  const preview=dialog.locator('.avatar-preview'),canvas=preview.locator('canvas'),list=dialog.locator('.avatar-scroll');
  await canvas.waitFor({state:'visible',timeout:30000});

@@ -20,3 +20,13 @@ export function equipOwnedSet(state,set,items,isOwned){
  for(const item of parts)next[item.slot]=item.id;
  return {equipped:next,count:parts.length,total:set.parts.length};
 }
+
+/** An active shortcut removes only its own equipped parts. Other slots survive. */
+export function toggleOwnedSet(state,set,items,isOwned,isActive=item=>state[item.slot]===item.id){
+ const parts=ownedSetParts(set,items,isOwned);
+ if(!parts.length)return null;
+ if(!parts.every(isActive))return {...equipOwnedSet(state,set,items,isOwned),removed:false};
+ const next={...state};
+ for(const item of parts)if(next[item.slot]===item.id)delete next[item.slot];
+ return {equipped:next,count:parts.length,total:set.parts.length,removed:true};
+}

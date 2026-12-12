@@ -113,8 +113,8 @@
    Shared by release/admin, indoors/outdoors, desktop/mobile. */
 #stage #hud{background:#3b3159d9!important;color:#f6efff!important;border-color:#ad98ca!important}
 #stage #hud b{color:#ffe5aa!important}
-#stage #worldMenuButtons>button{background:linear-gradient(150deg,#655487df,#47385fdc 72%,#594872df)!important;color:#f7efff!important;border-color:#aa96c7!important}
-#stage #worldMenuButtons>button kbd{background:#cbb8e6!important;color:#392b50!important}
+#stage #playerUnifiedMenu[hidden]{display:none!important}#stage #playerUnifiedMenu:not([hidden]){display:grid;gap:5px}#stage #worldMenuButtons>button,#stage #playerUnifiedMenu>button{background:linear-gradient(150deg,#655487df,#47385fdc 72%,#594872df)!important;color:#f7efff!important;border-color:#aa96c7!important}
+#stage #worldMenuButtons>button kbd,#stage #playerUnifiedMenu>button kbd{background:#cbb8e6!important;color:#392b50!important}
 #stage #worldMenuButtons>button[aria-pressed="true"],#stage #worldMenuButtons>button[aria-expanded="true"]{background:linear-gradient(145deg,#846babeb,#68508feb 66%,#775e9deb)!important;color:#fff!important}
 #stage #adminUiToggle{background:#4a3e66d9!important;color:#f7efff!important;border-color:#ad98ca!important;opacity:1}
 #stage.admin-ui-hidden #adminUiToggle{opacity:1}
@@ -5250,16 +5250,16 @@ function makeScarf(){
   if(!host||document.getElementById('playerMenuToggle'))return;
   const panel=document.createElement('div');
   panel.id='playerUnifiedMenu';panel.hidden=true;
-  panel.style.cssText='position:absolute;right:0;top:48px;width:min(180px,calc(100vw - 32px));padding:8px;background:#342a49f5;border:1px solid #aa96c7;border-radius:12px;box-shadow:0 6px 24px #0005;pointer-events:auto;z-index:2';
+  host.style.position='relative';
+  panel.style.cssText='position:absolute;right:0;top:calc(100% + 6px);width:min(180px,calc(100vw - 32px));padding:8px;box-sizing:border-box;background:#342a49f5;border:1px solid #aa96c7;border-radius:12px;box-shadow:0 6px 24px #0005;pointer-events:auto;z-index:4';
   const toggle=document.createElement('button');toggle.id='playerMenuToggle';toggle.type='button';toggle.textContent='☰ 메뉴';toggle.setAttribute('aria-controls',panel.id);toggle.setAttribute('aria-expanded','false');toggle.style.minHeight='42px';
   const setOpen=open=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
   for(const id of ['avatarToggle','skillToggle']){
    const b=document.getElementById(id);if(!b)continue;
-   b.style.width='100%';b.style.marginBottom='5px';b.style.justifyContent='space-between';
+   b.style.width='100%';b.style.marginBottom='0';b.style.justifyContent='space-between';
    panel.append(b);b.addEventListener('click',()=>setOpen(false));
   }
-  const settingsButton=document.createElement('button');settingsButton.type='button';settingsButton.textContent='설정';settingsButton.style.cssText='display:block;width:100%;min-height:42px;margin-bottom:5px';settingsButton.setAttribute('aria-haspopup','dialog');panel.append(settingsButton);
-  const photoButton=document.createElement('button');photoButton.type='button';photoButton.textContent='포토모드 · 준비 중';photoButton.disabled=true;photoButton.style.cssText='display:block;width:100%;min-height:42px;opacity:.65';panel.append(photoButton);
+  const settingsButton=document.createElement('button');settingsButton.type='button';settingsButton.textContent='설정';settingsButton.style.cssText='display:block;width:100%;min-height:42px;margin:0;text-align:left;font-weight:750';settingsButton.setAttribute('aria-haspopup','dialog');panel.append(settingsButton);
   settingsButton.disabled=true;
   async function mountSettings(){
    const {createPlayerProfileStore,levelProgress}=await import('./player-profile.mjs?v=1');

@@ -1,5 +1,5 @@
 import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-products.mjs?v=2';
-import {normalizeGamePerformance,growthResults} from './arcade-growth-result.mjs?v=1';
+import {normalizeGamePerformance,growthGameResult,growthResults} from './arcade-growth-result.mjs?v=1';
 import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=2';
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=14';
 // WITH COIN: separate device-local public and administrator wallets.
@@ -232,11 +232,11 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
     const w=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=w.get('wallet'),b=w.get(key),c=receipts.get(receiptId);let loaded=0;
     const next=run(()=>{if(++loaded!==3)return;if(disposed||!access()){done(fail('denied'));return;}const wallet=a.result;if(!validWallet(wallet))throw Error('corrupt');
      const completed=b.result?.count??0,normalPlus=b.result?.normalPlus??0;if(!validInt(completed)||!validInt(normalPlus)||normalPlus>completed)throw Error('corrupt');
-     if(c.result){if(c.result.id!==receiptId||c.result.kind!=='game-play'||!validInt(c.result.amount)||!validInt(c.result.count))throw Error('corrupt');done({ok:true,duplicate:true,count:completed,amount:c.result.amount,balance:wallet.balance,revision:wallet.revision});return;}
+     if(c.result){if(c.result.id!==receiptId||c.result.kind!=='game-play'||!validInt(c.result.amount)||!validInt(c.result.count))throw Error('corrupt');done({ok:true,duplicate:true,count:completed,amount:c.result.amount,balance:wallet.balance,revision:wallet.revision,growth:growthGameResult(c.result)});return;}
      const {count,amount}=playBonusPlan(completed,game),balance=wallet.balance+amount,revision=wallet.revision+(amount?1:0);if(!validInt(balance)||!validInt(revision))throw Error('overflow');
      const nextNormalPlus=normalPlus+(qualified?1:0);if(!validInt(nextNormalPlus))throw Error('overflow');
-     w.put({id:key,count,normalPlus:nextNormalPlus});if(amount)w.put({id:'wallet',balance,revision});receipts.add({id:receiptId,kind:'game-play',source:'event',game,count,mode,amount,balanceAfter:balance,revision,createdAt:Date.now(),...(resultPerformance?{performance:resultPerformance}:{})});
-     done({ok:true,duplicate:false,count,amount,balance,revision});
+     w.put({id:key,count,normalPlus:nextNormalPlus});if(amount)w.put({id:'wallet',balance,revision});const receipt={id:receiptId,kind:'game-play',source:'event',game,count,mode,amount,balanceAfter:balance,revision,createdAt:Date.now(),...(resultPerformance?{performance:resultPerformance}:{})};receipts.add(receipt);
+     done({ok:true,duplicate:false,count,amount,balance,revision,growth:growthGameResult(receipt)});
     });a.onsuccess=next;b.onsuccess=next;c.onsuccess=next;
    });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});if(!r.duplicate&&r.amount)try{channel?.postMessage({type:'changed'});}catch{}}return r;
   }catch{return fail('storage');}

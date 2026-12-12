@@ -9,6 +9,8 @@ on:
       - 'tools/test-arcade-combo-reward.mjs'
       - 'world/abc-*.js'
       - 'world/game-play-*.js'
+      - 'world/arcade-*.mjs'
+      - 'world/player-profile.mjs'
       - 'world/with-coin.js'
       - 'games/test/abc*'
       - 'data/jini-vocabulary/**'

@@ -1,5 +1,5 @@
 import {createLearningStore,LEARNING_MODES} from './abc-learning.js?v=1';
-import {createPlayStats} from './game-play-stats.js?v=6';
+import {createPlayStats} from './game-play-stats.js?v=7';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=5';
 export const ARCADE_MODES=Object.freeze([
@@ -61,7 +61,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   let learningSaved;if(result.ok&&score.learning&&frame===f&&allowed(child)){try{learningSaved=learning.save(id,mode.id,score.learning);}catch{learningSaved=false;}}
   let bonus=0;if(result.ok&&mode.id!=='practice'&&score.hits>0){try{bonus=await playStats.complete(id,mode.id,{correct:score.hits,attempted:26+score.wrong});}catch{if(frame===f&&allowed(child)){syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
   if(frame===f&&allowed(child)){syncBack();status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
-  return {...result,playBonus:bonus,learningSaved};
+  return {...result,playBonus:bonus,learningSaved,experience:mode?.id!=='practice'&&score.hits>0?playStats.lastExp:0};
  };
  window.withArcadeBegin=child=>{if(!allowed(child)||!ready)return null;const id=rewards.begin(mode.id);playStats.start();return id;};
  window.withArcadeStarted=child=>{if(!allowed(child)||!rewards.reset())return false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';return true;};
@@ -81,7 +81,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=17&uiTheme=1';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=18&uiTheme=1';host.append(f);return true;
  }
  function cleanup(){playStats.stop();
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}

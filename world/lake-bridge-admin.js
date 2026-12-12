@@ -42,7 +42,8 @@ export function buildLakeBridge(T,{spec:L,compact=false}){
  }
  for(let x=B.west+2;x<B.east-1.6;x+=2.6){const y=bridgeHeight(x,B.z,B);for(const s of [-1,1]){posts.push([x,y+.64,B.z+s*B.rail,.19,1.28,.19]);caps.push([x,y+1.29,B.z+s*B.rail,.27,.12,.27]);bolts.push([x,y+.98,B.z+s*(B.rail-.10),.055,.055,.055]);}}
  for(let x=B.west+7;x<B.east-5;x+=10.5){const y=bridgeHeight(x,B.z,B),base=-3.6,h=y-base-.18;for(const s of [-1,1])supports.push([x,base+h/2,B.z+s*1.32,.45,h,.45]);supports.push([x,y-.40,B.z,.42,.30,3.45]);}
- batch(dark,beams);batch(wood,rails);batch(dark,posts);batch(wood,caps);batch(iron,bolts);batch(dark,supports);
+ // Identical opaque geometry/material/shadow flags; preserve every original transform.
+ batch(dark,[...beams,...posts,...supports]);batch(wood,[...rails,...caps]);batch(iron,bolts);
  for(const p of paths)for(const [width,y,m] of [[3.6,.026,edge],[3.15,.036,pathMat]]){const v=[],ind=[],cross=1;for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(let j=0;j<=cross;j++){const q=(j/cross-.5)*width;v.push(p[i].x-dz/l*q,y,p[i].z+dx/l*q);}if(i)for(let j=0;j<cross;j++){const a=(i-1)*(cross+1)+j,b=a+cross+1;ind.push(a,a+1,b,a+1,b+1,b);}}indexed(v,ind,null,m,'Curved lakeside promenade');}
  return {root,surface,paths,spec:B,obstacles:bridgeObstacles(B),heightAt:(x,z)=>bridgeHeight(x,z,B),clearGrass:(x,z)=>Math.abs(z-B.z)<2.3&&x>=B.west&&x<=B.east||lakePathDistance(x,z,paths)<2.05};
 }

@@ -1,9 +1,17 @@
 name: PMX locomotion actual model verification
 on:
   push:
-    branches: [main]
+    branches: [main, review/pmx-quality-unified-r1]
     paths:
       - 'world/index.html'
+      - 'world/firestarter-motion.mjs'
+      - 'world/dance-motion-catalog.mjs'
+      - 'world/pmx-body-clearance.mjs'
+      - 'world/pmx-limb-clearance.mjs'
+      - 'world/pmx-garment-audit.mjs'
+      - 'world/arrest2-*.mjs'
+      - 'world/arrest2-world-admin.js'
+      - 'world/pmx-arrest2-source.mjs'
       - 'world/*pmx*admin.mjs'
       - 'world/*locomotion-admin.mjs'
       - 'world/assets/character-test/**'

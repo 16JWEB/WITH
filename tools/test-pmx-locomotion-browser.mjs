@@ -120,6 +120,18 @@ try{
   await frame.locator('#localPmxPanel[data-motion-state="'+dashState+'"]').waitFor({timeout:20000});
   await page.waitForTimeout(650);await page.keyboard.up('Shift');await page.keyboard.up('ArrowUp');
   await waitIdle(id);
+  // Verify the actually rendered preview, not just the selected character label.
+  const inv=frame.locator('#avatarInventory'),view=inv.locator('.avatar-preview canvas');
+  await frame.locator('#avatarToggle').click();
+  await inv.getByRole('button',{name:'아바타',exact:true}).click();
+  await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
+  await inv.getByRole('button',{name:'모션',exact:true}).click();
+  for(const tab of ['move','effect','dance','clone','move']){
+   const button=inv.locator('[data-tab="'+tab+'"]');if(!await button.count())continue;
+   await button.click();await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
+   assert(await view.isVisible(),id+' '+tab+' preview not visible');
+  }
+  await inv.locator('[data-close]').click();await inv.waitFor({state:'hidden'});
   if(id==='felix'){
    await frame.locator('#avatarToggle').click();
    await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();

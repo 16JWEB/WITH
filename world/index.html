@@ -381,7 +381,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=shared-release1');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=shared-release2');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -5567,7 +5567,7 @@ try{
   const profile=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
   if(withCoinWallet){
    dailyMapRewards=daily.createDailyArcadeRewards({wallet:withCoinWallet,profile});
-   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=2');
+   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=3');
    connectDailyHistorySettings({stage:document.body,wallet:withCoinWallet,profile,canAccess:worldAccess});
   }
  }catch(error){console.warn('Daily quest integration unavailable',error);}

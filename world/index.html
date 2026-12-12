@@ -4833,7 +4833,7 @@ function makeScarf(){
 
   // Keep the world canvas live. A dirty preview is rendered into a small viewport, copied into a 2D canvas, then the world is rendered normally.
   const previewHost=dialog.querySelector('.avatar-preview'),previewStatus=dialog.querySelector('.preview-status'),previewSection=dialog.querySelector('.avatar-preview-section'),homePreviewLayout=dialog.querySelector('.avatar-layout');arrangePreviewTools(previewHost,previewSection.querySelector('.preview-tools'));
-  let academyPreviewMode=false,motionPreviewState=null,previewMotionWasActive=false,previewMotionAt=0,inlineDance=null,inlineDanceRequest=0;
+  let academyPreviewMode=false,motionPreviewState=null,previewMotionWasActive=false,previewMotionAt=0,inlineDance=null,inlineDanceRequest=0,previewIdleAt=0,previewIdleAge=0;
   let previewScene=null,previewRig=null,previewCamera=null,previewEar=null,previewActive=false,previewDirty=true,previewAppearanceRevision=-1;
   let previewYaw=0,previewPitch=.06,previewZoom=1,previewPanX=0,previewPanY=0,previewW=0,previewH=0;
   let previewCanvas=null,previewCtx=null;
@@ -4912,11 +4912,11 @@ function makeScarf(){
     const ctx=output.getContext('2d',{alpha:false});if(!ctx)throw Error('2D preview surface unavailable');
     previewCanvas=output;previewCtx=ctx;previewHost.append(output);
    }
-   previewCanvas.hidden=false;previewActive=true;previewW=previewH=0;
+   previewCanvas.hidden=false;previewActive=true;previewW=previewH=0;previewIdleAt=previewIdleAge=0;
    previewStatus.textContent=avatarFitLocked()?fitNote():'';syncIdleCharacterPreview();
   }
   function stopPreview(){
-   stopPreviewHold(previewSection);stopInlineDance?.();clearNativePreview();clearIdleCharacterPreview();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
+   stopPreviewHold(previewSection);stopInlineDance?.();resetPreviewItemIdle();clearNativePreview();clearIdleCharacterPreview();previewActive=false;previewIdleAt=previewIdleAge=0;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
    if(previewCanvas){previewCanvas.hidden=true;delete previewCanvas.dataset.renderedCharacter;previewCanvas.width=previewCanvas.height=1;}
@@ -4941,10 +4941,10 @@ function makeScarf(){
    p.driver.poseCharacter(.04,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:0});p.bridge.sync();p.trail.clear();p.wind.clear();previewDirty=true;
   }
   function stepMotionPreview(now){
-   if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active)syncIdleCharacterPreview();else if(idleCharacterPreview&&previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
+   if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active){syncIdleCharacterPreview();stepPreviewIdle(now);}else if(idleCharacterPreview&&previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
    // A moving PMX preview is a second skinned character; cap its update rate without delaying a new tab or motion selection.
    const interval=originalPmxTest?.selected?50:32;
-   if(previewMotionWasActive&&motionPreviewState?.serial===motionPreviewSerial&&now-previewMotionAt<interval)return;
+   if(previewMotionWasActive&&motionPreviewState?.serial===motionPreviewSerial&&now-previewMotionAt<interval)return;if(previewIdleAt){resetPreviewItemIdle();previewIdleAt=previewIdleAge=0;}
    if(originalPmxTest?.selected&&!nativeFactories?.[originalPmxTest.selected]){clearNativePreview();syncIdleCharacterPreview();return;}clearIdleCharacterPreview();const np=ensureNativePreview();if(!np&&originalPmxTest?.selected){syncIdleCharacterPreview();return;}const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.08,Math.max(0,(now-previewMotionAt)/1000)):0;previewMotionAt=now;
    if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
    previewMotionWasActive=true;p.age+=dt;
@@ -4999,7 +4999,7 @@ function makeScarf(){
   }
   let idleCharacterPreview=null;
   function clearIdleCharacterPreview(){
-   if(!idleCharacterPreview)return;const p=idleCharacterPreview;idleCharacterPreview=null;p.target.dispose();previewDirty=true;
+   if(!idleCharacterPreview)return;const p=idleCharacterPreview;idleCharacterPreview=null;try{p.move?.dispose();}finally{p.target.dispose();}previewDirty=true;
   }
   function syncIdleCharacterPreview(){
    if(!previewActive||!previewRig)return;
@@ -5011,11 +5011,25 @@ function makeScarf(){
     let target;
     if(rockActive){
      const group=new T.Group(),model=source.clone(true);group.scale.copy(player.scale);model.visible=true;group.add(model);previewScene.add(group);
-     target={group,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
+     target={group,model,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
     }else target=currentArrest2Preview();
-    idleCharacterPreview={source,target};previewRig.visible=false;previewDirty=true;
+    let move=null;try{if(!rockActive&&nativeFactories?.[target.id])move=nativeFactories[target.id](T,{mesh:target.original,group:target.original.parent});}catch(e){target.dispose();throw e;}
+    idleCharacterPreview={source,target,move};move?.update(0,{speed:0});previewRig.visible=false;previewDirty=true;
     if(!previewStatus.textContent.startsWith('안무 미리보기 실패')&&!previewStatus.textContent.startsWith('안무 미리보기 오류'))previewStatus.textContent=target.label+(fashionMode?' · 미지원 의상 착용 불가':' · 현재 캐릭터');
    }catch(e){previewRig.visible=false;previewStatus.textContent='현재 캐릭터 미리보기 준비 중';previewDirty=true;console.warn('Current character preview unavailable',e);}
+  }
+  function resetPreviewItemIdle(){if(!previewRig)return;for(const map of [previewItems,fashionPreviewItems]){moonCostume?.stepMoonIdle(T,map.get('moon-wand'),0,false,previewRig);royalCostume?.stepRoyalItem(T,map.get('royal-fan'),0,false,previewRig);}const p=motionPreviewState;if(p)pikachuElectric?.stepPikachuElectric(T,previewRig,p.bridge.limbs,0,false,()=>{},false,{silent:true});}
+  function stepPreviewIdle(now){
+   if(previewIdleAt&&now-previewIdleAt<40)return;const dt=previewIdleAt?Math.min(.1,Math.max(0,(now-previewIdleAt)/1000)):0;previewIdleAt=now;previewIdleAge+=dt;
+   if(idleCharacterPreview){const p=idleCharacterPreview;if(p.move){p.move.update(dt,{speed:0,blocked:false});p.target.original.skeleton.update();}else if(p.target.model){p.target.model.position.copy(p.source.position);p.target.model.quaternion.copy(p.source.quaternion);p.target.model.scale.copy(p.source.scale);}p.target.group.updateMatrixWorld(true);previewDirty=true;return;}
+   if(!previewRig.visible)return;
+   const p=prepareMotionPreview();if(!p.driver)resetMotionPose(p);p.driver.poseCharacter(dt,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:previewIdleAge});p.bridge.sync({dt,blendKey:'normal'});
+   const map=fashionMode?fashionPreviewItems:previewItems,visible=id=>{const o=map.get(id);return o?.visible?o:null;},wand=visible('moon-wand'),fan=visible('royal-fan'),tail=visible('pikachu-tail');
+   royalCostume?.resetRoyalShoulders(previewRig);moonCostume?.stepMoonIdle(T,wand,dt,!!wand,previewRig);royalCostume?.stepRoyalItem(T,fan,dt,!!fan,previewRig);
+   pikachuElectric?.stepPikachuElectric(T,previewRig,p.bridge.limbs,dt,!!visible('pikachu-outfit')&&!!tail&&!fan,()=>{},false,{silent:true});
+   moonCostume?.stepMoonHair(visible('moon-hair'),dt,0,false);pikachuCostume?.stepPikachuMotion(tail,dt,0,0,0,false,false,false,false);
+   elsaCostume?.stepElsaClothMotion(visible('elsa-dress'),visible('elsa-cape'),dt,0,0,0,false,false,false,false,null);elsaCostume?.stepElsaHairMotion(visible('elsa-hair'),dt,0,0,0,false,false,false,false,null);
+   gamstCostume?.syncGamstGrip(T,previewRig,fan||wand||visible('gamst-watergun'),activeParts.get('L arm skin'));previewDirty=true;
   }
   let nativePreview=null,nativeFactories=null;
   if(worldAccess())try{
@@ -5050,7 +5064,7 @@ function makeScarf(){
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!academyPreviewMode||!worldAccess()||!['firestarter','arrest2'].includes(id))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
-     clearNativePreview();syncIdleCharacterPreview();
+     resetPreviewItemIdle();previewIdleAt=previewIdleAge=0;clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
       inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:()=>{clearIdleCharacterPreview();return currentArrest2Preview();},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
      }

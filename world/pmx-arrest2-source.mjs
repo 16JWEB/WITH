@@ -1,5 +1,7 @@
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
+import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
+import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
@@ -59,7 +61,9 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  const scale=targetLeg/sourceLeg[Math.floor(sourceLeg.length/2)];if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid source scale');
  const teaching=createLeniArrest2Fix(T,rig,{correctNeck:false});
  if(teaching.mappedHands!==2)throw Error('Teaching requires both 15-joint PMX hands');
- const diagnostics={source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
+ const bodyClearance=createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm:aimArrest2Arm});
+ const limbClearance=createPmxLimbClearance(T,rig,{sides,aimArm:aimArrest2Arm});
+ const diagnostics={limbClearance:limbClearance?.stats??null,fingerPairCount:limbClearance?.fingerPairCount??0,bodyClearance:bodyClearance?.stats??null,source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
  function aim(b,child,d){
   if(!b||!child||d.lengthSq()<1e-10)return;
   const old=vec(p(b),p(child)).normalize();if(old.lengthSq()<.9)return;
@@ -84,7 +88,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   const f=clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(f),j=ARREST2_SOURCE.cuts.includes(i+1)?i:Math.min(i+1,clip.count-1),t=f-i;
   const points=Array.from({length:70},(_,k)=>sample(i,j,t,k));
   const shot=i>=ARREST2_SOURCE.cuts[0]?ARREST2_SOURCE.cuts[0]:0;
-  if(shot!==prevShot||seconds<previous||seconds-previous>.15){for(const s of sides){s.anchor=null;s.lastContact=false;}diagnostics.cutResets++;}
+  if(shot!==prevShot||seconds<previous||seconds-previous>.15){for(const s of sides){s.anchor=null;s.lastContact=false;}diagnostics.cutResets++;bodyClearance?.reset();}
   prevShot=shot;previous=seconds;restore(bind);rig.updateWorldMatrix(true,true);
   const h=mid(points[9],points[10]),sh=mid(points[5],points[6]),origin=mid(sourcePoint(shot,9),sourcePoint(shot,10));
   const translation=vec(origin,h).multiplyScalar(scale);moveRoot(translation);
@@ -111,6 +115,8 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   // All additional user-taught timing and finger shapes are evaluated here,
   // on this character's native palm axes, exactly as on Leni.
   teaching(seconds);
+  bodyClearance?.apply(seconds);
+  limbClearance?.apply(seconds);
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }

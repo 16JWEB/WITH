@@ -5641,6 +5641,50 @@ try{
   }catch(error){console.warn('Profile HUD unavailable',error);}
  }
  await mountUnifiedWorldMenu().catch(error=>console.warn('World menu unavailable',error));
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}// Prepare the initial view while the existing loading overlay still covers the world.
+startupStep='GPU 사전 준비';
+async function prepareWorldGpu(){
+ const started=performance.now(),gl=renderer.getContext();
+ const state=document.documentElement.dataset;
+ state.worldGpuWarmup='preparing';
+ let compileStatus='unavailable',sync=null,timer=null;
+ try{
+  resize();followCamera(0,true);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+  if(typeof renderer.compileAsync==='function'){
+   compileStatus=await Promise.race([
+    renderer.compileAsync(scene,camera).then(()=> 'ready',error=>{console.warn('World shader warmup failed',error);return 'fallback';}),
+    new Promise(resolve=>{timer=setTimeout(()=>resolve('timeout'),3500);})
+   ]);
+   clearTimeout(timer);timer=null;
+  }
+  // Do not force a blocking gl.finish. Upload textures and prime shadow/render passes
+  // for the actual spawn view, then poll a WebGL2 fence with a short deadline.
+  if(gl.isContextLost())return false;
+  renderer.render(scene,camera);
+  if(typeof gl.fenceSync==='function'&&typeof gl.clientWaitSync==='function'){
+   sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+   if(sync){
+    gl.flush();
+    const deadline=performance.now()+500;
+    while(!gl.isContextLost()&&performance.now()<deadline){
+     const result=gl.clientWaitSync(sync,0,0);
+     if(result===gl.ALREADY_SIGNALED||result===gl.CONDITION_SATISFIED||result===gl.WAIT_FAILED)break;
+     await new Promise(resolve=>setTimeout(resolve,16));
+    }
+   }
+  }
+  state.worldGpuWarmup=compileStatus==='ready'?'ready':'fallback-'+compileStatus;
+ }catch(error){
+  state.worldGpuWarmup='fallback-error';
+  console.warn('World GPU warmup skipped; continuing with normal rendering',error);
+ }finally{
+  if(timer!==null)clearTimeout(timer);
+  if(sync&&!gl.isContextLost())gl.deleteSync(sync);
+  state.worldGpuWarmupMs=String(Math.round(performance.now()-started));
+ }
+ return !gl.isContextLost();
+}
+if(!await prepareWorldGpu()){loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';return;}
+last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();
 </script></body></html>

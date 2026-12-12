@@ -32,7 +32,8 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   const top=h.clone().addScaledVector(h.clone().sub(n),.55);
   const proxies=[[n.clone().lerp(h,.5),top,headRadius],[hips.clone().lerp(shoulders,.2),shoulders.clone().lerp(hips,.16),trunkRadius]];
   let deepest=null;
-  for(const point of [e.clone().lerp(w,.4),w,palm])for(const [a,b,r] of proxies){
+  const digitPoints=side.fingers.filter(chain=>chain.every(Boolean)).flatMap(chain=>[p(chain[1]),p(chain[2])]);
+  for(const point of [e.clone().lerp(w,.4),w,palm,...digitPoints])for(const [a,b,r] of proxies){
    const hit=capsulePenetration(T,point,a,b,r,fallback);
    if(hit&&(!deepest||hit.depth>deepest.depth))deepest=hit;
   }

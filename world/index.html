@@ -4989,7 +4989,7 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=6'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=reextract20261212'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{

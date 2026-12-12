@@ -1,3 +1,5 @@
+import {mountLearningSummary} from './arcade-learning-summary.mjs';
+import {mountAchievements} from './arcade-achievements.mjs';
 import {dailyWindow,dailyProgress} from './daily-arcade-quest.mjs?v=1';
 import {PLAY_BONUS_GAMES} from './game-play-bonus.js?v=2';
 export function dailyHistory(results,{year,month,now=Date.now()}={}){
@@ -41,7 +43,7 @@ export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=
 }
 
  // Attach to the independently developed player settings dialog without replacing its form.
- export function connectDailyHistorySettings({stage,wallet,canAccess=()=>true}){
+ export function connectDailyHistorySettings({stage,wallet,profile,canAccess=()=>true}){
   const doc=stage.ownerDocument,win=doc.defaultView;
   let dialog=null,view=null,openObserver=null;
   function attach(){
@@ -49,11 +51,11 @@ export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=
    if(next===dialog)return;
    openObserver?.disconnect();view?.dispose();dialog=next;view=null;
    if(!dialog)return;
-   view=mountDailyHistory({host:dialog,wallet,doc,canAccess});
+   const views=[mountDailyHistory({host:dialog,wallet,doc,canAccess}),mountLearningSummary({host:dialog,wallet,doc,canAccess})];if(profile)views.push(mountAchievements({host:dialog,wallet,profile,doc,canAccess}));view={refresh:()=>Promise.all(views.map(v=>v.refresh())),dispose:()=>views.forEach(v=>v.dispose())};
    openObserver=new win.MutationObserver(()=>{if(dialog?.open&&canAccess())void view.refresh();});
    openObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
    if(dialog.open&&canAccess())void view.refresh();
   }
-  const observer=new win.MutationObserver(attach);observer.observe(stage,{childList:true,subtree:true});attach();
+  const observer=new win.MutationObserver(attach);observer.observe(stage,{childList:true});attach();
   return {dispose(){observer.disconnect();openObserver?.disconnect();view?.dispose();}};
  }

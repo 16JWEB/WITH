@@ -29,5 +29,7 @@
   function snapshot(now){return {state,time:elapsed(now),active:active(now),next:marks.indexOf('pending'),marks:marks.slice(),...stats()};}
   reset();return {rate,times,windowMs,perfectMs,finishAt,reset,start,advance,press,pause,resume,elapsed,snapshot,stats,get state(){return state;}};
  }
- root.WithAbcRhythm=Object.freeze({create,speeds});
+ function achievement(s,count=26){if(!s||s.hits!==count||s.misses!==0||s.wrong!==0||s.best!==count)return null;return s.perfect===count?'all-perfect':'full-combo';}
+ function feverNext(s,count=26){return s.state==='running'&&s.resolved<count&&s.combo+1>=5&&(s.combo+1)%5<3;}
+ root.WithAbcRhythm=Object.freeze({create,speeds,achievement,feverNext});
 })(typeof window!=='undefined'?window:this);

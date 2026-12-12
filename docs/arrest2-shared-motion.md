@@ -11,3 +11,12 @@
 60 FPS 동작 데이터는 두 녹화본을 기존 편집 타임라인에 맞춰 만들었다. 영상에서 가려진 손모양이 있는 구간은 사용자가 준 참고 프레임을 기준으로 보정했다. 두 번째 녹화본이 끝난 마지막 10프레임은 이전 자세를 유지한다.
 
 웹 테스트에서는 이 검수 브랜치를 테스트 빌드의 소스로 사용한다. 관리자 모션 아카데미에서 체포2를 구매한 뒤 인벤토리에서 실행하고 이동·점프·대시 중단 및 1초 후 반복을 확인한다. 공개 판매 정책을 변경하기 전에 관리자 테스트에서 다른 캐릭터와 이전 구매 내역도 확인한다.
+
+
+## 원본 기반 횡전개
+
+업로드된 안정화 `arrest2-source-motion.npz`의 좌표를 WDC2로 양자화한 Git blob SHA-1은 `91bcd216dd0d5a3177c22da8397f0ae23fdc6ade`이며 저장소 공용 모션과 일치한다. 60Hz 접지 및 수제 손동작 출처 구간은 `arrest2-source-metadata.mjs`에 보존한다. `pmx-arrest2-source.mjs`는 레니의 변환 모션이나 모델을 로드하지 않고 실제 대상 PMX 골격에서 직접 재생한다. 추가 수제 타이밍은 `arrest2-quick-fix.mjs`를 단일 원천으로 유지한다. 레니·우사기 검수된 기존 재생 경로는 이번 변경에서 유지한다. 새 PMX는 필수 뼈와 양손 매핑이 확인되어야 하며 별도 시각 검수 대상이다. 접지 및 깊이는 단안 추정이다.
+
+
+## 공통 안무 시간 보정 v1
+`arrest2-motion-polish.mjs` is the single timeline edit policy: final horizontal translation (39.25s onward), head (36.85s onward), wrist orientation (all frames). Centered smoothing and bidirectional angular limiting avoid playback lag and do not cross the source cut. Direct master positions rotate each complete hand rigidly, preserving joint distances; baked Leni and Usagi channels use the same policy on wrist rotations and existing root/head channels, not digit channels. The original binaries and taught cue timings remain unchanged. Live Usagi still intentionally has no horizontal root travel or separate preview neck channels; full raw rebaking is not performed. Actual visual fidelity and contact are separate checks.

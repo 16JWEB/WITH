@@ -1,12 +1,18 @@
 const waistSections=[[0,6.18],[9.95,13.25]];
-const threeFingerSections=[[6.96,9.65],[26.42,39.60]];
-const pinky=[13.54,17.18];
+const threeFingerSections=[[7.06,9.55],[26.55,39.50]];
+const pinky=[13.67,17.05];
 const promiseStart=20, fistStart=21.72, fistClosed=21.80;
 const whistleStart=23.45, whistleHeld=23.55;
 
 function ramp(t,start,end){
     const u=clamp((t-start)/(end-start),0,1);
     return u*u*(3-2*u);
+}
+
+function hold(t,[start,end],fade=.1){
+    if(t>=start&&t<=end)return 1;
+    if(t<start)return ramp(t,start-fade,start);
+    return 1-ramp(t,end,end+fade);
 }
 
 function phase(t,[start,end],fade=.1){
@@ -16,9 +22,9 @@ function phase(t,[start,end],fade=.1){
 }
 
 export function arrest2HandCue(seconds,side){
-    const sweepWeight=Math.max(...threeFingerSections.map(section=>phase(seconds,section)));
+    const sweepWeight=Math.max(...threeFingerSections.map(section=>hold(seconds,section)));
     if(sweepWeight)return {pose:'threeFinger',weight:sweepWeight};
-    const pinkyWeight=side==='right'?phase(seconds,pinky,.065):0;
+    const pinkyWeight=side==='right'?hold(seconds,pinky,.065):0;
     if(pinkyWeight)return {pose:'pinky',weight:pinkyWeight};
     if(side==='right'&&seconds>=19.92&&seconds<=fistStart){
         return {pose:'promise',weight:ramp(seconds,19.92,promiseStart)};
@@ -119,16 +125,16 @@ function orientPalm(T,wrist,restBasis,along,palm,weight){
 const digits=['親指','人指','中指','薬指','小指'];
 const fullwidth='０１２３';
 
-export function createLeniArrest2Fix(T,rig){
-    const find=name=>rig.getObjectByName(name);
-    const neck=find('首');
-    const pelvis=find('腰');
+export function createLeniArrest2Fix(T,rig,{correctNeck=true}={}){
+    const find=name=>rig.getObjectByName(name)??rig.getObjectByName(name.normalize('NFKC'))??rig.skeleton?.bones.find(b=>b.name.normalize('NFKC')===name.normalize('NFKC'));
+    const neck=correctNeck?find('首'):null;
+    const pelvis=find('腰')??find('下半身');
     const restNeck=neck?.quaternion.clone();
     const euler=new T.Euler(0,0,0,'YXZ');
     const corrections=[];
     rig.updateWorldMatrix(true,true);
     for(const [side,letter] of [['right','右'],['left','左']]){
-        const upper=find(letter+'腕'),elbow=find(letter+'ひじ'),wrist=find(letter+'手首'),hip=find(letter+'足');
+        const upper=find(letter+'腕'),elbow=find(letter+'ひじ'),wrist=find(letter+'手首'),hip=find(letter+'足')??find(letter+'足D');
         const chains=digits.map((name,i)=>Array.from({length:3},(_,j)=>
             find(letter+name+fullwidth[j+(i===0?0:1)])));
         if(!upper||!elbow||!wrist||!hip||chains.some(finger=>finger.some(n=>!n)))continue;
@@ -152,7 +158,7 @@ export function createLeniArrest2Fix(T,rig){
         }));
         corrections.push({side,upper,elbow,wrist,hip,restBasis,fingers});
     }
-    return function apply(seconds){
+    function apply(seconds){
         if(neck&&restNeck){
             const delta=restNeck.clone().invert().multiply(neck.quaternion);
             euler.setFromQuaternion(delta);
@@ -189,11 +195,13 @@ export function createLeniArrest2Fix(T,rig){
             part.fingers.forEach((chain,i)=>chain.forEach(({bone,axis,spread,rest},j)=>{
                 const target=rest.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,bends[i][j]));
                 if(spread&&promise)target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
-                bone.quaternion.slerp(target,cue.weight);
+                if(cue.weight>=1-1e-8)bone.quaternion.copy(target);else bone.quaternion.slerp(target,cue.weight);
             }));
         }
         rig.updateMatrixWorld(true);
-    };
+    }
+    apply.mappedHands=corrections.length;
+    return apply;
 }
 
 export function fixUsagiArrest2Waist(T,rig,arm,side,weight){

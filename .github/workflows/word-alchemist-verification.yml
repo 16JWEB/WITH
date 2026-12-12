@@ -1,0 +1,26 @@
+name: Word Alchemist full-pool verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/word-alchemist-*.js'
+      - 'tools/test-word-alchemist-mirror.mjs'
+      - 'data/jini-vocabulary/**'
+      - '.github/workflows/word-alchemist-verification.yml'
+  pull_request:
+    paths:
+      - 'world/word-alchemist-*.js'
+      - 'tools/test-word-alchemist-mirror.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check world/word-alchemist-ui.js
+      - run: node tools/test-word-alchemist-mirror.mjs

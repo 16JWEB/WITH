@@ -1,34 +1,48 @@
+import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {createArrestRig,loadArrestMotion} from './usagi-arrest-player.js';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-loop1';
 
-const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 const loopPauseMs=1000, endingHoldMs=250;
+const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi'}){
-    if(!canPlay())throw Error('Move to a clear area and stop moving');
-    const audio=new Audio(audioFile);
-    audio.preload='auto';
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0}){
     const nativeRig=characterId!=='usagi';
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=master-polish1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindSharedDance,decodeSharedDance}=await import('./shared-dance-retarget.mjs');
-        const response=await fetch(new URL('./assets/motion/arrest2-shared.motion',import.meta.url));
-        if(!response.ok)throw Error('Shared dance motion unavailable');
-        motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=master-polish1');
+        motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
-        motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION,{worldClearance:true});
+        const clip=await loadArrestMotion(ARREST2_MOTION);
+        if(!canPlay())throw Error('Playback was cancelled');
+        motion=bindLiveUsagiArrest(T,original,limbs,clip,ARREST2_MOTION);
     }
     if(!canPlay()){
         motion.dispose();
         throw Error('Playback was cancelled');
     }
 
+    const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
+    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
+    const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
+        floorGuard?.clear();
+        motion.applyLoopTransition(progress);
+        floorGuard?.apply(null);
+    }:null;
+    return {duration:motion.duration,apply,applyLoopTransition,dispose(){floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+
+}
+
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null}){
+    if(!canPlay())throw Error('Move to a clear area and stop moving');
+    const audio=primedAudio??new Audio(audioFile);
+    audio.preload='auto';
+    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt});
+    const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
-    if(!nativeRig)carrier.add(motion.group);
     let active=true;
     let timer=null;
     let endedAt=null;
@@ -45,6 +59,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         carrier.removeFromParent();
         if(started)original.visible=previousVisibility;
         motion.dispose();
+        original.updateWorldMatrix(true,true);
     }
 
     audio.onended=()=>{
@@ -62,25 +77,24 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     };
     audio.onerror=stop;
     try{
-        await audio.play();
+        if(primedPlay){const error=await primedPlay;if(error)throw error;audio.currentTime=0;audio.volume=1;if(audio.paused)await audio.play();}else await audio.play();
         if(!active||!canPlay()){
             stop();
             throw Error('Playback was cancelled');
         }
         previousVisibility=original.visible;
-        if(!nativeRig)original.visible=false;
         started=true;
-        if(!nativeRig)parent.add(carrier);
-        motion.apply(audio.currentTime);
+        applyPose(audio.currentTime);
         return {
             get active(){return active;},
+            get time(){return audio.currentTime;},
             tick(){
                 if(!active)return;
                 if(endedAt!==null&&motion.applyLoopTransition){
                     motion.applyLoopTransition((performance.now()-endedAt-endingHoldMs)/(loopPauseMs-endingHoldMs));
                     return;
                 }
-                motion.apply(Math.min(audio.currentTime,motion.duration));
+                applyPose(Math.min(audio.currentTime,motion.duration));
             },
             stop
         };
@@ -89,6 +103,3 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         throw error;
     }
 }
-
-
-

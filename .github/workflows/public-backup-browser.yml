@@ -1,0 +1,38 @@
+name: Public backup browser verification
+on:
+  push:
+    branches: [feature/public-drive-backup, feature/public-drive-backup-integration, feature/cross-device-backup]
+    paths:
+      - 'world/with-*backup*.mjs'
+      - 'world/with-save-lock.mjs'
+      - 'world/with-cross-device-sync.mjs'
+      - 'index.html'
+      - 'world/index.html'
+      - 'games/stable/abc.html'
+      - 'tools/test-public-backup*.mjs'
+      - '.github/workflows/public-backup-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node tools/test-public-backup.mjs
+          node tools/test-public-backup-storage.mjs
+          node tools/test-public-backup-lock.mjs
+          node tools/test-public-backup-restore.mjs
+          node tools/test-public-backup-drive.mjs
+          node tools/test-public-backup-cross-device.mjs
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/with-backup-http.log 2>&1 &
+          node --experimental-default-type=module tools/test-public-backup-browser.mjs
+          node tools/test-public-backup-home.mjs

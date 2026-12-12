@@ -1,9 +1,5 @@
-export function createArrestClearance(T, rig, neck, arms) {
-    const center = new T.Vector3();
-    const headFrame = new T.Quaternion();
-    const inverseHead = new T.Quaternion();
+export function createArrestClearance(T, rig, arms) {
     const inverseRig = new T.Matrix4();
-    const sample = new T.Vector3();
     const offset = new T.Vector3();
     const from = new T.Vector3();
     const to = new T.Vector3();
@@ -14,9 +10,7 @@ export function createArrestClearance(T, rig, neck, arms) {
     const identity = new T.Quaternion();
     const points = arms.map(() => Array.from({length: 4}, () => new T.Vector3()));
     const palmTip = new T.Vector3(0, -.16, 0);
-    const radii = new T.Vector3(.65, .44, .57);
     const left = new T.Vector3(), right = new T.Vector3();
-    const headSamples = [.5, 1];
     const armSamples = [.25, .5, .75, 1];
 
     function avoid(bone, point, displacement) {
@@ -43,33 +37,12 @@ export function createArrestClearance(T, rig, neck, arms) {
     }
 
     return function applyClearance() {
-        neck.headPose(center, headFrame);
-        inverseHead.copy(headFrame).invert();
         rig.updateWorldMatrix(true, false);
         inverseRig.copy(rig.matrixWorld).invert();
         rig.getWorldQuaternion(rigFrame);
-        for (let pass = 0; pass < 4; pass++) {
-            for (let side = 0; side < arms.length; side++) {
-                readArm(side);
-                const arm = points[side];
-                const {bones} = arms[side];
-                for (let segment = 0; segment < 3; segment++) {
-                    for (const fraction of headSamples) {
-                        sample.lerpVectors(arm[segment], arm[segment + 1], fraction);
-                        offset.copy(sample).sub(center).applyQuaternion(inverseHead).divide(radii);
-                        const distance = offset.length();
-                        const clearance = segment === 2 ? 1.12 : 1.15;
-                        if (distance >= clearance) continue;
-                        if (distance < 1e-5) offset.set(0, 0, 1);
-                        offset.setLength(clearance).multiply(radii).applyQuaternion(headFrame)
-                            .add(center).sub(sample);
-                        avoid(bones[segment], sample, offset);
-                        readArm(side);
-                    }
-                }
-            }
-
-            if (pass === 3) break;
+        for (let pass = 0; pass < 3; pass++) {
+            readArm(0);
+            readArm(1);
             let closest = .17;
             let leftSegment = -1;
             let rightSegment = -1;
@@ -90,7 +63,7 @@ export function createArrestClearance(T, rig, neck, arms) {
                     }
                 }
             }
-            if (leftSegment < 0) continue;
+            if (leftSegment < 0) break;
             offset.subVectors(left, right);
             if (offset.lengthSq() < 1e-8) offset.set(0, 0, 1);
             offset.setLength((.17 - closest) * .55);

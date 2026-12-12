@@ -1,0 +1,41 @@
+name: Four arcade browser verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/word-*.js'
+      - 'world/abc-*.js'
+      - 'world/game-play-*.js'
+      - 'world/with-coin.js'
+      - 'world/index.html'
+      - 'games/test/abc*'
+      - 'tools/test-four-arcade-browser.mjs'
+      - '.github/workflows/four-arcade-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [portrait, landscape, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ARCADE_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/arcade-http.log 2>&1 &
+          node tools/test-four-arcade-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arcade-${{ matrix.target }}
+          path: arcade-evidence/

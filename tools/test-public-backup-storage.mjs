@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import {publicKey,readLocal,validateBackup,fingerprint} from '../world/with-backup-core.mjs';
+const yes=['WITH.world.avatar.v1','WITH.world.avatar.presets.v1','WITH.world.checkpoint.v1','WITH.world.santa-poly.v1.mystery.v1','WITH.world.santa-poly.v1.normal-form.v1','WITH.world.santa-poly.v1.disciple.v1','WITH.world.portal-spellbook.v1','WITH.world.christmas-gift.v1','WITH.world.motion-loadout.v1','WITH.world.word-alchemist.book.v1','WITH.world.word-matching.reward.v1:abc','WITH.game-play.v1.world.drop-the-beat','WITH.game-play.v1.world.word-catch','WITH.game-play.v1.world.word-alchemist','WITH.game-play.v1.world.word-matching','running-on-abc-v1','with-world-abc-v1','with.meadow.ambience.v1','with-world-atmosphere-meadow','with-world-atmosphere-christmas'];
+const no=['WITH.admin.world.avatar.v1','WITH.game-play.v1.admin.word-catch','WITH.world.santa-poly.v1.test-complete','with.admin.meadow.ambience.v1','with-admin-christmas-atmosphere-v1','WITH.world.oauth.token','WITH.screen.direction.v2','WITH.backup.restore-pending.v1','jini-backup','with-abc-test-v1'];
+for(const k of yes)assert(publicKey(k),k);for(const k of no)assert(!publicKey(k),k);
+const m=new Map([...yes,...no].map(k=>[k,'sample']));const storage={length:m.size,key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null};assert.deepEqual(Object.keys(readLocal(storage)).sort(),yes.slice().sort());
+console.log('Public and test storage isolation checks passed');

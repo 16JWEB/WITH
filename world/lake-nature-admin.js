@@ -3,9 +3,9 @@ export function lakeNatureLayout(L,{norm,point,bed,paths,pathDistance,roads,obst
  let seed=51789;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const dist=(x,z,o)=>Math.hypot(x-o.x,z-o.z),clear=(x,z,r)=>obstacles.every(o=>dist(x,z,o)>o.r+r);
  const roadClear=(x,z,r)=>roads.every(o=>Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))>r);
- const terrace={x:-20,z:89,yaw:Math.atan2(-68,-38),w:8.1,d:5.2};
+ const terrace={x:-20,z:89,yaw:Math.atan2(-68,-38),w:11.8,d:5.2};
  const local=(u,v)=>({x:terrace.x+Math.cos(terrace.yaw)*u+Math.sin(terrace.yaw)*v,z:terrace.z-Math.sin(terrace.yaw)*u+Math.cos(terrace.yaw)*v});
- const benches=[-2,2].map((u,i)=>({...local(u ,-.50),id:'lake-view-'+(i+1),yaw:terrace.yaw,y:0,seatY:.87,front:local(u,1.15)}));
+ const benches=[-2.85,2.85].map((u,i)=>({...local(u ,-.50),id:'lake-view-'+(i+1),yaw:terrace.yaw,y:0,seatY:.87,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],front:local(u,1.15)}));
  const trees=[[-80,30],[-10,32],[-86,86],[-68,94]].map(([x,z])=>({x,z,h:7.3+rand()*1.8,phase:rand()*6.28})).filter(p=>clear(p.x,p.z,1.5)&&roadClear(p.x,p.z,1.8)&&pathDistance(p.x,p.z,paths)>3.7);
  const pads=[],fish=[],rocks=[],flowers=[];
  const nearTerrace=(x,z,r)=>{const dx=x-terrace.x,dz=z-terrace.z,c=Math.cos(terrace.yaw),s=Math.sin(terrace.yaw);return Math.abs(dx*c-dz*s)<terrace.w/2+r&&Math.abs(dx*s+dz*c)<terrace.d/2+r;};
@@ -371,11 +371,11 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
  const cv=document.createElement('canvas');cv.width=compact?128:256;cv.height=compact?256:512;const ctx=cv.getContext('2d');ctx.fillStyle='#ba905f';ctx.fillRect(0,0,cv.width,cv.height);for(let i=0;i<160;i++){const x=rand()*cv.width,y=rand()*cv.height;ctx.strokeStyle=i%3?'rgba(77,48,26,.16)':'rgba(255,224,177,.18)';ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+2,y+50,x-3,y+100,x+1,y+150);ctx.stroke();}
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?2:4;const wood=std(0xe2c19a,{map:tex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),dark=std(0x936b46,{map:tex}),planks=[];
  for(let i=0;i<Math.ceil(V.w/.33);i++)planks.push([-V.w/2+(i+.5)*V.w/Math.ceil(V.w/.33),-.004,0,V.w/Math.ceil(V.w/.33)-.014,.036,V.d]);batch(box,wood,planks,deck);
- for(const b of layout.benches){const g=new T.Group();g.position.set(b.x,0,b.z);g.rotation.y=b.yaw;root.add(g);const slats=[],frame=[];
+ for(const b of layout.benches){const g=new T.Group();g.position.set(b.x,0,b.z);g.rotation.y=b.yaw;g.scale.x=1.5;root.add(g);const slats=[],frame=[];
   for(let i=0;i<5;i++)slats.push([0,.80,-.40+i*.20,3.25,.14,.185]);for(let i=0;i<3;i++)slats.push([0,1.14+i*.22,-.53-i*.025,3.25,.19,.13,-.10]);for(const x of [-1.30,1.30]){for(const z of [-.31,.31])frame.push([x,.36,z,.17,.72,.18]);frame.push([x,1.05,-.55,.15,1.25,.17,-.10],[x,1.04,.04,.15,.12,.83],[x,.65,0,.16,.15,1.0]);}
   batch(box,wood,slats,g,true);batch(box,dark,frame,g,true);
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.91,0,3.5,1.85,1.38,g);pick.castShadow=false;pick.receiveShadow=false;pick.userData.benchId=b.id;benchTargets.push(pick);
-  for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
+  for(const d of [-1.9,-.95,0,.95,1.9]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.67,h:1.68,benchId:b.id,cameraSpheres:[{x,y:.76,z,r:.72},{x,y:1.36,z,r:.48}]});}
  }
  let last=-Infinity,lastWater=-Infinity,nearFlowers=true;function update(camera,t,waterTime=t,focus=camera.position,sun=null){clock.value=t;willowFocus.value.copy(focus);
   if(sun){

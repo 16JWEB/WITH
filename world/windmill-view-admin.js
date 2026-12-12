@@ -1,7 +1,7 @@
 // Stage 4 · terrain-following summit promenade, seated panorama, open timber fence and wildlife.
 export function summitViewLayout(heightAt){
  const cx=-57,cz=-57,point=(r,a)=>({x:cx+Math.sin(a)*r,z:cz+Math.cos(a)*r});
- const benches=[{id:'hill-view-southeast',a:Math.PI/4},{id:'hill-view-east',a:Math.PI*100/180}].map(({id,a})=>{const p=point(12.35,a),front=point(14,a);return {...p,id,yaw:a,front,seatY:.87,y:heightAt(p.x,p.z)};});
+ const benches=[{id:'hill-view-southeast',a:Math.PI/4},{id:'hill-view-east',a:Math.PI*100/180}].map(({id,a})=>{const p=point(12.35,a),front=point(14,a);return {...p,id,yaw:a,front,seatY:.87,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],y:heightAt(p.x,p.z)};});
  const fence=[];const start=Math.PI*27/180,end=Math.PI*146/180,segments=22;
  for(let i=0;i<=segments;i++){const p=point(15.65,start+(end-start)*i/segments);fence.push({...p,y:heightAt(p.x,p.z)});}
  return {cx,cz,benches,fence,terrace:{inner:4.55,outer:15.9,start:-Math.PI/15,end:Math.PI*150/180}};
@@ -39,7 +39,7 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
  const v=layout.terrace;paving(v.inner,v.outer,v.start,v.end,.026,border);paving(v.inner+.12,v.outer-.12,v.start,v.end,.033,stone);
  // Rounded, textured hardwood benches with independent interaction hitboxes.
  for(const b of layout.benches){
-  const group=new T.Group();group.name='Summit bench '+b.id;group.position.set(b.x,b.y,b.z);group.rotation.y=b.yaw;root.add(group);
+  const group=new T.Group();group.name='Summit bench '+b.id;group.position.set(b.x,b.y,b.z);group.rotation.y=b.yaw;group.scale.x=1.5;root.add(group);
   const planks=[],supports=[],bolts=[];
   for(let i=0;i<5;i++)planks.push([0,.80,-.40+i*.20,3.2,.14,.186]);
   for(let i=0;i<3;i++)planks.push([0,1.14+i*.22,-.53-(i*.025),3.2,.19,.13,-.11]);
@@ -51,7 +51,7 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
   supports.push([0,.49,0,2.6,.13,.18]);
   batch(rounded,wood,planks,group);batch(rounded,dark,supports,group);batch(sphere,iron,bolts,group);
   const pick=mesh(box,new T.MeshBasicMaterial({visible:false}),0,.91,0,3.45,1.85,1.38,group);pick.castShadow=false;pick.receiveShadow=false;pick.userData.benchId=b.id;benchTargets.push(pick);
-  for(const d of [-1.12,0,1.12]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.69,h:1.68,benchId:b.id,cameraSpheres:[{x,y:b.y+.76,z,r:.72},{x,y:b.y+1.36,z,r:.48}]});}
+  for(const d of [-1.9,-.95,0,.95,1.9]){const x=b.x+Math.cos(b.yaw)*d,z=b.z-Math.sin(b.yaw)*d;obstacles.push({x,z,r:.69,h:1.68,benchId:b.id,cameraSpheres:[{x,y:b.y+.76,z,r:.72},{x,y:b.y+1.36,z,r:.48}]});}
  }
  // Open-ended, two-rail curved fence. Keep the approach path and bench fronts unobstructed.
  const posts=[],caps=[],rails=[];

@@ -1,32 +1,45 @@
-import {isFever,rewardBreakdown} from './arcade-combo-reward.js?v=1';
 // WORD CATCH: deterministic round rules, data normalization and per-word history.
-export const MODES=Object.freeze({normal:{label:'노말',count:20,life:5,fall:12,coin:1},hard:{label:'하드',count:30,life:5,fall:8,coin:1.5},hell:{label:'헬',count:40,life:3,fall:6,coin:2}});
+const modeConfig=(label,count,life,fall,coin,fever,tiers)=>Object.freeze({label,count,life,fall,coin,fever,tiers:Object.freeze(tiers.map(Object.freeze))});
+export const MODES=Object.freeze({normal:modeConfig('노말',12,7,16,1,3,[[3,4],[6,6],[9,8],[12,12]]),hard:modeConfig('하드',18,6,12,1.5,4,[[5,8],[9,12],[14,18],[18,24]]),hell:modeConfig('헬',25,5,9,2,5,[[7,10],[13,16],[19,24],[25,35]])});
+export const isFever=combo=>Number.isSafeInteger(combo)&&combo>=5&&combo%5<3;
+export const maxReward=m=>Math.floor(m.count*m.coin)+m.tiers.reduce((n,[,coins])=>n+coins,0)+Array.from({length:m.count},(_,i)=>i+1).filter(isFever).length*m.fever;
+export function rewardBreakdown(score,best,feverHits,m,completed=true){
+ if(!completed)return {base:0,comboBonus:0,feverBonus:0,amount:0};
+ const base=Math.floor(score*m.coin),comboBonus=m.tiers.reduce((n,[threshold,coins])=>best>=threshold?n+coins:n,0),feverBonus=feverHits*m.fever;
+ return {base,comboBonus,feverBonus,amount:base+comboBonus+feverBonus};
+}
 export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고등'});
 export const normalize=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
 export function wordPool(rows,level){return rows.map(r=>({id:level+':'+normalize(r.word),word:r.word,answer:normalize(r.word),meaning:r.meaning,level,ipa:r.ipa||'',partOfSpeech:r.partOfSpeech||''})).filter(r=>r.answer&&typeof r.meaning==='string'&&r.meaning.trim());}
-export function lifetime(mode,word){return mode.fall+Math.min(3,Math.max(0,(word.answer.length-7)*.35));}
+export function lifetime(mode,word){return mode.fall+Math.min(5,Math.max(0,(word.answer.length-7)*.35));}
 export function selectWord(pool,active,history,random=Math.random){
  const available=pool.filter(w=>!active.some(a=>a.word.answer.startsWith(w.answer)||w.answer.startsWith(a.word.answer)));if(!available.length)return null;
  const weights=available.map(w=>{const h=history[w.id];return wordMastery(h).weak?3:!h?.appeared?2:1;});
  let n=random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<available.length;i++){n-=weights[i];if(n<0)return available[i];}return available.at(-1);
 }
-export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{}}){
+export const MIX_COUNTS=Object.freeze({normal:Object.freeze([6,4,2]),hard:Object.freeze([5,7,6]),hell:Object.freeze([4,9,12])});
+export function mixedSchedule(mode,random=Math.random){const levels=Object.keys(LEVELS),a=MIX_COUNTS[mode].flatMap((n,i)=>Array(n).fill(levels[i]));for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{},mixed=false}){
  const m=MODES[mode];if(!m||!pool.length)throw Error('Invalid round');
  const state={mode,elapsed:0,life:m.life,spawned:0,caught:0,missed:0,wrong:0,combo:0,best:0,feverHits:0,active:[],done:false,reason:null,newWords:0,repeat:0,results:[]};
- // All regular words get full fall time within 60s; up to 3s for longer final words.
+ // All regular words get full fall time within 60s; preserve the existing 3s round-end grace.
  const interval=(60-m.fall)/(m.count-1);
+ let wrongAt=null;const schedule=mixed?mixedSchedule(mode,random):null,used=new Set();
+ function expireWrong(at){if(wrongAt!==null&&at-wrongAt>=1){state.combo=0;wrongAt=null;}}
+ function corrected(){expireWrong(state.elapsed);wrongAt=null;}
+ function commitWrong(){if(wrongAt!==null){state.combo=0;wrongAt=null;}}
  const known=new Set(Object.keys(history).filter(id=>history[id]?.caught>0));
  const emit=(kind,card,extra={})=>onEvent({kind,word:card.word,seq:card.seq,...extra});
  function finish(reason){if(state.done)return;state.done=true;state.reason=reason;for(const c of state.active)emit('cancelled',c);state.active=[];}
  function advance(to){
-  if(state.done||!Number.isFinite(to))return;to=Math.max(state.elapsed,Math.min(63,to));
+  if(state.done||!Number.isFinite(to))return;to=Math.max(state.elapsed,Math.min(63,to));expireWrong(to);
   while(!state.done){
    const spawnAt=state.spawned<m.count?state.spawned*interval:Infinity;
    const expireAt=Math.min(...state.active.map(c=>c.deadline),Infinity);
    const next=Math.min(spawnAt,expireAt);if(!Number.isFinite(next)||next>to+1e-8)break;state.elapsed=next;
    // Expire before spawning at the same instant; never charge more than remaining lives.
-   if(expireAt<=spawnAt){const c=state.active.find(a=>a.deadline===expireAt);state.active=state.active.filter(a=>a!==c);state.missed++;state.combo=0;state.life--;state.results.push({word:c.word,kind:'missed'});emit('missed',c);if(state.life<=0){finish('gameover');break;}}
-   else{const word=selectWord(pool,state.active,history,random);if(!word){finish('empty');break;}const card={seq:++state.spawned,word,created:next,deadline:next+lifetime(m,word),wrong:0};state.active.push(card);emit('appeared',card);}
+   if(expireAt<=spawnAt){const c=state.active.find(a=>a.deadline===expireAt);state.active=state.active.filter(a=>a!==c);state.missed++;state.combo=0;wrongAt=null;state.life--;state.results.push({word:c.word,kind:'missed'});emit('missed',c);if(state.life<=0){finish('gameover');break;}}
+   else{const remaining=mixed?pool.filter(w=>!used.has(w.answer)):pool,target=schedule?.[state.spawned];const word=(target?selectWord(remaining.filter(w=>w.level===target),state.active,history,random):null)||selectWord(remaining,state.active,history,random)||selectWord(pool,state.active,history,random);if(!word){finish('empty');break;}used.add(word.answer);const card={seq:++state.spawned,word,created:next,deadline:Math.min(63,next+lifetime(m,word)),wrong:0};state.active.push(card);emit('appeared',card);}
    if(state.spawned===m.count&&!state.active.length){finish('clear');break;}
   }
   if(!state.done)state.elapsed=to;
@@ -35,14 +48,14 @@ export function createRound({mode,pool,history={},random=Math.random,onEvent=()=
  function type(value){
   if(state.done)return null;const answer=normalize(value);if(!answer)return null;
   const card=state.active.find(c=>c.word.answer===answer);if(!card)return null;
-  state.active=state.active.filter(c=>c!==card);state.caught++;state.combo++;state.best=Math.max(state.best,state.combo);if(isFever(state.combo))state.feverHits++;
+  corrected();state.active=state.active.filter(c=>c!==card);state.caught++;state.combo++;state.best=Math.max(state.best,state.combo);if(isFever(state.combo))state.feverHits++;
   const fresh=!known.has(card.word.id);known.add(card.word.id);if(fresh)state.newWords++;else state.repeat++;
   const ms=Math.round((state.elapsed-card.created)*1000);state.results.push({word:card.word,kind:'caught',ms});emit('caught',card,{ms,clean:!card.wrong,fresh});
   if(state.spawned===m.count&&!state.active.length)finish('clear');return card;
  }
- function wrong(prefix){if(state.done)return;state.wrong++;state.combo=0;const c=state.active.find(a=>a.word.answer.startsWith(normalize(prefix)));if(c)c.wrong++;}
- const breakdown=(preview=false)=>rewardBreakdown(state.caught,state.best,state.feverHits,m.coin,preview||state.reason==='clear'||state.reason==='gameover');
- return {state,advance,type,wrong,abort:()=>finish('abort'),breakdown,reward:()=>breakdown().amount};
+ function wrong(prefix){if(state.done)return;state.wrong++;expireWrong(state.elapsed);if(wrongAt===null)wrongAt=state.elapsed;const c=state.active.find(a=>a.word.answer.startsWith(normalize(prefix)));if(c)c.wrong++;}
+ const breakdown=(preview=false)=>rewardBreakdown(state.caught,state.best,state.feverHits,m,preview||state.reason==='clear'||state.reason==='gameover');
+ return {state,advance,type,wrong,corrected,commitWrong,abort:()=>finish('abort'),breakdown,reward:()=>breakdown().amount};
 }
 export function updateRecord(old,event){
  const r=old?{...old}:{id:event.word.id,appeared:0,caught:0,missed:0,cancelled:0,clean:0,totalMs:0,bestMs:null};

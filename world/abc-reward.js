@@ -1,14 +1,18 @@
-import {rewardBreakdown} from './arcade-combo-reward.js?v=1';
+
 // Local arcade reward policy. Wallet transactions commit the reward exactly once per run ID.
-export const ABC_BASE=Object.freeze({practice:10,normal:20,hard:35,hell:50});
+export const ABC_BASE=Object.freeze({practice:5,normal:10,hard:12,hell:15});
+export const ABC_MAX=Object.freeze({practice:5,normal:16,hard:22,hell:30});
+const TIERS={practice:[],normal:[[5,1],[10,1],[20,1],[26,1]],hard:[[5,1],[10,1],[20,2],[26,2]],hell:[[5,1],[10,2],[20,3],[26,3]]};
+const FEVER_MAX={practice:0,normal:2,hard:4,hell:6};
 const known=m=>Object.prototype.hasOwnProperty.call(ABC_BASE,m);
+export function previewAbcReward(mode,s){const valid=n=>Number.isSafeInteger(n)&&n>=0;if(!known(mode)||!s||![s.hits,s.best,s.feverHits].every(valid)||s.hits>26||s.best>s.hits||s.feverHits>s.hits)return null;const base=Math.floor(s.hits*ABC_BASE[mode]/26),comboBonus=TIERS[mode].reduce((n,[k,c])=>n+(s.best>=k?c:0),0),feverBonus=Math.floor(Math.min(14,s.feverHits)*FEVER_MAX[mode]/14);return {base,comboBonus,feverBonus,amount:Math.min(ABC_MAX[mode],base+comboBonus+feverBonus)};}
 export function calculateAbcReward(mode,s){
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
  if(!known(mode)||!s||!valid(s.hits)||!valid(s.misses)||!valid(s.wrong)||!valid(s.best)||s.hits+s.misses!==26||s.best>s.hits||s.wrong>Number.MAX_SAFE_INTEGER-26||(mode==='practice'&&s.misses!==0))return {ok:false,code:'invalid'};
  const accuracy=Math.round(100*s.hits/(26+s.wrong));
  const feverHits=s.feverHits??0;
- if(!valid(feverHits)||feverHits>s.hits||(s.best<10&&feverHits>0))return {ok:false,code:'invalid'};
- const breakdown=rewardBreakdown(s.hits,s.best,feverHits,ABC_BASE[mode]/26);
+ if(!valid(feverHits)||feverHits>s.hits||(s.best<5&&feverHits>0))return {ok:false,code:'invalid'};
+ const breakdown=previewAbcReward(mode,{hits:s.hits,best:s.best,feverHits});
  return {ok:true,accuracy,...breakdown,bonus:breakdown.comboBonus+breakdown.feverBonus,eligible:breakdown.amount>0};
 }
 export function createAbcRewardSession({wallet,canAccess,newId=()=>globalThis.crypto.randomUUID()}){

@@ -337,6 +337,17 @@ function usagiBodyProxies(T,rig,mesh){
  return [[center.clone().add(new T.Vector3(0,-half,0)),center.clone().add(new T.Vector3(0,half,0)),radius]];
 }
 
+// Keep authored grips, crossed digits, and floor work out of automatic separation.
+// Normalize the cue to the source palm width so it is independent of avatar size.
+function protectUsagiFingerPose(p,s){
+ const hand=handPoints(p,s.digit),width=hand[1][0].distanceTo(hand[4][0]);
+ if(!Number.isFinite(width)||width<.005)return true;
+ for(let i=0;i<hand.length;i++)for(let j=i+1;j<hand.length;j++){
+  for(let u=1;u<4;u++)for(let v=1;v<4;v++)if(hand[i][u].distanceTo(hand[j][v])<width*.28)return true;
+ }
+ return false;
+}
+
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
@@ -368,6 +379,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
  const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
  const clearance=proxies?createPmxBodyClearance(T,rig,{sides:nativeSides,bodyProxies:proxies,aimArm:aimArrest2Arm}):null;
+ const protectedFingers=[true,true];
+ const limbClearance=enableClearance?createPmxLimbClearance(T,rig,{sides:nativeSides,aimArm:aimArrest2Arm,protectFinger:side=>protectedFingers[side.index],allowLegCorrection:false}):null;
  function restorePose(){rig.position.copy(rootP);rig.quaternion.copy(rootQ);for(const {n,p,q} of nodes){n.position.copy(p);n.quaternion.copy(q);}rig.updateMatrixWorld(true);}
  function minFoot(part){
   const skin=part.leg.skin,g=skin.geometry.attributes.position,p=V();skin.updateMatrixWorld(true);
@@ -384,7 +397,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -426,6 +439,9 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   rig.updateMatrixWorld(true);
   const shoulderWidth=parts[0].arm.bones[0].getWorldPosition(V()).distanceTo(parts[1].arm.bones[0].getWorldPosition(V()));
   clearance?.apply(seconds,{protectSide:side=>{const w=side.arm[2].getWorldPosition(V());return support[2]>.05||w.y-(heightAt?heightAt(w.x,w.z):baseFloor)<=shoulderWidth*.8;}});
+  for(let i=0;i<parts.length;i++)protectedFingers[i]=support[2]>.05||protectUsagiFingerPose(p,parts[i].s);
+  limbClearance?.apply(seconds);
+  if(limbClearance)for(const {hand} of parts)hand.updateShape(hand.amount);
   rig.updateMatrixWorld(true);
   Object.assign(motion,{floor:support[2],air:Math.max(...support)<.05,reset:seconds===0});lastTime=seconds;
  },dispose(){if(disposed)return;disposed=true;clearance?.reset();for(const {arm,hand,original} of parts){hand.reset();arm.skin.geometry=original;arm.skin.updateMorphTargets();}restorePose();}};

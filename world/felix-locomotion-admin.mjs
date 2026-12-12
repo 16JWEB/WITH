@@ -45,6 +45,12 @@ export function createFelixLocomotion(T,{mesh,group}){
  const sample=low.filter((_,j)=>j%Math.max(1,Math.ceil(low.length/192))===0),sv=V();
  function soleY(){if(!group.parent||!sample.length)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of sample){mesh.applyBoneTransform(j,sv.fromBufferAttribute(gp,j));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}return y;}
  const soleFloor=soleY();
+ // Stratified actual skin samples: include extremities and each height band.
+ const aerialSamples=new Set(sample),bands=Array.from({length:16},()=>[]);
+ for(let j=0;j<gp.count;j++){const b=Math.min(15,Math.max(0,Math.floor((gp.getY(j)-minY)/Math.max(1e-6,maxY-minY)*16)));bands[b].push(j);}
+ for(const band of bands){const stride=Math.max(1,Math.ceil(band.length/48));for(let j=0;j<band.length;j+=stride)aerialSamples.add(band[j]);}
+ function bodyFloorY(){if(!group.parent)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of aerialSamples){mesh.applyBoneTransform(j,sv.fromBufferAttribute(gp,j));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}return y;}
+ let aerialClearance=0,landingContact=null;
  const e=new T.Euler(0,0,0,'XYZ');
  function rotate(b,x=0,y=0,z=0){b.quaternion.copy(rest.get(b)).multiply(Q().setFromEuler(e.set(x*rad,y*rad,z*rad))).normalize();}
  function aim(b,a,d){b.updateWorldMatrix(true,false);const v=d.normalize().applyQuaternion(mesh.getWorldQuaternion(Q())).applyQuaternion(b.getWorldQuaternion(Q()).invert());b.quaternion.multiply(Q().setFromUnitVectors(a,v)).normalize();b.updateWorldMatrix(false,true);}
@@ -60,7 +66,7 @@ export function createFelixLocomotion(T,{mesh,group}){
  }
  let phase=0,gait=0,run=0,mode='ground',age=0,from=null,lead=1,landing=Infinity,lastAir=false;
  const capture=()=>controlled.map(b=>b.quaternion.clone());
- function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));setSpin(0);group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;}
+ function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));setSpin(0);group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;aerialClearance=0;landingContact=null;}
  function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
   const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
@@ -84,7 +90,7 @@ export function createFelixLocomotion(T,{mesh,group}){
    const scissor=flight?smooth((p-.06)/.24)*(1-smooth((p-.70)/.28)):0;
    const exit=flight?smooth((p-.75)/.25):land?1-smooth(p):0;
    const turn=lead*(32*coil+68*lift*(1-coil));
-   aerialRoll=flight?Math.PI*2*smooth((p-.035)/.91):0;
+   aerialRoll=flight?front*Math.PI*2*smooth((p-.035)/.91):0;
    aerialYaw=turn*rad;
    rotate(waist,front*(12*coil+6*lift+8*absorb),lead*8*lift,lead*5*lift);
    rotate(hips,0,-lead*7*lift,lead*7*scissor);
@@ -133,6 +139,17 @@ export function createFelixLocomotion(T,{mesh,group}){
   if(!air&&mode==='ground'&&fast<.25){const actual=soleY();if(Number.isFinite(soleFloor)&&Number.isFinite(actual))floorAdjust=clamp(soleFloor-actual,-.35,.45);}
   group.position.y=baseY+(air?Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale):floorAdjust);
   group.updateMatrixWorld(true);
+  // Correct only the visual carrier; never change collision or travel root.
+  if(mode==='skill-flight'&&air&&Number.isFinite(soleFloor)){
+   const p=clamp(Number(dashJump.progress)||0,0,1),min=bodyFloorY(),margin=.015*Math.sin(Math.PI*p);
+   const needed=Number.isFinite(min)?Math.max(0,soleFloor+margin-min):0;
+   aerialClearance=Math.max(needed,aerialClearance*Math.exp(-18*dt));
+   group.position.y+=aerialClearance;landingContact=null;
+  }else if((mode==='skill-land'||mode==='skill-prep')&&!air&&Number.isFinite(soleFloor)){
+   aerialClearance=0;const min=soleY();if(Number.isFinite(min))group.position.y+=soleFloor-min;
+   landingContact=soleY()-soleFloor;
+  }else{aerialClearance=0;landingContact=null;}
+  group.updateMatrixWorld(true);
  }
- return {update,reset,dispose:reset};
+ return {update,reset,dispose:reset,get aerialDiagnostics(){return {clearanceCorrection:aerialClearance,landingContact,bodySamples:aerialSamples.size};}};
 }

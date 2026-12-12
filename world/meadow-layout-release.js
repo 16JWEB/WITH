@@ -1,12 +1,12 @@
 // Released complete meadow snapshot, with lake, waterfall, bridge and nature.
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
-import {buildTulipGarden} from './tulip-garden-release.js?v=3';
+import {buildTulipGarden} from './tulip-garden-release.js?v=4';
 import {buildSummitView} from './windmill-view-release.js?v=3';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,createLakeBoundary,buildLakeStage1} from './lake-landscape-release.js?v=2';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=3';
-import {buildWaterfall} from './waterfall-release.js?v=2';
+import {buildWaterfall} from './waterfall-release.js?v=3';
 import {buildLakeWater} from './lake-water-release.js?v=1';
-import {buildLakeNature} from './lake-nature-release.js?v=3';
+import {buildLakeNature} from './lake-nature-release.js?v=4';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;
@@ -134,7 +134,7 @@ export function buildMeadowReleased(T,{compact=false}={}){
  batch(cyl,bark,trunks,true);batch(ball,white,crowns,true);
  const stems=[],petals=[],centers=[];for(let i=0;i<300;i++){const x=30+(rand()-.5)*16,z=15+(rand()-.5)*16,h=.25+rand()*.25,c=[0xffc8d8,0xffedb4,0xf5f3e6,0xc6b1e6][i%4];stems.push([x,h/2,z,.022,h,.022,0]);centers.push([x,h,z,.07,.05,.07,0]);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;petals.push([x+Math.cos(a)*.09,h,z+Math.sin(a)*.09,.08,.045,.08,0,c]);}}
  batch(cyl,green,stems);batch(ball,white,petals);batch(ball,mat(0xe9b743),centers);
- return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:walkSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
+ return {root,obstacles:obstacles.filter(o=>!o.waterBoundary),lakeBoundary:createLakeBoundary(meadowLakeSpec),benches,benchTargets,heightAt:walkSurfaceHeight,hillCameraLimit,hillAirOffset,hillMesh:hill,terrainSurfaces:[hill,bridge.surface],limit:layout.limit,spawn:layout.spawn,expansion:{root:outer,obstacles:[],layout,update(camera,focus,sun){cherry.userData.updateAppearanceLod?.(camera);garden.update(camera,gardenTime);view.update(camera,gardenTime);waterfall.update(camera,gardenTime);lakeWater.update(camera,gardenTime);lakeNature.update(camera,gardenTime,lakeWater.water.material.uniforms.lakeClock.value,focus,sun);}},update(t){mill.update(t);gardenTime=t;}};
 }
 
 // Approved central garden geometry snapshot from admin meadow.
@@ -247,6 +247,12 @@ export function buildCentralTreeVariant(T,id,{compact=false}={}){
  shape.closePath();const geo=new T.ShapeGeometry(shape,compact?5:9),mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide}),leaves=new T.InstancedMesh(geo,mat,p.foliage.length),dummy=new T.Object3D();
  for(const [i,l] of p.foliage.entries()){dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(l.rx,l.ry,l.rz);dummy.scale.setScalar(l.size);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(l.color));}
  leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();leaves.castShadow=true;leaves.receiveShadow=true;root.add(leaves);
+ // Keep every blossom instance, transform, color and size. Reduce only the outline samples of distant petals.
+ if(id==='cherry'){
+  const distantShape=new T.Shape(),n=20;for(let i=0;i<=n;i++){const a=i*Math.PI*2/n,r=.72+.25*Math.cos(5*a),x=Math.cos(a)*r,y=Math.sin(a)*r;i?distantShape.lineTo(x,y):distantShape.moveTo(x,y);}distantShape.closePath();
+  const distantGeo=compact?geo:new T.ShapeGeometry(distantShape,5);let far=false;
+  root.userData.updateAppearanceLod=camera=>{const zoom=Math.tan((camera.fov||54)*Math.PI/360)/Math.tan(54*Math.PI/360),d=Math.hypot(camera.position.x,camera.position.y-7,camera.position.z)*zoom,next=d>(far?42:48);if(next!==far){far=next;leaves.geometry=far?distantGeo:geo;}};
+ }
  // No opaque sphere cores: individual blossoms and leaf silhouettes form the entire crown.
  return root;
 }

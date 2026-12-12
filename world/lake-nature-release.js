@@ -126,7 +126,8 @@ export function willowLeafSprigData(kind,detail=2){
  const p=[],c=[],ix=[],tau=Math.PI*2;
  // A spray contains three bowed branchlets, covered in overlapping narrow lanceolate leaves.
  // Upper sprays arch upward first, long curtain sprays arc outward and then hang.
- const shoots=detail===0?2:3,leaves=detail===2?18:detail===1?13:8;
+ // Appearance trial: keep every branchlet and leaf, simplify only distant leaf folds.
+ const shoots=3,leaves=18;
  const vertical=kind===0?1.02:kind===1?1.78:2.48;
  const width=kind===0?.76:kind===1?.62:.47;
  function center(t,j){const a=(j-(shoots-1)/2)*.88;const reach=width*(.20*t+.80*Math.sin(t*Math.PI/2)),rise=kind===0?.95:kind===1?.36:.20;
@@ -147,7 +148,7 @@ export function willowLeafSprigData(kind,detail=2){
    put([mid[0],mid[1]+.045,mid[2]],light);
    put([mid[0]-cross[0]*w,mid[1]-.025,mid[2]-cross[2]*w],color);
    put(tip,dark);
-   ix.push(base,base+1,base+2,base,base+2,base+3,base+1,base+4,base+2,base+2,base+4,base+3);
+   if(detail===0)ix.push(base,base+1,base+3,base+1,base+4,base+3);else ix.push(base,base+1,base+2,base,base+2,base+3,base+1,base+4,base+2,base+2,base+4,base+3);
   }
  }
  return {positions:p,colors:c,indices:ix,leaves:shoots*leaves};
@@ -352,7 +353,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
   const wood=new T.Mesh(willowGeo,bark);wood.name='Curved tapered willow skeleton';wood.castShadow=true;wood.receiveShadow=true;wood.customDepthMaterial=woodDepth;root.add(wood);
   const rows=willowFoliageRows(tree,data.rows,data.curves[0].end),groups=[];
   for(let kind=0;kind<3;kind++){
-   const all=rows.filter(r=>r.kind===kind),nearRows=compact?all.filter((r,i)=>r.anchor<0||i%3!==2):all,midRows=all.filter((r,i)=>r.anchor<0||i%2===0),farRows=all.filter((r,i)=>r.anchor<0||i%4===0);
+   const all=rows.filter(r=>r.kind===kind),nearRows=all,midRows=all,farRows=all;
    const near=batch(foliageGeos[compact?1:2][kind],frondMat,nearRows.map(r=>r.transform),root,false),mid=batch(foliageGeos[1][kind],frondMat,midRows.map(r=>r.transform),root,false),far=batch(foliageGeos[0][kind],frondMat,farRows.map(r=>r.transform),root,false);
    for(const o of [near,mid,far]){if(o.boundingSphere)o.boundingSphere.radius+=.55;o.visible=false;}
    far.customDepthMaterial=leafDepth;groups.push({near,mid,far});
@@ -386,7 +387,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    willowLight.sun.value.set(dx/n,dz/n);
   }const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);
   for(const a of canopies){
-   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),lod=Math.min(camera.userData?.withScenicView?2:3,willowLod(dd,a.lod,compact));
+   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),lod=Math.min(2,willowLod(dd,a.lod,compact));
    const shadow=dd<(compact?16:26)+(a.shadow?2:-2)&&lod<2;
    if(lod!==a.lod||shadow!==a.shadow){a.lod=lod;a.shadow=shadow;a.wood.visible=lod<3;a.wood.castShadow=dd<(compact?40:65);
     for(const g of a.groups){g.near.visible=lod===0;g.mid.visible=lod===1;g.far.visible=lod===2||shadow;g.far.material=shadow?a.proxyMat:a.frondMat;g.far.castShadow=shadow;}

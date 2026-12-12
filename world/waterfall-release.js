@@ -51,7 +51,7 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
   for(const j of [0,ny])for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1;idx.push(a,b,a+count,b,b+count,a+count);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
  }
- const waterMat=flowMaterial(),near=new T.Mesh(curtain(compact?24:48,compact?28:56),waterMat),far=new T.Mesh(curtain(12,16),waterMat);
+ const waterMat=flowMaterial(),near=new T.Mesh(curtain(compact?24:48,compact?28:56),waterMat),far=new T.Mesh(curtain(compact?16:24,compact?20:28),waterMat);
  near.name='Near 3D falling water';far.name='Distant 3D falling water';near.receiveShadow=true;far.receiveShadow=true;near.castShadow=false;far.castShadow=false;root.add(near,far);near.visible=false;
  let seed=12837;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  function pool(count,geo,material,name){const m=new T.InstancedMesh(geo,material,count);m.name=name;m.frustumCulled=false;m.castShadow=false;m.receiveShadow=false;if(T.DynamicDrawUsage!==undefined)m.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(m);return m;}
@@ -78,7 +78,7 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
  let last=-Infinity;function put(m,i,x,y,z,sx,sy,sz){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);}
  function update(camera,t){
   const dx=camera.position.x-impact.x,dz=camera.position.z-impact.z,d=Math.hypot(dx,dz);root.visible=!!camera.userData?.withScenicView||d<(compact?155:215);if(!root.visible){last=-Infinity;return;}
-  clock.value=t;near.visible=d<(compact?48:76);far.visible=!near.visible;
+  clock.value=t;const zoom=Math.tan((camera.fov||54)*Math.PI/360)/Math.tan(54*Math.PI/360),threshold=compact?48:76;near.visible=d*zoom<threshold+(near.visible?4:-4);far.visible=!near.visible;
   const wasActive=foam.visible,wasDetail=spray.visible;
   const inView=camera.userData?.withEffectVisible?.(impact.x+4,3,impact.z,20)??true;
   const active=inView&&d<(compact?62:95),detail=inView&&d<(compact?36:58);

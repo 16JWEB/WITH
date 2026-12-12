@@ -1882,7 +1882,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview-section{display:flex!important;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0;overflow:hidden}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview{height:auto;flex:1 1 auto;min-height:0}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-preview-section>h3,html body #avatarInventory[data-inventory-tab=motion] .preview-tools{flex:0 0 auto}
-   html body #avatarInventory[data-inventory-tab=motion] .avatar-scroll{width:100%;min-height:0;overflow:hidden;padding:0}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-scroll{width:100%;height:100%;min-height:0;overflow:hidden;padding:0;box-sizing:border-box}
    html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:0}
    html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
    html body #avatarInventory[data-inventory-tab=motion] .with-motion-panel [data-tabs]{flex:0 0 auto;padding:0 0 3px}
@@ -4680,7 +4680,7 @@ function makeScarf(){
 
    /* Dance: reserve a real viewport; only the catalog scrolls. */
    /* Inventory motion tabs are outside the scroll area, immediately under the primary tabs. */
-   html body #avatarInventory .inventory-motion-tabs:not([hidden]){display:block;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0}
+   html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs] button{min-width:0;min-height:30px;padding:2px 1px;font-size:11px;white-space:nowrap}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-rows:minmax(0,1fr) minmax(0,45%)}

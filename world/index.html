@@ -5014,14 +5014,14 @@ function makeScarf(){
      target={group,model,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
     }else target=currentArrest2Preview();
     let move=null;try{if(!rockActive&&nativeFactories?.[target.id])move=nativeFactories[target.id](T,{mesh:target.original,group:target.original.parent});}catch(e){target.dispose();throw e;}
-    idleCharacterPreview={source,target,move};move?.update(0,{speed:0});previewRig.visible=false;previewDirty=true;
+    const bindPose=move&&mapParams.has('pmxVerify')?target.original.skeleton.bones.map(b=>b.quaternion.clone()):null;idleCharacterPreview={source,target,move,bindPose};move?.update(0,{speed:0});previewRig.visible=false;previewDirty=true;
     if(!previewStatus.textContent.startsWith('안무 미리보기 실패')&&!previewStatus.textContent.startsWith('안무 미리보기 오류'))previewStatus.textContent=target.label+(fashionMode?' · 미지원 의상 착용 불가':' · 현재 캐릭터');
    }catch(e){previewRig.visible=false;previewStatus.textContent='현재 캐릭터 미리보기 준비 중';previewDirty=true;console.warn('Current character preview unavailable',e);}
   }
   function resetPreviewItemIdle(){if(!previewRig)return;for(const map of [previewItems,fashionPreviewItems]){moonCostume?.stepMoonIdle(T,map.get('moon-wand'),0,false,previewRig);royalCostume?.stepRoyalItem(T,map.get('royal-fan'),0,false,previewRig);}const p=motionPreviewState;if(p)pikachuElectric?.stepPikachuElectric(T,previewRig,p.bridge.limbs,0,false,()=>{},false,{silent:true});}
   function stepPreviewIdle(now){
    if(previewIdleAt&&now-previewIdleAt<40)return;const dt=previewIdleAt?Math.min(.1,Math.max(0,(now-previewIdleAt)/1000)):0;previewIdleAt=now;previewIdleAge+=dt;
-   if(idleCharacterPreview){const p=idleCharacterPreview;if(p.move){p.move.update(dt,{speed:0,blocked:false});p.target.original.skeleton.update();}else if(p.target.model){p.target.model.position.copy(p.source.position);p.target.model.quaternion.copy(p.source.quaternion);p.target.model.scale.copy(p.source.scale);}p.target.group.updateMatrixWorld(true);previewDirty=true;return;}
+   if(idleCharacterPreview){const p=idleCharacterPreview;if(p.move){p.move.update(dt,{speed:0,blocked:false});p.target.original.skeleton.update();if(p.bindPose&&previewCanvas){const bones=p.target.original.skeleton.bones;previewCanvas.dataset.idlePoseDelta=String(Math.max(...bones.map((b,i)=>b.quaternion.angleTo(p.bindPose[i]))));}}else if(p.target.model){p.target.model.position.copy(p.source.position);p.target.model.quaternion.copy(p.source.quaternion);p.target.model.scale.copy(p.source.scale);}p.target.group.updateMatrixWorld(true);previewDirty=true;return;}
    if(!previewRig.visible)return;
    const p=prepareMotionPreview();if(!p.driver)resetMotionPose(p);p.driver.poseCharacter(dt,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:previewIdleAge});p.bridge.sync({dt,blendKey:'normal'});
    const map=fashionMode?fashionPreviewItems:previewItems,visible=id=>{const o=map.get(id);return o?.visible?o:null;},wand=visible('moon-wand'),fan=visible('royal-fan'),tail=visible('pikachu-tail');

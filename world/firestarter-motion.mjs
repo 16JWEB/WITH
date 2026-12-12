@@ -1,6 +1,6 @@
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
-import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {decodeSharedDance,resolveDanceSkeleton,repairRotationTrack} from './shared-dance-retarget.mjs';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
@@ -337,6 +337,30 @@ function usagiBodyProxies(T,rig,mesh){
  return [[center.clone().add(new T.Vector3(0,-half,0)),center.clone().add(new T.Vector3(0,half,0)),radius]];
 }
 
+// Bake the existing short-limb solver in facing-relative space, without touching
+// the actual bones. Apply only additive rotation corrections at the shared clock.
+function buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis){
+ const Q=()=>new T.Quaternion(),V=()=>new T.Vector3();
+ const rigInverse=rig.getWorldQuaternion(Q()).invert();
+ return parts.map(({s,arm})=>{
+  const bones=arm.bones,rest=bones.map(b=>b.quaternion.clone());
+  const axes=bones.map((b,i)=>i<2?b.worldToLocal(bones[i+1].getWorldPosition(V())).normalize():V().set(0,-1,0));
+  const restAxes=axes.map((v,i)=>v.applyQuaternion(rest[i]).normalize());
+  const parentBasis=rigInverse.clone().multiply(bones[0].parent.getWorldQuaternion(Q()));
+  const tracks=[[],[],[]];
+  for(let i=0;i<clip.count;i++){
+   const p=sample(i/clip.fps),h=hip(p),[a,b,c]=s.arm,hs=handPoints(p,s.digit);
+   let parent=frameBasis(T,delta(h,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis).multiply(parentBasis);
+   const dirs=[delta(p[a],p[b]),delta(p[b],p[c]),delta(p[c],hs[2][0])];
+   for(let j=0;j<3;j++){
+    const direction=dirs[j],local=direction.lengthSq()<1e-8?rest[j].clone():Q().setFromUnitVectors(restAxes[j],direction.normalize().applyQuaternion(parent.clone().invert())).multiply(rest[j]);
+    parent=parent.clone().multiply(local).normalize();tracks[j].push(parent);
+   }
+  }
+  return tracks.slice(1).map(track=>repairRotationTrack(T,track));
+ });
+}
+
 // Keep authored grips, crossed digits, and floor work out of automatic separation.
 // Normalize the cue to the source palm width so it is independent of avatar size.
 function protectUsagiFingerPose(p,s){
@@ -351,7 +375,7 @@ function protectUsagiFingerPose(p,s){
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -375,6 +399,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   ]);
   return {s,arm,leg,hand,original,drivers};
  });
+ const continuity=enableContinuity?buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis):null;
  const meshBody=body??rig.getObjectByName('Sculpted seamless head and body');
  const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
  const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
@@ -397,7 +422,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -424,6 +449,19 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
     });
    });
    hand.applyJointQuaternions(.94,quats);
+  }
+  if(continuity&&support[2]<=.05){
+   const frame=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(frame),j=Math.min(i+1,clip.count-1),u=frame-i;
+   for(let side=0;side<parts.length;side++){
+    const arm=parts[side].arm.bones,raw=arm.slice(1).map(b=>b.getWorldQuaternion(Q()));
+    // Preserve the source palm target when correcting the parent forearm.
+    for(let k=0;k<2;k++){
+     const bone=arm[k+1],track=continuity[side][k].corrections;
+     const change=track[i].clone().slerp(track[j],u);
+     const desired=facing.clone().multiply(change).multiply(facing.clone().invert()).multiply(raw[k]);
+     bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired)).normalize();bone.updateWorldMatrix(false,true);
+    }
+   }
   }
   rig.updateMatrixWorld(true);
   const scale=Math.max(.0001,Math.abs(parent?.getWorldScale(V()).y??1));

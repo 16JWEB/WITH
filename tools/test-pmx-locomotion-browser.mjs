@@ -117,9 +117,51 @@ try{
    motion.reset();motion.update(1/60,{air:true,jumpCount:1,jumpHeight:.8,verticalSpeed:1});const jumpY=group.position.y*parent.scale.y;
    motion.reset();const skate=createPmxSkate(T,{mesh,group}),restPose=capture(),beforeQ=group.quaternion.clone();let glide=0,flight=0;for(let i=0;i<30;i++){skate.update(1/60,{skate:{stage:'glide',weight:1,support:0,yaw:0}});glide=Math.max(glide,delta(restPose,capture()));}for(let i=0;i<73;i++){const p=i/72;skate.update(1/60,{jumpHeight:.8,skate:{stage:'flight',progress:p,support:1,yaw:9*Math.PI*p}});flight=Math.max(flight,delta(restPose,capture()));}const skateY=group.position.y*parent.scale.y,backward=Math.abs(group.quaternion.dot(beforeQ));skate.reset();const restored=Math.abs(group.quaternion.dot(beforeQ));results.push({id,bones:mesh.skeleton.bones.length,walk,dash,seated,seatY,seatContact,jumpY,glide,flight,skateY,backward,restored,...(id==='leni'?{hopMin,hopMax,airFrames}:{nativePitch,idlePitch})});motion.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();
   }
+  // Five actual native members, including repeated copies of the same character.
+  // One source clock; distinct meshes, bone instances and per-member correction history.
+  const {createFormationAssetPool,createIndependentPmxMember}=await import('/world/formation-character-admin.mjs');
+  const {createFormationDanceClock}=await import('/world/formation-dance-clock-admin.mjs?v=2');
+  const assets=createFormationAssetPool(()=>true),clock=createFormationDanceClock(),members=[];
+  try{
+   for(const [i,id] of ['leni','felix','leni','felix','leni'].entries()){
+    const root=new T.Group();root.position.x=(i-2)*3;
+    const member=await createIndependentPmxMember(T,{id,root,playerScale:1,assets,canAccess:()=>true});
+    members.push({member,root,rootPosition:root.position.clone()});
+   }
+   const readyDeadline=performance.now()+15000;
+   while(!members.every(({member})=>member.danceReady)){
+    if(members.some(({member})=>member.danceError)||performance.now()>readyDeadline)throw Error('Formation source not ready');
+    await new Promise(resolve=>setTimeout(resolve,50));
+   }
+   const boneSet=new Set();
+   for(const {member} of members)for(const bone of member.mesh.skeleton.bones){if(boneSet.has(bone))throw Error('Shared mutable bone across formation');boneSet.add(bone);}
+   clock.begin('firestarter');
+   const samples=[0,.25,1,3,5.25,7.18,7.9,8.01,10,12,14,16,17.5];
+   let independent=0,cacheEvaluations=0,cacheHits=0;
+   for(const [i,t] of samples.entries()){
+    const frame=clock.sample(t,{ready:true,recovering:t>16});
+    const before=members[0].member.sourceStats;
+    for(const {member} of members)member.update(1/60,{danceFrame:frame});
+    const after=members[0].member.sourceStats;
+    if(i>0){if(after.evaluations-before.evaluations!==1||after.hits-before.hits!==4)throw Error('Formation source cache divergence');cacheEvaluations++;cacheHits+=4;}
+    for(const {member,root,rootPosition} of members){
+     const stats=member.danceClearanceStats;
+     if(member.danceError||member.motionMode!=='dance'||member.danceSampleTime!==t||!stats?.body||stats.body.frames!==i+1||stats.limb.frames!==i+1||root.position.distanceTo(rootPosition)>1e-8)throw Error('Formation member sample '+member.id+' '+JSON.stringify({t,stats,error:member.danceError}));
+     independent++;
+     member.update(1/60,{danceFrame:frame});
+     if(member.danceClearanceStats.body.frames!==i+1)throw Error('Duplicate formation correction');
+    }
+   }
+   const stats=members.map(({member})=>member.danceClearanceStats.body);
+   if(new Set(stats).size!==5)throw Error('Shared correction history');
+   const gap=clock.gap();for(const {member} of members){member.update(0,{danceFrame:gap,blocked:true,speed:0});if(member.motionMode==='dance')throw Error('Formation gap did not release motion');}
+   clock.begin('firestarter',{repeat:true});const replay=clock.sample(0);
+   for(const {member} of members){member.update(0,{danceFrame:replay});if(member.danceSampleTime!==0||member.danceClearanceStats.body.frames!==samples.length+1)throw Error('Formation repeat failed');member.stopDance();if(member.danceSampleTime!==null)throw Error('Formation stop failed');}
+   results.push({id:'five-native-firestarter-formation',members:5,independent,cacheEvaluations,cacheHits,uniqueBones:boneSet.size});
+  }finally{for(const {member} of members.reverse())member.dispose();assets.clear();}
   return results;
  });
- for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id.endsWith('-firestarter')){assert.equal(a.frames,2101);assert(a.maxDrift<=1e-5);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id==='five-native-firestarter-formation'){assert.equal(a.members,5);assert.equal(a.independent,65);assert.equal(a.cacheHits,48);continue;}if(a.id.endsWith('-firestarter')){assert.equal(a.frames,2101);assert(a.maxDrift<=1e-5);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

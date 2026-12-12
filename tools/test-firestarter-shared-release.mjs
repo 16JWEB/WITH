@@ -25,6 +25,7 @@ const reference=[];
 for(let i=0;i<clip.count;i++){source.apply(i/clip.fps);reference.push({root:rig.position.clone(),feet:limbs.map(l=>l.leg.bones[2].getWorldPosition(new T.Vector3())),palms:limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion()))});}
 source.dispose();assert.deepEqual(snapshot(),initial);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
+const wristSteps=[0,0],wristSpikes=[0,0];
 const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
 for(let frame=0;frame<clip.count;frame++){
  const t=frame/clip.fps;
@@ -35,6 +36,12 @@ for(let frame=0;frame<clip.count;frame++){
  for(const {b,p,s} of fixedBoneOffsets){assert(b.position.distanceTo(p)<1e-6,'Bone length drift '+t);assert(b.scale.distanceTo(s)<1e-6,'Bone scale drift '+t);assert(Math.abs(b.quaternion.lengthSq()-1)<1e-4,'Invalid limb rotation '+t);}
 }
 const stats=pose.clearanceStats;assert(stats&&stats.frames===clip.count,'Usagi common clearance not active');assert(stats.maxAfter<=stats.maxBefore+1e-8,'Usagi body proxy regression');console.log('Usagi clearance',JSON.stringify(stats));
+const limbStats=pose.limbClearanceStats;assert(limbStats&&limbStats.frames===clip.count,'Usagi common limb clearance not active');assert(limbStats.maxFingerAfter<=limbStats.maxFingerProximity+1e-8,'Finger proximity regression');assert(limbStats.maxLegAfter<=limbStats.maxLegBefore+1e-8,'Leg proximity regression');assert.equal(limbStats.legCorrected,0,'Do not change authored feet');console.log('Usagi limb clearance',JSON.stringify(limbStats));
+for(let i=1;i<reference.length;i++)for(let side=0;side<2;side++){
+ const angle=reference[i-1].palms[side].angleTo(reference[i].palms[side])*180/Math.PI;wristSteps[side]=Math.max(wristSteps[side],angle);
+ if(i+1<reference.length&&angle>35&&reference[i].palms[side].angleTo(reference[i+1].palms[side])*180/Math.PI>35&&reference[i-1].palms[side].angleTo(reference[i+1].palms[side])*180/Math.PI<15)wristSpikes[side]++;
+}
+console.log('Usagi wrist diagnostic',JSON.stringify({wristSteps,wristSpikes}));
 pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.arm.skin.geometry===geometry[i]));
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});
 assert(controller.start());assert(controller.tick(.016,.016,6.5));assert.equal(controller.sampleTime,6.5);

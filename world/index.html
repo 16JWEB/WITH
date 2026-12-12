@@ -539,7 +539,7 @@ if(winter){
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=roadsole2')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=roadsole2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=roadsole3')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=roadsole3')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
  // Administrator-only garden selector. Persist independently of world checkpoints.
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
@@ -2979,6 +2979,18 @@ function setTowerScenic(active){
  }
  if(towerScenicButton){towerScenicButton.textContent=active?'기본 시점':'오로라 감상';towerScenicButton.setAttribute('aria-pressed',String(active));}
 }
+// Conservative camera-based effect visibility. Never remove static world, shadow casters or collision data.
+const effectFrustum=new T.Frustum(),effectProjection=new T.Matrix4(),effectViewProjection=new T.Matrix4(),effectSphere=new T.Sphere();
+function updateWorldViewVisibility(){
+ camera.updateMatrixWorld(true);
+ const scenic=!indoors&&(towerMode==='top'||rideState?.id==='wheel'||camera.position.y>=12);
+ camera.userData.withScenicView=scenic;
+ // Expand both horizontal and vertical viewing angles by 25 degrees on either side.
+ const p=effectProjection.copy(camera.projectionMatrix),e=p.elements;
+ for(const i of [0,5]){const half=Math.atan(1/Math.abs(e[i]));e[i]=Math.sign(e[i])/Math.tan(Math.min(1.54,half+25*Math.PI/180));}
+ effectViewProjection.multiplyMatrices(p,camera.matrixWorldInverse);effectFrustum.setFromProjectionMatrix(effectViewProjection);
+}
+camera.userData.withEffectVisible=(x,y,z,r)=>{if(camera.userData.withScenicView)return true;if(![x,y,z,r].every(Number.isFinite)||r<0)return true;effectSphere.center.set(x,y,z);effectSphere.radius=r;return effectFrustum.intersectsSphere(effectSphere);};
 function followCamera(dt,instant=false){
  const inside=parkCameraAvailable()&&distance<=.85;
  setParkInside(inside);
@@ -3015,7 +3027,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateWorldViewVisibility();updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 
@@ -5591,7 +5603,7 @@ try{
    const m=await import(adminWorld?'./christmas-layout-admin.js?v=63':'./christmas-layout-release.js?v=13');
    return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS,rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
   }
-  const m=await import(adminWorld?'./meadow-layout-admin.js?v=roadsole2':'./meadow-layout-release.js?v=roadsole2');
+  const m=await import(adminWorld?'./meadow-layout-admin.js?v=roadsole3':'./meadow-layout-release.js?v=roadsole3');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
  mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards?.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});

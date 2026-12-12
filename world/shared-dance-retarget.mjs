@@ -146,10 +146,11 @@ export function bindSharedDance(T,rig,clip){
 
 // Deterministic rotation repair: isolated reversals first, then redistribute only
 // extreme frame-to-frame jumps. Unaffected samples remain bit-for-bit unchanged.
-export function repairRotationTrack(T,raw,{spikeDegrees=35,returnDegrees=15,jumpDegrees=65,spread=.25}={}){
+export function repairRotationTrack(T,raw,{spikeDegrees=35,returnDegrees=15,jumpDegrees=65,spread=.25,protectedFrames=null}={}){
  const rad=Math.PI/180,frames=raw.map(q=>q.clone().normalize());
- const distance=(x,y)=>x.angleTo(y);
+ const distance=(x,y)=>x.angleTo(y),locked=i=>!!protectedFrames?.[i];
  for(let i=1;i<raw.length-1;i++){
+  if(locked(i))continue;
   const a=raw[i-1],b=raw[i],c=raw[i+1];
   if(distance(a,b)>spikeDegrees*rad&&distance(b,c)>spikeDegrees*rad&&distance(a,c)<returnDegrees*rad)frames[i].copy(a).slerp(c,.5);
  }
@@ -157,7 +158,7 @@ export function repairRotationTrack(T,raw,{spikeDegrees=35,returnDegrees=15,jump
  for(let pass=0;pass<2;pass++)for(let i=1;i<frames.length;i++){
   const a=frames[i-1],b=frames[i];if(distance(a,b)<=jumpDegrees*rad)continue;
   const lo=Math.max(0,i-2),hi=Math.min(frames.length-1,i+1);
-  const x=i>1?a.clone().slerp(b,spread):a.clone(),y=i<frames.length-1?b.clone().slerp(a,spread):b.clone();
+  const x=i>1&&!locked(i-1)?a.clone().slerp(b,spread):a.clone(),y=i<frames.length-1&&!locked(i)?b.clone().slerp(a,spread):b.clone();
   const before=Math.max(...Array.from({length:hi-lo},(_,j)=>distance(frames[lo+j],frames[lo+j+1])));
   const at=j=>j===i-1?x:j===i?y:frames[j];
   const after=Math.max(...Array.from({length:hi-lo},(_,j)=>distance(at(lo+j),at(lo+j+1))));

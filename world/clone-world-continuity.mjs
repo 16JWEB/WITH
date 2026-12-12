@@ -5,13 +5,13 @@
 // World adapter must hide/recreate models according to snapshot.visible, retry
 // placement at a bounded cadence, and complete only the latest transition token.
 // Placement must be recomputed for the destination, not reused from the old map.
-export function planClonePlacement({origin, slots, project, isSafe, minSpacing=0.65, searchRadius=2, step=0.5}) {
+export function planClonePlacement({origin, slots, project, isSafe, minSpacing=0.65, searchRadius=2, step=0.5, allowPartial=false}) {
   if (!origin || !Number.isFinite(origin.x) || !Number.isFinite(origin.z) || !Array.isArray(slots) || typeof project!=="function" || typeof isSafe!=="function" || !Number.isFinite(step) || step<=0 || !Number.isFinite(searchRadius) || searchRadius<0 || searchRadius>10 || step<0.1 || !Number.isFinite(minSpacing) || minSpacing<0) throw new TypeError("Invalid placement inputs");
   const offsets=[{x:0,z:0,d:0}];
   const n=Math.floor(searchRadius/step);
   for(let x=-n;x<=n;x++) for(let z=-n;z<=n;z++) {const d=Math.hypot(x*step,z*step);if(d>0&&d<=searchRadius+1e-8)offsets.push({x:x*step,z:z*step,d});}
   offsets.sort((a,b)=>a.d-b.d||a.x-b.x||a.z-b.z);
-  const occupied=[origin], placements=[], ids=new Set();
+  const occupied=[origin], placements=[], missingIds=[], ids=new Set();
   for(const slot of slots){
     if(slot.id==null||ids.has(slot.id)||!Number.isFinite(slot.x)||!Number.isFinite(slot.z))throw new TypeError("Invalid or duplicate slot");
     ids.add(slot.id);
@@ -24,10 +24,10 @@ export function planClonePlacement({origin, slots, project, isSafe, minSpacing=0
       if(!isSafe(p,slot,origin))continue;
       found={id:slot.id,x:p.x,y:p.y,z:p.z};break;
     }
-    if(!found)return {ok:false,reason:"insufficient-space",placements:[]};
+    if(!found){if(!allowPartial)return {ok:false,reason:"insufficient-space",placements:[]};missingIds.push(slot.id);continue;}
     placements.push(found);occupied.push(found);
   }
-  return {ok:true,placements};
+  return missingIds.length?{ok:false,reason:"insufficient-space",placements,missingIds}:{ok:true,placements};
 }
 
 export function createCloneWorldState() {

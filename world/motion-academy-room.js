@@ -54,8 +54,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  for(const x of [-1.6,1.6]){box('screen',x,1.52,-6.5,.78,.55,.10);box('gold',x,1.24,-6.5,.12,.23,.13);}
  sign(7.4,1.75,0,4.85,-35.72,'MOTION ACADEMY','WITH  ·  모션 아카데미');
  for(const x of [-12,12]){box('dark',x,2.15,-35.55,2.65,4.15,.45);for(let y=.55;y<4.2;y+=.85)box('gold',x,y,-35.2,2.6,.07,.7);for(let y=.9;y<4;y+=.85)for(const dx of [-.7,.1,.75]){box('pink',x+dx,y,-35.18,.28,.5,.26);box('white',x+dx+.17,y-.05,-35.16,.09,.42,.28);}collision(x,-35.4,2.65,.8,4.3);}
- // Left: dance rehearsal. Flush pads avoid invisible steps and remain walkable.
- for(const z of [-9,9]){disk('lav',-21,.014,z,6.15,.028);ring('violet',-21,.045,z,5.7,.04);ring('gold',-21,.046,z,5.16,.025);}
+ // Left: unobstructed dance rehearsal floor in front of the mirror.
  // One continuous floor-to-ceiling planar mirror on the entire straight west wall.
  // Keep the plane behind the existing collision boundary (x=-35.75).
  const mirrorWidth=47.84,mirrorHeight=7.5,mirrorX=-35.79;
@@ -120,5 +119,5 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
   }
   return Math.max(.05,max);
  }
- return {root,walkableSurfaces:[{x:0,z:2.5,r:4.1,y:.022},{x:-21,z:-9,r:6.15,y:.028},{x:-21,z:9,r:6.15,y:.028},{x:21,z:2.2,r:8.3,y:.024}],obstacles,benches,benchTargets,limit:35.5,spawn:{x:0,z:33.6,heading:Math.PI},door:{id:houseId,x:0,z:35.99,front:{x:0,z:34.15},heading:0,side:-1},wallBoundary,cameraLimit,academyInterior:true,update(){}};
+ return {root,walkableSurfaces:[{x:0,z:2.5,r:4.1,y:.022},{x:21,z:2.2,r:8.3,y:.024}],obstacles,benches,benchTargets,limit:35.5,spawn:{x:0,z:33.6,heading:Math.PI},door:{id:houseId,x:0,z:35.99,front:{x:0,z:34.15},heading:0,side:-1},wallBoundary,cameraLimit,academyInterior:true,update(){}};
 }

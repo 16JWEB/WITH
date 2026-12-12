@@ -1788,7 +1788,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     if(id==='arrest')continue; // Retire legacy Arrest from both shops; keep ownership and assets.
    const row=document.createElement('div');row.className='dance-product-row';
    const title=document.createElement('strong');title.textContent=product.name;
-   const price=document.createElement('small');price.textContent=(id==='arrest2'||id==='firestarter'?'우사기·레니·펠릭스':'우사기')+' · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const price=document.createElement('small');price.textContent=DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!worldAccess();play.onclick=()=>{if(academyMode&&worldAccess())void playInlineDance?.(id);};
    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=ownsDance(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||ownsDance(id)||dancePurchaseBusy;
@@ -4968,8 +4968,8 @@ function makeScarf(){
   function syncIdleCharacterPreview(){
    if(!previewActive||!previewRig)return;
    const source=rockActive?mysteryForm.previewRoot:originalPmxTest?.motionRig;
-   if(!source){clearIdleCharacterPreview();if(!nativePreview&&!inlineDance?.active)previewRig.visible=true;return;}
-   if(idleCharacterPreview?.source===source){previewRig.visible=false;return;}
+   if(!source){clearIdleCharacterPreview();if(!nativePreview&&!inlineDance?.active){if(!previewRig.visible)previewDirty=true;previewRig.visible=true;}return;}
+   if(idleCharacterPreview?.source===source){if(previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
    clearIdleCharacterPreview();
    try{
     let target;
@@ -4978,7 +4978,7 @@ function makeScarf(){
      target={group,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
     }else target=currentArrest2Preview();
     idleCharacterPreview={source,target};previewRig.visible=false;previewDirty=true;
-    previewStatus.textContent=target.label+(fashionMode?' · 미지원 의상 착용 불가':' · 현재 캐릭터');
+    if(!previewStatus.textContent.startsWith('안무 미리보기 실패')&&!previewStatus.textContent.startsWith('안무 미리보기 오류'))previewStatus.textContent=target.label+(fashionMode?' · 미지원 의상 착용 불가':' · 현재 캐릭터');
    }catch(e){previewRig.visible=false;previewStatus.textContent='현재 캐릭터 미리보기 준비 중';previewDirty=true;console.warn('Current character preview unavailable',e);}
   }
   let nativePreview=null,nativeFactories=null;

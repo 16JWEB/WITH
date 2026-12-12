@@ -1,8 +1,18 @@
-import {rewardBreakdown} from './arcade-combo-reward.js?v=1';
+
 // Separate public and admin learning history; no mutation of JINI or other game stores.
-export const MODES=Object.freeze({normal:Object.freeze({size:4,coin:1}),hard:Object.freeze({size:6,coin:2}),hell:Object.freeze({size:8,coin:3})});
-export function matchingBreakdown(mode,score,completed,best=0,feverHits=0){return rewardBreakdown(Number.isSafeInteger(score)&&score>=0?score:0,best,feverHits,MODES[mode]?.coin??0,completed===true&&Object.hasOwn(MODES,mode)&&Number.isSafeInteger(score)&&score>=0);}
-export function rewardFor(mode,score,completed,best=0,feverHits=0){return matchingBreakdown(mode,score,completed,best,feverHits).amount;}
+const config=(size,coin,page,cap,tiers)=>Object.freeze({size,coin,page,cap,tiers:Object.freeze(tiers.map(Object.freeze))});
+export const MODES=Object.freeze({normal:config(4,1,3,60,[[4,3],[8,5],[12,7],[16,10]]),hard:config(6,2,6,125,[[6,5],[12,8],[18,12],[24,15]]),hell:config(8,3,10,180,[[8,8],[16,12],[24,18],[32,25]])});
+export const isFever=combo=>Number.isSafeInteger(combo)&&combo>=5&&combo%5<3;
+export const accuracy=(score,wrong)=>score+wrong>0?score/(score+wrong):0;
+export function matchingBreakdown(mode,score,completed,best=0,feverHits=0,pages){
+ const m=MODES[mode],zero={base:0,pageBonus:0,comboBonus:0,feverBonus:0,raw:0,cap:m?.cap??0,amount:0};
+ if(!m||completed!==true||![score,best,feverHits].every(n=>Number.isSafeInteger(n)&&n>=0)||best>score||feverHits>score)return zero;
+ const full=Math.floor(score/m.size);pages=pages??full;if(!Number.isSafeInteger(pages)||pages<0||pages>full)return zero;
+ const base=score*m.coin,pageBonus=pages*m.page,comboBonus=m.tiers.reduce((sum,[n,c])=>sum+(best>=n?c:0),0),feverBonus=feverHits*m.coin,raw=base+pageBonus+comboBonus+feverBonus;
+ return {base,pageBonus,comboBonus,feverBonus,raw,cap:m.cap,amount:Math.min(raw,m.cap)};
+}
+export function rewardFor(mode,score,completed,best=0,feverHits=0,pages){return matchingBreakdown(mode,score,completed,best,feverHits,pages).amount;}
+export const rewardText=r=>'기본 '+r.base+' · 페이지 +'+r.pageBonus+' · 콤보 +'+r.comboBonus+' · 피버 +'+r.feverBonus+(r.raw>r.cap?' · 상한 '+r.cap+' 적용':'');
 export function updateLearning(old,word,event,now=Date.now()){
  if(!['seen','correct','wrong'].includes(event))throw Error('invalid learning event');
  const count=k=>Number.isSafeInteger(old?.[k])&&old[k]>=0?old[k]:0;

@@ -55,6 +55,42 @@ export function createRockForm(T,{player}){
   ray.add(halo,core);ray.quaternion.setFromUnitVectors(up,direction);glow.add(ray);
   rays.push({ray,direction,phase:i/24,speed:1.15+(i%5)*.085});
  }
+ // Ground-anchored gold smoke burst: soft procedural billboards, pooled once.
+ const burst=new T.Group();burst.visible=false;(player.parent||player).add(burst);
+ const smokeSize=64,smokePixels=new Uint8Array(smokeSize*smokeSize*4);
+ for(let y=0;y<smokeSize;y++)for(let x=0;x<smokeSize;x++){
+  const u=(x+.5)/smokeSize*2-1,v=(y+.5)/smokeSize*2-1,r=Math.hypot(u,v);
+  const edge=Math.max(0,1-r*r),cloud=.68+.16*Math.sin(u*9+v*4)+.12*Math.cos(v*12-u*5);
+  const i=(y*smokeSize+x)*4;smokePixels[i]=255;smokePixels[i+1]=255;smokePixels[i+2]=255;
+  smokePixels[i+3]=Math.round(255*Math.min(1,Math.pow(edge,1.65)*Math.max(0,cloud)));
+ }
+ const smokeTexture=new T.DataTexture(smokePixels,smokeSize,smokeSize,T.RGBAFormat);
+ smokeTexture.minFilter=T.LinearFilter;smokeTexture.magFilter=T.LinearFilter;smokeTexture.needsUpdate=true;
+ const puffs=[];
+ for(let i=0;i<18;i++){
+  const material=new T.SpriteMaterial({map:smokeTexture,color:[0xffcb55,0xe5a83b,0xffe5a0][i%3],transparent:true,opacity:0,depthWrite:false});
+  const sprite=new T.Sprite(material);burst.add(sprite);
+  puffs.push({sprite,material,angle:i*2.3999632297,spread:.55+(i%5)*.17,lift:.52+(i%4)*.19,delay:(i%3)*.035,spin:(i%2?1:-1)*(.35+(i%4)*.12)});
+ }
+ const flashMaterial=new T.SpriteMaterial({map:smokeTexture,color:0xffe18a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+ const flash=new T.Sprite(flashMaterial);burst.add(flash);
+ let burstAge=-1;
+ function paintBurst(t){
+  if(t>=1.45){burst.visible=false;burstAge=-1;return;}
+  const flashP=Math.min(1,t/.3);flashMaterial.opacity=.85*(1-flashP);flash.position.set(0,.09+flashP*.2,0);flash.scale.setScalar(.55+flashP*1.8);
+  for(const {sprite,material,angle,spread,lift,delay,spin} of puffs){
+   const p=Math.max(0,Math.min(1,(t-delay)/1.3)),expand=1-Math.pow(1-p,3);
+   const radius=.08+spread*expand,scale=.24+.88*expand;
+   sprite.position.set(Math.cos(angle)*radius,.10+lift*expand,Math.sin(angle)*radius);
+   sprite.scale.set(scale,scale*.92,1);material.rotation=angle+spin*p;
+   material.opacity=t<delay?0:.76*(1-p)*(1-p);
+  }
+ }
+ function startBurst(){
+  if(burst.parent!==player)burst.position.copy(player.position);else burst.position.set(0,0,0);
+  burstAge=0;burst.visible=true;paintBurst(0);
+ }
+ function stopBurst(){burstAge=-1;burst.visible=false;}
  let active=false,form='rock',elapsed=0,reveal=false;
  function show(id){form=id;rock.set(id==='rock');root.visible=id==='tulip';if(root.visible)petals.color.setHex(colors[Math.floor(random()*colors.length)]);}
  function paintGathering(t){
@@ -70,8 +106,8 @@ export function createRockForm(T,{player}){
    ray.visible=true;
   }
  }
- function set(on){active=!!on;glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);if(reveal)paintGathering(0);}
- function update(dt){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();}else if(reveal){paintGathering(elapsed);}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
+ function set(on){active=!!on;stopBurst();glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);if(reveal)paintGathering(0);}
+ function update(dt){if(!active)return;const step=Math.max(0,dt||0);elapsed+=step;if(burstAge>=0){burstAge+=step;paintBurst(burstAge);}if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();startBurst();}else if(reveal){paintGathering(elapsed);}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
  // Recast in place without resetting an in-progress first unlock animation.
  function reroll(){if(!active||reveal)return false;set(true);return true;}
  return {set,reroll,update,get previewRoot(){return form==='rock'?rock.root:root;},get form(){return form;}};

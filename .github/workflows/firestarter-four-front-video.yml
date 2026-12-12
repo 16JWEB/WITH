@@ -1,0 +1,33 @@
+name: FIRESTARTER four front comparison video
+on:
+  push:
+    branches: [review/firestarter-four-front-video]
+    paths:
+      - 'tools/render-firestarter-four-front.mjs'
+      - '.github/workflows/firestarter-four-front-video.yml'
+      - 'world/index.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/four-front-server.log 2>&1 &
+          node tools/render-firestarter-four-front.mjs
+      - run: |
+          ffmpeg -y -framerate 30 -i four-front-frames/%05d.jpg -i world/assets/firestarter/FIRESTARTER_reextract_20261212.m4a -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -af apad -shortest -movflags +faststart four-front-evidence/FIRESTARTER-four-front.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,duration -of json four-front-evidence/FIRESTARTER-four-front.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FIRESTARTER-four-front-video
+          path: four-front-evidence/

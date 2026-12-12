@@ -1,5 +1,5 @@
 import {createLearningStore,LEARNING_MODES} from './abc-learning.js?v=1';
-import {createPlayStats} from './game-play-stats.js?v=5';
+import {createPlayStats} from './game-play-stats.js?v=6';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=5';
 export const ARCADE_MODES=Object.freeze([
@@ -59,7 +59,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
   let learningSaved;if(result.ok&&score.learning&&frame===f&&allowed(child)){try{learningSaved=learning.save(id,mode.id,score.learning);}catch{learningSaved=false;}}
-  let bonus=0;if(result.ok&&mode.id!=='practice'&&score.hits>0){try{bonus=await playStats.complete(id,mode.id);}catch{if(frame===f&&allowed(child)){syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
+  let bonus=0;if(result.ok&&mode.id!=='practice'&&score.hits>0){try{bonus=await playStats.complete(id,mode.id,{correct:score.hits,attempted:26+score.wrong});}catch{if(frame===f&&allowed(child)){syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
   if(frame===f&&allowed(child)){syncBack();status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 보상 조건 미충족'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
   return {...result,playBonus:bonus,learningSaved};
  };

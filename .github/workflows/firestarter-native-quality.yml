@@ -9,6 +9,7 @@ on:
       - 'world/dance-motion-catalog.mjs'
       - 'world/assets/motion/firestarter-*'
       - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/render-firestarter-current-comparison.mjs'
       - 'tools/test-firestarter-shared-release.mjs'
       - '.github/workflows/firestarter-native-quality.yml'
   pull_request:
@@ -17,6 +18,7 @@ on:
       - 'world/pmx-body-clearance.mjs'
       - 'world/pmx-limb-clearance.mjs'
       - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/render-firestarter-current-comparison.mjs'
       - 'tools/test-firestarter-shared-release.mjs'
       - '.github/workflows/firestarter-native-quality.yml'
   workflow_dispatch:
@@ -42,3 +44,26 @@ jobs:
         with:
           name: firestarter-native-evidence
           path: firestarter-evidence/
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: |
+          python3 -m http.server 8765 >/tmp/firestarter-review-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
+          node tools/render-firestarter-current-comparison.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firestarter-current-comparison
+          path: |
+            firestarter-evidence/comparison/*.png
+            firestarter-evidence/comparison/*.mp4
+            firestarter-evidence/comparison/report.json

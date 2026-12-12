@@ -4715,6 +4715,14 @@ function makeScarf(){
    html body #avatarInventory .avatar-bag .avatar-cell>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
    html body #avatarInventory .avatar-bag .avatar-cell .with-fashion-icon{width:clamp(14px,4vw,23px);height:clamp(14px,4vw,23px)}
    html body #avatarInventory .avatar-bag [data-fit-unavailable]{font-size:8px!important}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id]{background:var(--bag-set-bg)!important;position:relative;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;align-content:stretch;gap:0;color:#37294a;border:1px solid #b5a5c2;padding:3px;box-sizing:border-box;overflow:hidden}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id] .avatar-icon{width:100%;height:100%;min-height:0;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,5vw,35px);line-height:1}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id] .with-fashion-icon{width:100%;height:100%;max-width:42px;max-height:42px;object-fit:contain}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-selected=true]{grid-template-rows:minmax(0,1fr) auto;border-color:#705492;box-shadow:inset 0 0 0 1px #705492}
+   html body #avatarInventory .avatar-bag [data-bag-label]{font-size:clamp(7px,1.7vw,10px);line-height:1.05;max-width:100%;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:center;font-weight:750}
+   html body #avatarInventory .avatar-bag [data-bag-label][hidden]{display:none!important}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id][aria-pressed=true]{border:2px solid #389267;box-shadow:inset 0 0 0 1px #389267}
+   html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id][aria-pressed=true]::after{content:'✓';position:absolute;top:1px;right:1px;background:#287d53;color:white;border-radius:50%;width:12px;height:12px;font: bold 10px/12px sans-serif;pointer-events:none}
    html body #avatarInventory .avatar-scroll{padding:0 3px 5px 0}
    html body #avatarInventory .avatar-equipment-section,html body #avatarInventory .avatar-presets-section{display:grid;gap:5px;min-width:0}
    html body #avatarInventory .avatar-equipment-section h3,html body #avatarInventory .avatar-presets-section h3{margin:4px 0 0;font-size:12px;font-weight:800}
@@ -4800,10 +4808,13 @@ function makeScarf(){
   document.body.append(dialog);
   const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'));
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
+  let selectedBagItem=null;
+  const bagSetColors={royal:'#f2dda3',christmas:'#f4c6cd',pikachu:'#f7ed98',elsa:'#c6e6fa',moon:'#f5d2e9',gamst:'#c7e9d9',mojiri:'#d9c6ef'};
+  const setBagSelection=id=>{selectedBagItem=id;for(const [key,cell] of itemEls){const selected=key===id;cell.dataset.selected=String(selected);cell.querySelector('[data-bag-label]').hidden=!selected;}};
   const avatarFitLocked=()=>!!originalPmxTest?.selected||rockActive;
   const fitNote=()=>rockActive?'변신 상태에서는 아바타를 사용할 수 없습니다.':(originalPmxTest?.selected==='leni'?'레니':'펠릭스')+' · 현재 미지원 아바타는 사용 불가 (우사기 코디는 유지됩니다).';
-  for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
-  for(const item of orderedAvatarItems()){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.textContent=item.shortName||item.name;const unavailable=document.createElement('small');unavailable.textContent='사용 불가';unavailable.dataset.fitUnavailable='';unavailable.hidden=true;unavailable.style.cssText='position:absolute;left:1px;right:1px;bottom:1px;padding:1px;background:#3c414b;color:#f1f1f3;font-size:9px;line-height:1.15;text-align:center;border-radius:3px;pointer-events:none';b.style.position='relative';b.append(icon,label,unavailable);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id)||avatarFitLocked())return;const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
+  for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;setBagSelection(null);delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
+  for(const item of orderedAvatarItems()){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);const label=document.createElement('span');label.dataset.bagLabel='';label.textContent=item.name;label.hidden=true;b.dataset.itemId=item.id;const set=AVATAR_SETS.find(s=>s.parts.includes(item.id));b.dataset.avatarSet=set?.id||'single';b.style.setProperty('--bag-set-bg',bagSetColors[set?.id]||'#ede5f3');const unavailable=document.createElement('small');unavailable.textContent='사용 불가';unavailable.dataset.fitUnavailable='';unavailable.hidden=true;unavailable.style.cssText='position:absolute;left:1px;right:1px;bottom:1px;padding:1px;background:#3c414b;color:#f1f1f3;font-size:9px;line-height:1.15;text-align:center;border-radius:3px;pointer-events:none';b.style.position='relative';b.append(icon,label,unavailable);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id)||avatarFitLocked())return;if(selectedBagItem!==item.id){setBagSelection(item.id);info.textContent=item.name+' · 한 번 더 누르면 '+(itemOn(item)?'해제':'장착');return;}const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];if(!next)setBagSelection(null);commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
 
 
 
@@ -5131,7 +5142,7 @@ function makeScarf(){
   const setHeading=document.createElement('p');setHeading.className='avatar-set-heading';setHeading.textContent='보유 세트 장착';setActions.append(setHeading);
   for(const set of AVATAR_SETS){
    const b=document.createElement('button');b.type='button';b.className='avatar-set-button';b.hidden=true;
-   b.onclick=()=>{if(!avatarAccess()||fashionMode||!dialog.open||avatarFitLocked())return;const result=toggleOwnedSet(equipped,set,items,isOwned,itemOn);if(!result)return;equipped=result.equipped;commit(set.name+(result.removed?' 해제':' 장착')+' · '+result.count+'/'+result.total+' 부위');};
+   b.onclick=()=>{if(!avatarAccess()||fashionMode||!dialog.open||avatarFitLocked())return;const result=toggleOwnedSet(equipped,set,items,isOwned,itemOn);if(!result)return;setBagSelection(null);equipped=result.equipped;commit(set.name+(result.removed?' 해제':' 장착')+' · '+result.count+'/'+result.total+' 부위');};
    setButtons.set(set.id,b);setActions.append(b);
   }
   function refreshSets(){
@@ -5151,9 +5162,9 @@ function makeScarf(){
    dialog.querySelector('[data-clear]').disabled=avatarFitLocked();info.textContent=(avatarFitLocked()?fitNote():message)+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
-  dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;equipped={};commit('모든 아바타 해제');};
+  dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;setBagSelection(null);equipped={};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{if(dialog.open)return;endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();if(!document.getElementById('portalLearnedDialog')?.open)canvas.focus({preventScroll:true});});
+  dialog.addEventListener('close',()=>{if(dialog.open)return;setBagSelection(null);endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();if(!document.getElementById('portalLearnedDialog')?.open)canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(fashionShop?.dialog.open)fashionShop.close();if(dialog.open){stopPreview();dialog.close();}});
   // This is a non-modal fitting window: movement keys remain gameplay keys even when a button has focus.
   // Enter/Tab remain available for keyboard selection of inventory controls.

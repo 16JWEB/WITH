@@ -14,7 +14,7 @@ export function createAcademyWallBoundary(){
 }
 export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='motion-academy',Reflector=null}={}){
  const root=new T.Group();root.name='WITH Motion Academy interior';
- const obstacles=[],cameraBoxes=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
+ const obstacles=[],cameraBoxes=[],benches=[],benchTargets=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
  const m={wall:mat(0xd5cce6),dark:mat(0x453b59),floor:mat(0xc4b8d8,{roughness:.38}),tile:mat(0xd3c6e3,{roughness:.42}),trim:mat(0xb79bcb),gold:mat(0xe3bd83,{metalness:.45,roughness:.35}),white:mat(0xf6edf8),lav:mat(0x9e83cf),pink:mat(0xddaacb),seat:mat(0xb19acb),green:mat(0x669b79),pot:mat(0xe9d9ed),screen:mat(0x38304b),light:mat(0xffe4bd,{emissive:0xffce91,emissiveIntensity:1.1}),violet:mat(0xdcc4ff,{emissive:0xa77bea,emissiveIntensity:.95})};
  function box(k,x,y,z,w,h,d,ry=0){if(!batches.has(k))batches.set(k,[]);batches.get(k).push([x,y,z,w,h,d,ry]);}
@@ -69,11 +69,27 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  for(const y of [.035,7.565])box('dark',-35.77,y,0,.12,.07,48);
  // Move the studio sign onto the adjoining northwest wall, away from the reflective surface.
  sign(5.4,.85,-29.78,5.75,-29.78,'DANCE STUDIO','',Math.PI/4);
- // Right: curved lounge with a walkable opening and a small gallery.
- const cx=21.0,cz=2.2;disk('tile',cx,.012,cz,3.35,.024);ring('gold',cx,.04,cz,3.18,.035);
- for(let i=0;i<7;i++){const a=-1.3+i*.36,x=cx+2.38*Math.cos(a),z=cz+2.38*Math.sin(a),ry=Math.PI/2-a;box('seat',x,.36,z,.82,.64,1.1,ry);box('pink',x+.35*Math.cos(a),.89,z+.35*Math.sin(a),.31,.67,1.12,ry);obstacles.push({x,z,r:.78,h:1.23});cameraBoxes.push({x,z,w:1.65,d:1.65,h:1.3});}
- disk('white',cx,.58,cz,.83,.15);disk('gold',cx,.27,cz,.14,.54);obstacles.push({x:cx,z:cz,r:.85,h:.66});cameraBoxes.push({x:cx,z:cz,w:1.7,d:1.7,h:.66});
- for(const z of [-3.5,7.1]){disk('pot',22.7,.42,z,.35,.84);const plant=mesh(new T.SphereGeometry(.55,10,8),'green',22.7,1.08,z);plant.scale.set(.72,1.25,.72);obstacles.push({x:22.7,z,r:.68,h:1.8});cameraBoxes.push({x:22.7,z,w:1.05,d:1.05,h:1.85});}
+ // Right: a real five-person lounge, using the shared sofa seating and clone slot system.
+ const cx=21.0,cz=2.2,sofaX=24.0,sofaYaw=-Math.PI/2,sofaId='academy-lounge-sofa';
+ const seatSlots=[-5.6,-2.8,0,2.8,5.6],seatHalf=7.0;
+ disk('tile',cx,.012,cz,8.3,.024);ring('gold',cx,.04,cz,8.12,.035);
+ box('seat',sofaX,.28,cz,2.25,.52,14.2);
+ box('pink',sofaX+.92,1.14,cz,.48,1.15,14.2);
+ for(const offset of seatSlots){
+  box('lav',sofaX,.67,cz+offset,2.12,.26,2.72);
+  box('pink',sofaX+.65,1.20,cz+offset,.40,.96,2.70);
+ }
+ for(const z of [cz-7.12,cz+7.12]){box('seat',sofaX,.68,z,2.25,.96,.28);box('pink',sofaX,1.17,z,2.25,.18,.36);}
+ collision(sofaX,cz,2.5,14.6,1.76);cameraBoxes.pop();
+ cameraBoxes.push({x:sofaX+.92,z:cz,w:.48,d:14.2,h:1.76});
+ for(const z of [cz-7.12,cz+7.12])cameraBoxes.push({x:sofaX,z,w:2.25,d:.36,h:1.26});
+ const sofa={id:sofaId,kind:'sofa',x:sofaX,z:cz,y:.024,yaw:sofaYaw,seatY:.776,front:{x:sofaX-2.4,z:cz},frontRange:3.4,seatOffset:.18,allowVault:false,seatHalf,seatSlots,wideApproach:true};
+ benches.push(sofa);
+ const pick=new T.Mesh(new T.BoxGeometry(2.5,1.8,14.6),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
+ pick.position.set(sofaX,.9,cz);pick.userData.benchId=sofaId;root.add(pick);benchTargets.push(pick);
+ // Move the coffee table away from the five forward approach/standing positions.
+ disk('white',17.2,.58,cz,1.35,.15);disk('gold',17.2,.27,cz,.22,.54);obstacles.push({x:17.2,z:cz,r:1.4,h:.66});cameraBoxes.push({x:17.2,z:cz,w:2.7,d:2.7,h:.66});
+ for(const z of [cz-9.0,cz+9.0]){disk('pot',24.5,.42,z,.48,.84);const plant=mesh(new T.SphereGeometry(.7,10,8),'green',24.5,1.25,z);plant.scale.set(.72,1.25,.72);obstacles.push({x:24.5,z,r:.8,h:2.1});cameraBoxes.push({x:24.5,z,w:1.3,d:1.3,h:2.1});}
  sign(4.8,.88,35.5,5.55,1.9,'MOTION LOUNGE','',-Math.PI/2);
  // Seasonal scenic artwork rather than a live exterior render.
  for(const z of [-15,0,15])panel(4.6,3.25,35.53,3,z,c=>{const g=c.createLinearGradient(0,0,0,512);g.addColorStop(0,winter?'#343661':'#9fd1e8');g.addColorStop(1,winter?'#b6a4e4':'#e7efbc');c.fillStyle=g;c.fillRect(0,0,1024,512);c.fillStyle=winter?'#e7e9fb':'#a4c987';c.beginPath();c.moveTo(0,400);for(let x=0;x<=1024;x+=128)c.lineTo(x,345+35*Math.sin(x*.012));c.lineTo(1024,512);c.lineTo(0,512);c.fill();for(let i=0;i<8;i++){let x=70+i*126,y=375+20*Math.sin(i);c.fillStyle=winter?'#657899':'#679d72';c.beginPath();c.moveTo(x,y-120);c.lineTo(x-55,y+20);c.lineTo(x+55,y+20);c.fill();}if(winter){c.strokeStyle='#a5e6df';c.lineWidth=12;c.beginPath();c.moveTo(0,130);c.bezierCurveTo(330,30,700,250,1024,75);c.stroke();}},-Math.PI/2);
@@ -93,5 +109,5 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
   }
   return Math.max(.05,max);
  }
- return {root,walkableSurfaces:[{x:0,z:2.5,r:4.1,y:.022},{x:-21,z:-9,r:6.15,y:.028},{x:-21,z:9,r:6.15,y:.028},{x:21,z:2.2,r:3.35,y:.024}],obstacles,benches:[],benchTargets:[],limit:35.5,spawn:{x:0,z:33.6,heading:Math.PI},door:{id:houseId,x:0,z:35.99,front:{x:0,z:34.15},heading:0,side:-1},wallBoundary,cameraLimit,academyInterior:true,update(){}};
+ return {root,walkableSurfaces:[{x:0,z:2.5,r:4.1,y:.022},{x:-21,z:-9,r:6.15,y:.028},{x:-21,z:9,r:6.15,y:.028},{x:21,z:2.2,r:8.3,y:.024}],obstacles,benches,benchTargets,limit:35.5,spawn:{x:0,z:33.6,heading:Math.PI},door:{id:houseId,x:0,z:35.99,front:{x:0,z:34.15},heading:0,side:-1},wallBoundary,cameraLimit,academyInterior:true,update(){}};
 }

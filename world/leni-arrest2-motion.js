@@ -37,8 +37,8 @@ export function decodeLeniArrest2(T,buffer,rig){
             q.normalize().toArray(values,i);
         }
         const name=bone.normalize('NFKC');
-        const kind=/^[左右]手首$/.test(name)?'wrist':/^(首|頭)$/.test(name)?'head':null;
-        return new T.QuaternionKeyframeTrack(target.uuid+'.quaternion',times,kind?polishQuaternions(T,values,frameCount,kind):values);
+        const polishKind=/^[左右]手首$/.test(name)?'wrist':/^(首|頭)$/.test(name)?'head':null;
+        return new T.QuaternionKeyframeTrack(target.uuid+'.quaternion',times,polishKind?polishQuaternions(T,values,frameCount,polishKind):values);
     });
     return new T.AnimationClip('체포2',frameCount/fps,channels);
 }

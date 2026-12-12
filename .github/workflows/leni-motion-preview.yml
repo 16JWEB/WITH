@@ -1,0 +1,39 @@
+name: Leni motion review verification
+on:
+  pull_request:
+    paths:
+      - 'world/**'
+      - 'index.html'
+      - 'tools/test-leni-motion-preview.mjs'
+      - '.github/workflows/leni-motion-preview.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'world/**'
+      - 'index.html'
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check world/leni-motion-preview.mjs
+          node --experimental-default-type=module --check world/leni-arrest2-motion.js
+      - name: Retired visual references
+        run: |
+          if git grep -nE 'juni-(anime-preview|v3-arrest-retarget|v3-joined|v3-anatomy|v3-face-hair|shell-v2|shell-connected-v2|shell-skin-v2|recovery|palm-turn)-admin|assets/juni-anime' -- world index.html tools .github/workflows ':!.github/workflows/leni-motion-preview.yml'; then exit 1; fi
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/leni-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
+          node tools/test-leni-motion-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leni-preview-evidence
+          path: leni-preview-evidence

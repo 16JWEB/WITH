@@ -1,8 +1,7 @@
-// JUNI only: same named 67-bone recovery stream, with clearance measured
-// on the actual JUNI skinned surface (legacy floor metadata is not geometry proof).
+// Generic 67-bone recovery stream with clearance measured on the supplied skinned surface.
 import {createBakedPlayback} from './human-recovery-baked-admin.js';
-import {createPalmTurnCandidate} from './juni-palm-turn-admin.js';
-export function createJuniRecovery(T,target,clip){
+import {createPalmTurnCandidate} from './human-palm-turn-candidate-admin.js';
+export function createSurfaceRecovery(T,target,clip){
  const raw=createBakedPlayback(T,target,clip),candidate=createPalmTurnCandidate(T,target,raw);
  // A local, opt-in authored repair of the observed 7.90s discontinuity.
  // Preserve both endpoint poses and all other bone rotations; no original-source claim.
@@ -22,12 +21,12 @@ export function createJuniRecovery(T,target,clip){
   let low=Infinity;
   for(let i=0;i<p.count;i++){
    mesh.applyBoneTransform(i,v.fromBufferAttribute(p,i)).applyMatrix4(mesh.matrixWorld);
-   if(!Number.isFinite(v.x+v.y+v.z))throw Error('Nonfinite JUNI surface');
+   if(!Number.isFinite(v.x+v.y+v.z))throw Error('Nonfinite reference surface');
    low=Math.min(low,v.y);
   }
   const extra=Math.max(0,-low);
   if(extra>0){target.group.position.y+=extra;target.group.updateMatrixWorld(true);target.rig.skeleton.update();}
-  return {...state,lift:state.lift+extra,juniClearance:extra,low:low+extra};
+  return {...state,lift:state.lift+extra,surfaceClearance:extra,low:low+extra};
  }
  return {apply};
 }

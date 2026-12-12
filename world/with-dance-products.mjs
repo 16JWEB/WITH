@@ -1,7 +1,7 @@
 // Dance shop policy. Only QA-approved releases may be sold.
 export const DANCE_PRICE=2000;
 export const DANCE_PRODUCTS=Object.freeze({
- firestarter:Object.freeze({name:'FIRESTARTER',price:DANCE_PRICE,released:false}),
+ firestarter:Object.freeze({name:'FIRESTARTER',price:DANCE_PRICE,released:true}),
  arrest:Object.freeze({name:'You’re Under Arrest',price:DANCE_PRICE,released:false}),
  arrest2:Object.freeze({name:'체포',price:DANCE_PRICE,released:false})
 });

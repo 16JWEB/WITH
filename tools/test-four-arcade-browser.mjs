@@ -18,7 +18,7 @@ try{
  const d=page.locator('#'+id);await d.waitFor({state:'visible'});
  const snap=async label=>{await page.screenshot({path:out+'/'+target+'-'+(publicRelease?'public':'admin')+'-'+kind+'-'+label+'.png'});};
  await snap('menu');
- if(kind==='catch'){await d.locator('[data-book]').click();await d.locator('[data-book-grade] button').first().waitFor({state:'visible',timeout:60000});const grade=d.locator('[data-book-grade] button').nth(1);await grade.click();assert.equal(await grade.getAttribute('aria-pressed'),'true');await d.locator('[data-menu-back]').click();}
+ if(kind==='catch'){await d.locator('[data-book]').click();await d.locator('button[data-book-grade]').first().waitFor({state:'visible',timeout:60000});assert.equal(await d.locator('button[data-book-grade]').count(),4);const grade=d.locator('button[data-book-grade=elementary]');await grade.click();assert.equal(await grade.getAttribute('aria-pressed'),'true');await d.locator('[data-menu-back]').click();}
  if(kind==='beat'){
  await d.locator('[data-mode=normal]').click();
  const f=d.frameLocator('iframe');await f.locator('#start').waitFor({state:'visible',timeout:30000});await snap('ready');

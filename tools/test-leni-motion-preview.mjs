@@ -12,13 +12,15 @@ try{
  await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{return r.abort();}});
  await context.route(origin+'/__leni_review__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="review"></iframe><script>window.withWorldAccess=w=>document.querySelector("iframe").contentWindow===w;document.querySelector("iframe").src="/world/leni-motion-preview.html?admin=1&hub=1";</script>'}));
  await page.goto(origin+'/__leni_review__');const f=page.frameLocator('#review'),stage=f.locator('#stage');
- await f.locator('#stage[data-character="leni"][data-ready="true"]').waitFor({timeout:120000});
+ const waitReady=async()=>{try{await f.locator('#stage[data-ready="true"],#status:text-matches("레니 모션 준비 실패")').first().waitFor({timeout:60000});assert.equal(await stage.getAttribute('data-ready'),'true',await f.locator('#status').textContent());}catch(e){console.log(name+' status '+await f.locator('#status').textContent().catch(()=>'(unavailable)'),JSON.stringify(errors));await page.screenshot({path:'leni-preview-evidence/'+name+'-failure.png'}).catch(()=>{});throw e;}};
+
+ await waitReady();assert.equal(await stage.getAttribute('data-character'),'leni');
  assert(await f.locator('canvas').isVisible());
  assert(Number(await f.locator('#seek').getAttribute('max'))>15);
  await f.locator('#seek').fill('5');assert.equal(Number(await f.locator('#seek').inputValue()),5);
  await f.locator('#side').click();await page.screenshot({path:'leni-preview-evidence/'+name+'-firestarter.png'});
  await f.locator('#dance').selectOption('arrest');
- await f.locator('#stage[data-ready="true"]').waitFor({timeout:120000});
+ await waitReady();
  assert(Number(await f.locator('#seek').getAttribute('max'))>41);
  await f.locator('#seek').fill('22');assert.equal(Number(await f.locator('#seek').inputValue()),22);
  await f.locator('#front').click();await page.screenshot({path:'leni-preview-evidence/'+name+'-arrest.png'});

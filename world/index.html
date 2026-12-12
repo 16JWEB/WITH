@@ -1176,7 +1176,7 @@ async function startArrest2Test(){
   const {startArrest2}=await import('./arrest2-world-admin.js');
   if(!canPlay())return;
   arrest2TestDance=await startArrest2(T,{parent:player,original,characterId,canPlay});
- }catch(error){if(token===arrest2TestToken)setSkillHint('체포2 재생 실패: '+error.message);}
+ }catch(error){if(token===arrest2TestToken)setSkillHint('체포 재생 실패: '+error.message);}
 }
 function stopMojiriDance(immediate=true){clearArrest2Test();originalPmxTest?.stop();cancelInventoryDanceRepeat();if(danceMode==='firestarter')firestarterAudio?.stop();if(mojiriDance?.stop(immediate)){if(immediate&&danceMode==='firestarter')saveCheckpoint();syncMojiriDanceButton();return true;}return false;}
 const portalLearned=()=>worldAccess()&&portalBook.unlocked===true;

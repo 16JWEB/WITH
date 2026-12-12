@@ -2,6 +2,7 @@ import {ARREST2_MOTION} from './motion-academy-products.js';
 import {createArrestRig,loadArrestMotion} from './usagi-arrest-player.js';
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
+const loopPauseMs=1000, endingHoldMs=250;
 
 export async function startArrest2(T,{parent,original,canPlay,characterId='usagi'}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
@@ -18,7 +19,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         if(!response.ok)throw Error('Shared dance motion unavailable');
         motion=bindSharedDance(T,original,decodeSharedDance(await response.arrayBuffer()));
     }else{
-        motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
+        motion=createArrestRig(T,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION,{worldClearance:true});
     }
     if(!canPlay()){
         motion.dispose();
@@ -30,6 +31,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     if(!nativeRig)carrier.add(motion.group);
     let active=true;
     let timer=null;
+    let endedAt=null;
     let started=false;
     let previousVisibility=original.visible;
 
@@ -47,13 +49,16 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
 
     audio.onended=()=>{
         if(!active)return;
+        endedAt=performance.now();
         timer=setTimeout(async()=>{
             if(!active||!canPlay()){stop();return;}
             try{
+                motion.applyLoopTransition?.(1);
                 audio.currentTime=0;
                 await audio.play();
+                endedAt=null;
             }catch{stop();}
-        },1000);
+        },loopPauseMs);
     };
     audio.onerror=stop;
     try{
@@ -69,7 +74,14 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         motion.apply(audio.currentTime);
         return {
             get active(){return active;},
-            tick(){if(active)motion.apply(Math.min(audio.currentTime,motion.duration));},
+            tick(){
+                if(!active)return;
+                if(endedAt!==null&&motion.applyLoopTransition){
+                    motion.applyLoopTransition((performance.now()-endedAt-endingHoldMs)/(loopPauseMs-endingHoldMs));
+                    return;
+                }
+                motion.apply(Math.min(audio.currentTime,motion.duration));
+            },
             stop
         };
     }catch(error){
@@ -77,3 +89,6 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         throw error;
     }
 }
+
+
+

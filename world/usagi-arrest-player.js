@@ -1,6 +1,7 @@
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
+import {createArrestClearance} from './usagi-arrest-clearance.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
 import {arrest2FingerAngles,arrest2HandCue,fixUsagiArrest2Waist,fixUsagiArrest2Whistle} from './arrest2-quick-fix.mjs';
@@ -26,7 +27,7 @@ export function loadArrestMotion(product=ARREST_MOTION){
     return request;
 }
 
-export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={}){
+export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1,worldClearance=false}={}){
     const {frameCount,fps}=product;
     const rig=new T.Group();
     rig.name=product.name;
@@ -43,34 +44,53 @@ export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={
     const shell=createUsagiReferenceShell(T,rig,{maxAnisotropy});
     shell.shell.scale.setScalar(.65);
     const neck=createPreviewNeck(T,rig,shell.shell);
-    const scratch=new T.Quaternion();
+    const clearArms=worldClearance?createArrestClearance(T,rig,neck,hands.map(({arm})=>arm)):null;
+    const scratch=new T.Quaternion(), adjacent=new T.Quaternion();
     const fingerShape=new T.Quaternion(), fingerEuler=new T.Euler();
     const quickFix=product.id===ARREST2_MOTION.id;
     let lastPose=-1;
+    let lastTransition=0;
 
-    function apply(seconds){
+    function apply(seconds,transition=0){
         const index=Math.min(frameCount-1,Math.max(0,seconds*fps));
-        if(index!==lastPose){
+        if(index!==lastPose||transition!==lastTransition){
             lastPose=index;
-            const frame=Math.floor(index),fraction=index-frame;
-            const b=Math.min(frame+1,frameCount-1)*stride;
+            lastTransition=transition;
+            const frame=Math.floor(index),fraction=transition||index-frame;
+            const b=transition?0:Math.min(frame+1,frameCount-1)*stride;
             const a=frame*stride;
             let k=0;
             const value=()=>{const n=k++;return (clip[a+n]+fraction*(clip[b+n]-clip[a+n]))/units;};
-            const orient=q=>{
+            const orient=(q,stabilize=false)=>{
                 q.set(clip[a+k],clip[a+k+1],clip[a+k+2],clip[a+k+3]).normalize();
                 scratch.set(clip[b+k],clip[b+k+1],clip[b+k+2],clip[b+k+3]).normalize();
                 q.slerp(scratch,fraction);
+                if(stabilize&&!transition){
+                    const before=Math.max(0,index-2),after=Math.min(frameCount-1,index+2);
+                    const blend=(time,target)=>{
+                        const low=Math.floor(time)*stride+k;
+                        const high=Math.min(Math.floor(time)+1,frameCount-1)*stride+k;
+                        target.set(clip[low],clip[low+1],clip[low+2],clip[low+3]).normalize();
+                        adjacent.set(clip[high],clip[high+1],clip[high+2],clip[high+3]).normalize();
+                        target.slerp(adjacent,time%1);
+                    };
+                    blend(before,scratch);
+                    q.slerp(scratch,.2);
+                    blend(after,scratch);
+                    q.slerp(scratch,1/6);
+                }
                 k+=4;
             };
             rig.position.set(value(),value(),value());
             orient(rig.quaternion);
             neck.apply(value(),value(),value());
             shell.setExpression(value()<0?-1:1,value(),value());
-            for(const part of parts){
+            for(const [partIndex,part] of parts.entries()){
                 part.group.position.set(value(),value(),value());
                 orient(part.group.quaternion);
-                for(const bone of part.bones)orient(bone.quaternion);
+                for(const [boneIndex,bone] of part.bones.entries()){
+                    orient(bone.quaternion,worldClearance&&partIndex%2===0&&boneIndex===2);
+                }
                 part.bones[1].position.y=value();
                 part.bones[2].position.y=value();
             }
@@ -78,7 +98,7 @@ export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={
                 rig.updateWorldMatrix(true,true);
             }
             for(const {arm,side,skin,hand,original} of hands){
-                const cue=quickFix?arrest2HandCue(seconds,side):null;
+                const cue=quickFix?arrest2HandCue(transition>=.5?0:seconds,side):null;
                 if(cue?.pose==='waist')fixUsagiArrest2Waist(T,rig,arm,side,cue.weight);
                 if(cue?.pose==='whistle')fixUsagiArrest2Whistle(T,shell,arm,cue.weight*cue.grip);
                 hand.setUpperExtension(Math.max(0,-arm.bones[1].position.y-.219));
@@ -102,6 +122,7 @@ export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={
                 }
                 hand.updateShape(amount);
             }
+            clearArms?.();
 
         }
     }
@@ -112,7 +133,12 @@ export function createArrestRig(T,clip,product=ARREST_MOTION,{maxAnisotropy=1}={
         material.dispose();
         rig.removeFromParent();
     }
-    return {group:rig,apply,dispose,duration:frameCount/fps};
+    return {
+        group:rig,apply,dispose,duration:frameCount/fps,
+        applyLoopTransition(progress){
+            apply((frameCount-1)/fps,T.MathUtils.smoothstep(progress,0,1));
+        }
+    };
 }
 
 

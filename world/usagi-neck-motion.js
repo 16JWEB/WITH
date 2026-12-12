@@ -48,5 +48,10 @@ export function createPreviewNeck(T,group,shell){
         const local=transform(new T.Vector3(0,1.17/shell.scale.y,.03),1.17);
         return group.worldToLocal(shell.localToWorld(local));
     }
-    return {apply,tip};
+    function headPose(center,rotation){
+        center.set(0,.92/shell.scale.y,0);
+        transform(center,.92).multiply(shell.scale).add(shell.position);
+        rotation.copy(head).multiply(chest);
+    }
+    return {apply,tip,headPose};
 }

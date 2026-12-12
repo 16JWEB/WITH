@@ -42,20 +42,73 @@ export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=
  prev.onclick=()=>shift(-1);next.onclick=()=>shift(1);return {refresh,dispose(){revision++;section.remove();}};
 }
 
- // Attach to the independently developed player settings dialog without replacing its form.
- export function connectDailyHistorySettings({stage,wallet,profile,canAccess=()=>true}){
-  const doc=stage.ownerDocument,win=doc.defaultView;
-  let dialog=null,view=null,openObserver=null;
-  function attach(){
-   const next=stage.querySelector('#playerSettings');
-   if(next===dialog)return;
-   openObserver?.disconnect();view?.dispose();dialog=next;view=null;
-   if(!dialog)return;
-   const views=[mountDailyHistory({host:dialog,wallet,doc,canAccess}),mountLearningSummary({host:dialog,wallet,doc,canAccess})];if(profile)views.push(mountAchievements({host:dialog,wallet,profile,doc,canAccess}));view={refresh:()=>Promise.all(views.map(v=>v.refresh())),dispose:()=>views.forEach(v=>v.dispose())};
-   openObserver=new win.MutationObserver(()=>{if(dialog?.open&&canAccess())void view.refresh();});
-   openObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
-   if(dialog.open&&canAccess())void view.refresh();
-  }
-  const observer=new win.MutationObserver(attach);observer.observe(stage,{childList:true});attach();
-  return {dispose(){observer.disconnect();openObserver?.disconnect();view?.dispose();}};
+// Shared settings layout: preserve the existing form, save handlers and record modules.
+function mountSettingsTabs(dialog,doc,entries){
+ const oldStyle=dialog.getAttribute('style'),title=dialog.querySelector('#playerSettingsTitle'),level=dialog.querySelector('[data-profile-level]'),form=dialog.querySelector('form'),close=dialog.querySelector('[data-close]');
+ if(!title||!level||!form||!close)throw Error('settings markup unavailable');
+ const header=doc.createElement('header'),tabs=doc.createElement('div'),body=doc.createElement('div'),style=doc.createElement('style');
+ header.className='ps-header';tabs.className='ps-tabs';body.className='ps-body';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','설정 메뉴');
+ const closeStyle=close.getAttribute('style');close.textContent='×';close.setAttribute('aria-label','설정 닫기');close.classList.add('ps-close');
+ header.append(title,close);
+ dialog.style.cssText='width:min(460px,calc(100% - 24px));height:min(560px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100% - 24px);margin:auto;overflow:hidden;padding:0;border:1px solid #aa96c7;border-radius:15px;background:#f3edf9;color:#382b50;box-sizing:border-box;touch-action:pan-y';
+ style.textContent=`
+ #playerSettings[open]{display:flex;flex-direction:column;min-height:0}
+ #playerSettings .ps-header{position:static;display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;padding:8px 12px;background:#e8def4;border:0;border-bottom:1px solid #c8b8dd;color:#382b50}
+ #playerSettings .ps-header h2{margin:0!important;font-size:19px;color:#382b50}
+ #playerSettings .ps-close{width:38px!important;min-width:38px!important;height:36px!important;min-height:36px!important;padding:0!important;font-size:24px!important;line-height:1;background:#655487!important;color:white!important}
+ #playerSettings .ps-tabs{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;flex:none;gap:4px;padding:6px 8px;background:#e8def4}
+ #playerSettings .ps-tabs button{min-width:0;min-height:40px;padding:5px 2px;font-size:clamp(11px,3.5vw,14px);white-space:nowrap;border:1px solid #b5a2ce;border-radius:7px;background:#f6f0fb;color:#49385e;font-weight:700;touch-action:manipulation}
+ #playerSettings .ps-tabs button[aria-selected=true]{background:#655487;color:#fff;border-color:#655487}
+ #playerSettings .ps-body{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 12px 14px;color:#382b50}
+ #playerSettings .ps-panel[hidden]{display:none!important}
+ #playerSettings .ps-panel h3{margin:0 0 10px;font-size:16px;color:#382b50}
+ #playerSettings .ps-panel p{margin:8px 0;line-height:1.5;color:#382b50}
+ #playerSettings .ps-panel small{color:#5f5274}
+ #playerSettings .ps-panel details{margin:6px 0;padding:9px;background:#faf6ff;border:1px solid #d5c8e5;border-radius:8px}
+ #playerSettings .ps-panel summary{cursor:pointer;color:#382b50;font-weight:650;min-height:20px}
+ #playerSettings .ps-panel button{min-height:36px;touch-action:manipulation}
+ #playerSettings .ps-panel button[aria-pressed=true]{background:#655487;color:white}
+ #playerSettings .ps-panel form{gap:10px!important}
+ #playerSettings .ps-panel input[name=nickname]{background:white;color:#382b50;border:1px solid #aa96c7;border-radius:7px}
+ #playerSettings .ps-panel [data-profile-level]{margin:0 0 12px;padding:10px;background:#e8def4;border-radius:8px;font-weight:700}
+ #playerSettings button:focus-visible,#playerSettings summary:focus-visible{outline:2px solid #655487;outline-offset:2px}
+ `;
+ const all=[{key:'profile',label:'프로필'},...entries],panels=[],buttons=[];
+ for(const [i,entry] of all.entries()){
+  const panel=doc.createElement('div'),button=doc.createElement('button');
+  panel.className='ps-panel';panel.id='ps-panel-'+entry.key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','ps-tab-'+entry.key);
+  button.type='button';button.id='ps-tab-'+entry.key;button.textContent=entry.label;button.setAttribute('role','tab');button.setAttribute('aria-controls',panel.id);
+  button.onclick=()=>select(i);button.addEventListener('keydown',e=>{const next=e.key==='ArrowRight'?(i+1)%all.length:e.key==='ArrowLeft'?(i+all.length-1)%all.length:e.key==='Home'?0:e.key==='End'?all.length-1:null;if(next!==null){e.preventDefault();select(next);buttons[next].focus();}});
+  panels.push(panel);buttons.push(button);tabs.append(button);body.append(panel);
  }
+ function select(i){for(let j=0;j<panels.length;j++){panels[j].hidden=j!==i;buttons[j].setAttribute('aria-selected',String(j===i));buttons[j].tabIndex=j===i?0:-1;}body.scrollTop=0;}
+ panels[0].append(level,form);
+ dialog.append(style,header,tabs,body);
+ const views=entries.map((entry,i)=>entry.mount(panels[i+1]));
+ select(0);
+ return {reset:()=>select(0),refresh:()=>Promise.all(views.map(v=>v.refresh())),dispose(){views.forEach(v=>v.dispose());dialog.append(title,level,form);form.append(close);close.textContent='닫기';close.removeAttribute('aria-label');close.classList.remove('ps-close');if(closeStyle===null)close.removeAttribute('style');else close.setAttribute('style',closeStyle);if(oldStyle===null)dialog.removeAttribute('style');else dialog.setAttribute('style',oldStyle);style.remove();header.remove();tabs.remove();body.remove();}};
+}
+
+// Attach to the independently developed player settings dialog without replacing its form.
+export function connectDailyHistorySettings({stage,wallet,profile,canAccess=()=>true}){
+ const doc=stage.ownerDocument,win=doc.defaultView;
+ let dialog=null,view=null,openObserver=null;
+ function attach(){
+  const next=stage.querySelector('#playerSettings');
+  if(next===dialog)return;
+  openObserver?.disconnect();view?.dispose();dialog=next;view=null;
+  if(!dialog)return;
+  const entries=[
+   {key:'daily',label:'일일 퀘스트',mount:host=>mountDailyHistory({host,wallet,doc,canAccess})},
+   {key:'learning',label:'학습 기록',mount:host=>mountLearningSummary({host,wallet,doc,canAccess})}
+  ];
+  if(profile)entries.push({key:'achievements',label:'업적',mount:host=>mountAchievements({host,wallet,profile,doc,canAccess})});
+  view=mountSettingsTabs(dialog,doc,entries);
+  const onOpen=()=>{if(dialog?.open&&canAccess()){view.reset();void view.refresh();}};
+  openObserver=new win.MutationObserver(onOpen);
+  openObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
+  onOpen();
+ }
+ const observer=new win.MutationObserver(attach);observer.observe(stage,{childList:true});attach();
+ return {dispose(){observer.disconnect();openObserver?.disconnect();view?.dispose();}};
+}

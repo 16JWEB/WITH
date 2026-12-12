@@ -220,26 +220,28 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   try{const d=await getDB(),stats=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('abc-stats');q.onsuccess=run(()=>{const v=q.result??statsBlank();if(!validStats(v))throw Error('corrupt');done(v);});});return access()&&!disposed?{ok:true,stats}:fail('denied');}catch{return fail('storage');}
  }
  // Completion and milestone reward commit atomically across tabs.
- async function settleGamePlay(game,id){
+ async function settleGamePlay(game,id,mode=null){
   if(disposed||!access())return fail('denied');
   if(!PLAY_BONUS_GAMES.includes(game)||typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/.test(id))return fail('invalid');
   const key='game-play-v1:'+game,receiptId=key+':'+id;
+  const qualified=['normal','hard','hell'].includes(mode);
   try{const d=await getDB();if(disposed||!access())return fail('denied');
    const r=await transaction(d,'readwrite',(tx,run,done)=>{
     const w=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),a=w.get('wallet'),b=w.get(key),c=receipts.get(receiptId);let loaded=0;
     const next=run(()=>{if(++loaded!==3)return;if(disposed||!access()){done(fail('denied'));return;}const wallet=a.result;if(!validWallet(wallet))throw Error('corrupt');
-     const completed=b.result?.count??0;if(!validInt(completed))throw Error('corrupt');
+     const completed=b.result?.count??0,normalPlus=b.result?.normalPlus??0;if(!validInt(completed)||!validInt(normalPlus)||normalPlus>completed)throw Error('corrupt');
      if(c.result){if(c.result.id!==receiptId||c.result.kind!=='game-play'||!validInt(c.result.amount)||!validInt(c.result.count))throw Error('corrupt');done({ok:true,duplicate:true,count:completed,amount:c.result.amount,balance:wallet.balance,revision:wallet.revision});return;}
      const {count,amount}=playBonusPlan(completed),balance=wallet.balance+amount,revision=wallet.revision+(amount?1:0);if(!validInt(balance)||!validInt(revision))throw Error('overflow');
-     w.put({id:key,count});if(amount)w.put({id:'wallet',balance,revision});receipts.add({id:receiptId,kind:'game-play',source:'event',game,count,amount,balanceAfter:balance,revision,createdAt:Date.now()});
+     const nextNormalPlus=normalPlus+(qualified?1:0);if(!validInt(nextNormalPlus))throw Error('overflow');
+     w.put({id:key,count,normalPlus:nextNormalPlus});if(amount)w.put({id:'wallet',balance,revision});receipts.add({id:receiptId,kind:'game-play',source:'event',game,count,mode,amount,balanceAfter:balance,revision,createdAt:Date.now()});
      done({ok:true,duplicate:false,count,amount,balance,revision});
     });a.onsuccess=next;b.onsuccess=next;c.onsuccess=next;
    });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});if(!r.duplicate&&r.amount)try{channel?.postMessage({type:'changed'});}catch{}}return r;
   }catch{return fail('storage');}
  }
- async function readGamePlay(game){
+ async function readGamePlay(game,{normalOrHigher=false}={}){
   if(disposed||!access()||!PLAY_BONUS_GAMES.includes(game))return fail('denied');
-  try{const d=await getDB(),count=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('game-play-v1:'+game);q.onsuccess=run(()=>{const n=q.result?.count??0;if(!validInt(n))throw Error('corrupt');done(n);});});return access()&&!disposed?{ok:true,count}:fail('denied');}catch{return fail('storage');}
+  try{const d=await getDB(),count=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('game-play-v1:'+game);q.onsuccess=run(()=>{const n=q.result?.count??0,normalPlus=q.result?.normalPlus??0;if(!validInt(n)||!validInt(normalPlus)||normalPlus>n)throw Error('corrupt');done(normalOrHigher?normalPlus:n);});});return access()&&!disposed?{ok:true,count}:fail('denied');}catch{return fail('storage');}
  }
  // Read-only, administrator-only field receipt lookup. No schema migration.
  async function readFieldReceipts(ids){

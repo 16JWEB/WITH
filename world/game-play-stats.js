@@ -8,7 +8,7 @@ export function createPlayStats({game,publicRelease=false,menu,wallet=null,ancho
  const bonus=doc.createElement('span');bonus.style.cssText='display:block;font-size:12px;margin:3px 0;text-align:center;font-weight:600;white-space:pre-line';bonus.textContent='정상 완료 10회마다 +100 위드코인';panel.after(bonus);
  function paintBonus(){bonus.textContent=completed===null?'정상 완료 10회마다 +100 위드코인':bonusLabel(completed);}
  async function refreshBonus(){try{const r=await wallet?.readGamePlay?.(game);if(r?.ok){completed=Math.max(completed??0,r.count);paintBonus();}}catch{}}
- async function complete(id){const r=await wallet?.settleGamePlay?.(game,id);if(!r?.ok)throw Error('play bonus storage');completed=Math.max(completed??0,r.count);paintBonus();return r.amount;}
+ async function complete(id,mode=null){const r=await wallet?.settleGamePlay?.(game,id,mode);if(!r?.ok)throw Error('play bonus storage');completed=Math.max(completed??0,r.count);paintBonus();return r.amount;}
  function read(){const raw=getStorage().getItem(key);if(raw===null)return {count:0,ms:0};const x=JSON.parse(raw);if(!Number.isSafeInteger(x.count)||x.count<0||!Number.isFinite(x.ms)||x.ms<0)throw Error('invalid play stats');return x;}
  function paint(){try{const x=read(),sec=Math.floor(x.ms/1000);panel.textContent='누적 플레이 '+x.count.toLocaleString('ko-KR')+'회 · '+Math.floor(sec/60).toLocaleString('ko-KR')+'분 '+String(sec%60).padStart(2,'0')+'초'+(unavailable?' · 일부 기록 저장 실패':'');}catch{panel.textContent='누적 플레이 기록을 불러올 수 없습니다.';}}
  function add(count,ms){try{const x=read();getStorage().setItem(key,JSON.stringify({count:x.count+count,ms:x.ms+ms}));}catch{unavailable=true;}paint();}

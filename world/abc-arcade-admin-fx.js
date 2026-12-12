@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=3';
+import {createPlayStats} from './game-play-stats.js?v=4';
 import {COIN_ICON,coinTier,createBalanceCounter,createCoinEffects} from './with-coin-effects.js?v=2';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';
@@ -74,7 +74,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   const f=frame;settling=true;status.textContent='게임 완료 · 보상 확인 중…';
   const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
-  let bonus=0;if(result.ok){try{bonus=await playStats.complete(id);}catch{if(frame===f&&allowed(child)){settling=false;syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
+  let bonus=0;if(result.ok){try{bonus=await playStats.complete(id,mode.id);}catch{if(frame===f&&allowed(child)){settling=false;syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
   if(frame===f&&allowed(child)){if(result.ok)onReaction?.(result.eligible?'success':'failure');settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 획득 코인 없음'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
   return result;
  };

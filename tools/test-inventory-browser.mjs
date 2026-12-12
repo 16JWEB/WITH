@@ -58,7 +58,19 @@ try{
  assert(motionBefore.preview[1]>=motionBefore.tabs[1]+motionBefore.tabs[3]-1,'Preview must be below motion tabs');
  assert(motionBefore.preview[2]>0&&motionBefore.preview[3]>0,'Preview is not visible');
  assert(motionBefore.buttons.length>=3&&motionBefore.buttons.every(b=>Math.abs(b[1]-motionBefore.buttons[0][1])<1),'Motion tabs wrapped');
- for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of name==='춤'?['window','tabs']:['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));if(name==='춤')assert(await canvas.isHidden(),'Owned dance tab should play in world without preview');}
+ for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of name==='춤'?['window','tabs']:['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));if(name==='춤'){
+  assert(await canvas.isHidden(),'Owned dance tab should play in world without preview');
+  const catalog=dialog.locator(':scope > section.with-motion-panel > [data-list]');
+  await catalog.locator('[data-dance-id="arrest2"]').waitFor({state:'visible',timeout:15000});
+  const owned=await dialog.evaluate(async()=>{const {createAdminWallet}=await import('/world/with-coin.js?v=normal8');const wallet=createAdminWallet({canAccess:()=>true});try{await wallet.provisionAdminTestCoins();return await wallet.purchaseDance('firestarter',2000);}finally{wallet.dispose();}});
+  assert(owned.ok,JSON.stringify(owned));
+  await tab.evaluate(b=>b.click());
+  const row=catalog.locator('[data-dance-id="firestarter"]');await row.waitFor({state:'visible',timeout:15000});
+  assert(await row.getByRole('button',{name:'춤추기',exact:true}).isEnabled(),'Purchased dance cannot play');
+  const bounds=await catalog.evaluate(e=>{const r=e.getBoundingClientRect(),b=e.querySelector('[data-dance-id="firestarter"]').getBoundingClientRect();return {h:r.height,row:b.height,top:b.top-r.top,bottom:r.bottom-b.bottom};});
+  assert(bounds.h>0&&bounds.row>0&&bounds.top>=-1&&bounds.bottom>=-1,JSON.stringify(bounds));
+  await page.screenshot({path:out+'/'+label+'-owned-dance.png',timeout:60000});
+ }}
  await page.screenshot({path:out+'/'+label+'-motion.png',timeout:60000});
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());
 

@@ -41,7 +41,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
       const mod=await import('./leni-firestarter-retarget-admin.mjs?v=6'),clip=await mod.preloadLeniFirestarter();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:false,canAccess:()=>token===serial&&canAccess()});
-      nativeFirestarter={group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
+      nativeFirestarter={id:target.id,group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
      }catch(e){pose?.dispose();target.dispose();throw e;}
     }
    }else if(id==='arrest2'){
@@ -54,7 +54,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
     try{
      pose=await createArrest2Pose(T,{parent:target.parent,original:target.original,characterId:target.id,limbs:target.limbs,groundHeightAt:()=>0,canPlay:()=>token===serial&&canAccess()});
      if(token!==serial||!canAccess()){pose.dispose();target.dispose();return;}
-     arrest2={group:target.group,apply:seconds=>pose.apply(Math.min(seconds,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
+     arrest2={id:target.id,group:target.group,apply:seconds=>pose.apply(Math.min(seconds,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
     }catch(e){target.dispose();throw e;}
    }else{
     const [m,u,res]=await Promise.all([import('./human-arrest-reference-v2-admin.mjs?v=19'),import('./human-arrest-usagi-dual-admin.mjs'),fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url))]);
@@ -77,5 +77,5 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
  function step(now){if(!selected)return;if(!canAccess()){clear();return;}if(!playing||loading)return;
   const end=tracks[selected].duration;at=Math.min(end,silent?at+Math.max(0,(now-last)/1000):audio.ended?end:audio.currentTime);last=now;apply(at);if(at>=end-.001)pause();update();
  }
- return {select,clear,step,framing(){if(!fit)return null;const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;return {radius:fit.radius,y:fit.y,x:target.position.x+fit.dx,z:target.position.z+fit.dz};},get active(){return !!selected;}};
+ return {select,clear,step,framing(){if(!fit)return null;const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;return {radius:fit.radius,y:fit.y,x:target.position.x+fit.dx,z:target.position.z+fit.dz};},get renderedCharacter(){return nativeFirestarter?.group.parent===scene?nativeFirestarter.id:arrest2?.group.parent===scene?arrest2.id:arrest?.usagi.group.parent===scene?'usagi':rig.visible?'usagi':null;},get active(){return !!selected;}};
 }

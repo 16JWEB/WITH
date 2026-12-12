@@ -147,6 +147,39 @@ try{
   const d=await panel.evaluate(e=>({...e.dataset}));assert(!d.motionError&&Number(d.poseDelta)>.05,JSON.stringify(d));integration.push(d);
   await panel.getByRole('button',{name:'우사기 복원',exact:true}).evaluate(b=>b.click());
  }
- report={actual,integration,errors,ok:true};
+ const academy=[];
+ // Enter the actual academy via a valid room checkpoint close to the coach.
+ for(const [id,label,viewport] of [['leni','레니 테스트',{width:960,height:720}],['felix','Felix 테스트',{width:390,height:844}]]){
+  await page.setViewportSize(viewport);
+  await page.evaluate(v=>{const old=document.querySelector('#world');old.remove();localStorage.setItem('WITH.admin.world.checkpoint.v1',JSON.stringify({version:1,map:'meadow',house:'motion-academy',position:{x:0,z:-2.4,heading:Math.PI},camera:null}));const el=document.createElement('iframe');el.id='world';el.style.width=(v.width-8)+'px';el.style.height=(v.height-8)+'px';el.src='/world/?admin=1&map=meadow&house=motion-academy&ui=2&pmxVerify=1';document.body.append(el);},viewport);
+  const af=page.frameLocator('#world'),ap=af.locator('#localPmxPanel'),shop=af.locator('#motionAcademyDialog');
+  await af.locator('#loading').waitFor({state:'hidden',timeout:120000});
+  await ap.getByRole('button',{name:'캐릭터 테스트',exact:true}).evaluate(b=>b.click());
+  await ap.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
+  await af.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});
+  await af.locator('canvas[aria-label="우사기 3D 월드"]').focus();await page.keyboard.press('f');
+  await shop.waitFor({state:'visible',timeout:20000});
+  const current=shop.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]');
+  await current.waitFor({timeout:30000});await shop.locator('[data-tab="dance"]').click();
+  await current.waitFor({timeout:30000});
+  for(const name of ['FIRESTARTER','체포']){
+   const row=shop.locator('.dance-product-row').filter({has:af.getByText(name,{exact:true})}),buy=row.locator('.dance-buy');
+   assert.match((await buy.textContent()).trim(),/^2,000코인(?: \(보유중\))?$/);
+   assert.equal(await row.locator('small').count(),0);
+   const fits=await row.evaluate(e=>{const r=e.getBoundingClientRect(),b=e.querySelector('.dance-buy').getBoundingClientRect();return b.right<=r.right+1&&b.left>=r.left-1;});
+   assert(fits,id+' '+name+' price clipped');
+   await row.getByRole('button',{name:'미리보기',exact:true}).click();
+   await shop.locator('.dance-transport button').filter({hasText:'일시정지'}).waitFor({timeout:90000});
+   await current.waitFor({timeout:30000});
+   await shop.locator('.dance-transport button').click();
+   await shop.locator('[data-tab="effect"]').click();await current.waitFor({timeout:30000});
+   await shop.locator('[data-tab="dance"]').click();await current.waitFor({timeout:30000});
+  }
+  await shop.locator('[data-close]').click();await shop.waitFor({state:'hidden'});
+  await af.locator('canvas[aria-label="우사기 3D 월드"]').focus();await page.keyboard.press('f');await shop.waitFor({state:'visible',timeout:20000});await current.waitFor({timeout:30000});
+  academy.push({id,viewport,preview:true,reopen:true,price:true});
+  await shop.locator('[data-close]').click();
+ }
+ report={actual,integration,academy,errors,ok:true};
 }catch(e){const diagnostic=await page.frameLocator('#world').locator('#localPmxPanel').evaluate(e=>({...e.dataset}),undefined,{timeout:3000}).catch(()=>null);report={...report,error:String(e),stack:e?.stack||null,diagnostic,errors};}finally{await fs.mkdir('pmx-evidence',{recursive:true});await fs.writeFile('pmx-evidence/report.json',JSON.stringify(report,null,2));await page.screenshot({path:'pmx-evidence/final.png'}).catch(()=>{});await browser.close();}
 console.log(JSON.stringify(report,null,2));assert(report.ok,JSON.stringify(report));

@@ -11,7 +11,7 @@ let report={ok:false};
 try{
  await page.goto(origin+'/__pmx_test__');
  const actual=await page.evaluate(async()=>{
-  const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=aerial2'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
+  const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=forward-split3'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
   const {polishMasterPositions}=await import('/world/arrest2-motion-polish.mjs?v=1'),{decodeSharedDance}=await import('/world/shared-dance-retarget.mjs');
   const master=decodeSharedDance(await (await fetch('/world/assets/motion/arrest2-shared.motion')).arrayBuffer());
@@ -135,8 +135,10 @@ try{
     const ground=lowShoe(),skinStride=Math.max(1,Math.floor(g.count/2048)),bone=n=>mesh.skeleton.bones.find(b=>b.name===n);
     const pos=n=>bone(n)?.getWorldPosition(new T.Vector3());
     const distSegment=(p,a,b)=>{const d=b.clone().sub(a),t=T.MathUtils.clamp(p.clone().sub(a).dot(d)/Math.max(1e-9,d.lengthSq()),0,1);return p.distanceTo(a.clone().addScaledVector(d,t));};
-    let minClearance=Infinity,maxContactError=0,maxCorrection=0,minHandTorso=Infinity,minAnkleGap=Infinity;
+    let minClearance=Infinity,maxContactError=0,maxCorrection=0,minHandTorso=Infinity,minAnkleGap=Infinity,maxSideYaw=0,minForwardRatio=Infinity,minForwardSplit=Infinity,takeoffFootGap=0,landingFootGap=0;
     for(let i=0;i<=12;i++)motion.update(1/60,{speed:8.2,dash:true,dashJump:{stage:'prep',progress:i/12}});
+    const localFoot=n=>group.worldToLocal(pos(n));
+    takeoffFootGap=Math.abs(localFoot('左足首D').y-localFoot('右足首D').y)*group.scale.y;
     last.copy(mesh.quaternion);
     for(let i=0;i<=72;i++){
      const p=i/72;motion.update(1/60,{speed:8.2,air:true,jumpHeight:2.34*4*p*(1-p),dashJump:{stage:'flight',progress:p}});capture();
@@ -145,12 +147,14 @@ try{
      maxCorrection=Math.max(maxCorrection,motion.aerialDiagnostics.clearanceCorrection);
      const hips=pos('腰'),chest=pos('上半身2'),left=pos('左手首'),right=pos('右手首'),lf=pos('左足首D'),rf=pos('右足首D');
      if(hips&&chest&&left&&right)minHandTorso=Math.min(minHandTorso,distSegment(left,hips,chest),distSegment(right,hips,chest));
-     if(lf&&rf)minAnkleGap=Math.min(minAnkleGap,lf.distanceTo(rf));
+     if(lf&&rf){minAnkleGap=Math.min(minAnkleGap,lf.distanceTo(rf));if(p>=.46&&p<=.54){const d=group.worldToLocal(lf.clone()).sub(group.worldToLocal(rf.clone()));minForwardRatio=Math.min(minForwardRatio,Math.abs(d.z)/Math.max(.001,Math.abs(d.x)));minForwardSplit=Math.min(minForwardSplit,Math.abs(d.z)*group.scale.z);}if(i===72)landingFootGap=Math.abs(lf.y-rf.y);}
+     maxSideYaw=Math.max(maxSideYaw,Math.abs(new T.Vector3(1,0,0).applyQuaternion(q).z),Math.abs(up.clone().applyQuaternion(q).x));
     }
     if(minUp>-.95||maxStep>.25||mesh.quaternion.angleTo(base)>.01||parent.position.distanceTo(root)>1e-6||minClearance<-.06)throw Error('Felix aerial continuity or clearance '+JSON.stringify({minUp,maxStep,minClearance,rootDrift:parent.position.distanceTo(root)}));
     for(let i=0;i<=24;i++){motion.update(1/60,{speed:3.5,dashJump:{stage:'land',progress:i/24}});maxContactError=Math.max(maxContactError,Math.abs(lowShoe()-ground));}
     if(maxContactError>.06)throw Error('Felix aerial shoe contact '+JSON.stringify({maxContactError}));
-    results.push({id:'felix-aerial',frames:111,minUp,maxStep,minClearance,maxContactError,maxCorrection,minHandTorso,minAnkleGap,bodySamples:motion.aerialDiagnostics.bodySamples});
+    if(maxSideYaw>.001||minForwardRatio<1.5||minForwardSplit<.35||takeoffFootGap<.12||landingFootGap<.12)throw Error('Felix forward sagittal one-foot takeoff/landing '+JSON.stringify({maxSideYaw,minForwardRatio,minForwardSplit,takeoffFootGap,landingFootGap}));
+    results.push({id:'felix-aerial',frames:111,minUp,maxStep,minClearance,maxContactError,maxCorrection,minHandTorso,minAnkleGap,maxSideYaw,minForwardRatio,minForwardSplit,takeoffFootGap,landingFootGap,bodySamples:motion.aerialDiagnostics.bodySamples});
     motion.reset();
    }
    motion.reset();const before=capture();sit.apply(1,.6);const seated=delta(before,capture()),seatY=group.position.y,seatContact=sit.contact;for(const height of [.38,.6,.92]){sit.apply(1,height);const c=sit.contact;if(c.method!=='mesh-surface'||Math.abs(c.contactY-c.seatTop-.012)>.002)throw Error('Seat surface contact '+JSON.stringify({id,height,c}));}

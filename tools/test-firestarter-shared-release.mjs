@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from '../world/dance-motion-catalog.mjs';
-import {decodeSharedDance,repairRotationTrack} from '../world/shared-dance-retarget.mjs';
+import {decodeSharedDance,repairRotationTrack,signedPalmRoll,limitAxialRoll} from '../world/shared-dance-retarget.mjs';
 import {attachFirestarterSupport,bindLiveUsagiFirestarter,createFirestarterWorldController,FIRESTARTER_DURATION} from '../world/firestarter-motion.mjs';
 import {makeLimb} from '../world/rig-v3.js';
 import {canPurchaseDance} from '../world/with-dance-products.mjs';
@@ -24,6 +24,12 @@ const q=degrees=>new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),degree
 const synthetic=repairRotationTrack(T,[q(0),q(1),q(100),q(2),q(3),q(30),q(60),q(90)]);
 assert(synthetic.stats.maxAfter<synthetic.stats.maxBefore&&synthetic.corrections[2].angleTo(q(0))>1,'Isolated spike not repaired');assert(synthetic.corrections[6].angleTo(q(0))<1e-6,'Continuous turn modified');
 const locked=repairRotationTrack(T,[q(0),q(90),q(0)],{protectedFrames:[true,true,true]});assert.equal(locked.stats.changed,0,'Protected grip altered');
+const axis=new T.Vector3(0,-1,0),across=new T.Vector3(1,0,0),target=new T.Vector3(0,0,1);
+const axial=signedPalmRoll(T,q(0),across,target,axis);assert(Math.abs(axial-Math.PI/2)<1e-8,'Signed roll axis incorrect');
+const limited=limitAxialRoll([0,1,1,1,-1,0],[true,false,false,false,false,true]);
+assert.equal(limited[0],0);assert.equal(limited[5],0);assert(limited.every((v,i)=>!i||Math.abs(v-limited[i-1])<=4*Math.PI/180+1e-8),'Roll rate exceeded');
+const noRoll=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,palmRoll:false});
+const beforeRoll=[];for(let i=0;i<clip.count;i++){noRoll.apply(i/clip.fps);beforeRoll.push(limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion())));}noRoll.dispose();
 const rawPose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,continuity:false});
 const fingers=()=>limbs.flatMap(l=>l.arm.skin.skeleton.bones.slice(3).map(b=>b.quaternion.clone()));
 const rawPalms=[],rawFingers=[];for(let i=0;i<clip.count;i++){rawPose.apply(i/clip.fps);rawPalms.push(limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion())));rawFingers.push(fingers());}rawPose.dispose();
@@ -34,6 +40,8 @@ for(let i=0;i<clip.count;i++){source.apply(i/clip.fps);reference.push({root:rig.
 source.dispose();assert.deepEqual(snapshot(),initial);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
 const wristSteps=[0,0],wristSpikes=[0,0],repairedFingers=[];
+const rollStats=pose.palmRollStats;assert(rollStats?.length===2&&rollStats.every(s=>s.frames===962&&s.maxRoll<=45+1e-6&&s.maxStep<=4+1e-6),'Palm roll limits');
+let rollAxisError=0,rollChanged=0;
 const fingerTracks=pose.fingerContinuityStats;assert(fingerTracks?.length===2&&fingerTracks.every(s=>s.tracks.length===15),'Missing finger continuity tracks');assert(fingerTracks.every(s=>s.tracks.every(t=>t.maxAfter<=t.maxBefore+1e-5)),'Finger continuity track regression');
 const continuity=pose.continuityStats;assert(continuity&&continuity.length===2,'Missing shared continuity track');assert(continuity.flat().every(t=>t.maxAfter<=t.maxBefore+1e-5),'Continuity track regression');console.log('Usagi arm continuity',JSON.stringify(continuity));
 const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
@@ -42,10 +50,12 @@ for(let frame=0;frame<clip.count;frame++){
  pose.apply(t);assert(snapshot().flat().every(Number.isFinite),'Nonfinite pose '+t);
  const digits=fingers();assert(digits.every(q=>Number.isFinite(q.lengthSq())&&Math.abs(q.lengthSq()-1)<1e-4),'Invalid finger rotation '+t);repairedFingers.push(digits);
  const expected=reference[frame];assert(rig.position.distanceTo(expected.root)<1e-6,'Root drift '+t);
+ for(let i=0;i<2;i++){const before=beforeRoll[frame][i],after=expected.palms[i];rollAxisError=Math.max(rollAxisError,axis.clone().applyQuaternion(before).distanceTo(axis.clone().applyQuaternion(after)));if(before.angleTo(after)>1e-5)rollChanged++;if(clip.support[frame*3+2]/255>.05)assert(before.angleTo(after)<1e-5,'Protected floor palm changed');}
  for(let i=0;i<limbs.length;i++){assert(limbs[i].leg.bones[2].getWorldPosition(new T.Vector3()).distanceTo(expected.feet[i])<1e-6,'Foot drift '+t);assert(limbs[i].arm.bones[2].getWorldQuaternion(new T.Quaternion()).angleTo(expected.palms[i])<1e-5,'Palm drift '+t);}
  for(const l of limbs)assert(l.arm.skin.geometry.attributes.position.array.every(Number.isFinite),'Nonfinite hand '+t);
  for(const {b,p,s} of fixedBoneOffsets){assert(b.position.distanceTo(p)<1e-6,'Bone length drift '+t);assert(b.scale.distanceTo(s)<1e-6,'Bone scale drift '+t);assert(Math.abs(b.quaternion.lengthSq()-1)<1e-4,'Invalid limb rotation '+t);}
 }
+assert(rollAxisError<1e-5&&rollChanged>0,'Axial roll did not preserve pointing axis or was inactive');console.log('Usagi palm roll',JSON.stringify({rollStats,rollAxisError,rollChanged}));
 const stats=pose.clearanceStats;assert(stats&&stats.frames===clip.count,'Usagi common clearance not active');assert(stats.maxAfter<=stats.maxBefore+1e-8,'Usagi body proxy regression');console.log('Usagi clearance',JSON.stringify(stats));
 const limbStats=pose.limbClearanceStats;assert(limbStats&&limbStats.frames===clip.count,'Usagi common limb clearance not active');assert(limbStats.maxFingerAfter<=limbStats.maxFingerProximity+1e-8,'Finger proximity regression');assert(limbStats.maxLegAfter<=limbStats.maxLegBefore+1e-8,'Leg proximity regression');assert.equal(limbStats.legCorrected,0,'Do not change authored feet');console.log('Usagi limb clearance',JSON.stringify(limbStats));
 for(let i=1;i<reference.length;i++)for(let side=0;side<2;side++){

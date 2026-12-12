@@ -5567,7 +5567,7 @@ try{
   const profile=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
   if(withCoinWallet){
    dailyMapRewards=daily.createDailyArcadeRewards({wallet:withCoinWallet,profile});
-   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=1');
+   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=2');
    connectDailyHistorySettings({stage:document.body,wallet:withCoinWallet,profile,canAccess:worldAccess});
   }
  }catch(error){console.warn('Daily quest integration unavailable',error);}

@@ -143,3 +143,51 @@ export function bindSharedDance(T,rig,clip){
         dispose(){restore();rig.updateWorldMatrix(true,true);}
     };
 }
+
+// Deterministic rotation repair: isolated reversals first, then redistribute only
+// extreme frame-to-frame jumps. Unaffected samples remain bit-for-bit unchanged.
+export function repairRotationTrack(T,raw,{spikeDegrees=35,returnDegrees=15,jumpDegrees=65,spread=.25,protectedFrames=null}={}){
+ const rad=Math.PI/180,frames=raw.map(q=>q.clone().normalize());
+ const distance=(x,y)=>x.angleTo(y),locked=i=>!!protectedFrames?.[i];
+ for(let i=1;i<raw.length-1;i++){
+  if(locked(i))continue;
+  const a=raw[i-1],b=raw[i],c=raw[i+1];
+  if(distance(a,b)>spikeDegrees*rad&&distance(b,c)>spikeDegrees*rad&&distance(a,c)<returnDegrees*rad)frames[i].copy(a).slerp(c,.5);
+ }
+ // Two deterministic passes, no time-history dependency at runtime.
+ for(let pass=0;pass<2;pass++)for(let i=1;i<frames.length;i++){
+  const a=frames[i-1],b=frames[i];if(distance(a,b)<=jumpDegrees*rad)continue;
+  const lo=Math.max(0,i-2),hi=Math.min(frames.length-1,i+1);
+  const x=i>1&&!locked(i-1)?a.clone().slerp(b,spread):a.clone(),y=i<frames.length-1&&!locked(i)?b.clone().slerp(a,spread):b.clone();
+  const before=Math.max(...Array.from({length:hi-lo},(_,j)=>distance(frames[lo+j],frames[lo+j+1])));
+  const at=j=>j===i-1?x:j===i?y:frames[j];
+  const after=Math.max(...Array.from({length:hi-lo},(_,j)=>distance(at(lo+j),at(lo+j+1))));
+  if(after<before-1e-6){a.copy(x);b.copy(y);}
+ }
+ const corrections=frames.map((q,i)=>q.clone().multiply(raw[i].clone().invert()).normalize());
+ const maxStep=seq=>seq.reduce((m,q,i)=>i?Math.max(m,distance(q,seq[i-1])/rad):m,0);
+ return {corrections,stats:{frames:raw.length,changed:corrections.filter(q=>q.angleTo(new T.Quaternion())>1e-5).length,maxBefore:maxStep(raw),maxAfter:maxStep(frames)}};
+}
+
+// Signed axial palm twist in radians. Both lateral axes are projected onto
+// the current wrist plane so the longitudinal pointing direction stays fixed.
+export function signedPalmRoll(T,orientation,localAcross,targetAcross,localAxis){
+ const axis=localAxis.clone().normalize().applyQuaternion(orientation);
+ const project=v=>v.addScaledVector(axis,-v.dot(axis));
+ const from=project(localAcross.clone().applyQuaternion(orientation)),to=project(targetAcross.clone());
+ if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return null;
+ from.normalize();to.normalize();return Math.atan2(axis.dot(from.clone().cross(to)),Math.max(-1,Math.min(1,from.dot(to))));
+}
+// Small, symmetric, time-indexed correction; protected contacts stay at zero.
+export function limitAxialRoll(raw,locked,{maxDegrees=45,stepDegrees=4}={}){
+ const rad=Math.PI/180,max=maxDegrees*rad,step=stepDegrees*rad;
+ const values=raw.map((v,i)=>locked[i]||!Number.isFinite(v)?0:Math.max(-max,Math.min(max,v)));
+ const out=values.map((v,i)=>locked[i]?0:(values[Math.max(0,i-1)]+2*v+values[Math.min(values.length-1,i+1)])/4);
+ // Reduce only magnitude to meet the slope bound, never introduce a new twist.
+ const bound=(v,neighbor)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,step+Math.sign(v)*neighbor));
+ for(let pass=0;pass<2;pass++){
+  for(let i=1;i<out.length;i++)if(!locked[i])out[i]=bound(out[i],out[i-1]);
+  for(let i=out.length-2;i>=0;i--)if(!locked[i])out[i]=bound(out[i],out[i+1]);
+ }
+ return out;
+}

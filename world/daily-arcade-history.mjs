@@ -1,6 +1,6 @@
 import {mountLearningSummary} from './arcade-learning-summary.mjs';
 import {mountAchievements} from './arcade-achievements.mjs';
-import {dailyWindow,dailyProgress} from './daily-arcade-quest.mjs?v=1';
+import {dailyWindow,dailyProgress,DAILY_REWARD} from './daily-arcade-quest.mjs?v=1';
 import {PLAY_BONUS_GAMES} from './game-play-bonus.js?v=2';
 export function dailyHistory(results,{year,month,now=Date.now()}={}){
  const today=dailyWindow(now).date;
@@ -26,18 +26,21 @@ export async function readDailyHistory(wallet,options={}){
  if(counts.some(c=>!c?.ok))throw Error('completion totals unavailable');
  history.totals=Object.fromEntries(PLAY_BONUS_GAMES.map((game,i)=>[game,counts[i].count]));return history;
 }
-export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=()=>true}){
+export function mountDailyHistory({host,wallet,profile,doc=host.ownerDocument,canAccess=()=>true}){
  const section=doc.createElement('section'),heading=doc.createElement('h3'),nav=doc.createElement('div'),prev=doc.createElement('button'),next=doc.createElement('button'),label=doc.createElement('strong'),grid=doc.createElement('div'),status=doc.createElement('p');
  heading.textContent='일일 퀘스트 달성 캘린더';prev.textContent='◀';next.textContent='▶';prev.type=next.type='button';prev.setAttribute('aria-label','이전 달');next.setAttribute('aria-label','다음 달');
- nav.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center';status.setAttribute('role','status');nav.append(prev,label,next);section.append(heading,nav,grid,status);host.append(section);
+ nav.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center';status.setAttribute('role','status');nav.append(prev,label,next);const rewards=doc.createElement('div'),rewardTitle=doc.createElement('strong'),rewardGrid=doc.createElement('div'),exp=doc.createElement('div'),coins=doc.createElement('div'),note=doc.createElement('small');rewardTitle.textContent='월간 총 획득 보상';rewards.style.cssText='margin-top:10px;padding:10px;border:1px solid #c8b8dd;border-radius:9px;background:#faf6ff;color:#382b50';rewardGrid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0';for(const el of [exp,coins])el.style.cssText='padding:8px;background:#e8def4;border-radius:7px;font-size:14px;font-weight:700;white-space:pre-line;text-align:center';rewardGrid.append(exp,coins);note.textContent='일일 퀘스트 지급 기록 기준 · EXP는 만렙 제한 적용 전 보상량';rewards.append(rewardTitle,rewardGrid,note);section.append(heading,nav,grid,rewards,status);host.append(section);
  let today=dailyWindow().date,year=Number(today.slice(0,4)),month=Number(today.slice(5,7)),revision=0;
- async function refresh(){const ticket=++revision;grid.replaceChildren();label.textContent=year+'년 '+month+'월';status.textContent='기록 확인 중…';
+ async function refresh(){const ticket=++revision;grid.replaceChildren();label.textContent=year+'년 '+month+'월';status.textContent='기록 확인 중…';exp.textContent='경험치\n확인 중…';coins.textContent='위드코인\n확인 중…';
  try{if(!canAccess())throw Error('denied');const h=await readDailyHistory(wallet,{year,month});if(ticket!==revision||!canAccess())return;
  for(const name of ['일','월','화','수','목','금','토']){const el=doc.createElement('small');el.textContent=name;grid.append(el);}
  for(let i=0;i<new Date(Date.UTC(year,month-1,1)).getUTCDay();i++)grid.append(doc.createElement('span'));
  for(const day of h.days){const el=doc.createElement('span');el.style.cssText='padding:5px 0;border-radius:5px;font-size:12px;border:1px solid #aaa5';el.textContent=Number(day.date.slice(-2))+(day.all?' ✓':day.completed?' ·'+day.completed:'');if(day.all){el.style.background='#dceacb';el.style.color='#375c35';}if(day.future)el.style.opacity='.4';el.title=day.date+' · '+day.completed+'/4';el.setAttribute('aria-label',el.title);grid.append(el);}
- status.style.whiteSpace='pre-line';status.textContent='이번 달 전체 달성 '+h.completedDays+'일\n정상 완료 누적: '+Object.values(h.totals).reduce((a,b)=>a+b,0)+'회\n'+PLAY_BONUS_GAMES.map(g=>({'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'}[g])+': '+h.totals[g]+'회').join('\n');
- }catch{if(ticket===revision)status.textContent='학습 기록 확인 실패 · 다시 열어 주세요.';}}
+ const monthKey=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0');
+ try{const ids=profile?.read().eventIds;if(!Array.isArray(ids))throw Error('profile unavailable');const prefix='daily-arcade-v1:'+monthKey+'-';const count=new Set(ids.filter(id=>typeof id==='string'&&id.startsWith(prefix)&&/^\d{2}$/.test(id.slice(prefix.length).split(':')[0])&&PLAY_BONUS_GAMES.includes(id.slice(prefix.length).split(':')[1])&&id.slice(prefix.length).split(':').length===2)).size;exp.textContent='경험치\n'+(count*DAILY_REWARD).toLocaleString('ko-KR')+' EXP';}catch{exp.textContent='경험치\n확인 불가';}
+ try{const c=await wallet.readDailyQuestCoins(monthKey);if(ticket!==revision||!canAccess())return;coins.textContent='위드코인\n'+(c.ok?c.coins.toLocaleString('ko-KR')+' 코인':'확인 불가');}catch{if(ticket!==revision||!canAccess())return;coins.textContent='위드코인\n확인 불가';}
+ status.style.whiteSpace='pre-line';status.textContent='선택 월 전체 달성 '+h.completedDays+'일\n정상 완료 누적: '+Object.values(h.totals).reduce((a,b)=>a+b,0)+'회\n'+PLAY_BONUS_GAMES.map(g=>({'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'}[g])+': '+h.totals[g]+'회').join('\n');
+ }catch{if(ticket===revision){status.textContent='학습 기록 확인 실패 · 다시 열어 주세요.';exp.textContent='경험치\n확인 불가';coins.textContent='위드코인\n확인 불가';}}}
  function shift(delta){const d=new Date(Date.UTC(year,month-1+delta,1));year=d.getUTCFullYear();month=d.getUTCMonth()+1;void refresh();}
  prev.onclick=()=>shift(-1);next.onclick=()=>shift(1);return {refresh,dispose(){revision++;section.remove();}};
 }
@@ -99,7 +102,7 @@ export function connectDailyHistorySettings({stage,wallet,profile,canAccess=()=>
   openObserver?.disconnect();view?.dispose();dialog=next;view=null;
   if(!dialog)return;
   const entries=[
-   {key:'daily',label:'일일 퀘스트',mount:host=>mountDailyHistory({host,wallet,doc,canAccess})},
+   {key:'daily',label:'일일 퀘스트',mount:host=>mountDailyHistory({host,wallet,profile,doc,canAccess})},
    {key:'learning',label:'학습 기록',mount:host=>mountLearningSummary({host,wallet,doc,canAccess})}
   ];
   if(profile)entries.push({key:'achievements',label:'업적',mount:host=>mountAchievements({host,wallet,profile,doc,canAccess})});

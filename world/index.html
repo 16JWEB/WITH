@@ -5122,6 +5122,30 @@ function makeScarf(){
  }
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
+ // Growth UI preview: preserve existing button instances and keyboard handlers.
+ function mountPlayerUnifiedMenu(){
+  if(!adminWorld||!hasAdminAccess())return;
+  const host=document.getElementById('worldMenuButtons');
+  if(!host||document.getElementById('playerMenuToggle'))return;
+  const panel=document.createElement('div');
+  panel.id='playerUnifiedMenu';panel.hidden=true;
+  panel.style.cssText='position:absolute;right:0;top:48px;width:min(180px,calc(100vw - 32px));padding:8px;background:#342a49f5;border:1px solid #aa96c7;border-radius:12px;box-shadow:0 6px 24px #0005;pointer-events:auto;z-index:2';
+  const toggle=document.createElement('button');toggle.id='playerMenuToggle';toggle.type='button';toggle.textContent='☰ 메뉴';toggle.setAttribute('aria-controls',panel.id);toggle.setAttribute('aria-expanded','false');toggle.style.minHeight='42px';
+  const setOpen=open=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+  for(const id of ['avatarToggle','skillToggle']){
+   const b=document.getElementById(id);if(!b)continue;
+   b.style.width='100%';b.style.marginBottom='5px';b.style.justifyContent='space-between';
+   panel.append(b);b.addEventListener('click',()=>setOpen(false));
+  }
+  for(const label of ['설정','포토모드']){
+   const b=document.createElement('button');b.type='button';b.textContent=label+' · 준비 중';b.disabled=true;b.style.cssText='display:block;width:100%;min-height:42px;margin-bottom:5px;opacity:.65';panel.append(b);
+  }
+  toggle.addEventListener('click',()=>setOpen(panel.hidden));
+  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!host.contains(e.target))setOpen(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){setOpen(false);toggle.focus({preventScroll:true});}});
+  host.append(toggle,panel);
+ }
+ try{mountPlayerUnifiedMenu();}catch(error){console.warn('Player menu preview unavailable',error);}
  try{mountMotion();}catch(error){console.warn('Motion academy unavailable',error);}
 
  // Developer-only fast travel. Mount only in the authenticated admin outdoor world.

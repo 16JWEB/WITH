@@ -19,8 +19,9 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  if(![shoulderWidth,hipWidth,neckHeight].every(x=>Number.isFinite(x)&&x>1e-5))return null;
  const headRadius=Math.min(shoulderWidth*.25,neckHeight*.8);
  const trunkRadius=Math.min(shoulderWidth,hipWidth)*.28;
- const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0,protected:0};
+ const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0,protected:0,clearFastPath:0,poseChecks:0};
  function measure(side){
+  stats.poseChecks++;
   const [upper,elbow,wrist]=side.arm;
   const u=p(upper),e=p(elbow),w=p(wrist);
   const finger=side.fingers[2]?.[0];
@@ -52,9 +53,12 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
    const first=measure(side),depth=first?.depth??0;
    if(first){stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}
    if(protectSide(side)){history.delete(side);if(first){stats.protected++;stats.residual++;stats.maxAfter=Math.max(stats.maxAfter,depth/shoulderWidth);}continue;}
+   const prior=history.get(side);
+   // No candidate correction or carry-over: leave the sampled source pose untouched.
+   if(!first&&(!prior||prior.every(q=>Math.abs(q.w)>=1-1e-12))){history.delete(side);stats.clearFastPath++;continue;}
    const [upper,elbow,wrist]=side.arm;
    const saved=side.arm.map(b=>b.quaternion.clone()),hand=wrist.getWorldQuaternion(Q());
-   const prior=history.get(side)??[Q(),Q()];
+   const previousCorrection=prior??[Q(),Q()];
    const wanted=[Q(),Q()];
    if(first){
     const ratio=Math.min(1,depth/(shoulderWidth*.035)),weight=ratio*ratio*(3-2*ratio);
@@ -62,7 +66,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
     aimArm(T,upper,elbow,wrist,rig.localToWorld(target),.8);
     for(let i=0;i<2;i++)wanted[i].copy(saved[i]).invert().multiply(side.arm[i].quaternion).normalize();
    }
-   const applied=wanted.map((q,i)=>prior[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
+   const applied=wanted.map((q,i)=>previousCorrection[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
    for(let i=0;i<2;i++)side.arm[i].quaternion.copy(saved[i]).multiply(applied[i]).normalize();
    upper.updateWorldMatrix(false,true);
    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(Q()).invert().multiply(hand)).normalize();
@@ -77,7 +81,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
    stats.maxAfter=Math.max(stats.maxAfter,remaining/shoulderWidth);
    for(let i=0;i<2;i++){
     stats.maxCorrectionDegrees=Math.max(stats.maxCorrectionDegrees,applied[i].angleTo(Q())*180/Math.PI);
-    stats.maxCorrectionStepDegrees=Math.max(stats.maxCorrectionStepDegrees,applied[i].angleTo(prior[i])*180/Math.PI);
+    stats.maxCorrectionStepDegrees=Math.max(stats.maxCorrectionStepDegrees,applied[i].angleTo(previousCorrection[i])*180/Math.PI);
    }
    history.set(side,applied);
   }

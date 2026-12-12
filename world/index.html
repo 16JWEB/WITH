@@ -473,7 +473,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 if(indoors){
  let room=null;
  if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=dancefloor2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=dancefloor3');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=global-ground1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');

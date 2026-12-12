@@ -63,6 +63,8 @@ try{
     if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     const clearance=d.bodyClearance;
     if(!clearance||clearance.frames!==2472||clearance.corrected>clearance.attempted||clearance.residual>clearance.attempted||!Number.isFinite(clearance.maxAfter)||clearance.maxAfter>clearance.maxBefore+1e-8||clearance.resets<2||!Number.isFinite(clearance.maxCorrectionStepDegrees)||clearance.maxCorrectionDegrees>8.001||clearance.maxCorrectionStepDegrees>8.001)throw Error(id+' body clearance audit '+JSON.stringify(clearance));
+    const limb=d.limbClearance;
+    if(!limb||limb.frames!==2472||d.fingerPairCount!==20||limb.legCorrected>limb.legAttempts||limb.legAttempts>limb.legFrames||limb.legResidual>limb.legFrames||limb.fingerFrames>limb.frames||!Number.isFinite(limb.maxFingerProximity)||limb.maxFingerProximity>1||!Number.isFinite(limb.maxLegAfter)||limb.maxLegAfter>limb.maxLegBefore+1e-8)throw Error(id+' limb clearance audit '+JSON.stringify(limb));
     results.push({id:id+'-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
     const {startArrest2}=await import('/world/arrest2-world-admin.js?v=master-polish1');

@@ -5060,7 +5060,7 @@ function makeScarf(){
   }
   let nativePreview=null,nativeFactories=null;
   if(worldAccess())try{
-   const [leni,felix,skate]=await Promise.all([import('./leni-locomotion-admin.mjs?v=landing-target1'),import('./felix-locomotion-admin.mjs?v=aerial2'),import('./pmx-skate-admin.mjs?v=1')]);
+   const [leni,felix,skate]=await Promise.all([import('./leni-locomotion-admin.mjs?v=landing-target1'),import('./felix-locomotion-admin.mjs?v=forward-split3'),import('./pmx-skate-admin.mjs?v=1')]);
    nativeFactories={leni:leni.createLeniLocomotion,felix:felix.createFelixLocomotion,skate:skate.createPmxSkate};
   }catch(e){console.warn('Native movement preview unavailable',e);}
   function clearNativePreview(){
@@ -5538,7 +5538,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=felix-aerial2-landing-target1');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=felix-forward-split3-landing-target1');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,showTestControls:adminWorld&&hasAdminAccess(),canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();const savedNormal=normalFormStore.read();if(savedNormal!=='usagi'&&santaQuest.learned&&reagentReady&&reagentStates[savedNormal]==='learned'){polyTransformBusy=true;try{const restored=await originalPmxTest.select(savedNormal);if(!restored)originalPmxTest.restore();}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}window.addEventListener('focus',()=>{void refreshReagents();});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

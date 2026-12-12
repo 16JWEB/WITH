@@ -427,10 +427,13 @@ let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLi
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
   const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));sign.position.set(x,y,z);parent.add(sign);
  }
+ // Same immutable sphere topology for both academy NPCs; individual transforms and materials stay independent.
+ let academyNpcSphere=null;
+ function academyNpcGeometry(){return academyNpcSphere??=new T.SphereGeometry(1,16,12);}
  function decorateAcademy(room){
   const root=room.root,group=new T.Group();group.position.set(0,0,-4.5);root.add(group);
   const fur=mat(0xffe8aa),lav=mat(0xa998d4),dark=mat(0x4b385e),white=mat(0xfaf4eb),pink=mat(0xe9a4b5),gold=mat(0xe4bf79);
-  const ball=(p,m,x,y,z,a,b,c)=>{const o=mesh(new T.SphereGeometry(1,16,12),m,p,x,y,z);o.scale.set(a,b,c);return o;};
+  const ball=(p,m,x,y,z,a,b,c)=>{const o=mesh(academyNpcGeometry(),m,p,x,y,z);o.scale.set(a,b,c);return o;};
   ball(group,lav,0,.67,0,.42,.55,.34);ball(group,fur,0,1.38,.02,.53,.46,.43);
   for(const side of [-1,1]){const ear=ball(group,fur,side*.22,1.99,0,.14,.43,.13);ear.rotation.z=side*-.13;ball(group,pink,side*.22,2.01,.095,.063,.28,.038);ball(group,dark,side*.19,1.42,.40,.045,.07,.03);ball(group,pink,side*.32,1.30,.37,.075,.042,.025);ball(group,fur,side*.42,.72,.08,.15,.28,.15);ball(group,white,side*.20,.16,.14,.19,.14,.25);}
   ball(group,dark,0,1.26,.435,.035,.025,.02);mesh(new T.BoxGeometry(.35,.13,.06),gold,group,0,.91,.35);
@@ -443,7 +446,7 @@ let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLi
 function decorateApprentice(room){
  const x=4.1,z=-4.5,group=new T.Group();group.name='마법사의 수제자';group.position.set(x,0,z);room.root.add(group);
  const fur=mat(0xf5e6d4),robe=mat(0x7760ab),dark=mat(0x403052),gold=mat(0xe8c47c),pink=mat(0xe9a4b5);
- const ball=(m,x,y,z,a,b,c)=>{const o=mesh(new T.SphereGeometry(1,16,12),m,group,x,y,z);o.scale.set(a,b,c);return o;};
+ const ball=(m,x,y,z,a,b,c)=>{const o=mesh(academyNpcGeometry(),m,group,x,y,z);o.scale.set(a,b,c);return o;};
  ball(robe,0,.65,0,.43,.55,.36);ball(fur,0,1.38,.02,.52,.46,.43);
  for(const d of [-1,1]){ball(dark,d*.19,1.42,.41,.045,.07,.03);ball(pink,d*.32,1.30,.37,.075,.04,.025);ball(fur,d*.43,.73,.07,.14,.23,.15);ball(dark,d*.2,.15,.13,.18,.14,.24);}
  ball(dark,0,1.26,.44,.035,.025,.02);
@@ -466,7 +469,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=lounge5-1');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=lounge5-shared2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=global-ground1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -553,7 +556,7 @@ if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-ad
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 startupStep='게임 하우스 및 배경';
-const {upgradeScenery}=await import('./visual-upgrade.js?v=15');
+const {upgradeScenery}=await import('./visual-upgrade.js?v=16');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
 if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=63':'./christmas-layout-release.js?v=13');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}

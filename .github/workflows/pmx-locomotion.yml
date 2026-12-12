@@ -1,9 +1,14 @@
 name: PMX locomotion actual model verification
 on:
   push:
-    branches: [main]
+    branches: [main, review/firestarter-reextract-clearance]
     paths:
       - 'world/index.html'
+      - 'world/firestarter-motion.mjs'
+      - 'world/pmx-body-clearance.mjs'
+      - 'world/pmx-limb-clearance.mjs'
+      - 'world/assets/motion/firestarter-*'
+      - 'world/assets/firestarter/FIRESTARTER_reextract_20261212.m4a'
       - 'world/*pmx*admin.mjs'
       - 'world/*locomotion-admin.mjs'
       - 'world/assets/character-test/**'

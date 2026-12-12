@@ -128,6 +128,14 @@ function meadowDetails(T,scene,layout,obstacles,compact){
   for(const [l,y,width] of [[0,0,.10],[.10,.45,.075],[.25,.80,.035],[.38,1,0]])for(const side of [-1,1]){vertices.push(ux*l+vx*width*side,y,uz*l+vz*width*side);const shade=.58+y*.42;colors.push(shade,shade,shade);}
   for(let j=0;j<3;j++){const i=k+j*2;idx.push(i,i+1,i+2,i+1,i+3,i+2);}
  }
+ // Distant grass keeps all three blades and every original tuft, with fewer bend subdivisions.
+ const distantVertices=[],distantColors=[],distantIndices=[];
+ for(let b=0;b<3;b++){
+  const a=b*2.094,ux=Math.cos(a),uz=Math.sin(a),vx=-uz,vz=ux,k=distantVertices.length/3;
+  for(const [l,y,width] of [[0,0,.10],[.16,.55,.065],[.38,1,0]])for(const side of [-1,1]){distantVertices.push(ux*l+vx*width*side,y,uz*l+vz*width*side);const shade=.58+y*.42;distantColors.push(shade,shade,shade);}
+  for(let j=0;j<2;j++){const i=k+j*2;distantIndices.push(i,i+1,i+2,i+1,i+3,i+2);}
+ }
+ const distantGeo=new T.BufferGeometry();distantGeo.setAttribute('position',new T.Float32BufferAttribute(distantVertices,3));distantGeo.setAttribute('color',new T.Float32BufferAttribute(distantColors,3));distantGeo.setIndex(distantIndices);distantGeo.computeVertexNormals();
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
  const wind={value:0},material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:.94});
  material.onBeforeCompile=shader=>{shader.uniforms.meadowWindTime=wind;shader.vertexShader='uniform float meadowWindTime;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -153,7 +161,7 @@ function meadowDetails(T,scene,layout,obstacles,compact){
   points.forEach(([x,z,h,w,a,c],i)=>{dummy.position.set(x,(layout.heightAt?.(x,z)??0)+.005,z);dummy.scale.set(w*.40,h,w*.40);dummy.rotation.set(0,a,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,palette[c]);});
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.visible=false;root.add(mesh);chunks.push({mesh,x:cx+size/2,z:cz+size/2});
  }
- let lastCull=-Infinity;return {root,obstacles:[],update(camera,t){wind.value=t;if(t>=lastCull&&t-lastCull<.12)return;lastCull=t;const max=compact?27:43;for(const c of chunks){const r=max+(c.mesh.visible?2:-2),dx=camera.position.x-c.x,dz=camera.position.z-c.z;c.mesh.visible=dx*dx+dz*dz<r*r;}}};
+ return {root,obstacles:[],update(camera,t){wind.value=t;const scenic=!!camera.userData?.withScenicView,zoom=Math.tan((camera.fov||54)*Math.PI/360)/Math.tan(54*Math.PI/360),near=compact?27:43,max=scenic?(compact?90:125):(compact?60:85);for(const c of chunks){const dx=camera.position.x-c.x,dz=camera.position.z-c.z,d=Math.hypot(dx,dz),r=max+(c.mesh.visible?2:-2),visible=d<r;if(c.mesh.visible!==visible)c.mesh.visible=visible;if(visible){const wanted=d*zoom<near+(c.mesh.geometry===geo?2:-2)?geo:distantGeo;if(c.mesh.geometry!==wanted)c.mesh.geometry=wanted;}}}};
 }
 // Single-pass static environment approximation. No Reflector, render targets, camera
 // duplication, environment capture, extra meshes or per-frame JS work.

@@ -4680,7 +4680,7 @@ function makeScarf(){
 
    /* Dance: reserve a real viewport; only the catalog scrolls. */
    /* Inventory motion tabs are outside the scroll area, immediately under the primary tabs. */
-   html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0}
+   html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block;position:relative;z-index:2;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0;pointer-events:auto}
    html body #avatarInventory .inventory-motion-tabs [data-tabs]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs] button{min-width:0;min-height:30px;padding:2px 1px;font-size:11px;white-space:nowrap}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-areas:'preview' 'catalog';grid-template-rows:minmax(0,1fr) minmax(0,45%)}
@@ -4918,8 +4918,10 @@ function makeScarf(){
   }
   function stepMotionPreview(now){
    if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active)syncIdleCharacterPreview();else if(idleCharacterPreview&&previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
-   if(previewMotionWasActive&&now-previewMotionAt<32)return;
-   if(originalPmxTest?.selected&&!nativeFactories?.[originalPmxTest.selected]){clearNativePreview();syncIdleCharacterPreview();return;}clearIdleCharacterPreview();const np=ensureNativePreview();if(!np&&originalPmxTest?.selected){syncIdleCharacterPreview();return;}const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
+   // A moving PMX preview is a second skinned character; cap its update rate without delaying a new tab or motion selection.
+   const interval=originalPmxTest?.selected?50:32;
+   if(previewMotionWasActive&&motionPreviewState?.serial===motionPreviewSerial&&now-previewMotionAt<interval)return;
+   if(originalPmxTest?.selected&&!nativeFactories?.[originalPmxTest.selected]){clearNativePreview();syncIdleCharacterPreview();return;}clearIdleCharacterPreview();const np=ensureNativePreview();if(!np&&originalPmxTest?.selected){syncIdleCharacterPreview();return;}const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.08,Math.max(0,(now-previewMotionAt)/1000)):0;previewMotionAt=now;
    if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
    previewMotionWasActive=true;p.age+=dt;
    const cfg=motionLoadout.value,kind=motionPreviewKind,showFx=cfg.effect==='skate',jumpDemo=kind==='jump'||kind==='effect',prep=dashJumpPrep(cfg.jump,kind==='effect'?1:0,DASH_SPEED),prepTime=prep.turn+prep.hold+prep.forward,landTime=jumpRecovery(prep);
@@ -4938,8 +4940,11 @@ function makeScarf(){
      else if((q-=AXEL_DURATION)<landTime){stage='land';speed=mix(DASH_SPEED,RUN_SPEED,smooth01(q/landTime));l={...prep,age:q,heading:0};}
     }else if(x<dashTime+GROUND_DASH_RELEASE){stage='release';const q=x-dashTime,last=heldStride(dashTime);speed=mix(DASH_SPEED,0,smooth01(q/GROUND_DASH_RELEASE));d={age:Math.min(GROUND_DASH_DURATION,last.age+q),skin:cfg.dash,style:GROUND_DASH_MOTIONS[0],support:last.support,prep:null,releaseAge:q};}
    }
+   // Native motion uses its own skeleton. Skip the hidden Usagi skin solve unless an effect needs its contacts.
+   if(!np||showFx){
    p.driver.poseCharacter(dt,speed,{groundDash:d,axel:a,axelLanding:l,jump:h,vy:v,jumpCount:a?1:0,dashing:false,t:p.age});
    p.bridge.sync({dash:d&&(d.prep?d.prep.skin!=='basic':d.skin!=='basic')?d:null,axel:a?.skin==='basic'?null:a,landing:l?.skin==='basic'?null:l,air:!!a,dt,blendKey:a?a.skin+'-air':l?l.skin+'-land':d?(d.prep?d.prep.skin+'-prep':d.skin+'-dash'):'normal'});
+   }
    if(np)nativePreviewMotion(np,dt,{d,a,l,h,v,speed,stage});
    const pos={x:0,y:0,z:0};
    if(showFx){if(stage!==p.stage){if(stage==='dash')p.wind.burst('groundDash',pos,0,0,.75);if(stage==='air')p.wind.burst('jump',pos,h,0,1.15);if(stage==='land')p.wind.burst('land',pos,0,0,1.15);}
@@ -5033,9 +5038,10 @@ function makeScarf(){
   function previewFrame(){
    if(!previewActive)return;
    const activeDialog=academyPreviewMode?motionDialog:fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
-   try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
+   // Do not animate or clone meshes for a preview that is intentionally hidden (owned dance or general items).
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1){previewW=previewH=0;previewDirty=true;return;}
+   try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    if(previewCanvas?.hidden){previewCanvas.hidden=false;previewDirty=true;}
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
    if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode){const shoe=fashionPreviewItems.get('elsa-shoes');if(shoe){disposeElsa(shoe);fashionPreviewItems.delete('elsa-shoes');}syncFashionPreview();}else syncPreview();previewDirty=true;previewAppearanceRevision=appearanceRevision;}

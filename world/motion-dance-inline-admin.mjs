@@ -37,14 +37,14 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
       const mod=await import('./firestarter-motion.mjs'),clip=await mod.loadFirestarterMotion();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.bindLiveUsagiFirestarter(T,target.original,target.limbs,clip);
-      nativeFirestarter={group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
+      nativeFirestarter={id:target.id,group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
      }catch(e){pose?.dispose();target.dispose();throw e;}
     }else{
      let pose;
      try{
       const mod=await import('./leni-firestarter-retarget-admin.mjs?v=shared-release1'),clip=await mod.preloadLeniFirestarter();
       if(token!==serial||!canAccess()){target.dispose();return;}
-      pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:false,canAccess:()=>token===serial&&canAccess()});
+      pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:true,canAccess:()=>token===serial&&canAccess()});
       nativeFirestarter={id:target.id,group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
      }catch(e){pose?.dispose();target.dispose();throw e;}
     }

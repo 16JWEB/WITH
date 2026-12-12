@@ -16,18 +16,25 @@ assert.equal(data(FIRESTARTER_RELEASE.audio).subarray(4,8).toString(),'ftyp');
 assert(canPurchaseDance('firestarter'));assert(!canPurchaseDance('arrest2'));
 const material=new T.MeshStandardMaterial(),player=new T.Group(),rig=new T.Group();player.add(rig);
 const body=new T.Mesh(new T.SphereGeometry(.55,24,16),material);body.position.y=.75;rig.add(body);
-const limbs=[-1,1].map(side=>{const arm=makeLimb(T,material,{side,kind:'arm'}),leg=makeLimb(T,material,{side,kind:'leg'});rig.add(arm.group,leg.group);return {side,arm,leg};});
+const limbs=[-1,1].map(side=>{const arm=makeLimb(T,material,{side,kind:'arm'}),leg=makeLimb(T,material,{side,kind:'leg'});rig.add(arm.group,leg.group);arm.group.position.set(side*.255,.475,.251);leg.group.position.set(side*.165,.235,.035);return {side,arm,leg};});
 player.updateMatrixWorld(true);
 const snapshot=()=>[rig,...limbs.flatMap(l=>[l.arm.group,...l.arm.bones,l.leg.group,...l.leg.bones])].map(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
 const initial=snapshot(),geometry=limbs.map(l=>l.arm.skin.geometry);
+const source=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false});
+const reference=[];
+for(let i=0;i<clip.count;i++){source.apply(i/clip.fps);reference.push({root:rig.position.clone(),feet:limbs.map(l=>l.leg.bones[2].getWorldPosition(new T.Vector3())),palms:limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion()))});}
+source.dispose();assert.deepEqual(snapshot(),initial);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
 const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
 for(let frame=0;frame<clip.count;frame++){
  const t=frame/clip.fps;
  pose.apply(t);assert(snapshot().flat().every(Number.isFinite),'Nonfinite pose '+t);
+ const expected=reference[frame];assert(rig.position.distanceTo(expected.root)<1e-6,'Root drift '+t);
+ for(let i=0;i<limbs.length;i++){assert(limbs[i].leg.bones[2].getWorldPosition(new T.Vector3()).distanceTo(expected.feet[i])<1e-6,'Foot drift '+t);assert(limbs[i].arm.bones[2].getWorldQuaternion(new T.Quaternion()).angleTo(expected.palms[i])<1e-5,'Palm drift '+t);}
  for(const l of limbs)assert(l.arm.skin.geometry.attributes.position.array.every(Number.isFinite),'Nonfinite hand '+t);
  for(const {b,p,s} of fixedBoneOffsets){assert(b.position.distanceTo(p)<1e-6,'Bone length drift '+t);assert(b.scale.distanceTo(s)<1e-6,'Bone scale drift '+t);assert(Math.abs(b.quaternion.lengthSq()-1)<1e-4,'Invalid limb rotation '+t);}
 }
+const stats=pose.clearanceStats;assert(stats&&stats.frames===clip.count,'Usagi common clearance not active');assert(stats.maxAfter<=stats.maxBefore+1e-8,'Usagi body proxy regression');console.log('Usagi clearance',JSON.stringify(stats));
 pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.arm.skin.geometry===geometry[i]));
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});
 assert(controller.start());assert(controller.tick(.016,.016,6.5));assert.equal(controller.sampleTime,6.5);

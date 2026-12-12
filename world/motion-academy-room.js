@@ -16,7 +16,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  const root=new T.Group();root.name='WITH Motion Academy interior';
  const obstacles=[],cameraBoxes=[],benches=[],benchTargets=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
- const m={wall:mat(0xd5cce6),dark:mat(0x453b59),floor:mat(0xc4b8d8,{roughness:.38}),tile:mat(0xd3c6e3,{roughness:.42}),trim:mat(0xb79bcb),gold:mat(0xe3bd83,{metalness:.45,roughness:.35}),white:mat(0xf6edf8),lav:mat(0x9e83cf),pink:mat(0xddaacb),seat:mat(0xb19acb),green:mat(0x669b79),pot:mat(0xe9d9ed),screen:mat(0x38304b),light:mat(0xffe4bd,{emissive:0xffce91,emissiveIntensity:1.1}),violet:mat(0xdcc4ff,{emissive:0xa77bea,emissiveIntensity:.95})};
+ const m={wall:mat(0xd5cce6),studioWall:mat(0x7253a2,{roughness:.62,emissive:0x5424a1,emissiveIntensity:.11}),studioFrame:mat(0x31243f,{roughness:.55}),dark:mat(0x453b59),floor:mat(0xc4b8d8,{roughness:.38}),tile:mat(0xd3c6e3,{roughness:.42}),trim:mat(0xb79bcb),gold:mat(0xe3bd83,{metalness:.45,roughness:.35}),white:mat(0xf6edf8),lav:mat(0x9e83cf),pink:mat(0xddaacb),seat:mat(0xb19acb),green:mat(0x669b79),pot:mat(0xe9d9ed),screen:mat(0x38304b),light:mat(0xffe4bd,{emissive:0xffce91,emissiveIntensity:1.1}),violet:mat(0xdcc4ff,{emissive:0xa77bea,emissiveIntensity:.95})};
  function box(k,x,y,z,w,h,d,ry=0){if(!batches.has(k))batches.set(k,[]);batches.get(k).push([x,y,z,w,h,d,ry]);}
  function mesh(g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);o.receiveShadow=true;root.add(o);return o;}
  // Identical immutable geometry and artwork are shared within this room only.
@@ -36,7 +36,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  const floor=mesh(slab,'floor',0,0,0);floor.rotation.x=-Math.PI/2;
  const ceiling=mesh(slab,'dark',0,7.6,0);ceiling.rotation.x=Math.PI/2;
  for(let i=0;i<outline.length;i++){const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz),x=(ax+bx)/2,z=(az+bz)/2,ry=-Math.atan2(dz,dx);
-  box('wall',x,3.8,z,L+.13,7.6,.22,ry);if(i!==6){box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);}
+  box(i===6?'studioWall':'wall',x,3.8,z,L+.13,7.6,.22,ry);if(i!==6){box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);}
   // Wall collision is handled by the continuous inward-facing planes, not overlapping circles.
  }
  // Exit and spawn follow the southern wall without scaling the door.
@@ -57,17 +57,27 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  // Left: compact dance strip, flush with the room floor and exactly as wide as the mirror.
  // Continuous floor-to-ceiling planar mirror, slightly inset from both wall ends.
  const mirrorWidth=44,mirrorHeight=7.5,mirrorX=-35.79,danceDepth=33.25;
- // Bright satin lavender performance floor: no wood grain or dark lighting changes.
- const danceMat=mat(0x9086b1,{roughness:.57,metalness:.06,emissive:0x7769a0,emissiveIntensity:.16});
+ // Violet performance floor, brighter than a black-box studio; fixed wash + real nearby lights.
+ const danceMat=mat(0x75618e,{roughness:.30,metalness:.08,emissive:0x5930a0,emissiveIntensity:.14});
+ const cv=document.createElement('canvas');cv.width=512;cv.height=512;const ctx=cv.getContext('2d');
+ if(ctx){
+  // Long violet wash fading away from the mirror, painted into material (not a fake reflected image).
+  const base=ctx.createLinearGradient(0,0,512,0);base.addColorStop(0,'#9665da');base.addColorStop(.035,'#b18ae9');base.addColorStop(.12,'#8663bd');base.addColorStop(.30,'#76609f');base.addColorStop(.68,'#72628f');base.addColorStop(1,'#8273a2');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
+  for(const flip of [false,true]){const v=ctx.createLinearGradient(0,flip?512:0,0,flip?0:512);v.addColorStop(0,'rgba(197,119,255,.48)');v.addColorStop(.035,'rgba(168,81,255,.22)');v.addColorStop(.18,'rgba(130,60,220,0)');ctx.fillStyle=v;ctx.fillRect(0,0,512,512);}
+  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;danceMat.map=tex;danceMat.color.set(0xffffff);
+ }
  const danceFloor=new T.Mesh(new T.PlaneGeometry(danceDepth,mirrorWidth),danceMat);
- danceFloor.name='Bright lavender neon performance floor';danceFloor.rotation.x=-Math.PI/2;danceFloor.position.set(mirrorX+danceDepth/2,.008,0);danceFloor.receiveShadow=true;root.add(danceFloor);
- // Flush decorative LED perimeter; one merged mesh and no additional dynamic lights.
- const edgeInset=.16,edgeWidth=.075,outerX=danceDepth/2-edgeInset,outerZ=mirrorWidth/2-edgeInset,innerX=outerX-edgeWidth,innerZ=outerZ-edgeWidth;
- const edgeGeometry=new T.BufferGeometry();
- edgeGeometry.setAttribute('position',new T.Float32BufferAttribute([-outerX,0,-outerZ,outerX,0,-outerZ,outerX,0,outerZ,-outerX,0,outerZ,-innerX,0,-innerZ,innerX,0,-innerZ,innerX,0,innerZ,-innerX,0,innerZ],3));
- edgeGeometry.setIndex([0,4,1,1,4,5,1,5,2,2,5,6,2,6,3,3,6,7,3,7,0,0,7,4]);edgeGeometry.computeVertexNormals();
- const edge=new T.Mesh(edgeGeometry,new T.MeshBasicMaterial({color:0xe0cfff,toneMapped:false,side:T.DoubleSide}));
- edge.name='Soft lavender LED perimeter';edge.position.set(mirrorX+danceDepth/2,.014,0);root.add(edge);
+ danceFloor.name='Violet satin neon practice floor';danceFloor.rotation.x=-Math.PI/2;danceFloor.position.set(mirrorX+danceDepth/2,.008,0);danceFloor.receiveShadow=true;root.add(danceFloor);
+ // Layered soft neon: broad dim halo with a narrow bright core, flat against the floor.
+ function floorOutline(inset,width,color,opacity,y){
+  const ox=danceDepth/2-inset,oz=mirrorWidth/2-inset,ix=ox-width,iz=oz-width,g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute([-ox,0,-oz,ox,0,-oz,ox,0,oz,-ox,0,oz,-ix,0,-iz,ix,0,-iz,ix,0,iz,-ix,0,iz],3));
+  g.setIndex([0,4,1,1,4,5,1,5,2,2,5,6,2,6,3,3,6,7,3,7,0,0,7,4]);g.computeVertexNormals();
+  const o=new T.Mesh(g,new T.MeshBasicMaterial({color,opacity,transparent:opacity<1,depthWrite:opacity===1,toneMapped:false,side:T.DoubleSide}));o.position.set(mirrorX+danceDepth/2,y,0);root.add(o);return o;
+ }
+ floorOutline(.07,.39,0x9c46ff,.16,.011).name='Floor neon soft halo';
+ floorOutline(.15,.22,0xb17bff,.24,.012).name='Floor neon inner halo';
+ floorOutline(.21,.055,0xe6c4ff,1,.014).name='Floor neon luminous core';
  let mirror;
  if(Reflector){
   try{
@@ -78,9 +88,22 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  }
  if(!mirror){mirror=new T.Mesh(new T.PlaneGeometry(mirrorWidth,mirrorHeight),mat(0xb9b9cf,{roughness:.16,metalness:.55}));}
  mirror.name='Academy full-height dance mirror';mirror.position.set(mirrorX,3.8,0);mirror.rotation.y=Math.PI/2;root.add(mirror);
- // Slim perimeter only; no fake gradient panels or obstructing horizontal trim.
- for(const z of [-mirrorWidth/2-.035,mirrorWidth/2+.035])box('dark',-35.77,3.8,z,.12,7.6,.08);
- for(const y of [.035,7.565])box('dark',-35.77,y,0,.12,.07,mirrorWidth+.16);
+ // Continuous dark backing + purple neon perimeter around the single mirror; no divisions.
+ for(const z of [-mirrorWidth/2-.12,mirrorWidth/2+.12])box('studioFrame',-35.72,3.8,z,.20,7.6,.24);
+ for(const y of [.085,7.515])box('studioFrame',-35.72,y,0,.20,.17,mirrorWidth+.45);
+ // LED housing and luminous core are individual thin rectangular strips, no postprocessing required.
+ const ledHalo=new T.MeshBasicMaterial({color:0x943bff,transparent:true,opacity:.30,depthWrite:false,toneMapped:false});
+ const ledCore=new T.MeshBasicMaterial({color:0xe8caff,toneMapped:false});
+ const ledGlow=new T.MeshBasicMaterial({color:0xbb75ff,toneMapped:false});
+ function neonBar(x,y,z,w,h,d){for(const [material,factor,shift] of [[ledHalo,3.5,0],[ledGlow,1.7,.009],[ledCore,1,.018]]){const o=new T.Mesh(geo,material);o.position.set(x+shift,y,z);o.scale.set(w,h>d?h:h*factor,h>d?d*factor:d);root.add(o);}}
+ for(const z of [-mirrorWidth/2-.03,mirrorWidth/2+.03])neonBar(-35.59,3.8,z,.035,7.42,.045);
+ for(const y of [.10,7.50])neonBar(-35.59,y,0,.035,.045,mirrorWidth+.10);
+ // Dark upper header keeps the studio silhouette distinct while the rest of the ceiling stays unchanged.
+ box('studioFrame',-35.65,7.40,0,.13,.34,mirrorWidth+.60);
+ // Actual local illumination on floor, avatars, mirror surroundings. No shadow maps, no global dimming.
+ const lightZ=compact?[-15,0,15]:[-18,-9,0,9,18];
+ for(const z of lightZ){const lamp=new T.PointLight(0x9a52ff,compact?115:95,17,2);lamp.name='Studio violet floor wash';lamp.position.set(-32.5,2.9,z);lamp.castShadow=false;root.add(lamp);}
+ const fill=new T.PointLight(0xc7a8ff,compact?95:125,21,2);fill.name='Studio soft character fill';fill.position.set(-20,5.8,0);fill.castShadow=false;root.add(fill);
  // Move the studio sign onto the adjoining northwest wall, away from the reflective surface.
  sign(5.4,.85,-29.78,5.75,-29.78,'DANCE STUDIO','',Math.PI/4);
  // Right: a real five-person lounge, using the shared sofa seating and clone slot system.

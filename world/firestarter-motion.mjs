@@ -372,10 +372,43 @@ function protectUsagiFingerPose(p,s){
  return false;
 }
 
+// Use the original hand geometry's local joint convention, shared by baking and playback.
+function usagiFingerQuats(T,p,s){
+ const hs=handPoints(p,s.digit),Q=()=>new T.Quaternion(),down=new T.Vector3(0,-1,0);
+ const rot=frameBasis(T,delta(p[s.arm[2]],hs[2][0]),delta(hs[4][0],hs[1][0])).invert();
+ return hs.flatMap(chain=>{
+  let previous=Q();
+  return chain.slice(1).map((joint,j)=>{
+   const local=delta(chain[j],joint).normalize().applyQuaternion(rot);
+   local.set(local.x*s.sign,-local.y,local.z);
+   const wanted=local.lengthSq()>.5?Q().setFromUnitVectors(down,local):previous.clone();
+   const result=previous.clone().invert().multiply(wanted).normalize();previous=wanted;
+   return Q().rotateTowards(result,1.9);
+  });
+ });
+}
+// Clip-specific, rig-independent cache: 30 local finger tracks shared by all
+// equipped Usagi instances, including formations and shop previews.
+const fingerContinuityCache=new WeakMap();
+function buildUsagiFingerContinuity(T,clip,sample){
+ let clips=fingerContinuityCache.get(T);if(!clips){clips=new WeakMap();fingerContinuityCache.set(T,clips);}
+ if(clips.has(clip))return clips.get(clip);
+ const all=sides.map(s=>{
+  const tracks=Array.from({length:15},()=>[]),protectedFrames=[];
+  for(let i=0;i<clip.count;i++){
+   const t=i/clip.fps,p=sample(t);
+   protectedFrames.push(envelope(T,clip,t)[2]>.05||protectUsagiFingerPose(p,s));
+   usagiFingerQuats(T,p,s).forEach((q,j)=>tracks[j].push(q));
+  }
+  return {tracks:tracks.map(track=>repairRotationTrack(T,track,{spikeDegrees:25,returnDegrees:12,jumpDegrees:45,spread:.25,protectedFrames})),protectedFrames};
+ });
+ clips.set(clip,all);return all;
+}
+
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -400,6 +433,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return {s,arm,leg,hand,original,drivers};
  });
  const continuity=enableContinuity?buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis):null;
+ const fingerContinuity=enableFingerContinuity?buildUsagiFingerContinuity(T,clip,sample):null;
  const meshBody=body??rig.getObjectByName('Sculpted seamless head and body');
  const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
  const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
@@ -422,7 +456,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -433,22 +467,20 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   rig.quaternion.copy(rootQ).multiply(frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis));
   if(parent)parent.getWorldQuaternion(facing).multiply(rootQ);else facing.copy(rootQ);
   rig.updateMatrixWorld(true);
-  for(const {s,hand,drivers} of parts){
+  for(const [sideIndex,{s,hand,drivers}] of parts.entries()){
    const [a,b,c]=s.arm,[h,k,n,t]=s.leg,hs=handPoints(p,s.digit);
    const aim=(track,i,j)=>track?.(delta(i,j).applyQuaternion(facing));
    aim(drivers[0][0],p[a],p[b]);aim(drivers[0][1],p[b],p[c]);aim(drivers[0][2],p[c],hs[2][0]);
    aim(drivers[1][0],p[h],p[k]);aim(drivers[1][1],p[k],p[n]);aim(drivers[1][2],p[n],p[t]);
-   const rot=frameBasis(T,delta(p[c],hs[2][0]),delta(hs[4][0],hs[1][0])).invert(),down=V().set(0,-1,0);
-   const quats=hs.flatMap(chain=>{
-    let previous=Q();
-    return chain.slice(1).map((joint,j)=>{
-     const local=delta(chain[j],joint).normalize().applyQuaternion(rot);
-     local.set(local.x*s.sign,-local.y,local.z);
-     const wanted=local.lengthSq()>.5?Q().setFromUnitVectors(down,local):previous.clone();
-     const result=previous.clone().invert().multiply(wanted);previous=wanted;return result.toArray();
-    });
-   });
-   hand.applyJointQuaternions(.94,quats);
+   const quats=usagiFingerQuats(T,p,s);
+   if(fingerContinuity&&support[2]<=.05&&!protectUsagiFingerPose(p,s)){
+    const frame=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(frame),j=Math.min(i+1,clip.count-1),u=frame-i;
+    for(let k=0;k<quats.length;k++){
+     const track=fingerContinuity[sideIndex].tracks[k].corrections;
+     quats[k].premultiply(track[i].clone().slerp(track[j],u)).normalize();
+    }
+   }
+   hand.applyJointQuaternions(.94,quats.map(q=>q.toArray()));
   }
   if(continuity&&support[2]<=.05){
    const frame=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(frame),j=Math.min(i+1,clip.count-1),u=frame-i;

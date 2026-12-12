@@ -39,6 +39,7 @@ try{
  await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');assert(await label.isHidden());
  await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');
  await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'true');
+ await other.evaluate(b=>b.click());assert(await label.isHidden());assert(await other.locator('[data-bag-label]').isVisible());
  await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');assert(await label.isHidden());assert.deepEqual(await rect(),size);
  const set=dialog.locator('.avatar-set-button:visible').first();if(await set.count()){await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'true');assert.equal(await set.evaluate(b=>getComputedStyle(b).color),'rgb(255, 255, 255)');await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'false');}
  const saved=await dialog.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.avatar.v1')||'{}'));assert(!saved.hands);

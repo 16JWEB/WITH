@@ -128,7 +128,9 @@ try{
   await inv.getByRole('button',{name:'모션',exact:true}).click();
   for(const tab of ['move','effect','dance','clone','move']){
    const button=inv.locator('[data-tab="'+tab+'"]');if(!await button.count())continue;
-   await button.click();await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
+   await button.click();
+   if(tab==='dance'){assert(await view.isHidden(),id+' owned dances must use world playback, not preview');continue;}
+   await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
    assert(await view.isVisible(),id+' '+tab+' preview not visible');
   }
   await inv.locator('[data-close]').click();await inv.waitFor({state:'hidden'});

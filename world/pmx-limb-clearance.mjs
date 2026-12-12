@@ -3,7 +3,7 @@
 import {arrest2HandCue} from './arrest2-quick-fix.mjs?v=taught-lock2';
 import {capsulePenetration} from './pmx-body-clearance.mjs?v=2';
 
-export function createPmxLimbClearance(T,rig,{sides,aimArm}){
+export function createPmxLimbClearance(T,rig,{sides,aimArm,protectFinger=(side,seconds)=>!!arrest2HandCue(seconds,side.index===0?'left':'right')?.weight,allowLegCorrection=true}){
  if(sides.length!==2)return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  const p=b=>rig.worldToLocal(b.getWorldPosition(V()));
@@ -42,7 +42,7 @@ export function createPmxLimbClearance(T,rig,{sides,aimArm}){
   const before=fingerScore(side);
   if(!before)return 0;
   // Authored hand signs and intentional grips take priority over the proxy.
-  if(arrest2HandCue(seconds,side.index===0?'left':'right')?.weight>0){stats.fingerProtected++;return before;}
+  if(protectFinger(side,seconds)){stats.fingerProtected++;return before;}
   const pairs=fingerPairs.filter(pair=>pair.side===side);
   const worst=pairs.reduce((a,b)=>{const depth=x=>Math.max(0,x.limit-p(x.u).distanceTo(p(x.v)))/x.limit;return depth(b)>depth(a)?b:a;});
   const {u,v,pivot}=worst,origin=p(pivot),old=p(v).sub(origin),away=p(v).sub(p(u));
@@ -70,7 +70,7 @@ export function createPmxLimbClearance(T,rig,{sides,aimArm}){
   if(!before)return;
   stats.legFrames++;stats.maxLegBefore=Math.max(stats.maxLegBefore,before/width);
   let after=before;
-  if(moving&&fixed){
+  if(allowLegCorrection&&moving&&fixed){
    const hit=legHit(moving,fixed);
    if(hit){
     stats.legAttempts++;

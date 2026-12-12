@@ -1,6 +1,6 @@
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
-import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=1';
+import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=2';
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
@@ -86,7 +86,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   const f=clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(f),j=ARREST2_SOURCE.cuts.includes(i+1)?i:Math.min(i+1,clip.count-1),t=f-i;
   const points=Array.from({length:70},(_,k)=>sample(i,j,t,k));
   const shot=i>=ARREST2_SOURCE.cuts[0]?ARREST2_SOURCE.cuts[0]:0;
-  if(shot!==prevShot||seconds<previous||seconds-previous>.15){for(const s of sides){s.anchor=null;s.lastContact=false;}diagnostics.cutResets++;}
+  if(shot!==prevShot||seconds<previous||seconds-previous>.15){for(const s of sides){s.anchor=null;s.lastContact=false;}diagnostics.cutResets++;bodyClearance?.reset();}
   prevShot=shot;previous=seconds;restore(bind);rig.updateWorldMatrix(true,true);
   const h=mid(points[9],points[10]),sh=mid(points[5],points[6]),origin=mid(sourcePoint(shot,9),sourcePoint(shot,10));
   const translation=vec(origin,h).multiplyScalar(scale);moveRoot(translation);
@@ -113,7 +113,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   // All additional user-taught timing and finger shapes are evaluated here,
   // on this character's native palm axes, exactly as on Leni.
   teaching(seconds);
-  bodyClearance?.apply();
+  bodyClearance?.apply(seconds);
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }

@@ -4994,7 +4994,7 @@ function makeScarf(){
    const id=originalPmxTest?.selected;
    if(!id||!nativeFactories?.[id]){clearNativePreview();return null;}
    const source=originalPmxTest.motionRig;
-   if(nativePreview?.source===source)return nativePreview;
+   if(nativePreview?.source===source){previewRig.visible=false;return nativePreview;}
    clearNativePreview();const target=currentArrest2Preview();
    try{
     const group=target.original.parent,mesh=target.original;
@@ -5013,7 +5013,7 @@ function makeScarf(){
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
-     if(!previewActive||!academyPreviewMode||!worldAccess()||!['firestarter','arrest2'].includes(id))return;
+     if(!previewActive||!academyPreviewMode||!worldAccess()||!['firestarter','arrest2'].includes(id))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
      clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
       inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:()=>{clearIdleCharacterPreview();return currentArrest2Preview();},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});

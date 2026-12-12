@@ -11,7 +11,7 @@ let report={ok:false};
 try{
  await page.goto(origin+'/__pmx_test__');
  const actual=await page.evaluate(async()=>{
-  const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=aerial1'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
+  const T=await import('three'),{loadOriginalPmx,createPmxWardrobe}=await import('/world/original-pmx-local-admin.mjs'),{createLeniLocomotion}=await import('/world/leni-locomotion-admin.mjs?v=9'),{createFelixLocomotion}=await import('/world/felix-locomotion-admin.mjs?v=aerial2'),{createPmxSeat}=await import('/world/pmx-seat-admin.mjs?v=3');
   const {createPmxSkate}=await import('/world/pmx-skate-admin.mjs');const results=[];
   const {polishMasterPositions}=await import('/world/arrest2-motion-polish.mjs?v=1'),{decodeSharedDance}=await import('/world/shared-dance-retarget.mjs');
   const master=decodeSharedDance(await (await fetch('/world/assets/motion/arrest2-shared.motion')).arrayBuffer());
@@ -132,11 +132,25 @@ try{
    if(id==='leni'&&(!(hopMax>.18&&hopMin<.08&&airFrames>=25)||parent.position.y!==0))throw Error('Leni hop check '+JSON.stringify({id,hopMin,hopMax,airFrames,parentY:parent.position.y}));
    if(id==='felix'){
     motion.reset();const base=mesh.quaternion.clone(),root=parent.position.clone(),up=new T.Vector3(0,1,0);let minUp=1,maxStep=0,last=base.clone();
+    const ground=lowShoe(),skinStride=Math.max(1,Math.floor(g.count/2048)),bone=n=>mesh.skeleton.bones.find(b=>b.name===n);
+    const pos=n=>bone(n)?.getWorldPosition(new T.Vector3());
+    const distSegment=(p,a,b)=>{const d=b.clone().sub(a),t=T.MathUtils.clamp(p.clone().sub(a).dot(d)/Math.max(1e-9,d.lengthSq()),0,1);return p.distanceTo(a.clone().addScaledVector(d,t));};
+    let minClearance=Infinity,maxContactError=0,maxCorrection=0,minHandTorso=Infinity,minAnkleGap=Infinity;
     for(let i=0;i<=12;i++)motion.update(1/60,{speed:8.2,dash:true,dashJump:{stage:'prep',progress:i/12}});
     last.copy(mesh.quaternion);
-    for(let i=0;i<=72;i++){const p=i/72;motion.update(1/60,{speed:8.2,air:true,jumpHeight:2.34*4*p*(1-p),dashJump:{stage:'flight',progress:p}});capture();const q=mesh.quaternion.clone().multiply(base.clone().invert());minUp=Math.min(minUp,up.clone().applyQuaternion(q).y);maxStep=Math.max(maxStep,last.angleTo(mesh.quaternion));last.copy(mesh.quaternion);}
-    if(minUp>-.95||maxStep>.25||mesh.quaternion.angleTo(base)>.01||parent.position.distanceTo(root)>1e-6)throw Error('Felix aerial continuity '+JSON.stringify({minUp,maxStep,rootDrift:parent.position.distanceTo(root)}));
-    for(let i=0;i<=24;i++)motion.update(1/60,{speed:3.5,dashJump:{stage:'land',progress:i/24}});
+    for(let i=0;i<=72;i++){
+     const p=i/72;motion.update(1/60,{speed:8.2,air:true,jumpHeight:2.34*4*p*(1-p),dashJump:{stage:'flight',progress:p}});capture();
+     const q=mesh.quaternion.clone().multiply(base.clone().invert());minUp=Math.min(minUp,up.clone().applyQuaternion(q).y);maxStep=Math.max(maxStep,last.angleTo(mesh.quaternion));last.copy(mesh.quaternion);
+     for(let j=0;j<g.count;j+=skinStride){mesh.applyBoneTransform(j,v.fromBufferAttribute(g,j));mesh.localToWorld(v);minClearance=Math.min(minClearance,v.y-ground);}
+     maxCorrection=Math.max(maxCorrection,motion.aerialDiagnostics.clearanceCorrection);
+     const hips=pos('腰'),chest=pos('上半身2'),left=pos('左手首'),right=pos('右手首'),lf=pos('左足首D'),rf=pos('右足首D');
+     if(hips&&chest&&left&&right)minHandTorso=Math.min(minHandTorso,distSegment(left,hips,chest),distSegment(right,hips,chest));
+     if(lf&&rf)minAnkleGap=Math.min(minAnkleGap,lf.distanceTo(rf));
+    }
+    if(minUp>-.95||maxStep>.25||mesh.quaternion.angleTo(base)>.01||parent.position.distanceTo(root)>1e-6||minClearance<-.06)throw Error('Felix aerial continuity or clearance '+JSON.stringify({minUp,maxStep,minClearance,rootDrift:parent.position.distanceTo(root)}));
+    for(let i=0;i<=24;i++){motion.update(1/60,{speed:3.5,dashJump:{stage:'land',progress:i/24}});maxContactError=Math.max(maxContactError,Math.abs(lowShoe()-ground));}
+    if(maxContactError>.06)throw Error('Felix aerial shoe contact '+JSON.stringify({maxContactError}));
+    results.push({id:'felix-aerial',frames:111,minUp,maxStep,minClearance,maxContactError,maxCorrection,minHandTorso,minAnkleGap,bodySamples:motion.aerialDiagnostics.bodySamples});
     motion.reset();
    }
    motion.reset();const before=capture();sit.apply(1,.6);const seated=delta(before,capture()),seatY=group.position.y,seatContact=sit.contact;for(const height of [.38,.6,.92]){sit.apply(1,height);const c=sit.contact;if(c.method!=='mesh-surface'||Math.abs(c.contactY-c.seatTop-.012)>.002)throw Error('Seat surface contact '+JSON.stringify({id,height,c}));}
@@ -145,7 +159,7 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id.endsWith('-firestarter-shared')){assert.equal(a.frames,13);assert(a.maxDrift<=1e-5&&a.maxRootXZ<=1e-5&&a.rotation>.001&&a.cycle===1);continue;}if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='felix-aerial'){assert(a.minClearance>=-.06&&a.maxContactError<=.06&&a.minUp<=-.95);continue;}if(a.id.endsWith('-firestarter-shared')){assert.equal(a.frames,13);assert(a.maxDrift<=1e-5&&a.maxRootXZ<=1e-5&&a.rotation>.001&&a.cycle===1);continue;}if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

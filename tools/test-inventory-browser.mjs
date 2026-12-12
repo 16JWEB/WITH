@@ -27,7 +27,7 @@ try{
  const before=await snapshot();assert(before.preview.h>=50&&before.clientHeight>0,JSON.stringify(before));assert(before.preview.bottom<=before.dialog.bottom+1,JSON.stringify(before));assert(before.scrollHeight>before.clientHeight,JSON.stringify(before));assert(before.clearHeight<=32,JSON.stringify(before));
  await list.evaluate(el=>el.scrollTop=el.scrollHeight);const after=await snapshot();assert(after.scrollTop>0,JSON.stringify(after));assert(Math.abs(after.preview.y-before.preview.y)<1&&Math.abs(after.preview.h-before.preview.h)<1,JSON.stringify({before,after}));assert.equal(after.outerScroll,0);
  await list.evaluate(el=>el.scrollTop=0);
- const item=dialog.getByRole('button',{name:/^감스트 물총 · 장착$/});
+ const item=dialog.getByRole('button',{name:/^감스트 물총 · (장착|장착 중, 해제)$/});
  await item.evaluate(b=>b.click());const slot=dialog.locator('[data-equipment-slot="hands"]');assert.equal(await slot.isEnabled(),true);
  await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');
  await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'true');await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');

@@ -71,6 +71,22 @@ try{
     if(garmentAudit.stats.available&&garmentAudit.stats.frames!==43)throw Error(id+' garment sample count '+JSON.stringify(garmentAudit.stats));
     results.push({id:id+'-arrest2',frames,maxDrift,diagnostics:dance.diagnostics,garmentAudit:garmentAudit.stats});
     dance.dispose();
+    const {createLeniFirestarter,preloadLeniFirestarter}=await import('/world/leni-firestarter-retarget-admin.mjs?v=7');
+    const fireClip=await preloadLeniFirestarter();
+    const fire=createLeniFirestarter(T,{mesh,group,clip:fireClip,externalClock:true,rootTravel:false,canAccess:()=>true});
+    const fireStable=bones.filter(b=>b.name.normalize('NFKC')!=='センター').map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
+    let fireDrift=0;
+    for(let i=0;i<fireClip.count;i++){
+     if(!fire.sampleAt(i/fireClip.rate))throw Error(id+' FIRESTARTER sample rejected '+i);
+     for(const {b,p,s} of fireStable){
+      fireDrift=Math.max(fireDrift,b.position.distanceTo(p),b.scale.distanceTo(s));
+      if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error(id+' FIRESTARTER invalid rotation '+b.name);
+     }
+    }
+    const fc=fire.clearanceStats;
+    if(fireDrift>1e-5||!fc.body||!fc.limb||fc.body.frames!==2101||fc.limb.frames!==2101||fc.limb.legCorrected!==0||fc.limb.fingerCorrected!==0||fc.body.maxAfter>fc.body.maxBefore+1e-8)throw Error(id+' FIRESTARTER clearance audit '+JSON.stringify({fireDrift,fc}));
+    results.push({id:id+'-firestarter',frames:fireClip.count,maxDrift:fireDrift,clearance:fc});
+    fire.dispose();
     const {startArrest2}=await import('/world/arrest2-world-admin.js?v=master-polish1');
     const actualPlay=HTMLMediaElement.prototype.play;let media=null;
     HTMLMediaElement.prototype.play=function(){media=this;return actualPlay.call(this);};
@@ -103,7 +119,7 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id.endsWith('-firestarter')){assert.equal(a.frames,2101);assert(a.maxDrift<=1e-5);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

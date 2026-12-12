@@ -9,14 +9,16 @@ const aliases=Object.freeze({
     upperArmR:['rightarm','rightupperarm','rupperarm','右腕'],
     lowerArmR:['rightforearm','rightlowerarm','rforearm','右ひじ'],
     handR:['righthand','rightwrist','rhand','右手首'],
-    thighL:['leftupleg','leftthigh','lthigh','左足D','左足'],
+    thighL:['leftupleg','leftupperleg','leftthigh','lthigh','左足D','左足'],
     shinL:['leftleg','leftlowerleg','leftshin','左ひざD','左ひざ'],
     footL:['leftfoot','leftankle','lfoot','左足首D','左足首'],
-    thighR:['rightupleg','rightthigh','rthigh','右足D','右足'],
+    toeL:['lefttoebase','lefttoe','左足先EX','左つま先'],
+    thighR:['rightupleg','rightupperleg','rightthigh','rthigh','右足D','右足'],
     shinR:['rightleg','rightlowerleg','rightshin','右ひざD','右ひざ'],
-    footR:['rightfoot','rightankle','rfoot','右足首D','右足首']
+    footR:['rightfoot','rightankle','rfoot','右足首D','右足首'],
+    toeR:['righttoebase','righttoe','右足先EX','右つま先']
 });
-const required=Object.keys(aliases).filter(key=>key!=='neck'&&key!=='head');
+const required=Object.keys(aliases).filter(key=>!['neck','head','toeL','toeR'].includes(key));
 const norm=name=>String(name).normalize('NFKC').toLowerCase().replace(/^mixamorig[:_]?/,'').replace(/[\s._-]/g,'');
 const chains=[
     [['upperArmL','lowerArmL','handL'],[5,7,62]],
@@ -34,6 +36,7 @@ for(const [side,long,japanese] of [['L','Left','左'],['R','Right','右']]){
             const name=fingerNames[finger];
             fingerKeys[name+joint+side]=[
                 long+'Hand'+name+joint,long+name+joint,
+                ...(name==='Pinky'?[long+'Little'+joint,long+'HandLittle'+joint]:[]),
                 japanese+pmxFingers[finger]+(finger===0?joint-1:joint)
             ];
         }

@@ -143,7 +143,8 @@ try{
  await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
  await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).evaluate(b=>b.click());
  const integration=[];let phase='initial';
- const waitIdle=async id=>{phase=id+' release-to-idle';await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:60000});const d=await panel.evaluate(e=>({...e.dataset}));assert.equal(d.inputKeys,'',JSON.stringify(d));assert.equal(d.inputDash,'false',JSON.stringify(d));assert.equal(d.dashPhase,'none',JSON.stringify(d));assert(Number(d.inputSpeed)<=.08,JSON.stringify(d));};
+ const waitIdle=async id=>{phase=id+' release-to-idle';// Visual idle can precede the final release frame; wait for both conditions without relaxing assertions.
+  await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"][data-dash-phase="none"][data-input-keys=""][data-input-dash="false"]').waitFor({timeout:60000});const d=await panel.evaluate(e=>({...e.dataset}));assert.equal(d.inputKeys,'',JSON.stringify(d));assert.equal(d.inputDash,'false',JSON.stringify(d));assert.equal(d.dashPhase,'none',JSON.stringify(d));assert(Number(d.inputSpeed)<=.08,JSON.stringify(d));};
  for(const [id,label,dashState] of [['leni','레니 테스트','스킵 대시'],['felix','Felix 테스트','달리기 대시']]){
   await panel.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
   await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});
@@ -170,7 +171,9 @@ try{
   for(const tab of ['move','effect','dance','clone','move']){
    const button=inv.locator('[data-tab="'+tab+'"]');if(!await button.count())continue;
    phase=id+' inventory tab '+tab;
-   await button.click();
+   const hit=await button.evaluate(b=>{const r=b.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {ok:!!target&&b.contains(target),target:target?.tagName,rect:[r.x,r.y,r.width,r.height]};});
+   assert(hit.ok,phase+' tab hit target '+JSON.stringify(hit));
+   await button.click({timeout:60000});
    assert.equal(await inv.getAttribute('data-motion-tab'),tab,phase+' tab state mismatch');
    assert.equal(await inv.getAttribute('data-motion-dance'),String(tab==='dance'),phase+' dance layout mismatch');
    if(tab==='dance'){assert(await view.isHidden(),id+' owned dances must use world playback, not preview');continue;}

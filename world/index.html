@@ -4689,8 +4689,13 @@ function makeScarf(){
    html body #avatarInventory[data-inventory-tab=motion]:not([data-motion-dance=true]) .avatar-preview{min-height:32px}
    /* Owned dances are actions, not inventory previews. Give the list the entire remaining viewport. */
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:none!important}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel:not([hidden]){display:flex!important;flex:1 1 0;min-height:0;height:auto!important;width:100%;overflow:hidden;box-sizing:border-box}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel>[data-list]{display:block!important;flex:1 1 0;min-height:0;overflow-y:auto;padding:4px 2px;box-sizing:border-box}
+   html body #avatarInventory[open][data-inventory-tab=motion][data-motion-dance=true]{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);align-items:stretch;align-content:stretch}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>.avatar-head{grid-row:1}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>.avatar-item-tabs{grid-row:2}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>.inventory-motion-tabs{grid-row:3}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel:not([hidden]){grid-row:4;display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0;height:100%!important;width:100%;overflow:hidden;box-sizing:border-box;align-items:stretch}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel>[data-error]{grid-row:1}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel>[data-list]{grid-row:2;display:block!important;min-height:0;height:100%;overflow-y:auto;padding:4px 2px;box-sizing:border-box}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll{grid-area:catalog;min-height:0;height:100%;overflow:hidden}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .with-motion-panel [data-list]{flex:1 1 0;min-height:0;overflow-y:auto}

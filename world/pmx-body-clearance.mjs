@@ -11,7 +11,12 @@ export function capsulePenetration(T,point,a,b,radius,fallback){
 export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  if(!head||!neck||!pelvis||sides.length!==2)return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
- const p=b=>rig.worldToLocal(b.getWorldPosition(V()));
+ // The pose caller has updated world matrices; use one inverse per apply rather
+ // than traversing each bone's ancestors and inverting the rig for every sample.
+ const inverse=new T.Matrix4();
+ const refresh=()=>{rig.updateWorldMatrix(true,true);inverse.copy(rig.matrixWorld).invert();};
+ const p=b=>V().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inverse);
+ refresh();
  const midpoint=(a,b)=>a.clone().lerp(b,.5);
  const shoulderWidth=p(sides[0].arm[0]).distanceTo(p(sides[1].arm[0]));
  const hipWidth=p(sides[0].leg[0]).distanceTo(p(sides[1].leg[0]));
@@ -48,7 +53,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   const dt=previous===null?1/60:seconds-previous;
   if(!Number.isFinite(dt)||dt<0||dt>.15)reset();
   const step=rate*Math.max(0,Math.min(.05,previous===null?1/60:seconds-previous));
-  previous=seconds;stats.frames++;
+  previous=seconds;stats.frames++;refresh();
   for(const side of sides){
    const first=measure(side),depth=first?.depth??0;
    if(first){stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}

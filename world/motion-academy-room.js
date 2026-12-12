@@ -20,12 +20,14 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  function box(k,x,y,z,w,h,d,ry=0){if(!batches.has(k))batches.set(k,[]);batches.get(k).push([x,y,z,w,h,d,ry]);}
  function mesh(g,k,x,y,z){const o=new T.Mesh(g,m[k]);o.position.set(x,y,z);o.receiveShadow=true;root.add(o);return o;}
  // Identical immutable geometry and artwork are shared within this room only.
- const geometryCache=new Map(),artworkCache=new Map();
+ const geometryCache=new Map(),artworkCache=new Map(),staticInstances=new Map();
+ // Only explicitly registered opaque, static decorations are eligible; keep pick meshes and mirror separate.
+ function instance(g,material,x,y,z,rx=0,ry=0,sx=1,sy=1,sz=1,receiveShadow=true){const key=g.uuid+':'+material.uuid+':'+receiveShadow;if(!staticInstances.has(key))staticInstances.set(key,{g,material,receiveShadow,rows:[]});staticInstances.get(key).rows.push([x,y,z,rx,ry,sx,sy,sz]);}
  function sharedGeometry(key,build){if(!geometryCache.has(key))geometryCache.set(key,build());return geometryCache.get(key);}
- function ring(k,x,y,z,r,t=.035){const a=mesh(sharedGeometry('ring:'+r+':'+t,()=>new T.TorusGeometry(r,t,8,compact?32:64)),k,x,y,z);a.rotation.x=-Math.PI/2;return a;}
- function disk(k,x,y,z,r,h){return mesh(sharedGeometry('disk:'+r+':'+h,()=>new T.CylinderGeometry(r,r,h,compact?32:64)),k,x,y,z);}
+ function ring(k,x,y,z,r,t=.035){instance(sharedGeometry('ring:'+r+':'+t,()=>new T.TorusGeometry(r,t,8,compact?32:64)),m[k],x,y,z,-Math.PI/2);}
+ function disk(k,x,y,z,r,h){instance(sharedGeometry('disk:'+r+':'+h,()=>new T.CylinderGeometry(r,r,h,compact?32:64)),m[k],x,y,z);}
  function collision(x,z,w,d,h){cameraBoxes.push({x,z,w,d,h});const nx=Math.max(1,Math.ceil(w/.9)),nz=Math.max(1,Math.ceil(d/.9));for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)obstacles.push({x:x-w/2+(i+.5)*w/nx,z:z-d/2+(j+.5)*d/nz,r:Math.hypot(w/nx,d/nz)/2,h});}
- function panel(w,h,x,y,z,paint,rot=0,artworkKey=null){let material=artworkKey&&artworkCache.get(artworkKey);if(!material){const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');if(!ctx)return;paint(ctx);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:t,toneMapped:false,side:T.DoubleSide});if(artworkKey)artworkCache.set(artworkKey,material);}const p=new T.Mesh(sharedGeometry('panel:'+w+':'+h,()=>new T.PlaneGeometry(w,h)),material);p.position.set(x,y,z);p.rotation.y=rot;root.add(p);return p;}
+ function panel(w,h,x,y,z,paint,rot=0,artworkKey=null){let material=artworkKey&&artworkCache.get(artworkKey);if(!material){const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');if(!ctx)return;paint(ctx);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;material=new T.MeshBasicMaterial({map:t,toneMapped:false,side:T.DoubleSide});if(artworkKey)artworkCache.set(artworkKey,material);}const g=sharedGeometry('panel:'+w+':'+h,()=>new T.PlaneGeometry(w,h));if(artworkKey){instance(g,material,x,y,z,0,rot,1,1,1,false);return;}const p=new T.Mesh(g,material);p.position.set(x,y,z);p.rotation.y=rot;root.add(p);return p;}
  function sign(w,h,x,y,z,title,subtitle='',rot=0){return panel(w,h,x,y,z,c=>{c.fillStyle='#493a61';c.fillRect(0,0,1024,512);c.strokeStyle='#d9b9ed';c.lineWidth=9;c.strokeRect(12,12,1000,488);c.fillStyle='#fff0db';c.textAlign='center';c.textBaseline='middle';c.font='bold 90px sans-serif';c.fillText(title,512,subtitle?205:256,950);if(subtitle){c.fillStyle='#e8d8ff';c.font='48px sans-serif';c.fillText(subtitle,512,335,950);}},rot);}
  // Octagonal footprint: 72 m across, original human-scale ceiling and furniture.
  const outline=ACADEMY_OUTLINE,wallBoundary=createAcademyWallBoundary();
@@ -92,13 +94,19 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  pick.position.set(sofaX,.9,cz);pick.userData.benchId=sofaId;root.add(pick);benchTargets.push(pick);
  // Move the coffee table away from the five forward approach/standing positions.
  disk('white',17.2,.58,cz,1.35,.15);disk('gold',17.2,.27,cz,.22,.54);obstacles.push({x:17.2,z:cz,r:1.4,h:.66});cameraBoxes.push({x:17.2,z:cz,w:2.7,d:2.7,h:.66});
- for(const z of [cz-9.0,cz+9.0]){disk('pot',24.5,.42,z,.48,.84);const plant=mesh(sharedGeometry('plant',()=>new T.SphereGeometry(.7,10,8)),'green',24.5,1.25,z);plant.scale.set(.72,1.25,.72);obstacles.push({x:24.5,z,r:.8,h:2.1});cameraBoxes.push({x:24.5,z,w:1.3,d:1.3,h:2.1});}
+ for(const z of [cz-9.0,cz+9.0]){disk('pot',24.5,.42,z,.48,.84);instance(sharedGeometry('plant',()=>new T.SphereGeometry(.7,10,8)),m.green,24.5,1.25,z,0,0,.72,1.25,.72);obstacles.push({x:24.5,z,r:.8,h:2.1});cameraBoxes.push({x:24.5,z,w:1.3,d:1.3,h:2.1});}
  sign(4.8,.88,35.5,5.55,1.9,'MOTION LOUNGE','',-Math.PI/2);
  // Seasonal scenic artwork rather than a live exterior render.
  for(const z of [-15,0,15])panel(4.6,3.25,35.53,3,z,c=>{const g=c.createLinearGradient(0,0,0,512);g.addColorStop(0,winter?'#343661':'#9fd1e8');g.addColorStop(1,winter?'#b6a4e4':'#e7efbc');c.fillStyle=g;c.fillRect(0,0,1024,512);c.fillStyle=winter?'#e7e9fb':'#a4c987';c.beginPath();c.moveTo(0,400);for(let x=0;x<=1024;x+=128)c.lineTo(x,345+35*Math.sin(x*.012));c.lineTo(1024,512);c.lineTo(0,512);c.fill();for(let i=0;i<8;i++){let x=70+i*126,y=375+20*Math.sin(i);c.fillStyle=winter?'#657899':'#679d72';c.beginPath();c.moveTo(x,y-120);c.lineTo(x-55,y+20);c.lineTo(x+55,y+20);c.fill();}if(winter){c.strokeStyle='#a5e6df';c.lineWidth=12;c.beginPath();c.moveTo(0,130);c.bezierCurveTo(330,30,700,250,1024,75);c.stroke();}},-Math.PI/2,'seasonal-artwork');
  for(const x of [-24,0,24])for(const z of [-24,-12,12,24]){box('dark',x,7.45,z,2.8,.16,.32);box('light',x,7.34,z,2.55,.055,.23);}
  const lamp=new T.PointLight(0xffe2d2,compact?20:35,18,2);lamp.position.set(0,6.35,2);root.add(lamp);
  for(const [k,rows] of batches){const a=new T.InstancedMesh(geo,m[k],rows.length);a.receiveShadow=true;rows.forEach(([x,y,z,w,h,d,ry],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(w,h,d);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);});a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);}
+ // Keep singleton meshes unchanged; group repeated identical geometry/material into one draw.
+ for(const {g,material,receiveShadow,rows} of staticInstances.values()){
+  const a=rows.length===1?new T.Mesh(g,material):new T.InstancedMesh(g,material,rows.length);a.receiveShadow=receiveShadow;
+  rows.forEach(([x,y,z,rx,ry,sx,sy,sz],i)=>{if(rows.length===1){a.position.set(x,y,z);a.rotation.set(rx,ry,0);a.scale.set(sx,sy,sz);}else{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);}});
+  if(rows.length>1){a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();}root.add(a);
+ }
  function cameraLimit(o,dx,dy,dz,wanted){
   let max=wallBoundary.camera(o,dx,dz,wanted);
   if(dy>1e-5)max=Math.min(max,(7.15-o.y)/dy);

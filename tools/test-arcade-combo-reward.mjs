@@ -22,3 +22,8 @@ const rhythmSource=await readFile(new URL('../games/test/abc-rhythm.js',import.m
 const vm=await import('node:vm'),ctx={};vm.runInNewContext(rhythmSource,ctx);for(const mode of ['normal','hard','hell']){const clock=ctx.WithAbcRhythm.create({mode,letters:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',gaps:Array.from({length:26},(_,i)=>i*500),beatMs:500,lastBeats:1});clock.start(0);for(let i=0;i<26;i++)assert.equal(clock.press('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i],1200+clock.times[i]).type,'hit');assert.equal(clock.stats().feverHits,14);clock.advance(1200+clock.finishAt);assert.equal(clock.state,'finished');assert.equal(clock.stats().hits,26);}
 
 console.log('Combo/fever reward and accuracy independence passed');
+
+const {previewAbcReward}=await import('data:text/javascript;base64,'+Buffer.from(abc).toString('base64'));
+for(const mode of ['normal','hard','hell']){const clock=ctx.WithAbcRhythm.create({mode,letters:'ABC',gaps:[0,500,1000],beatMs:500,lastBeats:1});clock.start(0);assert.equal(clock.press('A',1200).judgment,'perfect');assert.equal(clock.press('B',1200+clock.times[1]+clock.windowMs*.8).judgment,'good');clock.advance(1200+clock.finishAt);assert.equal(clock.stats().perfect,1);assert.equal(clock.stats().good,1);assert.equal(clock.stats().misses,1);assert.equal(clock.stats().hits,2);}
+for(const mode of ['practice','normal','hard','hell']){const score={hits:26,misses:0,wrong:0,best:26,feverHits:14};assert.equal(previewAbcReward(mode,score).amount,calculateAbcReward(mode,score).amount);assert.equal(previewAbcReward(mode,{hits:0,best:0,feverHits:0}).amount,0);assert.equal(previewAbcReward(mode,{hits:27,best:27,feverHits:0}),null);}
+console.log('Rhythm timing grades and authoritative coin preview verified');

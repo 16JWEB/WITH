@@ -1,6 +1,6 @@
 import {createPlayStats} from './game-play-stats.js?v=5';
 // Released world arcade and authenticated test arcade reward settlement.
-import {ABC_MAX,createAbcRewardSession} from './abc-reward.js?v=4';
+import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=5';
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),
@@ -47,6 +47,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
  window.withGameAccess=(kind,child)=>(kind==='arcade'||!publicRelease&&kind==='test')&&allowed(child);
  window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false,publicRelease}:null;
  window.withArcadeReady=child=>{if(!allowed(child))return false;ready=true;error.hidden=true;dialog.classList.add('game-ready');return true;};
+ window.withArcadeRewardPreview=(child,score)=>allowed(child)?previewAbcReward(mode.id,score):null;
  window.withArcadeFinished=async(child,id,score)=>{
   if(!allowed(child))return {ok:false,code:'denied'};
   const f=frame;status.textContent='게임 완료 · 보상 확인 중…';
@@ -74,7 +75,7 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   mode=chosen;ready=false;picker.hidden=true;host.hidden=false;error.hidden=false;error.textContent='게임 불러오는 중…';dialog.classList.add('playing');
   title.textContent='ABC Song · '+mode.name;status.hidden=false;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';back.textContent='집으로 돌아가기';
   frame=document.createElement('iframe');frame.title='ABC Song '+mode.name;const f=frame;f.addEventListener('load',()=>{if(frame!==f)return;if(!ready){error.hidden=false;error.textContent='게임을 열지 못했습니다. 집으로 돌아가 다시 시도해 주세요.';}else f.focus();});
-  f.src='../games/test/abc.html?arcade=1&v=14&uiTheme=1';host.append(f);return true;
+  f.src='../games/test/abc.html?arcade=1&v=15&uiTheme=1';host.append(f);return true;
  }
  function cleanup(){playStats.stop();
   if(frame){const f=frame;try{f.contentWindow?.withArcadeStop?.();}catch(e){}frame=null;f.remove();}

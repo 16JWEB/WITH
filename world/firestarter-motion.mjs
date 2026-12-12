@@ -337,6 +337,33 @@ function usagiBodyProxies(T,rig,mesh){
  return [[center.clone().add(new T.Vector3(0,-half,0)),center.clone().add(new T.Vector3(0,half,0)),radius]];
 }
 
+// Usagi's seamless body has one torso/pelvis transform. Repair only its
+// orientation, not the shared root travel or the independent limb targets.
+const bodyContinuityCache=new WeakMap();
+function buildUsagiBodyContinuity(T,clip,sample,baseBasis){
+ let clips=bodyContinuityCache.get(T);if(!clips){clips=new WeakMap();bodyContinuityCache.set(T,clips);}
+ if(clips.has(clip))return clips.get(clip);
+ const raw=[],locked=[],rad=Math.PI/180;
+ for(let i=0;i<clip.count;i++){
+  const t=i/clip.fps,p=sample(t),h=hip(p);
+  raw.push(frameBasis(T,delta(h,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis).normalize());
+  // Protect the complete floor-work transition, not just full contact.
+  locked.push(i===0||i===clip.count-1||envelope(T,clip,t)[2]>.001);
+ }
+ const repaired=repairRotationTrack(T,raw,{spikeDegrees:4,returnDegrees:3,jumpDegrees:18,spread:.25,protectedFrames:locked});
+ const identity=new T.Quaternion();
+ const corrections=repaired.corrections.map((q,i)=>locked[i]?identity.clone():identity.clone().rotateTowards(q,8*rad));
+ // Keep the added correction small and taper into protected frames.
+ for(let i=1;i<corrections.length;i++)if(!locked[i])corrections[i].copy(corrections[i-1].clone().rotateTowards(corrections[i],3*rad));
+ for(let i=corrections.length-2;i>=0;i--)if(!locked[i])corrections[i].copy(corrections[i+1].clone().rotateTowards(corrections[i],3*rad));
+ const after=raw.map((q,i)=>corrections[i].clone().multiply(q));
+ const peak=track=>track.reduce((m,q,i)=>i?Math.max(m,q.angleTo(track[i-1])/rad):m,0);
+ // Fail closed if limiting and tapering would create a larger global jump.
+ if(peak(after)>peak(raw)+1e-6)corrections.forEach(q=>q.identity());
+ const result={corrections,stats:{frames:clip.count,protected:locked.filter(Boolean).length,changed:corrections.filter(q=>q.angleTo(identity)>1e-5).length,maxBefore:peak(raw),maxAfter:peak(raw.map((q,i)=>corrections[i].clone().multiply(q))),maxCorrection:Math.max(...corrections.map(q=>q.angleTo(identity)/rad)),maxStep:peak(corrections)}};
+ clips.set(clip,result);return result;
+}
+
 // Bake the existing short-limb solver in facing-relative space, without touching
 // the actual bones. Apply only additive rotation corrections at the shared clock.
 function buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis){
@@ -432,7 +459,7 @@ function buildUsagiFingerContinuity(T,clip,sample){
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity,palmRoll:enablePalmRoll=enableContinuity}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity,palmRoll:enablePalmRoll=enableContinuity,bodyContinuity:enableBodyContinuity=enableContinuity}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -459,6 +486,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const continuity=enableContinuity?buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis):null;
  const fingerContinuity=enableFingerContinuity?buildUsagiFingerContinuity(T,clip,sample):null;
  const palmRoll=enablePalmRoll&&continuity?buildUsagiPalmRoll(T,parts,clip,sample,continuity):null;
+ const bodyContinuity=enableBodyContinuity?buildUsagiBodyContinuity(T,clip,sample,baseBasis):null;
  const meshBody=body??rig.getObjectByName('Sculpted seamless head and body');
  const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
  const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
@@ -481,7 +509,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},get palmRollStats(){return palmRoll?.map(s=>s.stats)??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},get palmRollStats(){return palmRoll?.map(s=>s.stats)??null;},get bodyContinuityStats(){return bodyContinuity?.stats??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -526,6 +554,18 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
     const wrist=parts[k].arm.bones[2],track=palmRoll[k].roll;
     wrist.quaternion.multiply(Q().setFromAxisAngle(V().set(0,-1,0),T.MathUtils.lerp(track[i],track[j],u))).normalize();
     wrist.updateWorldMatrix(false,true);
+   }
+  }
+  if(bodyContinuity&&support[2]<=.001){
+   const f=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(f),j=Math.min(i+1,clip.count-1);
+   const change=bodyContinuity.corrections[i].clone().slerp(bodyContinuity.corrections[j],f-i);
+   if(change.angleTo(Q())>1e-7){
+    const anchors=parts.flatMap(({arm,leg})=>[arm.bones[0],leg.bones[0]]),orientations=anchors.map(b=>b.getWorldQuaternion(Q()));
+    rig.quaternion.copy(rootQ.clone().multiply(change).multiply(rootQ.clone().invert()).multiply(rig.quaternion)).normalize();
+    rig.updateMatrixWorld(true);
+    // Counter-rotate first limb bones; preserve all world limb orientations
+    // before the existing foot-contact solve re-establishes ground height.
+    anchors.forEach((b,k)=>{b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(orientations[k])).normalize();b.updateWorldMatrix(false,true);});
    }
   }
   rig.updateMatrixWorld(true);

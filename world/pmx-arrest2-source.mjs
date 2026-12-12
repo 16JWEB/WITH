@@ -1,6 +1,6 @@
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
-import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=1';
+import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=2';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=2';
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
@@ -116,7 +116,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   // on this character's native palm axes, exactly as on Leni.
   teaching(seconds);
   bodyClearance?.apply(seconds);
-  limbClearance?.apply();
+  limbClearance?.apply(seconds);
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }

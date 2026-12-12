@@ -1,6 +1,6 @@
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
-import {decodeSharedDance,resolveDanceSkeleton,repairRotationTrack} from './shared-dance-retarget.mjs';
+import {decodeSharedDance,resolveDanceSkeleton,repairRotationTrack,signedPalmRoll,limitAxialRoll} from './shared-dance-retarget.mjs';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
@@ -357,7 +357,31 @@ function buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis){
     parent=parent.clone().multiply(local).normalize();tracks[j].push(parent);
    }
   }
-  return tracks.slice(1).map(track=>repairRotationTrack(T,track));
+  return tracks.slice(1).map(track=>({...repairRotationTrack(T,track),raw:track}));
+ });
+}
+
+// Calibrate actual rounded-hand lateral axis, not a humanoid bone alias.
+// A bounded axial correction preserves wrist pointing direction and finger curls.
+function buildUsagiPalmRoll(T,parts,clip,sample,continuity){
+ const down=new T.Vector3(0,-1,0),rad=Math.PI/180;
+ return parts.map(({s,hand},side)=>{
+  const localAcross=hand.digits[1].root.clone().sub(hand.digits[4].root);
+  const wrist=continuity[side][1],raw=[],locked=[];
+  for(let i=0;i<clip.count;i++){
+   const t=i/clip.fps,p=sample(t),hs=handPoints(p,s.digit);
+   const across=delta(hs[4][0],hs[1][0]),along=delta(p[s.arm[2]],hs[2][0]);
+   const orientation=wrist.corrections[i].clone().multiply(wrist.raw[i]);
+   const valid=across.length()>.005&&along.length()>.005&&Math.abs(across.clone().normalize().dot(along.clone().normalize()))<.92;
+   const protectedFrame=envelope(T,clip,t)[2]>.05||!valid;
+   const angle=valid?signedPalmRoll(T,orientation,localAcross,across,down):null;
+   locked.push(protectedFrame||angle===null);
+   // At a near-antipodal lateral axis the observed roll sign is ambiguous.
+   const confidence=angle===null?0:T.MathUtils.clamp((Math.PI-Math.abs(angle))/(35*rad),0,1);
+   raw.push(angle===null?0:angle*confidence);
+  }
+  const roll=limitAxialRoll(raw,locked),stats={frames:clip.count,protected:locked.filter(Boolean).length,changed:roll.filter(v=>Math.abs(v)>1e-6).length,maxRoll:Math.max(...roll.map(v=>Math.abs(v)/rad)),maxStep:roll.reduce((m,v,i)=>i?Math.max(m,Math.abs(v-roll[i-1])/rad):m,0)};
+  return {roll,stats,localAcross};
  });
 }
 
@@ -408,7 +432,7 @@ function buildUsagiFingerContinuity(T,clip,sample){
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity,palmRoll:enablePalmRoll=enableContinuity}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -434,6 +458,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  });
  const continuity=enableContinuity?buildUsagiArmContinuity(T,parts,rig,clip,sample,baseBasis):null;
  const fingerContinuity=enableFingerContinuity?buildUsagiFingerContinuity(T,clip,sample):null;
+ const palmRoll=enablePalmRoll&&continuity?buildUsagiPalmRoll(T,parts,clip,sample,continuity):null;
  const meshBody=body??rig.getObjectByName('Sculpted seamless head and body');
  const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
  const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
@@ -456,7 +481,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},get palmRollStats(){return palmRoll?.map(s=>s.stats)??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -493,6 +518,14 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
      const desired=facing.clone().multiply(change).multiply(facing.clone().invert()).multiply(raw[k]);
      bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired)).normalize();bone.updateWorldMatrix(false,true);
     }
+   }
+  }
+  if(palmRoll&&support[2]<=.05){
+   const frame=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1),i=Math.floor(frame),j=Math.min(i+1,clip.count-1),u=frame-i;
+   for(let k=0;k<parts.length;k++){
+    const wrist=parts[k].arm.bones[2],track=palmRoll[k].roll;
+    wrist.quaternion.multiply(Q().setFromAxisAngle(V().set(0,-1,0),T.MathUtils.lerp(track[i],track[j],u))).normalize();
+    wrist.updateWorldMatrix(false,true);
    }
   }
   rig.updateMatrixWorld(true);

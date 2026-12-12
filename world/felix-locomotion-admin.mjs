@@ -83,7 +83,7 @@ export function createFelixLocomotion(T,{mesh,group}){
    const absorb=land?Math.sin(Math.PI*smooth(p)):0;
    const scissor=flight?smooth((p-.06)/.24)*(1-smooth((p-.70)/.28)):0;
    const exit=flight?smooth((p-.75)/.25):land?1-smooth(p):0;
-   const turn=lead*(prep*32+flight*68*lift);
+   const turn=lead*(32*coil+68*lift*(1-coil));
    aerialRoll=flight?Math.PI*2*smooth((p-.035)/.91):0;
    aerialYaw=turn*rad;
    rotate(waist,front*(12*coil+6*lift+8*absorb),lead*8*lift,lead*5*lift);

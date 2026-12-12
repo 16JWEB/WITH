@@ -1,20 +1,23 @@
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 
-export const FIRESTARTER_AUDIO='./assets/firestarter/FIRESTARTER_reextract_20261212.m4a';
-export const FIRESTARTER_DURATION=481/30;
+export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
+export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
 let cached;
 export function loadFirestarterMotion(){
-    const fetchAsset=path=>fetch(new URL(path,import.meta.url)).then(response=>{
+    const fetchAsset=path=>fetch(danceAssetURL(path),{cache:'no-cache'}).then(response=>{
             if(!response.ok)throw Error('FIRESTARTER motion unavailable');
             return response.arrayBuffer();
         });
-    cached??=Promise.all([fetchAsset('./assets/motion/firestarter-shared.motion'),
-        fetchAsset('./assets/motion/firestarter-support.bin')]).then(([motion,contact])=>{
-        return attachFirestarterSupport(decodeSharedDance(motion),contact);
+    cached??=Promise.all([fetchAsset(FIRESTARTER_RELEASE.motion),
+        fetchAsset(FIRESTARTER_RELEASE.support)]).then(([motion,contact])=>{
+        const clip=decodeSharedDance(motion);
+        if(Math.abs(clip.count/clip.fps-FIRESTARTER_DURATION)>1/clip.fps)throw Error('FIRESTARTER release duration mismatch');
+        return attachFirestarterSupport(clip,contact);
     }).catch(error=>{cached=null;throw error;});
     return cached;
 }
@@ -300,4 +303,104 @@ export function createUsagiFirestarter(T,clip){
         }
         material.dispose();group.removeFromParent();
     }};
+}
+
+// Bind the actual equipped Usagi; never swap to a generated preview shell.
+// World and shop use exactly the same point sampler, hands and contact track.
+const liveHandCache=new WeakMap();
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null}={}){
+ if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
+ rig.updateWorldMatrix(true,true);
+ const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
+ const parent=rig.parent,baseFloor=parent?.getWorldPosition(V()).y??0;
+ const sample=readFrame(T,clip),first=sample(0),origin=hip(first),baseBasis=frameBasis(T,delta(origin,shoulders(first)),delta(first[10],first[9])).invert();
+ const facing=Q(),travel=V(),motion={speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false,reset:true};
+ const nodes=limbs.flatMap(l=>[l.arm,l.leg]).flatMap(p=>[p.group,...p.bones]).map(n=>({n,p:n.position.clone(),q:n.quaternion.clone()}));
+ const parts=sides.map(s=>{
+  const l=limbs.find(l=>l.side===s.sign);if(!l)throw Error('Usagi handedness missing');
+  const arm=l.arm,leg=l.leg,skin=arm.skin,original=skin.geometry;
+  let saved=liveHandCache.get(skin);
+  if(!saved||saved.original!==original){
+   if(saved)saved.hand.geometry.dispose();
+   saved={original,hand:createDynamicHand(T,arm,s.sign,{continuous:true})};liveHandCache.set(skin,saved);
+  }
+  const hand=saved.hand;
+  const drivers=[arm,leg].map(part=>[
+   limbDriver(T,part.bones[0],part.bones[1]),
+   limbDriver(T,part.bones[1],part.bones[2]),
+   limbDriver(T,part.bones[2],null,V().set(0,-1,0))
+  ]);
+  return {s,arm,leg,hand,original,drivers};
+ });
+ function restorePose(){rig.position.copy(rootP);rig.quaternion.copy(rootQ);for(const {n,p,q} of nodes){n.position.copy(p);n.quaternion.copy(q);}rig.updateMatrixWorld(true);}
+ function minFoot(part){
+  const skin=part.leg.skin,g=skin.geometry.attributes.position,p=V();skin.updateMatrixWorld(true);
+  let low=Infinity;
+  for(let i=0;i<g.count;i+=5){skin.getVertexPosition(i,p);p.applyMatrix4(skin.matrixWorld);low=Math.min(low,p.y-(heightAt?heightAt(p.x,p.z):baseFloor));}
+  return low;
+ }
+ function bodyHeight(){
+  const mesh=body??rig.getObjectByName('Sculpted seamless head and body');
+  if(!mesh?.geometry)return Math.min(...parts.map(minFoot));
+  mesh.geometry.computeBoundingBox();const b=mesh.geometry.boundingBox;let y=Infinity;
+  for(const x of [b.min.x,b.max.x])for(const yy of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
+   const p=V().set(x,yy,z).applyMatrix4(mesh.matrixWorld);y=Math.min(y,p.y-(heightAt?heightAt(p.x,p.z):baseFloor));
+  }
+  return y;
+ }
+ let lastTime=0,disposed=false;
+ return {duration:FIRESTARTER_DURATION,motion,apply(seconds){
+  if(disposed)return;restorePose();
+  const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
+  const desired=V().set(d.x*.63,0,d.z*.18);
+  if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
+  else{rig.position.x+=desired.x;rig.position.z+=desired.z;}
+  const support=envelope(T,clip,seconds);
+  rig.position.y+=d.y*.42;
+  rig.quaternion.copy(rootQ).multiply(frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis));
+  if(parent)parent.getWorldQuaternion(facing).multiply(rootQ);else facing.copy(rootQ);
+  rig.updateMatrixWorld(true);
+  for(const {s,hand,drivers} of parts){
+   const [a,b,c]=s.arm,[h,k,n,t]=s.leg,hs=handPoints(p,s.digit);
+   const aim=(track,i,j)=>track?.(delta(i,j).applyQuaternion(facing));
+   aim(drivers[0][0],p[a],p[b]);aim(drivers[0][1],p[b],p[c]);aim(drivers[0][2],p[c],hs[2][0]);
+   aim(drivers[1][0],p[h],p[k]);aim(drivers[1][1],p[k],p[n]);aim(drivers[1][2],p[n],p[t]);
+   const rot=frameBasis(T,delta(p[c],hs[2][0]),delta(hs[4][0],hs[1][0])).invert(),down=V().set(0,-1,0);
+   const quats=hs.flatMap(chain=>{
+    let previous=Q();
+    return chain.slice(1).map((joint,j)=>{
+     const local=delta(chain[j],joint).normalize().applyQuaternion(rot);
+     local.set(local.x*s.sign,-local.y,local.z);
+     const wanted=local.lengthSq()>.5?Q().setFromUnitVectors(down,local):previous.clone();
+     const result=previous.clone().invert().multiply(wanted);previous=wanted;return result.toArray();
+    });
+   });
+   hand.applyJointQuaternions(.94,quats);
+  }
+  rig.updateMatrixWorld(true);
+  const scale=Math.max(.0001,Math.abs(parent?.getWorldScale(V()).y??1));
+  const heights=parts.map(minFoot),low=support[2]>.001?bodyHeight():0;
+  const correction=contactCorrection(T,0,heights,support,low);
+  if(Number.isFinite(correction))rig.position.y+=correction/scale;
+  rig.updateMatrixWorld(true);
+  for(let i=0;i<parts.length;i++){
+   const part=parts[i];if(support[i]<.05)continue;
+   const tip=part.leg.bones[2].getWorldPosition(V()),offset=minFoot(part);
+   if(Number.isFinite(offset)){tip.y-=offset;plantFoot(T,...part.leg.bones,tip,support[i]);}
+  }
+  rig.updateMatrixWorld(true);
+  Object.assign(motion,{floor:support[2],air:Math.max(...support)<.05,reset:seconds===0});lastTime=seconds;
+ },dispose(){if(disposed)return;disposed=true;for(const {arm,hand,original} of parts){hand.reset();arm.skin.geometry=original;arm.skin.updateMorphTargets();}restorePose();}};
+}
+
+// Same controller contract as the existing world dance; the UI and formation clock stay unchanged.
+export function createFirestarterWorldController(T,{rig,limbs,clip,heightAt,moveRoot,body,canFloor,onFloorBlocked,isNative=()=>false}){
+ let pose=null,active=false,time=0,checked=false;
+ function stop(){const was=active;active=false;pose?.dispose();pose=null;return was;}
+ return {get active(){return active;},get sampleTime(){return time;},get stopping(){return false;},get costumesUpdated(){return false;},get motion(){return pose?.motion??null;},
+  start(){if(active)return false;time=0;checked=false;try{pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt,moveRoot,body});active=true;pose.apply(0);return true;}catch(e){stop();console.warn('FIRESTARTER live binding unavailable',e);return false;}},
+  stop,tick(dt,elapsed=dt,audioTime=null){if(!active)return false;time=Math.max(time,Number.isFinite(audioTime)?audioTime:time+Math.max(0,elapsed));if(time>=FIRESTARTER_DURATION){stop();return false;}
+   const support=envelope(T,clip,time);if(!checked&&support[2]>.05){checked=true;if(canFloor&&!canFloor()){onFloorBlocked?.();stop();return false;}}
+   pose.apply(time);return true;
+  }};
 }

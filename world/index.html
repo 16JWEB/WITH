@@ -473,7 +473,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 if(indoors){
  let room=null;
  if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearfloor1');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=dancefloor2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=global-ground1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -859,7 +859,7 @@ function earGeo(vivid=vividAppearance,colorsOnly=false){
 const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',vertexColors:true,roughness:vividAppearance?.72:.82,metalness:0});
 const earMesh=earGeo(),pawGeo=new T.SphereGeometry(1,40,28),ears=[],arms=[],feet=[];
 startupStep='캐릭터 모델';
-const {createWorldRig}=await import('./world-rig-v3.js?v=6');
+const {createWorldRig}=await import('./world-rig-v3.js?v=seat7');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
  const ear=new T.Group();ear.position.set(side*.156,1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
@@ -1323,10 +1323,12 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   return c;
  }
  // Seat positions follow each physical board's declared capacity.
+ function benchSlots(b){if(b.kind==='stool')return [0];const half=b.kind==='sofa'?1.15:b.id.startsWith('hill-view-')?1.10:1.45;return b.seatSlots?.length?b.seatSlots:[-.75,-.25,.25,.75].map(v=>v*half);}
+ function nearestBenchSlot(b,p){const local=benchLocal(b,p).x,slots=benchSlots(b);return slots.reduce((best,x,i)=>Math.abs(x-local)<Math.abs(slots[best]-local)?i:best,0);}
+ function benchApproach(b,p){const selectedSlot=nearestBenchSlot(b,p),off=benchSlots(b)[selectedSlot];return {...b,baseBench:b,selectedSlot,front:{x:b.front.x+Math.cos(b.yaw)*off,z:b.front.z-Math.sin(b.yaw)*off}};}
  function makeCloneSeatPlan(b,localX,count,previous=null,random=Math.random){
   if(!b||b.kind==='stool'||count<1)return null;
-  const half=b.kind==='sofa'?1.15:b.id.startsWith('hill-view-')?1.10:1.45;
-  const slots=b.seatSlots??[-.75,-.25,.25,.75].map(v=>v*half);
+  const slots=benchSlots(b);
   const main=(Number.isInteger(previous?.main)&&previous.main<slots.length?previous.main:null)??slots.reduce((best,x,i)=>Math.abs(x-localX)<Math.abs(slots[best]-localX)?i:best,0);
   const free=slots.map((_,i)=>i).filter(i=>i!==main);
   const shuffle=list=>{for(let i=list.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;};
@@ -1334,7 +1336,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const chosen=count===1?shuffle(free.filter(i=>Math.abs(i-main)===1)).slice(0,1):shuffle(free).slice(0,count);
   return {count,main,slots,chosen};
  }
- function ensureCloneSeatPlan(st){if(!st||!clonePreviewEnabled||!cloneFormation||st.bench.kind==='stool')return null;if(st.cloneSeats?.count===cloneFormation)return st.cloneSeats;const local=benchLocal(st.bench,{x:st.fromX,z:st.fromZ}).x;st.cloneSeats=makeCloneSeatPlan(st.bench,local,cloneFormation,st.cloneSeats);return st.cloneSeats;}
+ function ensureCloneSeatPlan(st){if(!st||!clonePreviewEnabled||!cloneFormation||st.bench.kind==='stool')return null;if(st.cloneSeats?.count===cloneFormation)return st.cloneSeats;const local=benchLocal(st.bench,{x:st.fromX,z:st.fromZ}).x;st.cloneSeats=makeCloneSeatPlan(st.bench,local,cloneFormation,{...st.cloneSeats,main:st.mainSlot});return st.cloneSeats;}
  function setCloneFormation(n){if(!clonePreviewEnabled||!worldAccess()||!Number.isInteger(n)||n<0||(n>0&&!cloneLessonReady)||n>cloneLearnedTier||n>cloneFormationOffsets[cloneSettings.formation].length-1)return;if(formationDanceLocked()&&n!==cloneFormation){if(n!==0){setSkillHint('군무를 끝낸 뒤 소환 인원을 변경해 주세요.');return;}stopMojiriDance();}cloneFormation=n;if(!n){danceFormationLock=null;clearFormationClones();}syncCloneSkill();clonePreviewChoices.hidden=true;clonePreviewChoices.style.display='none';}
  function cloneAvailableCount(){return cloneLessonReady&&Number.isInteger(cloneLearnedTier)?Math.max(0,Math.min(4,cloneLearnedTier)):0;}
  function cloneGradeText(){return !cloneLessonReady?'확인 중':cloneAvailableCount()?cloneTierNames[cloneAvailableCount()-1]:'미습득';}
@@ -2076,25 +2078,25 @@ function canSit(b){
 function loungeSeat(b){return b?.kind==='sofa'||b?.kind==='stool';}
 function seatLabel(b){return b?.kind==='sofa'?'소파':b?.kind==='stool'?'의자':'벤치';}
 // Offer the interaction from either side or behind; actual seating still requires a safe approach.
-function closestBench(){let best=null,d=Infinity;for(const b of benches){const distance=dist2(player.position,b.front),local=b.wideApproach?benchLocal(b,player.position):null,nearDistance=local?Math.min(distance,(Math.max(0,Math.abs(local.x)-b.seatHalf))**2+local.z**2):Math.min(distance,dist2(player.position,b));const nearby=!seat&&!benchSupport&&!benchExit&&canUseDoor()&&nearDistance<=3.3**2&&!blocked(b.front.x,b.front.z);const score=nearDistance+.05*distance;if((canSit(b)||nearby)&&score<d){best=b;d=score;}}return best;}
+function closestBench(){let best=null,d=Infinity;for(const b of benches){const side=benchApproach(b,player.position),distance=dist2(player.position,side.front),local=benchLocal(b,player.position),nearDistance=Math.min(distance,(local.x-benchSlots(b)[side.selectedSlot])**2+local.z**2);const nearby=!seat&&!benchSupport&&!benchExit&&canUseDoor()&&nearDistance<=3.3**2&&!blocked(side.front.x,side.front.z);const score=nearDistance+.05*distance;if((canSit(side)||nearby)&&score<d){best=b;d=score;}}return best;}
 function sitOn(b){
  if(!canSit(b))return false;
  cancelRoute();cancelMagic();keys.clear();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false;
- seat={bench:b,time:0,fromX:player.position.x,fromZ:player.position.z,fromHeading:heading};ensureCloneSeatPlan(seat);
+ const base=b.baseBench??b;seat={bench:base,mainSlot:b.selectedSlot??nearestBenchSlot(base,player.position),time:0,fromX:player.position.x,fromZ:player.position.z,fromHeading:heading};ensureCloneSeatPlan(seat);
  benchAction.textContent='일어나기';benchAction.hidden=false;return true;
 }
 // Same obstacle-aware route planner as right-click navigation, at normal running speed.
 const BENCH_RUN_SPEED=3.5;
-function requestBench(b){
+function requestBench(b,selectedPoint=null){
  if(rockActive)return false;
  stopMojiriDance();
  if(!b||!benches.includes(b)||benchSupport||benchExit||groundDash||axelLanding||jumpCount||queuedJump||queuedDash||isCasting()||castClock.mode==='arrival'||castClock.mode==='departed')return false;
- if(seat&&seat.bench.id===b.id){standUp();return true;}
+ if(seat&&seat.bench.id===b.id&&(!selectedPoint||nearestBenchSlot(seat.bench,selectedPoint)===seat.mainSlot)){standUp();return true;}
  if(seat)standUp();
  cancelRoute();
  // Select the side nearest the character at the time of the request, not the camera.
  // If that approach cannot be reached, try the opposite face instead.
- const sides=benches.filter(o=>o.id===b.id).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front));
+ const sides=benches.filter(o=>o.id===b.id).map(o=>benchApproach(o,selectedPoint??player.position)).sort((a,b)=>dist2(player.position,a.front)-dist2(player.position,b.front));
  for(const side of sides){
   if((loungeSeat(side)||dist2(player.position,side.front)<=.045**2)&&canSit(side))return sitOn(side);
   if(blocked(side.front.x,side.front.z))continue;
@@ -2116,12 +2118,12 @@ function finishRoute(){
 }
 function standUp(){
  if(!seat)return false;
- const b=seat.bench,plan=seat.cloneSeats,off=plan?.slots[plan.main]??0;seat=null;let x=b.front.x+Math.cos(b.yaw)*off,z=b.front.z-Math.sin(b.yaw)*off;if(blocked(x,z)){x=b.front.x;z=b.front.z;}player.position.set(x,groundHeightAt(x,z),z);heading=b.yaw;player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();benchAction.hidden=true;return true;
+ const b=seat.bench,off=benchSlots(b)[seat.mainSlot]??0;seat=null;let x=b.front.x+Math.cos(b.yaw)*off,z=b.front.z-Math.sin(b.yaw)*off;if(blocked(x,z)){x=b.front.x;z=b.front.z;}player.position.set(x,groundHeightAt(x,z),z);heading=b.yaw;player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();benchAction.hidden=true;return true;
 }
 function updateSeat(dt){
  const st=seat,b=st.bench;st.time=Math.min(1,st.time+dt);
  const t=st.time,approach=seatEase(t/.32),sit=seatEase((t-.32)/.68),rise=Math.sin(Math.PI*sit)*.16;
- const plan=ensureCloneSeatPlan(st)||st.cloneSeats,side=plan?.slots[plan.main]??0,sx=Math.cos(b.yaw)*side,sz=-Math.sin(b.yaw)*side;
+ ensureCloneSeatPlan(st);const side=benchSlots(b)[st.mainSlot]??0,sx=Math.cos(b.yaw)*side,sz=-Math.sin(b.yaw)*side;
  const offset=b.seatOffset??.23,finalX=b.x+Math.sin(b.yaw)*offset+sx,finalZ=b.z+Math.cos(b.yaw)*offset+sz;
  const frontX=b.front.x+sx,frontZ=b.front.z+sz;
  player.position.x=t<.32?mix(st.fromX,frontX,approach):mix(frontX,finalX,sit);
@@ -2134,7 +2136,7 @@ function updateSeat(dt){
  rig.position.y+=sit*(b.seatY-.11)+rise;rig.rotation.x=mix(rig.rotation.x,-.055,sit);
  rig.scale.set(1+.025*sit,1-.035*sit,1+.025*sit);
  for(let i=0;i<2;i++){feet[i].rotation.x=mix(feet[i].rotation.x,-.48,sit);feet[i].position.z=mix(feet[i].position.z,restFeet[i].z+.36,sit);feet[i].position.y=mix(feet[i].position.y,restFeet[i].y-.055,sit);arms[i].rotation.x=mix(arms[i].rotation.x,-.20,sit);arms[i].rotation.z=mix(arms[i].rotation.z,(i===0?-1:1)*.07,sit);}
- articulatedRig.sync({seat:sit,ground:false});
+ articulatedRig.sync({seat:sit,seatExtend:true,ground:false});
  return seatLabel(b)+(t<1?'에 앉는 중':'에서 휴식 중');
 }
 function refreshBenchAction(){
@@ -2184,7 +2186,7 @@ function tryBenchTap(e){
  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(benchTargets,false)[0];if(!hit)return;
  const b=benches.find(b=>b.id===hit.object.userData.benchId);
- requestBench(b);
+ requestBench(b,hit.point);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
 window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearWelcomeGift()){e.preventDefault();requestChristmasGift();return;}if(nearMeadowWizard()){e.preventDefault();requestWizard();return;}if(nearFashion()){e.preventDefault();requestFashion();return;}if(nearApprentice()){e.preventDefault();requestApprentice();return;}if(nearAcademy()){e.preventDefault();requestAcademy();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}if(!seat&&!document.querySelector('dialog[open]')&&(pendingDoor||nearDoor())){e.preventDefault();if(pendingDoor)cancelRoute();else requestDoor(nearDoor());return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});

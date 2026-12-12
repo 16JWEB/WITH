@@ -19,7 +19,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  if(![shoulderWidth,hipWidth,neckHeight].every(x=>Number.isFinite(x)&&x>1e-5))return null;
  const headRadius=Math.min(shoulderWidth*.25,neckHeight*.8);
  const trunkRadius=Math.min(shoulderWidth,hipWidth)*.28;
- const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0};
+ const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0};
  function measure(side){
   const [upper,elbow,wrist]=side.arm;
   const u=p(upper),e=p(elbow),w=p(wrist);
@@ -38,27 +38,48 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   }
   return deepest;
  }
- function apply(){
-  stats.frames++;
+ // Limit only the additive collision correction, never the choreography itself.
+ const history=new Map(),maxAngle=8*Math.PI/180,rate=180*Math.PI/180;
+ let previous=null;
+ function reset(){history.clear();previous=null;stats.resets++;}
+ function apply(seconds){
+  const dt=previous===null?1/60:seconds-previous;
+  if(!Number.isFinite(dt)||dt<0||dt>.15)reset();
+  const step=rate*Math.max(0,Math.min(.05,previous===null?1/60:seconds-previous));
+  previous=seconds;stats.frames++;
   for(const side of sides){
-   const first=measure(side);if(!first)continue;
-   stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,first.depth/shoulderWidth);
+   const first=measure(side),depth=first?.depth??0;
+   if(first){stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}
    const [upper,elbow,wrist]=side.arm;
    const saved=side.arm.map(b=>b.quaternion.clone()),hand=wrist.getWorldQuaternion(Q());
-   // Bound displacement relative to THIS character, then retain the palm's world orientation.
-   const target=p(wrist).addScaledVector(first.normal,Math.min(first.depth*.85,shoulderWidth*.075));
-   aimArm(T,upper,elbow,wrist,rig.localToWorld(target),.8);
+   const prior=history.get(side)??[Q(),Q()];
+   const wanted=[Q(),Q()];
+   if(first){
+    const ratio=Math.min(1,depth/(shoulderWidth*.035)),weight=ratio*ratio*(3-2*ratio);
+    const target=p(wrist).addScaledVector(first.normal,Math.min(depth*.85,shoulderWidth*.075)*weight);
+    aimArm(T,upper,elbow,wrist,rig.localToWorld(target),.8);
+    for(let i=0;i<2;i++)wanted[i].copy(saved[i]).invert().multiply(side.arm[i].quaternion).normalize();
+   }
+   const applied=wanted.map((q,i)=>prior[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
+   for(let i=0;i<2;i++)side.arm[i].quaternion.copy(saved[i]).multiply(applied[i]).normalize();
+   upper.updateWorldMatrix(false,true);
    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(Q()).invert().multiply(hand)).normalize();
    wrist.updateWorldMatrix(false,true);
    let remaining=measure(side)?.depth??0;
-   // Never accept a correction that makes penetration worse or fails to improve it.
-   if(!Number.isFinite(remaining)||remaining>=first.depth-1e-7){
+   // Never trade collision safety for continuity; a rejected candidate reverts to source.
+   if(!Number.isFinite(remaining)||remaining>depth+1e-7||(first&&remaining>=depth-1e-7)){
     side.arm.forEach((b,i)=>b.quaternion.copy(saved[i]));upper.updateWorldMatrix(false,true);
-    remaining=first.depth;
-   }else stats.corrected++;
-   if(remaining>1e-6)stats.residual++;
+    remaining=depth;applied.forEach(q=>q.identity());
+   }else if(first)stats.corrected++;
+   if(first&&remaining>1e-6)stats.residual++;
    stats.maxAfter=Math.max(stats.maxAfter,remaining/shoulderWidth);
+   for(let i=0;i<2;i++){
+    stats.maxCorrectionDegrees=Math.max(stats.maxCorrectionDegrees,applied[i].angleTo(Q())*180/Math.PI);
+    stats.maxCorrectionStepDegrees=Math.max(stats.maxCorrectionStepDegrees,applied[i].angleTo(prior[i])*180/Math.PI);
+   }
+   history.set(side,applied);
   }
  }
- return {apply,stats};
+
+ return {apply,reset,stats};
 }

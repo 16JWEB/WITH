@@ -1,4 +1,7 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
+import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
+import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=taught-lock2';
 import {loadRecoveryClip} from './human-recovery-clip-admin.js';
 import {defs} from './master-motion-admin.js';
 import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
@@ -36,8 +39,24 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{}
  }
  const depth=b=>{let d=0;while(b.parent?.isBone){d++;b=b.parent;}return d;};map.sort((a,b)=>depth(a.b)-depth(b.b));
  const restMeshQ=Q(),parentQ=Q(),want=Q(),c=find('センター',2),centerIndex=bones.indexOf(c);
+ // Same target-native collision modules as Arrest; retain all FIRESTARTER finger poses.
+ const normalized=new Map(bones.map(b=>[b.name.normalize('NFKC'),b])),get=n=>normalized.get(n);
+ const sides=['左','右'].map((n,index)=>({index,arm:['腕','ひじ','手首'].map(k=>get(n+k)),leg:['足D','ひざD','足首D'].map(k=>get(n+k)),fingers:['親指','人指','中指','薬指','小指'].map((k,i)=>Array.from({length:3},(_,j)=>get(n+k+(i===0?j:j+1))))}));
+ const valid=sides.every(s=>s.arm.every(Boolean)&&s.leg.every(Boolean));
+ const body=valid?createPmxBodyClearance(T,mesh,{sides,head:get('頭'),neck:get('首'),pelvis:get('腰')??get('下半身'),aimArm:aimArrest2Arm}):null;
+ const limb=valid?createPmxLimbClearance(T,mesh,{sides,aimArm:aimArrest2Arm,protectFinger:()=>true,allowLegCorrection:false}):null;
+ // Without verified per-foot/hand contact labels, protect low hands and all authored fingers.
+ // Do not use Arrest timing, infer planted feet, or change floor choreography.
+ const shoulderWidth=valid?sides[0].arm[0].getWorldPosition(V()).distanceTo(sides[1].arm[0].getWorldPosition(V())):0;
+ function protectSide(side){
+  const feet=sides.flatMap(s=>[s.leg[2].getWorldPosition(V()).y,get((s.index===0?'左':'右')+'足先EX')?.getWorldPosition(V()).y]).filter(Number.isFinite);
+  const wrist=side.arm[2].getWorldPosition(V()).y;
+  const pelvis=(get('腰')??get('下半身'))?.getWorldPosition(V()).y;
+  return !feet.length||!Number.isFinite(pelvis)||wrist<=Math.min(...feet)+shoulderWidth*.8||pelvis<=Math.min(...feet)+shoulderWidth;
+ }
+
  const audio=externalClock?null:new Audio(new URL('./assets/firestarter/FIRESTARTER_16s.m4a',import.meta.url).href);if(audio)audio.preload='auto';let active=false,gap=0,startAt=0,tailAt=0,serial=0,media=false,wait=false,sampleTime=0,cycle=0;
- const restore=()=>{for(let i=0;i<bones.length;i++){bones[i].position.copy(bind[i].p);bones[i].quaternion.copy(bind[i].q);bones[i].scale.copy(bind[i].s);}group.position.copy(baseP);group.quaternion.copy(baseQ);group.updateMatrixWorld(true);};
+ const restore=()=>{body?.reset();for(let i=0;i<bones.length;i++){bones[i].position.copy(bind[i].p);bones[i].quaternion.copy(bind[i].q);bones[i].scale.copy(bind[i].s);}group.position.copy(baseP);group.quaternion.copy(baseQ);group.updateMatrixWorld(true);};
  // Rotation-only mapping keeps target native bone lengths. Root travel is visual-only and bounded.
  const scale=group.scale.x,rootScale=1.45/scale;
  function apply(t){sampleTime=t;
@@ -52,9 +71,10 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{}
   const dy=(pelvis.y-.94+root.y+g.y)*rootScale;
   c.position.copy(bind[centerIndex].p);c.position.y+=T.MathUtils.clamp(dy,-8,5);
   if(rootTravel){group.position.x+=T.MathUtils.clamp(-(g.x+root.x)*1.45,-1.2,1.2);group.position.z+=T.MathUtils.clamp((g.z+root.z)*1.45,-1.2,1.2);}group.updateMatrixWorld(true);
+  body?.apply(t,{protectSide});limb?.apply(t);mesh.skeleton.update();
  }
  function stop(){serial++;active=false;gap=0;wait=false;media=false;audio?.pause();restore();}
  function start(repeat=false){if(externalClock||!canAccess())return false;if(!repeat)cycle=0;const token=++serial;active=true;gap=0;tailAt=0;startAt=performance.now();wait=true;media=false;try{audio.currentTime=0;const p=audio.play();p.then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('레니 FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
  function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(repeatDue(now,gap)){gap=0;cycle++;if(!start(true))stop();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){sampleTime=clip.duration;audio.pause();restore();gap=repeatDeadline(now);return;}apply(t);}
- return {start,stop,update,sampleAt(t){if(!externalClock||!canAccess()||!Number.isFinite(t))return false;apply(Math.min(clip.duration,Math.max(0,t)));return true;},restore,get mappedBones(){return map.length;},get sourceStats(){return {evaluations:source.evaluations,hits:source.hits};},get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){stop();audio?.removeAttribute('src');audio?.load();}};
+ return {start,stop,update,sampleAt(t){if(!externalClock||!canAccess()||!Number.isFinite(t))return false;apply(Math.min(clip.duration,Math.max(0,t)));return true;},restore,get clearanceStats(){return {body:body?.stats??null,limb:limb?.stats??null};},get mappedBones(){return map.length;},get sourceStats(){return {evaluations:source.evaluations,hits:source.hits};},get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){stop();audio?.removeAttribute('src');audio?.load();}};
 }

@@ -4681,7 +4681,7 @@ function makeScarf(){
 
    /* Dance: reserve a real viewport; only the catalog scrolls. */
    /* Inventory motion tabs are outside the scroll area, immediately under the primary tabs. */
-   html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block;position:relative;z-index:2;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0;pointer-events:auto}
+   html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block!important;position:relative;z-index:2;flex:0 0 auto!important;min-width:0;height:auto!important;min-height:0!important;max-height:none!important;margin:0 0 3px;padding:0;pointer-events:auto}
    html body #avatarInventory .inventory-motion-tabs [data-tabs]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs] button{min-width:0;min-height:30px;padding:2px 1px;font-size:11px;white-space:nowrap}
    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-areas:'preview' 'catalog';grid-template-rows:minmax(0,1fr) minmax(0,45%)}

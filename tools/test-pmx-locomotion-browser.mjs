@@ -213,10 +213,18 @@ try{
    await frame.locator('#avatarInventory [data-tab="dance"]').click();
    const row=frame.locator('#avatarInventory .dance-owned-row').filter({has:frame.getByText('체포',{exact:true})});
    await row.getByRole('button',{name:'춤추기',exact:true}).click();
-   await frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="felix"]').waitFor({timeout:20000});
-   await page.waitForTimeout(1000);
-   const live=await frame.locator('html').evaluate(e=>({...e.dataset}));
-   assert(live.arrest2State==='playing'&&Number(live.arrest2Time)>.1,JSON.stringify(live));
+   const playing=frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="felix"]');
+   await playing.waitFor({timeout:20000});
+   // Require observed world-frame audio progression, not a fixed delay on slow headless WebGL.
+   const started=Date.now();let live,firstTime=null,advanced=false;
+   while(Date.now()-started<45000){
+    live=await frame.locator('html').evaluate(e=>({...e.dataset}));
+    if(live.arrest2State!=='playing')throw Error('Felix Arrest playback stopped: '+JSON.stringify(live));
+    const time=Number(live.arrest2Time);
+    if(Number.isFinite(time)&&time>.1){if(firstTime===null)firstTime=time;else if(time>firstTime+.1){advanced=true;break;}}
+    await page.waitForTimeout(200);
+   }
+   assert(advanced,'Felix Arrest world audio did not advance: '+JSON.stringify({firstTime,live}));
    await page.keyboard.press('ArrowUp');
   }
   const d=await panel.evaluate(e=>({...e.dataset}));assert(!d.motionError&&Number(d.poseDelta)>.05,JSON.stringify(d));integration.push(d);

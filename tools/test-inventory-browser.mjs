@@ -18,11 +18,14 @@ try{
  const menuButton=frame.locator('#playerMenuToggle'),unified=frame.locator('#playerUnifiedMenu');
  await menuButton.waitFor({state:'visible',timeout:30000});
  assert(await unified.isHidden());assert(await frame.locator('#avatarToggle').isHidden());assert(await frame.locator('#skillToggle').isHidden());
+ await frame.locator('#worldQuestToggle').waitFor({state:'attached',timeout:30000});
  await menuButton.click();await unified.waitFor({state:'visible'});
  assert.equal(await menuButton.getAttribute('aria-expanded'),'true');
- assert.deepEqual(await unified.locator(':scope > button').evaluateAll(bs=>bs.map(b=>b.textContent.replace(/\s+[IK]$/,'').trim())),['인벤토리','스킬','설정']);
+ assert.deepEqual(await unified.locator(':scope > button').evaluateAll(bs=>bs.map(b=>b.textContent.replace(/\s+[IKM]$/,'').trim())),['인벤토리','스킬','설정','지도','퀘스트']);
  const mb=await menuButton.boundingBox(),pb=await unified.boundingBox();assert(pb.y>=mb.y+mb.height-1&&Math.abs(pb.x+pb.width-mb.x-mb.width)<2,'Menu must open directly below and align right');
  await menuButton.click();assert(await unified.isHidden());
+ await menuButton.click();await frame.locator('#worldQuestToggle').click();const mapDialog=frame.locator('#withWorldMap');await mapDialog.waitFor({state:'visible'});assert(await mapDialog.locator('#wmQuestPanel').isVisible());assert(await mapDialog.locator('.wm-board').isHidden());assert(await unified.isHidden());await mapDialog.locator('[data-close]').click();
+ await menuButton.click();await frame.locator('#worldMapToggle').click();await mapDialog.waitFor({state:'visible'});assert(await mapDialog.locator('.wm-board').isVisible());assert(await mapDialog.locator('#wmQuestPanel').isHidden());await mapDialog.locator('[data-close]').click();
  await menuButton.click();await unified.getByRole('button',{name:'설정',exact:true}).click();const settings=frame.locator('#playerSettings');await settings.waitFor({state:'visible'});assert(await unified.isHidden());await settings.getByRole('button',{name:'닫기',exact:true}).click();
  await menuButton.click();await frame.locator('#skillToggle').click();await frame.locator('#skillPanel').waitFor({state:'visible'});assert(await unified.isHidden());
  await menuButton.click();await frame.locator('#skillToggle').click();assert(await frame.locator('#skillPanel').isHidden());

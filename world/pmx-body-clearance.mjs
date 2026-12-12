@@ -19,7 +19,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  if(![shoulderWidth,hipWidth,neckHeight].every(x=>Number.isFinite(x)&&x>1e-5))return null;
  const headRadius=Math.min(shoulderWidth*.25,neckHeight*.8);
  const trunkRadius=Math.min(shoulderWidth,hipWidth)*.28;
- const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0};
+ const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0,protected:0};
  function measure(side){
   const [upper,elbow,wrist]=side.arm;
   const u=p(upper),e=p(elbow),w=p(wrist);
@@ -43,7 +43,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  const history=new Map(),maxAngle=8*Math.PI/180,rate=180*Math.PI/180;
  let previous=null;
  function reset(){history.clear();previous=null;stats.resets++;}
- function apply(seconds){
+ function apply(seconds,{protectSide=()=>false}={}){
   const dt=previous===null?1/60:seconds-previous;
   if(!Number.isFinite(dt)||dt<0||dt>.15)reset();
   const step=rate*Math.max(0,Math.min(.05,previous===null?1/60:seconds-previous));
@@ -51,6 +51,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   for(const side of sides){
    const first=measure(side),depth=first?.depth??0;
    if(first){stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}
+   if(protectSide(side)){history.delete(side);if(first){stats.protected++;stats.residual++;stats.maxAfter=Math.max(stats.maxAfter,depth/shoulderWidth);}continue;}
    const [upper,elbow,wrist]=side.arm;
    const saved=side.arm.map(b=>b.quaternion.clone()),hand=wrist.getWorldQuaternion(Q());
    const prior=history.get(side)??[Q(),Q()];

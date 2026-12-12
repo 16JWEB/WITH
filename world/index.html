@@ -1859,7 +1859,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    #motionAcademyDialog .with-motion-panel [data-list]{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
    #motionAcademyDialog .dance-product-row,.with-motion-panel .dance-product-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 7px;padding:7px 2px;border-bottom:1px solid #d7c9e8;align-items:center}
    .dance-product-row strong{grid-column:1;white-space:normal!important;overflow-wrap:anywhere;min-width:0;font-size:13px}.dance-product-row small{grid-column:1;font-size:11px;color:#695781}
-   .dance-product-controls{grid-column:2;grid-row:1;display:flex;gap:4px;align-items:center}.dance-product-controls button{font-size:12px;white-space:nowrap}.dance-owned-row .dance-product-controls{grid-row:1}.dance-owned-row{min-height:38px}.dance-product-controls .dance-buy:not(:disabled){background:#eac875!important;color:#433016!important;border-color:#b58f43!important}
+   .dance-product-controls{grid-column:2;grid-row:1;display:flex;gap:4px;align-items:center}.dance-product-controls button{font-size:12px;white-space:nowrap}.dance-product-controls .dance-buy{white-space:normal;max-width:min(140px,40vw);overflow-wrap:break-word;line-height:1.15}.dance-owned-row .dance-product-controls{grid-row:1}.dance-owned-row{min-height:38px}.dance-product-controls .dance-buy:not(:disabled){background:#eac875!important;color:#433016!important;border-color:#b58f43!important}
    .dance-transport{display:flex;align-items:center;gap:5px;flex:0 0 auto;font-size:11px}.dance-transport[hidden]{display:none!important}.dance-transport input{min-width:0;flex:1;accent-color:#705492;touch-action:pan-x}.dance-transport span{white-space:nowrap}.dance-transport button{white-space:nowrap;font-size:11px}
    #motionAcademyDialog::backdrop{background:#19142a99}#motionAcademyDialog h2{margin:0;font-size:20px}#motionAcademyDialog [data-head]{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
    html body #motionAcademyDialog button,html body .with-motion-panel button{border:1px solid #bba8d7;border-radius:8px;background:#e8e0f1;color:#30233f;min-height:32px;padding:4px 6px;font-weight:750;touch-action:manipulation}
@@ -4887,7 +4887,7 @@ function makeScarf(){
    stopPreviewHold(previewSection);stopInlineDance?.();clearNativePreview();clearIdleCharacterPreview();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
-   if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
+   if(previewCanvas){previewCanvas.hidden=true;delete previewCanvas.dataset.renderedCharacter;previewCanvas.width=previewCanvas.height=1;}
    previewW=previewH=0;previewDirty=true;
   }
   let moonPreviewAt=0;
@@ -5060,6 +5060,7 @@ function makeScarf(){
      renderer.render(previewScene,previewCamera);
      // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
      previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);
+     previewCanvas.dataset.renderedCharacter=previewRig.visible?'usagi':idleCharacterPreview?.target.group.parent===previewScene? (idleCharacterPreview.target.id??mysteryForm.form):nativePreview?.target.group.parent===previewScene?nativePreview.target.id:inlineDance?.active?(originalPmxTest?.selected??'usagi'):'pending';
     }finally{
      pikachuCostume?.setPikachuLighting(hemisphere.intensity,sun.intensity);
      renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;appearanceUniforms.usagiAmbientLift.value=worldLift;appearanceUniforms.usagiMochiLift.value=worldMochiLift;appearanceUniforms.usagiMochiWarmth.value=worldWarmth;

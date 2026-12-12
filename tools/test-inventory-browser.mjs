@@ -52,13 +52,15 @@ try{
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());await canvas.waitFor({state:'visible',timeout:30000});
  await page.screenshot({path:out+'/'+label+'-avatar.png',timeout:60000});
  await dialog.getByRole('button',{name:'모션',exact:true}).evaluate(b=>b.click());
+ const verifyMotionOptions=async names=>{const catalog=dialog.locator('.avatar-scroll > section.with-motion-panel > [data-list]');await catalog.waitFor({state:'visible'});for(const name of names){const row=catalog.locator('.motion-row').filter({has:dialog.getByText(name,{exact:true})});await row.waitFor({state:'visible'});const box=await row.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.closest('[data-list]').getBoundingClientRect();return {width:r.width,height:r.height,listHeight:p.height,listWidth:p.width,intersects:r.bottom>p.top&&r.top<p.bottom};});assert(box.width>20&&box.height>20&&box.listWidth>40&&box.listHeight>30&&box.intersects,JSON.stringify({name,box}));}};
  const motionTabs=dialog.locator('.inventory-motion-tabs'),motionRects=()=>dialog.evaluate(d=>{const rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};return {window:rect(d),primary:rect(d.querySelector('.avatar-item-tabs')),tabs:rect(d.querySelector('.inventory-motion-tabs')),preview:rect(d.querySelector('.avatar-preview')),buttons:[...d.querySelectorAll('.inventory-motion-tabs button')].map(rect)};});
  await motionTabs.waitFor({state:'visible'});assert((await geometry()).every((v,i)=>Math.abs(v-avatarSize[i])<2),'Motion inventory size changed');const motionBefore=await motionRects();
  assert(motionBefore.tabs[1]>=motionBefore.primary[1]+motionBefore.primary[3]-1,'Motion tabs must follow main tabs');
  assert(motionBefore.preview[1]>=motionBefore.tabs[1]+motionBefore.tabs[3]-1,'Preview must be below motion tabs');
  assert(motionBefore.preview[2]>0&&motionBefore.preview[3]>0,'Preview is not visible');
+ await verifyMotionOptions(['대시','대시점프']);
  assert(motionBefore.buttons.length>=3&&motionBefore.buttons.every(b=>Math.abs(b[1]-motionBefore.buttons[0][1])<1),'Motion tabs wrapped');
- for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of name==='춤'?['window','tabs']:['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));if(name==='춤'){
+ for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());if(name==='이펙트')await verifyMotionOptions(['이펙트']);if(name==='이동')await verifyMotionOptions(['대시','대시점프']);const next=await motionRects();for(const key of ['window','tabs'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));if(name==='춤'){
   assert(await canvas.isHidden(),'Owned dance tab should play in world without preview');
   const catalog=dialog.locator(':scope > section.with-motion-panel > [data-list]');
   await catalog.locator('[data-dance-id="arrest2"]').waitFor({state:'visible',timeout:15000});

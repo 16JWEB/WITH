@@ -33,6 +33,47 @@ try{
    for(const part of wardrobe.parts){if(!wardrobe.set(part.key,true)||part.materials.some(m=>m.visible))throw Error('Wardrobe hide '+id+' '+part.key);}
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
+   // Verify the very same FIRESTARTER source and external formation clock on each actual PMX model.
+   {
+    const {loadFirestarterMotion,FIRESTARTER_DURATION}=await import('/world/firestarter-motion.mjs');
+    const {preloadLeniFirestarter,createLeniFirestarter}=await import('/world/leni-firestarter-retarget-admin.mjs');
+    const {resolveDanceSkeleton}=await import('/world/shared-dance-retarget.mjs');
+    const {createFormationDanceClock}=await import('/world/formation-dance-clock-admin.mjs');
+    const clip=await loadFirestarterMotion();
+    if(await preloadLeniFirestarter()!==clip)throw Error('Independent motion source '+id);
+    const {mapping,compatible}=resolveDanceSkeleton(mesh);
+    if(!compatible)throw Error('FIRESTARTER mapping incomplete '+id);
+    const pelvis=mapping.pelvis,rest=mesh.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
+    const baseGroup=group.position.clone(),baseParent=parent.position.clone();
+    const driver=createLeniFirestarter(T,{mesh,group,clip,externalClock:true,rootTravel:false,canAccess:()=>true});
+    const clock=createFormationDanceClock();clock.begin('firestarter');
+    let frames=0,maxDrift=0,rotation=0,maxRootXZ=0;
+    try{
+     for(const t of [0,.5,1.5,3,5.25,6.5,7.18,7.9,9.2,12.45,13.85,14.65,16]){
+      const frame=clock.sample(t);
+      if(!driver.sampleAt(frame.time)||driver.sampleTime!==frame.time)throw Error('FIRESTARTER clock mismatch '+id);
+      for(const {b,p,q,s} of rest){
+       if(b!==pelvis)maxDrift=Math.max(maxDrift,b.position.distanceTo(p));
+       maxDrift=Math.max(maxDrift,b.scale.distanceTo(s));
+       rotation=Math.max(rotation,1-Math.abs(b.quaternion.dot(q)));
+       if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error('FIRESTARTER nonfinite rotation '+id+' '+b.name);
+      }
+      const pr=rest.find(v=>v.b===pelvis).p;
+      maxRootXZ=Math.max(maxRootXZ,Math.hypot(pelvis.position.x-pr.x,pelvis.position.z-pr.z));frames++;
+     }
+     if(maxDrift>1e-5||maxRootXZ>1e-5||rotation<.001)throw Error('FIRESTARTER native pose or travel drift '+JSON.stringify({id,maxDrift,maxRootXZ,rotation}));
+     driver.sampleAt(5.25);const originalY=group.position.y;
+     parent.position.y+=1.25;parent.updateMatrixWorld(true);
+     driver.sampleAt(5.25+1e-7);
+     if(Math.abs(group.position.y-originalY)>.002)throw Error('FIRESTARTER terrain-relative contact changed '+id);
+     parent.position.copy(baseParent);parent.updateMatrixWorld(true);
+     driver.restore();clock.gap();clock.begin('firestarter',{repeat:true});
+     if(!driver.sampleAt(clock.sample(0).time))throw Error('FIRESTARTER repeat failed '+id);
+     driver.restore();
+     if(group.position.distanceTo(baseGroup)>1e-6||rest.some(({b,p,q,s})=>b.position.distanceTo(p)>1e-6||1-Math.abs(b.quaternion.dot(q))>1e-6||b.scale.distanceTo(s)>1e-6))throw Error('FIRESTARTER stop restore failed '+id);
+     results.push({id:id+'-firestarter-shared',frames,maxDrift,maxRootXZ,rotation,duration:FIRESTARTER_DURATION,cycle:clock.snapshot().cycle});
+    }finally{driver.dispose();parent.position.copy(baseParent);parent.updateMatrixWorld(true);}
+   }
    if(id==='felix'){
     const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=master-polish1');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
@@ -95,7 +136,7 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id.endsWith('-firestarter-shared')){assert.equal(a.frames,13);assert(a.maxDrift<=1e-5&&a.maxRootXZ<=1e-5&&a.rotation>.001&&a.cycle===1);continue;}if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

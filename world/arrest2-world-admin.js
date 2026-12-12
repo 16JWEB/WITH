@@ -8,11 +8,8 @@ const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0}){
     const nativeRig=characterId!=='usagi';
     let motion;
-    if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=master-polish1');
-        motion=await bindLeniArrest2(T,original);
-    }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=master-polish1');
+    if(nativeRig){
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=quality-r1');
         motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
         const clip=await loadArrestMotion(ARREST2_MOTION);
@@ -25,7 +22,7 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
+    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(motion.groundClearance?.(seconds)??null);}
     const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
         floorGuard?.clear();
         motion.applyLoopTransition(progress);

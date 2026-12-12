@@ -4909,7 +4909,7 @@ function makeScarf(){
    p.driver.poseCharacter(.04,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:0});p.bridge.sync();p.trail.clear();p.wind.clear();previewDirty=true;
   }
   function stepMotionPreview(now){
-   if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active)syncIdleCharacterPreview();return;}
+   if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active)syncIdleCharacterPreview();else if(idleCharacterPreview&&previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
    if(previewMotionWasActive&&now-previewMotionAt<32)return;
    if(originalPmxTest?.selected&&!nativeFactories?.[originalPmxTest.selected]){clearNativePreview();syncIdleCharacterPreview();return;}clearIdleCharacterPreview();const np=ensureNativePreview();if(!np&&originalPmxTest?.selected){syncIdleCharacterPreview();return;}const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
    if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
@@ -5008,7 +5008,7 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=current-preview1'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=current-preview2'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
@@ -5060,7 +5060,7 @@ function makeScarf(){
      renderer.render(previewScene,previewCamera);
      // WebGL viewport origin is bottom-left; 2D canvas origin is top-left.
      previewCtx.drawImage(canvas,0,canvas.height-ph,pw,ph,0,0,pw,ph);
-     previewCanvas.dataset.renderedCharacter=previewRig.visible?'usagi':idleCharacterPreview?.target.group.parent===previewScene? (idleCharacterPreview.target.id??mysteryForm.form):nativePreview?.target.group.parent===previewScene?nativePreview.target.id:inlineDance?.active?(originalPmxTest?.selected??'usagi'):'pending';
+     previewCanvas.dataset.renderedCharacter=previewRig.visible?'usagi':idleCharacterPreview?.target.group.parent===previewScene? (idleCharacterPreview.target.id??mysteryForm.form):nativePreview?.target.group.parent===previewScene?nativePreview.target.id:inlineDance?.renderedCharacter??'pending';
     }finally{
      pikachuCostume?.setPikachuLighting(hemisphere.intensity,sun.intensity);
      renderer.setViewport(savedViewport);renderer.setScissor(savedScissor);renderer.setScissorTest(scissorTest);renderer.shadowMap.enabled=shadows;appearanceUniforms.usagiAmbientLift.value=worldLift;appearanceUniforms.usagiMochiLift.value=worldMochiLift;appearanceUniforms.usagiMochiWarmth.value=worldWarmth;

@@ -18,11 +18,12 @@ try{
  const d=page.locator('#'+id);await d.waitFor({state:'visible'});
  const snap=async label=>{await page.screenshot({path:out+'/'+target+'-'+(publicRelease?'public':'admin')+'-'+kind+'-'+label+'.png'});};
  await snap('menu');
+ if(kind==='catch'){await d.locator('[data-book]').click();await d.locator('[data-book-grade] button').first().waitFor({state:'visible',timeout:60000});const grade=d.locator('[data-book-grade] button').nth(1);await grade.click();assert.equal(await grade.getAttribute('aria-pressed'),'true');await d.locator('[data-menu-back]').click();}
  if(kind==='beat'){
  await d.locator('[data-mode=normal]').click();
  const f=d.frameLocator('iframe');await f.locator('#start').waitFor({state:'visible',timeout:30000});await snap('ready');
  await f.locator('#start').click();await f.locator('#start').waitFor({state:'hidden'});await snap('play');
- await f.locator('#arcadeReturn').evaluate(b=>b.click());await d.locator('[data-picker]').waitFor({state:'visible'});
+ await f.locator('#arcadeReturn').evaluate(b=>{setTimeout(()=>b.click(),0);});await d.locator('[data-picker]').waitFor({state:'visible'});assert.equal(await d.locator('iframe').count(),0);
  }else{
  await d.locator('[data-start]').click();const ready=d.locator(kind==='catch'?'[data-ready]':'[data-ready-start]');await ready.waitFor({state:'visible',timeout:60000});await snap('ready');
  await ready.click();await ready.waitFor({state:'hidden'});await d.locator('[data-play]').waitFor({state:'visible'});

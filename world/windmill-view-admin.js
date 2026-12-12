@@ -89,8 +89,9 @@ export function buildSummitView(T,{heightAt,flowers,compact=false}){
  let last=-Infinity;
  function update(camera,t){
   const d=Math.hypot(camera.position.x-layout.cx,camera.position.z-layout.cz);
-  wildlife.visible=d<(compact?64:85);if(!wildlife.visible)return;
-  if(t-last<(compact?1/24:1/40))return;last=t;
+  const wasVisible=wildlife.visible;
+  wildlife.visible=d<(compact?64:85)&&(camera.userData?.withEffectVisible?.(layout.cx,18,layout.cz,58)??true);if(!wildlife.visible){last=-Infinity;return;}
+  if(wasVisible&&t>=last&&t-last<(compact?1/24:1/40))return;last=t;
   for(let i=0;i<flies.length;i++){const f=flies[i],p=butterflyFlight(f,t,heightAt);pose.position.set(p.x,p.y,p.z);pose.rotation.set(0,p.yaw,0);pose.scale.setScalar(f.scale);pose.updateMatrix();
    for(const [m,s] of [[left,-1],[right,1]]){local.position.set(0,0,0);local.rotation.set(0,0,s*p.flap);local.scale.setScalar(1);local.updateMatrix();matrix.multiplyMatrices(pose.matrix,local.matrix);m.setMatrixAt(i,matrix);}
    local.position.set(0,.012,0);local.rotation.set(0,0,0);local.scale.set(.045,.055,.22);local.updateMatrix();matrix.multiplyMatrices(pose.matrix,local.matrix);body.setMatrixAt(i,matrix);

@@ -168,3 +168,26 @@ export function repairRotationTrack(T,raw,{spikeDegrees=35,returnDegrees=15,jump
  const maxStep=seq=>seq.reduce((m,q,i)=>i?Math.max(m,distance(q,seq[i-1])/rad):m,0);
  return {corrections,stats:{frames:raw.length,changed:corrections.filter(q=>q.angleTo(new T.Quaternion())>1e-5).length,maxBefore:maxStep(raw),maxAfter:maxStep(frames)}};
 }
+
+// Signed axial palm twist in radians. Both lateral axes are projected onto
+// the current wrist plane so the longitudinal pointing direction stays fixed.
+export function signedPalmRoll(T,orientation,localAcross,targetAcross,localAxis){
+ const axis=localAxis.clone().normalize().applyQuaternion(orientation);
+ const project=v=>v.addScaledVector(axis,-v.dot(axis));
+ const from=project(localAcross.clone().applyQuaternion(orientation)),to=project(targetAcross.clone());
+ if(from.lengthSq()<1e-10||to.lengthSq()<1e-10)return null;
+ from.normalize();to.normalize();return Math.atan2(axis.dot(from.clone().cross(to)),Math.max(-1,Math.min(1,from.dot(to))));
+}
+// Small, symmetric, time-indexed correction; protected contacts stay at zero.
+export function limitAxialRoll(raw,locked,{maxDegrees=45,stepDegrees=4}={}){
+ const rad=Math.PI/180,max=maxDegrees*rad,step=stepDegrees*rad;
+ const values=raw.map((v,i)=>locked[i]||!Number.isFinite(v)?0:Math.max(-max,Math.min(max,v)));
+ const out=values.map((v,i)=>locked[i]?0:(values[Math.max(0,i-1)]+2*v+values[Math.min(values.length-1,i+1)])/4);
+ // Reduce only magnitude to meet the slope bound, never introduce a new twist.
+ const bound=(v,neighbor)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,step+Math.sign(v)*neighbor));
+ for(let pass=0;pass<2;pass++){
+  for(let i=1;i<out.length;i++)if(!locked[i])out[i]=bound(out[i],out[i-1]);
+  for(let i=out.length-2;i>=0;i--)if(!locked[i])out[i]=bound(out[i],out[i+1]);
+ }
+ return out;
+}

@@ -124,7 +124,7 @@ try{
    await frame.locator('#avatarToggle').click();
    await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();
    await frame.locator('#avatarInventory [data-tab="dance"]').click();
-   const row=frame.locator('#avatarInventory .dance-owned-row').filter({hasText:'체포2'});
+   const row=frame.locator('#avatarInventory .dance-owned-row').filter({has:frame.getByText('체포',{exact:true})});
    await row.getByRole('button',{name:'춤추기',exact:true}).click();
    await frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="felix"]').waitFor({timeout:20000});
    await page.waitForTimeout(1000);

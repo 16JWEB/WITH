@@ -28,6 +28,29 @@ const axis=new T.Vector3(0,-1,0),across=new T.Vector3(1,0,0),target=new T.Vector
 const axial=signedPalmRoll(T,q(0),across,target,axis);assert(Math.abs(axial-Math.PI/2)<1e-8,'Signed roll axis incorrect');
 const limited=limitAxialRoll([0,1,1,1,-1,0],[true,false,false,false,false,true]);
 assert.equal(limited[0],0);assert.equal(limited[5],0);assert(limited.every((v,i)=>!i||Math.abs(v-limited[i-1])<=4*Math.PI/180+1e-8),'Roll rate exceeded');
+// Independent surface check, using all vertices and a mild non-flat floor.
+const terrain=(x,z)=>.06*x-.035*z;
+function footSurface(l){const mesh=l.leg.skin,g=mesh.geometry.attributes.position,p=new T.Vector3();mesh.updateMatrixWorld(true);let low=Infinity;for(let i=0;i<g.count;i++){mesh.getVertexPosition(i,p);p.applyMatrix4(mesh.matrixWorld);low=Math.min(low,p.y-terrain(p.x,p.z));}return low;}
+function contactPass(refine){
+ const controller=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,heightAt:terrain,clearance:false,contactRefinement:refine}),frames=[];
+ for(let i=0;i<clip.count;i++){controller.apply(i/clip.fps);frames.push({feet:limbs.map(footSurface),q:limbs.map(l=>l.leg.bones[2].getWorldQuaternion(new T.Quaternion())),p:rig.position.clone(),joints:limbs.map(l=>l.leg.bones[2].getWorldPosition(new T.Vector3()))});}
+ const stats={...controller.contactStats};controller.dispose();return {frames,stats};
+}
+const beforeContact=contactPass(false),afterContact=contactPass(true);
+let contactCount=0,contactBefore=0,contactAfter=0,protectedCount=0;
+for(let i=0;i<clip.count;i++){
+ const a=beforeContact.frames[i],b=afterContact.frames[i];assert(a.p.distanceTo(b.p)<1e-6,'Refinement changed root travel');
+ for(let j=0;j<2;j++){
+  // Fixture order is R,L; source support track is L,R.
+  const supported=clip.support[i*3+1-j]/255>=.8,bodyFloor=clip.support[i*3+2]>0;
+  assert(a.q[j].angleTo(b.q[j])<1e-5,'Refinement changed foot direction');
+  if(!supported||bodyFloor){protectedCount++;assert(a.joints[j].distanceTo(b.joints[j])<1e-6,'Airborne or floor foot changed');}
+  else{contactCount++;contactBefore+=Math.abs(a.feet[j]);contactAfter+=Math.abs(b.feet[j]);}
+ }
+}
+assert(contactCount>0&&afterContact.stats.frames===962&&afterContact.stats.maxAfter<=afterContact.stats.maxBefore+1e-8,'Contact refinement gate');
+assert(contactAfter<=contactBefore+1e-4,'Full mesh surface contact regressed');
+console.log('Usagi terrain contact',JSON.stringify({contactCount,protectedCount,meanBefore:contactBefore/contactCount,meanAfter:contactAfter/contactCount,stats:afterContact.stats}));
 const noBody=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,bodyContinuity:false});
 const beforeBody=[];for(let i=0;i<clip.count;i++){noBody.apply(i/clip.fps);beforeBody.push({q:rig.quaternion.clone(),p:rig.position.clone(),palms:limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion()))});}noBody.dispose();
 const noRoll=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,palmRoll:false});

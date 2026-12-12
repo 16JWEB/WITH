@@ -33,14 +33,13 @@ function cottageFestiveLayout(){
  }
  return {snow,bulbs,leaves,berries,bows,pine,gold};
 }
-function addCottageFestive(T,group,std,glowMap,compact=false){
+function addCottageFestive(T,group,std,glowMap,orb){
  const d=cottageFestiveLayout(),dummy=new T.Object3D();
  function instances(name,geo,mat,parts){
   const mesh=new T.InstancedMesh(geo,mat,parts.length);mesh.name=name;mesh.castShadow=false;mesh.receiveShadow=true;
   parts.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);return mesh;
  }
- const orb=new T.SphereGeometry(1,compact?8:12,compact?6:8);
  instances('Rounded snowy eaves',orb,std(0xf5f8ff),d.snow);
  instances('Warm eave lights',orb,new T.MeshBasicMaterial({color:0xffdca2,toneMapped:false}),d.bulbs);
  const greens=std(0x284f36,{roughness:.93}),red=std(0xb62e37,{roughness:.62});
@@ -55,6 +54,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra}),wood=texture(T,'wood',3,1);
  const mats={wall:std(0xb78457,{map:wood}),beam:std(0x70442b,{map:wood}),roof:std(winter?0x684334:0x59765b,{map:wood}),snow:std(0xf4f8ff),stone:std(winter?0x8e97a4:0xaaa394),glass:std(winter?0xffd79c:0xffe5b8,{emissive:0xffb15a,emissiveIntensity:winter?1.25:.35,roughness:.45}),door:std(winter?0x6e3733:0x76533a),metal:std(0x3c4856)};
  const box=new T.BoxGeometry(1,1,1),dummy=new T.Object3D();
+ let gableGeometry=null,archGeometry=null,festiveOrb=null;
  function batch(group,items){for(const [key,parts] of Object.entries(items)){if(!parts.length)continue;const mesh=new T.InstancedMesh(box,mats[key],parts.length);mesh.castShadow=key!=='glass';mesh.receiveShadow=true;parts.forEach(([x,y,z,sx,sy,sz,rz=0],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,rz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);}}
  const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,207,133,.30)');g.addColorStop(.35,'rgba(255,194,111,.15)');g.addColorStop(1,'rgba(255,180,90,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
  const glowMap=new T.CanvasTexture(cv);glowMap.colorSpace=T.SRGBColorSpace;const glowMat=new T.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,toneMapped:false});const poolGeo=new T.PlaneGeometry(1,1);
@@ -65,7 +65,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   const items=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]));const put=(k,...a)=>{if(k!=='snow'||winter)items[k].push(a);};
   put('stone',0,.20,0,6.8,.4,5.8);put('wall',0,1.95,0,6.2,3.3,5.2);
   const gable=new T.Shape();gable.moveTo(-3.1,0);gable.lineTo(3.1,0);gable.lineTo(0,1.85);gable.closePath();
-  const geo=new T.ExtrudeGeometry(gable,{depth:5.2,bevelEnabled:false});geo.translate(0,3.6,-2.6);const wall=new T.Mesh(geo,mats.wall);wall.castShadow=true;wall.receiveShadow=true;group.add(wall);
+  if(!gableGeometry){gableGeometry=new T.ExtrudeGeometry(gable,{depth:5.2,bevelEnabled:false});gableGeometry.translate(0,3.6,-2.6);}const wall=new T.Mesh(gableGeometry,mats.wall);wall.castShadow=true;wall.receiveShadow=true;group.add(wall);
   const ang=Math.atan2(1.85,3.1),span=4.1;
   for(const side of [-1,1]){put('roof',side*1.64,4.62,0,span,.20,6.25,-side*ang);put('snow',side*1.64,4.79,0,span+.14,.32,6.35,-side*ang);put('beam',side*3.06,1.95,0,.20,3.4,5.25);put('beam',side*3.08,1.92,2.66,.22,3.4,.18);}
   put('snow',0,5.71,0,.48,.30,6.38);put('beam',0,3.56,2.65,6.35,.20,.19);
@@ -78,7 +78,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   put('stone',index?1.8:-1.8,5.0,-1.1,.70,1.8,.70);put('snow',index?1.8:-1.8,5.96,-1.1,.86,.18,.86);
   // Arched front-door glass and matching warm timber mullions.
   const arch=new T.Shape();arch.moveTo(-.32,0);arch.lineTo(.32,0);arch.lineTo(.32,.20);arch.absarc(0,.20,.32,0,Math.PI,false);arch.lineTo(-.32,0);
-  const ag=new T.ExtrudeGeometry(arch,{depth:.035,bevelEnabled:false,curveSegments:12});const aw=new T.Mesh(ag,mats.glass);aw.position.set(0,1.63,2.77);group.add(aw);
+  archGeometry??=new T.ExtrudeGeometry(arch,{depth:.035,bevelEnabled:false,curveSegments:12});const aw=new T.Mesh(archGeometry,mats.glass);aw.position.set(0,1.63,2.77);group.add(aw);
   put('beam',0,1.88,2.82,.046,.52,.045);put('beam',0,1.83,2.82,.67,.046,.045);
   // Decorative gable beams, warm shutters and window boxes.
   for(const side of [-1,1]){
@@ -101,7 +101,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   }
   // Plain timber trim and green roof in the meadow; no snow, wreaths, ribbons or festive light pools.
   if(!winter)put('roof',0,5.59,0,.34,.18,6.25);
-  batch(group,items);if(winter){addCottageFestive(T,group,std,glowMap,compact);pool(p.x,p.z+3.8,6.2,4.4);}
+  batch(group,items);if(winter){festiveOrb??=new T.SphereGeometry(1,compact?8:12,compact?6:8);addCottageFestive(T,group,std,glowMap,festiveOrb);pool(p.x,p.z+3.8,6.2,4.4);}
   // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
   for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
    const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];

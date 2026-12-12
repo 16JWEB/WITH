@@ -26,14 +26,14 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=
   skin.getVertexPosition(n-1,tmp);tmp.applyMatrix4(skin.matrixWorld);return Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));
  }
  let lastBlendKey=null,lastPose=[null,null],blendFrom=[null,null],blendAge=.16;
- function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,cast=null,castTime=0,ground=true,blendKey=null,dt=0}={}){
+ function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,seatExtend=false,cast=null,castTime=0,ground=true,blendKey=null,dt=0}={}){
   if(blendKey===null){lastBlendKey=null;lastPose=[null,null];blendAge=.16;}else if(blendKey!==lastBlendKey){const bridge=lastBlendKey!==null&&(blendKey.startsWith('basic')||lastBlendKey.startsWith('basic'));blendFrom=lastPose.map(v=>v?.slice()??null);blendAge=bridge?0:.16;lastBlendKey=blendKey;}
   const alpha=ease(blendAge/.16);
   for(let i=0;i<2;i++){
    const l=limbs[i];let v=basePose(i);
    if(cast==='air-meditation'){const q=ease(castTime/.85);v=blend(neutral,[-10,-35,100,l.side*12,-45,95,-35],q);}
    else if(cast==='magic-dance'){const raise=clamp((arms[i].position.y-restA[i].y)*2.8,0,1);v[0]=clamp(v[0]+raise*18,0,130);v[2]=mix(v[2],55,raise);}
-   else if(seat>0){v=blend(neutral,[15,-10,25,0,-82,83,-5],seat);}
+   else if(seat>0){v=blend(neutral,seatExtend?[15,-10,25,0,-82,12,5]:[15,-10,25,0,-82,83,-5],seat);}
    else if(axel){const q=sat(axel.age/1.20),t=ease(q/.16)*(1-ease((q-.80)/.20));v=blend(takeoff,tuck,t);v[3]=l.side*12*t;}
    else if(landing){const q=1-ease((landing.age-.14)/(.52-.14)),planted=i===landing.support;v=blend(neutral,planted?[72,-10,12,0,-35,64,-25]:[72,-10,12,0,48,22,-12],q);}
    else if(dash){

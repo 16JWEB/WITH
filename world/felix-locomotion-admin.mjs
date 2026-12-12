@@ -82,26 +82,38 @@ export function createFelixLocomotion(T,{mesh,group}){
   if(mode.startsWith('skill-')){
    const kind=dashJump.stage,p=clamp(Number(dashJump.progress)||0,0,1);
    const prep=kind==='prep'?smooth(p):0,flight=kind==='flight'?1:0,land=kind==='land'?1:0;
-   // Aerial: running entry, one-foot drive, open scissor legs, forward
-   // somersault with a side-facing torso, sequential landing. No yaw-only spin.
-   const lift=flight?smooth(p/.18)*(1-smooth((p-.78)/.22)):0;
-   const coil=prep+(flight?1-smooth(p/.16):0);
-   const absorb=land?Math.sin(Math.PI*smooth(p)):0;
-   const scissor=flight?smooth((p-.06)/.24)*(1-smooth((p-.70)/.28)):0;
-   const exit=flight?smooth((p-.75)/.25):land?1-smooth(p):0;
-   const turn=lead*(32*coil+68*lift*(1-coil));
-   aerialRoll=flight?front*Math.PI*2*smooth((p-.035)/.91):0;
-   aerialYaw=turn*rad;
-   rotate(waist,front*(12*coil+6*lift+8*absorb),lead*8*lift,lead*5*lift);
-   rotate(hips,0,-lead*7*lift,lead*7*scissor);
-   rotate(spine,front*(23*coil+7*lift+22*absorb),lead*10*coil,lead*10*lift);
-   rotate(chest,0,-lead*8*lift,0);rotate(head,-front*(7*coil+8*lift),0,0);
+   // Reference-inspired forward aerial: windup, planted drive, sequential
+   // scissor exchange, inverted rotation, leading-foot landing and recovery.
+   // The world travel root retains its original heading and displacement.
+   const t=kind==='prep'?.20*p:kind==='flight'?.20+.64*p:.84+.16*p;
+   const keys=[
+    // t, pitch rotation, yaw, torso lean, lead hip/knee, trail hip/knee, lead arm, trail arm, elbow
+    [0,0,0,8,18,18,-15,22,-25,30,30],
+    [.08,0,-24,20,27,28,-18,28,55,-48,24],
+    [.16,0,18,50,32,44,-46,16,-55,46,32],
+    [.20,0,36,68,18,28,-83,12,-45,25,65],
+    [.29,35,55,55,8,15,-112,9,-30,12,80],
+    [.40,105,65,24,52,12,-70,12,-20,16,85],
+    [.51,183,54,8,92,14,-35,22,-12,15,85],
+    [.62,255,30,12,35,26,-92,14,-20,22,75],
+    [.73,320,12,28,-32,25,54,18,-26,20,58],
+    [.84,360,0,38,24,38,-38,23,-30,26,48],
+    [.92,360,0,22,25,39,-15,37,-18,25,42],
+    [1,360,0,8,12,16,-12,20,-20,25,35]
+   ];
+   const u=clamp(t,0,1);let k=0;while(k<keys.length-2&&u>keys[k+1][0])k++;
+   const lo=keys[k],hi=keys[k+1],f=clamp((u-lo[0])/(hi[0]-lo[0]),0,1);
+   const v=lo.map((x,i)=>x+(hi[i]-x)*f);
+   aerialRoll=front*v[1]*rad;
+   aerialYaw=lead*v[2]*rad;
+   // Yaw returns to zero before touchdown; no inward travel or rebound.
+   rotate(waist,front*v[3]*.30,lead*v[2]*.10,lead*Math.sin(Math.PI*u)*5);
+   rotate(spine,front*v[3]*.55,lead*v[2]*.12,0);
+   rotate(chest,front*v[3]*.15,-lead*v[2]*.08,0);
+   rotate(head,-front*v[3]*.20,0,0);
    for(const s of sides){
     const primary=s.d===lead;
-    const hip=primary?36*coil+70*scissor+18*exit+16*absorb:-26*coil-66*scissor-12*exit+14*absorb;
-    const knee=primary?37*coil+12*scissor+12*exit+34*absorb:19*coil+9*scissor+24*exit+30*absorb;
-    const arm=primary?-48*coil-25*lift+10*absorb:33*coil+22*lift+14*absorb;
-    limbs(s,hip,knee,arm,23+38*lift,.15+.22*lift,primary?-8*lift:12*lift,lead*(primary?14:-14)*scissor);
+    limbs(s,primary?v[4]:v[6],primary?v[5]:v[7],primary?v[8]:v[9],v[10],.14+.18*Math.sin(Math.PI*u),primary?-5:10,lead*(primary?8:-8)*Math.sin(Math.PI*u));
    }
   }else if(mode!=='ground'){
    const rising=smooth(Math.max(0,verticalSpeed)/4.7),fall=smooth(Math.max(0,-verticalSpeed)/4.7),apex=1-Math.max(rising,fall);

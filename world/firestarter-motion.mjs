@@ -459,7 +459,7 @@ function buildUsagiFingerContinuity(T,clip,sample){
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity,palmRoll:enablePalmRoll=enableContinuity,bodyContinuity:enableBodyContinuity=enableContinuity}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true,continuity:enableContinuity=true,fingerContinuity:enableFingerContinuity=enableContinuity,palmRoll:enablePalmRoll=enableContinuity,bodyContinuity:enableBodyContinuity=enableContinuity,contactRefinement=true}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -508,8 +508,9 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   for(let i=0;i<g.count;i+=stride){mesh.getVertexPosition(i,p);p.applyMatrix4(mesh.matrixWorld);y=Math.min(y,p.y-(heightAt?heightAt(p.x,p.z):baseFloor));}
   return y;
  }
+ const contactStats={frames:0,attempted:0,accepted:0,maxBefore:0,maxAfter:0,protected:0};
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},get palmRollStats(){return palmRoll?.map(s=>s.stats)??null;},get bodyContinuityStats(){return bodyContinuity?.stats??null;},apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get contactStats(){return contactStats;},get clearanceStats(){return clearance?.stats??null;},get limbClearanceStats(){return limbClearance?.stats??null;},get continuityStats(){return continuity?.map(s=>s.map(t=>t.stats))??null;},get fingerContinuityStats(){return fingerContinuity?.map(s=>({protected:s.protectedFrames.filter(Boolean).length,tracks:s.tracks.map(t=>t.stats)}))??null;},get palmRollStats(){return palmRoll?.map(s=>s.stats)??null;},get bodyContinuityStats(){return bodyContinuity?.stats??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -580,6 +581,32 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
    if(Number.isFinite(offset)){tip.y-=offset;plantFoot(T,...part.leg.bones,tip,support[i]);}
   }
   rig.updateMatrixWorld(true);
+  // Refine only strongly supported feet after the original contact solve.
+  // No root translation, no change to kick/airborne feet or floor choreography.
+  if(contactRefinement){
+   contactStats.frames++;
+   for(let i=0;i<parts.length;i++){
+    if(support[2]>.001||support[i]<.8){contactStats.protected++;continue;}
+    const part=parts[i],bones=part.leg.bones,offset=minFoot(part);
+    if(!Number.isFinite(offset))continue;
+    const error=Math.abs(offset);contactStats.maxBefore=Math.max(contactStats.maxBefore,error/scale);
+    let best=error;
+    if(error>.002*scale){
+     contactStats.attempted++;
+     for(let pass=0;pass<2;pass++){
+      const saved=bones.map(b=>b.quaternion.clone()),tip=bones[2].getWorldPosition(V());
+      const residual=minFoot(part);
+      tip.y-=T.MathUtils.clamp(residual,-.035*scale,.035*scale);
+      plantFoot(T,...bones,tip,.8);
+      rig.updateMatrixWorld(true);
+      const candidate=Math.abs(minFoot(part));
+      if(Number.isFinite(candidate)&&candidate<best-1e-7){best=candidate;contactStats.accepted++;}
+      else{bones.forEach((b,j)=>b.quaternion.copy(saved[j]));rig.updateMatrixWorld(true);break;}
+     }
+    }
+    contactStats.maxAfter=Math.max(contactStats.maxAfter,best/scale);
+   }
+  }
   const shoulderWidth=parts[0].arm.bones[0].getWorldPosition(V()).distanceTo(parts[1].arm.bones[0].getWorldPosition(V()));
   clearance?.apply(seconds,{protectSide:side=>{const w=side.arm[2].getWorldPosition(V());return support[2]>.05||w.y-(heightAt?heightAt(w.x,w.z):baseFloor)<=shoulderWidth*.8;}});
   for(let i=0;i<parts.length;i++)protectedFingers[i]=support[2]>.05||protectUsagiFingerPose(p,parts[i].s);

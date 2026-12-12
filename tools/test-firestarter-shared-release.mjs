@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from '../world/dance-motion-catalog.mjs';
-import {decodeSharedDance} from '../world/shared-dance-retarget.mjs';
+import {decodeSharedDance,repairRotationTrack} from '../world/shared-dance-retarget.mjs';
 import {attachFirestarterSupport,bindLiveUsagiFirestarter,createFirestarterWorldController,FIRESTARTER_DURATION} from '../world/firestarter-motion.mjs';
 import {makeLimb} from '../world/rig-v3.js';
 import {canPurchaseDance} from '../world/with-dance-products.mjs';
@@ -20,12 +20,18 @@ const limbs=[-1,1].map(side=>{const arm=makeLimb(T,material,{side,kind:'arm'}),l
 player.updateMatrixWorld(true);
 const snapshot=()=>[rig,...limbs.flatMap(l=>[l.arm.group,...l.arm.bones,l.leg.group,...l.leg.bones])].map(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
 const initial=snapshot(),geometry=limbs.map(l=>l.arm.skin.geometry);
+const q=degrees=>new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),degrees*Math.PI/180);
+const synthetic=repairRotationTrack(T,[q(0),q(1),q(100),q(2),q(3),q(30),q(60),q(90)]);
+assert(synthetic.stats.maxAfter<synthetic.stats.maxBefore&&synthetic.corrections[2].angleTo(q(0))>1,'Isolated spike not repaired');assert(synthetic.corrections[6].angleTo(q(0))<1e-6,'Continuous turn modified');
+const rawPose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,continuity:false});
+const rawPalms=[];for(let i=0;i<clip.count;i++){rawPose.apply(i/clip.fps);rawPalms.push(limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion())));}rawPose.dispose();
 const source=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false});
 const reference=[];
 for(let i=0;i<clip.count;i++){source.apply(i/clip.fps);reference.push({root:rig.position.clone(),feet:limbs.map(l=>l.leg.bones[2].getWorldPosition(new T.Vector3())),palms:limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion()))});}
 source.dispose();assert.deepEqual(snapshot(),initial);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
 const wristSteps=[0,0],wristSpikes=[0,0];
+const continuity=pose.continuityStats;assert(continuity&&continuity.length===2,'Missing shared continuity track');assert(continuity.flat().every(t=>t.maxAfter<=t.maxBefore+1e-5),'Continuity track regression');console.log('Usagi arm continuity',JSON.stringify(continuity));
 const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
 for(let frame=0;frame<clip.count;frame++){
  const t=frame/clip.fps;
@@ -41,7 +47,8 @@ for(let i=1;i<reference.length;i++)for(let side=0;side<2;side++){
  const angle=reference[i-1].palms[side].angleTo(reference[i].palms[side])*180/Math.PI;wristSteps[side]=Math.max(wristSteps[side],angle);
  if(i+1<reference.length&&angle>35&&reference[i].palms[side].angleTo(reference[i+1].palms[side])*180/Math.PI>35&&reference[i-1].palms[side].angleTo(reference[i+1].palms[side])*180/Math.PI<15)wristSpikes[side]++;
 }
-console.log('Usagi wrist diagnostic',JSON.stringify({wristSteps,wristSpikes}));
+const rawSteps=[0,0];for(let i=1;i<rawPalms.length;i++)for(let j=0;j<2;j++)rawSteps[j]=Math.max(rawSteps[j],rawPalms[i-1][j].angleTo(rawPalms[i][j])*180/Math.PI);
+console.log('Usagi wrist diagnostic',JSON.stringify({rawSteps,wristSteps,wristSpikes}));
 pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.arm.skin.geometry===geometry[i]));
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});
 assert(controller.start());assert(controller.tick(.016,.016,6.5));assert.equal(controller.sampleTime,6.5);

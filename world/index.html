@@ -308,7 +308,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  let priorGift=false;try{priorGift=localStorage.getItem(adminWorld?'WITH.admin.world.christmas-gift.v1':'WITH.world.christmas-gift.v1')!==null;}catch{}
  const {createPortalBook}=await import('./portal-spellbook-admin.js?v=2');
  const portalBook=createPortalBook({admin:adminWorld,legacy:!adminWorld&&(!!savedCheckpoint||priorAvatar||priorGift),canAccess:worldAccess});
- const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await import('./santa-polymorph.mjs?v=normal5');
+ const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await import('./santa-polymorph.mjs?v=current-preview1');
  const santaQuest=createSantaQuest({admin:adminWorld,canAccess:worldAccess,canTest:()=>adminWorld&&hasAdminAccess()&&worldAccess(),readGame:id=>withCoinWallet?.readGamePlay(id,{normalOrHigher:true})});
  const discipleQuest=createDiscipleQuest({santaQuest,canAccess:worldAccess});
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});
@@ -1788,7 +1788,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     if(id==='arrest')continue; // Retire legacy Arrest from both shops; keep ownership and assets.
    const row=document.createElement('div');row.className='dance-product-row';
    const title=document.createElement('strong');title.textContent=product.name;
-   const price=document.createElement('small');price.textContent=(id==='arrest2'?'우사기·레니·펠릭스':'우사기')+' · '+DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const price=document.createElement('small');price.textContent=DANCE_PRICE.toLocaleString('ko-KR')+' 위드코인';
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const play=document.createElement('button');play.type='button';play.textContent='미리보기';play.disabled=!worldAccess();play.onclick=()=>{if(academyMode&&worldAccess())void playInlineDance?.(id);};
    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=ownsDance(id)?'보유 중':'구매하기';buy.disabled=!academyMode||!allowed||ownsDance(id)||dancePurchaseBusy;
@@ -4877,15 +4877,15 @@ function makeScarf(){
    if(previewActive)return;
    initPreview();if(fashionMode){syncCharacterShape(previewRig);previewAppearanceRevision=appearanceRevision;}syncPreview();resetPreview();
    if(!previewCanvas){
-    const output=document.createElement('canvas');output.setAttribute('aria-label','우사기 3D 미리보기');
+    const output=document.createElement('canvas');output.setAttribute('aria-label','현재 캐릭터 3D 미리보기');
     const ctx=output.getContext('2d',{alpha:false});if(!ctx)throw Error('2D preview surface unavailable');
     previewCanvas=output;previewCtx=ctx;previewHost.append(output);
    }
    previewCanvas.hidden=false;previewActive=true;previewW=previewH=0;
-   previewStatus.textContent=avatarFitLocked()?'우사기 기준 미리보기 · 현재 변신 상태에서는 장착 불가':'';
+   previewStatus.textContent=avatarFitLocked()?fitNote():'';syncIdleCharacterPreview();
   }
   function stopPreview(){
-   stopPreviewHold(previewSection);stopInlineDance?.();clearNativePreview();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
+   stopPreviewHold(previewSection);stopInlineDance?.();clearNativePreview();clearIdleCharacterPreview();previewActive=false;if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}
    for(const id of [...pointers.keys()])if(previewHost.hasPointerCapture(id))previewHost.releasePointerCapture(id);
    pointers.clear();
    if(previewCanvas){previewCanvas.hidden=true;previewCanvas.width=previewCanvas.height=1;}
@@ -4910,9 +4910,9 @@ function makeScarf(){
    p.driver.poseCharacter(.04,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:0});p.bridge.sync();p.trail.clear();p.wind.clear();previewDirty=true;
   }
   function stepMotionPreview(now){
-   if(!isMotionPreview()){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}return;}
+   if(!isMotionPreview()||rockActive){clearNativePreview();if(previewMotionWasActive&&motionPreviewState){resetMotionPose(motionPreviewState);previewMotionWasActive=false;}if(!inlineDance?.active)syncIdleCharacterPreview();return;}
    if(previewMotionWasActive&&now-previewMotionAt<32)return;
-   const np=ensureNativePreview(),p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
+   if(originalPmxTest?.selected&&!nativeFactories?.[originalPmxTest.selected]){clearNativePreview();syncIdleCharacterPreview();return;}clearIdleCharacterPreview();const np=ensureNativePreview();if(!np&&originalPmxTest?.selected){syncIdleCharacterPreview();return;}const p=prepareMotionPreview(),dt=previewMotionWasActive?Math.min(.04,(now-previewMotionAt)/1000):0;previewMotionAt=now;
    if(!previewMotionWasActive||p.serial!==motionPreviewSerial){resetMotionPose(p);np?.skate.reset();np?.move.reset();p.age=0;p.stage='';p.serial=motionPreviewSerial;p.lastCycle=-1;}
    previewMotionWasActive=true;p.age+=dt;
    const cfg=motionLoadout.value,kind=motionPreviewKind,showFx=cfg.effect==='skate',jumpDemo=kind==='jump'||kind==='effect',prep=dashJumpPrep(cfg.jump,kind==='effect'?1:0,DASH_SPEED),prepTime=prep.turn+prep.hold+prep.forward,landTime=jumpRecovery(prep);
@@ -4961,8 +4961,28 @@ function makeScarf(){
    group.updateMatrixWorld(true);
    return {id,label:id==='leni'?'레니':'펠릭스',group,parent:group,original:mesh,dispose(){group.removeFromParent();for(const skeleton of skeletons)skeleton.dispose();if(generation===arrestPreviewGeneration)previewRig.visible=true;}};
   }
+  let idleCharacterPreview=null;
+  function clearIdleCharacterPreview(){
+   if(!idleCharacterPreview)return;const p=idleCharacterPreview;idleCharacterPreview=null;p.target.dispose();previewDirty=true;
+  }
+  function syncIdleCharacterPreview(){
+   if(!previewActive||!previewRig)return;
+   const source=rockActive?mysteryForm.previewRoot:originalPmxTest?.motionRig;
+   if(!source){clearIdleCharacterPreview();if(!nativePreview&&!inlineDance?.active){if(!previewRig.visible)previewDirty=true;previewRig.visible=true;}return;}
+   if(idleCharacterPreview?.source===source){if(previewRig.visible){previewRig.visible=false;previewDirty=true;}return;}
+   clearIdleCharacterPreview();
+   try{
+    let target;
+    if(rockActive){
+     const group=new T.Group(),model=source.clone(true);group.scale.copy(player.scale);model.visible=true;group.add(model);previewScene.add(group);
+     target={group,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
+    }else target=currentArrest2Preview();
+    idleCharacterPreview={source,target};previewRig.visible=false;previewDirty=true;
+    if(!previewStatus.textContent.startsWith('안무 미리보기 실패')&&!previewStatus.textContent.startsWith('안무 미리보기 오류'))previewStatus.textContent=target.label+(fashionMode?' · 미지원 의상 착용 불가':' · 현재 캐릭터');
+   }catch(e){previewRig.visible=false;previewStatus.textContent='현재 캐릭터 미리보기 준비 중';previewDirty=true;console.warn('Current character preview unavailable',e);}
+  }
   let nativePreview=null,nativeFactories=null;
-  if(adminWorld&&hasAdminAccess())try{
+  if(worldAccess())try{
    const [leni,felix,skate]=await Promise.all([import('./leni-locomotion-admin.mjs?v=10'),import('./felix-locomotion-admin.mjs?v=roadsole1'),import('./pmx-skate-admin.mjs?v=1')]);
    nativeFactories={leni:leni.createLeniLocomotion,felix:felix.createFelixLocomotion,skate:skate.createPmxSkate};
   }catch(e){console.warn('Native movement preview unavailable',e);}
@@ -4971,10 +4991,10 @@ function makeScarf(){
    try{p.skate?.dispose();p.move?.dispose();}finally{p.target.dispose();}
   }
   function ensureNativePreview(){
-   const id=adminWorld&&originalPmxTest?.selected;
+   const id=originalPmxTest?.selected;
    if(!id||!nativeFactories?.[id]){clearNativePreview();return null;}
    const source=originalPmxTest.motionRig;
-   if(nativePreview?.source===source)return nativePreview;
+   if(nativePreview?.source===source){previewRig.visible=false;return nativePreview;}
    clearNativePreview();const target=currentArrest2Preview();
    try{
     const group=target.original.parent,mesh=target.original;
@@ -4989,14 +5009,14 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=6'));}catch(e){console.warn('Dance preview module unavailable',e);}
-   stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();};
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=current-preview1'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
-     if(!previewActive||!academyPreviewMode||!worldAccess()||!['firestarter','arrest2'].includes(id))return;
-     clearNativePreview();
+     if(!previewActive||!academyPreviewMode||!worldAccess()||!['firestarter','arrest2'].includes(id))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
+     clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:currentArrest2Preview,canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:()=>{clearIdleCharacterPreview();return currentArrest2Preview();},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess(),dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;}});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}
@@ -5024,7 +5044,7 @@ function makeScarf(){
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     // Keep the same framing for all motion tabs, including the neutral dance placeholder.
     const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'),danceView=motionView&&motionTab==='dance';
-    const fit=danceView&&academyPreviewMode?inlineDance?.framing():null;
+    let fit=danceView&&academyPreviewMode?inlineDance?.framing():null;if(!fit&&idleCharacterPreview){const group=idleCharacterPreview.target.group;group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),v=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(Number.isFinite(v.y)&&v.y>.01)fit={radius:Math.max(.22,v.y*.65,v.x*.65,v.z*.65),y:center.y,x:center.x,z:center.z};}
     const staticInventoryMotion=!academyPreviewMode&&motionView&&(motionTab==='dance'||motionTab==='clone');const radius=fit?.radius??(danceView||staticInventoryMotion?1.75:motionView?2.9:1.85),d=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=fit?.y??(danceView||staticInventoryMotion?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
     previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(cx,cy,cz);
     // Translate camera in screen space without changing its orientation.
@@ -5152,7 +5172,7 @@ function makeScarf(){
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
    const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=33');fashionFittingVisible=fittingVisible;
-   fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:adminWorld&&hasAdminAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
+   fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:adminWorld&&hasAdminAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;

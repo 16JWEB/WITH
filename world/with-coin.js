@@ -245,6 +245,16 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   if(disposed||!access())return fail('denied');
   try{const d=await getDB(),results=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('receipts').getAll(IDBKeyRange.bound('game-play-v1:','game-play-v1:\uffff'));q.onsuccess=run(()=>done(growthResults(q.result,{since,until})));});return access()&&!disposed?{ok:true,results}:fail('denied');}catch{return fail('storage');}
  }
+ // Read only the selected quest month's immutable earned-coin receipts.
+ async function readDailyQuestCoins(month){
+  if(disposed||!access())return fail('denied');
+  if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail('invalid');
+  const prefix='quest:daily-arcade-v1:'+month+'-';
+  try{const d=await getDB(),coins=await transaction(d,'readonly',(tx,run,done)=>{
+   const q=tx.objectStore('receipts').getAll(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+   q.onsuccess=run(()=>{let total=0;for(const r of q.result){const tail=r.id.slice(prefix.length),parts=tail.split(':');if(r.source!=='quest'||r.kind!=='earn'||!validInt(r.amount)||!/^\d{2}$/.test(parts[0])||!PLAY_BONUS_GAMES.includes(parts[1])||parts.length!==2)throw Error('corrupt');total+=r.amount;}if(!validInt(total))throw Error('overflow');done(total);});
+  });return access()&&!disposed?{ok:true,coins}:fail('denied');}catch{return fail('storage');}
+ }
  async function readGamePlay(game,{normalOrHigher=false}={}){
   if(disposed||!access()||!PLAY_BONUS_GAMES.includes(game))return fail('denied');
   try{const d=await getDB(),count=await transaction(d,'readonly',(tx,run,done)=>{const q=tx.objectStore('wallet').get('game-play-v1:'+game);q.onsuccess=run(()=>{const n=q.result?.count??0,normalPlus=q.result?.normalPlus??0;if(!validInt(n)||!validInt(normalPlus)||normalPlus>n)throw Error('corrupt');done(normalOrHigher?normalPlus:n);});});return access()&&!disposed?{ok:true,count}:fail('denied');}catch{return fail('storage');}
@@ -341,5 +351,5 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,provisionAdminTestCoins,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readGameResults,readFashionOwnership,purchaseFashion,readDanceOwnership,purchaseDance,readCloneLesson:()=>cloneLessonTransaction(),purchaseCloneLesson:(tier,expected)=>cloneLessonTransaction(tier,expected,'buy'),useCloneBook:tier=>cloneLessonTransaction(tier,null,'use'),readPolymorphOwnership,purchasePolymorph,readPolymorphReagents:()=>reagentTransaction(),purchasePolymorphReagent:(id,expected)=>reagentTransaction(id,'buy',expected),usePolymorphReagent:id=>reagentTransaction(id,'use'),dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,provisionAdminTestCoins,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readGameResults,readDailyQuestCoins,readFashionOwnership,purchaseFashion,readDanceOwnership,purchaseDance,readCloneLesson:()=>cloneLessonTransaction(),purchaseCloneLesson:(tier,expected)=>cloneLessonTransaction(tier,expected,'buy'),useCloneBook:tier=>cloneLessonTransaction(tier,null,'use'),readPolymorphOwnership,purchasePolymorph,readPolymorphReagents:()=>reagentTransaction(),purchasePolymorphReagent:(id,expected)=>reagentTransaction(id,'buy',expected),usePolymorphReagent:id=>reagentTransaction(id,'use'),dispose});
 }

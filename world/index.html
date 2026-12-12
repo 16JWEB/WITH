@@ -4699,6 +4699,13 @@ function makeScarf(){
     html body #motionAcademyDialog[data-motion-dance=true] [data-head]{grid-column:1/-1}
    }
 
+   /* Owned dances are played on the world character; no fitting preview is needed here. */
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:none;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll{grid-area:1/1;min-height:0;height:100%;overflow:auto}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .inventory-motion-tabs:not([hidden]){height:auto;min-height:0;flex:0 0 auto;position:relative}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll .with-motion-panel:not([hidden]){height:auto;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll .with-motion-panel [data-list]{flex:none;overflow:visible;min-height:0}
    /* All inventory tabs share one draggable viewport; eight item columns at every width. */
    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(680px,calc(100vw - 16px))!important;height:min(540px,calc(100dvh - 20px),var(--inventory-control-clearance,100dvh))!important;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)!important;min-height:0}
    html body #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}

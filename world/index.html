@@ -113,8 +113,8 @@
    Shared by release/admin, indoors/outdoors, desktop/mobile. */
 #stage #hud{background:#3b3159d9!important;color:#f6efff!important;border-color:#ad98ca!important}
 #stage #hud b{color:#ffe5aa!important}
-#stage #worldMenuButtons>button{background:linear-gradient(150deg,#655487df,#47385fdc 72%,#594872df)!important;color:#f7efff!important;border-color:#aa96c7!important}
-#stage #worldMenuButtons>button kbd{background:#cbb8e6!important;color:#392b50!important}
+#stage #playerUnifiedMenu[hidden]{display:none!important}#stage #playerUnifiedMenu:not([hidden]){display:grid;gap:5px;grid-template-columns:max-content}#stage #playerUnifiedMenu>button{width:auto!important;min-width:0!important;padding-inline:3px!important;box-sizing:border-box;justify-content:center!important;text-align:center!important;white-space:nowrap;font-size:14px!important;min-height:42px}#stage #playerUnifiedMenu>button kbd{display:none!important}#stage #worldMenuButtons>button,#stage #playerUnifiedMenu>button{background:linear-gradient(150deg,#655487df,#47385fdc 72%,#594872df)!important;color:#f7efff!important;border-color:#aa96c7!important}
+#stage #worldMenuButtons>button kbd,#stage #playerUnifiedMenu>button kbd{background:#cbb8e6!important;color:#392b50!important}
 #stage #worldMenuButtons>button[aria-pressed="true"],#stage #worldMenuButtons>button[aria-expanded="true"]{background:linear-gradient(145deg,#846babeb,#68508feb 66%,#775e9deb)!important;color:#fff!important}
 #stage #adminUiToggle{background:#4a3e66d9!important;color:#f7efff!important;border-color:#ad98ca!important;opacity:1}
 #stage.admin-ui-hidden #adminUiToggle{opacity:1}
@@ -5260,6 +5260,46 @@ function makeScarf(){
  // A cosmetic failure must not prevent the world or existing administrator tests from loading.
  if(avatarAccess()){try{updateAdminAvatar=await createAvatarInventory();}catch(error){console.warn('Avatar inventory unavailable',error);}}
  try{mountMotion();}catch(error){console.warn('Motion academy unavailable',error);}
+ // Growth UI preview: preserve existing button instances and keyboard handlers.
+ async function mountPlayerUnifiedMenu(){
+  if(!worldAccess())return;
+  const host=document.getElementById('worldMenuButtons');
+  if(!host||document.getElementById('playerMenuToggle'))return;
+  const panel=document.createElement('div');
+  panel.id='playerUnifiedMenu';panel.hidden=true;
+  host.style.position='relative';
+  panel.style.cssText='position:absolute;right:0;top:calc(100% + 6px);width:max-content;max-width:calc(100vw - 32px);padding:0;box-sizing:border-box;background:#342a49f5;border:1px solid #aa96c7;border-radius:12px;box-shadow:0 6px 24px #0005;pointer-events:auto;z-index:4';
+  const toggle=document.createElement('button');toggle.id='playerMenuToggle';toggle.type='button';toggle.textContent='☰ 메뉴';toggle.setAttribute('aria-controls',panel.id);toggle.setAttribute('aria-expanded','false');toggle.style.minHeight='42px';
+  const setOpen=open=>{panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+  for(const id of ['avatarToggle','skillToggle']){
+   const b=document.getElementById(id);if(!b)continue;
+   b.style.width='auto';b.style.marginBottom='0';b.style.justifyContent='center';
+   panel.append(b);b.addEventListener('click',()=>setOpen(false));
+  }
+  const settingsButton=document.createElement('button');settingsButton.type='button';settingsButton.textContent='설정';settingsButton.style.cssText='display:block;width:auto;min-height:42px;margin:0;text-align:center;font-weight:750';settingsButton.setAttribute('aria-haspopup','dialog');panel.append(settingsButton);
+  settingsButton.disabled=true;
+  async function mountSettings(){
+   const {createPlayerProfileStore,levelProgress}=await import('./player-profile.mjs?v=1');
+   const store=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
+   const dialog=document.createElement('dialog');dialog.id='playerSettings';dialog.setAttribute('aria-labelledby','playerSettingsTitle');
+   dialog.style.cssText='width:min(330px,calc(100% - 32px));max-height:85dvh;overflow:auto;touch-action:pan-y;padding:20px;border:1px solid #aa96c7;border-radius:15px;background:#342a49;color:#fff;box-sizing:border-box';
+   dialog.innerHTML='<h2 id="playerSettingsTitle">설정</h2><p data-profile-level></p><form style="display:grid;gap:14px"><label>닉네임<input name="nickname" maxlength="48" autocomplete="off" placeholder="닉네임 입력" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:6px;font-size:16px"></label><label><input type="checkbox" name="showLevel"> 레벨 표시</label><label><input type="checkbox" name="showNickname"> 닉네임 표시</label><p role="status" style="margin:0;color:#f5d7a8"></p><button type="submit">저장</button><button type="button" data-close>닫기</button></form>';
+   const form=dialog.querySelector('form'),nickname=form.elements.namedItem('nickname'),showLevel=form.elements.namedItem('showLevel'),showNickname=form.elements.namedItem('showNickname'),message=form.querySelector('[role=status]');
+   function paint(){const p=store.read(),l=levelProgress(p.totalExp);nickname.value=p.nickname;showLevel.checked=p.showLevel;showNickname.checked=p.showNickname;dialog.querySelector('[data-profile-level]').textContent='Lv. '+l.level+(l.max?' · MAX':' · '+l.exp+' / '+l.next+' EXP');message.textContent='';}
+   settingsButton.addEventListener('click',()=>{if(!worldAccess()||document.querySelector('dialog[open]'))return;setOpen(false);menu(false);clear();try{paint();}catch(e){message.textContent='저장 데이터를 읽을 수 없습니다. 기존 데이터는 변경하지 않습니다.';}dialog.showModal();});
+   form.addEventListener('submit',e=>{e.preventDefault();try{store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint();message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
+   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+   for(const event of ['keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
+   dialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+   stage.append(dialog);settingsButton.disabled=false;
+  }
+  void mountSettings().catch(error=>console.warn('Player settings unavailable',error));
+  toggle.addEventListener('click',()=>setOpen(panel.hidden));
+  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!host.contains(e.target))setOpen(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){setOpen(false);toggle.focus({preventScroll:true});}});
+  host.append(toggle,panel);
+ }
+ void mountPlayerUnifiedMenu().catch(error=>console.warn('Player menu preview unavailable',error));
 
  // Developer-only fast travel. Mount only in the authenticated admin outdoor world.
  function mountAdminFastTravel(){
@@ -5544,7 +5584,22 @@ if(worldAccess())try{
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.
 try{
- const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=11');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=12');
+ const {createDailyArcadeRewards,dailyWindow}=await import('./daily-arcade-quest.mjs?v=1');
+ const {createPlayerProfileStore}=await import('./player-profile.mjs');
+ const dailyMapRewards=createDailyArcadeRewards({wallet:withCoinWallet,profile:createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess})});
+ const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=1');
+ connectDailyHistorySettings({stage,wallet:withCoinWallet,profile:createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess}),canAccess:worldAccess});
+ let dailyMapResult=null;
+ const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
+ function dailyMapEntries(){
+  if(!dailyMapResult||dailyMapResult.date!==dailyWindow().date)return [{id:'daily-status',title:'일일 퀘스트',state:'active',detail:'오늘의 기록 확인 필요 · 메뉴를 다시 열어 주세요.'}];
+  return dailyMapResult.games.map(g=>({id:'daily-'+g.game,title:'일일 · '+dailyNames[g.game],state:g.complete?'done':'active',detail:g.complete?'200 EXP + 200 위드코인 지급 완료':'NORMAL 이상 · 정확도 50% 이상 · 보상 200 EXP + 200 위드코인',steps:[{label:'오늘의 정상 클리어',value:Math.min(3,g.count),max:3}]}));
+ }
+
+
+
+
  const loadMap=async id=>{
   const isWinter=id==='christmas';
   const {squareSpec}=await import('./with-square-admin.js?v=3');
@@ -5555,7 +5610,7 @@ try{
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=roadsole1':'./meadow-layout-release.js?v=roadsole1');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
- mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state}):[],refreshQuests:async()=>{if(!worldAccess())return;christmasGiftStore.read();await santaQuest.refresh();}});
+ mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});
 }catch(error){console.warn('World map unavailable',error);}
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}last=performance.now();requestAnimationFrame(frame);
 }catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();

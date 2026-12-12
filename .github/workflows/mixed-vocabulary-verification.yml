@@ -1,0 +1,24 @@
+name: Mixed vocabulary verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/word-catch-*.js'
+      - 'world/word-matching-*.js'
+      - 'tools/test-mixed-vocabulary.mjs'
+      - 'data/jini-vocabulary/**'
+      - '.github/workflows/mixed-vocabulary-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check world/word-catch-ui.js && node --check world/word-matching-ui.js
+      - run: node tools/test-word-catch.mjs
+      - run: node tools/test-mixed-vocabulary.mjs

@@ -17,12 +17,14 @@ export function selectWord(pool,active,history,random=Math.random){
  const weights=available.map(w=>{const h=history[w.id];return wordMastery(h).weak?3:!h?.appeared?2:1;});
  let n=random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<available.length;i++){n-=weights[i];if(n<0)return available[i];}return available.at(-1);
 }
-export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{}}){
+export const MIX_COUNTS=Object.freeze({normal:Object.freeze([6,4,2]),hard:Object.freeze([5,7,6]),hell:Object.freeze([4,9,12])});
+export function mixedSchedule(mode,random=Math.random){const levels=Object.keys(LEVELS),a=MIX_COUNTS[mode].flatMap((n,i)=>Array(n).fill(levels[i]));for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+export function createRound({mode,pool,history={},random=Math.random,onEvent=()=>{},mixed=false}){
  const m=MODES[mode];if(!m||!pool.length)throw Error('Invalid round');
  const state={mode,elapsed:0,life:m.life,spawned:0,caught:0,missed:0,wrong:0,combo:0,best:0,feverHits:0,active:[],done:false,reason:null,newWords:0,repeat:0,results:[]};
  // All regular words get full fall time within 60s; preserve the existing 3s round-end grace.
  const interval=(60-m.fall)/(m.count-1);
- let wrongAt=null;
+ let wrongAt=null;const schedule=mixed?mixedSchedule(mode,random):null,used=new Set();
  function expireWrong(at){if(wrongAt!==null&&at-wrongAt>=1){state.combo=0;wrongAt=null;}}
  function corrected(){expireWrong(state.elapsed);wrongAt=null;}
  function commitWrong(){if(wrongAt!==null){state.combo=0;wrongAt=null;}}
@@ -37,7 +39,7 @@ export function createRound({mode,pool,history={},random=Math.random,onEvent=()=
    const next=Math.min(spawnAt,expireAt);if(!Number.isFinite(next)||next>to+1e-8)break;state.elapsed=next;
    // Expire before spawning at the same instant; never charge more than remaining lives.
    if(expireAt<=spawnAt){const c=state.active.find(a=>a.deadline===expireAt);state.active=state.active.filter(a=>a!==c);state.missed++;state.combo=0;wrongAt=null;state.life--;state.results.push({word:c.word,kind:'missed'});emit('missed',c);if(state.life<=0){finish('gameover');break;}}
-   else{const word=selectWord(pool,state.active,history,random);if(!word){finish('empty');break;}const card={seq:++state.spawned,word,created:next,deadline:Math.min(63,next+lifetime(m,word)),wrong:0};state.active.push(card);emit('appeared',card);}
+   else{const remaining=mixed?pool.filter(w=>!used.has(w.answer)):pool,target=schedule?.[state.spawned];const word=(target?selectWord(remaining.filter(w=>w.level===target),state.active,history,random):null)||selectWord(remaining,state.active,history,random)||selectWord(pool,state.active,history,random);if(!word){finish('empty');break;}used.add(word.answer);const card={seq:++state.spawned,word,created:next,deadline:Math.min(63,next+lifetime(m,word)),wrong:0};state.active.push(card);emit('appeared',card);}
    if(state.spawned===m.count&&!state.active.length){finish('clear');break;}
   }
   if(!state.done)state.elapsed=to;

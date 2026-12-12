@@ -77,13 +77,15 @@ export function buildWaterfall(T,{spec:L,containsWater,compact=false}){
  const rainbow=new T.Mesh(rg,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.18,depthWrite:false}));rainbow.name='Subtle mist rainbow';rainbow.renderOrder=4;root.add(rainbow);
  let last=-Infinity;function put(m,i,x,y,z,sx,sy,sz){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);}
  function update(camera,t){
-  const dx=camera.position.x-impact.x,dz=camera.position.z-impact.z,d=Math.hypot(dx,dz);root.visible=d<(compact?155:215);if(!root.visible)return;
+  const dx=camera.position.x-impact.x,dz=camera.position.z-impact.z,d=Math.hypot(dx,dz);root.visible=!!camera.userData?.withScenicView||d<(compact?155:215);if(!root.visible){last=-Infinity;return;}
   clock.value=t;near.visible=d<(compact?48:76);far.visible=!near.visible;
-  const active=d<(compact?62:95),detail=d<(compact?36:58);
+  const wasActive=foam.visible,wasDetail=spray.visible;
+  const inView=camera.userData?.withEffectVisible?.(impact.x+4,3,impact.z,20)??true;
+  const active=inView&&d<(compact?62:95),detail=inView&&d<(compact?36:58);
   foam.visible=active;spray.visible=detail;mist.visible=active;rainbow.visible=active&&dx>2;rings.forEach(o=>o.visible=active);
-  if(!active)return;
+  if(!active){last=-Infinity;return;}
   rainbow.material.opacity=.21*Math.max(0,dx/Math.max(1,d))*Math.max(0,1-d/95);
-  if(t-last<(compact?1/22:1/35))return;last=t;
+  if(wasActive&&wasDetail===detail&&t>=last&&t-last<(compact?1/22:1/35))return;last=t;
   for(let i=0;i<foamN;i++){const f=foamSeeds[i],a=(t*.52+f.phase)%1,x=impact.x+f.x+a*2.7,z=impact.z+f.z+.25*Math.sin(t*2+i),s=f.s*(.5+.5*Math.sin(Math.PI*a));if(!containsWater(x,z))put(foam,i,x,-10,z,0,0,0);else put(foam,i,x,.073,z,s*1.7,s*.28,s);}
   foam.instanceMatrix.needsUpdate=true;
   if(detail){for(let i=0;i<sprayN;i++){const f=spraySeeds[i],a=((t/f.life+f.phase)%1)*f.life,x=impact.x+f.vx*a,z=impact.z+f.z+f.vz*a,y=.12+f.vy*a-4.905*a*a,s=y>.06?f.s:0;put(spray,i,x,Math.max(.06,y),z,s,s*(1.2+a),s);}spray.instanceMatrix.needsUpdate=true;}

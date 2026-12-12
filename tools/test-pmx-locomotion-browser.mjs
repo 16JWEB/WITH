@@ -158,10 +158,27 @@ try{
    clock.begin('firestarter',{repeat:true});const replay=clock.sample(0);
    for(const {member} of members){member.update(0,{danceFrame:replay});if(member.danceSampleTime!==0||member.danceClearanceStats.body.frames!==samples.length+1)throw Error('Formation repeat failed');member.stopDance();if(member.danceSampleTime!==null)throw Error('Formation stop failed');}
    results.push({id:'five-native-firestarter-formation',members:5,independent,cacheEvaluations,cacheHits,uniqueBones:boneSet.size});
+   // Exercise the exact source pose factory intended for the separate Arrest2
+   // one-audio formation session; no duplication of its orchestration code.
+   const {createArrest2Pose}=await import('/world/arrest2-world-admin.js?v=shared-review');
+   const drivers=[];let arrestSamples=0;
+   try{
+    for(const {member,root} of members)drivers.push(await createArrest2Pose(T,{parent:root,original:member.mesh,characterId:member.id,canPlay:()=>true,groundHeightAt:()=>0}));
+    const times=[0,5,7.06,9.55,11.65,11.67,13.67,20,21.8,23.55,30,39.5,41.19,0];
+    for(const t of times){
+     for(const [i,driver] of drivers.entries()){
+      const {member,root,rootPosition}=members[i];driver.apply(t);
+      if(Math.abs(driver.duration-41.2)>1e-6||root.position.distanceTo(rootPosition)>1e-8||member.mesh.skeleton.bones.some(b=>!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4))throw Error('Arrest formation native pose invalid '+i+' '+t);
+      arrestSamples++;
+     }
+    }
+    results.push({id:'five-native-arrest-pose-formation',members:drivers.length,samples:arrestSamples});
+   }finally{for(const driver of drivers.reverse())driver.dispose();}
+
   }finally{for(const {member} of members.reverse())member.dispose();assets.clear();}
   return results;
  });
- for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id==='five-native-firestarter-formation'){assert.equal(a.members,5);assert.equal(a.independent,65);assert.equal(a.cacheHits,48);continue;}if(a.id.endsWith('-firestarter')){assert.equal(a.frames,2101);assert(a.maxDrift<=1e-5);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id.endsWith('-audio-playback')){assert(a.active&&a.advanced>.05);continue;}if(a.id==='five-native-arrest-pose-formation'){assert.equal(a.members,5);assert.equal(a.samples,70);continue;}if(a.id==='five-native-firestarter-formation'){assert.equal(a.members,5);assert.equal(a.independent,65);assert.equal(a.cacheHits,48);continue;}if(a.id.endsWith('-firestarter')){assert.equal(a.frames,2101);assert(a.maxDrift<=1e-5);continue;}if(a.id.endsWith('-arrest2')){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');

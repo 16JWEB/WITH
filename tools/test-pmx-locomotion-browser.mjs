@@ -33,6 +33,36 @@ try{
    for(const part of wardrobe.parts){if(!wardrobe.set(part.key,true)||part.materials.some(m=>m.visible))throw Error('Wardrobe hide '+id+' '+part.key);}
    if(hairBody.some(m=>!m.visible))throw Error('Hair/body unexpectedly hidden '+id);
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
+   {
+    const {loadFirestarterMotion,bindHumanoidFirestarter,FIRESTARTER_AUDIO}=await import('/world/firestarter-motion.mjs');
+    const clip=await loadFirestarterMotion();
+    if(clip.count!==962||clip.fps!==60||clip.support.length!==2886)throw Error('Unexpected reextract format '+clip.count+'/'+clip.fps);
+    const {mapping}= (await import('/world/shared-dance-retarget.mjs')).resolveDanceSkeleton(mesh);
+    const stable=mesh.skeleton.bones.filter(b=>b!==mapping.pelvis).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
+    const rootBefore=group.position.clone(),pelvisBefore=mapping.pelvis.position.clone();
+    const source=bindHumanoidFirestarter(T,mesh,clip,group,{clearance:false});
+    const reference=[];
+    for(let i=0;i<clip.count;i++){
+     source.apply(i/clip.fps);
+     reference.push({floor:group.position.clone(),pelvis:mapping.pelvis.position.clone(),feet:['footL','footR'].map(k=>mapping[k].getWorldPosition(new T.Vector3())),fingers:Object.keys(mapping).filter(k=>/^(Thumb|Index|Middle|Ring|Pinky)/.test(k)).map(k=>mapping[k].quaternion.clone())});
+    }
+    source.dispose();
+    const fire=bindHumanoidFirestarter(T,mesh,clip,group);
+    let maxDrift=0,maxSupportDrift=0,maxFingerDrift=0;
+    for(let i=0;i<clip.count;i++){
+     fire.apply(i/clip.fps);
+     const expected=reference[i];
+     maxSupportDrift=Math.max(maxSupportDrift,group.position.distanceTo(expected.floor),mapping.pelvis.position.distanceTo(expected.pelvis),...['footL','footR'].map((k,j)=>mapping[k].getWorldPosition(new T.Vector3()).distanceTo(expected.feet[j])));
+     const keys=Object.keys(mapping).filter(k=>/^(Thumb|Index|Middle|Ring|Pinky)/.test(k));
+     maxFingerDrift=Math.max(maxFingerDrift,...keys.map((k,j)=>mapping[k].quaternion.angleTo(expected.fingers[j])));
+     for(const {b,p,s} of stable){maxDrift=Math.max(maxDrift,b.position.distanceTo(p),b.scale.distanceTo(s));if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error(id+' invalid reextract pose '+b.name);}
+    }
+    const stats=fire.clearanceStats;
+    fire.dispose();
+    if(!stats.body||!stats.limb||stats.body.frames!==962||stats.limb.frames!==962||stats.body.maxAfter>stats.body.maxBefore+1e-8||maxDrift>1e-5||maxSupportDrift>1e-5||maxFingerDrift>1e-5||group.position.distanceTo(rootBefore)>1e-8||mapping.pelvis.position.distanceTo(pelvisBefore)>1e-8)throw Error(id+' reextract clearance '+JSON.stringify({stats,maxDrift,maxSupportDrift,maxFingerDrift}));
+    const audio=new Audio('/world/'+FIRESTARTER_AUDIO.replace(/^\.\//,''));audio.preload='auto';await audio.play();const start=audio.currentTime;await new Promise(resolve=>setTimeout(resolve,350));const advanced=audio.currentTime-start;audio.pause();audio.removeAttribute('src');audio.load();if(advanced<=.05)throw Error('New FIRESTARTER audio did not advance');
+    results.push({id:id+'-reextract',frames:clip.count,maxDrift,maxSupportDrift,maxFingerDrift,advanced,stats});
+   }
    if(id==='felix'){
     const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=master-polish1');
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
@@ -95,14 +125,14 @@ try{
   }
   return results;
  });
- for(const a of actual){if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
+ for(const a of actual){if(a.id.endsWith('-reextract')){assert.equal(a.frames,962);assert(a.maxSupportDrift<=1e-5&&a.maxFingerDrift<=1e-5&&a.advanced>.05);continue;}if(a.id==='arrest2-master-polish'){assert(a.polishedStep<a.rawStep&&a.maxFingerError<=.05);continue;}if(a.id==='felix-audio-playback'){assert(a.active&&a.advanced>.05);continue;}if(a.id==='felix-arrest2'){assert.equal(a.frames,2472);assert(a.maxDrift<=1e-5);continue;}assert(a.walk>.05&&a.dash>.05&&a.seated>.05,JSON.stringify(a));assert(Math.abs(a.jumpY-.8)<.001,JSON.stringify(a));assert(a.glide>.05&&a.flight>.05&&Math.abs(a.skateY-.8)<.001&&a.backward<.001&&a.restored>.999,JSON.stringify(a));}
  report={actual,ok:false};
  await page.evaluate(()=>document.querySelector('#world').src='/world/?admin=1&map=meadow&ui=2&pmxVerify=1');
  const frame=page.frameLocator('#world'),panel=frame.locator('#localPmxPanel');
  await frame.locator('#loading').waitFor({state:'hidden',timeout:120000});
  await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).evaluate(b=>b.click());
  const integration=[];let phase='initial';
- const waitIdle=async id=>{phase=id+' release-to-idle';await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:60000});const d=await panel.evaluate(e=>({...e.dataset}));assert.equal(d.inputKeys,'',JSON.stringify(d));assert.equal(d.inputDash,'false',JSON.stringify(d));assert.equal(d.dashPhase,'none',JSON.stringify(d));assert(Number(d.inputSpeed)<=.08,JSON.stringify(d));};
+ const waitIdle=async id=>{phase=id+' release-to-idle';await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"][data-input-keys=""][data-input-dash="false"][data-dash-phase="none"]').waitFor({timeout:60000});const d=await panel.evaluate(e=>({...e.dataset}));assert.equal(d.inputKeys,'',JSON.stringify(d));assert.equal(d.inputDash,'false',JSON.stringify(d));assert.equal(d.dashPhase,'none',JSON.stringify(d));assert(Number(d.inputSpeed)<=.08,JSON.stringify(d));};
  for(const [id,label,dashState] of [['leni','레니 테스트','스킵 대시'],['felix','Felix 테스트','달리기 대시']]){
   await panel.getByRole('button',{name:label,exact:true}).evaluate(b=>b.click());
   await frame.locator('#localPmxPanel[data-character="'+id+'"][data-motion-state="대기"]').waitFor({timeout:90000});

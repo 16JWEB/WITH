@@ -47,7 +47,7 @@ try{
  assert(motionBefore.preview[1]>=motionBefore.tabs[1]+motionBefore.tabs[3]-1,'Preview must be below motion tabs');
  assert(motionBefore.preview[2]>0&&motionBefore.preview[3]>0,'Preview is not visible');
  assert(motionBefore.buttons.length>=3&&motionBefore.buttons.every(b=>Math.abs(b[1]-motionBefore.buttons[0][1])<1),'Motion tabs wrapped');
- for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of ['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));}
+ for(const name of ['이펙트','춤','분신술','이동']){const tab=motionTabs.getByRole('button',{name,exact:true});if(!await tab.count())continue;await tab.evaluate(b=>b.click());const next=await motionRects();for(const key of name==='춤'?['window','tabs']:['window','tabs','preview'])assert(next[key].every((v,i)=>Math.abs(v-motionBefore[key][i])<2),JSON.stringify({name,key,before:motionBefore[key],after:next[key]}));if(name==='춤')assert(await canvas.isHidden(),'Owned dance tab should play in world without preview');}
  await page.screenshot({path:out+'/'+label+'-motion.png',timeout:60000});
  await dialog.getByRole('button',{name:'아바타',exact:true}).evaluate(b=>b.click());
 

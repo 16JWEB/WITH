@@ -21,7 +21,7 @@
    advance(now);if(state!=='running')return {type:'ignored'};
    const i=active(now);
    if(i<0||letters[i]!==key){wrong++;combo=0;return {type:'wrong',index:i};}
-   marks[i]='hit';hits++;combo++;best=Math.max(best,combo);if(combo>=10&&combo%10<5)feverHits++;return {type:'hit',index:i};
+   marks[i]='hit';hits++;combo++;best=Math.max(best,combo);if(combo>=5&&combo%5<3)feverHits++;return {type:'hit',index:i};
   }
   function pause(now){advance(now);if(state!=='running')return false;base=elapsed(now);state='paused';return true;}
   function resume(now){if(state!=='paused')return false;anchor=now;state='running';return true;}

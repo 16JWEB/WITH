@@ -6,6 +6,11 @@ on:
       - 'world/word-catch-*.js'
       - 'world/word-matching-*.js'
       - 'tools/test-mixed-vocabulary.mjs'
+      - 'tools/test-arcade-combo-reward.mjs'
+      - 'world/abc-*.js'
+      - 'world/game-play-*.js'
+      - 'world/with-coin.js'
+      - 'games/test/abc*'
       - 'data/jini-vocabulary/**'
       - '.github/workflows/mixed-vocabulary-verification.yml'
   workflow_dispatch:
@@ -22,3 +27,4 @@ jobs:
       - run: node --check world/word-catch-ui.js && node --check world/word-matching-ui.js
       - run: node tools/test-word-catch.mjs
       - run: node tools/test-mixed-vocabulary.mjs
+      - run: node tools/test-arcade-combo-reward.mjs

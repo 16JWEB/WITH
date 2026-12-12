@@ -466,7 +466,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
- if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=global-ground1');room=buildMotionAcademyRoom(T,{winter,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
+ if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=interior300-1');room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=global-ground1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
@@ -519,7 +519,7 @@ if(indoors){
   }catch(e){console.warn('Word cabinet preview unavailable',e);}
  }
  }
- scene.background.setHex(room.academyInterior?0xc4b8d8:isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
+ scene.background.setHex(room.academyInterior?0xc4b8d8:isFashion?0xf2dfd4:!winter&&premiumRoom?0xe7e9ce:0x9a785b);scene.fog=null;camera.far=room.academyInterior?125:premiumRoom?70:55;camera.fov=58;camera.updateProjectionMatrix();
  hemisphere.color.setHex(room.academyInterior?0xf4edff:!winter&&premiumRoom&&!isFashion?0xf2faff:0xffeed7);hemisphere.groundColor.setHex(room.academyInterior?0xc3b1db:!winter&&premiumRoom&&!isFashion?0xc6bb91:0xc6a88d);hemisphere.intensity=2.0;
  sun.color.setHex(room.academyInterior?0xfff0e8:!winter&&premiumRoom&&!isFashion?0xfff3dc:0xffe2b9);sun.intensity=1.6;sun.castShadow=false;sun.position.set(-4,8,2);
  expansion={update(){}};sceneryDetail={update(){}};doors=[room.door||roomDoor(houseId)];

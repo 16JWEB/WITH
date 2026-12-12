@@ -1,3 +1,5 @@
+import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
+import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
@@ -124,7 +126,7 @@ function handPoints(p,start){
     return digits.map((_,i)=>[3,2,1,0].map(j=>p[start+i*4+j]));
 }
 
-export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true}={}){
+export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true,clearance:enableClearance=true}={}){
     const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig);
     if(!compatible)throw Error('공통 관절 매핑 오류: '+[...missing,...malformed].join(', '));
     rig.updateWorldMatrix(true,true);
@@ -176,6 +178,9 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
     });
+    const nativeSides=sides.map((s,index)=>({index,arm:[m['upperArm'+s.side],m['lowerArm'+s.side],m['hand'+s.side]],leg:[m['thigh'+s.side],m['shin'+s.side],m['foot'+s.side]],fingers:digits.map(name=>[1,2,3].map(j=>m[name+j+s.side]))}));
+    const clearance=enableClearance?createPmxBodyClearance(T,rig,{sides:nativeSides,head:m.head,neck:m.neck,pelvis:m.pelvis,aimArm:aimArrest2Arm}):null;
+    const limbClearance=enableClearance?createPmxLimbClearance(T,rig,{sides:nativeSides,aimArm:aimArrest2Arm,protectFinger:()=>true,allowLegCorrection:false}):null;
     const footHeight=items=>Math.min(...items.flatMap(f=>[position(f.ankle).y,f.toe?position(f.toe).y:Infinity]));
     const groundOffset=footHeight(feet)-(floorRoot.parent?.getWorldPosition(new T.Vector3()).y??0);
     const sample=readFrame(T,clip),first=sample(0),origin=hip(first);
@@ -192,7 +197,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         for(const [bone,rotation] of restored)bone.quaternion.copy(rotation);
         rig.updateWorldMatrix(true,true);
     };
-    return {duration:clip.count/clip.fps,apply(seconds){
+    return {duration:clip.count/clip.fps,get clearanceStats(){return {body:clearance?.stats??null,limb:limbClearance?.stats??null};},apply(seconds){
         restore();
         // The world/formation may translate across sloped terrain between frames.
         const ground=groundOffset+(floorRoot.parent?.getWorldPosition(groundOrigin).y??0);
@@ -232,7 +237,11 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             plantFoot(T,f.hip,f.knee,f.ankle,tip,strength);
         }
         rig.updateWorldMatrix(true,true);
-    },dispose:restore};
+        const shoulderWidth=position(m.upperArmL).distanceTo(position(m.upperArmR));
+        clearance?.apply(seconds,{protectSide:side=>support[2]>.05||position(side.arm[2]).y<=ground+shoulderWidth*.8});
+        limbClearance?.apply(seconds);
+        rig.updateWorldMatrix(true,true);rig.skeleton?.update();
+    },dispose(){clearance?.reset();restore();}};
 }
 
 export function createUsagiFirestarter(T,clip){

@@ -21,9 +21,12 @@ player.updateMatrixWorld(true);
 const snapshot=()=>[rig,...limbs.flatMap(l=>[l.arm.group,...l.arm.bones,l.leg.group,...l.leg.bones])].map(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
 const initial=snapshot(),geometry=limbs.map(l=>l.arm.skin.geometry);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
-for(const t of [0,1.1,5.25,6.5,7.18,7.9,12.45,14.65,16]){
+const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
+for(let frame=0;frame<clip.count;frame++){
+ const t=frame/clip.fps;
  pose.apply(t);assert(snapshot().flat().every(Number.isFinite),'Nonfinite pose '+t);
  for(const l of limbs)assert(l.arm.skin.geometry.attributes.position.array.every(Number.isFinite),'Nonfinite hand '+t);
+ for(const {b,p,s} of fixedBoneOffsets){assert(b.position.distanceTo(p)<1e-6,'Bone length drift '+t);assert(b.scale.distanceTo(s)<1e-6,'Bone scale drift '+t);assert(Math.abs(b.quaternion.lengthSq()-1)<1e-4,'Invalid limb rotation '+t);}
 }
 pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.arm.skin.geometry===geometry[i]));
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});

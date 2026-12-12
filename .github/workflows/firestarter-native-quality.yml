@@ -1,0 +1,44 @@
+name: FIRESTARTER native final quality
+on:
+  push:
+    branches: [main, review/firestarter-final-quality-r1]
+    paths:
+      - 'world/firestarter-motion.mjs'
+      - 'world/pmx-body-clearance.mjs'
+      - 'world/pmx-limb-clearance.mjs'
+      - 'world/dance-motion-catalog.mjs'
+      - 'world/assets/motion/firestarter-*'
+      - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/test-firestarter-shared-release.mjs'
+      - '.github/workflows/firestarter-native-quality.yml'
+  pull_request:
+    paths:
+      - 'world/firestarter-motion.mjs'
+      - 'world/pmx-body-clearance.mjs'
+      - 'world/pmx-limb-clearance.mjs'
+      - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/test-firestarter-shared-release.mjs'
+      - '.github/workflows/firestarter-native-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/test-firestarter-shared-release.mjs
+      - run: |
+          python3 -m http.server 8765 >/tmp/firestarter-http.log 2>&1 &
+          node tools/test-firestarter-native-quality.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firestarter-native-evidence
+          path: firestarter-evidence/

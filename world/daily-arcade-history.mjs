@@ -19,7 +19,10 @@ export function dailyHistory(results,{year,month,now=Date.now()}={}){
 }
 export async function readDailyHistory(wallet,options={}){
  const r=await wallet.readGameResults();if(!r?.ok)throw Error('history unavailable');
- return dailyHistory(r.results,options);
+ const history=dailyHistory(r.results,options);
+ const counts=await Promise.all(PLAY_BONUS_GAMES.map(game=>wallet.readGamePlay(game)));
+ if(counts.some(c=>!c?.ok))throw Error('completion totals unavailable');
+ history.totals=Object.fromEntries(PLAY_BONUS_GAMES.map((game,i)=>[game,counts[i].count]));return history;
 }
 export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=()=>true}){
  const section=doc.createElement('section'),heading=doc.createElement('h3'),nav=doc.createElement('div'),prev=doc.createElement('button'),next=doc.createElement('button'),label=doc.createElement('strong'),grid=doc.createElement('div'),status=doc.createElement('p');
@@ -30,8 +33,8 @@ export function mountDailyHistory({host,wallet,doc=host.ownerDocument,canAccess=
  try{if(!canAccess())throw Error('denied');const h=await readDailyHistory(wallet,{year,month});if(ticket!==revision||!canAccess())return;
  for(const name of ['일','월','화','수','목','금','토']){const el=doc.createElement('small');el.textContent=name;grid.append(el);}
  for(let i=0;i<new Date(Date.UTC(year,month-1,1)).getUTCDay();i++)grid.append(doc.createElement('span'));
- for(const day of h.days){const el=doc.createElement('span');el.style.cssText='padding:5px 0;border-radius:5px;font-size:12px;border:1px solid #aaa5';el.textContent=Number(day.date.slice(-2))+(day.all?' ✓':day.completed?' ·'+day.completed:'');if(day.all)el.style.background='#dceacb';if(day.future)el.style.opacity='.4';el.title=day.date+' · '+day.completed+'/4';el.setAttribute('aria-label',el.title);grid.append(el);}
- status.style.whiteSpace='pre-line';status.textContent='이번 달 전체 달성 '+h.completedDays+'일\n기록 가능한 정상 결과 누적: '+Object.values(h.totals).reduce((a,b)=>a+b,0)+'회\n'+PLAY_BONUS_GAMES.map(g=>g+': '+h.totals[g]+'회').join('\n');
+ for(const day of h.days){const el=doc.createElement('span');el.style.cssText='padding:5px 0;border-radius:5px;font-size:12px;border:1px solid #aaa5';el.textContent=Number(day.date.slice(-2))+(day.all?' ✓':day.completed?' ·'+day.completed:'');if(day.all){el.style.background='#dceacb';el.style.color='#375c35';}if(day.future)el.style.opacity='.4';el.title=day.date+' · '+day.completed+'/4';el.setAttribute('aria-label',el.title);grid.append(el);}
+ status.style.whiteSpace='pre-line';status.textContent='이번 달 전체 달성 '+h.completedDays+'일\n정상 완료 누적: '+Object.values(h.totals).reduce((a,b)=>a+b,0)+'회\n'+PLAY_BONUS_GAMES.map(g=>({'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'}[g])+': '+h.totals[g]+'회').join('\n');
  }catch{if(ticket===revision)status.textContent='학습 기록 확인 실패 · 다시 열어 주세요.';}}
  function shift(delta){const d=new Date(Date.UTC(year,month-1+delta,1));year=d.getUTCFullYear();month=d.getUTCMonth()+1;void refresh();}
  prev.onclick=()=>shift(-1);next.onclick=()=>shift(1);return {refresh,dispose(){revision++;section.remove();}};

@@ -1,12 +1,12 @@
 // Released complete meadow snapshot, with lake, waterfall, bridge and nature.
 import {buildDutchWindmill} from './dutch-windmill-release.js?v=1';
-import {buildTulipGarden} from './tulip-garden-release.js?v=3';
+import {buildTulipGarden} from './tulip-garden-release.js?v=4';
 import {buildSummitView} from './windmill-view-release.js?v=3';
 import {lakeSpec,lakeBanks,lakeBedHeight,lakeClear,lakeNorm,lakePoint,createLakeBoundary,buildLakeStage1} from './lake-landscape-release.js?v=2';
 import {bridgeSpec,bridgeHeight,lakeWalkPaths,lakePathDistance,buildLakeBridge} from './lake-bridge-release.js?v=3';
-import {buildWaterfall} from './waterfall-release.js?v=2';
+import {buildWaterfall} from './waterfall-release.js?v=3';
 import {buildLakeWater} from './lake-water-release.js?v=1';
-import {buildLakeNature} from './lake-nature-release.js?v=3';
+import {buildLakeNature} from './lake-nature-release.js?v=4';
 export function hillHeight(x,z){
  const r=Math.hypot(x+57,z+57);
  if(r>=50)return 0;

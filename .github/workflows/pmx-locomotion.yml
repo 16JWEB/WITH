@@ -1,12 +1,13 @@
 name: PMX locomotion actual model verification
 on:
   push:
-    branches: [main, review/shared-pmx-arrest-continuation]
+    branches: [main, review/shared-pmx-arrest-continuation, review/shared-pmx-collision-guard]
     paths:
       - 'world/index.html'
       - 'world/arrest2-*.mjs'
       - 'world/arrest2-world-admin.js'
       - 'world/pmx-arrest2-source.mjs'
+      - 'world/pmx-body-clearance.mjs'
       - 'world/*pmx*admin.mjs'
       - 'world/*locomotion-admin.mjs'
       - 'world/assets/character-test/**'

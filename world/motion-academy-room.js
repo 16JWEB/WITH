@@ -54,10 +54,20 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  for(const x of [-1.6,1.6]){box('screen',x,1.52,-6.5,.78,.55,.10);box('gold',x,1.24,-6.5,.12,.23,.13);}
  sign(7.4,1.75,0,4.85,-35.72,'MOTION ACADEMY','WITH  ·  모션 아카데미');
  for(const x of [-12,12]){box('dark',x,2.15,-35.55,2.65,4.15,.45);for(let y=.55;y<4.2;y+=.85)box('gold',x,y,-35.2,2.6,.07,.7);for(let y=.9;y<4;y+=.85)for(const dx of [-.7,.1,.75]){box('pink',x+dx,y,-35.18,.28,.5,.26);box('white',x+dx+.17,y-.05,-35.16,.09,.42,.28);}collision(x,-35.4,2.65,.8,4.3);}
- // Left: unobstructed dance rehearsal floor in front of the mirror.
- // One continuous floor-to-ceiling planar mirror on the entire straight west wall.
- // Keep the plane behind the existing collision boundary (x=-35.75).
- const mirrorWidth=47.84,mirrorHeight=7.5,mirrorX=-35.79;
+ // Left: compact dance strip, flush with the room floor and exactly as wide as the mirror.
+ // Continuous floor-to-ceiling planar mirror, slightly inset from both wall ends.
+ const mirrorWidth=44,mirrorHeight=7.5,mirrorX=-35.79,danceDepth=9.5;
+ const danceMat=mat(0xd2bbab,{roughness:.48});
+ const cv=document.createElement('canvas');cv.width=256;cv.height=1024;const ctx=cv.getContext('2d');
+ if(ctx){let seed=247;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<12;i++){const x=i*cv.width/12,w=cv.width/12;
+   for(let y=-160+(i%3)*68;y<cv.height;y+=170){const tone=rand();ctx.fillStyle='rgb('+Math.round(207+tone*22)+','+Math.round(184+tone*22)+','+Math.round(164+tone*22)+')';ctx.fillRect(x,y,w+.5,170);ctx.strokeStyle='rgba(106,78,65,.18)';ctx.lineWidth=.65;ctx.strokeRect(x,y,w,170);}
+   for(let j=0;j<9;j++){ctx.strokeStyle='rgba(115,87,69,'+(.025+rand()*.045)+')';ctx.beginPath();const gx=x+rand()*w;ctx.moveTo(gx,0);ctx.bezierCurveTo(gx+1,340,gx-1,670,gx,1024);ctx.stroke();}
+  }
+  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;danceMat.map=tex;danceMat.color.set(0xffffff);
+ }
+ const danceFloor=new T.Mesh(new T.PlaneGeometry(danceDepth,mirrorWidth),danceMat);
+ danceFloor.name='Flush wood dance practice strip';danceFloor.rotation.x=-Math.PI/2;danceFloor.position.set(mirrorX+danceDepth/2,.008,0);danceFloor.receiveShadow=true;root.add(danceFloor);
  let mirror;
  if(Reflector){
   try{
@@ -69,8 +79,8 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  if(!mirror){mirror=new T.Mesh(new T.PlaneGeometry(mirrorWidth,mirrorHeight),mat(0xb9b9cf,{roughness:.16,metalness:.55}));}
  mirror.name='Academy full-height dance mirror';mirror.position.set(mirrorX,3.8,0);mirror.rotation.y=Math.PI/2;root.add(mirror);
  // Slim perimeter only; no fake gradient panels or obstructing horizontal trim.
- for(const z of [-23.94,23.94])box('dark',-35.77,3.8,z,.12,7.6,.08);
- for(const y of [.035,7.565])box('dark',-35.77,y,0,.12,.07,48);
+ for(const z of [-mirrorWidth/2-.035,mirrorWidth/2+.035])box('dark',-35.77,3.8,z,.12,7.6,.08);
+ for(const y of [.035,7.565])box('dark',-35.77,y,0,.12,.07,mirrorWidth+.16);
  // Move the studio sign onto the adjoining northwest wall, away from the reflective surface.
  sign(5.4,.85,-29.78,5.75,-29.78,'DANCE STUDIO','',Math.PI/4);
  // Right: a real five-person lounge, using the shared sofa seating and clone slot system.

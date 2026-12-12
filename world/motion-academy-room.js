@@ -57,17 +57,17 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  // Left: compact dance strip, flush with the room floor and exactly as wide as the mirror.
  // Continuous floor-to-ceiling planar mirror, slightly inset from both wall ends.
  const mirrorWidth=44,mirrorHeight=7.5,mirrorX=-35.79,danceDepth=33.25;
- const danceMat=mat(0xd2bbab,{roughness:.48});
- const cv=document.createElement('canvas');cv.width=256;cv.height=1024;const ctx=cv.getContext('2d');
- if(ctx){let seed=247;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let i=0;i<12;i++){const x=i*cv.width/12,w=cv.width/12;
-   for(let y=-160+(i%3)*68;y<cv.height;y+=170){const tone=rand();ctx.fillStyle='rgb('+Math.round(207+tone*22)+','+Math.round(184+tone*22)+','+Math.round(164+tone*22)+')';ctx.fillRect(x,y,w+.5,170);ctx.strokeStyle='rgba(106,78,65,.18)';ctx.lineWidth=.65;ctx.strokeRect(x,y,w,170);}
-   for(let j=0;j<9;j++){ctx.strokeStyle='rgba(115,87,69,'+(.025+rand()*.045)+')';ctx.beginPath();const gx=x+rand()*w;ctx.moveTo(gx,0);ctx.bezierCurveTo(gx+1,340,gx-1,670,gx,1024);ctx.stroke();}
-  }
-  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;danceMat.map=tex;danceMat.color.set(0xffffff);
- }
+ // Bright satin lavender performance floor: no wood grain or dark lighting changes.
+ const danceMat=mat(0x9086b1,{roughness:.57,metalness:.06,emissive:0x7769a0,emissiveIntensity:.16});
  const danceFloor=new T.Mesh(new T.PlaneGeometry(danceDepth,mirrorWidth),danceMat);
- danceFloor.name='Flush wood dance practice strip';danceFloor.rotation.x=-Math.PI/2;danceFloor.position.set(mirrorX+danceDepth/2,.008,0);danceFloor.receiveShadow=true;root.add(danceFloor);
+ danceFloor.name='Bright lavender neon performance floor';danceFloor.rotation.x=-Math.PI/2;danceFloor.position.set(mirrorX+danceDepth/2,.008,0);danceFloor.receiveShadow=true;root.add(danceFloor);
+ // Flush decorative LED perimeter; one merged mesh and no additional dynamic lights.
+ const edgeInset=.16,edgeWidth=.075,outerX=danceDepth/2-edgeInset,outerZ=mirrorWidth/2-edgeInset,innerX=outerX-edgeWidth,innerZ=outerZ-edgeWidth;
+ const edgeGeometry=new T.BufferGeometry();
+ edgeGeometry.setAttribute('position',new T.Float32BufferAttribute([-outerX,0,-outerZ,outerX,0,-outerZ,outerX,0,outerZ,-outerX,0,outerZ,-innerX,0,-innerZ,innerX,0,-innerZ,innerX,0,innerZ,-innerX,0,innerZ],3));
+ edgeGeometry.setIndex([0,4,1,1,4,5,1,5,2,2,5,6,2,6,3,3,6,7,3,7,0,0,7,4]);edgeGeometry.computeVertexNormals();
+ const edge=new T.Mesh(edgeGeometry,new T.MeshBasicMaterial({color:0xe0cfff,toneMapped:false,side:T.DoubleSide}));
+ edge.name='Soft lavender LED perimeter';edge.position.set(mirrorX+danceDepth/2,.014,0);root.add(edge);
  let mirror;
  if(Reflector){
   try{

@@ -1768,6 +1768,11 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   dialog.addEventListener('close',()=>{preview.dispose();dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});document.body.append(dialog);try{dialog.showModal();refresh();}catch{preview.dispose();dialog.remove();}
  }
  // A single, on-demand renderer for the complete formation; no live world objects are moved.
+ function clonePreviewFitDistance(size,aspect,fov){
+  const radius=Math.hypot(size.x,size.y,size.z)/2;
+  const vertical=fov*Math.PI/360,horizontal=Math.atan(Math.tan(vertical)*Math.max(.01,aspect));
+  return Math.max(4,1.12*radius/Math.sin(Math.min(vertical,horizontal))/Math.hypot(1,.45));
+ }
  function openCloneFormationPreview(trigger){
   if(!clonePresetAccess()||!cloneAvatarRuntime||document.getElementById('cloneFormationPreview'))return;
   const snapshot=normalizeCloneSettings(cloneSettings),layout=snapshot.layouts[snapshot.formation-1],points=cloneLayoutPoints(snapshot),main=originalPmxTest?.selected||'usagi';
@@ -1777,9 +1782,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const view=document.createElement('div');view.style.cssText='height:clamp(190px,42dvh,360px);border-radius:8px;overflow:hidden;touch-action:none;background:#e4dced';
   const status=document.createElement('small');status.setAttribute('role','status');status.textContent='캐릭터 불러오는 중…';
   const controls=document.createElement('div');controls.style.cssText='display:flex;gap:4px;margin:6px 0';dialog.append(title,view,controls,status);arrangePreviewTools(view,controls);const closeButton=document.createElement('button');closeButton.type='button';closeButton.textContent='닫기';closeButton.style.cssText='width:100%;min-height:36px;margin-top:6px';closeButton.onclick=()=>dialog.close();dialog.append(closeButton);
-  let renderer=null,scene3=null,camera=null,root=null,assets=null,observer=null,closed=false,frame=0,yaw=0,zoom=1,distance=12,center=new T.Vector3(),drag=null;
+  let renderer=null,scene3=null,camera=null,root=null,assets=null,observer=null,closed=false,frame=0,yaw=0,zoom=1,distance=12,fitSize=null,center=new T.Vector3(),drag=null;
   const records=[],alive=()=>!closed&&dialog.open&&worldAccess();
-  function draw(){if(!alive()||!renderer)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.set(center.x+Math.sin(yaw)*distance*zoom,center.y+.45*distance*zoom,center.z+Math.cos(yaw)*distance*zoom);camera.lookAt(center);renderer.render(scene3,camera);}
+  function draw(){if(!alive()||!renderer)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;if(fitSize)distance=clonePreviewFitDistance(fitSize,camera.aspect,camera.fov);camera.updateProjectionMatrix();camera.position.set(center.x+Math.sin(yaw)*distance*zoom,center.y+.45*distance*zoom,center.z+Math.cos(yaw)*distance*zoom);camera.lookAt(center);renderer.render(scene3,camera);}
   function redraw(){if(!alive())return;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=0;try{draw();}catch(e){status.textContent='렌더링 실패';console.warn(e);}});}
   function disposeMember(c){if(c.disposed)return;c.disposed=true;for(const resource of [c.avatarRuntime,c.pmxAvatarRuntime,c.native])try{resource?.dispose();}catch(e){console.warn(e);}if(!c.native&&c.model){const sk=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)sk.add(n.skeleton);});for(const s of sk)s?.dispose();}c.root.removeFromParent();}
   function dispose(){if(closed)return;stopPreviewHold(dialog);closed=true;cancelAnimationFrame(frame);observer?.disconnect();for(const c of records)disposeMember(c);assets?.clear();renderer?.dispose();renderer?.forceContextLoss();dialog.remove();if(trigger?.isConnected)trigger.focus();}
@@ -1801,7 +1806,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     }
     if(!alive())return;if(!loaded){status.textContent='캐릭터를 불러오지 못했습니다.';return;}
     root.updateMatrixWorld(true);const bounds=new T.Box3(),part=new T.Box3();root.traverseVisible(n=>{if(!n.isMesh||!n.geometry)return;if(n.isSkinnedMesh){n.skeleton?.update();n.computeBoundingBox?.();}else if(!n.geometry.boundingBox)n.geometry.computeBoundingBox();const local=n.isSkinnedMesh?n.boundingBox:n.geometry.boundingBox;if(local&&!local.isEmpty())bounds.union(part.copy(local).applyMatrix4(n.matrixWorld));});
-    if(bounds.isEmpty())throw Error('모델 크기 오류');bounds.getCenter(center);const size=bounds.getSize(new T.Vector3()),aspect=Math.max(.35,view.clientWidth/Math.max(1,view.clientHeight));const radius=Math.hypot(size.x,size.z)/2;distance=Math.max(4,1.2*Math.max(radius/Math.min(1,aspect),size.y/2+.45*radius)/Math.tan(Math.PI/10));status.textContent=failed.length?'일부 불러오기 실패: '+failed.join(', '):loaded+'인 · 실제 캐릭터 및 지원 아바타';redraw();
+    if(bounds.isEmpty())throw Error('모델 크기 오류');bounds.getCenter(center);fitSize=bounds.getSize(new T.Vector3());status.textContent=failed.length?'일부 불러오기 실패: '+failed.join(', '):loaded+'인 · 실제 캐릭터 및 지원 아바타';redraw();
    }catch(e){if(alive()){status.textContent='전체 미리보기 실패 · 다시 시도해 주세요.';console.warn(e);}}
   }
   for(const [label,name,action] of [['↶','왼쪽 회전',hold=>yaw-=hold?.12:Math.PI/4],['↷','오른쪽 회전',hold=>yaw+=hold?.12:Math.PI/4],['＋','확대',hold=>zoom=Math.max(.55,zoom-(hold?.035:.12))],['−','축소',hold=>zoom=Math.min(1.8,zoom+(hold?.035:.12))],['정면','정면',()=>{yaw=0;zoom=1;}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',name);controls.append(b);bindPreviewHold(b,hold=>{action(hold);redraw();},{repeat:label!=='정면',canUse:alive});}

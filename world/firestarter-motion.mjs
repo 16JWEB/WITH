@@ -234,6 +234,23 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,options={}){
     },dispose(){clearance?.reset();restore();}};
 }
 
+// Shared external-clock adapter for current avatar previews and future live formation routing.
+// No independent Audio: callers own one authoritative soundtrack and source time.
+export function createNativeFirestarterDriver(T,{mesh,group,clip,canAccess=()=>true}){
+    let pose=null,last=null,disposed=false;
+    function restore(){pose?.dispose();pose=null;last=null;}
+    return {sourceId:'firestarter-reextract-20261212',duration:clip.count/clip.fps,
+        sampleAt(seconds){
+            if(disposed||!canAccess()||!Number.isFinite(seconds))return false;
+            const t=Math.min(clip.count/clip.fps,Math.max(0,seconds));
+            if(t===last)return true;
+            pose??=bindHumanoidFirestarter(T,mesh,clip,group);
+            pose.apply(t);last=t;return true;
+        },restore,dispose(){restore();disposed=true;},
+        get sampleTime(){return last;},get clearanceStats(){return pose?.clearanceStats??null;}
+    };
+}
+
 export function createUsagiFirestarter(T,clip){
     const group=new T.Group();
     group.name='FIRESTARTER';

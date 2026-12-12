@@ -384,7 +384,7 @@ export function buildLakeNature(T,{spec:L,norm,point,bed,paths,pathDistance,road
    willowLight.sun.value.set(dx/n,dz/n);
   }const d=Math.hypot(camera.position.x-L.x,camera.position.z-L.z);aquatic.visible=d<(compact?115:165);fish.visible=eyes.visible=d<(compact?47:72);const threshold=compact?44:68;if(nearFlowers?d>threshold+5:d<threshold-5){nearFlowers=!nearFlowers;blooms.geometry=bankFlowers.geometry=nearFlowers?flowerNear:flowerFar;lotusMesh.geometry=nearFlowers?lotusNear:lotusFar;}bankFlowers.visible=d<(compact?115:165);
   for(const a of canopies){
-   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),lod=willowLod(dd,a.lod,compact);
+   const dd=Math.hypot(camera.position.x-a.tree.x,camera.position.z-a.tree.z),lod=Math.min(camera.userData?.withScenicView?2:3,willowLod(dd,a.lod,compact));
    const shadow=dd<(compact?16:26)+(a.shadow?2:-2)&&lod<2;
    if(lod!==a.lod||shadow!==a.shadow){a.lod=lod;a.shadow=shadow;a.wood.visible=lod<3;a.wood.castShadow=dd<(compact?40:65);
     for(const g of a.groups){g.near.visible=lod===0;g.mid.visible=lod===1;g.far.visible=lod===2||shadow;g.far.material=shadow?a.proxyMat:a.frondMat;g.far.castShadow=shadow;}

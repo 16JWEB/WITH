@@ -128,9 +128,15 @@ try{
   await inv.getByRole('button',{name:'모션',exact:true}).click();
   for(const tab of ['move','effect','dance','clone','move']){
    const button=inv.locator('[data-tab="'+tab+'"]');if(!await button.count())continue;
+   phase=id+' inventory tab '+tab;
    await button.click();
+   assert.equal(await inv.getAttribute('data-motion-tab'),tab,phase+' tab state mismatch');
+   assert.equal(await inv.getAttribute('data-motion-dance'),String(tab==='dance'),phase+' dance layout mismatch');
    if(tab==='dance'){assert(await view.isHidden(),id+' owned dances must use world playback, not preview');continue;}
-   await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
+   try{await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});}catch(e){
+    const layout=await inv.evaluate(d=>Object.fromEntries(['.avatar-layout','.avatar-preview-section','.avatar-preview','.avatar-preview canvas','.avatar-scroll'].map(sel=>{const n=d.querySelector(sel),r=n.getBoundingClientRect(),c=getComputedStyle(n);return [sel,{w:r.width,h:r.height,display:c.display,visibility:c.visibility,gridArea:c.gridArea,hidden:n.hidden}];})));
+    throw Error(phase+' preview restore failed: '+JSON.stringify(layout)+'; '+e.message);
+   }
    assert(await view.isVisible(),id+' '+tab+' preview not visible');
   }
   await inv.locator('[data-close]').click();await inv.waitFor({state:'hidden'});

@@ -42,12 +42,36 @@ export function createRockForm(T,{player}){
  function surface(rows,cols,fn,mat){const v=[],idx=[];for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){v.push(...fn(i/rows,j/cols));}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new T.Mesh(g,mat);m.castShadow=true;root.add(m);}
  for(let k=0;k<2;k++){const a=k*2.85+.6,dx=Math.cos(a),dz=Math.sin(a);surface(8,4,(t,u)=>{const w=.092*Math.pow(Math.sin(Math.PI*t),.85),v=u*2-1,d=.31*t*t;return [dx*d-dz*w*v,.08+k*.09+.43*t-.1*t*t+.028*(1-v*v)*Math.sin(Math.PI*t),dz*d+dx*w*v];},green);}
  for(let k=0;k<6;k++){const a=k*Math.PI/3,ca=Math.cos(a),sa=Math.sin(a),inner=k%2;surface(7,6,(t,u)=>{const v=u*2-1,w=(.035+.087*Math.sin(Math.PI*t*.78))*Math.pow(Math.max(.005,1-t*.98),.40),radius=.042+.111*Math.sin(t*Math.PI*.61)-.029*t*t+(inner?.008:0),r=radius-.025*v*v*Math.sin(Math.PI*t);return [ca*r-sa*w*v,.535+.235*t+.045*(1-v*v)*t*t+(inner?.014:0),sa*r+ca*w*v];},petals);}
- const glow=new T.Group();glow.visible=false;player.add(glow);const gm=new T.MeshBasicMaterial({color:0xffd45c,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending});const rays=[];
- for(let i=0;i<18;i++){const ray=new T.Mesh(new T.SphereGeometry(.055,6,4),gm);glow.add(ray);rays.push(ray);}
+ const glow=new T.Group();glow.visible=false;player.add(glow);
+ const gm=new T.MeshBasicMaterial({color:0xffd45c,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending});
+ const rayCore=new T.MeshBasicMaterial({color:0xfff4b5,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending});
+ const rays=[],rayGeometry=new T.SphereGeometry(1,8,6),up=new T.Vector3(0,1,0);
+ const center=new T.Vector3(0,.25,0);
+ for(let i=0;i<24;i++){
+  const a=i*2.3999632297,y=.12+.84*((i*.61803398875)%1),horizontal=Math.sqrt(1-y*y);
+  const direction=new T.Vector3(Math.cos(a)*horizontal,y,Math.sin(a)*horizontal);
+  const ray=new T.Group(),halo=new T.Mesh(rayGeometry,gm),core=new T.Mesh(rayGeometry,rayCore);
+  halo.scale.set(.045,1,.045);core.scale.set(.015,.94,.015);
+  ray.add(halo,core);ray.quaternion.setFromUnitVectors(up,direction);glow.add(ray);
+  rays.push({ray,direction,phase:i/24,speed:1.15+(i%5)*.085});
+ }
  let active=false,form='rock',elapsed=0,reveal=false;
  function show(id){form=id;rock.set(id==='rock');root.visible=id==='tulip';if(root.visible)petals.color.setHex(colors[Math.floor(random()*colors.length)]);}
- function set(on){active=!!on;glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);}
- function update(dt){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();}else if(reveal&&elapsed>=2){glow.visible=true;const t=elapsed-2;gm.opacity=.65+.25*Math.sin(t*7);rays.forEach((m,i)=>{const a=i*2.39996+t*2,r=.25+.55*((i/18+t*.5)%1);m.position.set(Math.cos(a)*r,.15+((i*.137+t*.55)%1)*1.1,Math.sin(a)*r);m.scale.setScalar(.7+.6*Math.sin(i+t*4)**2);});}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
+ function paintGathering(t){
+  glow.visible=true;
+  const intensity=.78+.14*Math.sin(t*8);
+  gm.opacity=intensity*.72;rayCore.opacity=intensity;
+  for(const {ray,direction,phase,speed} of rays){
+   const p=(t*speed+phase)%1,outer=2.35,inner=.06;
+   const radius=outer+(inner-outer)*p;
+   const halfLength=Math.min(.38+.14*(1-p),Math.max(.015,radius-inner));
+   ray.position.copy(center).addScaledVector(direction,radius);
+   ray.scale.set(1,halfLength,1);
+   ray.visible=true;
+  }
+ }
+ function set(on){active=!!on;glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);if(reveal)paintGathering(0);}
+ function update(dt){if(!active)return;elapsed+=Math.max(0,dt||0);if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();}else if(reveal){paintGathering(elapsed);}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
  // Recast in place without resetting an in-progress first unlock animation.
  function reroll(){if(!active||reveal)return false;set(true);return true;}
  return {set,reroll,update,get previewRoot(){return form==='rock'?rock.root:root;},get form(){return form;}};

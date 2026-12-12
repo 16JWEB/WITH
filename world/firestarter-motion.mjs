@@ -323,10 +323,24 @@ export function createUsagiFirestarter(T,clip){
     }};
 }
 
+// Usagi has a seamless head/body rather than native humanoid head and neck bones.
+// Calibrate a conservative internal capsule from the actual mesh in rig-local space.
+function usagiBodyProxies(T,rig,mesh){
+ if(!mesh?.geometry)return null;
+ mesh.geometry.computeBoundingBox();
+ const bounds=mesh.geometry.boundingBox;if(!bounds||bounds.isEmpty())return null;
+ const local=new T.Matrix4().copy(rig.matrixWorld).invert().multiply(mesh.matrixWorld);
+ const box=bounds.clone().applyMatrix4(local),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+ if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>1e-5))return null;
+ const radius=Math.min(size.x,size.z,size.y)*.36;
+ const half=Math.max(0,size.y*.5-radius)*.75;
+ return [[center.clone().add(new T.Vector3(0,-half,0)),center.clone().add(new T.Vector3(0,half,0)),radius]];
+}
+
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
 const liveHandCache=new WeakMap();
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,clearance:enableClearance=true}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -350,6 +364,10 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   ]);
   return {s,arm,leg,hand,original,drivers};
  });
+ const meshBody=body??rig.getObjectByName('Sculpted seamless head and body');
+ const proxies=enableClearance?usagiBodyProxies(T,rig,meshBody):null;
+ const nativeSides=parts.map(({arm,leg,hand},index)=>({index,arm:arm.bones,leg:leg.bones,fingers:hand.digits.map(d=>d.bones)}));
+ const clearance=proxies?createPmxBodyClearance(T,rig,{sides:nativeSides,bodyProxies:proxies,aimArm:aimArrest2Arm}):null;
  function restorePose(){rig.position.copy(rootP);rig.quaternion.copy(rootQ);for(const {n,p,q} of nodes){n.position.copy(p);n.quaternion.copy(q);}rig.updateMatrixWorld(true);}
  function minFoot(part){
   const skin=part.leg.skin,g=skin.geometry.attributes.position,p=V();skin.updateMatrixWorld(true);
@@ -366,7 +384,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,apply(seconds){
+ return {duration:FIRESTARTER_DURATION,motion,get clearanceStats(){return clearance?.stats??null;},apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
   const desired=V().set(d.x*.63,0,d.z*.18);
@@ -406,8 +424,11 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
    if(Number.isFinite(offset)){tip.y-=offset;plantFoot(T,...part.leg.bones,tip,support[i]);}
   }
   rig.updateMatrixWorld(true);
+  const shoulderWidth=parts[0].arm.bones[0].getWorldPosition(V()).distanceTo(parts[1].arm.bones[0].getWorldPosition(V()));
+  clearance?.apply(seconds,{protectSide:side=>{const w=side.arm[2].getWorldPosition(V());return support[2]>.05||w.y-(heightAt?heightAt(w.x,w.z):baseFloor)<=shoulderWidth*.8;}});
+  rig.updateMatrixWorld(true);
   Object.assign(motion,{floor:support[2],air:Math.max(...support)<.05,reset:seconds===0});lastTime=seconds;
- },dispose(){if(disposed)return;disposed=true;for(const {arm,hand,original} of parts){hand.reset();arm.skin.geometry=original;arm.skin.updateMorphTargets();}restorePose();}};
+ },dispose(){if(disposed)return;disposed=true;clearance?.reset();for(const {arm,hand,original} of parts){hand.reset();arm.skin.geometry=original;arm.skin.updateMorphTargets();}restorePose();}};
 }
 
 // Same controller contract as the existing world dance; the UI and formation clock stay unchanged.

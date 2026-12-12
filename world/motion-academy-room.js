@@ -12,7 +12,7 @@ export function createAcademyWallBoundary(){
  function camera(o,dx,dz,wanted,r=.45){let max=wanted;for(const [x,z,c] of planes){const v=x*dx+z*dz;if(v>1e-5)max=Math.min(max,(c-r-x*o.x-z*o.z)/v);}return Math.max(.05,max);}
  return {clear:(a,b,r)=>inside(a,r)&&inside(b,r),hit,project,camera,bodyRadius:ACADEMY_BODY_RADIUS};
 }
-export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='motion-academy'}={}){
+export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='motion-academy',Reflector=null}={}){
  const root=new T.Group();root.name='WITH Motion Academy interior';
  const obstacles=[],cameraBoxes=[],batches=new Map(),dummy=new T.Object3D(),geo=new T.BoxGeometry(1,1,1);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
@@ -31,7 +31,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  const floor=mesh(slab,'floor',0,0,0);floor.rotation.x=-Math.PI/2;
  const ceiling=mesh(slab,'dark',0,7.6,0);ceiling.rotation.x=Math.PI/2;
  for(let i=0;i<outline.length;i++){const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz),x=(ax+bx)/2,z=(az+bz)/2,ry=-Math.atan2(dz,dx);
-  box('wall',x,3.8,z,L+.13,7.6,.22,ry);box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);
+  box('wall',x,3.8,z,L+.13,7.6,.22,ry);if(i!==6){box('dark',x,.34,z,L,.68,.3,ry);box('gold',x,.72,z,L,.055,.33,ry);box('trim',x,5.8,z,L,.23,.30,ry);box('light',x,5.98,z,L,.075,.34,ry);}
   // Wall collision is handled by the continuous inward-facing planes, not overlapping circles.
  }
  // Exit and spawn follow the southern wall without scaling the door.
@@ -51,9 +51,24 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  for(const x of [-12,12]){box('dark',x,2.15,-35.55,2.65,4.15,.45);for(let y=.55;y<4.2;y+=.85)box('gold',x,y,-35.2,2.6,.07,.7);for(let y=.9;y<4;y+=.85)for(const dx of [-.7,.1,.75]){box('pink',x+dx,y,-35.18,.28,.5,.26);box('white',x+dx+.17,y-.05,-35.16,.09,.42,.28);}collision(x,-35.4,2.65,.8,4.3);}
  // Left: dance rehearsal. Flush pads avoid invisible steps and remain walkable.
  for(const z of [-9,9]){disk('lav',-21,.014,z,6.15,.028);ring('violet',-21,.045,z,5.7,.04);ring('gold',-21,.046,z,5.16,.025);}
- box('dark',-35.67,3,0,.20,4.6,27.5);
- panel(26.7,3.85,-35.51,3,0,c=>{c.fillStyle='#897ba8';c.fillRect(0,0,1024,512);const g=c.createLinearGradient(0,0,1024,512);g.addColorStop(0,'#ddd9ef');g.addColorStop(.45,'#9996ba');g.addColorStop(.52,'#b9b5d2');g.addColorStop(1,'#d8cbe6');c.fillStyle=g;c.fillRect(0,0,1024,512);c.strokeStyle='#6f638d';c.lineWidth=4;for(const x of [256,512,768]){c.beginPath();c.moveTo(x,0);c.lineTo(x,512);c.stroke();}},Math.PI/2);
- sign(5.4,.85,-35.48,5.75,0,'DANCE STUDIO','',Math.PI/2);
+ // One continuous floor-to-ceiling planar mirror on the entire straight west wall.
+ // Keep the plane behind the existing collision boundary (x=-35.75).
+ const mirrorWidth=47.84,mirrorHeight=7.5,mirrorX=-35.79;
+ let mirror;
+ if(Reflector){
+  try{
+   mirror=new Reflector(new T.PlaneGeometry(mirrorWidth,mirrorHeight),{color:0x808080,textureWidth:compact?512:1024,textureHeight:compact?384:768,clipBias:.003,multisample:0});
+   const renderReflection=mirror.onBeforeRender;let last=-Infinity;
+   mirror.onBeforeRender=function(renderer,scene,camera,...args){const now=performance.now();if(now-last<(compact?50:30))return;renderReflection.call(this,renderer,scene,camera,...args);last=now;};
+  }catch(error){console.warn('Academy live mirror unavailable',error);mirror=null;}
+ }
+ if(!mirror){mirror=new T.Mesh(new T.PlaneGeometry(mirrorWidth,mirrorHeight),mat(0xb9b9cf,{roughness:.16,metalness:.55}));}
+ mirror.name='Academy full-height dance mirror';mirror.position.set(mirrorX,3.8,0);mirror.rotation.y=Math.PI/2;root.add(mirror);
+ // Slim perimeter only; no fake gradient panels or obstructing horizontal trim.
+ for(const z of [-23.94,23.94])box('dark',-35.77,3.8,z,.12,7.6,.08);
+ for(const y of [.035,7.565])box('dark',-35.77,y,0,.12,.07,48);
+ // Move the studio sign onto the adjoining northwest wall, away from the reflective surface.
+ sign(5.4,.85,-29.78,5.75,-29.78,'DANCE STUDIO','',Math.PI/4);
  // Right: curved lounge with a walkable opening and a small gallery.
  const cx=21.0,cz=2.2;disk('tile',cx,.012,cz,3.35,.024);ring('gold',cx,.04,cz,3.18,.035);
  for(let i=0;i<7;i++){const a=-1.3+i*.36,x=cx+2.38*Math.cos(a),z=cz+2.38*Math.sin(a),ry=Math.PI/2-a;box('seat',x,.36,z,.82,.64,1.1,ry);box('pink',x+.35*Math.cos(a),.89,z+.35*Math.sin(a),.31,.67,1.12,ry);obstacles.push({x,z,r:.78,h:1.23});cameraBoxes.push({x,z,w:1.65,d:1.65,h:1.3});}

@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check world/leni-motion-preview.mjs
+      - run: |
+          node --check world/leni-motion-preview.mjs
+          node --experimental-default-type=module --check world/leni-arrest2-motion.js
       - name: Retired visual references
         run: |
           if git grep -nE 'juni-(anime-preview|v3-arrest-retarget|v3-joined|v3-anatomy|v3-face-hair|shell-v2|shell-connected-v2|shell-skin-v2|recovery|palm-turn)-admin|assets/juni-anime' -- world index.html tools .github/workflows ':!.github/workflows/leni-motion-preview.yml'; then exit 1; fi

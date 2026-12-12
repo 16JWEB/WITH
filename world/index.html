@@ -1752,7 +1752,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  function renderMotion(){
   const panel=academyMode?motionDialog?.querySelector('.with-motion-panel'):motionInventoryPanel;if(!panel)return;
-  const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner)owner.dataset.motionDance=String(motionTab==='dance');
+  const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner){owner.dataset.motionTab=motionTab;owner.dataset.motionDance=String(motionTab==='dance');}
   panel.querySelector('[data-error]').textContent='';
   for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
   const list=panel.querySelector('[data-list]');list.replaceChildren();
@@ -4683,11 +4683,14 @@ function makeScarf(){
    html body #avatarInventory[data-inventory-tab=motion] .inventory-motion-tabs:not([hidden]){display:block;flex:0 0 auto;min-width:0;height:auto;margin:0 0 3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:3px;padding:0}
    html body #avatarInventory .inventory-motion-tabs [data-tabs] button{min-width:0;min-height:30px;padding:2px 1px;font-size:11px;white-space:nowrap}
-   html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-rows:minmax(0,1fr) minmax(0,45%)}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-areas:'preview' 'catalog';grid-template-rows:minmax(0,1fr) minmax(0,45%)}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-preview-section{grid-area:preview;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion] .avatar-scroll{grid-area:catalog;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion]:not([data-motion-dance=true]) .avatar-preview{min-height:32px}
    /* Owned dances are actions, not inventory previews. Give the list the entire remaining viewport. */
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;align-items:stretch;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:'catalog'!important;align-items:stretch;min-height:0}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll{grid-area:1/1;min-height:0;height:100%;overflow:hidden}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll{grid-area:catalog;min-height:0;height:100%;overflow:hidden}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .with-motion-panel [data-list]{flex:1 1 0;min-height:0;overflow-y:auto}
    html body #avatarInventory[data-inventory-tab=motion] .preview-status{flex:0 0 auto;line-height:1.1;margin:2px 0;font-size:10px}
    html body #avatarInventory[data-inventory-tab=motion] .preview-status:empty{display:none}
@@ -4698,7 +4701,7 @@ function makeScarf(){
    html body #avatarInventory[data-motion-dance=true] .dance-transport,html body #motionAcademyDialog[data-motion-dance=true] .dance-transport{margin:2px 0}
    @media(max-height:460px) and (orientation:landscape){
     html body #motionAcademyDialog[data-motion-dance=true]{width:min(720px,calc(100vw - 16px));height:min(360px,calc(100dvh - 12px),var(--inventory-control-clearance,100dvh))}
-    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr)}
+    html body #avatarInventory[data-inventory-tab=motion] .avatar-layout:not([hidden]){grid-template-areas:'preview catalog';grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr)}
     html body #motionAcademyDialog[data-motion-dance=true][open]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
     html body #motionAcademyDialog[data-motion-dance=true] [data-head]{grid-column:1/-1}
    }
@@ -4786,7 +4789,7 @@ function makeScarf(){
    learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
    function showLearned(){clear();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
 
-   function selectTab(tab){active=tab==='general'?'general':tab==='motion'?'motion':'avatar';dialog.dataset.inventoryTab=active;layout.hidden=active==='general';spell.hidden=active!=='general';motionInventoryPanel.hidden=active!=='motion';motionTabsHost.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
+   function selectTab(tab){active=tab==='general'?'general':tab==='motion'?'motion':'avatar';dialog.dataset.inventoryTab=active;if(active!=='motion'){dialog.dataset.motionDance='false';delete dialog.dataset.motionTab;}layout.hidden=active==='general';spell.hidden=active!=='general';motionInventoryPanel.hidden=active!=='motion';motionTabsHost.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
    refreshSpellbook=()=>{const state=portalBook.state,poly=santaQuest.state==='received',n=Number(state==='received')+Number(poly)+[...reagentCards.keys()].filter(id=>reagentReady&&reagentStates[id]==='owned').length+[...cloneBookCards.keys()].filter(t=>cloneLessonReady&&cloneBookStates[t-1]==='owned').length;for(const [tier,c] of cloneBookCards)c.hidden=!cloneLessonReady||cloneBookStates[tier-1]!=='owned';for(const [id,c] of reagentCards)c.hidden=!reagentReady||reagentStates[id]!=='owned';card.hidden=state!=='received';polyCard.hidden=!poly;generalTab.textContent='일반 아이템 ('+n+')';generalTab.classList.toggle('has-book',n>0);desc.textContent='';};
    polyRead.onclick=()=>{if(!dialog.open||!avatarAccess()||santaQuest.state!=='received')return;if(!polyRevealed){polyRevealed=true;polyTitle.textContent='📖 폴리모프 마법서';polyDesc.textContent='잊혀진 변신 마법이 기록된 책이다. 다른 모습으로 변신할 수 있다.';polyRead.textContent='마법 배우기';return;}if(santaQuest.learn()){refreshSpellbook();syncPortalSkill();desc.textContent='';}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    avatarTab.onclick=()=>selectTab('avatar');motionTabButton.onclick=()=>selectTab('motion');generalTab.onclick=()=>selectTab('general');
@@ -5032,7 +5035,8 @@ function makeScarf(){
    const activeDialog=academyPreviewMode?motionDialog:fashionMode?fashionShop?.dialog:dialog;if(!activeDialog?.open||!avatarAccess()||(fashionMode&&!worldAccess())){stopPreview();if(activeDialog?.open)activeDialog.close();return;}
    try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
-   if(w<1||h<1||canvas.width<1||canvas.height<1)return;
+   if(w<1||h<1||canvas.width<1||canvas.height<1){previewW=previewH=0;previewDirty=true;return;}
+   if(previewCanvas?.hidden){previewCanvas.hidden=false;previewDirty=true;}
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
    if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode){const shoe=fashionPreviewItems.get('elsa-shoes');if(shoe){disposeElsa(shoe);fashionPreviewItems.delete('elsa-shoes');}syncFashionPreview();}else syncPreview();previewDirty=true;previewAppearanceRevision=appearanceRevision;}
    // Limit sparkle-only preview redraws to 12 FPS; ordinary interaction remains immediate.

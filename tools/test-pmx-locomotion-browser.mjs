@@ -64,7 +64,7 @@ try{
     const clearance=d.bodyClearance;
     if(!clearance||clearance.frames!==2472||clearance.corrected>clearance.attempted||clearance.residual>clearance.attempted||!Number.isFinite(clearance.maxAfter)||clearance.maxAfter>clearance.maxBefore+1e-8||clearance.resets<2||!Number.isFinite(clearance.maxCorrectionStepDegrees)||clearance.maxCorrectionDegrees>8.001||clearance.maxCorrectionStepDegrees>8.001)throw Error(id+' body clearance audit '+JSON.stringify(clearance));
     const limb=d.limbClearance;
-    if(!limb||limb.frames!==2472||d.fingerPairCount!==20||limb.legCorrected>limb.legAttempts||limb.legAttempts>limb.legFrames||limb.legResidual>limb.legFrames||limb.fingerFrames>limb.frames||!Number.isFinite(limb.maxFingerProximity)||limb.maxFingerProximity>1||!Number.isFinite(limb.maxLegAfter)||limb.maxLegAfter>limb.maxLegBefore+1e-8)throw Error(id+' limb clearance audit '+JSON.stringify(limb));
+    if(!limb||limb.frames!==2472||d.fingerPairCount!==20||limb.legCorrected>limb.legAttempts||limb.legAttempts>limb.legFrames||limb.legResidual>limb.legFrames||limb.fingerFrames>limb.frames||!Number.isFinite(limb.maxFingerProximity)||limb.maxFingerProximity>1||!Number.isFinite(limb.maxFingerAfter)||limb.maxFingerAfter>limb.maxFingerProximity+1e-8||limb.fingerProtected+limb.fingerCorrected>limb.fingerFrames*2||!Number.isFinite(limb.maxLegAfter)||limb.maxLegAfter>limb.maxLegBefore+1e-8)throw Error(id+' limb clearance audit '+JSON.stringify(limb));
     results.push({id:id+'-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
     dance.dispose();
     const {startArrest2}=await import('/world/arrest2-world-admin.js?v=master-polish1');
@@ -129,7 +129,9 @@ try{
    await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();
    await frame.locator('#avatarInventory [data-tab="dance"]').click();
    const row=frame.locator('#avatarInventory .dance-owned-row').filter({hasText:'체포'});
-   await row.getByRole('button',{name:'춤추기',exact:true}).click();
+   const danceButton=row.getByRole('button',{name:'춤추기',exact:true});
+   report.uiHit=await danceButton.evaluate(b=>{const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},viewport:[innerWidth,innerHeight],hit:hit?.className,inside:b.contains(hit)};});
+   await danceButton.click();
    await frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="'+id+'"]').waitFor({timeout:20000});
    await page.waitForTimeout(1000);
    const live=await frame.locator('html').evaluate(e=>({...e.dataset}));

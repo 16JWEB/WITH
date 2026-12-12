@@ -8,8 +8,8 @@ export function capsulePenetration(T,point,a,b,radius,fallback){
  const normal=distance>1e-8?delta.multiplyScalar(1/distance):fallback.clone().normalize();
  return {depth:radius-distance,normal};
 }
-export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
- if(!head||!neck||!pelvis||sides.length!==2)return null;
+export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm,bodyProxies=null}){
+ if(sides.length!==2||(!bodyProxies&&(!head||!neck||!pelvis)))return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  // The pose caller has updated world matrices; use one inverse per apply rather
  // than traversing each bone's ancestors and inverting the rig for every sample.
@@ -20,7 +20,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  const midpoint=(a,b)=>a.clone().lerp(b,.5);
  const shoulderWidth=p(sides[0].arm[0]).distanceTo(p(sides[1].arm[0]));
  const hipWidth=p(sides[0].leg[0]).distanceTo(p(sides[1].leg[0]));
- const neckHeight=p(neck).distanceTo(p(head));
+ const neckHeight=bodyProxies?1:p(neck).distanceTo(p(head));
  if(![shoulderWidth,hipWidth,neckHeight].every(x=>Number.isFinite(x)&&x>1e-5))return null;
  const headRadius=Math.min(shoulderWidth*.25,neckHeight*.8);
  const trunkRadius=Math.min(shoulderWidth,hipWidth)*.28;
@@ -34,9 +34,10 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   const hips=midpoint(p(sides[0].leg[0]),p(sides[1].leg[0]));
   const shoulders=midpoint(p(sides[0].arm[0]),p(sides[1].arm[0]));
   const fallback=u.clone().sub(shoulders).normalize();
-  const h=p(head),n=p(neck);
-  const top=h.clone().addScaledVector(h.clone().sub(n),.55);
-  const proxies=[[n.clone().lerp(h,.5),top,headRadius],[hips.clone().lerp(shoulders,.2),shoulders.clone().lerp(hips,.16),trunkRadius]];
+  const proxies=bodyProxies??(()=>{const h=p(head),n=p(neck);
+   const top=h.clone().addScaledVector(h.clone().sub(n),.55);
+   return [[n.clone().lerp(h,.5),top,headRadius],[hips.clone().lerp(shoulders,.2),shoulders.clone().lerp(hips,.16),trunkRadius]];
+  })();
   let deepest=null;
   const digitPoints=side.fingers.filter(chain=>chain.every(Boolean)).flatMap(chain=>[p(chain[1]),p(chain[2])]);
   for(const point of [e.clone().lerp(w,.4),w,palm,...digitPoints])for(const [a,b,r] of proxies){

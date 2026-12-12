@@ -153,7 +153,8 @@ try{
    report.uiHit=await danceButton.evaluate(b=>{const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},viewport:[innerWidth,innerHeight],hit:hit?.className,inside:b.contains(hit)};});
    await danceButton.click();
    await frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="'+id+'"]').waitFor({timeout:20000});
-   await page.waitForTimeout(1000);
+   // SwiftShader can take longer than a wall-clock second for the first rendered frame.
+   await page.waitForFunction(expected=>{const d=document.querySelector('#world')?.contentDocument?.documentElement?.dataset;return d?.arrest2State==='playing'&&d.arrest2Character===expected&&Number(d.arrest2Time)>.1;},id,{timeout:45000});
    const live=await frame.locator('html').evaluate(e=>({...e.dataset}));
    assert(live.arrest2State==='playing'&&live.arrest2Character===id&&Number(live.arrest2Time)>.1,JSON.stringify(live));
    await page.keyboard.press('ArrowUp');

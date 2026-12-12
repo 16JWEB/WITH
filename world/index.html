@@ -849,6 +849,8 @@ for(const side of [-1,1]){
 }
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
+// Isolated render branch only: provide an exact current-world rig for offline comparison.
+if(location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('fourFrontCapture')==='1')window.__fourFrontCapture={rig,limbs:articulatedRig.limbs,body:bodyMesh};
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
 // A single analytic capsule-like curve replaces the local bulge on the lower ear.
 function smoothEarRadii(q){

@@ -56,7 +56,7 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  for(const x of [-12,12]){box('dark',x,2.15,-35.55,2.65,4.15,.45);for(let y=.55;y<4.2;y+=.85)box('gold',x,y,-35.2,2.6,.07,.7);for(let y=.9;y<4;y+=.85)for(const dx of [-.7,.1,.75]){box('pink',x+dx,y,-35.18,.28,.5,.26);box('white',x+dx+.17,y-.05,-35.16,.09,.42,.28);}collision(x,-35.4,2.65,.8,4.3);}
  // Left: compact dance strip, flush with the room floor and exactly as wide as the mirror.
  // Continuous floor-to-ceiling planar mirror, slightly inset from both wall ends.
- const mirrorWidth=44,mirrorHeight=7.5,mirrorX=-35.79,danceDepth=9.5;
+ const mirrorWidth=44,mirrorHeight=7.5,mirrorX=-35.79,danceDepth=33.25;
  const danceMat=mat(0xd2bbab,{roughness:.48});
  const cv=document.createElement('canvas');cv.width=256;cv.height=1024;const ctx=cv.getContext('2d');
  if(ctx){let seed=247;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);

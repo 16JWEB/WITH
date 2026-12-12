@@ -1352,9 +1352,44 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   clonePreviewButton.onclick=()=>{const open=clonePreviewChoices.hidden;clonePreviewChoices.hidden=!open;clonePreviewChoices.style.display=open?'flex':'none';syncCloneSkill();};
   syncCloneSkill();void refreshCloneLearned();window.addEventListener('focus',()=>{void refreshCloneLearned();});
  }
+ let clonePlacementTools=null,clonePlacementCache=null,cloneSpaceWarning=false;
+ if(clonePreviewEnabled)try{
+  const [placement,motion]=await Promise.all([import('./clone-world-continuity.mjs?v=1'),import('./clone-formation-motion.mjs?v=1')]);
+  clonePlacementTools={...placement,...motion,clock:motion.createFormationRecoveryClock()};
+ }catch(e){console.warn('Clone placement unavailable',e);}
+ function safeClonePositions(offsets){
+  if(!clonePlacementTools)return null;
+  const t=clonePlacementTools,origin=player.position,slots=offsets.map(([x,z],id)=>({id,x,z})),revision=JSON.stringify(offsets),spacing=.85;
+  const project=p=>Math.abs(p.x)<WORLD_LIMIT-.55&&Math.abs(p.z)<WORLD_LIMIT-.55?{...p,y:groundHeightAt(p.x,p.z)}:null;
+  const safe=p=>p&&Number.isFinite(p.y)&&Math.abs(p.y-groundHeightAt(origin.x,origin.z))<=.8&&segmentClear(p,p,obstacles,.12);
+  const valid=p=>safe(p)&&Math.hypot(p.x-origin.x,p.z-origin.z)>=spacing;
+  const separated=(p,others)=>others.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>=spacing);
+  if(t.clock.shouldPlan({now:performance.now(),origin,heading,revision})){
+   const plan=t.planClonePlacement({origin,slots,project,isSafe:p=>safe(p)&&segmentClear(origin,p,obstacles,.12),minSpacing:spacing,searchRadius:4,step:.5,allowPartial:true});
+   const previous=clonePlacementCache?.current||[];
+   clonePlacementCache={targets:plan.placements,current:previous};
+   if(!plan.ok&&!cloneSpaceWarning)setSkillHint('분신 소환 공간 부족 · 넓은 곳으로 이동해 주세요.');
+   cloneSpaceWarning=!plan.ok;
+  }
+  const c=clonePlacementCache;if(!c)return [];
+  const current=[];
+  for(const slot of slots){
+   const p=c.current.find(q=>q.id===slot.id);
+   if(valid(p)&&separated(p,current))current.push(p);
+  }
+  for(const slot of slots){
+   if(current.some(p=>p.id===slot.id))continue;
+   const p=c.targets.find(q=>q.id===slot.id);
+   if(valid(p)&&separated(p,current))current.push({...p});
+  }
+  const targets=current.map(p=>{const q=c.targets.find(q=>q.id===p.id);return valid(q)?q:p;});
+  c.current=t.advanceCloneFormation({current,targets,dt:Math.max(0,cloneFrameDt),project,segmentClear:(a,b)=>segmentClear(a,b,obstacles,.12),origin,minSpacing:spacing,maxSpeed:12}).members;
+  return slots.map(slot=>c.current.find(p=>p.id===slot.id)||null);
+ }
+ function resetClonePlacement(){clonePlacementCache=null;cloneSpaceWarning=false;clonePlacementTools?.clock.reset();}
  function updateFormationClones(){
   if(!clonePreviewEnabled)return;
-  if(!cloneFormation||!worldAccess()||!cloneSkeleton||rockActive){if(formationClones.length)clearFormationClones();return;}
+  if(!cloneFormation||!worldAccess()||!cloneSkeleton||rockActive){if(formationClones.length)clearFormationClones();resetClonePlacement();return;}
   const main=originalPmxTest?.selected||'usagi',livePmx=main==='usagi'?null:player.children.find(n=>n.name==='Local original PMX'),members=cloneSettings.layouts[cloneSettings.formation-1].members;
   const nodesBySource=new Map();
   while(formationClones.length>cloneFormation)disposeFormationMember(formationClones.pop());
@@ -1371,6 +1406,8 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const offsets=lock?lock.offsets:rotateFormationOffsets(cloneOffsets(cloneSettings,cloneFormation),heading),ground=groundHeightAt(player.position.x,player.position.z),seatPlan=ensureCloneSeatPlan(seat);
   const towerGroup=adminWorld&&towerMode!=='ground'&&typeof tower?.groupPositions==='function'&&!isCasting()&&castClock.mode!=='departed';
   const towerPositions=towerGroup?tower.groupPositions({mode:towerMode,level:towerDeckLevel,progress:towerStairProgress,origin:player.position,heading,offsets:offsets.slice(0,cloneFormation)}):[];
+  const safeMode=!lock&&!seat&&!rideState&&!towerGroup&&!arcadeSpectators&&!isCasting()&&towerMode==='ground';
+  const safePositions=safeMode?safeClonePositions(offsets):null;if(!safeMode)resetClonePlacement();
   for(let i=0;i<formationClones.length;i++){
    const clone=formationClones[i];if(!clone)continue;const {root,copies,nodes}=clone,o=offsets[i];let x=player.position.x+o[0],z=player.position.z+o[1];
    // Blend to adjacent seats during the approach, then hold the same assigned slot until standing.
@@ -1380,9 +1417,11 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    const horse=horseGroup?parkRides.groupSeat('carousel',rideState.index,i+1):null,rideGroup=wheelGroup||!!horse,towerPosition=towerPositions[i],spectator=arcadeSpectators?.positions[i];
    if(seatPlan){const b=seat.bench,offset=waiting?(seatPlan.slots[seatPlan.main]<0?-1:1)*3:seatPlan.slots[seatPlan.chosen[i]]-seatPlan.slots[seatPlan.main],weight=seatEase(seat.time/.32);x=mix(x,player.position.x+Math.cos(b.yaw)*offset+(waiting?Math.sin(b.yaw)*1.3:0),weight);z=mix(z,player.position.z-Math.sin(b.yaw)*offset+(waiting?Math.cos(b.yaw)*1.3:0),weight);}
    if(wheelGroup){x=player.position.x;z=player.position.z+parkRides.specs.wheel.seatOffsets[i+1];}else if(horse){x=horse.x;z=horse.z;}else if(towerPosition){x=towerPosition.x;z=towerPosition.z;}else if(spectator){x=spectator.x;z=spectator.z;}
+   if(safePositions?.[i]){x=safePositions[i].x;z=safePositions[i].z;}
    // Bench collision is intentional while seated; single-person stools have no spare seat.
    root.visible=(arcadeSpectators?!!spectator:(!!towerPosition||rideGroup||(!rideState&&towerMode==='ground'&&!isCasting()&&(!seat||!!seatPlan)&&(seatPlan&&!waiting||!blocked(x,z)))))&&(!waiting||!!clone.standing||!!clone.native)&&(!!clone.model||!!clone.native);
    if(rideGroup||towerGroup||arcadeSpectators){clone.wasSeated=false;clone.returnPose=null;}else if(seatPlan){clone.wasSeated=true;clone.returnPose=null;}else if(clone.wasSeated){clone.wasSeated=false;if(clone.lastPosition)clone.returnPose={x:clone.lastPosition.x-player.position.x,z:clone.lastPosition.z-player.position.z,age:0};}
+   if(safePositions!==null){clone.returnPose=null;if(!safePositions[i])root.visible=false;}
    if(clone.returnPose){const p=clone.returnPose;p.age+=cloneFrameDt;const u=seatEase(p.age/.35);x=mix(player.position.x+p.x,x,u);z=mix(player.position.z+p.z,z,u);if(u>=1)clone.returnPose=null;}
    const y=spectator?spectator.y:towerPosition?towerPosition.y:horse?horse.y:wheelGroup?player.position.y:seatPlan&&!waiting&&!clone.native?player.position.y:groundHeightAt(x,z)+(waiting||seatPlan?0:player.position.y-ground);
    if(!rideGroup&&!towerGroup&&clone.returnPose&&blocked(x,z))root.visible=false;

@@ -6,7 +6,12 @@ import {capsulePenetration} from './pmx-body-clearance.mjs?v=2';
 export function createPmxLimbClearance(T,rig,{sides,aimArm,protectFinger=(side,seconds)=>!!arrest2HandCue(seconds,side.index===0?'left':'right')?.weight,allowLegCorrection=true}){
  if(sides.length!==2)return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
- const p=b=>rig.worldToLocal(b.getWorldPosition(V()));
+ // The pose caller has updated world matrices; use one inverse per apply rather
+ // than traversing each bone's ancestors and inverting the rig for every sample.
+ const inverse=new T.Matrix4();
+ const refresh=()=>{rig.updateWorldMatrix(true,true);inverse.copy(rig.matrixWorld).invert();};
+ const p=b=>V().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inverse);
+ refresh();
  const width=p(sides[0].leg[0]).distanceTo(p(sides[1].leg[0]));
  if(!Number.isFinite(width)||width<1e-6)return null;
  const radius=width*.18;
@@ -58,7 +63,7 @@ export function createPmxLimbClearance(T,rig,{sides,aimArm,protectFinger=(side,s
   pivot.quaternion.copy(saved);pivot.updateWorldMatrix(false,true);return before;
  }
  function apply(seconds){
-  stats.frames++;
+  stats.frames++;refresh();
   const fingerDepth=Math.max(...sides.map(fingerScore));
   if(fingerDepth>0)stats.fingerFrames++;
   stats.maxFingerProximity=Math.max(stats.maxFingerProximity,fingerDepth);

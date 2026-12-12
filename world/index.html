@@ -5567,7 +5567,7 @@ if(worldAccess())try{
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.
 try{
- const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=11');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=12');
  const {createDailyArcadeRewards,dailyWindow}=await import('./daily-arcade-quest.mjs?v=1');
  const {createPlayerProfileStore}=await import('./player-profile.mjs');
  const dailyMapRewards=createDailyArcadeRewards({wallet:withCoinWallet,profile:createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess})});

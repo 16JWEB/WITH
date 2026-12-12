@@ -9,6 +9,7 @@ on:
       - 'world/dance-motion-catalog.mjs'
       - 'world/assets/motion/firestarter-*'
       - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/test-firestarter-shared-release.mjs'
       - '.github/workflows/firestarter-native-quality.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'world/pmx-body-clearance.mjs'
       - 'world/pmx-limb-clearance.mjs'
       - 'tools/test-firestarter-native-quality.mjs'
+      - 'tools/test-firestarter-shared-release.mjs'
       - '.github/workflows/firestarter-native-quality.yml'
   workflow_dispatch:
 permissions:

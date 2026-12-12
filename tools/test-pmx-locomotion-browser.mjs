@@ -35,12 +35,15 @@ try{
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    {
     const {bindPmxArrest2Source}=await import('/world/pmx-arrest2-source.mjs?v=master-polish1');
+    const {createGarmentIntersectionAudit}=await import('/world/pmx-garment-audit.mjs');
+    const garmentAudit=createGarmentIntersectionAudit(T,mesh,wardrobe);
     const dance=await bindPmxArrest2Source(T,mesh,()=>true);
     const bones=mesh.skeleton.bones,rootNames=new Set(['全ての親','センター','グルーブ']);
     const stable=bones.filter(b=>!rootNames.has(b.name.normalize('NFKC'))).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
     let maxDrift=0,frames=0;
     for(let i=0;i<2472;i++){
      dance.apply(i/60);
+     if(i%60===0||i===2471)garmentAudit.inspect();
      for(const {b,p,s} of stable){
       maxDrift=Math.max(maxDrift,b.position.distanceTo(p),b.scale.distanceTo(s));
       if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error('Invalid dance rotation '+b.name+' frame '+i);
@@ -65,7 +68,8 @@ try{
     if(!clearance||clearance.frames!==2472||clearance.corrected>clearance.attempted||clearance.residual>clearance.attempted||!Number.isFinite(clearance.maxAfter)||clearance.maxAfter>clearance.maxBefore+1e-8||clearance.resets<2||!Number.isFinite(clearance.maxCorrectionStepDegrees)||clearance.maxCorrectionDegrees>8.001||clearance.maxCorrectionStepDegrees>8.001)throw Error(id+' body clearance audit '+JSON.stringify(clearance));
     const limb=d.limbClearance;
     if(!limb||limb.frames!==2472||d.fingerPairCount!==20||limb.legCorrected>limb.legAttempts||limb.legAttempts>limb.legFrames||limb.legResidual>limb.legFrames||limb.fingerFrames>limb.frames||!Number.isFinite(limb.maxFingerProximity)||limb.maxFingerProximity>1||!Number.isFinite(limb.maxFingerAfter)||limb.maxFingerAfter>limb.maxFingerProximity+1e-8||limb.fingerProtected+limb.fingerCorrected>limb.fingerFrames*2||!Number.isFinite(limb.maxLegAfter)||limb.maxLegAfter>limb.maxLegBefore+1e-8)throw Error(id+' limb clearance audit '+JSON.stringify(limb));
-    results.push({id:id+'-arrest2',frames,maxDrift,diagnostics:dance.diagnostics});
+    if(garmentAudit.stats.available&&garmentAudit.stats.frames!==43)throw Error(id+' garment sample count '+JSON.stringify(garmentAudit.stats));
+    results.push({id:id+'-arrest2',frames,maxDrift,diagnostics:dance.diagnostics,garmentAudit:garmentAudit.stats});
     dance.dispose();
     const {startArrest2}=await import('/world/arrest2-world-admin.js?v=master-polish1');
     const actualPlay=HTMLMediaElement.prototype.play;let media=null;

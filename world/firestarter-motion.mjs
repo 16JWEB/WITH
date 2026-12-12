@@ -60,9 +60,14 @@ const sides=[
 ];
 const digits=['Thumb','Index','Middle','Ring','Pinky'];
 
+const pointSamplers=new WeakMap();
 function readFrame(T,clip){
-    const points=Array.from({length:70},()=>new T.Vector3());
-    return seconds=>{
+    let byClip=pointSamplers.get(T);if(!byClip){byClip=new WeakMap();pointSamplers.set(T,byClip);}
+    if(byClip.has(clip))return byClip.get(clip);
+    const points=Array.from({length:70},()=>new T.Vector3());let previous=NaN;
+    const sample=seconds=>{
+        if(seconds===previous)return points;
+        previous=seconds;
         const t=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1);
         const frame=Math.floor(t),u=t-frame,a=frame*210,b=Math.min(frame+1,clip.count-1)*210;
         for(let i=0;i<points.length;i++){
@@ -71,7 +76,7 @@ function readFrame(T,clip){
             points[i].set(at(0),at(1),at(2));
         }
         return points;
-    };
+    };byClip.set(clip,sample);return sample;
 }
 
 function frameBasis(T,along,across){
@@ -342,10 +347,9 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  function bodyHeight(){
   const mesh=body??rig.getObjectByName('Sculpted seamless head and body');
   if(!mesh?.geometry)return Math.min(...parts.map(minFoot));
-  mesh.geometry.computeBoundingBox();const b=mesh.geometry.boundingBox;let y=Infinity;
-  for(const x of [b.min.x,b.max.x])for(const yy of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
-   const p=V().set(x,yy,z).applyMatrix4(mesh.matrixWorld);y=Math.min(y,p.y-(heightAt?heightAt(p.x,p.z):baseFloor));
-  }
+  const g=mesh.geometry.attributes.position,p=V();if(!g?.count)return Math.min(...parts.map(minFoot));let y=Infinity;
+  const stride=Math.max(1,Math.floor(g.count/1400));
+  for(let i=0;i<g.count;i+=stride){mesh.getVertexPosition(i,p);p.applyMatrix4(mesh.matrixWorld);y=Math.min(y,p.y-(heightAt?heightAt(p.x,p.z):baseFloor));}
   return y;
  }
  let lastTime=0,disposed=false;

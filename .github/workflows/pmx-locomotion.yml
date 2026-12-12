@@ -8,6 +8,7 @@ on:
       - 'world/arrest2-world-admin.js'
       - 'world/pmx-arrest2-source.mjs'
       - 'world/pmx-body-clearance.mjs'
+      - 'world/pmx-limb-clearance.mjs'
       - 'world/*pmx*admin.mjs'
       - 'world/*locomotion-admin.mjs'
       - 'world/assets/character-test/**'

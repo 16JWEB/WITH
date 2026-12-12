@@ -22,3 +22,9 @@ for(const [mode,size,n,expected,cap] of [['normal',4,12,42,60],['hard',6,18,97,1
  assert.equal(matchingBreakdown(mode,size*2,true,size,0,2).comboBonus,{normal:3,hard:5,hell:8}[mode]);}
 assert.equal(accuracy(8,2),.8);assert.equal(accuracy(0,0),0);assert.equal(rewardFor('normal',0,true,0,0,0),0);
 console.log('Matching page rewards, streak bonuses, fever, caps, accuracy and abort verified');
+
+// Verify fever boundaries used by the visual effects correspond to earned rewards.
+const fxRound=createMatching({pool:mp,size:8,mixed:true,random:()=>.42});
+for(let n=1;n<=7;n++){const word=fxRound.board.words.find(w=>!fxRound.board.matched.has(w.id));assert(fxRound.match(word.id,word.id).ok);assert.equal(fxRound.state.feverHits,n<5?0:n-4);}
+const lastWord=fxRound.board.words.find(w=>!fxRound.board.matched.has(w.id));assert(fxRound.match(lastWord.id,lastWord.id).complete);assert.equal(fxRound.state.feverHits,3);assert(fxRound.next());const [first,second]=fxRound.board.words;assert.equal(fxRound.match(first.id,second.id).ok,false);assert.equal(fxRound.state.combo,0);assert.equal(isFever(fxRound.state.combo+1),false);
+console.log('Matching fever visual boundary and wrong-answer reset verified');

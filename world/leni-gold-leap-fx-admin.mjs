@@ -25,10 +25,15 @@ export function createLeniGoldLeap(T,group){
  function update(dt,kind,p,target){
   if(kind==='prep'){reset();return;}
   if(kind==='flight'){
-   if(state!=='flight'){state='flight';age=0;}
-   place(target);root.visible=true;material.opacity=Math.min(.92,p*3.5);seal.scale.setScalar(.85+.15*Math.min(1,p*3));beamMat.opacity=ringMat.opacity=sparkMat.opacity=0;return;
+   if(state!=='flight'){
+    state='flight';age=0;
+    // A missing forecast must never fall back to a moving foot decal.
+    root.visible=!!target&&[target.x,target.y,target.z].every(Number.isFinite);
+    if(root.visible)place(target);
+   }
+   material.opacity=.80+.12*Math.min(1,p*3);seal.scale.setScalar(1);beamMat.opacity=ringMat.opacity=sparkMat.opacity=0;return;
   }
-  if(kind==='land'&&state!=='land'&&state!=='spent'){state='land';age=0;place(null);root.visible=true;}
+  if(kind==='land'&&state!=='land'&&state!=='spent'){state='land';age=0;place(target);root.visible=true;seal.scale.setScalar(1);}
   if(state==='land'){
    age+=dt;const u=Math.min(1,age/.68),burst=Math.max(0,1-age/.36);
    material.opacity=.92*(1-u);beamMat.opacity=.85*burst;ringMat.opacity=.9*burst;sparkMat.opacity=.95*(1-u);beam.scale.set(.8+u*.65,1+u*.4,.8+u*.65);ring.scale.setScalar(.35+2.1*u);

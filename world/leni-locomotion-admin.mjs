@@ -1,4 +1,4 @@
-import {createLeniGoldLeap} from './leni-gold-leap-fx-admin.mjs?v=1';
+import {createLeniGoldLeap} from './leni-gold-leap-fx-admin.mjs?v=2';
 // Leni-only authored locomotion candidate. No extracted joint measurements.
 export function createLeniLocomotion(T,{mesh,group}){
  const bones=mesh.skeleton.bones,byName=new Map(bones.map(b=>[b.name,b]));

@@ -4,13 +4,19 @@ import {createArrestRig,loadArrestMotion} from './usagi-arrest-player.js';
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 const loopPauseMs=1000, endingHoldMs=250;
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi'}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',productId='arrest2'}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
-    const audio=new Audio(audioFile);
+    const firestarter=productId==='firestarter'
+        ?await import('./firestarter-motion.mjs')
+        :null;
+    const audio=new Audio(firestarter?new URL(firestarter.FIRESTARTER_AUDIO,import.meta.url):audioFile);
     audio.preload='auto';
     const nativeRig=characterId!=='usagi';
     let motion;
-    if(characterId==='leni'){
+    if(firestarter){
+        const clip=await firestarter.loadFirestarterMotion();
+        motion=nativeRig?firestarter.bindHumanoidFirestarter(T,original,clip,original.parent):firestarter.createUsagiFirestarter(T,clip);
+    }else if(characterId==='leni'){
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
@@ -27,7 +33,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     }
 
     const carrier=new T.Group();
-    carrier.name='Arrest2 rehearsal';
+    carrier.name=firestarter?'FIRESTARTER':'Arrest2 rehearsal';
     if(!nativeRig)carrier.add(motion.group);
     let active=true;
     let timer=null;
@@ -89,6 +95,3 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         throw error;
     }
 }
-
-
-

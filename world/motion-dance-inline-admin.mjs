@@ -1,17 +1,15 @@
-// Existing Usagi motion candidates only. No navigation or additional WebGL renderer.
-import {createMojiriDance} from './mojiri-dance-admin.js';
-import {firestarterDancePose,FIRESTARTER_DURATION} from './firestarter-dance-admin.js';
-export const tracks={firestarter:{duration:FIRESTARTER_DURATION,audio:'./assets/firestarter/FIRESTARTER_16s.m4a'},arrest:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'},arrest2:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'}};
-export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirty,status}){
+import {createUsagiFirestarter,loadFirestarterMotion,FIRESTARTER_AUDIO,FIRESTARTER_DURATION} from './firestarter-motion.mjs';
+export const tracks={firestarter:{duration:FIRESTARTER_DURATION,audio:FIRESTARTER_AUDIO},arrest:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'},arrest2:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'}};
+export function createInlineDance(T,{scene,rig,host,canAccess,dirty,status}){
  const bar=document.createElement('div');bar.className='dance-transport';bar.hidden=true;
  const toggle=document.createElement('button'),seek=document.createElement('input'),time=document.createElement('span');
  toggle.type='button';toggle.textContent='재생';seek.type='range';seek.min='0';seek.step='.01';seek.value='0';seek.setAttribute('aria-label','춤 재생 위치');bar.append(toggle,seek,time);host.append(bar);
- const audio=new Audio();audio.preload='auto';let selected=null,controller=null,arrest=null,arrest2=null,playing=false,at=0,last=0,serial=0,loading=false,silent=false,fit=null,mediaAttempt=0;
+ const audio=new Audio();audio.preload='auto';let selected=null,arrest=null,arrest2=null,playing=false,at=0,last=0,serial=0,loading=false,silent=false,fit=null,mediaAttempt=0;
  const fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
  const update=()=>{toggle.textContent=playing?'일시정지':'재생';seek.value=String(at);time.textContent=fmt(at)+' / '+fmt(selected?tracks[selected].duration:0);};
  function pause(){mediaAttempt++;playing=false;audio.pause();update();}
- function clear(){serial++;loading=false;pause();audio.removeAttribute('src');audio.load();controller?.stop(true);controller=null;if(arrest){scene.remove(arrest.usagi.group);arrest.usagi.dispose();arrest.trial.dispose();arrest=null;}if(arrest2){arrest2.dispose();arrest2=null;}rig.visible=true;selected=null;fit=null;at=0;bar.hidden=true;dirty();}
- function apply(t){if(!selected||loading)return;if(selected==='firestarter'){if(!controller.active)controller.start();controller.tick(.016,0,t);}else if(arrest2){arrest2.apply(t);}else if(arrest){const frame=Math.min(1235,Math.max(0,t*30));arrest.trial.apply(frame);arrest.usagi.apply(arrest.trial.target,frame);}dirty();}
+ function clear(){serial++;loading=false;pause();audio.removeAttribute('src');audio.load();if(arrest){scene.remove(arrest.usagi.group);arrest.usagi.dispose();arrest.trial.dispose();arrest=null;}if(arrest2){arrest2.dispose();arrest2=null;}rig.visible=true;selected=null;fit=null;at=0;bar.hidden=true;dirty();}
+ function apply(t){if(!selected||loading)return;if(arrest2){arrest2.apply(t);}else if(arrest){const frame=Math.min(1235,Math.max(0,t*30));arrest.trial.apply(frame);arrest.usagi.apply(arrest.trial.target,frame);}dirty();}
  function requestAudio(){
   const attempt=++mediaAttempt,token=serial;silent=false;audio.muted=false;audio.volume=1;
   return audio.play().then(()=>{if(token===serial&&attempt===mediaAttempt){silent=false;status('우사기 · 음원 연결');}},e=>{if(token===serial&&attempt===mediaAttempt){silent=true;status('음원 재생 실패 · 재생 버튼으로 다시 시도');last=performance.now();}});
@@ -27,9 +25,10 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
   const activation=requestAudio();
   try{
    if(id==='firestarter'){
-    const p=prepare();reset(p);
-    controller=createMojiriDance(T,{rig,limbs:p.bridge.limbs,ears:p.pe,heightAt:()=>0,pose:firestarterDancePose,duration:tracks[id].duration,advancedContact:true,oneShot:false});
-    if(!controller.start())throw Error('우사기 관절 연결 실패');
+    const buffer=await loadFirestarterMotion();
+    if(token!==serial||!canAccess())return;
+    arrest2=createUsagiFirestarter(T,buffer);
+    scene.add(arrest2.group);rig.visible=false;
    }else if(id==='arrest2'){
     const [runtime,products]=await Promise.all([import('./usagi-arrest-player.js'),import('./motion-academy-products.js')]);
     const buffer=await runtime.loadArrestMotion(products.ARREST2_MOTION);

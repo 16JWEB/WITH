@@ -16,3 +16,22 @@ export function dailyProgress(results,now=Date.now()){
  }
  return {...window,games:PLAY_BONUS_GAMES.map(game=>({game,count:counts[game],complete:counts[game]>=DAILY_TARGET,rewardId:'daily-arcade-v1:'+window.date+':'+game}))};
 }
+
+ // The wallet and profile use independent idempotent receipts. Retry after a partial failure.
+ export function createDailyArcadeRewards({wallet,profile,locks=globalThis.navigator?.locks,clock=Date.now}){
+  async function settle(now=clock()){
+   const window=dailyWindow(now);
+   const response=await wallet.readGameResults({since:Math.max(0,window.since),until:window.until});
+   if(!response?.ok)throw Error('daily result storage');
+   const progress=dailyProgress(response.results,now),rewards=[];
+   for(const game of progress.games.filter(g=>g.complete)){
+    const coin=await wallet.earn({source:'quest',id:game.rewardId,amount:DAILY_REWARD});
+    if(!coin?.ok)throw Error('daily coin storage');
+    const apply=()=>profile.award({id:game.rewardId,amount:DAILY_REWARD,actor:'player'});
+    const exp=await (locks?.request?locks.request(profile.key,apply):Promise.resolve().then(apply));
+    rewards.push({game:game.game,coins:coin.duplicate?0:DAILY_REWARD,exp:exp.awarded});
+   }
+   return {...progress,rewards};
+  }
+  return {settle};
+ }

@@ -1,6 +1,20 @@
-import {isFever,rewardBreakdown} from './arcade-combo-reward.js?v=1';
 // Admin sentence game: preserve legacy question IDs, accept curated alternative orders, use validated mirror pools.
-export const MODES=Object.freeze({normal:{min:3,max:5,selectMax:4,extra:0,coin:1},hard:{min:6,max:10,selectMax:7,extra:0,coin:1.5},hell:{min:6,max:10,selectMax:10,extra:3,coin:2}});
+const modeConfig=(min,max,selectMax,extra,coin,completionBonus,fever,cap,tiers)=>Object.freeze({min,max,selectMax,extra,coin,completionBonus,fever,cap,tiers:Object.freeze(tiers.map(Object.freeze))});
+export const MODES=Object.freeze({
+ normal:modeConfig(3,5,4,0,1,0,3,72,[[3,4],[5,6],[8,8],[10,12]]),
+ hard:modeConfig(6,10,7,0,1.5,0,4,150,[[2,8],[4,12],[6,18],[8,24]]),
+ hell:modeConfig(6,10,10,3,2,5,5,240,[[2,10],[3,16],[5,24],[7,35]])
+});
+// Fever is awarded on correct answers 3,4,6,7,... within each continuous streak.
+export const isFever=combo=>Number.isSafeInteger(combo)&&combo>=3&&combo%3<2;
+export function alchemistReward({score,words,best,feverHits},mode,completed=true){
+ const m=MODES[mode];if(!m)throw Error('Invalid mode');
+ if(!completed)return {base:0,completionBonus:0,comboBonus:0,feverBonus:0,raw:0,cap:m.cap,amount:0};
+ if(![score,words,best,feverHits].every(n=>Number.isSafeInteger(n)&&n>=0)||best>score||feverHits>score||words<score*3||words>score*m.selectMax)throw Error('Invalid reward stats');
+ const base=Math.floor(words*m.coin),completionBonus=score*m.completionBonus,comboBonus=m.tiers.reduce((sum,[threshold,coins])=>sum+(best>=threshold?coins:0),0),feverBonus=feverHits*m.fever,raw=base+completionBonus+comboBonus+feverBonus;
+ return {base,completionBonus,comboBonus,feverBonus,raw,cap:m.cap,amount:Math.min(m.cap,raw)};
+}
+export const rewardText=r=>'기본 '+r.base+(r.completionBonus?' · 방해 해결 +'+r.completionBonus:'')+' · 콤보 +'+r.comboBonus+' · 피버 +'+r.feverBonus+(r.raw>r.cap?' · 상한 '+r.cap+' 적용':'');
 const short=[
  ['나는 음악을 좋아한다.','I like music.'],['그녀는 매일 달린다.','She runs daily.'],['우리는 학교에 간다.','We go to school.'],['그는 책을 읽는다.','He reads books.'],['나는 사과를 먹는다.','I eat apples.'],['하늘은 파랗다.','The sky is blue.'],['그들은 축구를 한다.','They play soccer.'],['나는 물이 필요하다.','I need water.'],['문을 열어 주세요.','Please open the door.','Open the door please.'],['내 개는 작다.','My dog is small.'],['나는 영어를 공부한다.','I study English.'],['그녀는 피아노를 친다.','She plays the piano.'],['오늘은 춥다.','It is cold today.','Today it is cold.'],['그는 수영을 할 수 있다.','He can swim.'],['우리는 행복하다.','We are happy.'],['나는 집에 가고 싶다.','I want to go home.'],['이것은 내 가방이다.','This is my bag.'],['그녀는 차를 마신다.','She drinks tea.'],['나는 고양이 두 마리가 있다.','I have two cats.'],['그는 일찍 일어난다.','He gets up early.'],['눈이 내리고 있다.','It is snowing.'],['나는 버스를 기다린다.','I wait for the bus.'],['우리는 점심을 만들었다.','We made lunch.'],['그것은 아주 귀엽다.','It is very cute.']
 ];
@@ -65,19 +79,19 @@ export function createRound(mode,random=Math.random,pool=QUESTIONS){
  if(!MODES[mode])throw Error('Invalid mode');
  const deck=shuffle(pool.filter(q=>{const n=tokenize(q.en).length;return n>=3&&n<=10;}),random);
  if(!deck.length)throw Error('Empty question pool');
- let index=0,score=0,combo=0,best=0,feverHits=0,wrong=0,done=false;const records=[];
+ let index=0,score=0,words=0,combo=0,best=0,feverHits=0,wrong=0,done=false;const records=[];
  function next(){const q=deck[index];return q?createPuzzle(q,mode,random):null;}
  let current=next();
- return {get current(){return current;},get state(){return {score,combo,best,feverHits,wrong,index,done,records:[...records]};},
+ return {get current(){return current;},get state(){return {score,words,combo,best,feverHits,wrong,index,done,records:[...records]};},
  submit(ids){
   if(done||!current||ids.length!==current.needed||new Set(ids).size!==ids.length)return {valid:false};
   const chosen=ids.map(id=>current.tiles.find(t=>t.id===id));if(chosen.some(t=>!t))return {valid:false};
   let j=0;const full=current.slots.map(w=>w===null?chosen[j++].word:w),answer=tokenize(full.join(' ')).join(' '),q=current.q;
   const accepted=q.answers.find(s=>tokenize(s).join(' ')===answer);
   if(!accepted){wrong++;combo=0;return {valid:true,ok:false};}
-  score++;combo++;best=Math.max(best,combo);if(isFever(combo))feverHits++;
+  score++;words+=current.needed;combo++;best=Math.max(best,combo);if(isFever(combo))feverHits++;
   records.push({id:q.id,correct:true,answer:full.join(' ')});index++;current=next();if(!current)done=true;return {valid:true,ok:true,q,answer:accepted};
  },
  skip(){if(done||!current)return false;records.push({id:current.q.id,correct:false});combo=0;index++;current=next();if(!current)done=true;return true;},
- breakdown(aborted=false){return rewardBreakdown(score,best,feverHits,MODES[mode].coin,!aborted);},reward(aborted=false){return rewardBreakdown(score,best,feverHits,MODES[mode].coin,!aborted).amount;}};
+ breakdown(aborted=false){return alchemistReward({score,words,best,feverHits},mode,!aborted);},reward(aborted=false){return alchemistReward({score,words,best,feverHits},mode,!aborted).amount;}};
 }

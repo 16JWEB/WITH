@@ -1,5 +1,5 @@
 // Build a lightweight game-only view of the existing mirror. No extra dataset or sync job.
-import {QUESTIONS,MODES,tokenize,validate} from './word-alchemist-engine.js?v=4';
+import {QUESTIONS,MODES,tokenize,validate} from './word-alchemist-engine.js?v=5';
 const LEVELS=['elementary','middle','high'];
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);
 const clean=s=>String(s).normalize('NFKC').replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ');

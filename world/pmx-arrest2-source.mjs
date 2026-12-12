@@ -1,5 +1,6 @@
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
+import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=1';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=2';
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
@@ -61,7 +62,8 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  const teaching=createLeniArrest2Fix(T,rig,{correctNeck:false});
  if(teaching.mappedHands!==2)throw Error('Teaching requires both 15-joint PMX hands');
  const bodyClearance=createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm:aimArrest2Arm});
- const diagnostics={bodyClearance:bodyClearance?.stats??null,source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
+ const limbClearance=createPmxLimbClearance(T,rig,{sides,aimArm:aimArrest2Arm});
+ const diagnostics={limbClearance:limbClearance?.stats??null,fingerPairCount:limbClearance?.fingerPairCount??0,bodyClearance:bodyClearance?.stats??null,source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
  function aim(b,child,d){
   if(!b||!child||d.lengthSq()<1e-10)return;
   const old=vec(p(b),p(child)).normalize();if(old.lengthSq()<.9)return;
@@ -114,6 +116,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   // on this character's native palm axes, exactly as on Leni.
   teaching(seconds);
   bodyClearance?.apply(seconds);
+  limbClearance?.apply();
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }

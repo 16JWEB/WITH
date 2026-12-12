@@ -65,7 +65,7 @@ try{
     const d=dance.diagnostics;
     if(!(d.source==='arrest2-shared.motion'&&d.teachingHands===2&&d.frames===2472&&d.authoredFrames===736&&d.cutResets===2&&d.contactSamples>0&&d.maxFootPitch<=65.001))throw Error('Direct source audit '+JSON.stringify(d));
     const clearance=d.bodyClearance;
-    if(!clearance||clearance.frames!==2472||clearance.corrected>clearance.attempted||clearance.residual>clearance.attempted||!Number.isFinite(clearance.maxAfter)||clearance.maxAfter>clearance.maxBefore+1e-8||clearance.resets<2||!Number.isFinite(clearance.maxCorrectionStepDegrees)||clearance.maxCorrectionDegrees>8.001||clearance.maxCorrectionStepDegrees>8.001)throw Error(id+' body clearance audit '+JSON.stringify(clearance));
+    if(!clearance||clearance.frames!==2472||clearance.corrected>clearance.attempted||clearance.residual>clearance.attempted||!Number.isFinite(clearance.maxAfter)||clearance.maxAfter>clearance.maxBefore+1e-8||clearance.resets<2||!Number.isFinite(clearance.maxCorrectionStepDegrees)||clearance.maxCorrectionDegrees>8.001||clearance.maxCorrectionStepDegrees>8.001||clearance.clearFastPath<=0||clearance.poseChecks>clearance.frames*4||clearance.poseChecks<clearance.frames*2)throw Error(id+' body clearance audit '+JSON.stringify(clearance));
     const limb=d.limbClearance;
     if(!limb||limb.frames!==2472||d.fingerPairCount!==20||limb.legCorrected>limb.legAttempts||limb.legAttempts>limb.legFrames||limb.legResidual>limb.legFrames||limb.fingerFrames>limb.frames||!Number.isFinite(limb.maxFingerProximity)||limb.maxFingerProximity>1||!Number.isFinite(limb.maxFingerAfter)||limb.maxFingerAfter>limb.maxFingerProximity+1e-8||limb.fingerProtected+limb.fingerCorrected>limb.fingerFrames*2||!Number.isFinite(limb.maxLegAfter)||limb.maxLegAfter>limb.maxLegBefore+1e-8)throw Error(id+' limb clearance audit '+JSON.stringify(limb));
     if(garmentAudit.stats.available&&garmentAudit.stats.frames!==43)throw Error(id+' garment sample count '+JSON.stringify(garmentAudit.stats));
@@ -138,10 +138,13 @@ try{
    clock.begin('firestarter');
    const samples=[0,.25,1,3,5.25,7.18,7.9,8.01,10,12,14,16,17.5];
    let independent=0,cacheEvaluations=0,cacheHits=0;
+   const poseTimes=[];
    for(const [i,t] of samples.entries()){
     const frame=clock.sample(t,{ready:true,recovering:t>16});
     const before=members[0].member.sourceStats;
+    const poseStart=performance.now();
     for(const {member} of members)member.update(1/60,{danceFrame:frame});
+    poseTimes.push(performance.now()-poseStart);
     const after=members[0].member.sourceStats;
     if(i>0){if(after.evaluations-before.evaluations!==1||after.hits-before.hits!==4)throw Error('Formation source cache divergence');cacheEvaluations++;cacheHits+=4;}
     for(const {member,root,rootPosition} of members){
@@ -157,7 +160,7 @@ try{
    const gap=clock.gap();for(const {member} of members){member.update(0,{danceFrame:gap,blocked:true,speed:0});if(member.motionMode==='dance')throw Error('Formation gap did not release motion');}
    clock.begin('firestarter',{repeat:true});const replay=clock.sample(0);
    for(const {member} of members){member.update(0,{danceFrame:replay});if(member.danceSampleTime!==0||member.danceClearanceStats.body.frames!==samples.length+1)throw Error('Formation repeat failed');member.stopDance();if(member.danceSampleTime!==null)throw Error('Formation stop failed');}
-   results.push({id:'five-native-firestarter-formation',members:5,independent,cacheEvaluations,cacheHits,uniqueBones:boneSet.size});
+   results.push({id:'five-native-firestarter-formation',members:5,independent,cacheEvaluations,cacheHits,uniqueBones:boneSet.size,poseMsMedian:poseTimes.slice().sort((a,b)=>a-b)[Math.floor(poseTimes.length/2)],poseMsMax:Math.max(...poseTimes),clearFastPath:stats.reduce((sum,s)=>sum+s.clearFastPath,0)});
    // Exercise the exact source pose factory intended for the separate Arrest2
    // one-audio formation session; no duplication of its orchestration code.
    const {createArrest2Pose}=await import('/world/arrest2-world-admin.js?v=shared-review');

@@ -30,8 +30,9 @@ export function createFelixLocomotion(T,{mesh,group}){
  const restPitch=torsoPitch(),uprightPitch=clamp(restPitch,-2*rad,2*rad);
  // Rotate the visual body about the pelvis, not the feet or the world travel root.
  const aerialPivot=group.worldToLocal(waist.getWorldPosition(V()));
- function setAerial(roll,yaw){
-  const q=Q().setFromAxisAngle(V().set(1,0,0),roll).multiply(Q().setFromAxisAngle(V().set(0,1,0),yaw));
+ function setAerial(pitch){
+  // The forward travel plane is the carrier's Y/Z plane. Never yaw the body sideways.
+  const q=Q().setFromAxisAngle(V().set(1,0,0),pitch);
   mesh.quaternion.copy(baseMeshQ).premultiply(q).normalize();
   mesh.position.copy(baseMeshP).sub(aerialPivot).applyQuaternion(q).add(aerialPivot);
  }
@@ -70,38 +71,43 @@ export function createFelixLocomotion(T,{mesh,group}){
  function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
   const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
-  if(next!==mode){from=capture();age=0;if(next==='skill-prep')lead=Math.sin(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.sin(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
+  if(next!==mode){from=capture();age=0;if(next==='skill-prep')lead=Math.cos(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.cos(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
   age+=dt;landing+=dt;lastAir=air;
   const moving=mode==='ground'&&!blocked&&speed>.09;
   const mix=(v,target)=>v+(target-v)*(1-Math.exp(-12*dt));
   gait=mix(gait,moving?1:0);run=mix(run,moving&&dash?1:0);
   if(moving)phase=Number.isFinite(gaitPhase)?((gaitPhase%1)+1)%1:(phase+dt/(dash?.60:.91))%1;
   const a=phase*2*Math.PI,amp=gait,fast=run,swing=Math.sin(a);
-  setSpin(0);let aerialRoll=0,aerialYaw=0;
+  setSpin(0);let aerialRoll=0;
   for(const b of controlled)b.quaternion.copy(rest.get(b));
   if(mode.startsWith('skill-')){
    const kind=dashJump.stage,p=clamp(Number(dashJump.progress)||0,0,1);
    const prep=kind==='prep'?smooth(p):0,flight=kind==='flight'?1:0,land=kind==='land'?1:0;
-   // Aerial: running entry, one-foot drive, open scissor legs, forward
-   // somersault with a side-facing torso, sequential landing. No yaw-only spin.
-   const lift=flight?smooth(p/.18)*(1-smooth((p-.78)/.22)):0;
-   const coil=prep+(flight?1-smooth(p/.16):0);
-   const absorb=land?Math.sin(Math.PI*smooth(p)):0;
-   const scissor=flight?smooth((p-.06)/.24)*(1-smooth((p-.70)/.28)):0;
-   const exit=flight?smooth((p-.75)/.25):land?1-smooth(p):0;
-   const turn=lead*(32*coil+68*lift*(1-coil));
-   aerialRoll=flight?front*Math.PI*2*smooth((p-.035)/.91):0;
-   aerialYaw=turn*rad;
-   rotate(waist,front*(12*coil+6*lift+8*absorb),lead*8*lift,lead*5*lift);
-   rotate(hips,0,-lead*7*lift,lead*7*scissor);
-   rotate(spine,front*(23*coil+7*lift+22*absorb),lead*10*coil,lead*10*lift);
-   rotate(chest,0,-lead*8*lift,0);rotate(head,-front*(7*coil+8*lift),0,0);
+   // Reference: drive one foot into the floor, swing the rear leg up and
+   // over in the direction of travel, then follow with the support leg.
+   // Hip flexion/extension is sagittal, NOT a sideways straddle.
+   const samplePose=(keys,t)=>{let j=1;while(j<keys.length-1&&t>keys[j][0])j++;const a=keys[j-1],b=keys[j],u=smooth((t-a[0])/Math.max(1e-6,b[0]-a[0]));return a.slice(1).map((v,i)=>v+(b[i+1]-v)*u);};
+   // [phase, swing hip, knee, push hip, knee, torso lean, swing arm, push arm]
+   const pose=kind==='prep'?samplePose([
+    [0,-15,22,24,32,12,-18,35],[.45,-34,18,22,39,29,-45,30],[1,-65,16,8,6,48,-62,10]
+   ],p):kind==='flight'?samplePose([
+    [0,-65,16,8,6,48,-62,10],[.18,-100,10,25,22,28,-46,4],
+    [.43,-76,8,70,12,10,-30,-10],[.65,-48,8,65,18,8,-20,8],
+    [.86,8,10,-22,45,16,5,24],[1,26,16,-32,55,23,18,32]
+   ],p):samplePose([
+    [0,26,16,-32,55,23,18,32],[.30,20,36,-20,50,35,9,24],
+    [.65,4,21,14,32,16,-12,18],[1,-12,8,22,18,6,-15,20]
+   ],p);
+   const [kickHip,kickKnee,pushHip,pushKnee,lean,kickArm,pushArm]=pose;
+   aerialRoll=flight?front*Math.PI*2*smooth((p-.025)/.94):0;
+   // Keep shoulder, pelvis and face forward; the only whole-body rotation is pitch.
+   rotate(waist,front*lean*.28,0,0);
+   rotate(hips,0,0,0);
+   rotate(spine,front*lean*.72,0,0);
+   rotate(chest,0,0,0);rotate(head,-front*Math.min(12,lean*.28),0,0);
    for(const s of sides){
-    const primary=s.d===lead;
-    const hip=primary?36*coil+70*scissor+18*exit+16*absorb:-26*coil-66*scissor-12*exit+14*absorb;
-    const knee=primary?37*coil+12*scissor+12*exit+34*absorb:19*coil+9*scissor+24*exit+30*absorb;
-    const arm=primary?-48*coil-25*lift+10*absorb:33*coil+22*lift+14*absorb;
-    limbs(s,hip,knee,arm,23+38*lift,.15+.22*lift,primary?-8*lift:12*lift,lead*(primary?14:-14)*scissor);
+    const kicking=s.d===lead,hip=kicking?kickHip:pushHip,knee=kicking?kickKnee:pushKnee,arm=kicking?kickArm:pushArm;
+    limbs(s,hip,knee,arm,kind==='flight'?36:24,.09,kicking?6:12,0);
    }
   }else if(mode!=='ground'){
    const rising=smooth(Math.max(0,verticalSpeed)/4.7),fall=smooth(Math.max(0,-verticalSpeed)/4.7),apex=1-Math.max(rising,fall);
@@ -130,7 +136,7 @@ export function createFelixLocomotion(T,{mesh,group}){
   }
   const duration=mode==='ground'?.20:.12;
   if(from){const u=smooth(age/duration);controlled.forEach((b,i)=>b.quaternion.copy(from[i].clone().slerp(b.quaternion,u)).normalize());if(u>=1)from=null;}
-  if(mode.startsWith('skill-'))setAerial(aerialRoll,aerialYaw);else setSpin(0);
+  if(mode.startsWith('skill-'))setAerial(aerialRoll);else setSpin(0);
   group.position.y=baseY;group.updateMatrixWorld(true);
   // Root height follows the existing world jump. Ground correction is a
   // heel/toe marker approximation, not a measured skinned-surface foot lock.

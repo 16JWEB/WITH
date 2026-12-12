@@ -23,19 +23,24 @@ const initial=snapshot(),geometry=limbs.map(l=>l.arm.skin.geometry);
 const q=degrees=>new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),degrees*Math.PI/180);
 const synthetic=repairRotationTrack(T,[q(0),q(1),q(100),q(2),q(3),q(30),q(60),q(90)]);
 assert(synthetic.stats.maxAfter<synthetic.stats.maxBefore&&synthetic.corrections[2].angleTo(q(0))>1,'Isolated spike not repaired');assert(synthetic.corrections[6].angleTo(q(0))<1e-6,'Continuous turn modified');
+const locked=repairRotationTrack(T,[q(0),q(90),q(0)],{protectedFrames:[true,true,true]});assert.equal(locked.stats.changed,0,'Protected grip altered');
 const rawPose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false,continuity:false});
-const rawPalms=[];for(let i=0;i<clip.count;i++){rawPose.apply(i/clip.fps);rawPalms.push(limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion())));}rawPose.dispose();
+const fingers=()=>limbs.flatMap(l=>l.arm.skin.skeleton.bones.slice(3).map(b=>b.quaternion.clone()));
+const rawPalms=[],rawFingers=[];for(let i=0;i<clip.count;i++){rawPose.apply(i/clip.fps);rawPalms.push(limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion())));rawFingers.push(fingers());}rawPose.dispose();
+assert(rawFingers.every(f=>f.length===30),'Expected 30 real finger bones');
 const source=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body,clearance:false});
 const reference=[];
 for(let i=0;i<clip.count;i++){source.apply(i/clip.fps);reference.push({root:rig.position.clone(),feet:limbs.map(l=>l.leg.bones[2].getWorldPosition(new T.Vector3())),palms:limbs.map(l=>l.arm.bones[2].getWorldQuaternion(new T.Quaternion()))});}
 source.dispose();assert.deepEqual(snapshot(),initial);
 const pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{body});
-const wristSteps=[0,0],wristSpikes=[0,0];
+const wristSteps=[0,0],wristSpikes=[0,0],repairedFingers=[];
+const fingerTracks=pose.fingerContinuityStats;assert(fingerTracks?.length===2&&fingerTracks.every(s=>s.tracks.length===15),'Missing finger continuity tracks');assert(fingerTracks.every(s=>s.tracks.every(t=>t.maxAfter<=t.maxBefore+1e-5)),'Finger continuity track regression');
 const continuity=pose.continuityStats;assert(continuity&&continuity.length===2,'Missing shared continuity track');assert(continuity.flat().every(t=>t.maxAfter<=t.maxBefore+1e-5),'Continuity track regression');console.log('Usagi arm continuity',JSON.stringify(continuity));
 const fixedBoneOffsets=limbs.flatMap(l=>[...l.arm.bones.slice(1),...l.leg.bones.slice(1)]).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
 for(let frame=0;frame<clip.count;frame++){
  const t=frame/clip.fps;
  pose.apply(t);assert(snapshot().flat().every(Number.isFinite),'Nonfinite pose '+t);
+ const digits=fingers();assert(digits.every(q=>Number.isFinite(q.lengthSq())&&Math.abs(q.lengthSq()-1)<1e-4),'Invalid finger rotation '+t);repairedFingers.push(digits);
  const expected=reference[frame];assert(rig.position.distanceTo(expected.root)<1e-6,'Root drift '+t);
  for(let i=0;i<limbs.length;i++){assert(limbs[i].leg.bones[2].getWorldPosition(new T.Vector3()).distanceTo(expected.feet[i])<1e-6,'Foot drift '+t);assert(limbs[i].arm.bones[2].getWorldQuaternion(new T.Quaternion()).angleTo(expected.palms[i])<1e-5,'Palm drift '+t);}
  for(const l of limbs)assert(l.arm.skin.geometry.attributes.position.array.every(Number.isFinite),'Nonfinite hand '+t);
@@ -49,6 +54,13 @@ for(let i=1;i<reference.length;i++)for(let side=0;side<2;side++){
 }
 const rawSteps=[0,0];for(let i=1;i<rawPalms.length;i++)for(let j=0;j<2;j++)rawSteps[j]=Math.max(rawSteps[j],rawPalms[i-1][j].angleTo(rawPalms[i][j])*180/Math.PI);
 console.log('Usagi wrist diagnostic',JSON.stringify({rawSteps,wristSteps,wristSpikes}));
+function digitMotion(seq){let peak=0,sum=0,count=0,spikes=0;for(let i=1;i<seq.length;i++)for(let j=0;j<30;j++){
+ const a=seq[i-1][j],b=seq[i][j],step=a.angleTo(b)*180/Math.PI;peak=Math.max(peak,step);sum+=step;count++;
+ if(i+1<seq.length&&step>25&&b.angleTo(seq[i+1][j])*180/Math.PI>25&&a.angleTo(seq[i+1][j])*180/Math.PI<12)spikes++;
+ }return {peak,mean:sum/count,spikes};}
+const rawDigits=digitMotion(rawFingers),fixedDigits=digitMotion(repairedFingers);
+assert(fixedDigits.peak<=rawDigits.peak+1e-4&&fixedDigits.spikes<=rawDigits.spikes,'Live finger continuity regression');
+console.log('Usagi finger continuity',JSON.stringify({raw:rawDigits,repaired:fixedDigits,tracks:fingerTracks.map(s=>({protected:s.protected,changed:s.tracks.reduce((n,t)=>n+t.changed,0)}))}));
 pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.arm.skin.geometry===geometry[i]));
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});
 assert(controller.start());assert(controller.tick(.016,.016,6.5));assert.equal(controller.sampleTime,6.5);

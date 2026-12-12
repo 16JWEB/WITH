@@ -308,7 +308,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  let priorGift=false;try{priorGift=localStorage.getItem(adminWorld?'WITH.admin.world.christmas-gift.v1':'WITH.world.christmas-gift.v1')!==null;}catch{}
  const {createPortalBook}=await import('./portal-spellbook-admin.js?v=2');
  const portalBook=createPortalBook({admin:adminWorld,legacy:!adminWorld&&(!!savedCheckpoint||priorAvatar||priorGift),canAccess:worldAccess});
- const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await import('./santa-polymorph.mjs?v=mystery-recast1');
+ const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await import('./santa-polymorph.mjs?v=mystery-gather2');
  const santaQuest=createSantaQuest({admin:adminWorld,canAccess:worldAccess,canTest:()=>adminWorld&&hasAdminAccess()&&worldAccess(),readGame:id=>withCoinWallet?.readGamePlay(id,{normalOrHigher:true})});
  const discipleQuest=createDiscipleQuest({santaQuest,canAccess:worldAccess});
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});

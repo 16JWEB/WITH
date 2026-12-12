@@ -1,0 +1,32 @@
+name: FIRESTARTER shared release
+on:
+  pull_request:
+    paths:
+      - 'world/**'
+      - 'tools/test-firestarter-shared-release.mjs'
+      - '.github/workflows/firestarter-shared-release.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'world/dance-motion-catalog.mjs'
+      - 'world/firestarter-motion.mjs'
+      - 'world/assets/motion/firestarter-*'
+      - 'world/assets/firestarter/**'
+      - 'world/leni-firestarter-retarget-admin.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: |
+          for f in world/dance-motion-catalog.mjs world/firestarter-motion.mjs world/firestarter-audio-admin.js world/leni-firestarter-retarget-admin.mjs world/motion-dance-inline-admin.mjs world/original-pmx-local-admin.mjs world/formation-character-admin.mjs world/with-coin.js world/with-dance-products.mjs; do node --check "$f"; done
+          node --input-type=module -e "import fs from 'node:fs';const text=fs.readFileSync('world/index.html','utf8');const modules=[...text.matchAll(/<script\\b[^>]*type=['\\\"]module['\\\"][^>]*>([\\s\\S]*?)<\\/script>/gi)];if(!modules.length)throw Error('No world module');fs.writeFileSync('/tmp/world-inline.mjs',modules.map(m=>m[1]).join('\\n'));"
+          node --check /tmp/world-inline.mjs
+      - run: node tools/test-firestarter-shared-release.mjs

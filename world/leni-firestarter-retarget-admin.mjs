@@ -1,5 +1,5 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
-import {loadRecoveryClip} from './human-recovery-clip-admin.js';
+import {loadFirestarterMotion,bindHumanoidFirestarter,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs';
 import {defs} from './master-motion-admin.js';
 import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
 let pending=null;
@@ -13,8 +13,8 @@ export function getSharedFirestarterSource(T,clip){
  const ordered=[],visiting=new Set();function visit(n){if(done.has(n))return;if(visiting.has(n)||!idx.has(n))throw Error('Invalid source hierarchy '+n);visiting.add(n);const p=parent(n);if(p)visit(p);visiting.delete(n);done.add(n);ordered.push(n);}for(const n of names)visit(n);
  let last=NaN,evaluations=0,hits=0;const result={pos,mirrored};const source={sample(t){const f=Math.max(0,Math.min(clip.count-1,Math.min(clip.duration,Math.max(0,t))*clip.rate));if(f===last){hits++;return result;}const i=Math.floor(f),j=Math.min(i+1,clip.count-1),u=f-i;for(const n of names){const k=idx.get(n)*10,a=i*clip.stride+k,b=j*clip.stride+k;local[n].fromArray(clip.poses,a+3).slerp(tmp.fromArray(clip.poses,b+3),u).normalize();pos[n].fromArray(clip.poses,a).lerp(v.fromArray(clip.poses,b),u);}for(const n of ordered){const p=parent(n),q=world[n];q.copy(p?world[p]:identity).multiply(local[n]);mirrored[n].set(q.x,-q.y,-q.z,q.w).normalize();}last=f;evaluations++;return result;},get evaluations(){return evaluations;},get hits(){return hits;}};byClip.set(clip,source);return source;
 }
-export const preloadLeniFirestarter=()=>pending??=(loadRecoveryClip().catch(e=>{pending=null;throw e;}));
-export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true}){
+export const preloadLeniFirestarter=()=>loadFirestarterMotion();
+function createLegacyLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true}){
  const bones=mesh.skeleton.bones,byName=new Map(bones.map(b=>[b.name,b])),find=(n,i)=>{const b=externalClock?byName.get(n)||byName.get(n.replace(/[０-９]/g,c=>String(c.charCodeAt(0)-65296))):bones[i];if(!b||!externalClock&&b.name!==n)throw Error('PMX 골격 불일치: '+n);return b;};
  const bind=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
  const baseP=group.position.clone(),baseQ=group.quaternion.clone();
@@ -57,4 +57,19 @@ export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{}
  function start(repeat=false){if(externalClock||!canAccess())return false;if(!repeat)cycle=0;const token=++serial;active=true;gap=0;tailAt=0;startAt=performance.now();wait=true;media=false;try{audio.currentTime=0;const p=audio.play();p.then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('레니 FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
  function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(repeatDue(now,gap)){gap=0;cycle++;if(!start(true))stop();}return;}if(wait)return;let t;if(media&&!audio.ended&&!audio.error)t=audio.currentTime;else if(media){if(!tailAt)tailAt=now;t=16+(now-tailAt)/1000;}else t=(now-startAt)/1000;if(t>=clip.duration){sampleTime=clip.duration;audio.pause();restore();gap=repeatDeadline(now);return;}apply(t);}
  return {start,stop,update,sampleAt(t){if(!externalClock||!canAccess()||!Number.isFinite(t))return false;apply(Math.min(clip.duration,Math.max(0,t)));return true;},restore,get mappedBones(){return map.length;},get sourceStats(){return {evaluations:source.evaluations,hits:source.hits};},get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){stop();audio?.removeAttribute('src');audio?.load();}};
+}
+
+// All native world/preview/formation callers share the release loader above.
+// The old explicit legacy clip contract remains available for historical diagnostics.
+export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true}){
+ if(!clip?.positions)return createLegacyLeniFirestarter(T,{mesh,group,clip,canAccess,notify,externalClock,rootTravel});
+ const pose=bindHumanoidFirestarter(T,mesh,clip,group);
+ const audio=externalClock?null:new Audio(FIRESTARTER_AUDIO);if(audio)audio.preload='auto';
+ let active=false,gap=0,startAt=0,serial=0,media=false,wait=false,sampleTime=0,cycle=0,disposed=false,evaluations=0,hits=0,last=NaN;
+ const restore=()=>{pose.dispose();last=NaN;};
+ function apply(t){sampleTime=t;if(last===t){hits++;return;}pose.apply(t);last=t;evaluations++;}
+ function stop(){serial++;active=false;gap=0;wait=false;media=false;audio?.pause();restore();}
+ function start(repeat=false){if(disposed||externalClock||!canAccess())return false;if(!repeat)cycle=0;const token=++serial;active=true;gap=0;startAt=performance.now();wait=true;media=false;restore();try{audio.currentTime=0;audio.play().then(()=>{if(token===serial&&active){wait=false;media=true;startAt=performance.now();}},()=>{if(token===serial&&active){wait=false;media=false;startAt=performance.now();notify('FIRESTARTER · 음원 재생 실패');}});}catch{wait=false;}apply(0);return true;}
+ function update(now){if(!active)return;if(!canAccess()||document.hidden){stop();return;}if(gap){if(repeatDue(now,gap)){cycle++;if(!start(true))stop();}return;}if(wait)return;let t=media&&!audio.error?(audio.ended?FIRESTARTER_DURATION:audio.currentTime):(now-startAt)/1000;if(t>=FIRESTARTER_DURATION){sampleTime=FIRESTARTER_DURATION;audio.pause();restore();gap=repeatDeadline(now);return;}apply(t);}
+ return {start,stop,update,sampleAt(t){if(disposed||!externalClock||!canAccess()||!Number.isFinite(t))return false;apply(Math.min(FIRESTARTER_DURATION,Math.max(0,t)));return true;},restore,get mappedBones(){return mesh.skeleton?.bones.length??0;},get sourceStats(){return {evaluations,hits};},get active(){return active;},get sampleTime(){return sampleTime;},get gap(){return !!gap;},get ready(){return !wait&&!gap;},get cycle(){return cycle;},dispose(){if(disposed)return;stop();disposed=true;audio?.removeAttribute('src');audio?.load();}};
 }

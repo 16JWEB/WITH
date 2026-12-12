@@ -1,7 +1,8 @@
 // Admin-only soundtrack: prefer the verified bundled clip; retain local import as fallback.
-const BUNDLED_URL=new URL('./assets/firestarter/FIRESTARTER_16s.m4a',import.meta.url);
+import {FIRESTARTER_RELEASE,danceAssetURL} from './dance-motion-catalog.mjs';
+const BUNDLED_URL=danceAssetURL(FIRESTARTER_RELEASE.audio);
 // Select the 16-second audio cut from the latest user-provided reference video.
-const DB='WITH.admin.firestarter.audio.v2',KEY='reference',DURATION=16,MAX_BYTES=24*1024*1024;
+const DB='WITH.admin.firestarter.audio.v2',KEY='reference:'+FIRESTARTER_RELEASE.revision,DURATION=FIRESTARTER_RELEASE.duration,MAX_BYTES=24*1024*1024;
 export function validFirestarterDuration(s){return Number.isFinite(s)&&Math.abs(s-DURATION)<=.08;}
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('audio');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('blocked'));});}
 async function readWrite(mode,value){const db=await openDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('audio',mode),store=tx.objectStore('audio'),r=mode==='readonly'?store.get(KEY):store.put(value,KEY);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
@@ -31,7 +32,7 @@ export function createFirestarterAudio({canAccess,onStatus=()=>{}}){
     if(res.ok){
      const blob=await res.blob();
      if(!allowed()||id!==serial)return false;
-     if(blob.size===388185){expected=id+1;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}}
+     if(blob.size>0&&blob.size<=MAX_BYTES){expected=id+1;if(await load(blob)){report('FIRESTARTER 기본 음원 연결 완료');return true;}}
     }
    }catch{}
    if(!allowed()||serial!==expected||ready)return ready;

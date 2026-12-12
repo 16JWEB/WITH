@@ -1,7 +1,7 @@
 // Shared current-character Arrest2 pose; isolated preview, no additional WebGL renderer.
 import {createMojiriDance} from './mojiri-dance-admin.js';
-import {firestarterDancePose,FIRESTARTER_DURATION} from './firestarter-dance-admin.js';
-export const tracks={firestarter:{duration:FIRESTARTER_DURATION,audio:'./assets/firestarter/FIRESTARTER_16s.m4a'},arrest:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'},arrest2:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'}};
+import {FIRESTARTER_TRACK} from './dance-motion-catalog.mjs';
+export const tracks={firestarter:FIRESTARTER_TRACK,arrest:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'},arrest2:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'}};
 export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirty,status,currentCharacter}){
  const bar=document.createElement('div');bar.className='dance-transport';bar.hidden=true;
  const toggle=document.createElement('button'),seek=document.createElement('input'),time=document.createElement('span');
@@ -32,13 +32,17 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
     if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
     characterLabel=target.label;
     if(target.id==='usagi'){
-     const p=prepare();reset(p);
-     controller=createMojiriDance(T,{rig,limbs:p.bridge.limbs,ears:p.pe,heightAt:()=>0,pose:firestarterDancePose,duration:tracks[id].duration,advancedContact:true,oneShot:false});
-     if(!controller.start())throw Error('우사기 관절 연결 실패');
+     let pose;
+     try{
+      const mod=await import('./firestarter-motion.mjs'),clip=await mod.loadFirestarterMotion();
+      if(token!==serial||!canAccess()){target.dispose();return;}
+      pose=mod.bindLiveUsagiFirestarter(T,target.original,target.limbs,clip);
+      nativeFirestarter={group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
+     }catch(e){pose?.dispose();target.dispose();throw e;}
     }else{
      let pose;
      try{
-      const mod=await import('./leni-firestarter-retarget-admin.mjs?v=6'),clip=await mod.preloadLeniFirestarter();
+      const mod=await import('./leni-firestarter-retarget-admin.mjs?v=shared-release1'),clip=await mod.preloadLeniFirestarter();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:false,canAccess:()=>token===serial&&canAccess()});
       nativeFirestarter={id:target.id,group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};

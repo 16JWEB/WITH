@@ -4,10 +4,7 @@ import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=g
 
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null}){
-    if(!canPlay())throw Error('Move to a clear area and stop moving');
-    const audio=primedAudio??new Audio(audioFile);
-    audio.preload='auto';
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0}){
     const nativeRig=characterId!=='usagi';
     let motion;
     if(characterId==='leni'){
@@ -17,7 +14,9 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=master-polish1');
         motion=await bindPmxArrest2Source(T,original,canPlay);
     }else{
-        motion=bindLiveUsagiArrest(T,original,limbs,await loadArrestMotion(ARREST2_MOTION),ARREST2_MOTION);
+        const clip=await loadArrestMotion(ARREST2_MOTION);
+        if(!canPlay())throw Error('Playback was cancelled');
+        motion=bindLiveUsagiArrest(T,original,limbs,clip,ARREST2_MOTION);
     }
     if(!canPlay()){
         motion.dispose();
@@ -25,7 +24,17 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    function applyPose(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
+    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
+    return {duration:motion.duration,apply,dispose(){floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+
+}
+
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null}){
+    if(!canPlay())throw Error('Move to a clear area and stop moving');
+    const audio=primedAudio??new Audio(audioFile);
+    audio.preload='auto';
+    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt});
+    const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
     let active=true;
@@ -42,7 +51,6 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         audio.load();
         carrier.removeFromParent();
         if(started)original.visible=previousVisibility;
-        floorGuard?.dispose();
         motion.dispose();
         original.updateWorldMatrix(true,true);
     }

@@ -54,7 +54,8 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;
  }
- const geos={near:[geometry(false,false),geometry(true,false)],far:[geometry(false,true),geometry(true,true)],distant:[geometry(false,true,true),geometry(true,true,true)]};
+ const lowGeometry=[geometry(false,true),geometry(true,true)];
+ const geos={near:[geometry(false,false),geometry(true,false)],far:lowGeometry,distant:lowGeometry};
  function applyWind(m){m.onBeforeCompile=shader=>{shader.uniforms.tulipWind=wind;shader.vertexShader='uniform float tulipWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
  vec2 p=instanceMatrix[3].xz;
@@ -83,5 +84,6 @@ export function buildTulipGarden(T,{heightAt,roads,compact=false}){
   return b>=0&&b<9&&local>=-.3&&local<=2.58;
  }
  let last=-Infinity,lastScenic=false;
- return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;const scenic=!!camera.userData?.withScenicView;if(scenic===lastScenic&&t>=last&&t-last<.12)return;last=t;lastScenic=scenic;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?13:22,far=compact?130:180;const middle=compact?32:52;let mode=!scenic&&d>far+(c.mode==='off'?-5:5)?'off':d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<11;c.mode=mode;}}};
+ return {root,flowers,path,clearGrass,update(camera,t){wind.value=t;const scenic=!!camera.userData?.withScenicView;// Evaluate every frame so a fast camera turn cannot leave a stale LOD.
+ last=t;lastScenic=scenic;for(const c of chunks){const d=Math.hypot(camera.position.x-c.x,camera.position.z-c.z),near=compact?13:22,far=compact?130:180;const middle=compact?32:52;let mode=d<near+(c.mode==='near'?3:-3)?'near':d<middle+(c.mode==='far'?4:-4)?'far':'distant';c.near.visible=mode==='near';c.far.visible=mode==='far';c.distant.visible=mode==='distant';if(depth)for(const b of c.near.children)b.castShadow=mode==='near'&&d<11;c.mode=mode;}}};
 }

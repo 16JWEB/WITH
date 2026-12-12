@@ -5466,6 +5466,8 @@ try{
  const {createDailyArcadeRewards,dailyWindow}=await import('./daily-arcade-quest.mjs?v=1');
  const {createPlayerProfileStore}=await import('./player-profile.mjs');
  const dailyMapRewards=createDailyArcadeRewards({wallet:withCoinWallet,profile:createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess})});
+ const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=1');
+ connectDailyHistorySettings({stage,wallet:withCoinWallet,profile:createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess}),canAccess:worldAccess});
  let dailyMapResult=null;
  const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
  function dailyMapEntries(){

@@ -124,7 +124,7 @@ function handPoints(p,start){
     return digits.map((_,i)=>[3,2,1,0].map(j=>p[start+i*4+j]));
 }
 
-export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig){
+export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true}={}){
     const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig);
     if(!compatible)throw Error('공통 관절 매핑 오류: '+[...missing,...malformed].join(', '));
     rig.updateWorldMatrix(true,true);
@@ -177,7 +177,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig){
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
     });
     const footHeight=items=>Math.min(...items.flatMap(f=>[position(f.ankle).y,f.toe?position(f.toe).y:Infinity]));
-    const ground=footHeight(feet);
+    const groundOffset=footHeight(feet)-(floorRoot.parent?.getWorldPosition(new T.Vector3()).y??0);
     const sample=readFrame(T,clip),first=sample(0),origin=hip(first);
     const length=feet.reduce((n,f)=>n+position(m['thigh'+f.s.side]).distanceTo(position(f.ankle)),0)/2;
     const sourceLength=sides.reduce((n,s)=>n+first[s.leg[0]].distanceTo(first[s.leg[1]])+
@@ -186,7 +186,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig){
     const parentScale=floorRoot.parent?.getWorldScale(new T.Vector3()).y||1;
     const floorScale=floorRoot.getWorldScale(new T.Vector3()).y||1;
     const rootParentScale=m.pelvis.parent.getWorldScale(new T.Vector3()).y||floorScale;
-    const rootFacing=new T.Quaternion(),working=new T.Quaternion();
+    const rootFacing=new T.Quaternion(),working=new T.Quaternion(),groundOrigin=new T.Vector3();
     const restore=()=>{
         floorRoot.position.copy(floor);m.pelvis.position.copy(pelvisRest);
         for(const [bone,rotation] of restored)bone.quaternion.copy(rotation);
@@ -194,6 +194,8 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig){
     };
     return {duration:clip.count/clip.fps,apply(seconds){
         restore();
+        // The world/formation may translate across sloped terrain between frames.
+        const ground=groundOffset+(floorRoot.parent?.getWorldPosition(groundOrigin).y??0);
         rig.getWorldQuaternion(rootFacing);
         working.copy(rootFacing).multiply(axisCorrection);
         const vec=(a,b)=>delta(a,b).applyQuaternion(working);
@@ -201,6 +203,8 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig){
         const upward=vec(centre,shoulder);
         const ha=vec(p[10],p[9]),sa=vec(p[6],p[5]);
         const rootMove=delta(origin,centre).applyQuaternion(axisCorrection).multiplyScalar(scale/rootParentScale);
+        // Shared world travel is already collision-tested by the leader. Do not apply it a second time inside each PMX skeleton.
+        if(!rootTravel){rootMove.x=0;rootMove.z=0;}
         m.pelvis.position.copy(pelvisRest).add(rootMove);
         torso(frameBasis(T,upward,ha));
         chestDrive(frameBasis(T,upward,sa));

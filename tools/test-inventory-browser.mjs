@@ -27,10 +27,19 @@ try{
  const before=await snapshot();assert(before.preview.h>=50&&before.clientHeight>0,JSON.stringify(before));assert(before.preview.bottom<=before.dialog.bottom+1,JSON.stringify(before));assert(before.scrollHeight>before.clientHeight,JSON.stringify(before));assert(before.clearHeight<=32,JSON.stringify(before));
  await list.evaluate(el=>el.scrollTop=el.scrollHeight);const after=await snapshot();assert(after.scrollTop>0,JSON.stringify(after));assert(Math.abs(after.preview.y-before.preview.y)<1&&Math.abs(after.preview.h-before.preview.h)<1,JSON.stringify({before,after}));assert.equal(after.outerScroll,0);
  await list.evaluate(el=>el.scrollTop=0);
- const item=dialog.getByRole('button',{name:/^감스트 물총 · (장착|장착 중, 해제)$/});
- await item.evaluate(b=>b.click());const slot=dialog.locator('[data-equipment-slot="hands"]');assert.equal(await slot.isEnabled(),true);
- await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');
- await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'true');await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');
+ const item=dialog.locator('.avatar-bag [data-item-id="gamst-watergun"]'),other=dialog.locator('.avatar-bag [data-item-id="gamst-goggles"]'),slot=dialog.locator('[data-equipment-slot="hands"]'),label=item.locator('[data-bag-label]');
+ assert(await label.isHidden());assert.equal(await item.getAttribute('data-avatar-set'),'gamst');
+ assert.equal(await item.evaluate(b=>getComputedStyle(b).backgroundColor),await other.evaluate(b=>getComputedStyle(b).backgroundColor));
+ const rect=()=>item.evaluate(b=>{const r=b.getBoundingClientRect();return [r.width,r.height]});
+ const size=await rect();
+ await item.evaluate(b=>b.click());assert(await label.isVisible());assert.equal(await item.getAttribute('aria-pressed'),'false');assert(await slot.isDisabled());assert.deepEqual(await rect(),size);
+ await other.evaluate(b=>b.click());assert(await label.isHidden());assert(await other.locator('[data-bag-label]').isVisible());
+ await item.evaluate(b=>b.click());assert(await label.isVisible());assert.equal(await item.getAttribute('aria-pressed'),'false');
+ await item.evaluate(b=>b.click());assert.equal(await slot.isEnabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'true');
+ await slot.evaluate(b=>b.click());assert.equal(await slot.isDisabled(),true);assert.equal(await item.getAttribute('aria-pressed'),'false');assert(await label.isHidden());
+ await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');
+ await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'true');
+ await item.evaluate(b=>b.click());assert.equal(await item.getAttribute('aria-pressed'),'false');assert(await label.isHidden());assert.deepEqual(await rect(),size);
  const set=dialog.locator('.avatar-set-button:visible').first();if(await set.count()){await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'true');assert.equal(await set.evaluate(b=>getComputedStyle(b).color),'rgb(255, 255, 255)');await set.evaluate(b=>b.click());assert.equal(await set.getAttribute('aria-pressed'),'false');}
  const saved=await dialog.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.avatar.v1')||'{}'));assert(!saved.hands);
  await dialog.getByRole('button',{name:/^일반 아이템/}).evaluate(b=>b.click());assert(await dialog.locator('#avatarGeneralItems').isVisible());const general=dialog.locator('#avatarGeneralItems'),status=general.locator('.spellbook-status');assert((await geometry()).every((v,i)=>Math.abs(v-avatarSize[i])<2),'General inventory size changed');

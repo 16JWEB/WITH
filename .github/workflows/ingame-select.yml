@@ -1,0 +1,28 @@
+name: WITH in-game dropdown verification
+on:
+  push:
+    paths:
+      - 'world/with-ingame-select.js'
+      - 'tools/test-ingame-select-browser.mjs'
+      - '.github/workflows/ingame-select.yml'
+  pull_request:
+    paths:
+      - 'world/with-ingame-select.js'
+      - 'tools/test-ingame-select-browser.mjs'
+      - 'world/index.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node --check world/with-ingame-select.js
+      - run: node tools/test-ingame-select-browser.mjs

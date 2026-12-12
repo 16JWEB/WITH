@@ -19,13 +19,36 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - name: Install and preflight video encoder before expensive rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
+          ffprobe -version
+          ffmpeg -hide_banner -encoders > /tmp/available-encoders.txt
+          grep -w libx264 /tmp/available-encoders.txt
+          grep -w aac /tmp/available-encoders.txt
+          ffmpeg -v error -f lavfi -i color=c=black:s=128x128:r=30 -f lavfi -i anullsrc=r=44100:cl=stereo -t 0.2 -c:v libx264 -c:a aac -pix_fmt yuv420p -y /tmp/encoder-smoke.mp4
+          ffprobe -v error -show_entries stream=codec_name /tmp/encoder-smoke.mp4
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 >/tmp/four-front-server.log 2>&1 &
           node tools/render-firestarter-four-front.mjs
-      - run: |
+      - name: Save rendered frames as recoverable checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: FIRESTARTER-four-front-frames
+          path: four-front-frames/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - name: Encode and verify full comparison video
+        run: |
+          test "$(find four-front-frames -name '*.jpg' | wc -l)" -eq 481
           ffmpeg -y -framerate 30 -i four-front-frames/%05d.jpg -i world/assets/firestarter/FIRESTARTER_reextract_20261212.m4a -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -af apad -shortest -movflags +faststart four-front-evidence/FIRESTARTER-four-front.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,duration -of json four-front-evidence/FIRESTARTER-four-front.mp4
+          test -s four-front-evidence/FIRESTARTER-four-front.mp4
+          ffmpeg -v error -i four-front-evidence/FIRESTARTER-four-front.mp4 -f null -
       - uses: actions/upload-artifact@v4
         if: always()
         with:

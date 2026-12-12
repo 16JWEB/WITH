@@ -296,7 +296,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- document.getElementById('worldVersionNumber').textContent=adminWorld?'2.95':'1.99';
+ document.getElementById('worldVersionNumber').textContent=adminWorld?'2.96':'2.00';
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await import('./world-checkpoint.js?v=1');
@@ -1748,11 +1748,11 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   panel.classList.add('with-motion-panel');panel.innerHTML='<div data-tabs role="group" aria-label="모션 분류"><button type="button" data-tab="move">이동</button><button type="button" data-tab="effect">이펙트</button><button type="button" data-tab="dance">춤</button></div><div data-error role="status"></div><div data-list></div>';
   if(clonePreviewEnabled&&panel===motionInventoryPanel){const b=document.createElement('button');b.type='button';b.dataset.tab='clone';b.textContent='분신술';panel.querySelector('[data-tabs]').append(b);}
   panel.motionTabs=panel.querySelector('[data-tabs]');
-  for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.onclick=()=>{motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');if(motionTab==='dance'){void refreshDanceOwned();}renderMotion();};
+  for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.onclick=()=>{academyMode=panel!==motionInventoryPanel;motionTab=b.dataset.tab;chooseMotionPreview(motionTab==='effect'?'effect':'dash');if(motionTab==='dance'){void refreshDanceOwned();}renderMotion();};
  }
  function renderMotion(){
   const panel=academyMode?motionDialog?.querySelector('.with-motion-panel'):motionInventoryPanel;if(!panel)return;
-  const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner){owner.dataset.motionTab=motionTab;owner.dataset.motionDance=String(motionTab==='dance');}
+  const owner=academyMode?motionDialog:panel.closest('#avatarInventory');if(owner){owner.dataset.motionTab=motionTab;owner.dataset.motionDance=String(motionTab==='dance');if(!academyMode){const layout=owner.querySelector('.avatar-layout'),scroll=layout.querySelector('.avatar-scroll');if(motionTab==='dance'){if(panel.parentElement!==owner)layout.before(panel);}else if(panel.parentElement!==scroll)scroll.append(panel);}}
   panel.querySelector('[data-error]').textContent='';
   for(const b of panel.motionTabs.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===motionTab));
   const list=panel.querySelector('[data-list]');list.replaceChildren();
@@ -1776,7 +1776,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    if(!visibleOwned.length){const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of visibleOwned){
     const compatible=id==='arrest2'?(!originalPmxTest?.selected||['leni','felix'].includes(originalPmxTest.selected)):!originalPmxTest?.selected||(id==='arrest'&&originalPmxTest.arrestReady)||(id==='firestarter'&&originalPmxTest.firestarterReady);
-    const row=document.createElement('div');row.className='dance-product-row dance-owned-row';
+    const row=document.createElement('div');row.className='dance-product-row dance-owned-row';row.dataset.danceId=id;
     const title=document.createElement('strong');title.textContent=product.name;
     const controls=document.createElement('div');controls.className='dance-product-controls';
     const play=document.createElement('button');play.type='button';play.textContent=compatible?'춤추기':'연결 준비 중';play.disabled=!allowedFor(id)||!compatible;play.onclick=()=>{if(!allowedFor(id)||!compatible||!worldAccess()||!ownsDance(id))return;const inventory=panel.closest('#avatarInventory');if(!playWorldDance){panel.querySelector('[data-error]').textContent='월드 안무 준비 중';return;}inventory?.close();playWorldDance(id);};
@@ -4688,7 +4688,9 @@ function makeScarf(){
    html body #avatarInventory[data-inventory-tab=motion] .avatar-scroll{grid-area:catalog;min-height:0}
    html body #avatarInventory[data-inventory-tab=motion]:not([data-motion-dance=true]) .avatar-preview{min-height:32px}
    /* Owned dances are actions, not inventory previews. Give the list the entire remaining viewport. */
-   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:'catalog'!important;align-items:stretch;min-height:0}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-layout:not([hidden]){display:none!important}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel:not([hidden]){display:flex!important;flex:1 1 0;min-height:0;height:auto!important;width:100%;overflow:hidden;box-sizing:border-box}
+   html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true]>section.with-motion-panel>[data-list]{display:block!important;flex:1 1 0;min-height:0;overflow-y:auto;padding:4px 2px;box-sizing:border-box}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-preview-section{display:none!important}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .avatar-scroll{grid-area:catalog;min-height:0;height:100%;overflow:hidden}
    html body #avatarInventory[data-inventory-tab=motion][data-motion-dance=true] .with-motion-panel [data-list]{flex:1 1 0;min-height:0;overflow-y:auto}

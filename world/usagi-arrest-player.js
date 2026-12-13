@@ -4,7 +4,7 @@ import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
-import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
+import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
 import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm,joinArrest2IndexMiddle} from './arrest2-quick-fix.mjs?v=pmx-head1';
 
 const stride=219,header=12,units=8192;

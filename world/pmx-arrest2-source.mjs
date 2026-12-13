@@ -3,7 +3,7 @@ import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-he
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
-import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
+import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
 import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
 export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={}){
  const [response,headTrack]=await Promise.all([fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)),loadArrest2Head()]);

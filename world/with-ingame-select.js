@@ -3,6 +3,23 @@
   if(window.withCloseIngameSelect)return;
   const style=document.createElement('style');
   style.textContent=`
+/* Keep browser text selection and long-press menus out of world UI. */
+html, body, body * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+body input, body textarea, body [contenteditable]:not([contenteditable="false"]),
+body [contenteditable]:not([contenteditable="false"]) * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+body [contenteditable="false"], body [contenteditable="false"] * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
 #withIngameSelect{position:fixed;inset:auto;margin:0;padding:6px;box-sizing:border-box;min-width:0;max-width:none;max-height:none;border:1px solid #ad96d2;border-radius:12px;background:#f5effd;color:#302344;box-shadow:0 8px 26px #30234455;font:inherit;overflow:hidden;touch-action:pan-y;overscroll-behavior:contain}
 #withIngameSelect::backdrop{background:#21173535}
 #withIngameSelect .with-select-title{font-size:12px;font-weight:800;color:#6a5489;padding:5px 9px}
@@ -13,6 +30,14 @@
 #withIngameSelect .with-select-option:disabled{opacity:.45;cursor:default}
 `;
   document.head.append(style);
+  // Do not cancel pointer/touch events: game long-press, scroll and drag stay intact.
+  const isTextEditor=e=>{
+    const el=e.target instanceof Element?e.target:e.target?.parentElement;
+    return !!el&&(el.isContentEditable||el.closest('textarea,input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"]'));
+  };
+  for(const type of ['selectstart','contextmenu']){
+    document.addEventListener(type,e=>{if(!isTextEditor(e))e.preventDefault();},true);
+  }
   let dialog,source=null;
   const eligible=s=>s instanceof HTMLSelectElement&&!s.multiple&&s.size<=1&&!s.matches(':disabled')&&!s.hasAttribute('data-native-select');
   const disabled=o=>o.disabled||!!o.closest('optgroup:disabled');

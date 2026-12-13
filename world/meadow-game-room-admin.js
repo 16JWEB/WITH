@@ -1,5 +1,5 @@
 // Independent Wind Garden game house: no winter or public room modifications.
-import {GAME_HALL_SPEC,gameHallDoor,gameHallCameraLimit} from './game-house-room-admin.js?v=hall60-1';
+import {GAME_HALL_SPEC,gameHallDoor,gameHallCameraLimit} from './game-house-room-admin.js?v=hall60-2';
 import {arcadeCameraLimit} from './abc-arcade-stage2.js?v=3';
 export function buildMeadowGameRoom(T,compact=false){
  const root=new T.Group(),obstacles=[],bounds=[],benches=[],benchTargets=[];root.name='WITH · Wind Garden game house';
@@ -16,14 +16,14 @@ export function buildMeadowGameRoom(T,compact=false){
  B('floor2',0,-.15,0,60.35,.20,60.35);
  for(let j=0;j<120;j++){const z=-29.75+j*.5,off=j%2?.6:0,edges=[-29.99,-20+off,-10+off,0+off,10+off,20+off,29.99];for(let i=0;i<6;i++)B((i+j)%5===0?'floor2':'floor',(edges[i]+edges[i+1])/2,-.02,z,edges[i+1]-edges[i]-.018,.04,.485);}
  for(const side of [-1,1]){
-  B('cream',side*60.07,7.25,0,.2,29.5,60.2);B('cream',0,7.25,side*60.07,60.2,29.5,.2);
+  B('cream',side*30.07,7.25,0,.2,14.5,60.2);B('cream',0,7.25,side*30.07,60.2,14.5,.2);
   B('sage',side*29.91,1.37,0,.12,2.74,59.8);B('sage',0,1.37,side*29.91,59.8,2.74,.12);
   for(const y of [.18,2.78,10.65]){B('oak',side*29.77,y,0,.2,.22,59.8);B('oak',0,y,side*29.77,59.8,.22,.2);}
   for(let j=0;j<30;j++){const p=-29+j*2;B('sage2',side*29.82,1.4,p,.035,2.56,.055);B('sage2',p,1.4,side*29.82,.055,2.56,.035);}
-  for(const z of [-29.5,-7.4,0,7.4,29.5])B('oak',side*29.73,7.15,z,.31,29.3,.36);
+  for(const z of [-29.5,-22.2,-14.8,-7.4,0,7.4,14.8,22.2,29.5])B('oak',side*29.73,7.15,z,.31,14.3,.36);
  }
- B('cream',0,29.6,0,60.4,.2,60.4);for(let j=-6;j<=6;j++)B('oak',0,29.03,j*4.3,59.8,.55,.37);
- for(const x of [-22.2,-14.8,-7.4,0,7.4,14.8,22.2])B('edge',x,29.05,0,.32,.42,59.8);
+ B('cream',0,14.6,0,60.4,.2,60.4);for(let j=-6;j<=6;j++)B('oak',0,14.03,j*4.3,59.8,.55,.37);
+ for(const x of [-22.2,-14.8,-7.4,0,7.4,14.8,22.2])B('edge',x,14.05,0,.32,.42,59.8);
  // Wide garden window artwork with layered hills, windmill, meadow flowers.
  const scenery=art(768,512,(c,w,h)=>{const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#9ed7ed');sky.addColorStop(.63,'#e7f3e0');sky.addColorStop(1,'#f9f0cc');c.fillStyle=sky;c.fillRect(0,0,w,h);
  for(let i=0;i<5;i++){c.fillStyle='rgba(255,255,255,.74)';c.beginPath();c.ellipse(w*(.11+i*.21),h*(.15+(i%2)*.09),w*.10,h*.032,0,0,Math.PI*2);c.fill();}

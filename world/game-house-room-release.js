@@ -41,16 +41,16 @@ export function buildGameHall(T,compact=false){
   B((i+j)%4===0?'plankAlt':'plank',(a+b)/2,-.017,z,b-a-.018,.034,.488);
  }
  for(const sign of [-1,1]){
-  B('wall',sign*60.07,s.height/2,0,.20,s.height,60);
-  B('wall',0,s.height/2,sign*60.07,60.35,s.height,.20);
+  B('wall',sign*30.07,s.height/2,0,.20,s.height,60);
+  B('wall',0,s.height/2,sign*30.07,60.35,s.height,.20);
   for(let j=0;j<32;j++){const y=.26+j*.445;B('trim',sign*29.95,y,0,.032,.035,59.9);B('trim',0,y,sign*29.95,59.9,.035,.032);}
   B('beam',sign*29.79,.22,0,.24,.44,59.9);B('beam',0,.22,sign*29.79,59.9,.44,.24);
-  for(const z of [-29.6,-7.4,0,7.4,29.6])B('beam',sign*29.79,s.height/2,z,.27,s.height,.34);
-  for(const y of [5.15,10.4,29.15]){B('beam',sign*29.78,y,0,.29,.31,59.8);B('beam',0,y,sign*29.78,59.8,.31,.29);}
+  for(const z of [-29.6,-22.2,-14.8,-7.4,0,7.4,14.8,22.2,29.6])B('beam',sign*29.79,s.height/2,z,.27,s.height,.34);
+  for(const y of [5.15,10.4,14.15]){B('beam',sign*29.78,y,0,.29,.31,59.8);B('beam',0,y,sign*29.78,59.8,.31,.29);}
  }
  B('ceiling',0,s.height+.05,0,60.4,.20,60.4);
- for(let i=-6;i<=6;i++){const z=i*4.3;B('beam',0,29.08,z,59.8,.52,.32);B('trim',0,13.79,z,59.8,.12,.45);}
- for(const x of [-22.2,-14.8,-7.4,0,7.4,14.8,22.2])B('beam',x,29.08,0,.38,.50,59.8);
+ for(let i=-6;i<=6;i++){const z=i*4.3;B('beam',0,14.08,z,59.8,.52,.32);B('trim',0,13.79,z,59.8,.12,.45);}
+ for(const x of [-22.2,-14.8,-7.4,0,7.4,14.8,22.2])B('beam',x,14.08,0,.38,.50,59.8);
  // Tall curved entry at the existing room's south-facing exit, aligned with the new door target.
  const entry=shape('Arched exit surround',arch(2.24,3.12),'beam',0,.03,29.75,.15,.045);entry.rotation.y=Math.PI;
  const door=shape('Red arched exit',arch(1.72,2.70),'door',0,.08,29.62,.095,.035);door.rotation.y=Math.PI;

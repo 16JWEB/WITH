@@ -1,7 +1,10 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const source=await readFile(new URL('../world/index.html',import.meta.url),'utf8');
-assert(source.includes('class="avatar-scroll"><section class="avatar-equipment-section"'));
+assert(source.includes('class="avatar-scroll"><button type="button" class="preview-clear" data-clear>모두 해제</button><section class="avatar-equipment-section"'));
+assert(source.includes('grid-template-rows:minmax(0,42%) minmax(0,1fr)'));
+assert(source.includes('syncMotionPreviewButtons()'));
+assert(source.includes("active?'▶ 재생 중'"));
 assert(source.includes('#avatarInventory[open]{display:flex;flex-direction:column;overflow:hidden'));
 assert(source.includes('#avatarInventory .avatar-scroll{min-width:0;min-height:0;max-height:100%;overflow-y:auto'));
 assert(source.includes('button.preview-clear{margin-top:3px;min-height:27px'));

@@ -1,5 +1,6 @@
+import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
-import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=taught-lock2';
+import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=pmx-head1';
 
 export function decodeLeniArrest2(T,buffer,rig){
     const view=new DataView(buffer);
@@ -45,33 +46,16 @@ export function decodeLeniArrest2(T,buffer,rig){
 
 export async function bindLeniArrest2(T,rig){
     const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-v003',import.meta.url);
-    const response=await fetch(source);
+    const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
     if(!response.ok)throw Error('Leni motion unavailable');
     const clip=decodeLeniArrest2(T,await response.arrayBuffer(),rig);
     const mixer=new T.AnimationMixer(rig);
-    const fix=createLeniArrest2Fix(T,rig);
+    const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65});
+    const applyHead=bindArrest2Head(T,rig,headTrack);
     const action=mixer.clipAction(clip);
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;
     action.play();
-    // Administrator review: recover the head-only pitch correction from the
-    // interrupted local quick-fix. Keep captured yaw and side tilt.
-    const head=rig.getObjectByName('頭')??rig.skeleton?.bones.find(b=>b.name==='頭');
-    const parentQ=new T.Quaternion(),facing=new T.Quaternion(),inRig=new T.Quaternion(),corrected=new T.Quaternion();
-    const euler=new T.Euler(0,0,0,'XYZ'),downLimit=T.MathUtils.degToRad(3);
-    function levelHead(){
-        if(!head?.parent)return;
-        rig.updateWorldMatrix(true,true);
-        head.parent.getWorldQuaternion(parentQ);
-        rig.getWorldQuaternion(facing);
-        inRig.copy(facing).invert().multiply(parentQ).multiply(head.quaternion);
-        euler.setFromQuaternion(inRig,'XYZ');
-        if(euler.x>downLimit){
-            euler.x=downLimit;
-            head.quaternion.copy(parentQ.invert().multiply(facing).multiply(corrected.setFromEuler(euler))).normalize();
-            head.updateWorldMatrix(false,true);
-        }
-    }
     let previousTime=0;
     return {
         duration:clip.duration,
@@ -81,7 +65,7 @@ export async function bindLeniArrest2(T,rig){
             if(seconds<previousTime)action.reset().play();
             mixer.setTime(seconds);
             fix(seconds);
-            levelHead();
+            applyHead(seconds);
             previousTime=seconds;
         },
         dispose(){mixer.stopAllAction();mixer.uncacheRoot(rig);}

@@ -122,10 +122,41 @@ function orientPalm(T,wrist,restBasis,along,palm,weight){
     wrist.updateWorldMatrix(false,true);
 }
 
+// Bring the extended pair together without changing the wrist or phalanx lengths.
+export function joinArrest2IndexMiddle(T,index,middle,weight,gapRatio=.70){
+    const point=bone=>bone.getWorldPosition(new T.Vector3());
+    const base=[point(index[0]),point(middle[0])];
+    const tips=[index,middle].map(chain=>{
+        const last=point(chain[2]);
+        return last.clone().add(last.clone().sub(point(chain[1])).multiplyScalar(.75));
+    });
+    const rays=tips.map((tip,i)=>tip.clone().sub(base[i]));
+    const along=rays[0].clone().normalize().add(rays[1].clone().normalize()).normalize();
+    const across=base[1].clone().sub(base[0]);
+    across.addScaledVector(along,-across.dot(along));
+    const width=across.length();
+    if(width<1e-6||along.lengthSq()<.9)return;
+    across.multiplyScalar(1/width);
+    // Leave room between centerlines for the two finger surfaces.
+    const gap=tips[1].clone().sub(tips[0]).dot(across);
+    const move=Math.max(0,gap-gapRatio*width)*.5;
+    if(move<1e-6)return;
+    for(const [i,chain] of [index,middle].entries()){
+        const ray=rays[i],bone=chain[0];
+        const desired=ray.clone().addScaledVector(across,(i===0?1:-1)*Math.min(move,ray.length()*.24)).normalize();
+        const swing=new T.Quaternion().setFromUnitVectors(ray.normalize(),desired);
+        const local=bone.parent.getWorldQuaternion(new T.Quaternion()).invert()
+            .multiply(swing).multiply(bone.getWorldQuaternion(new T.Quaternion()));
+        bone.quaternion.slerp(local,weight);
+        bone.updateWorldMatrix(false,true);
+    }
+}
+
+
 const digits=['親指','人指','中指','薬指','小指'];
 const fullwidth='０１２３';
 
-export function createLeniArrest2Fix(T,rig,{correctNeck=true}={}){
+export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70}={}){
     const find=name=>rig.getObjectByName(name)??rig.getObjectByName(name.normalize('NFKC'))??rig.skeleton?.bones.find(b=>b.name.normalize('NFKC')===name.normalize('NFKC'));
     const neck=correctNeck?find('首'):null;
     const pelvis=find('腰')??find('下半身');
@@ -197,6 +228,10 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true}={}){
                 if(spread&&promise)target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
                 if(cue.weight>=1-1e-8)bone.quaternion.copy(target);else bone.quaternion.slerp(target,cue.weight);
             }));
+            if(cue.pose==='threeFinger'){
+                const [index,middle]=part.fingers.slice(1,3).map(chain=>chain.map(({bone})=>bone));
+                joinArrest2IndexMiddle(T,index,middle,cue.weight,gunGap);
+            }
         }
         rig.updateMatrixWorld(true);
     }

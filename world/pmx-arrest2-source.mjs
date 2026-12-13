@@ -1,11 +1,12 @@
+import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=1';
-import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=taught-lock2';
-export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
- const response=await fetch(new URL(ARREST2_SOURCE.asset,import.meta.url));
+import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
+export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={}){
+ const [response,headTrack]=await Promise.all([fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)),loadArrest2Head()]);
  if(!response.ok)throw Error('Arrest2 shared source unavailable');
  const clip=decodeSharedDance(await response.arrayBuffer());
  if(clip.fps!==60||clip.count!==2472||!canPlay())throw Error('Invalid or cancelled Arrest2 source');
@@ -48,16 +49,16 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
  });
  const hips=sides.map(s=>p(s.leg[0])),shoulders=sides.map(s=>p(s.arm[0]));
  const hip=mid(...hips),shoulder=mid(...shoulders);
- const pelvis=get('腰')??get('下半身'),lower=get('下半身'),chest=get('上半身'),chest2=get('上半身2'),neck=get('首'),head=get('頭');
+ const pelvis=get('腰')??get('下半身'),lower=get('下半身'),chest=get('上半身'),chest2=get('上半身2');
  const pelvisBasis=frame(vec(hip,shoulder),vec(hips[1],hips[0])),chestBasis=frame(vec(hip,shoulder),vec(shoulders[1],shoulders[0]));
  const pelvisCal=calibrate(pelvis,pelvisBasis),lowerCal=calibrate(lower,pelvisBasis),chestCal=calibrate(chest,chestBasis),chest2Cal=calibrate(chest2,chestBasis);
- const neckRest=neck&&head?vec(p(neck),p(head)):null,headCal=calibrate(head,frame(neckRest??V().set(0,1,0),vec(shoulders[1],shoulders[0])));
+ const applyHead=bindArrest2Head(T,rig,headTrack);
  const root=['センター','グルーブ','全ての親'].map(get).find(b=>b&&sides.every(s=>descendant(s.leg[0],b)&&descendant(s.arm[0],b)));
  if(!root)throw Error('No common PMX translation root');
  const rootRest=root.position.clone(),targetLeg=(sides[0].legLengths.reduce((a,b)=>a+b)+sides[1].legLengths.reduce((a,b)=>a+b))/2;
  const sourceLeg=[];for(let i=0;i<clip.count;i+=12){for(const s of sides){sourceLeg.push(sourcePoint(i,s.hip).distanceTo(sourcePoint(i,s.knee))+sourcePoint(i,s.knee).distanceTo(sourcePoint(i,s.ankle)));}}sourceLeg.sort((a,b)=>a-b);
  const scale=targetLeg/sourceLeg[Math.floor(sourceLeg.length/2)];if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid source scale');
- const teaching=createLeniArrest2Fix(T,rig,{correctNeck:false});
+ const teaching=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap});
  if(teaching.mappedHands!==2)throw Error('Teaching requires both 15-joint PMX hands');
  const diagnostics={source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
  function aim(b,child,d){
@@ -90,9 +91,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true){
   const translation=vec(origin,h).multiplyScalar(scale);moveRoot(translation);
   const pf=frame(vec(h,sh),vec(points[10],points[9])),cf=frame(vec(h,sh),vec(points[6],points[5]));
   orient(pelvisCal,pf);orient(lowerCal,pf);orient(chestCal,cf,.67);orient(chest2Cal,cf);
-  if(neckRest)aim(neck,head,vec(points[69],points[0]));
-  const hf=frame(vec(points[69],mid(points[1],points[2])),vec(points[2],points[1]));
-  if(hf){const e=new T.Euler().setFromQuaternion(hf,'XYZ');e.x=Math.min(e.x,3*rad);orient(headCal,Q().setFromEuler(e));}
+  applyHead(seconds);
   for(const s of sides){
    const ap=[points[s.shoulder],points[s.elbow],points[s.wrist]],lp=[points[s.hip],points[s.knee],points[s.ankle]];
    const limbGoal=(a,src,len)=>p(a[0]).add(vec(src[0],src[1]).normalize().multiplyScalar(len[0])).add(vec(src[1],src[2]).normalize().multiplyScalar(len[1]));

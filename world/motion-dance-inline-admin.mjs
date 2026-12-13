@@ -49,7 +49,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
      }catch(e){pose?.dispose();target.dispose();throw e;}
     }
    }else if(id==='arrest2'){
-    const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=shared-preview4');
+    const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=pmx-head1');
     if(token!==serial||!canAccess())return;
     const target=currentCharacter?.();
     if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');

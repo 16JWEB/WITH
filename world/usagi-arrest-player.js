@@ -5,7 +5,7 @@ import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js';
-import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=taught-lock2';
+import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm,joinArrest2IndexMiddle} from './arrest2-quick-fix.mjs?v=pmx-head1';
 
 const stride=219,header=12,units=8192;
 const clipRequests=new Map();
@@ -26,6 +26,7 @@ function applyArrestHand(T,{skin,hand,original,side},seconds,sourceAmount,orient
    else bone.quaternion.slerp(pose,cue.weight);
   }
  }
+ if(cue?.pose==='threeFinger')joinArrest2IndexMiddle(T,hand.digits[1].bones,hand.digits[2].bones,cue.weight);
  hand.updateShape(amount);
  return amount;
 }

@@ -1,6 +1,6 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-loop1';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=pmx-head1';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
@@ -9,11 +9,12 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     const nativeRig=characterId!=='usagi';
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=master-polish1');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=pmx-head1');
         motion=await bindLeniArrest2(T,original);
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=master-polish1');
-        motion=await bindPmxArrest2Source(T,original,canPlay);
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=pmx-head1');
+        // Felix has wider knuckle spacing in its native PMX bind.
+        motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:characterId==='felix'?.30:.70});
     }else{
         const clip=await loadArrestMotion(ARREST2_MOTION);
         if(!canPlay())throw Error('Playback was cancelled');

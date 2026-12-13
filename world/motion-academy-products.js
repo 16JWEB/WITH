@@ -13,7 +13,7 @@ export const ARREST2_MOTION=Object.freeze({
     name:'체포',
     character:'우사기',
     price:2000,
-    asset:'./assets/motion/usagi-arrest2.bin',
+    asset:'./assets/motion/usagi-arrest2.bin?v=arrest-v003',
     fps:60,
     frameCount:2472,
 });

@@ -44,7 +44,7 @@ export function decodeLeniArrest2(T,buffer,rig){
 }
 
 export async function bindLeniArrest2(T,rig){
-    const source=new URL('./assets/motion/leni-arrest2.motion',import.meta.url);
+    const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-v003',import.meta.url);
     const response=await fetch(source);
     if(!response.ok)throw Error('Leni motion unavailable');
     const clip=decodeLeniArrest2(T,await response.arrayBuffer(),rig);

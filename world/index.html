@@ -539,30 +539,30 @@ if(indoors){
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearmirror2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
-  const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
+  const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=hall60-1':'./meadow-game-room-release.js?v=hall60-1');
   if(worldAccess())room=buildMeadowGameRoom(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Garden game room unavailable; using original room',e);}
  if(winter&&isGameHouse&&worldAccess())try{
-  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=14':'./game-house-room-release.js?v=7');
+  const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=hall60-1':'./game-house-room-release.js?v=hall60-1');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
  const premiumRoom=!!room;room??=buildCottageRoom(T);const roomGround=createWalkableGround(room.heightAt??(()=>0));roomGround.add(room.walkableSurfaces);groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
  else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf,room.shellCeiling);
- else if(isGameHouse&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,14.57,13.74);
+ else if(isGameHouse&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf??14.57,room.shellCeiling??13.74);
  else interiorShellLimit=roomCameraLimit;
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
-  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=12':'./premium-cabinets-release.js?v=5');
+  const {buildPremiumCabinets}=await import(adminWorld?'./premium-cabinets-admin.js?v=hall60-1':'./premium-cabinets-release.js?v=hall60-1');
   if(worldAccess()){
    premiumArcades=buildPremiumCabinets(T,{winter,roomLimit:mapLimit,loungeLayout:premiumRoom&&!isFashion,gardenLayout:!winter&&premiumRoom&&adminWorld&&!isFashion,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
    const {arcadeCameraLimit}=await import('./abc-arcade-stage2.js?v=3');
    if(worldAccess()){
     arcade=premiumArcades.arcade;wordCabinets={...premiumArcades,cameraLimit:(o,dx,dy,dz,w)=>premiumArcades.bounds.slice(1).reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),w)};
     scene.add(premiumArcades.root);obstacles.push(...premiumArcades.obstacles);
-    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import(adminWorld?'./game-house-room-admin.js?v=14':'./game-house-room-release.js?v=7');if(worldAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
+    if(winter&&premiumRoom)try{const {buildGameHallLounge}=await import(adminWorld?'./game-house-room-admin.js?v=hall60-1':'./game-house-room-release.js?v=hall60-1');if(worldAccess()){const lounge=buildGameHallLounge(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);scene.add(lounge.root);obstacles.push(...lounge.obstacles);benches.push(...lounge.benches);benchTargets.push(...lounge.benchTargets);const base=interiorCameraLimit;interiorCameraLimit=(o,dx,dy,dz,w)=>lounge.bounds.reduce((limit,b)=>arcadeCameraLimit(o,dx,dy,dz,limit,b),base(o,dx,dy,dz,w));}}catch(e){console.warn('Game hall lounge unavailable',e);}
    }else premiumArcades=null;
   }
  }catch(e){premiumArcades=null;arcade=null;wordCabinets=null;console.warn('Premium arcade unavailable; using original cabinets',e);}

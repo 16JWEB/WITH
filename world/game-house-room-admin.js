@@ -1,12 +1,12 @@
 // Stage 6: independent premium game hall, admin winter game house only.
-// All existing cabinet coordinates, room identity and saved checkpoints stay unchanged.
+// Room footprint doubled per axis; furniture scale and room identity stay unchanged.
 import {gameHouseWoodPixels} from './game-house-admin.js?v=6';
-export const GAME_HALL_SPEC=Object.freeze({half:15,height:14.5,limit:14,doorZ:14.52,doorFrontZ:13.8,spawnZ:12.4});
+export const GAME_HALL_SPEC=Object.freeze({half:30,height:14.5,limit:29,doorZ:29.52,doorFrontZ:28.8,spawnZ:27.4});
 export const GAME_HALL_SLOTS=Object.freeze([
- Object.freeze({id:'abc',x:11.6,z:-10.5,active:true}),
- Object.freeze({id:'word-catch',x:11.6,z:3.5,active:true}),
- Object.freeze({id:'word-matching',x:11.6,z:10.5,active:true}),
- Object.freeze({id:'word-alchemist',x:11.6,z:-3.5,active:true})
+ Object.freeze({id:'abc',x:26.6,z:-10.5,active:true}),
+ Object.freeze({id:'word-catch',x:26.6,z:3.5,active:true}),
+ Object.freeze({id:'word-matching',x:26.6,z:10.5,active:true}),
+ Object.freeze({id:'word-alchemist',x:26.6,z:-3.5,active:true})
 ]);
 export function gameHallDoor(id){return {id,x:0,z:GAME_HALL_SPEC.doorZ,front:{x:0,z:GAME_HALL_SPEC.doorFrontZ},heading:0,side:-1,labelY:3.10,pickWidth:2.24,pickHeight:3.12,pickBase:.03};}
 export function gameHallCameraLimit(origin,dx,dy,dz,wanted){
@@ -34,49 +34,49 @@ export function buildGameHall(T,compact=false){
  function shape(name,q,key,x,y,z,depth,bevel=.04){return mesh(name,new T.ExtrudeGeometry(q,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelSegments:compact?2:3,curveSegments:compact?10:18,steps:1}),key,x,y,z);}
  function arch(w,h){const r=w/2,q=new T.Shape();q.moveTo(-r,0);q.lineTo(r,0);q.lineTo(r,h-r);q.absarc(0,h-r,r,0,Math.PI,false);q.closePath();return q;}
  // Non-coplanar floor layers; plank tops exactly at the navigation height y=0.
- B('plankAlt',0,-.14,0,30.35,.20,30.35);
- for(let j=0;j<60;j++)for(let i=0;i<3;i++){
-  const z=-14.75+j*.50,offset=j%2?.34:0;
-  const edges=[-14.99,-5+offset,5+offset,14.99],a=edges[i],b=edges[i+1];
+ B('plankAlt',0,-.14,0,60.35,.20,60.35);
+ for(let j=0;j<120;j++)for(let i=0;i<6;i++){
+  const z=-29.75+j*.50,offset=j%2?.34:0;
+  const edges=[-29.99,-20+offset,-10+offset,0+offset,10+offset,20+offset,29.99],a=edges[i],b=edges[i+1];
   B((i+j)%4===0?'plankAlt':'plank',(a+b)/2,-.017,z,b-a-.018,.034,.488);
  }
  for(const sign of [-1,1]){
-  B('wall',sign*15.07,s.height/2,0,.20,s.height,30);
-  B('wall',0,s.height/2,sign*15.07,30.35,s.height,.20);
-  for(let j=0;j<32;j++){const y=.26+j*.445;B('trim',sign*14.95,y,0,.032,.035,29.90);B('trim',0,y,sign*14.95,29.90,.035,.032);}
-  B('beam',sign*14.79,.22,0,.24,.44,29.9);B('beam',0,.22,sign*14.79,29.9,.44,.24);
-  for(const z of [-14.6,-7.4,0,7.4,14.6])B('beam',sign*14.79,s.height/2,z,.27,s.height,.34);
-  for(const y of [5.15,10.4,14.15]){B('beam',sign*14.78,y,0,.29,.31,29.8);B('beam',0,y,sign*14.78,29.8,.31,.29);}
+  B('wall',sign*60.07,s.height/2,0,.20,s.height,60);
+  B('wall',0,s.height/2,sign*60.07,60.35,s.height,.20);
+  for(let j=0;j<32;j++){const y=.26+j*.445;B('trim',sign*29.95,y,0,.032,.035,59.9);B('trim',0,y,sign*29.95,59.9,.035,.032);}
+  B('beam',sign*29.79,.22,0,.24,.44,59.9);B('beam',0,.22,sign*29.79,59.9,.44,.24);
+  for(const z of [-29.6,-7.4,0,7.4,29.6])B('beam',sign*29.79,s.height/2,z,.27,s.height,.34);
+  for(const y of [5.15,10.4,29.15]){B('beam',sign*29.78,y,0,.29,.31,59.8);B('beam',0,y,sign*29.78,59.8,.31,.29);}
  }
- B('ceiling',0,s.height+.05,0,30.4,.20,30.4);
- for(let i=-3;i<=3;i++){const z=i*4.3;B('beam',0,14.08,z,29.8,.52,.32);B('trim',0,13.79,z,29.8,.12,.45);}
- for(const x of [-7.4,0,7.4])B('beam',x,14.08,0,.38,.50,29.8);
+ B('ceiling',0,s.height+.05,0,60.4,.20,60.4);
+ for(let i=-6;i<=6;i++){const z=i*4.3;B('beam',0,29.08,z,59.8,.52,.32);B('trim',0,13.79,z,59.8,.12,.45);}
+ for(const x of [-22.2,-14.8,-7.4,0,7.4,14.8,22.2])B('beam',x,29.08,0,.38,.50,59.8);
  // Tall curved entry at the existing room's south-facing exit, aligned with the new door target.
- const entry=shape('Arched exit surround',arch(2.24,3.12),'beam',0,.03,14.75,.15,.045);entry.rotation.y=Math.PI;
- const door=shape('Red arched exit',arch(1.72,2.70),'door',0,.08,14.62,.095,.035);door.rotation.y=Math.PI;
- const glass=shape('Exit arched upper glazing',arch(.92,.92),'glass',0,1.69,14.52,.04,.018);glass.rotation.y=Math.PI;
- B('trim',0,2.10,14.44,.07,.80,.06);B('trim',0,2.04,14.44,.94,.07,.06);O('gold',.56,1.20,14.47,.08,.08,.08);
+ const entry=shape('Arched exit surround',arch(2.24,3.12),'beam',0,.03,29.75,.15,.045);entry.rotation.y=Math.PI;
+ const door=shape('Red arched exit',arch(1.72,2.70),'door',0,.08,29.62,.095,.035);door.rotation.y=Math.PI;
+ const glass=shape('Exit arched upper glazing',arch(.92,.92),'glass',0,1.69,29.52,.04,.018);glass.rotation.y=Math.PI;
+ B('trim',0,2.10,29.44,.07,.80,.06);B('trim',0,2.04,29.44,.94,.07,.06);O('gold',.56,1.20,29.47,.08,.08,.08);
  // Broad recessed winter windows with 3D timber jambs, blue snowy lower panes and warm upper panes.
  for(const x of [-10,-4,4,10]){
-  B('dark',x,3.4,-14.93,3.72,4.05,.12);B('windowSky',x,3.4,-14.80,3.42,3.72,.11);
-  B('glass',x,4.18,-14.70,3.28,1.88,.065);B('snow',x,2.02,-14.68,3.30,.51,.085);
-  for(const dx of [-1.75,0,1.75])B('beam',x+dx,3.4,-14.57,.14,4.02,.24);
-  for(const dy of [-1.96,0,1.96])B('trim',x,3.4+dy,-14.56,3.68,.15,.26);
-  B('beam',x,1.30,-14.45,3.9,.19,.45);
+  B('dark',x,3.4,-29.93,3.72,4.05,.12);B('windowSky',x,3.4,-29.80,3.42,3.72,.11);
+  B('glass',x,4.18,-29.70,3.28,1.88,.065);B('snow',x,2.02,-29.68,3.30,.51,.085);
+  for(const dx of [-1.75,0,1.75])B('beam',x+dx,3.4,-29.57,.14,4.02,.24);
+  for(const dy of [-1.96,0,1.96])B('trim',x,3.4+dy,-29.56,3.68,.15,.26);
+  B('beam',x,1.30,-29.45,3.9,.19,.45);
  }
  // Keep the exposed timber walls free of colored decorative panels.
  // Expose the continuous timber floor throughout the game hall.
  // Hanging warm brass fixtures, emissive geometry with only one non-shadow-casting light.
- for(const x of [-7.4,0,7.4])for(const z of [-6.5,6.5]){
+ for(const x of [-19,0,19])for(const z of [-15,15]){
   B('beam',x,12.36,z,.09,3.30,.09);B('gold',x,10.67,z,.76,.16,.76);
   B('glass',x,10.31,z,.54,.57,.54);B('gold',x,9.96,z,.71,.14,.71);
   for(const dx of [-.28,.28])for(const dz of [-.28,.28])B('gold',x+dx,10.31,z+dz,.045,.59,.045);
   O('glow',x,10.31,z,.22,.22,.22);
  }
- for(const side of [-1,1])for(const z of [-11,-5.5,0,5.5,11]){
-  B('gold',side*14.57,4.62,z,.13,.50,.47);B('glass',side*14.43,4.54,z,.30,.40,.31);B('gold',side*14.43,4.80,z,.40,.10,.41);B('gold',side*14.43,4.29,z,.36,.10,.36);
+ for(const side of [-1,1])for(const z of [-22,-11,0,11,22]){
+  B('gold',side*29.57,4.62,z,.13,.50,.47);B('glass',side*29.43,4.54,z,.30,.40,.31);B('gold',side*29.43,4.80,z,.40,.10,.41);B('gold',side*29.43,4.29,z,.36,.10,.36);
  }
- const light=new T.PointLight(0xffca86,145,36,2);light.position.set(0,8.3,0);light.castShadow=false;root.add(light);
+ const light=new T.PointLight(0xffca86,220,65,2);light.position.set(0,8.3,0);light.castShadow=false;root.add(light);
  // High central decorative sign and wall-mounted symbols; no font or asset requests.
  const cv=document.createElement('canvas');cv.width=1024;cv.height=320;const ctx=cv.getContext('2d');
  // Carved dark wood plaque with softly luminous double gilded molding.
@@ -85,14 +85,14 @@ export function buildGameHall(T,compact=false){
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#ffb85b';ctx.shadowBlur=13;ctx.fillStyle='#fff3d6';ctx.font='bold 78px sans-serif';ctx.fillText('WITH GAME HOUSE',512,146,850);ctx.shadowBlur=6;ctx.font='bold 31px sans-serif';ctx.fillText('✦  LEARN  ·  PLAY  ·  GROW  ✦',512,222,770);ctx.shadowBlur=0;
  for(const side of [-1,1])for(let j=0;j<5;j++){ctx.save();ctx.translate(512+side*(388+10*Math.sin(j*.5)),185+j*14);ctx.rotate(side*(.7+j*.12));ctx.fillStyle='#e9bb66';ctx.beginPath();ctx.ellipse(0,0,6,17,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  const signTexture=new T.CanvasTexture(cv);signTexture.colorSpace=T.SRGBColorSpace;signTexture.anisotropy=compact?2:4;
- B('beam',0,7.14,-14.78,10.35,2.88,.18);
- const sign=new T.Mesh(new T.PlaneGeometry(10.45,3.27),new T.MeshBasicMaterial({map:signTexture,transparent:true,alphaTest:.05,toneMapped:false}));sign.position.set(0,7.14,-14.64);root.add(sign);
+ B('beam',0,7.14,-29.78,10.35,2.88,.18);
+ const sign=new T.Mesh(new T.PlaneGeometry(10.45,3.27),new T.MeshBasicMaterial({map:signTexture,transparent:true,alphaTest:.05,toneMapped:false}));sign.position.set(0,7.14,-29.64);root.add(sign);
  // Shared warm floor pools under the ceiling fixtures. No extra render pass.
  const n=64,pixels=new Uint8Array(n*n*4);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=Math.max(0,1-Math.hypot((i+.5)/n*2-1,(j+.5)/n*2-1)),k=(j*n+i)*4;pixels[k]=pixels[k+1]=pixels[k+2]=255;pixels[k+3]=Math.round(255*a*a);}
  const poolTex=new T.DataTexture(pixels,n,n,T.RGBAFormat);poolTex.magFilter=poolTex.minFilter=T.LinearFilter;poolTex.needsUpdate=true;
  const poolMat=new T.MeshBasicMaterial({map:poolTex,color:0xffbd6c,transparent:true,opacity:.12,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),poolGeo=new T.PlaneGeometry(1,1);
  const pools=new T.InstancedMesh(poolGeo,poolMat,6);let k=0;
- for(const x of [-7.4,0,7.4])for(const z of [-6.5,6.5]){dummy.position.set(x,.021,z);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(9,9,1);dummy.updateMatrix();pools.setMatrixAt(k++,dummy.matrix);}
+ for(const x of [-19,0,19])for(const z of [-15,15]){dummy.position.set(x,.021,z);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(9,9,1);dummy.updateMatrix();pools.setMatrixAt(k++,dummy.matrix);}
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  for(const {key,geo,items} of batches.values()){
   const a=new T.InstancedMesh(geo,mats[key],items.length);a.name='Game hall '+key;a.receiveShadow=true;
@@ -100,7 +100,7 @@ export function buildGameHall(T,compact=false){
   a.instanceMatrix.needsUpdate=true;a.computeBoundingSphere();root.add(a);
  }
  root.add(buildGameHallFestivalLighting(T,compact));
- return {root,obstacles:[],limit:s.limit,spawn:{x:0,z:s.spawnZ,heading:Math.PI},door:gameHallDoor('east-north'),cameraLimit:gameHallCameraLimit};
+ return {root,obstacles:[],shellHalf:s.half-.43,shellCeiling:s.height-.76,limit:s.limit,spawn:{x:0,z:s.spawnZ,heading:Math.PI},door:gameHallDoor('east-north'),cameraLimit:gameHallCameraLimit};
 }
 
 
@@ -115,14 +115,16 @@ export function buildGameHallLounge(T,compact=false){
  // Repeating fine linen texture shared by upholstery and cushions.
  const cloth=document.createElement('canvas');cloth.width=cloth.height=128;const cc=cloth.getContext('2d');if(cc){cc.fillStyle='#ddd4c5';cc.fillRect(0,0,128,128);for(let j=0;j<128;j+=4){cc.fillStyle='rgba(255,255,255,.19)';cc.fillRect(0,j,128,1);cc.fillStyle='rgba(65,45,30,.10)';cc.fillRect(j,0,1,128);}const ct=new T.CanvasTexture(cloth);ct.colorSpace=T.SRGBColorSpace;ct.wrapS=ct.wrapT=T.RepeatWrapping;ct.repeat.set(3,3);for(const key of ['cream','linen','red']){mats[key].map=ct;mats[key].roughness=.93;}}
  const R=(key,...a)=>put(key,rounded,...a);
- function put(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){const id=key+(geo===box?'b':geo===rounded?'r':'o');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);}
+ let zoneX=0,zoneZ=0;
+ function put(key,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){x+=zoneX;z+=zoneZ;const id=key+(geo===box?'b':geo===rounded?'r':'o');if(!batches.has(id))batches.set(id,{key,geo,items:[]});batches.get(id).items.push([x,y,z,sx,sy,sz,rx,ry,rz]);}
  const B=(key,...a)=>put(key,box,...a),O=(key,...a)=>put(key,orb,...a);
- function solid(x,z,w,d,h){bounds.push({min:[x-w/2,0,z-d/2],max:[x+w/2,h,z+d/2]});const n=Math.max(1,Math.ceil(Math.max(w,d)/Math.min(w,d)));for(let j=0;j<n;j++){const f=(j+.5)/n-.5;obstacles.push({x:x+(w>d?f*w:0),z:z+(d>=w?f*d:0),r:Math.hypot(Math.min(w,d)/2,Math.max(w,d)/n/2),h});}}
+ function solid(x,z,w,d,h){x+=zoneX;z+=zoneZ;bounds.push({min:[x-w/2,0,z-d/2],max:[x+w/2,h,z+d/2]});const n=Math.max(1,Math.ceil(Math.max(w,d)/Math.min(w,d)));for(let j=0;j<n;j++){const f=(j+.5)/n-.5;obstacles.push({x:x+(w>d?f*w:0),z:z+(d>=w?f*d:0),r:Math.hypot(Math.min(w,d)/2,Math.max(w,d)/n/2),h});}}
  function planeTexture(name,x,z,w,d,draw){const cv=document.createElement('canvas');cv.width=compact?512:768;cv.height=compact?512:768;const c=cv.getContext('2d');if(!c)return;draw(c,cv.width,cv.height);c.globalCompositeOperation='source-atop';let seed=91;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);for(let j=0;j<cv.height;j+=2){c.fillStyle=j%4?'rgba(40,18,12,.06)':'rgba(255,238,206,.09)';c.fillRect(0,j,cv.width,1);}for(let j=0;j<(compact?4000:10000);j++){c.fillStyle=j%2?'rgba(255,235,202,.12)':'rgba(37,13,12,.12)';c.fillRect(rand()*cv.width,rand()*cv.height,1+rand()*2,1);}c.globalCompositeOperation='source-over';const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:4;const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map:t,transparent:false,alphaTest:.15,roughness:1,depthWrite:true}));m.name=name;m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);root.add(m);}
  function star(c,x,y,r){c.beginPath();for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,k=j%2?r*.45:r;c.lineTo(x+k*Math.cos(a),y+k*Math.sin(a));}c.closePath();}
  planeTexture('Central WITH medallion rug',0,0,10.5,10.5,(c,w,h)=>{const x=w/2,y=h/2;c.fillStyle='#88333c';c.beginPath();c.arc(x,y,w*.47,0,Math.PI*2);c.fill();for(const k of [.45,.415]){c.strokeStyle='#e7c48a';c.lineWidth=w*.009;c.beginPath();c.arc(x,y,w*k,0,Math.PI*2);c.stroke();}star(c,x,y,w*.22);c.strokeStyle='#efd298';c.lineWidth=w*.012;c.stroke();c.fillStyle='#efd298';c.textAlign='center';c.textBaseline='middle';c.font='bold '+w*.19+'px sans-serif';c.fillText('W',x,y);for(let j=0;j<12;j++){const a=j*Math.PI/6;star(c,x+w*.36*Math.cos(a),y+w*.36*Math.sin(a),w*.018);c.fill();}});
  function rectangularRug(name,x,z,w,d,base){planeTexture(name,x,z,w,d,(c,W,H)=>{c.fillStyle=base;c.fillRect(0,0,W,H);c.strokeStyle='#e0b878';c.lineWidth=12;c.strokeRect(14,14,W-28,H-28);c.lineWidth=4;c.strokeRect(30,30,W-60,H-60);});}
- rectangularRug('Lounge woven carpet',-10.1,-1,7.8,8.5,'#b58b69');rectangularRug('Arcade runner',11.1,0,6.7,18.2,'#77303d');
+ rectangularRug('Lounge woven carpet',-25.1,-1,7.8,8.5,'#b58b69');rectangularRug('Arcade runner',26.1,0,6.7,18.2,'#77303d');
+ zoneX=-15;
  // Cream upholstered sofa, facing into the room. Soft cushions, wooden legs and red accent pillows.
  R('oak',-12.75,.43,-1,2.4,.42,6.4);R('cream',-13.04,1.26,-1,.68,1.65,6.04);R('oak',-13.65,.98,-1,.42,1.5,6.4);
  for(const x of [-13.55,-11.85])for(const z of [-3.75,1.75])R('dark',x,.18,z,.23,.35,.24);
@@ -133,7 +135,7 @@ export function buildGameHallLounge(T,compact=false){
  R('red',-10.6,.47,3.8,1.45,.84,1.45);R('gold',-10.6,.12,3.8,1.33,.10,1.33);solid(-10.6,3.8,1.45,1.45,.94);
  solid(-12.7,-1,2.9,6.5,2.2);
  bounds.pop();
- const camBox=(x,y,z,w,h,d)=>bounds.push({min:[x-w/2,y-h/2,z-d/2],max:[x+w/2,y+h/2,z+d/2]});
+ const camBox=(x,y,z,w,h,d)=>bounds.push({min:[x+zoneX-w/2,y-h/2,z+zoneZ-d/2],max:[x+zoneX+w/2,y+h/2,z+zoneZ+d/2]});
  camBox(-13.32,1.18,-1,1.03,2.26,6.4);for(const z of [-4.04,2.04])camBox(-12.65,.85,z,2.34,1.43,.64);
  const pickMat=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
  for(const [n,z] of [-1].entries()){
@@ -152,23 +154,26 @@ export function buildGameHallLounge(T,compact=false){
  O('cream',-13.0,3.45,-8.4,.30,.30,.30);for(const z of [-8.54,-8.26])O('cream',-13.0,3.83,z,.12,.31,.12);R('red',-13.1,1.43,-11.0,.62,.52,.62);B('gold',-12.77,1.43,-11.0,.035,.52,.12);solid(-13.2,-9.5,1.6,5.0,4.4);
  function plant(x,z){R('pot',x,.47,z,.89,.94,.89);B('soil',x,.96,z,.75,.05,.75);B('dark',x,1.52,z,.12,1.12,.12);for(let k=0;k<9;k++){const a=k*2.399963,rad=.44+(k%3)*.12;O(k%2?'leaf':'green',x+Math.cos(a)*rad,1.45+(k%4)*.24,z+Math.sin(a)*rad,.48,.21,.31,0,-a,.32);}solid(x,z,1.35,1.35,2.45);}
  plant(-13.1,4.6);plant(-12.9,-6.2);
+ for(const b of benches){b.x-=15;b.front.x-=15;}for(const p of benchTargets)p.position.x-=15;
+ zoneX=0;zoneZ=-15;
  // Window scenery is a shared painted backdrop, not a second world render.
  function artwork(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');if(!c)return null;draw(c,w,h);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=compact?1:4;return t;}
  const scenery=artwork(512,512,(c,w,h)=>{const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#253a72');sky.addColorStop(.66,'#637fa9');sky.addColorStop(1,'#c2d3e8');c.fillStyle=sky;c.fillRect(0,0,w,h);for(let i=0;i<100;i++){const x=(i*137+19)%w,y=(i*71+37)%h;c.fillStyle=i%5?'#d7e6ff':'#ffffff';c.beginPath();c.arc(x,y,i%5?1.3:2.4,0,Math.PI*2);c.fill();}for(let j=0;j<5;j++){const x=j*145-40,y=218+(j%3)*43;c.fillStyle='#536a92';c.beginPath();c.moveTo(x-90,440);c.lineTo(x,y);c.lineTo(x+105,440);c.fill();c.fillStyle='#d4e6f5';c.beginPath();c.moveTo(x-32,y+70);c.lineTo(x,y);c.lineTo(x+35,y+75);c.lineTo(x+3,y+57);c.fill();}c.fillStyle='#d9e7f5';c.fillRect(0,395,w,117);for(let i=0;i<9;i++){const x=(i*83+26)%w,y=357+(i%3)*24;c.fillStyle='#52678c';c.fillRect(x-19,y,38,35);c.beginPath();c.moveTo(x-24,y);c.lineTo(x,y-22);c.lineTo(x+24,y);c.fill();c.fillStyle='#ffcf81';c.fillRect(x-10,y+9,8,10);c.fillRect(x+3,y+9,8,10);}});
  const skyMat=scenery?new T.MeshBasicMaterial({map:scenery,toneMapped:false}):null;
  const curtainMat=mat(0xf0d9b0,{side:T.DoubleSide,roughness:1});if(mats.cream.map)curtainMat.map=mats.cream.map;
- function curtain(x,side){const p=[],uv=[],ix=[],cols=compact?12:20,rows=compact?12:20;for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){const t=j/rows,u=k/cols,wide=1.10-.70*Math.exp(-Math.pow((t-.66)/.22,2)),edge=side*(1.72-wide*(1-u));p.push(x+edge,5.46-4.18*t+.045*Math.sin(u*6*Math.PI)*t,-14.24+.12*Math.sin(u*8*Math.PI)+.055*Math.sin(t*Math.PI));uv.push(u,t);}for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){const a=j*(cols+1)+k,b=a+1,d=a+cols+1;ix.push(a,b,d,b,d+1,d);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();root.add(new T.Mesh(g,curtainMat));R('red',x+side*1.53,2.71,-14.15,.49,.18,.30);O('gold',x+side*1.5,2.52,-13.97,.07,.17,.07);}
- for(const x of [-10,-4,4,10]){if(skyMat){const pane=new T.Mesh(new T.PlaneGeometry(3.28,3.72),skyMat);pane.position.set(x,3.4,-14.605);root.add(pane);}curtain(x,-1);curtain(x,1);B('gold',x,5.55,-14.18,3.85,.10,.10);O('red',x-.23,5.51,-14.04,.30,.18,.12,0,0,.30);O('red',x+.23,5.51,-14.04,.30,.18,.12,0,0,-.30);O('gold',x,5.51,-13.98,.10,.10,.09);}
+ function curtain(x,side){const p=[],uv=[],ix=[],cols=compact?12:20,rows=compact?12:20;for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){const t=j/rows,u=k/cols,wide=1.10-.70*Math.exp(-Math.pow((t-.66)/.22,2)),edge=side*(1.72-wide*(1-u));p.push(x+edge,5.46-4.18*t+.045*Math.sin(u*6*Math.PI)*t,-29.24+.12*Math.sin(u*8*Math.PI)+.055*Math.sin(t*Math.PI));uv.push(u,t);}for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){const a=j*(cols+1)+k,b=a+1,d=a+cols+1;ix.push(a,b,d,b,d+1,d);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();root.add(new T.Mesh(g,curtainMat));R('red',x+side*1.53,2.71,-14.15,.49,.18,.30);O('gold',x+side*1.5,2.52,-13.97,.07,.17,.07);}
+ for(const x of [-10,-4,4,10]){if(skyMat){const pane=new T.Mesh(new T.PlaneGeometry(3.28,3.72),skyMat);pane.position.set(x,3.4,-29.605);root.add(pane);}curtain(x,-1);curtain(x,1);B('gold',x,5.55,-14.18,3.85,.10,.10);O('red',x-.23,5.51,-14.04,.30,.18,.12,0,0,.30);O('red',x+.23,5.51,-14.04,.30,.18,.12,0,0,-.30);O('gold',x,5.51,-13.98,.10,.10,.09);}
  // Low console below the central windows; keep window sill and exit clear.
  R('oak',0,.67,-13.67,12.4,1.16,1.18);R('dark',0,.64,-13.02,12.05,.82,.08);R('oak',0,1.28,-13.65,12.65,.15,1.38);
  for(const x of [-5.0,-3.0,-1.0,1.0,3.0,5.0]){R('linen',x,.65,-12.96,1.69,.68,.14);O('gold',x,.67,-12.84,.10,.07,.07);}
  for(const x of [-4.8,4.8]){R('red',x,1.66,-13.57,.72,.61,.62);B('gold',x,1.67,-13.24,.13,.62,.04);B('gold',x,1.98,-13.57,.13,.04,.64);O('gold',x,2.07,-13.57,.19,.09,.12);}
  O('cream',0,1.76,-13.58,.41,.41,.41);O('gold',0,1.40,-13.58,.43,.10,.43);
  solid(0,-13.67,12.65,1.4,1.40);
+ zoneZ=0;zoneX=-15;
  // Embroidered shield pennants with rabbit emblem and laurel-like border.
  const pennant=artwork(384,512,(c,w,h)=>{c.beginPath();c.moveTo(24,18);c.lineTo(w-24,18);c.lineTo(w-24,h*.72);c.lineTo(w/2,h-20);c.lineTo(24,h*.72);c.closePath();c.fillStyle='#8b303a';c.fill();c.strokeStyle='#e9c27b';c.lineWidth=10;c.stroke();c.fillStyle='#f4dfb4';for(const x of [w*.43,w*.57]){c.beginPath();c.ellipse(x,h*.29,18,55,0,0,Math.PI*2);c.fill();}c.beginPath();c.ellipse(w/2,h*.43,67,53,0,0,Math.PI*2);c.fill();c.fillStyle='#6b3a36';for(const x of [w*.45,w*.55]){c.beginPath();c.arc(x,h*.43,5,0,Math.PI*2);c.fill();}c.fillStyle='#f5dca0';c.font='bold 65px sans-serif';c.textAlign='center';c.fillText('W',w/2,h*.69);for(const side of [-1,1])for(let j=0;j<6;j++){const a=j*.15; c.save();c.translate(w/2+side*(95+20*Math.sin(a)),h*.55+j*13);c.rotate(side*(.6+a));c.beginPath();c.ellipse(0,0,8,18,0,0,Math.PI*2);c.fill();c.restore();}});
- if(pennant){const pm=new T.MeshBasicMaterial({map:pennant,transparent:true,alphaTest:.2,toneMapped:false});for(const z of [-5.2,5.9]){const p=new T.Mesh(new T.PlaneGeometry(2.15,3.05),pm);p.rotation.y=Math.PI/2;p.position.set(-14.43,6.47,z);root.add(p);B('gold',-14.37,8.0,z,.15,.13,2.35);}}
- for(const z of [-11,-7,-3,1,5,9,13]){O('light',-14.36,8.25,z,.12,.12,.12);O('light',14.36,8.25,z,.12,.12,.12);}
+ if(pennant){const pm=new T.MeshBasicMaterial({map:pennant,transparent:true,alphaTest:.2,toneMapped:false});for(const z of [-5.2,5.9]){const p=new T.Mesh(new T.PlaneGeometry(2.15,3.05),pm);p.rotation.y=Math.PI/2;p.position.set(-29.43,6.47,z);root.add(p);B('gold',-14.37,8.0,z,.15,.13,2.35);}}
+ zoneX=0;for(const z of [-26,-18,-10,-2,6,14,22,28]){O('light',-29.36,8.25,z,.12,.12,.12);O('light',29.36,8.25,z,.12,.12,.12);}
  for(const {key,geo,items} of batches.values()){const mesh=new T.InstancedMesh(geo,mats[key],items.length);items.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],j)=>{dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(j,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();root.add(mesh);}
  root.updateMatrixWorld(true);
  return {root,obstacles,bounds,benches,benchTargets};
@@ -187,8 +192,8 @@ export function buildGameHallFestivalLighting(T,compact=false){
  function bulb(x,y,z,size=.105,cool=false){bulbs.push({x,y,z,size,cool});}
  function swag(a,b,sag){const distance=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.max(8,Math.ceil(distance/(compact?.61:.43)));let last=null;for(let j=0;j<=n;j++){const t=j/n,v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t];if(last)cable(last,v);if(j<n||!last)bulb(v[0],v[1]-.065,v[2],.10,j%5===2);last=v;}}
  // Garlands follow the rear windows and side timber beams, with deliberate draping.
- const rear=[-14,-10,-4,4,10,14];for(let i=0;i<rear.length-1;i++)swag([rear[i],5.94,-13.98],[rear[i+1],5.94,-13.98],.64);
- for(const side of [-1,1]){const x=side*14.08,anchors=[-13.8,-7.4,0,7.4,13.8];for(let j=0;j<anchors.length-1;j++)swag([x,8.18,anchors[j]],[x,8.18,anchors[j+1]],.83);}
+ const rear=[-29,-20,-10,-4,4,10,20,29];for(let i=0;i<rear.length-1;i++)swag([rear[i],5.94,-28.98],[rear[i+1],5.94,-28.98],.64);
+ for(const side of [-1,1]){const x=side*29.08,anchors=[-28.8,-21,-14,-7,0,7,14,21,28.8];for(let j=0;j<anchors.length-1;j++)swag([x,8.18,anchors[j]],[x,8.18,anchors[j+1]],.83);}
  // Sculpted double-sided pendant stars; hanging cords attach to the existing ceiling.
  function starShape(r){const s=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,k=i%2?r*.47:r,x=k*Math.cos(a),y=k*Math.sin(a);if(i===0)s.moveTo(x,y);else s.lineTo(x,y);}s.closePath();return s;}
  const shellGeo=new T.ExtrudeGeometry(starShape(1),{depth:.16,bevelEnabled:true,bevelSize:.045,bevelThickness:.045,bevelSegments:compact?1:2,steps:1,curveSegments:1});shellGeo.translate(0,0,-.08);
@@ -197,8 +202,8 @@ export function buildGameHallFestivalLighting(T,compact=false){
   starPositions.push({x,y,z,r});cable([x,13.82,z],[x,y+r,z],.045);goldParts.push([x,y+r+.10,z,.23,.19,.23]);bulb(x,y,z,r*.43,false);
  }
  // Signature star above the illuminated sign and small brass window-sill stars.
- starPositions.push({x:0,y:9.18,z:-14.16,r:.78});bulb(0,9.18,-14.16,.27,false);
- for(const x of [-10,-4,4,10]){starPositions.push({x,y:1.74,z:-14.04,r:.28});bulb(x,1.74,-14.04,.13,false);}
+ starPositions.push({x:0,y:9.18,z:-29.16,r:.78});bulb(0,9.18,-29.16,.27,false);
+ for(const x of [-10,-4,4,10]){starPositions.push({x,y:1.74,z:-29.04,r:.28});bulb(x,1.74,-29.04,.13,false);}
  instance('Brass pendant stars',shellGeo,gold,starPositions,(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.r);});
  const faces=starPositions.flatMap(v=>[-1,1].map(side=>({...v,side})));
  instance('Luminous pendant star faces',faceGeo,faceMat,faces,(v,d)=>{d.position.set(v.x,v.y,v.z+v.side*v.r*.135);d.rotation.y=v.side<0?Math.PI:0;d.scale.setScalar(v.r);});
@@ -206,9 +211,9 @@ export function buildGameHallFestivalLighting(T,compact=false){
  instance('Warm festive bulbs',sphere,warm,bulbs.filter(v=>!v.cool),(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.size);});
  instance('Ivory festive bulbs',sphere,silver,bulbs.filter(v=>v.cool),(v,d)=>{d.position.set(v.x,v.y,v.z);d.scale.setScalar(v.size);});
  // Indirect LED trim follows the actual book shelves, console and window sills.
- const strips=[];for(let j=0;j<5;j++)strips.push([-12.43,.40+j*.89,-9.5,.065,.065,4.42]);
- strips.push([0,1.17,-12.91,12.2,.055,.055]);for(const x of [-10,-4,4,10])strips.push([x,1.36,-14.18,3.52,.055,.08]);
- strips.push([-14.21,10.19,0,.07,.075,28],[14.21,10.19,0,.07,.075,28],[0,10.19,-14.21,28,.075,.07]);
+ const strips=[];for(let j=0;j<5;j++)strips.push([-27.43,.40+j*.89,-9.5,.065,.065,4.42]);
+ strips.push([0,1.17,-27.91,12.2,.055,.055]);for(const x of [-10,-4,4,10])strips.push([x,1.36,-29.18,3.52,.055,.08]);
+ strips.push([-29.21,10.19,0,.07,.075,58],[29.21,10.19,0,.07,.075,58],[0,10.19,-29.21,58,.075,.07]);
  instance('Concealed golden light strips',box,warm,strips,(v,d)=>{d.position.set(...v.slice(0,3));d.scale.set(...v.slice(3));});
  instance('Pendant brass fittings',box,gold,goldParts,(v,d)=>{d.position.set(...v.slice(0,3));d.scale.set(...v.slice(3));});
  // Shared soft glow texture rendered as one points batch, no bloom pipeline.
@@ -219,10 +224,10 @@ export function buildGameHallFestivalLighting(T,compact=false){
  const halos=new T.Points(p,glowMat);halos.name='Soft golden bulb halos';root.add(halos);
  // Baked floor reflection: single transparent texture, below the rugs, no mirror/extra camera.
  const cv=document.createElement('canvas');cv.width=cv.height=compact?256:512;const c=cv.getContext('2d');
- if(c){const n=cv.width;function pool(x,z,rx,rz,opacity){c.save();c.translate((x+15)/30*n,(z+15)/30*n);c.scale(rx/30*n,rz/30*n);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,190,100,'+opacity+')');g.addColorStop(.38,'rgba(255,161,67,'+(opacity*.48)+')');g.addColorStop(1,'rgba(255,151,58,0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();}
+ if(c){const n=cv.width;function pool(x,z,rx,rz,opacity){c.save();c.translate((x +30)/60*n,(z +30)/60*n);c.scale(rx/60*n,rz/60*n);const g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(255,190,100,'+opacity+')');g.addColorStop(.38,'rgba(255,161,67,'+(opacity*.48)+')');g.addColorStop(1,'rgba(255,151,58,0)');c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();}
  for(const v of starPositions)pool(v.x,v.z,2.9,4.0,.30);
- for(const x of [-10,-4,4,10]){pool(x,-11.5,2.5,5.4,.36);for(const dx of [-.74,.74])for(const dz of [-.7,.7]){c.save();c.translate((x+dx+15)/30*n,(-10.4+dz+15)/30*n);c.transform(1,0,.30,1,0,0);const w=n*.034,h=n*.057;const g=c.createLinearGradient(0,-h/2,0,h/2);g.addColorStop(0,'rgba(255,224,159,.03)');g.addColorStop(.36,'rgba(255,219,148,.18)');g.addColorStop(1,'rgba(255,187,90,.015)');c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h);c.restore();}}
- pool(-7.55,-1,2.0,2.8,.26);pool(11.6,-7,3.1,3.7,.24);pool(11.6,0,3.1,3.7,.24);pool(11.6,7,3.1,3.7,.24);
- const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;const reflection=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));reflection.rotation.x=-Math.PI/2;reflection.position.y=.015;reflection.name='Baked timber reflection and window light';root.add(reflection);}
+ for(const x of [-10,-4,4,10]){pool(x,-26.5,2.5,5.4,.36);for(const dx of [-.74,.74])for(const dz of [-.7,.7]){c.save();c.translate((x+dx +30)/60*n,(-25.4+dz +30)/60*n);c.transform(1,0,.30,1,0,0);const w=n*.034,h=n*.057;const g=c.createLinearGradient(0,-h/2,0,h/2);g.addColorStop(0,'rgba(255,224,159,.03)');g.addColorStop(.36,'rgba(255,219,148,.18)');g.addColorStop(1,'rgba(255,187,90,.015)');c.fillStyle=g;c.fillRect(-w/2,-h/2,w,h);c.restore();}}
+ pool(-22.55,-1,2.0,2.8,.26);pool(26.6,-7,3.1,3.7,.24);pool(26.6,0,3.1,3.7,.24);pool(26.6,7,3.1,3.7,.24);
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;const reflection=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));reflection.rotation.x=-Math.PI/2;reflection.position.y=.015;reflection.name='Baked timber reflection and window light';root.add(reflection);}
  root.userData.lightingStats={bulbs:bulbs.length,stars:starPositions.length,extraPointLights:0,batches:root.children.length};return root;
 }

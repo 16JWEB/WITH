@@ -5758,7 +5758,7 @@ try{
   const priorBack=window.withWorldBackAction;
   window.withWorldBackAction=()=>{if(photoMode?.leave())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}return priorBack?.()||false;};
   try{
-   const {mountPhotoMode}=await import('./photo-mode.mjs?v=1');
+   const {mountPhotoMode}=await import('./photo-mode.mjs?v=2');
    const photoAllowed=()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!document.querySelector('dialog[open]')&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';
    photoMode=mountPhotoMode({stage,canvas,canEnter:()=>photoAllowed()&&!groundDash&&!axel&&!axelLanding&&jump<=.001,
     canStay:photoAllowed,getCamera:()=>({yaw,pitch,distance,minDistance:parkCameraMin()}),

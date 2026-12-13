@@ -1,0 +1,24 @@
+name: Fashion room 200 percent expansion
+on:
+  pull_request:
+    paths:
+      - 'world/with-fashion-room-admin.js'
+      - 'world/index.html'
+      - 'tools/test-fashion-room-expansion.mjs'
+      - '.github/workflows/fashion-room-expansion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node tools/test-fashion-room-expansion.mjs
+      - run: node tools/test-fashion-shop.mjs
+      - run: node tools/test-fashion-purchase.mjs

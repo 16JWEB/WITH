@@ -129,7 +129,25 @@
 #stage #worldMenuToggle{justify-content:space-between}
 #stage.has-avatar-menu #adminLocationStack{max-width:calc(100% - 100px)}
 #stage.has-avatar-menu #adminLocationStack>#worldLocationHud,#stage.has-avatar-menu #adminLocationStack>#hud{max-width:100%}
-@media(max-width:650px){#stage #worldMenuButtons.world-unified>button{padding:5px 6px;font-size:12px;min-height:42px}}
+/* Compact menu: keep the longest label as the shared width. */
+#stage #skillMenu{gap:3px;right:8px;top:8px}
+#stage #worldMenuButtons.world-unified{gap:2px;max-height:calc(var(--skill-stage-height,100dvh) - 72px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#stage #worldMenuButtons.world-unified>button{min-height:32px!important;padding:2px 5px!important;font-size:12px!important;line-height:1.2;gap:2px;border-radius:7px}
+html body #stage #skillPanel,html body #stage #destinationPanel{width:max-content;max-width:min(220px,calc(100vw - 20px));padding:5px!important;border-radius:9px;max-height:calc(var(--skill-stage-height,100dvh) - 48px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+html body #stage #skillPanel:has(#cloneSkillChoices:not([hidden])),html body #stage #skillPanel:has(#polySkillChoices:not([hidden])){width:min(220px,calc(100vw - 20px))}
+html body #stage #skillPanel>small,html body #stage .destination-heading{margin:0 0 3px;font-size:11px;font-weight:750}
+html body #stage #portalSkill{gap:5px;padding:4px 6px!important;min-height:32px;font-size:12px}
+html body #stage #portalIcon{width:21px;height:23px}
+html body #stage #portalTarget{font-size:10px;margin-top:1px}
+html body #stage #skillHint,html body #stage #destinationHint{font-size:10px;margin:3px 0 0;line-height:1.25}
+html body #stage #polySkillGroup{margin-top:3px}
+html body #stage #polySkillGroup #polySkillToggle,html body #stage #skillPanel>button:not(#portalSkill){min-height:32px!important;padding:3px 5px!important;margin-top:3px!important;font-size:12px;gap:4px}
+html body #stage .destination-item{min-height:36px;padding:4px 5px;gap:5px}
+html body #stage #destinationList{gap:3px}
+html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
+#stage #skillPanel>small,#stage .destination-heading{cursor:grab;touch-action:none;user-select:none}
+#stage #skillPanel>small::before,#stage .destination-heading strong::before{content:"⠿ ";color:#776394}
+@media(any-pointer:coarse) and (orientation:landscape){#stage #worldMenuButtons.world-unified>button{min-height:30px!important}}
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><link rel="stylesheet" href="../with-theme.css?v=3"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
 </head>
 <body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span><span id="worldVersionNumber">—</span></small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
@@ -1495,7 +1513,17 @@ let selectedDestination=null;
 // Physical shortcuts work during Shift-dash and with Korean keyboard input enabled.
 function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF'||c==='KeyJ')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
 function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);}
-function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
+// Move only the panel title; list gestures and buttons retain their native behavior.
+ function attachStagePanelDrag(panel,head){
+  let dx=0,dy=0,drag=null;
+  function fit(){if(panel.hidden)return;const r=panel.getBoundingClientRect(),b=stage.getBoundingClientRect();const clamp=(v,min,max)=>Math.max(min,Math.min(Math.max(min,max),v));dx+=clamp(r.left,b.left+2,b.right-r.width-2)-r.left;dy+=clamp(r.top,b.top+2,b.bottom-r.height-2)-r.top;panel.style.transform='translate('+dx+'px,'+dy+'px)';}
+  head.addEventListener('pointerdown',e=>{if(panel.hidden||e.button!==0||e.target.closest('button'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};e.preventDefault();e.stopPropagation();head.setPointerCapture(e.pointerId);});
+  head.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;e.preventDefault();e.stopPropagation();dx+=e.clientX-drag.x;dy+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;panel.style.transform='translate('+dx+'px,'+dy+'px)';fit();});
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(type,e=>{if(drag?.id===e.pointerId){drag=null;if(head.hasPointerCapture(e.pointerId))head.releasePointerCapture(e.pointerId);}});
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(fit);observer.observe(panel);observer.observe(stage);}window.addEventListener('resize',fit,{passive:true});
+ }
+ attachStagePanelDrag(skillPanel,skillPanel.querySelector(':scope > small'));attachStagePanelDrag(destinationPanel,destinationPanel.querySelector('.destination-heading'));
+ function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
 function menu(open){polyChoices.hidden=true;polyChoices.style.display='none';if(clonePreviewChoices){clonePreviewChoices.hidden=true;clonePreviewChoices.style.display='none';}syncPortalSkill();skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
 function openDestinations(){
  if(!portalLearned()){menu(true);return;}
@@ -5617,7 +5645,7 @@ if(worldAccess())try{
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.
 try{
- const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=11');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=12');
  let dailyMapResult=null,dailyMapRewards=null;
  const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
  let dailyWindow=null;
@@ -5646,7 +5674,7 @@ try{
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=appearance-lod-trial1':'./meadow-layout-release.js?v=appearance-lod-trial1');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
- mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards?.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});
+ mountWorldMap({stage,canvas,activeMap,indoors,houseId,attachWindow:attachMovableWorldWindow,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clear,back:window.withWorldBackAction,getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards?.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});
 }catch(error){console.warn('World map unavailable',error);}
 
  // Shared menu is mounted after the map and inventory so their existing handlers remain intact.
@@ -5686,22 +5714,22 @@ try{
   const {createPlayerProfileStore,levelProgress}=await import('./player-profile.mjs?v=1');
   const store=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
   const dialog=document.createElement('dialog');dialog.id='playerSettings';dialog.setAttribute('aria-labelledby','playerSettingsTitle');
-  dialog.style.cssText='width:min(330px,calc(100% - 24px));max-height:calc(100dvh - 20px);overflow:auto;padding:14px;border:1px solid #aa96c7;border-radius:15px;background:#f3edf9;color:#382b50;box-sizing:border-box';
-  dialog.innerHTML='<h2 id="playerSettingsTitle" style="margin:0 0 10px">설정</h2><p data-profile-level></p><form style="display:grid;gap:12px"><div><label for="playerNickname">닉네임</label><div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span data-nickname-value style="flex:1;min-width:0;overflow-wrap:anywhere;padding:10px;background:#fff;border:1px solid #aa96c7;border-radius:7px;color:#382b50">없음</span><input id="playerNickname" name="nickname" maxlength="48" autocomplete="off" placeholder="닉네임 입력" hidden style="flex:1;min-width:0;width:100%;box-sizing:border-box;padding:10px;font-size:16px"><button type="button" data-nickname-change aria-expanded="false" aria-controls="playerNickname" style="flex:none">변경</button></div></div><label><input type="checkbox" name="showLevel"> 레벨 표시</label><label><input type="checkbox" name="showNickname"> 닉네임 표시</label><p role="status" style="margin:0"></p><button type="submit">저장</button><button type="button" data-close>닫기</button></form>';
+  dialog.style.cssText='position:fixed;inset:auto;margin:0;width:min(270px,calc(100vw - 16px));max-height:calc(100dvh - 20px);overflow:auto;touch-action:pan-y;padding:7px;border:1px solid #aa96c7;border-radius:10px;background:#f3edf9;color:#382b50;box-sizing:border-box';
+  dialog.innerHTML='<h2 id="playerSettingsTitle" style="margin:0 0 4px;font-size:15px;cursor:grab;touch-action:none;user-select:none">⠿ 설정</h2><p data-profile-level style="margin:3px 0;font-size:12px"></p><form style="display:grid;gap:5px;font-size:13px"><div><label for="playerNickname">닉네임</label><div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span data-nickname-value style="flex:1;min-width:0;overflow-wrap:anywhere;padding:10px;background:#fff;border:1px solid #aa96c7;border-radius:7px;color:#382b50">없음</span><input id="playerNickname" name="nickname" maxlength="48" autocomplete="off" placeholder="닉네임 입력" hidden style="flex:1;min-width:0;width:100%;box-sizing:border-box;padding:10px;font-size:16px"><button type="button" data-nickname-change aria-expanded="false" aria-controls="playerNickname" style="flex:none">변경</button></div></div><label><input type="checkbox" name="showLevel"> 레벨 표시</label><label><input type="checkbox" name="showNickname"> 닉네임 표시</label><p role="status" style="margin:0"></p><button type="submit">저장</button><button type="button" data-close>닫기</button></form>';
   const form=dialog.querySelector('form'),nickname=form.elements.namedItem('nickname'),showLevel=form.elements.namedItem('showLevel'),showNickname=form.elements.namedItem('showNickname'),message=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
-  for(const b of form.querySelectorAll('button'))b.style.cssText='min-height:42px;border:1px solid #aa96c7;border-radius:8px;background:#655487;color:#fff;font-weight:700';
+  for(const b of form.querySelectorAll('button'))b.style.cssText='min-height:32px;padding:3px 6px;border:1px solid #aa96c7;border-radius:7px;background:#655487;color:#fff;font-weight:700';
   const nicknameValue=form.querySelector('[data-nickname-value]'),nicknameChange=form.querySelector('[data-nickname-change]');
   let savedNickname='';
   nicknameChange.style.cssText+=';flex:none;padding:6px 12px;white-space:nowrap';
   function editNickname(edit){nickname.hidden=!edit;nicknameValue.hidden=edit;nicknameChange.textContent=edit?'취소':'변경';nicknameChange.setAttribute('aria-expanded',String(edit));if(!edit)nickname.value=savedNickname;else{nickname.focus({preventScroll:true});nickname.select();}}
   nicknameChange.addEventListener('click',()=>{if(save.disabled)return;editNickname(nickname.hidden);});
   function paint(){const p=store.read(),l=levelProgress(p.totalExp);savedNickname=p.nickname;nicknameValue.textContent=savedNickname||'없음';editNickname(false);nicknameChange.disabled=false;showLevel.checked=p.showLevel;showNickname.checked=p.showNickname;dialog.querySelector('[data-profile-level]').textContent='Lv. '+l.level+(l.max?' · MAX':' · '+l.exp+' / '+l.next+' EXP');message.textContent='';save.disabled=false;}
-  settings.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;menu(false);clear();try{paint();}catch(e){save.disabled=true;nicknameChange.disabled=true;editNickname(false);message.textContent='기존 저장 데이터를 읽을 수 없습니다. 데이터는 변경하지 않습니다.';}dialog.showModal();});
+  settings.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;menu(false);clear();try{paint();}catch(e){save.disabled=true;nicknameChange.disabled=true;editNickname(false);message.textContent='기존 저장 데이터를 읽을 수 없습니다. 데이터는 변경하지 않습니다.';}dialog.showModal();settingsWindow.fitWindow();});
   form.addEventListener('submit',e=>{e.preventDefault();if(save.disabled)return;try{store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint();message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   for(const event of ['keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
   dialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
-  document.body.append(dialog);settings.disabled=false;
+  document.body.append(dialog);const settingsWindow=attachMovableWorldWindow(dialog,dialog.querySelector('#playerSettingsTitle'),{center:true});settings.disabled=false;
   // Reuse the existing player-only HUD; no clone identities or new reward rules.
   try{
    const {mountProfileHud}=await import('./player-profile-hud.mjs?v=1');

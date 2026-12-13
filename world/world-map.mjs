@@ -36,7 +36,7 @@ export function worldQuestEntries({portal,giftOpened,giftOwned,poly,counts,games
  rows.push(entry('disciple','모션 아카데미 수제자 만나기',discipleState,discipleState==='done'?'마법사 산타의 수제자와 대화 완료':discipleState==='active'?'위드스퀘어 · 모션 아카데미 내부의 마법사 수제자와 대화하세요.':poly==='learned'?(disciple===null?'퀘스트 기록 확인 실패 · 다시 시도하세요.':'바람의 정원 · 마법사 산타에게 퀘스트 수령'):'산타의 새로운 재미 퀘스트 완료 필요',{ready:discipleState==='active'}));
  return rows;
 }
-export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition,loadMap,canOpen,onOpen,back,getQuests,refreshQuests}){
+export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPosition,loadMap,canOpen,onOpen,back,getQuests,refreshQuests,attachWindow}){
  const style=document.createElement('style');style.textContent=`
  #worldMapToggle{min-height:42px;padding:4px 6px;font-weight:800;white-space:nowrap}#worldMapToggle kbd{font-size:13.2px;font-weight:800;padding:1px 3px;border-radius:4px}
  #stage.has-world-map.has-avatar-menu #worldLocationHud,#stage.has-world-map.has-avatar-menu #hud{max-width:max(50px,calc(100% - 280px))}
@@ -62,9 +62,30 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
  #withWorldMap.wm-quests-open .wm-head{flex:0 0 auto}
  #withWorldMap.wm-quests-open .wm-tabs,#withWorldMap.wm-quests-open .wm-board,#withWorldMap.wm-quests-open .wm-foot{display:none}
  #withWorldMap.wm-quests-open .wm-quest-panel{position:static;width:100%;flex:1 1 0;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:16px}
+ /* Compact, square map board: no empty horizontal bands in landscape. */
+ #withWorldMap{position:fixed;inset:auto;margin:0;width:min(400px,calc(100vw - 12px),calc(var(--inventory-control-clearance,100dvh) - 68px));padding:5px;border-radius:11px;overflow:hidden;min-width:0}
+ #withWorldMap .wm-head,#withWorldMap .wm-tabs{gap:3px;margin-bottom:3px}
+ #withWorldMap .wm-head{cursor:grab;touch-action:none;user-select:none}
+ #withWorldMap h2{font-size:13px;line-height:1.2}
+ #withWorldMap h2::before{content:"⠿ ";color:#776394}
+ #withWorldMap button,#withWorldMap .wm-quest-toggle{min-height:27px;padding:2px 5px;font-size:11px;line-height:1.2;border-radius:6px;margin-left:0}
+ #withWorldMap .wm-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ #withWorldMap .wm-board{aspect-ratio:1;border-radius:7px}
+ #withWorldMap svg{width:100%;height:100%;max-height:none}
+ #withWorldMap .wm-foot{font-size:9px;line-height:1.2;gap:1px;margin:2px 0 0}
+ #withWorldMap .wm-foot kbd{font-size:9px}
+ #withWorldMap[open].wm-quests-open{width:min(360px,calc(100vw - 12px));height:min(440px,var(--inventory-control-clearance,100dvh));padding:5px}
+ #withWorldMap.wm-quests-open .wm-quest-panel{padding:5px 5px 12px}
+ #withWorldMap .wm-quest-panel h3{font-size:14px;margin:0 0 4px}
+ #withWorldMap .wm-quest-heading{font-size:12px;padding:4px 6px}
+ #withWorldMap .wm-quest-item{margin-top:4px;padding:5px 6px}
+ #withWorldMap .wm-quest-item strong{font-size:13px}
+ #withWorldMap .wm-quest-item small{font-size:12px;line-height:1.35;margin-top:2px}
+ #withWorldMap .wm-quest-step{font-size:11px;margin-top:3px}
  `;document.head.append(style);
  const toggle=document.createElement('button');toggle.id='worldMapToggle';toggle.type='button';toggle.innerHTML='지도 <kbd>M</kbd>';toggle.setAttribute('aria-label','월드맵 (M)');toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','withWorldMap');toggle.setAttribute('aria-expanded','false');document.getElementById('worldMenuButtons').append(toggle);stage.classList.add('has-world-map');
  const dialog=document.createElement('dialog');dialog.id='withWorldMap';dialog.setAttribute('aria-labelledby','wmTitle');dialog.innerHTML='<div class="wm-head"><h2 id="wmTitle">🗺 위드 월드</h2><button type="button" class="wm-quest-toggle" aria-controls="wmQuestPanel" aria-expanded="false" hidden>📖 퀘스트 ▾</button><button type="button" data-close aria-label="닫기">✕</button></div><div class="wm-tabs"><button type="button" data-map="meadow">🌿 바람의 정원</button><button type="button" data-map="christmas">❄ 크리스마스 마을</button></div><div class="wm-board"></div><div class="wm-foot"><span data-note>북 ↑ · 점선: 구역 경계</span><span><span style="color:#ef5d75">●</span> 현재 위치 · <kbd>M</kbd> 닫기</span></div><section id="wmQuestPanel" class="wm-quest-panel" aria-label="퀘스트 목록" tabindex="0" hidden></section>';document.body.append(dialog);
+ const movable=attachWindow?.(dialog,dialog.querySelector('.wm-head'),{center:true});
  const board=dialog.querySelector('.wm-board'),note=dialog.querySelector('[data-note]'),tabs=[...dialog.querySelectorAll('[data-map]')],cache=new Map();let selected=activeMap,revision=0,pin=null,timer=0;
  const questButton=dialog.querySelector('.wm-quest-toggle'),questPanel=dialog.querySelector('#wmQuestPanel');let questRevision=0;
  questButton.hidden=typeof getQuests!=='function';
@@ -79,8 +100,8 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
   }
   questPanel.scrollTop=previousScroll;
  }
- function closeQuests(){questRevision++;questPanel.hidden=true;dialog.classList.remove('wm-quests-open');questButton.setAttribute('aria-expanded','false');questButton.textContent='📖 퀘스트 ▾';}
- async function openQuests(){if(!dialog.open||!getQuests)return;const version=++questRevision;dialog.classList.add('wm-quests-open');questPanel.hidden=false;questPanel.scrollTop=0;questButton.setAttribute('aria-expanded','true');questButton.textContent='📖 퀘스트 ▴';paintQuests();const status=document.createElement('div');status.className='wm-quest-empty';status.textContent='진행 기록 확인 중…';questPanel.append(status);
+ function closeQuests(){questRevision++;questPanel.hidden=true;dialog.classList.remove('wm-quests-open');questButton.setAttribute('aria-expanded','false');questButton.textContent='📖 퀘스트 ▾';movable?.fitWindow();}
+ async function openQuests(){if(!dialog.open||!getQuests)return;const version=++questRevision;dialog.classList.add('wm-quests-open');questPanel.hidden=false;questPanel.scrollTop=0;questButton.setAttribute('aria-expanded','true');questButton.textContent='📖 퀘스트 ▴';paintQuests();movable?.fitWindow();const status=document.createElement('div');status.className='wm-quest-empty';status.textContent='진행 기록 확인 중…';questPanel.append(status);
   try{await refreshQuests?.();}catch(error){console.warn('WITH quest journal',error);}if(version===questRevision&&dialog.open&&!questPanel.hidden)paintQuests();
  }
  questButton.onclick=()=>{if(questPanel.hidden)void openQuests();else closeQuests();};
@@ -97,7 +118,24 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
  for(let i=1;i<3;i++){let v=-L+i*step;add('path',{d:'M '+v+' '+(-L)+' V '+L+' M '+(-L)+' '+v+' H '+L,stroke:w?'#7586a9':'#738e62','stroke-width':.65,'stroke-dasharray':'2.4 2.1',fill:'none',opacity:.8});}
  if(w){const rink=winterSpecs.districts?.find(p=>p.id==='rink');if(rink)add('rect',{x:rink.x-22,y:rink.z-17,width:44,height:34,rx:9,fill:'#a6d7ef',stroke:'#e9faff','stroke-width':1.3});}
  if(square)add('rect',{x:square.x-square.half,y:square.z-square.half,width:square.half*2,height:square.half*2,rx:4,fill:w?'#e3dce9':'#eadac0',stroke:w?'#a5a6c9':'#b5a985','stroke-width':.8});
- for(const p of mapLandmarks(id,layout,square,winterSpecs)){let x=clamp(p.x+p.dx,-L+22,L-22),z=clamp(p.z+p.dz,-L+8,L-7);add('circle',{cx:p.x,cy:p.z,r:2,fill:w?'#5e70a2':'#477e4e',stroke:'#fff','stroke-width':.6});if(Math.abs(x-p.x)+Math.abs(z-p.z)>4)add('path',{d:'M '+p.x+' '+p.z+' L '+x+' '+z,stroke:w?'#7582a8':'#758862','stroke-width':.6,fill:'none'});const label=p.icon+' '+p.name,ww=Math.min(45,Math.max(17,p.name.length*4.1+8));add('rect',{x:x-ww/2,y:z-4.6,width:ww,height:9.2,rx:3.5,fill:'#fffefa',stroke:w?'#a3add0':'#a8bd89','stroke-width':.55});add('text',{x,y:z+.3,'font-size':4.3,'font-weight':800,'text-anchor':'middle','dominant-baseline':'middle',fill:w?'#35416b':'#305137'},label);}
+ // High-contrast labels with deterministic collision avoidance and leader lines.
+ const labels=[],font=6.2,hh=10.8;
+ const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+ for(const p of mapLandmarks(id,layout,square,winterSpecs)){
+  const label=p.icon+' '+p.name,ww=Math.max(23,p.name.length*6.2+12),px=p.x+p.dx,pz=p.z+p.dz;
+  let best=null,bestScore=Infinity;
+  for(const dy of [0,-12,12,-24,24,-36,36,-48,48,-60,60])for(const dx of [0,-12,12,-24,24,-36,36,-48,48]){
+   const x=clamp(px+dx,-L+ww/2+1,L-ww/2-1),z=clamp(pz+dy,-L+hh/2+1,L-hh/2-1),r={x:x-ww/2,y:z-hh/2,w:ww,h:hh};
+   const score=labels.reduce((sum,q)=>sum+overlap(r,{x:q.x-1,y:q.y-1,w:q.w+2,h:q.h+2}),0)*1000+Math.hypot(x-px,z-pz);
+   if(score<bestScore){best={x,z,r};bestScore=score;}
+  }
+  labels.push(best.r);
+  add('circle',{cx:p.x,cy:p.z,r:2.2,fill:w?'#495d92':'#396740',stroke:'#fff','stroke-width':.7});
+  if(Math.abs(best.x-p.x)+Math.abs(best.z-p.z)>4)add('path',{d:'M '+p.x+' '+p.z+' L '+best.x+' '+best.z,stroke:w?'#53638f':'#56764b','stroke-width':.8,fill:'none'});
+  best.label=label;best.width=ww;best.height=hh;best.r.mark=best;
+ }
+ for(const r of labels){const p=r.mark;add('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:2,fill:'#fffefa',stroke:w?'#697ba8':'#68874f','stroke-width':.8});add('text',{x:p.x,y:p.z+.25,'font-size':font,'font-weight':850,'text-anchor':'middle','dominant-baseline':'middle',fill:w?'#202d54':'#203e27'},p.label);}
+
  if(id===activeMap){
   const p=indoors?indoorMapPosition(id,houseId,data):null;
   if(!indoors||p){pin=make('g',{'aria-label':indoors?'현재 위치 (실내)':'현재 위치'});const pulse=make('g',{class:'wm-player-pulse'});pulse.append(make('circle',{r:4.1,fill:'#fff',opacity:.9}),make('circle',{r:2.9,fill:'#ef5d75',stroke:'#fff','stroke-width':.75}));pin.append(pulse);svg.append(pin);
@@ -105,7 +143,7 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
  }
  note.textContent=id!==activeMap?'다른 월드 미리보기 · 북 ↑':indoors?'실내 · 현재 건물 위치 · 북 ↑':'북 ↑ · 점선: 구역 경계';}
  async function select(id){selected=id;const version=++revision;pin=null;tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.map===id)));board.textContent='지도를 불러오는 중';try{if(!cache.has(id))cache.set(id,await loadMap(id));if(version!==revision||!dialog.open)return;render(cache.get(id),id);}catch(error){if(version===revision){board.textContent='지도를 불러오지 못했습니다. 탭을 다시 눌러 주세요.';console.warn('WITH map',error);}}}
- function open(){if(dialog.open){dialog.close();return;}if(!canOpen()||document.querySelector('dialog[open]'))return;onOpen?.();dialog.showModal();toggle.setAttribute('aria-expanded','true');void select(activeMap);timer=window.setInterval(updatePin,150);}
+ function open(){if(dialog.open){dialog.close();return;}if(!canOpen()||document.querySelector('dialog[open]'))return;onOpen?.();dialog.showModal();movable?.fitWindow();toggle.setAttribute('aria-expanded','true');void select(activeMap);timer=window.setInterval(updatePin,150);}
  toggle.addEventListener('click',open);tabs.forEach(b=>b.addEventListener('click',()=>{closeQuests();void select(b.dataset.map);}));dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{closeQuests();revision++;pin=null;clearInterval(timer);toggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});
  window.addEventListener('keydown',e=>{const m=e.code==='KeyM'||String(e.key).toLowerCase()==='m';if(dialog.open){if(m||e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){if(e.key==='Escape'&&!questPanel.hidden)closeQuests();else dialog.close();}}else if(!questPanel.hidden&&questPanel.contains(e.target)&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.stopImmediatePropagation();}else if(!['Tab','Enter',' '].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();}return;}if(m&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)&&canOpen()&&!document.querySelector('dialog[open]')){e.preventDefault();e.stopImmediatePropagation();open();}},true);
  dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('keyup',e=>e.stopPropagation());

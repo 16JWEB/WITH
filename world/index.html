@@ -4797,7 +4797,7 @@ function makeScarf(){
    }
 
    /* All inventory tabs share one draggable viewport; eight item columns at every width. */
-   html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(680px,calc(100vw - 16px))!important;height:min(540px,calc(100dvh - 20px),var(--inventory-control-clearance,100dvh))!important;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)!important;min-height:0}
+   html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(476px,calc(70vw - 11.2px))!important;height:min(540px,calc(100dvh - 20px),var(--inventory-control-clearance,100dvh))!important;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)!important;min-height:0}
    html body #avatarInventory .avatar-item-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
    html body #avatarInventory .avatar-item-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px;min-height:32px}
    html body #avatarInventory .avatar-bag{grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;align-items:stretch}
@@ -4831,13 +4831,13 @@ function makeScarf(){
    html body #avatarInventory .preset-row strong{font-size:12px}
    html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
    @media(max-width:650px) and (orientation:portrait){
-    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(460px,calc(100vw - 16px))!important;height:min(540px,65dvh,var(--inventory-control-clearance,65dvh))!important}
+    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(322px,calc(70vw - 11.2px))!important;height:min(540px,65dvh,var(--inventory-control-clearance,65dvh))!important}
     html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{display:flex;flex-direction:column;align-items:stretch}
     html body #avatarInventory[data-inventory-tab=avatar] .avatar-preview{height:clamp(90px,17dvh,150px)}
     html body #avatarInventory .avatar-bag .avatar-cell{min-height:34px;font-size:9px}
    }
    @media(max-height:460px) and (orientation:landscape){
-    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(680px,calc(100vw - 16px))!important;height:min(330px,70dvh,var(--inventory-control-clearance,70dvh))!important}
+    html body #avatarInventory,html body #avatarInventory[data-inventory-tab]{width:min(476px,calc(70vw - 11.2px))!important;height:min(330px,70dvh,var(--inventory-control-clearance,70dvh))!important}
     html body #avatarInventory[data-inventory-tab=avatar] .avatar-layout{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr)}
    }
   /* Avatar: bounded preview and independent catalog scroll. */

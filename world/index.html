@@ -1836,32 +1836,40 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function attachMovableWorldWindow(dialog,dragHead,{center=false,modal=false}={}){
   dragHead.title='드래그하여 창 이동';
   let windowPosition=null,windowDrag=null;
-  function clampWindow(x,y,w,h,vw,vh){
-   const clamp=(n,max)=>Math.max(0,Math.min(Math.max(0,max),Number.isFinite(n)?n:0));
-   return {x:clamp(x,vw-w),y:clamp(y,vh-h)};
-  }
   const touchLayout=matchMedia('(any-pointer:coarse)');
-  function inventoryBottom(vh){
-   if(modal||!touchLayout.matches)return vh;
-   let bottom=vh;
-   for(const control of [stickEl,jumpEl,dashEl]){
-    const r=control.getBoundingClientRect();if(r.width>0&&r.height>0&&r.bottom>0&&r.top<vh)bottom=Math.min(bottom,r.top-8);
-   }
-   // Avoid a zero-height window on unusual very small or partially scrolled viewports.
-   return Math.max(80,bottom);
+  function windowBounds(){
+   const vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
+   // Academy remains a modal; inventory is confined to the visible game stage, not the page.
+   if(modal)return {left:0,top:0,right:vw,bottom:vh};
+   const r=stage.getBoundingClientRect();
+   const left=Math.min(vw,Math.max(0,r.left)),top=Math.min(vh,Math.max(0,r.top));
+   return {left,top,right:Math.max(left,Math.min(vw,r.right)),bottom:Math.max(top,Math.min(vh,r.bottom))};
+  }
+  function clampWindow(x,y,w,h,bounds){
+   const clamp=(n,min,max)=>Math.max(min,Math.min(Math.max(min,max),Number.isFinite(n)?n:min));
+   return {x:clamp(x,bounds.left,bounds.right-w),y:clamp(y,bounds.top,bounds.bottom-h)};
   }
   function placeWindow(x,y){
-   const vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight,bottom=inventoryBottom(vh);
-   const cap=touchLayout.matches?Math.max(72,Math.floor(bottom-8))+'px':'';
+   const bounds=windowBounds(),width=bounds.right-bounds.left,height=bounds.bottom-bounds.top;
+   if(width<=0||height<=0)return;
+   // Keep the original responsive size unless the visible stage is smaller.
+   const cap=modal&&!touchLayout.matches?'':Math.floor(modal?Math.max(72,height-8):height)+'px';
    if(dialog.style.getPropertyValue('--inventory-control-clearance')!==cap){if(cap)dialog.style.setProperty('--inventory-control-clearance',cap);else dialog.style.removeProperty('--inventory-control-clearance');}
+   if(!modal){
+    const w=Math.floor(width)+'px',h=Math.floor(height)+'px';
+    if(dialog.style.getPropertyValue('max-width')!==w)dialog.style.setProperty('max-width',w,'important');
+    if(dialog.style.getPropertyValue('max-height')!==h)dialog.style.setProperty('max-height',h,'important');
+   }
    const r=dialog.getBoundingClientRect();
-   windowPosition=clampWindow(x,y,r.width,r.height,vw,bottom);
+   windowPosition=clampWindow(x,y,r.width,r.height,bounds);
    dialog.style.left=windowPosition.x+'px';dialog.style.top=windowPosition.y+'px';
   }
   function fitWindow(){
    if(!dialog.open)return;
-   const r=dialog.getBoundingClientRect(),vw=document.documentElement.clientWidth||innerWidth,vh=document.documentElement.clientHeight||innerHeight;
-   placeWindow(windowPosition?.x??(touchLayout.matches?Math.max(0,(vw-r.width)/2):(center?Math.max(0,(vw-r.width)/2):Math.max(0,vw-r.width-12))),windowPosition?.y??(touchLayout.matches?8:Math.max(0,(vh-r.height)*.34)));
+   const r=dialog.getBoundingClientRect(),b=windowBounds(),w=b.right-b.left,h=b.bottom-b.top;
+   const x=b.left+((touchLayout.matches||center)?Math.max(0,(w-r.width)/2):Math.max(0,w-r.width-12));
+   const y=b.top+(touchLayout.matches?8:Math.max(0,(h-r.height)*.34));
+   placeWindow(windowPosition?.x??x,windowPosition?.y??y);
   }
   dragHead.addEventListener('pointerdown',e=>{
    if(!dialog.open||windowDrag||e.button!==0||e.target.closest('button'))return;
@@ -1872,8 +1880,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   function endWindowDrag(e){if(!windowDrag||e&&e.pointerId!==windowDrag.id)return;const id=windowDrag.id;windowDrag=null;dragHead.classList.remove('dragging');if(dragHead.hasPointerCapture(id))dragHead.releasePointerCapture(id);}
   for(const event of ['pointerup','pointercancel','lostpointercapture'])dragHead.addEventListener(event,endWindowDrag);
   window.addEventListener('resize',fitWindow,{passive:true});
-  window.addEventListener('scroll',()=>{if(touchLayout.matches&&dialog.open)fitWindow();},{passive:true});
-  if(typeof ResizeObserver==='function')new ResizeObserver(fitWindow).observe(dialog);
+  window.addEventListener('scroll',fitWindow,{passive:true});
+  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(fitWindow);observer.observe(dialog);if(!modal)observer.observe(stage);}
   return {fitWindow,endWindowDrag};
  }
  function mountMotion(){

@@ -22,3 +22,39 @@ assert(!source.includes('보유한 일반 아이템이 없습니다. 시작 길�
 const scripts=[...source.matchAll(/<script\s+type="module"[^>]*>([\s\S]*?)<\/script>/g)];
 assert(scripts.length>0);
 console.log('Inventory compact layout, fixed preview, slot removal and empty general inventory source checks passed');
+
+const movableStart=source.indexOf(' function attachMovableWorldWindow(');
+const movableEnd=source.indexOf(' function mountMotion(){',movableStart);
+assert(movableStart>=0&&movableEnd>movableStart);
+const movableSource=source.slice(movableStart,movableEnd);
+function exerciseDrag({vw,vh,rect,width,height,touch,modal=false}){
+ const listeners={},props=new Map();
+ const style={getPropertyValue:k=>props.get(k)||'',setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k),left:'0px',top:'0px'};
+ const dialog={open:true,style,getBoundingClientRect(){return {left:parseFloat(style.left),top:parseFloat(style.top),width:Math.min(width,parseFloat(props.get('max-width'))||width),height:Math.min(height,parseFloat(props.get('max-height'))||height)};}};
+ const head={addEventListener:(name,fn)=>listeners[name]=fn,classList:{add(){},remove(){}},setPointerCapture(){},hasPointerCapture(){return false;}};
+ const stage={getBoundingClientRect:()=>rect};
+ const attach=new Function('document','window','stage','matchMedia','innerWidth','innerHeight','ResizeObserver',movableSource+';return attachMovableWorldWindow;')({documentElement:{clientWidth:vw,clientHeight:vh}},{addEventListener(){}},stage,()=>({matches:touch}),vw,vh,undefined);
+ const api=attach(dialog,head,{modal});
+ api.fitWindow();
+ const drag=(x,y)=>{
+  const r=dialog.getBoundingClientRect();
+  const event={button:0,pointerId:1,target:{closest:()=>null},preventDefault(){}};
+  listeners.pointerdown({...event,clientX:r.left+10,clientY:r.top+10});
+  listeners.pointermove({...event,clientX:x+10,clientY:y+10});
+  listeners.pointerup(event);
+ };
+ const bounds=modal?{left:0,top:0,right:vw,bottom:vh}:rect;
+ drag(-1000,-1000);
+ let r=dialog.getBoundingClientRect();
+ assert.equal(r.left,bounds.left);assert.equal(r.top,bounds.top);
+ drag(2000,2000);
+ r=dialog.getBoundingClientRect();
+ assert.equal(r.left+r.width,bounds.right);assert.equal(r.top+r.height,bounds.bottom);
+ if(!modal){assert.equal(props.get('--inventory-control-clearance'),(rect.bottom-rect.top)+'px');}
+}
+exerciseDrag({vw:412,vh:915,rect:{left:8,top:62,right:404,bottom:704},width:396,height:490,touch:true});
+exerciseDrag({vw:915,vh:412,rect:{left:10,top:38,right:905,bottom:402},width:680,height:280,touch:true});
+exerciseDrag({vw:1440,vh:900,rect:{left:20,top:80,right:1420,bottom:780},width:680,height:540,touch:false});
+exerciseDrag({vw:412,vh:240,rect:{left:8,top:48,right:404,bottom:220},width:460,height:540,touch:true});
+exerciseDrag({vw:915,vh:412,rect:{left:10,top:38,right:905,bottom:402},width:460,height:290,touch:true,modal:true});
+console.log('Inventory drag stage limits, joystick overlap and modal isolation passed');

@@ -81,10 +81,10 @@ export function buildMotionAcademyRoom(T,{winter=true,compact=false,houseId='mot
  let mirror;
  if(Reflector){
   try{
-   mirror=new Reflector(new T.PlaneGeometry(mirrorWidth,mirrorHeight),{color:0x808080,textureWidth:compact?512:1024,textureHeight:compact?384:768,clipBias:.003,multisample:0});
+   mirror=new Reflector(new T.PlaneGeometry(mirrorWidth,mirrorHeight),{color:0x808080,textureWidth:compact?1024:1536,textureHeight:compact?768:1152,clipBias:.003,multisample:0});
    // Keep the projective reflection matrix and reflected image on the same frame as the main camera.
    // Reflector already renders only when drawn and skips back-facing views; do not time-throttle it.
-   // Preserve the existing desktop/mobile render-target budget and zero MSAA.
+   // Sharpen reflection silhouettes with a bounded higher-resolution target; keep zero MSAA.
   }catch(error){console.warn('Academy live mirror unavailable',error);mirror=null;}
  }
  if(!mirror){mirror=new T.Mesh(new T.PlaneGeometry(mirrorWidth,mirrorHeight),mat(0xb9b9cf,{roughness:.16,metalness:.55}));}

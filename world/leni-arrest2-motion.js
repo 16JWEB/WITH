@@ -49,26 +49,64 @@ export async function bindLeniArrest2(T,rig){
     if(!response.ok)throw Error('Leni motion unavailable');
     const clip=decodeLeniArrest2(T,await response.arrayBuffer(),rig);
     const mixer=new T.AnimationMixer(rig);
-    const fix=createLeniArrest2Fix(T,rig);
+    const fix=createLeniArrest2Fix(T,rig,{correctNeck:false});
     const action=mixer.clipAction(clip);
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;
     action.play();
-    // Administrator review: recover the head-only pitch correction from the
-    // interrupted local quick-fix. Keep captured yaw and side tilt.
-    const head=rig.getObjectByName('頭')??rig.skeleton?.bones.find(b=>b.name==='頭');
-    const parentQ=new T.Quaternion(),facing=new T.Quaternion(),inRig=new T.Quaternion(),corrected=new T.Quaternion();
-    const euler=new T.Euler(0,0,0,'XYZ'),downLimit=T.MathUtils.degToRad(3);
+    // Use bind-relative quaternions, not absolute rig-space Euler angles.
+    // The guard is restricted to Leni's neck/head; all other tracks stay intact.
+    const findBone=name=>rig.getObjectByName(name)??rig.skeleton?.bones.find(b=>b.name.normalize('NFKC')===name);
+    const neck=findBone('首'),head=findBone('頭'),torso=neck?.parent;
+    rig.updateWorldMatrix(true,true);
+    const Q=()=>new T.Quaternion(),deg=T.MathUtils.degToRad;
+    function bindWorld(bone){
+        const i=rig.skeleton?.bones.indexOf(bone)??-1;
+        const inverse=i>=0?rig.skeleton.boneInverses?.[i]:null;
+        if(inverse){
+            const q=Q();
+            inverse.clone().invert().decompose(new T.Vector3(),q,new T.Vector3());
+            return q.normalize();
+        }
+        return bone.getWorldQuaternion(Q()).normalize();
+    }
+    function neutralRelative(bone,parent){
+        return bone&&parent?bindWorld(parent).invert().multiply(bindWorld(bone)).normalize():null;
+    }
+    const neckRest=neutralRelative(neck,neck?.parent);
+    const headRest=neutralRelative(head,head?.parent);
+    const headTorsoRest=neutralRelative(head,torso);
+    const identity=Q(),delta=Q(),limited=Q(),parentQ=Q(),worldQ=Q(),relative=Q(),target=Q();
+    // Fade extreme tracking inversions toward the neutral pose rather than
+    // snapping across the +/-180 degree quaternion ambiguity.
+    function guardRotation(raw,rest,maxDegrees){
+        delta.copy(rest).invert().multiply(raw).normalize();
+        const angle=identity.angleTo(delta);
+        const max=deg(maxDegrees);
+        if(angle<=max)return raw;
+        const u=T.MathUtils.clamp((angle-deg(110))/deg(65),0,1);
+        const retained=Math.min(angle,max)*(1-u*u*(3-2*u));
+        limited.copy(identity).slerp(delta,retained/angle);
+        return target.copy(rest).multiply(limited).normalize();
+    }
+    function guardLocal(bone,rest,maxDegrees){
+        if(!bone||!rest)return;
+        bone.quaternion.copy(guardRotation(bone.quaternion,rest,maxDegrees));
+        bone.updateWorldMatrix(false,true);
+    }
     function levelHead(){
-        if(!head?.parent)return;
+        if(!neck||!head||!torso||!head.parent||!headTorsoRest)return;
         rig.updateWorldMatrix(true,true);
-        head.parent.getWorldQuaternion(parentQ);
-        rig.getWorldQuaternion(facing);
-        inRig.copy(facing).invert().multiply(parentQ).multiply(head.quaternion);
-        euler.setFromQuaternion(inRig,'XYZ');
-        if(euler.x>downLimit){
-            euler.x=downLimit;
-            head.quaternion.copy(parentQ.invert().multiply(facing).multiply(corrected.setFromEuler(euler))).normalize();
+        guardLocal(neck,neckRest,35);
+        guardLocal(head,headRest,55);
+        torso.getWorldQuaternion(parentQ);
+        head.getWorldQuaternion(worldQ);
+        relative.copy(parentQ).invert().multiply(worldQ).normalize();
+        const safe=guardRotation(relative,headTorsoRest,75);
+        if(safe!==relative){
+            worldQ.copy(parentQ).multiply(safe);
+            head.parent.getWorldQuaternion(parentQ);
+            head.quaternion.copy(parentQ.invert().multiply(worldQ)).normalize();
             head.updateWorldMatrix(false,true);
         }
     }

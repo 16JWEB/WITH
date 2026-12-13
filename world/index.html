@@ -149,7 +149,39 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
 #stage #skillPanel>small::before,#stage .destination-heading strong::before{content:"⠿ ";color:#776394}
 @media(any-pointer:coarse) and (orientation:landscape){#stage #worldMenuButtons.world-unified>button{min-height:30px!important}}
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><link rel="stylesheet" href="../with-theme.css?v=3"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
-</head>
+<style id="world-compact-hud">/* Shared compact HUD and safe viewport fit for touch devices. */
+#worldHelpRow{display:flex;align-items:center;gap:4px;position:relative;max-width:100%;pointer-events:none}
+#stage #worldHelpToggle{min-height:30px;padding:4px 8px;font-size:11px;line-height:1.25;font-weight:750;white-space:nowrap;background:#4a3e66d9;color:#f7efff;border:1px solid #ad98ca;border-radius:8px;pointer-events:auto;touch-action:manipulation}
+#worldHelpPanel{position:absolute;top:calc(100% + 5px);left:0;width:min(290px,calc(100vw - 36px));max-width:var(--world-help-width,290px);max-height:var(--world-help-height,220px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 12px;background:#f7effbfa;color:#49325e;border:1px solid #ad98ca;border-radius:10px;box-shadow:0 4px 15px #21173540;font-size:12px;line-height:1.45;pointer-events:auto}
+#worldHelpPanel[hidden],#stage.admin-ui-hidden #worldHelpToggle,#stage.admin-ui-hidden #worldHelpPanel{display:none!important}
+#worldHelpPanel strong{display:block;margin-bottom:4px}
+#worldHelpPanel ul{padding-left:16px;margin:0}
+#worldHelpPanel li+li{margin-top:4px}
+#worldHelpPanel .world-help-mobile{display:none}
+#stage.world-help-open #adminLocationStack{z-index:15}
+#stage #localPmxPanel{top:var(--world-pmx-top,76px)!important}
+html body>main>.bar .desktop-help,html body>main>.bar .mobile-help{display:none!important}
+@media(any-pointer:coarse),(pointer:coarse){
+ html:has(#worldBack),html:has(#worldBack) body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+ html:has(#worldBack) body>main{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;height:100dvh;max-height:100%;min-height:0;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+ html:has(#worldBack) body>main>header{flex:0 0 auto;min-height:0;margin-bottom:4px;gap:4px}
+ html:has(#worldBack) body>main>header #worldOrientation button,html:has(#worldBack) body>main>header #atmosphereToggle{min-height:32px;padding-top:3px;padding-bottom:3px}
+ html:has(#worldBack) body>main>#atmospherePanel{flex:0 1 auto;max-height:25%;min-height:0;overflow:auto;touch-action:pan-y;margin-bottom:4px}
+ html:has(#worldBack) body>main>#stage{flex:1 1 0;height:auto;min-height:0;max-height:none}
+ html:has(#worldBack) body>main>.bar{display:none!important}
+ html:has(#worldBack) body.admin-world>main>.bar:has(.actions>button:not(.desktop-jump):not([hidden])){display:flex!important;flex:0 1 auto;min-height:0;max-height:16%;overflow:auto;overscroll-behavior:contain;margin-top:4px;touch-action:pan-y}
+ #stage #adminLocationStack{top:7px;left:7px;gap:4px}
+ #stage #worldLocationHud #hud,#stage #adminLocationStack>#hud{padding:4px 7px;font-size:11px;line-height:1.25}
+ #stage #worldCoinBalance{font-size:12px;gap:3px}
+ #stage #worldCoinBalance img{width:18px;height:18px}
+ #stage #skillMenu{top:7px;right:7px}
+ #stage #worldMenuButtons.world-unified>#worldMenuToggle{min-height:36px;padding:4px 8px}
+ #stage #adminUiToggle,#stage #worldHelpToggle{min-height:32px;padding:4px 7px}
+ #worldHelpPanel .world-help-mobile{display:block}
+ #worldHelpPanel .world-help-desktop{display:none}
+ #stage #touchControls{--action-bottom:max(22px,env(safe-area-inset-bottom))}
+ #stage #joystick{bottom:max(16px,env(safe-area-inset-bottom))}
+}</style></head>
 <body><main><header><a id="worldBack" href="../index.html#home">← WITH</a><h1>월드 <small>· <span class="worldVersionPrefix">WORLD </span><span id="worldVersionNumber">—</span></small></h1><button id="atmosphereToggle" type="button" aria-controls="atmospherePanel" aria-expanded="false" aria-label="시간·날씨 설정" hidden><span class="atmosphereFull">시간·날씨</span><span class="atmosphereCompact">☀ 시간</span><span class="atmosphereCaret" aria-hidden="true">▾</span></button><span id="worldOrientation" role="group" aria-label="화면 방향"><button type="button" data-world-orientation="landscape" aria-label="가로 모드" aria-pressed="false">가로<span class="orientationSuffix"> 모드</span></button><button type="button" data-world-orientation="portrait" aria-label="세로 모드" aria-pressed="false">세로<span class="orientationSuffix"> 모드</span></button><span id="worldOrientationHint" role="status" hidden></span></span></header>
 <div id="atmospherePanel" hidden aria-label="시간 및 날씨 설정"><div class="atmosphereChoices" role="group" aria-label="시간"><strong>시간</strong><button type="button" data-time="morning" aria-pressed="false">아침</button><button type="button" data-time="day" aria-pressed="false">낮</button><button type="button" data-time="sunset" aria-pressed="false">노을</button><button type="button" data-time="night" aria-pressed="false">밤</button></div><div id="weatherChoices" class="atmosphereChoices" role="group" aria-label="날씨"><strong>날씨</strong><button type="button" data-weather="clear" aria-pressed="false">맑음</button><button type="button" data-weather="light" aria-pressed="false">약한 눈</button><button type="button" data-weather="snow" aria-pressed="false">눈</button><button type="button" data-weather="heavy" aria-pressed="false">강한 눈</button></div></div>
 <div id="stage"><div id="loading" role="status">월드에 진입하는 중</div><div id="hud"><b id="mapName">바람의 정원</b><span id="status" hidden>대기 중</span></div><div id="skillMenu"><div id="worldMenuButtons"><button id="skillToggle" type="button" aria-expanded="false" aria-controls="skillPanel">스킬 <kbd>K</kbd></button></div><div id="skillPanel" hidden><small>보유 스킬</small><button id="portalSkill" type="button"><span id="portalIcon" aria-hidden="true"></span><span><strong>순간이동 포탈</strong><small id="portalTarget">마법 · 목적지 선택</small></span></button><p id="skillHint">시전 5초 · 지상에서 사용<br>이동·점프·대시로 시전 취소</p></div><div id="destinationPanel" hidden aria-label="순간이동 목적지"><div class="destination-heading"><strong>이동할 맵 선택</strong><button id="destinationBack" type="button">뒤로</button></div><div id="destinationList"></div><p id="destinationHint" aria-live="polite">목적지를 누르면 마법을 시전합니다.</p></div></div><button id="benchAction" type="button" hidden>벤치에 앉기</button><button id="houseAction" type="button" hidden>들어가기</button><div id="touchControls" aria-label="모바일 조작"><button id="joystick" type="button" aria-label="이동 조이스틱"><span id="stickKnob" aria-hidden="true"></span></button><button id="touchInteract" type="button" hidden>상호작용</button><button id="touchJump" type="button" aria-label="점프"><span aria-hidden="true">↑</span><small>점프</small></button><button id="touchDash" type="button" aria-label="지상 및 공중 대시" aria-disabled="false"><span aria-hidden="true">»</span><small>대시</small></button><div id="dashGestureHint" hidden aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path class="jumpArc" d="M 2 50 A 48 48 0 0 1 98 50 L 84 50 A 34 34 0 0 0 16 50 Z"/><text class="jumpArcText" x="50" y="14">↑ 점프</text></svg></div></div></div>
@@ -275,6 +307,7 @@ exitDialog.addEventListener('cancel',e=>{e.preventDefault();dismissExit();});
 window.withWorldHardwareBack=()=>{
  if(window.withCloseIngameSelect?.()){armParentBack();return;}
  if(exitDialog.open){dismissExit();return;}
+ if(window.withCloseWorldControls?.())return;
  if(window.withWorldBackAction?.())return;
  exitDialog.showModal();exitDialog.querySelector('[data-stay]').focus({preventScroll:true});armParentBack();
 };
@@ -504,7 +537,7 @@ if(indoors){
  let room=null;
  if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=streetmage2'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=neonstudio6');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
- if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=global-ground1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
+ if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
   const {buildMeadowGameRoom}=await import(adminWorld?'./meadow-game-room-admin.js?v=3':'./meadow-game-room-release.js?v=3');
   if(worldAccess())room=buildMeadowGameRoom(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
@@ -516,7 +549,7 @@ if(indoors){
  const premiumRoom=!!room;room??=buildCottageRoom(T);const roomGround=createWalkableGround(room.heightAt??(()=>0));roomGround.add(room.walkableSurfaces);groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
- else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,11.85,7.60);
+ else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf,room.shellCeiling);
  else if(isGameHouse&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,14.57,13.74);
  else interiorShellLimit=roomCameraLimit;
  // Released games use the premium cabinets; unfinished games remain admin-only.
@@ -619,7 +652,7 @@ if(winter&&worldAccess()){
  try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}
 }
 fieldSpawn={...spawn};
-doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=3'),import('./with-fashion-room-admin.js?v=global-ground1')]);doors.push(fashionDoor(squareSpec(winter).shop));}if(academyEntrance)doors.push(academyEntrance);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
+doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=3'),import('./with-fashion-room-admin.js?v=area200-1')]);doors.push(fashionDoor(squareSpec(winter).shop));}if(academyEntrance)doors.push(academyEntrance);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:0};
 }
 if(!indoors){
  startupStep='시간과 날씨';
@@ -5509,6 +5542,29 @@ function mountWorldUiToggle(){
  if(!locationHud)return;
  const stack=document.createElement('div');stack.id='adminLocationStack';
  locationHud.before(stack);stack.append(locationHud,toggle);if(towerScenicButton)stack.append(towerScenicButton);if(worldAudioControls.childElementCount)stack.append(worldAudioControls);
+ // Move the existing control instructions into a compact in-world disclosure.
+ const helpRow=document.createElement('div');helpRow.id='worldHelpRow';
+ const helpToggle=document.createElement('button');helpToggle.id='worldHelpToggle';helpToggle.type='button';helpToggle.textContent='조작법';helpToggle.setAttribute('aria-expanded','false');helpToggle.setAttribute('aria-controls','worldHelpPanel');
+ const helpPanel=document.createElement('section');helpPanel.id='worldHelpPanel';helpPanel.hidden=true;helpPanel.setAttribute('aria-label','게임 조작법');
+ const helpTitle=document.createElement('strong');helpTitle.textContent='게임 조작법';helpPanel.append(helpTitle);
+ for(const [selector,cls] of [['.desktop-help','world-help-desktop'],['.mobile-help','world-help-mobile']]){
+  const list=document.createElement('ul');list.className=cls;
+  const source=document.querySelector(selector);
+  if(source){for(const part of source.innerHTML.replace(/<br\s*\/?\s*>/gi,' · ').split(' · ')){const item=document.createElement('li');item.textContent=part.trim();if(item.textContent)list.append(item);}}
+  helpPanel.append(list);
+ }
+ toggle.before(helpRow);helpRow.append(toggle,helpToggle,helpPanel);
+ function fitWorldHelp(){stage.style.setProperty('--world-pmx-top',Math.ceil(stack.offsetTop+stack.offsetHeight+6)+'px');if(helpPanel.hidden)return;const sr=stage.getBoundingClientRect(),rr=helpRow.getBoundingClientRect();helpPanel.style.setProperty('--world-help-height',Math.max(0,Math.floor(sr.bottom-rr.bottom-16))+'px');helpPanel.style.setProperty('--world-help-width',Math.max(0,Math.floor(sr.right-rr.left-12))+'px');}
+ function setWorldHelp(open){if(helpPanel.hidden===!open)return;helpPanel.hidden=!open;helpToggle.setAttribute('aria-expanded',String(open));stage.classList.toggle('world-help-open',open);if(open)fitWorldHelp();}
+ window.withCloseWorldControls=()=>{if(helpPanel.hidden)return false;setWorldHelp(false);return true;};
+ helpToggle.addEventListener('click',()=>{if(worldAccess()&&loading.hidden&&!stage.classList.contains('admin-ui-hidden'))setWorldHelp(helpPanel.hidden);});
+ document.addEventListener('pointerdown',e=>{if(!helpRow.contains(e.target))setWorldHelp(false);},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!helpPanel.hidden){setWorldHelp(false);e.preventDefault();e.stopImmediatePropagation();}},true);
+ new MutationObserver(()=>{if(!loading.hidden||stage.classList.contains('admin-ui-hidden'))setWorldHelp(false);}).observe(stage,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(!loading.hidden)setWorldHelp(false);}).observe(loading,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('resize',fitWorldHelp,{passive:true});
+ if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(fitWorldHelp);ro.observe(stage);ro.observe(stack);}
+ fitWorldHelp();
  let hidden=false;
  function setHidden(next){
   if(next&&(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')))return;

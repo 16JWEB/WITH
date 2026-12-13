@@ -4912,6 +4912,12 @@ function makeScarf(){
    html body #avatarInventory[data-inventory-tab=avatar] .preview-side-frame>.avatar-preview{height:100%!important;min-height:0;max-height:100%}
    html body #avatarInventory[data-inventory-tab=avatar] .avatar-scroll{grid-area:catalog;display:block;position:relative;min-height:0;height:100%;max-height:none;width:100%;overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;box-sizing:border-box}
    html body #avatarInventory[data-inventory-tab=avatar] .avatar-scroll button{touch-action:pan-y}
+   /* Native pan-y can fail inside a 90-degree transformed iframe. Landscape touch
+      catalogs use explicit local-coordinate dragging; portrait and desktop retain native scroll. */
+   @media (orientation:landscape) and (any-pointer:coarse){
+    html body #avatarInventory[data-inventory-tab=avatar] .avatar-scroll,
+    html body #avatarInventory[data-inventory-tab=avatar] .avatar-scroll *{touch-action:none!important}
+   }
    html body #avatarInventory[data-inventory-tab=avatar] .avatar-scroll>.preview-clear{margin:0 0 4px}
    html body #avatarInventory .motion-preview-play[data-motion-preview-kind]{min-width:66px;white-space:nowrap}
    html body #avatarInventory .motion-preview-play[aria-pressed=true],html body #motionAcademyDialog .motion-preview-play[aria-pressed=true]{background:#705492!important;color:#fff!important;border-color:#594174!important;font-weight:800}
@@ -4942,6 +4948,35 @@ function makeScarf(){
    }
    if(withCoinWallet)withCoinWallet.subscribe(syncWallet);
    else syncWallet(null);
+  }
+
+  // Handle touch in the rotated iframe's own coordinate space, without moving the
+  // preview or treating a swipe that starts on an item button as an equip click.
+  {
+   const catalog=dialog.querySelector('.avatar-scroll');
+   const landscapeTouch=matchMedia('(orientation:landscape) and (any-pointer:coarse)');
+   let drag=null;
+   const enabled=()=>dialog.open&&dialog.dataset.inventoryTab==='avatar'&&landscapeTouch.matches;
+   catalog.addEventListener('touchstart',e=>{
+    drag=null;if(!enabled()||e.touches.length!==1||catalog.scrollHeight<=catalog.clientHeight)return;
+    const t=e.changedTouches[0];drag={id:t.identifier,x:t.clientX,y:t.clientY,top:catalog.scrollTop,moved:false};
+   },{passive:true});
+   catalog.addEventListener('touchmove',e=>{
+    if(!drag||!enabled()||e.touches.length!==1){drag=null;return;}
+    const t=Array.from(e.touches).find(t=>t.identifier===drag.id);if(!t)return;
+    const dy=t.clientY-drag.y,dx=t.clientX-drag.x;
+    if(!drag.moved&&Math.abs(dy)<5)return;
+    if(!drag.moved&&Math.abs(dx)>Math.abs(dy)*1.5){drag=null;return;}
+    drag.moved=true;
+    if(e.cancelable)e.preventDefault();
+    e.stopPropagation();
+    catalog.scrollTop=drag.top-dy;
+   },{passive:false});
+   catalog.addEventListener('touchend',e=>{
+    if(drag?.moved){if(e.cancelable)e.preventDefault();e.stopPropagation();}
+    drag=null;
+   },{passive:false});
+   catalog.addEventListener('touchcancel',()=>{drag=null;},{passive:true});
   }
   let refreshSpellbook=()=>{};
   let showSpellInventory=()=>{};

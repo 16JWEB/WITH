@@ -36,6 +36,24 @@ try{
  const touchBox=await list.boundingBox();assert(touchBox&&touchBox.height>30,'Item scroll touch area missing');
  const cdp=await context.newCDPSession(page);const tx=Math.round(touchBox.x+touchBox.width/2),ty=Math.round(touchBox.y+touchBox.height*.8),dy=Math.min(100,Math.floor(touchBox.height*.65));
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});for(let i=1;i<=6;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:tx,y:ty-dy*i/6}]});await page.waitForTimeout(25);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(300);assert((await snapshot()).scrollTop>0,'Actual touch swipe did not scroll the item catalog');await list.evaluate(el=>el.scrollTop=0);
+ // Reproduce the real WITH virtual landscape: a portrait device with a 90° iframe.
+ if(label==='landscape'){
+  await page.setViewportSize({width:412,height:915});
+  await page.locator('#world').evaluate(el=>{el.style.cssText='position:absolute;left:0;top:0;width:915px;height:412px;transform:translateX(412px) rotate(90deg);transform-origin:0 0;border:0';document.body.style.overflow='hidden';});
+  await page.waitForTimeout(350);
+  await list.evaluate(el=>el.scrollTop=0);
+  const rotatedBefore=await snapshot(),box=await list.boundingBox();
+  assert(box&&box.width>30,'Virtual landscape catalog missing');
+  const x=Math.round(box.x+box.width*.2),y=Math.round(box.y+box.height*.5),distance=Math.min(100,Math.floor(box.width*.65));
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=6;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+distance*i/6,y}]});await page.waitForTimeout(25);}
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  const rotatedAfter=await snapshot();
+  assert(rotatedAfter.scrollTop>0,'Virtual landscape touch swipe did not scroll catalog');
+  assert(Math.abs(rotatedAfter.preview.y-rotatedBefore.preview.y)<1&&Math.abs(rotatedAfter.preview.h-rotatedBefore.preview.h)<1,'Preview moved during rotated catalog scroll');
+  await page.locator('#world').evaluate(el=>{el.style.cssText='';document.body.style.overflow='';});
+  await page.setViewportSize(viewport);await page.waitForTimeout(350);await list.evaluate(el=>el.scrollTop=0);
+ }
  const item=dialog.locator('.avatar-bag [data-item-id="gamst-watergun"]'),other=dialog.locator('.avatar-bag [data-item-id="gamst-goggles"]'),slot=dialog.locator('[data-equipment-slot="hands"]'),tip=dialog.locator('#avatarBagNameTooltip');
  assert(await tip.isHidden());assert.equal(await item.getAttribute('data-avatar-set'),'gamst');
  assert.equal(await item.evaluate(b=>getComputedStyle(b).backgroundColor),await other.evaluate(b=>getComputedStyle(b).backgroundColor));

@@ -149,6 +149,7 @@ html body>main>.bar .desktop-help,html body>main>.bar .mobile-help{display:none!
  html:has(#worldBack) body>main>#atmospherePanel{flex:0 1 auto;max-height:25%;min-height:0;overflow:auto;touch-action:pan-y;margin-bottom:4px}
  html:has(#worldBack) body>main>#stage{flex:1 1 0;height:auto;min-height:0;max-height:none}
  html:has(#worldBack) body>main>.bar{display:none!important}
+ html:has(#worldBack) body.admin-world>main>.bar:has(.actions>button:not(.desktop-jump):not([hidden])){display:flex!important;flex:0 1 auto;min-height:0;max-height:16%;overflow:auto;overscroll-behavior:contain;margin-top:4px;touch-action:pan-y}
  #stage #adminLocationStack{top:7px;left:7px;gap:4px}
  #stage #worldLocationHud #hud,#stage #adminLocationStack>#hud{padding:4px 7px;font-size:11px;line-height:1.25}
  #stage #worldCoinBalance{font-size:12px;gap:3px}

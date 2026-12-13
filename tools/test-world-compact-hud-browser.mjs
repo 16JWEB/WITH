@@ -15,6 +15,7 @@ try{
  await toggle.waitFor({state:'visible',timeout:120000});
  await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
  assert(await panel.isHidden());
+ const headerOrder=await toggle.evaluate(el=>{const row=el.parentElement,orientation=document.getElementById('worldOrientation');return row.parentElement.tagName==='HEADER'&&row.nextElementSibling===orientation&&el.getBoundingClientRect().right<=orientation.getBoundingClientRect().left;});assert(headerOrder,'Help must sit immediately left of orientation buttons');
  assert(await f.locator('.bar .mobile-help').isHidden());
  const fit=await stage.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight,top:el.getBoundingClientRect().top,scroll:document.documentElement.scrollHeight}));
  assert.ok(fit.bottom<=fit.height-8,JSON.stringify(fit));

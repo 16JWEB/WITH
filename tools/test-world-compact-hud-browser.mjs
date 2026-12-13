@@ -1,0 +1,33 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const origin='http://127.0.0.1:8765',target=process.env.HUD_TARGET||'portrait',admin=process.env.HUD_SERVER==='admin';
+const viewport=target==='landscape'?{width:915,height:412}:target==='tablet'?{width:800,height:1100}:{width:412,height:915};
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ const page=await context.newPage();
+ await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{return r.abort();}});
+ await context.route(origin+'/__hud_test__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;document.getElementById("world").src="/world/?map=meadow'+(admin?'&admin=1':'')+'";</script>'}));
+ await page.goto(origin+'/__hud_test__');
+ const f=page.frameLocator('#world'),toggle=f.locator('#worldHelpToggle'),panel=f.locator('#worldHelpPanel'),stage=f.locator('#stage');
+ await toggle.waitFor({state:'visible',timeout:120000});
+ await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
+ assert(await panel.isHidden());
+ assert(await f.locator('.bar .mobile-help').isHidden());
+ const fit=await stage.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight,top:el.getBoundingClientRect().top,scroll:document.documentElement.scrollHeight}));
+ assert.ok(fit.bottom<=fit.height-8,JSON.stringify(fit));
+ assert.ok(fit.scroll<=fit.height+1,JSON.stringify(fit));
+ await toggle.click();assert(await panel.isVisible());assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ assert(await panel.locator('.world-help-mobile').isVisible());
+ const bounds=await panel.evaluate(el=>{const p=el.getBoundingClientRect(),s=document.getElementById('stage').getBoundingClientRect(),b=document.getElementById('worldHelpToggle').getBoundingClientRect();return {below:p.top>=b.bottom,inside:p.bottom<=s.bottom&&p.right<=s.right};});
+ assert.deepEqual(bounds,{below:true,inside:true});
+ await toggle.click();assert(await panel.isHidden());
+ await toggle.click();await panel.evaluate(()=>window.withCloseWorldControls());assert(await panel.isHidden());
+ await toggle.click();await f.locator('#adminUiToggle').click();assert(await panel.isHidden());assert(await toggle.isHidden());
+ await f.locator('#adminUiToggle').click();assert(await toggle.isVisible());
+ await toggle.click();await f.locator('#worldMenuToggle').click();assert(await panel.isHidden());await f.locator('#worldMenuToggle').click();
+ await fs.mkdir('hud-evidence',{recursive:true});await toggle.click();await page.screenshot({path:'hud-evidence/'+(admin?'admin':'release')+'-'+target+'.png',timeout:30000});
+ console.log('compact HUD passed:',admin?'admin':'release',target);
+}finally{await browser.close();}

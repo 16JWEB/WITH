@@ -1270,7 +1270,7 @@ function resetCastMotion(){chargeEffects.hide();if(activeCastMotion){activeCastM
 function applyCastMotion(seconds){activeCastMotion?.controller.apply(seconds,true);articulatedRig.sync({cast:activeCastMotion?.id,castTime:seconds,ground:false});if(activeCastMotion?.id===CHARGE.id){chargeController.hands(seconds);chargeEffects.update(seconds);}}
 const castClock=createCastClock(),portalEffects=createPortalEffects(T,scene,player,rig);
 const marker=mesh(new T.RingGeometry(.22,.29,40),new T.MeshBasicMaterial({color:0x318558,side:T.DoubleSide,transparent:true,opacity:.85}),scene,0,.025,0);marker.rotation.x=-Math.PI/2;marker.visible=false;marker.castShadow=false;
-const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:0,pitch:.22,distance:6.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let photoMode=null;let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
+const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:1.05,pitch:.60,distance:7.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let photoMode=null;let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
 // UI and input bridge. Cancellation restores the model before forwarding the original action.
 const skillToggle=document.getElementById('skillToggle'),skillPanel=document.getElementById('skillPanel'),skillButton=document.getElementById('portalSkill'),skillHint=document.getElementById('skillHint');
  const polyGroup=document.createElement('div'),polyButton=document.createElement('button'),polyChoices=document.createElement('div');polyGroup.id='polySkillGroup';polyButton.type='button';polyButton.id='polySkillToggle';polyChoices.id='polySkillChoices';polyButton.setAttribute('aria-controls',polyChoices.id);polyButton.append(makeSpellIcon('polymorph'),document.createTextNode('폴리모프'));polyChoices.hidden=true;polyChoices.style.display='none';polyGroup.append(polyButton,polyChoices);skillButton.after(polyGroup);
@@ -5437,7 +5437,7 @@ function makeScarf(){
  function mountAdminFastTravel(){
   if(!adminWorld||!hasAdminAccess())return;
   const point=(name,x,z,heading=0)=>({name,x,z,heading});
-  const home=fieldSpawn??spawn,gameDoor=doors.find(d=>d.id==='east-north');
+  const home=fieldSpawn??spawn,gameDoor=doors.find(d=>d.id==='east-north'),motionDoor=academyEntrance??doors.find(d=>d.id==='motion-academy');
   const entries=winter?[
    point('시작 지점',home.x,home.z,home.heading),
    point('중앙광장 · 크리스마스 트리',0,8,Math.PI),
@@ -5466,6 +5466,8 @@ function makeScarf(){
   ];
   if(gameDoor?.front)entries.push(point('학습게임집 입구',gameDoor.front.x,gameDoor.front.z,Math.PI));
   else if(indoors)entries.push({name:'학습게임집 입구'});
+  if(motionDoor?.front)entries.push(point('모션 아카데미 입구',motionDoor.front.x,motionDoor.front.z,motionDoor.heading??Math.PI));
+  else if(indoors)entries.push({name:'모션 아카데미 입구'});
   if(tower){
    const a=tower.spec;entries.push(point('오로라 전망대 입구',a.x,a.entryZ,Math.PI));
    entries.push({...point('오로라 전망대 · 도착층',a.x,a.z+3.8,0),level:'lower'});
@@ -5482,20 +5484,20 @@ function makeScarf(){
   mapButton.style.cssText='display:block;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:inherit;pointer-events:auto;touch-action:manipulation;text-align:left';
   mapLabel.replaceChildren(mapButton);
   const dialog=document.createElement('dialog');dialog.id='adminFastTravel';dialog.setAttribute('aria-label','관리자 구역 이동');
-  dialog.style.cssText='width:min(440px,92vw);max-height:82vh;max-height:82dvh;overflow:auto;background:#18263a;color:#f4edff;border:1px solid #9e88c5;border-radius:16px;padding:16px;box-shadow:0 12px 48px #0008;touch-action:pan-y';
-  const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px';
+  dialog.style.cssText='width:min(440px,92vw);max-height:88vh;max-height:88dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;background:#18263a;color:#f4edff;border:1px solid #9e88c5;border-radius:12px;padding:10px;box-shadow:0 12px 48px #0008;touch-action:pan-y';
+  const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px';
   const title=document.createElement('strong');title.textContent='관리자 · 구역 이동';
-  const close=document.createElement('button');close.type='button';close.textContent='닫기';header.append(title,close);
-  const note=document.createElement('p');note.textContent=(winter?'크리스마스':'바람의 정원')+' 테스트 월드 · '+(indoors?'실내에서 야외로 바로 이동':'즉시 이동');note.style.cssText='font-size:12px;color:#c8c6df;margin:5px 0 12px';
-  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px';
-  const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='font-size:12px;color:#f2d69c;min-height:18px;margin:10px 0 0';
-  const mapTitle=document.createElement('strong');mapTitle.textContent='테스트 맵 선택';mapTitle.style.cssText='display:block;font-size:12px;margin:8px 0 6px;color:#e7dcff';
-  const mapGrid=document.createElement('div');mapGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:14px';
-  const zoneTitle=document.createElement('strong');zoneTitle.textContent='현재 맵의 구역';zoneTitle.style.cssText='display:block;font-size:12px;margin:0 0 6px;color:#e7dcff';
+  const close=document.createElement('button');close.type='button';close.textContent='닫기';close.style.cssText='min-height:32px;padding:4px 8px;font-size:12px';header.append(title,close);
+  const note=document.createElement('p');note.textContent=(winter?'크리스마스':'바람의 정원')+' 테스트 월드 · '+(indoors?'실내에서 야외로 바로 이동':'즉시 이동');note.style.cssText='font-size:12px;color:#c8c6df;margin:3px 0 6px';
+  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px';
+  const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='font-size:12px;color:#f2d69c;min-height:18px;margin:4px 0 0';
+  const mapTitle=document.createElement('strong');mapTitle.textContent='테스트 맵 선택';mapTitle.style.cssText='display:block;font-size:12px;margin:4px 0 4px;color:#e7dcff';
+  const mapGrid=document.createElement('div');mapGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px';
+  const zoneTitle=document.createElement('strong');zoneTitle.textContent='현재 맵의 구역';zoneTitle.style.cssText='display:block;font-size:12px;margin:0 0 4px;color:#e7dcff';
   for(const map of MAPS.filter(m=>m.available)){
    const b=document.createElement('button');b.type='button';b.textContent=map.icon+' '+map.name+(map.id===activeMap?(indoors?' · 야외':' · 현재'):'');
    b.disabled=map.id===activeMap&&!indoors;b.setAttribute('aria-current',map.id===activeMap?'true':'false');
-   b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #9e88c5;background:'+(b.disabled?'#24394a':'#493461')+';color:#f8f1ff;border-radius:9px;touch-action:manipulation';
+   b.style.cssText='white-space:normal;min-height:34px;padding:4px 5px;font-size:12px;line-height:1.2;border:1px solid #9e88c5;background:'+(b.disabled?'#24394a':'#493461')+';color:#f8f1ff;border-radius:9px;touch-action:manipulation';
    b.addEventListener('click',()=>travelMap(map.id));mapGrid.append(b);
   }
   dialog.append(header,mapTitle,mapGrid,note,zoneTitle,grid,feedback);document.body.append(dialog);
@@ -5543,9 +5545,9 @@ function makeScarf(){
    focus.set(player.position.x,player.position.y+1.20*player.scale.y,player.position.z);followCamera(0,true);refreshBenchAction();
    if(!p.level)saveCheckpoint();canvas.focus({preventScroll:true});
   }
-  for(const p of entries){const b=document.createElement('button');b.type='button';b.textContent=p.name;b.style.cssText='white-space:normal;min-height:42px;padding:8px 6px;font-size:13px;line-height:1.35;border:1px solid #6f6497;background:#302b48;color:#f8f1ff;border-radius:9px;touch-action:manipulation';b.addEventListener('click',()=>travel(p));grid.append(b);}
+  for(const p of entries){const b=document.createElement('button');b.type='button';b.textContent=p.name;b.style.cssText='white-space:normal;min-height:34px;padding:4px 5px;font-size:12px;line-height:1.2;border:1px solid #6f6497;background:#302b48;color:#f8f1ff;border-radius:9px;touch-action:manipulation';b.addEventListener('click',()=>travel(p));grid.append(b);}
   if(meadowWizard&&!indoors&&!winter){
-   const pin=document.createElement('button');pin.type='button';pin.textContent='📍 산타 위치 · 현재 캐릭터 자리';pin.style.cssText='width:100%;min-height:44px;margin:7px 0;border-color:#dfbd82;background:#654131;color:#fff1dc;touch-action:manipulation';feedback.before(pin);
+   const pin=document.createElement('button');pin.type='button';pin.textContent='📍 산타 위치 · 현재 캐릭터 자리';pin.style.cssText='width:100%;min-height:36px;margin:4px 0;border-color:#dfbd82;background:#654131;color:#fff1dc;touch-action:manipulation';feedback.before(pin);
    const positionLabel=document.createElement('p');positionLabel.style.cssText='font-size:11px;color:#e0cbb0;margin:4px 0';positionLabel.textContent='현재 산타 좌표: X '+meadowWizard.x.toFixed(2)+' / Z '+meadowWizard.z.toFixed(2);pin.after(positionLabel);
    pin.onclick=()=>{if(!ready()||towerMode!=='ground')return;const p={x:player.position.x,z:player.position.z};if(!meadowWizard.pinPosition(p)){feedback.textContent='길이나 나무와 겹치지 않는 잔디 위에서 다시 시도해 주세요.';return;}saveCheckpoint();const url=new URL(location.href);url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.set('v',document.getElementById('worldVersionNumber').textContent);dialog.close();location.replace(url.href);};
   }

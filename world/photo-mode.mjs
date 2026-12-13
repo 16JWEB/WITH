@@ -22,16 +22,19 @@ export function mountPhotoMode({stage,canvas,canEnter,getCamera,setCamera,resetC
  const fields=Object.fromEntries([...panel.querySelectorAll('[data-photo-field]')].map(e=>[e.dataset.photoField,e]));
  const status=panel.querySelector('[role=status]'),shutter=panel.querySelector('[data-photo-action=capture]');
  const deg=180/Math.PI,rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- let saved=null,state=null,drag=null,capturing=false,epoch=0;
+ let saved=null,state=null,drag=null,capturing=false,epoch=0,captureTimer=null;
+ const clearCaptureTimer=()=>{if(captureTimer!==null){clearTimeout(captureTimer);captureTimer=null;}};
  const active=()=>saved!==null;
  function paint(){fields.yaw.value=String(Math.round(state.yaw*deg));fields.pitch.value=String(Math.round(state.pitch*deg));fields.distance.value=String(state.distance);}
  function apply(){state.yaw=Math.atan2(Math.sin(state.yaw),Math.cos(state.yaw));state.pitch=clamp(state.pitch,-45*rad,85*rad);state.distance=clamp(state.distance,Number(fields.distance.min),16);paint();setCamera({...state});}
  function enter(){if(active()||!canEnter())return false;prepare();saved={...getCamera()};state={...saved};fields.distance.min=String(Math.min(4.5,Math.max(.25,Number(saved.minDistance)||2)));stage.classList.add('world-photo-active');panel.hidden=false;status.textContent='화면 드래그로 회전 · 휠로 확대';apply();return true;}
- function leave(){if(!active())return false;const previous=saved;saved=null;state=null;epoch++;if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;capturing=false;shutter.disabled=false;panel.hidden=true;stage.classList.remove('world-photo-active');resetCamera(previous);onExit();return true;}
+ function leave(){if(!active())return false;const previous=saved;saved=null;state=null;epoch++;if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;clearCaptureTimer();capturing=false;shutter.disabled=false;panel.hidden=true;stage.classList.remove('world-photo-active');resetCamera(previous);onExit();return true;}
  function reset(){if(!active())return;state={...saved};apply();}
- function capture(){if(!active()||capturing||!canStay())return false;capturing=true;shutter.disabled=true;const id=epoch;status.textContent='사진 저장 중…';const finish=(text)=>{if(id!==epoch)return;capturing=false;shutter.disabled=false;status.textContent=text;};try{
+ function capture(){if(!active()||capturing||!canStay())return false;capturing=true;shutter.disabled=true;const id=++epoch;status.textContent='사진 저장 중…';const finish=(text)=>{if(id!==epoch||!capturing)return;clearCaptureTimer();capturing=false;shutter.disabled=false;status.textContent=text;};
+ captureTimer=setTimeout(()=>finish('사진 저장 시간 초과 · 다시 촬영해 주세요'),30000);
+ try{
   // Render immediately before reading the WebGL canvas: preserveDrawingBuffer is unnecessary.
-  render();canvas.toBlob(blob=>{if(id!==epoch||!active())return;if(!blob){finish('사진 저장 실패');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='WITH-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);finish('PNG 사진 저장 요청 완료');},'image/png');
+  render();canvas.toBlob(blob=>{if(id!==epoch||!active()||!capturing)return;if(!blob){finish('사진 저장 실패 · 다시 촬영해 주세요');return;}let url=null,a=null;try{url=URL.createObjectURL(blob);a=document.createElement('a');a.href=url;a.download='WITH-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';document.body.append(a);a.click();finish('PNG 사진 저장 요청 완료');}catch(e){finish('사진 저장 실패 · 다시 촬영해 주세요');}finally{a?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),30000);}},'image/png');
  }catch(e){finish('사진 저장 실패: '+(e?.message||e));}return true;}
  for(const [name,input] of Object.entries(fields))input.addEventListener('input',()=>{if(!active())return;state[name]=Number(input.value)*(name==='distance'?1:rad);apply();});
  panel.addEventListener('click',e=>{const action=e.target.closest('[data-photo-action]')?.dataset.photoAction;if(action==='capture')capture();else if(action==='reset')reset();else if(action==='exit')leave();});

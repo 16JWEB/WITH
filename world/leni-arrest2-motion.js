@@ -46,7 +46,7 @@ export function decodeLeniArrest2(T,buffer,rig){
     return new T.AnimationClip('체포2',frameCount/fps,channels);
 }
 
-export async function bindLeniArrest2(T,rig){
+export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false}={}){
     const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-support-v004',import.meta.url);
     const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
     if(!response.ok)throw Error('Leni motion unavailable');
@@ -54,7 +54,7 @@ export async function bindLeniArrest2(T,rig){
     const mixer=new T.AnimationMixer(rig);
     const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65});
     const applyHead=bindArrest2Head(T,rig,headTrack);
-    const reviewV006=createArrestV006Native(T,rig);
+    const reviewV006=createArrestV006Native(T,rig,{clearanceEnabled:!upperBodyPatchActive});
     const action=mixer.clipAction(clip);
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;

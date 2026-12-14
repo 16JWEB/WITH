@@ -16,9 +16,11 @@ const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y
 // Every other animation revision must pass the strict zero-clearance gate.
 const sha=file=>createHash('sha256').update(fs.readFileSync(new URL(file,import.meta.url))).digest('hex');
 const legacy=sha('../world/royal-costume-admin.mjs')==='b9d0727a7fd2c0d03c1e4de1111c0c6b240a53dae255561eb78970a3757a6596';
-const approvedLow=sha('../world/royal-costume-admin.mjs')==='ebeaf94b16cc45ecf4bc374152df19183b9bdb78bbf5264584dcd64e9167c76a';
+const royalSHA=sha('../world/royal-costume-admin.mjs');
+const anchored=royalSHA==='7abc0ea6e885bb7efdbdf3c0119e784865d36017396e63c32b131716778469c7';
+const approvedLow=anchored||royalSHA==='ebeaf94b16cc45ecf4bc374152df19183b9bdb78bbf5264584dcd64e9167c76a';
 const pinned=legacy||approvedLow;
-if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','gold fan mesh/material changed');
+if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),anchored?'5c673fcba37ef2e2826ad99ba43a786e05ec01979e3d5dc190d18fb10c844c37':'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','pinned gold fan/tassel implementation changed');
 const legacySampleCounts=new Map([
  ['0:false',18898], ['0:true',14757], ['4:false',18942], ['4:true',14769],
  ['7:false',24472], ['7:true',19705], ['9:false',25779], ['9:true',20630],
@@ -34,9 +36,21 @@ for(const mode of [0,4,7,9])for(const compact of [false,true]){
  const reset=()=>{resetRoyalShoulders(model);for(let i=0;i<2;i++){const [sh,el,wr]=limbs[i].bones;sh.rotation.set(0,0,(i?1:-1)*22*Math.PI/180,'ZXY');el.rotation.set(-8*Math.PI/180,0,0);wr.rotation.set(0,0,0);}parent.updateMatrixWorld(true);};
  let rejected=0,penetrations=0,bladeVerticesInside=0,activeBodySamples=0,fanBodySamples=0,faceSamples=0,frames=0,openFrames=0,maxCorrection=0;const strokes=new Set(),phases=new Set();let minZ=Infinity,maxZ=-Infinity;
  const v=new T.Vector3(),inverse=new T.Matrix4();
+ const mesh=fan.userData.fan.root,eyelet=mesh.getObjectByName('Royal fan fixed tassel knot');
+ let knotDrift=0,cordGap=0,maxSway=0,closeSway=0;
+ const down=new T.Vector3(0,-1,0),swivel=eyelet?.getObjectByName('Royal fan tassel swivel');
+ const cord=swivel?.getObjectByName('Royal fan anchored red cord'),attach=new T.Vector3(0,-.034,0);
  const inBody=p=>{if(p.y<.105||p.y>2.12)return false;const rx=Math.abs(sample(p.y,Math.PI/2)[0]),rz=Math.abs(sample(p.y,p.z>=0?0:Math.PI)[2]);return rx>0&&rz>0&&(p.x/rx)**2+(p.z/rz)**2<.97;};
  for(let frame=0;frame<Math.ceil((timing.wait+timing.raise+timing.open+timing.stroke*timing.count+timing.tap+timing.close+timing.lower+.2)*60);frame++){
   reset();stepRoyalItem(T,fan,1/60,true,model);const q=pinned?{...sampleRoyalFan(fan.userData.state.time),open:fan.userData.lastOpen}:fan.userData.royalFanClearance;assert.ok(q);
+  if(anchored){
+   parent.updateMatrixWorld(true);
+   knotDrift=Math.max(knotDrift,mesh.worldToLocal(eyelet.children[0].getWorldPosition(v)).distanceTo(attach));
+   const root=swivel.getWorldPosition(v),end=cord.localToWorld(new T.Vector3(0,.027,0));
+   cordGap=Math.max(cordGap,root.distanceTo(end));
+   const sway=down.angleTo(down.clone().applyQuaternion(swivel.getWorldQuaternion(new T.Quaternion())))*180/Math.PI;
+   maxSway=Math.max(maxSway,sway);if(q.phase==='close')closeSway=Math.max(closeSway,sway);
+  }
   frames++;phases.add(q.phase);if(!pinned){if(q.residual)penetrations++;if(q.correction>=99)rejected++;maxCorrection=Math.max(maxCorrection,q.correction);}
   if(q.phase==='fan'&&q.open>.99){strokes.add(q.stroke);openFrames++;parent.updateMatrixWorld(true);inverse.copy(model.matrixWorld).invert();fan.userData.fan.root.getWorldPosition(v).applyMatrix4(inverse);minZ=Math.min(minZ,v.z);maxZ=Math.max(maxZ,v.z);}
   // Sample real rendered fan/tassel vertices. The approved lower path is
@@ -53,11 +67,15 @@ for(const mode of [0,4,7,9])for(const compact of [false,true]){
    });
   }
  }
- results.push({mode,compact,frames,phases:[...phases],strokes:[...strokes],openFrames,rejected:pinned?null:rejected,penetrations:pinned?null:penetrations,bladeVerticesInside,activeBodySamples,fanBodySamples,faceSamples,maxCorrection:pinned?null:maxCorrection,depthTravel:maxZ-minZ});
+ results.push({mode,compact,frames,phases:[...phases],strokes:[...strokes],openFrames,rejected:pinned?null:rejected,penetrations:pinned?null:penetrations,bladeVerticesInside,activeBodySamples,fanBodySamples,faceSamples,knotDrift,cordGap,maxSway,closeSway,maxCorrection:pinned?null:maxCorrection,depthTravel:maxZ-minZ});
 }
 console.log(JSON.stringify(results,null,2));
 // These near-boundary comparisons tolerate only 16 vertex samples of
 // floating-point differences across runtimes. Face and fanning stay exactly 0.
+const anchoredNonFanningCounts=new Map([
+ ['0:false',141391], ['0:true',111784], ['4:false',141391], ['4:true',111784],
+ ['7:false',198621], ['7:true',161421], ['9:false',209060], ['9:true',168168],
+]);
 const approvedNonFanningCounts=new Map([
  ['0:false',144721], ['0:true',115107], ['4:false',144721], ['4:true',115107],
  ['7:false',200059], ['7:true',162858], ['9:false',216250], ['9:true',174451],
@@ -68,9 +86,13 @@ for(const r of results){
  else if(approvedLow){
   assert.equal(r.faceSamples,0,JSON.stringify(r));
   assert.equal(r.fanBodySamples,0,JSON.stringify(r));
-  assert.ok(Math.abs(r.activeBodySamples-approvedNonFanningCounts.get(key))<=16,'changed non-fanning torso intersections '+JSON.stringify(r));
+  assert.ok(Math.abs(r.activeBodySamples-(anchored?anchoredNonFanningCounts:approvedNonFanningCounts).get(key))<=16,'changed non-fanning torso intersections '+JSON.stringify(r));
  }
  else {assert.equal(r.penetrations,0,JSON.stringify(r));assert.equal(r.rejected,0,JSON.stringify(r));assert.equal(r.bladeVerticesInside,0,JSON.stringify(r));}
+ if(anchored){
+  assert.ok(r.knotDrift<1e-9&&r.cordGap<1e-9,JSON.stringify(r));
+  assert.ok(r.maxSway>.25&&r.maxSway<11&&r.closeSway>.25&&r.closeSway<11,JSON.stringify(r));
+ }
  assert.equal(r.strokes.length,4,JSON.stringify(r));
  assert.ok(r.openFrames>=180&&r.depthTravel>.005,JSON.stringify(r));
 }

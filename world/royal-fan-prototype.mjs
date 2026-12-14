@@ -132,22 +132,26 @@ export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  // A small plum blossom on both folded lacquer faces, matching the open silk motif.
  for(const side of [-1,1]){for(let k=0;k<5;k++){const a=k*2*Math.PI/5;const petal=add(new T.SphereGeometry(.008,8,6),gold,folded);petal.scale.set(.7,1,.27);petal.position.set(Math.sin(a)*.010,.338+Math.cos(a)*.010,side*.027);petal.rotation.z=-a;}const heart=add(new T.SphereGeometry(.004,8,6),ruby,folded);heart.position.set(0,.338,side*.029);}
  // Grip is the exposed integral rib bundle above the gold hinge.
- // A pivoted hanging cord. Direction is integrated in world space, independent of wrist roll.
- const hanging=new T.Group();root.add(hanging);hanging.position.y=-.020;
- const knot=add(new T.TorusGeometry(.012,.004,8,16),red,hanging);knot.position.y=-.014;
- for(const side of [-1,1]){const loop=add(new T.TorusGeometry(.010,.003,6,14),red,hanging);loop.position.set(side*.014,-.026,0);loop.scale.set(1,.72,1);loop.rotation.z=side*.45;}
- const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red,hanging);cord.position.y=-.052;
- const tassel=new T.Group();hanging.add(tassel);tassel.position.y=-.084;
+ // The red knot is tied to the fan, not to the swinging tail.
+ const eyelet=new T.Group();eyelet.name='Royal fan fixed tassel knot';root.add(eyelet);eyelet.position.y=-.020;
+ const knot=add(new T.TorusGeometry(.012,.004,8,16),red,eyelet);knot.position.y=-.014;
+ for(const side of [-1,1]){const loop=add(new T.TorusGeometry(.010,.003,6,14),red,eyelet);loop.position.set(side*.014,-.026,0);loop.scale.set(1,.72,1);loop.rotation.z=side*.45;}
+ // Only the cord and tail swivel, from a fixed point inside the tied knot.
+ const hanging=new T.Group();hanging.name='Royal fan tassel swivel';eyelet.add(hanging);hanging.position.y=-.025;
+ const tie=add(new T.SphereGeometry(.004,8,6),red,eyelet);tie.position.copy(hanging.position);
+ const cord=add(new T.CylinderGeometry(.003,.003,.062,8),red,hanging);cord.name='Royal fan anchored red cord';cord.position.y=-.027;
+ const tassel=new T.Group();hanging.add(tassel);tassel.position.y=-.059;
  const cap=add(new T.SphereGeometry(.013,10,8),gold,tassel);cap.scale.y=.65;
  for(let i=0;i<(compact?14:24);i++){const angle=i*2.399,rad=.010*Math.sqrt(i/23),len=.080+(i%4)*.003;const thread=add(new T.CylinderGeometry(.0017,.0026,len,5),red,tassel);thread.position.set(Math.cos(angle)*rad,-len/2,Math.sin(angle)*rad);thread.rotation.z=Math.cos(angle)*.12;}
  const down=new T.Vector3(0,-1,0),direction=down.clone(),velocity=new T.Vector3(),last=new T.Vector3(),lastVelocity=new T.Vector3(),point=new T.Vector3();let ready=false;
  function stepTassel(dt,instant=false){
   dt=Math.max(.001,Math.min(.05,Number.isFinite(dt)?dt:1/60));
   root.updateWorldMatrix(true,false);hanging.getWorldPosition(point);
-  const target=down.clone();
+  const target=down.clone(),maxSway=.18; // About 10 degrees from world down.
+  if(instant){direction.copy(down);velocity.set(0,0,0);lastVelocity.set(0,0,0);}
   if(ready&&!instant){
    const travel=point.clone().sub(last);
-   if(travel.length()<.45){const speed=travel.multiplyScalar(1/dt);const accel=speed.clone().sub(lastVelocity).multiplyScalar(1/dt);if(accel.length()>9)accel.setLength(9);target.addScaledVector(accel,-.055).normalize();lastVelocity.copy(speed);}else{lastVelocity.set(0,0,0);velocity.set(0,0,0);}
+   if(travel.length()<.45){const speed=travel.multiplyScalar(1/dt);const accel=speed.clone().sub(lastVelocity).multiplyScalar(1/dt);accel.y=0;if(accel.length()>6)accel.setLength(6);target.addScaledVector(accel,-.030).normalize();lastVelocity.copy(speed);}else{lastVelocity.set(0,0,0);velocity.set(0,0,0);}
    velocity.addScaledVector(target.clone().sub(direction),34*dt).multiplyScalar(Math.exp(-8*dt));direction.addScaledVector(velocity,dt).normalize();
    // Never let momentum lift the loose cord above its anchor.
    if(direction.y>-.45){direction.y=-.45;direction.normalize();}

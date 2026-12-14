@@ -3,11 +3,12 @@ import {ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004
 import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-knee-v005-admin1';
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
+import {bindArrestCoreReview} from './arrest2-core-review.mjs';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0}){
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true}){
     const nativeRig=characterId!=='usagi';
     const patch=await loadArrestUpperBody(characterId);
     if(!canPlay())throw Error('Playback was cancelled');
@@ -30,15 +31,16 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    let applyUpper;
+    let applyUpper,core;
+    if(nativeRig&&coreReview)core=bindArrestCoreReview(T,original);
     try{applyUpper=bindArrestUpperBody(T,original,limbs,characterId,patch);}catch(e){floorGuard?.dispose();motion.dispose();throw e;}
-    function apply(seconds){applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);}
+    function apply(seconds){core?.clear();applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);core?.apply(seconds);}
     const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
-        applyUpper?.clear();floorGuard?.clear();
+        core?.clear();applyUpper?.clear();floorGuard?.clear();
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,apply,applyLoopTransition,dispose(){applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,apply,applyLoopTransition,dispose(){core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 

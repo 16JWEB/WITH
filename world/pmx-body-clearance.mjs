@@ -8,7 +8,7 @@ export function capsulePenetration(T,point,a,b,radius,fallback){
  const normal=distance>1e-8?delta.multiplyScalar(1/distance):fallback.clone().normalize();
  return {depth:radius-distance,normal};
 }
-export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
+export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm,headOnly=false}){
  if(!head||!neck||!pelvis||sides.length!==2)return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  // The pose caller has updated world matrices; use one inverse per apply rather
@@ -39,7 +39,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
   const proxies=[[n.clone().lerp(h,.5),top,headRadius],[hips.clone().lerp(shoulders,.2),shoulders.clone().lerp(hips,.16),trunkRadius]];
   let deepest=null;
   const digitPoints=side.fingers.filter(chain=>chain.every(Boolean)).flatMap(chain=>[p(chain[1]),p(chain[2])]);
-  for(const point of [e.clone().lerp(w,.4),w,palm,...digitPoints])for(const [a,b,r] of proxies){
+  for(const point of [e.clone().lerp(w,.4),w,palm,...digitPoints])for(const [a,b,r] of (headOnly?proxies.slice(0,1):proxies)){
    const hit=capsulePenetration(T,point,a,b,r,fallback);
    if(hit&&(!deepest||hit.depth>deepest.depth))deepest=hit;
   }
@@ -49,7 +49,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  const history=new Map(),maxAngle=8*Math.PI/180,rate=180*Math.PI/180;
  let previous=null;
  function reset(){history.clear();previous=null;stats.resets++;}
- function apply(seconds,{protectSide=()=>false,directionScore=null,maxDirectionIncrease=2}={}){
+ function apply(seconds,{protectSide=()=>false,directionScore=null,maxDirectionIncrease=2,strength=1}={}){
   const dt=previous===null?1/60:seconds-previous;
   if(!Number.isFinite(dt)||dt<0||dt>.15)reset();
   const step=rate*Math.max(0,Math.min(.05,previous===null?1/60:seconds-previous));
@@ -68,11 +68,11 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
    const wanted=[Q(),Q()];
    if(first){
     const ratio=Math.min(1,depth/(shoulderWidth*.035)),weight=ratio*ratio*(3-2*ratio);
-    const target=p(wrist).addScaledVector(first.normal,Math.min(depth*.85,shoulderWidth*.075)*weight);
+    const target=p(wrist).addScaledVector(first.normal,Math.min(depth*.85,shoulderWidth*.075)*weight*strength);
     aimArm(T,upper,elbow,wrist,rig.localToWorld(target),.8);
     for(let i=0;i<2;i++)wanted[i].copy(saved[i]).invert().multiply(side.arm[i].quaternion).normalize();
    }
-   const proposed=wanted.map((q,i)=>previousCorrection[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
+   const proposed=wanted.map((q,i)=>previousCorrection[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle*strength),step));
    let applied=proposed.map(q=>q.clone());
    function evaluate(correction){
     for(let i=0;i<2;i++)side.arm[i].quaternion.copy(saved[i]).multiply(correction[i]).normalize();

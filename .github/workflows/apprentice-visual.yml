@@ -1,0 +1,21 @@
+name: Apprentice visual geometry verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/academy-apprentice-visual.mjs'
+      - 'tools/test-apprentice-visual.mjs'
+      - '.github/workflows/apprentice-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node tools/test-apprentice-visual.mjs

@@ -1,6 +1,6 @@
 import {setFashionIcon} from './fashion-item-icons.mjs?v=1';
 // Stage 4 · purchased cosmetics, legacy items stay owned.
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=14';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=15-royal-public';
 // Original Santa hat and winter scarf are gifts, not shop products.
 export const FASHION_PRICES=Object.freeze({...PAID_FASHION_PRICES});
 export const PIKACHU_SET=Object.freeze({id:'pikachu-preview-set',slot:'costume',name:'피카츄 풀세트',icon:'⚡',description:'피카츄 옷과 번개 꼬리를 동시에 착용하는 세트.',previewOnly:false});
@@ -9,7 +9,7 @@ export const MOJIRI_SET=Object.freeze({id:'mojiri-preview-set',slot:'costume',na
 export const ELSA_PARTS=Object.freeze({head:'elsa-hair',costume:'elsa-dress',back:'elsa-cape',feet:'elsa-shoes'});
 export const ELSA_SET=Object.freeze({id:'elsa-preview-set',slot:'costume',name:'엘사 풀세트',icon:'❄️',description:'엘사 땋은 머리, 크리스탈 드레스, 눈꽃 망토와 얼음 구두를 동시에 착용합니다.',previewOnly:false});
 export const ROYAL_PARTS=Object.freeze({head:'royal-hat',costume:'royal-robe',feet:'royal-shoes',hands:'royal-fan'});
-export const ROYAL_SET=Object.freeze({id:'royal-preview-set',slot:'costume',name:'임금님 우사기 풀세트',icon:'👑',description:'익선관·곤룡포·목화·사군자 접부채. 관리자 테스트 전용.',previewOnly:false});
+export const ROYAL_SET=Object.freeze({id:'royal-preview-set',slot:'costume',name:'임금님 우사기 풀세트',icon:'👑',description:'익선관·곤룡포·목화·황금 사군자 접부채.',previewOnly:false});
 export const GAMST_PARTS=Object.freeze({face:'gamst-goggles',hands:'gamst-watergun'});
 export const GAMST_SET=Object.freeze({id:'gamst-preview-set',slot:'costume',name:'감스트 우사기 풀세트',icon:'🥽',description:'감스트 물안경과 물총을 동시에 착용하는 세트.',previewOnly:false});
 export const MOON_PARTS=Object.freeze({head:'moon-hair',hands:'moon-wand',top:'moon-blouse',bottom:'moon-skirt',feet:'moon-boots'});

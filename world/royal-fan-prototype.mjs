@@ -36,8 +36,8 @@ export function royalFourGentlemenTexture(T,compact=false){
  c.translate(512,1024);c.scale(1,2);
  const A=ROYAL_FAN_TIMING.spread/2,R=512;
  const gold=c.createLinearGradient(-420,-380,420,-120);
- for(const [at,color] of [[0,'#e49b32'],[.22,'#ffdd82'],[.43,'#eeb44d'],[.65,'#fff0aa'],[.83,'#f4bd57'],[1,'#e6a039']])gold.addColorStop(at,color);
- const silk=c.createRadialGradient(0,0,130,0,0,R);silk.addColorStop(0,'#22171b');silk.addColorStop(.5,'#100e15');silk.addColorStop(1,'#24171d');
+ for(const [at,color] of [[0,'#c08a04'],[.16,'#ffcc19'],[.34,'#ffe665'],[.52,'#ffd01a'],[.72,'#fff2a0'],[.88,'#ffd52c'],[1,'#c79007']])gold.addColorStop(at,color);
+ const silk=c.createRadialGradient(0,0,130,0,0,R);silk.addColorStop(0,'#191015');silk.addColorStop(.5,'#09080c');silk.addColorStop(1,'#1a1117');
  const pt=(a,r)=>[Math.sin(a)*r,-Math.cos(a)*r];
  const arc=(r,a=-A,b=A)=>c.arc(0,0,r,a-Math.PI/2,b-Math.PI/2);
  const stroke=(w,draw,color=gold)=>{c.beginPath();draw(c);c.strokeStyle=color;c.lineWidth=w;c.stroke();};
@@ -46,9 +46,9 @@ export function royalFourGentlemenTexture(T,compact=false){
  c.save();c.clip();
  // Thin silk folds first; the bright embroidery remains on top.
  for(let i=0;i<100;i++){const a=-A+2*A*i/99;stroke(i%5===0?1.5:.55,p=>{p.moveTo(...pt(a,137));p.lineTo(...pt(a,492));},i%5===0?'#3b2b29':'#281e23');}
- const leaf=(x,y,a,l,w)=>{c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-w,-l*.48,0,-l);c.quadraticCurveTo(w,-l*.48,0,0);c.fillStyle=gold;c.fill();stroke(1.15,p=>{p.moveTo(0,-2);p.lineTo(0,-l*.88);},'#98602c');c.restore();};
- const blossom=(x,y,r)=>{c.save();c.translate(x,y);for(let k=0;k<5;k++){c.save();c.rotate(k*Math.PI*2/5);c.beginPath();c.ellipse(0,-r*.56,r*.38,r*.56,0,0,Math.PI*2);c.fillStyle=gold;c.fill();stroke(.85,p=>{p.moveTo(0,-r*.18);p.lineTo(0,-r*.84);},'#b47835');c.restore();}c.beginPath();c.arc(0,0,r*.23,0,Math.PI*2);c.fillStyle='#fff1b4';c.fill();c.restore();};
- const mum=(x,y,r)=>{c.save();c.translate(x,y);for(const [ratio,count] of [[1,22],[.76,19],[.52,14],[.29,9]]){for(let k=0;k<count;k++){c.save();c.rotate((k+.35*ratio)*Math.PI*2/count);c.beginPath();c.ellipse(0,-r*ratio*.59,r*ratio*.15,r*ratio*.49,.14,0,Math.PI*2);c.fillStyle=gold;c.fill();c.strokeStyle='#94571d';c.lineWidth=.65;c.stroke();c.restore();}}c.beginPath();c.arc(0,0,r*.105,0,Math.PI*2);c.fillStyle='#fff0a3';c.fill();c.restore();};
+ const leaf=(x,y,a,l,w)=>{c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-w,-l*.48,0,-l);c.quadraticCurveTo(w,-l*.48,0,0);c.fillStyle=gold;c.fill();stroke(1.15,p=>{p.moveTo(0,-2);p.lineTo(0,-l*.88);},'#b5850c');c.restore();};
+ const blossom=(x,y,r)=>{c.save();c.translate(x,y);for(let k=0;k<5;k++){c.save();c.rotate(k*Math.PI*2/5);c.beginPath();c.ellipse(0,-r*.56,r*.38,r*.56,0,0,Math.PI*2);c.fillStyle=gold;c.fill();stroke(.85,p=>{p.moveTo(0,-r*.18);p.lineTo(0,-r*.84);},'#c2920b');c.restore();}c.beginPath();c.arc(0,0,r*.23,0,Math.PI*2);c.fillStyle='#fff1b4';c.fill();c.restore();};
+ const mum=(x,y,r)=>{c.save();c.translate(x,y);for(const [ratio,count] of [[1,22],[.76,19],[.52,14],[.29,9]]){for(let k=0;k<count;k++){c.save();c.rotate((k+.35*ratio)*Math.PI*2/count);c.beginPath();c.ellipse(0,-r*ratio*.59,r*ratio*.15,r*ratio*.49,.14,0,Math.PI*2);c.fillStyle=gold;c.fill();c.strokeStyle='#a67608';c.lineWidth=.65;c.stroke();c.restore();}}c.beginPath();c.arc(0,0,r*.105,0,Math.PI*2);c.fillStyle='#fff0a3';c.fill();c.restore();};
  const branch=(angle,draw)=>{c.save();c.rotate(angle);draw();c.restore();};
  // Four clearly separated embroidered botanical subjects, ordered left to right.
  branch(-.92,()=>{
@@ -73,17 +73,18 @@ export function royalFourGentlemenTexture(T,compact=false){
  });
  // Filigree border, repeated diamond and curl motifs on the rim and gold inner seam.
  stroke(22,()=>arc(500));stroke(2.8,()=>arc(483),'#fff3b3');stroke(5,()=>arc(470));stroke(5,()=>arc(143));
- for(let i=0;i<26;i++){const a=-A+(i+.5)*2*A/26;c.save();c.rotate(a);c.translate(0,-488);stroke(1.4,p=>{p.moveTo(-10,0);p.quadraticCurveTo(-6,-6,0,0);p.quadraticCurveTo(6,6,10,0);p.moveTo(-5,0);p.lineTo(0,-4);p.lineTo(5,0);p.lineTo(0,4);p.closePath();},'#a96521');c.restore();}
+ for(let i=0;i<26;i++){const a=-A+(i+.5)*2*A/26;c.save();c.rotate(a);c.translate(0,-488);stroke(1.4,p=>{p.moveTo(-10,0);p.quadraticCurveTo(-6,-6,0,0);p.quadraticCurveTo(6,6,10,0);p.moveTo(-5,0);p.lineTo(0,-4);p.lineTo(5,0);p.lineTo(0,4);p.closePath();},'#bd8b0d');c.restore();}
  c.restore();
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
 }
 
 export function createRoyalFanMesh(T,{compact=false,texture=null}={}){
  const root=new T.Group();root.name='Royal golden Four Gentlemen folding fan V19 · embroidered gold filigree';
- const gold=new T.MeshStandardMaterial({color:0xffcf69,metalness:.36,roughness:.30,emissive:0x8e4c0c,emissiveIntensity:.13});
+ // Saturated yellow gold with controlled highlights; keep diffuse response in dim world lighting.
+ const gold=new T.MeshPhysicalMaterial({color:0xffd329,metalness:.66,roughness:.23,clearcoat:.48,clearcoatRoughness:.19,emissive:0xa87b08,emissiveIntensity:.23});
  const lacquer=new T.MeshPhysicalMaterial({color:0x20171d,roughness:.45,clearcoat:.42,clearcoatRoughness:.36});
  const silk=texture??royalFourGentlemenTexture(T,compact);
- const paper=new T.MeshStandardMaterial({color:0xffffff,map:silk,emissive:0xffffff,emissiveMap:silk,emissiveIntensity:.23,side:T.DoubleSide,roughness:.72});
+ const paper=new T.MeshStandardMaterial({color:0xffffff,map:silk,emissive:0xffffff,emissiveMap:silk,emissiveIntensity:.35,side:T.DoubleSide,roughness:.63});
  const red=new T.MeshStandardMaterial({color:0xc52238,roughness:.62});
  const n=compact?14:20,r=.39,inner=.105,panels=[],ribs=[],spread=ROYAL_FAN_TIMING.spread;
  const add=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};

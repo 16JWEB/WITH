@@ -52,7 +52,8 @@ export function createMotionMeshProfile(T,mesh,{headBone,neckBone,sides}){
   const palmGap=(center.y-h.crown)/h.height,tipGap=(tipY-h.crown)/h.height;
   // Provisional review targets; approved camera-aligned reference remains necessary.
   const deficit=Math.max(0,-.10-palmGap)+Math.max(0,.02-tipGap);
-  return {center,palmGap,tipGap,overlap,deficit,goal:deficit<=1e-4&&overlap<=1e-4};
+  const tipCenter=tips.map(a=>a.reduce((v,p)=>v.add(p),V()).multiplyScalar(1/a.length)).reduce((v,p)=>v.add(p),V()).multiplyScalar(.5);
+  return {center,tipCenter,palmGap,tipGap,overlap,deficit,goal:deficit<=1e-4&&overlap<=1e-4};
  }
  // Reusable foot surface audit: sampled actual sole/outer shoe, not ankle centre.
  // Anatomical toe and heel assignment still requires a character-local forward axis.

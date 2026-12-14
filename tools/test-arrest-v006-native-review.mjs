@@ -171,21 +171,21 @@ try{
     try{for(let f=0;f<=last;f++){meshBaseline.apply(f/60);if(f>=first)meshReference.push(snapshotPelvis());}}finally{meshBaseline.dispose();}
     resetNative();
     const meshCandidate=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
-    let meshFoot=0,meshToe=0,meshFinger=0,meshPalm=0,meshHead=0,meshHip=0;
+    let meshFoot=0,meshToe=0,meshFinger=0,meshPalm=0,meshPalmOutside=0,meshHead=0,meshHip=0;
     try{
-     if(meshCandidate.meshTargetRevision!=='v008-mesh-targets-review1')throw Error(id+' missing actual mesh region profile');
+     if(meshCandidate.meshTargetRevision!=='v008-mesh-targets-review2')throw Error(id+' missing actual mesh region profile');
      for(let f=0;f<=last;f++){
       meshCandidate.apply(f/60);if(f<first)continue;inspect();
       const a=snapshotPelvis(),b=meshReference[f-first];
       meshFoot=Math.max(meshFoot,...a.feet.map((p,i)=>p.distanceTo(b.feet[i])));meshToe=Math.max(meshToe,...a.toes.map((p,i)=>p.distanceTo(b.toes[i])));
-      meshFinger=Math.max(meshFinger,...a.digits.map((q,i)=>q.angleTo(b.digits[i])));meshPalm=Math.max(meshPalm,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));
+      meshFinger=Math.max(meshFinger,...a.digits.map((q,i)=>q.angleTo(b.digits[i])));meshPalm=Math.max(meshPalm,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));if(!overheadSample(f/60)[0])meshPalmOutside=Math.max(meshPalmOutside,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));
       meshHead=Math.max(meshHead,a.head.angleTo(b.head));meshHip=Math.max(meshHip,a.hips.distanceTo(b.hips));
       if([1605,1620,1650,1680,1800,1830,1860,2190,2220,2250].includes(f)){renderer.render(scene,camera);pictures.push({name:id+'-v008-mesh-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});renderer.render(scene,sideCamera);pictures.push({name:id+'-v008-mesh-side-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});}
      }
      const stats={...meshCandidate.meshTargetStats};
-     const engineeringPass=stats.fullStrengthHands>0&&stats.improved>0&&stats.deficitAfter<=stats.deficitBefore+1e-6&&stats.overlapAfter<=stats.overlapBefore+1e-6&&Math.max(meshFoot,meshToe,meshFinger,meshPalm,meshHead,meshHip)<=1e-5;
+     const engineeringPass=stats.fullStrengthHands>0&&stats.improved>0&&stats.deficitAfter<=stats.deficitBefore+1e-6&&stats.overlapAfter<=stats.overlapBefore+1e-6&&Math.max(meshFoot,meshToe,meshFinger,meshPalmOutside,meshHead,meshHip)<=1e-5&&meshPalm<=100*Math.PI/180+1e-5;
      const provisionalTargetPass=stats.fullStrengthHands>0&&stats.goalsAfter===stats.fullStrengthHands;
-     results.find(r=>r.id===id).meshTargets={stats,engineeringPass,provisionalTargetPass,visualApproval:false,meshFoot,meshToe,meshFinger,meshPalm,meshHead,meshHip};
+     results.find(r=>r.id===id).meshTargets={stats,engineeringPass,provisionalTargetPass,visualApproval:false,meshFoot,meshToe,meshFinger,meshPalm,meshPalmOutside,meshHead,meshHip};
     }finally{meshCandidate.dispose();}
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }

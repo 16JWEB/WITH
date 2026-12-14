@@ -74,7 +74,7 @@ export function arrest2FingerAngles(pose,promise=0,grip=1,{review=adminArrestV00
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 
-export function aimArrest2Arm(T,upper,forearm,wrist,target,weight){
+export function aimArrest2Arm(T,upper,forearm,wrist,target,weight,elbowPole=null){
     upper.updateWorldMatrix(true,true);
     const origin=upper.getWorldPosition(new T.Vector3());
     const elbow=forearm.getWorldPosition(new T.Vector3());
@@ -86,7 +86,7 @@ export function aimArrest2Arm(T,upper,forearm,wrist,target,weight){
     const axis=delta.multiplyScalar(1/length);
     const reach=clamp(length,Math.abs(a-b)+1e-5,a+b-1e-5);
     const parallel=(a*a+reach*reach-b*b)/(2*reach);
-    const plane=elbow.clone().sub(origin);
+    const plane=(elbowPole??elbow).clone().sub(origin);
     plane.addScaledVector(axis,-plane.dot(axis));
     if(plane.lengthSq()<1e-8){
         plane.set(0,0,-1).applyQuaternion(upper.parent.getWorldQuaternion(new T.Quaternion()));

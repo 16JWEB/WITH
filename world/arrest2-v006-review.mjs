@@ -2,7 +2,7 @@
 // Time and accent heights are sampled from the existing 60Hz shared master.
 // A01 V005 teaching: add 20% of the existing forward knee accent without moving the ankle.
 import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
-import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
+import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=arrest-v006-admin303';
 import {aimArrest2Arm,arrest2HandCue} from './arrest2-quick-fix.mjs?v=pmx-head1';
 
 export const ARREST_V006_REVISION='v006-runtime-review1';

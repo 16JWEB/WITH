@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'world/arrest2-v006-review.mjs'
+      - 'world/arrest2-upper-body-review.mjs'
+      - 'world/arrest2-world-admin.js'
+      - 'world/assets/motion/arrest-v006-upper-body-*.json'
+      - 'world/assets/motion/arrest-v005-upper-body-original.json'
+      - 'tools/test-arrest-v006-upper-body.mjs'
       - 'world/leni-arrest2-motion.js'
       - 'world/pmx-arrest2-source.mjs'
       - 'world/usagi-arrest-player.js'
@@ -27,6 +32,9 @@ jobs:
           node --check world/leni-arrest2-motion.js
           node --check world/usagi-arrest-player.js
           node tools/test-arrest-v006-review.mjs
+          node --check world/arrest2-upper-body-review.mjs
+          node --check world/arrest2-world-admin.js
+          node tools/test-arrest-v006-upper-body.mjs
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 >/tmp/arrest-v006-http.log 2>&1 &

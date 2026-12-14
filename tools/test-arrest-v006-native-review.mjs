@@ -111,11 +111,11 @@ try{
     // Isolate the new core accent on the actual native runtime, including
     // the uploaded upper-body patch and floor constraint in both passes.
     resetNative();
-    const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,coreReview:false}),coreReference=[];
+    const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,coreReview:false,pelvisReview:false}),coreReference=[];
     const head=byName.get('頭');
     try{for(let f=0;f<=372;f++){before.apply(f/60);if(f>=270)coreReference.push({feet:feet.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone().normalize())});}}finally{before.dispose();}
     resetNative();
-    const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,pelvisReview:false});
     let coreFoot=0,corePalm=0,coreFinger=0,coreHead=0;
     try{
      if(after.coreRevision!=='v006-core-review1')throw Error(id+' core review not loaded');
@@ -124,6 +124,22 @@ try{
      if(!coreStats.attempted||!coreStats.accepted||coreStats.maxRoll>2.1||coreStats.maxDirectionChange>2.000001||coreFoot>1e-5||corePalm>1e-5||coreFinger>1e-5||coreHead>1e-5)throw Error(id+' core accent regression '+JSON.stringify({coreStats,coreFoot,corePalm,coreFinger,coreHead}));
      results.find(r=>r.id===id).core={...coreStats,coreFoot,corePalm,coreFinger,coreHead};
     }finally{after.dispose();}
+    resetNative();
+    const beforePelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,pelvisReview:false}),pelvisReference=[];
+    const toes=['左足先EX','右足先EX'].map(get);
+    const hipCenter=()=>get('左足D').getWorldPosition(V()).lerp(get('右足D').getWorldPosition(V()),.5);
+    const snapshotPelvis=()=>({hips:hipCenter(),feet:feet.map(b=>b.getWorldPosition(V())),toes:toes.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone().normalize())});
+    try{for(let f=0;f<=372;f++){beforePelvis.apply(f/60);if(f>=270)pelvisReference.push(snapshotPelvis());}}finally{beforePelvis.dispose();}
+    resetNative();
+    const afterPelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    let maxHipShift=0,pelvisFoot=0,pelvisToe=0,pelvisPalm=0,pelvisHead=0,pelvisFinger=0;
+    try{
+     if(afterPelvis.pelvisRevision!=='v006-pelvis-review1')throw Error(id+' pelvis review not loaded');
+     for(let f=0;f<=372;f++){afterPelvis.apply(f/60);inspect();if(f<270)continue;const a=snapshotPelvis(),b=pelvisReference[f-270];maxHipShift=Math.max(maxHipShift,a.hips.distanceTo(b.hips));pelvisFoot=Math.max(pelvisFoot,...a.feet.map((p,i)=>p.distanceTo(b.feet[i])));pelvisToe=Math.max(pelvisToe,...a.toes.map((p,i)=>p.distanceTo(b.toes[i])));pelvisPalm=Math.max(pelvisPalm,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));pelvisHead=Math.max(pelvisHead,a.head.angleTo(b.head));pelvisFinger=Math.max(pelvisFinger,...a.digits.map((q,i)=>q.angleTo(b.digits[i])));capture('pelvis-after',f);}
+     const stats={...afterPelvis.pelvisStats};
+     if(!stats.attempted||!stats.accepted||maxHipShift<=1e-6||stats.maxKneeFlexChange>3.000001||pelvisFoot>1e-5||pelvisToe>1e-5||pelvisPalm>1e-5||pelvisFinger>1e-5||pelvisHead>1e-5)throw Error(id+' pelvis regression '+JSON.stringify({stats,maxHipShift,pelvisFoot,pelvisToe,pelvisPalm,pelvisFinger,pelvisHead}));
+     results.find(r=>r.id===id).pelvis={...stats,maxHipShift,pelvisFoot,pelvisToe,pelvisPalm,pelvisFinger,pelvisHead};
+    }finally{afterPelvis.dispose();}
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }
   return {results,pictures,coreAudit};

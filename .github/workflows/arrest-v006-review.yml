@@ -5,6 +5,7 @@ on:
       - 'world/arrest2-v006-review.mjs'
       - 'world/arrest2-core-review.mjs'
       - 'world/arrest2-pelvis-review.mjs'
+      - 'world/arrest2-overhead-review.mjs'
       - 'world/pmx-body-clearance.mjs'
       - 'tools/test-arrest-v006-native-review.mjs'
       - 'world/arrest2-upper-body-review.mjs'
@@ -41,6 +42,7 @@ jobs:
           node --check world/arrest2-world-admin.js
           node --check world/arrest2-core-review.mjs
           node --check world/arrest2-pelvis-review.mjs
+          node --check world/arrest2-overhead-review.mjs
           node tools/test-arrest-v006-upper-body.mjs
       - run: npx playwright install --with-deps chromium
       - run: |

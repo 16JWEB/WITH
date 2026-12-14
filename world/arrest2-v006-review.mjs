@@ -60,7 +60,7 @@ export function createArrestV006Native(T,rig,{enabled=arrestV006Enabled(),cleara
  const left=sides[0],right=sides[1];
  if(sides.some(s=>!s.arm||!s.leg))return ()=>{};
  const clearance=clearanceEnabled?createPmxBodyClearance(T,rig,{sides,head:get('頭'),neck:get('首'),pelvis:get('腰')??get('下半身'),aimArm:aimArrest2Arm}):null;
- return seconds=>{
+ const apply=(seconds,{directionScore=null}={})=>{
   const gain=arrestV006KneeGain(seconds);
   if(gain){
    const forward=left.leg[0].getWorldPosition(V()).sub(right.leg[0].getWorldPosition(V())).cross(V().set(0,1,0)).normalize();
@@ -70,8 +70,10 @@ export function createArrestV006Native(T,rig,{enabled=arrestV006Enabled(),cleara
   }
   // Existing proven conservative capsule guard. Preserve all taught finger
   // rotations and palm orientation; protect intentional waist/whistle poses.
-  clearance?.apply(seconds,{protectSide:s=>{const cue=arrest2HandCue(seconds,s.index===0?'left':'right');return cue?.pose==='waist'||cue?.pose==='whistle';}});
+  clearance?.apply(seconds,{directionScore,protectSide:s=>{const cue=arrest2HandCue(seconds,s.index===0?'left':'right');return cue?.pose==='waist'||cue?.pose==='whistle';}});
  };
+ apply.clearanceStats=clearance?.stats??null;
+ return apply;
 }
 export function createArrestV006Usagi(T,rig,limbs,{enabled=arrestV006Enabled()}={}){
  if(!enabled)return ()=>{};

@@ -51,7 +51,7 @@ export function accentKnee(T,chain,forward,gain){
  }
  return true;
 }
-export function createArrestV006Native(T,rig,{enabled=arrestV006Enabled()}={}){
+export function createArrestV006Native(T,rig,{enabled=arrestV006Enabled(),clearanceEnabled=true}={}){
  if(!enabled)return ()=>{};
  const named=new Map(rig.skeleton.bones.map(b=>[b.name.normalize('NFKC'),b])),get=n=>named.get(n),V=()=>new T.Vector3();
  const chain=names=>{const a=names.map(get);if(!a.every(Boolean))return null;const desc=(b,p)=>{for(let n=b.parent;n;n=n.parent)if(n===p)return true;return false;};return desc(a[1],a[0])&&desc(a[2],a[1])?a:null;};
@@ -59,7 +59,7 @@ export function createArrestV006Native(T,rig,{enabled=arrestV006Enabled()}={}){
  const sides=['左','右'].map((n,index)=>({index,arm:chain([n+'腕',n+'ひじ',n+'手首']),leg:chain([n+'足D',n+'ひざD',n+'足首D']),regular:chain([n+'足',n+'ひざ',n+'足首']),toe:get(n+'足先EX'),fingers:digits.map((d,i)=>Array.from({length:3},(_,j)=>get(n+d+(i?j+1:j))))}));
  const left=sides[0],right=sides[1];
  if(sides.some(s=>!s.arm||!s.leg))return ()=>{};
- const clearance=createPmxBodyClearance(T,rig,{sides,head:get('頭'),neck:get('首'),pelvis:get('腰')??get('下半身'),aimArm:aimArrest2Arm});
+ const clearance=clearanceEnabled?createPmxBodyClearance(T,rig,{sides,head:get('頭'),neck:get('首'),pelvis:get('腰')??get('下半身'),aimArm:aimArrest2Arm}):null;
  return seconds=>{
   const gain=arrestV006KneeGain(seconds);
   if(gain){

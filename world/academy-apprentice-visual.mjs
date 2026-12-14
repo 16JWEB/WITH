@@ -1,5 +1,35 @@
 // Stylized street-mage interim human NPC. Replace only this visual builder with a future GLB;
 // quest/shop/dialog and world positioning remain in index.html.
+// Merge opaque meshes sharing a material within each rigid/animated pivot.
+// Bake local transforms and retain indexed geometry, original normals and winding.
+// Never combine across moving pivots, or touch transparent sprites or the animated crystal.
+function batchApprenticeMeshes(T,group,excluded=new Set(),retired=new Set()){
+ let before=0,after=0;
+ for(const child of [...group.children])if(child.isGroup){const stats=batchApprenticeMeshes(T,child,excluded,retired);before+=stats.before;after+=stats.after;}
+ const buckets=new Map();
+ for(const child of [...group.children]){
+  if(!child.isMesh)continue;before++;after++;
+  const m=child.material,g=child.geometry;
+  if(excluded.has(child)||Array.isArray(m)||m.transparent||m.map||!g?.attributes.position||!g.attributes.normal||child.children.length||child.scale.x*child.scale.y*child.scale.z<=0)continue;
+  if(!buckets.has(m))buckets.set(m,[]);buckets.get(m).push(child);
+ }
+ for(const [material,items] of buckets){
+  if(items.length<2)continue;
+  const total=items.reduce((n,o)=>n+o.geometry.attributes.position.count,0),count=items.reduce((n,o)=>n+(o.geometry.index?.count??o.geometry.attributes.position.count),0);
+  const pos=new Float32Array(total*3),nor=new Float32Array(total*3),indices=total>65535?new Uint32Array(count):new Uint16Array(count);
+  const p=new T.Vector3(),n=new T.Vector3(),normalMatrix=new T.Matrix3();let vertex=0,index=0;
+  for(const o of items){
+   o.updateMatrix();normalMatrix.getNormalMatrix(o.matrix);
+   const g=o.geometry,pp=g.attributes.position,nn=g.attributes.normal;
+   for(let i=0;i<pp.count;i++){p.fromBufferAttribute(pp,i).applyMatrix4(o.matrix).toArray(pos,(vertex+i)*3);n.fromBufferAttribute(nn,i).applyNormalMatrix(normalMatrix).toArray(nor,(vertex+i)*3);}
+   if(g.index){for(let i=0;i<g.index.count;i++)indices[index++]=vertex+g.index.getX(i);}else{for(let i=0;i<pp.count;i++)indices[index++]=vertex+i;}
+   vertex+=pp.count;
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingBox();g.computeBoundingSphere();
+  const mesh=new T.Mesh(g,material);mesh.name='Apprentice material batch';mesh.castShadow=false;group.add(mesh);for(const o of items){retired.add(o.geometry);group.remove(o);}after-=items.length-1;
+ }
+ return {before,after};
+}
 export function buildApprenticeVisual(T,{room,x,z}){
  const root=new T.Group();root.name='Santa apprentice · replaceable human visual';root.position.set(x,0,z);root.rotation.y=-.55;room.root.add(root);
  const model=new T.Group();model.name='Apprentice visual pivot';root.add(model);
@@ -89,9 +119,9 @@ export function buildApprenticeVisual(T,{room,x,z}){
  const haloMat=new T.SpriteMaterial({map:haloTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending});const coreMat=new T.MeshBasicMaterial({color:0xffe2f6});
  const handOrbs=arms.map((arm,i)=>{const d=i?1:-1,g=new T.Group();g.position.set(d*.29,.23,.23);arm.add(g);ball(g,coreMat,0,0,0,.036,.036,.036);const halo=new T.Sprite(haloMat);halo.scale.set(.46,.46,1);g.add(halo);const a=mesh(g,new T.TorusGeometry(.106,.005,6,32),pinkGlow,0,0,0);a.rotation.x=.25;const ring=mesh(g,new T.TorusGeometry(.075,.004,6,24),pinkGlow,0,0,0);ring.rotation.y=.8;for(let k=0;k<4;k++){const q=k*Math.PI/2;ball(g,pinkGlow,.14*Math.cos(q),.14*Math.sin(q),0,.009,.009,.009);}return g;});
  // Compact study nook on the enlarged academy only. Front is unobstructed.
- let crystal=null;
+ let crystal=null,space=null;
  if(room.academyInterior){
-  const space=new T.Group();space.position.set(x,0,z);room.root.add(space);
+  space=new T.Group();space.position.set(x,0,z);room.root.add(space);
   mesh(space,new T.CylinderGeometry(3.8,3.8,.025,48),mat(0xcbb3e8),0,.015,0);
   const ring=mesh(space,new T.TorusGeometry(3.6,.025,8,48),gold,0,.035,0);ring.rotation.x=-Math.PI/2;
   const inner=mesh(space,new T.TorusGeometry(1.25,.018,8,32),glow,0,.038,0);inner.rotation.x=-Math.PI/2;
@@ -107,5 +137,9 @@ export function buildApprenticeVisual(T,{room,x,z}){
   room.obstacles.push({x:x+2.5,z:z-1.8,r:.72,h:1.5},{x:x-2.5,z:z-1.5,r:.5,h:1.6});
  }
  function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
+ const retired=new Set(),modelBatch=batchApprenticeMeshes(T,model,new Set(),retired),spaceBatch=space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):{before:0,after:0};
+ model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
+ root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};
+ // Dispose only superseded geometry, preserving any shared primitive still referenced by the model.
  return {root,update};
 }

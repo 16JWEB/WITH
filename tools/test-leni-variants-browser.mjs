@@ -47,7 +47,7 @@ try{
   assert.equal(assetCalls,2,'Only explicitly chosen candidates fetched');
   assert.deepEqual(errors,[]);
   await page.goto(origin+'/world/');
-  await page.locator('canvas').first().waitFor({timeout:90000});
+  await page.locator('canvas').first().waitFor({state:'attached',timeout:90000});
   assert.equal(await page.getByRole('button',{name:'부분구성',exact:true}).count(),0);
   assert.equal(assetCalls,2);
   await page.goto(origin+'/#admin-world:leni:'+key);

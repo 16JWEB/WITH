@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'world/arrest2-v006-review.mjs'
+      - 'world/pmx-body-clearance.mjs'
+      - 'tools/test-arrest-v006-native-review.mjs'
       - 'world/arrest2-upper-body-review.mjs'
       - 'world/arrest2-world-admin.js'
       - 'world/assets/motion/arrest-v006-upper-body-*.json'
@@ -20,7 +22,7 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,3 +42,9 @@ jobs:
       - run: |
           python3 -m http.server 8765 >/tmp/arrest-v006-http.log 2>&1 &
           node tools/test-arrest-world-playback.mjs
+          node tools/test-arrest-v006-native-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arrest-v006-native-evidence
+          path: arrest-v006-evidence/

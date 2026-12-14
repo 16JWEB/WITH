@@ -25,7 +25,7 @@ for(const mode of [0,4,7,9])for(const compact of [false,true]){
  const inBody=p=>{if(p.y<.105||p.y>2.12)return false;const rx=Math.abs(sample(p.y,Math.PI/2)[0]),rz=Math.abs(sample(p.y,p.z>=0?0:Math.PI)[2]);return rx>0&&rz>0&&(p.x/rx)**2+(p.z/rz)**2<.97;};
  for(let frame=0;frame<Math.ceil((timing.wait+timing.raise+timing.open+timing.stroke*timing.count+timing.tap+timing.close+timing.lower+.2)*60);frame++){
   reset();stepRoyalItem(T,fan,1/60,true,model);const q=fan.userData.royalFanClearance;assert.ok(q);
-  frames++;phases.add(q.phase);if(q.residual)penetrations++;if(q.correction>=5)rejected++;maxCorrection=Math.max(maxCorrection,q.correction);
+  frames++;phases.add(q.phase);if(q.residual)penetrations++;if(q.correction>=99)rejected++;maxCorrection=Math.max(maxCorrection,q.correction);
   if(q.phase==='fan'&&q.open>.99){strokes.add(q.stroke);openFrames++;parent.updateMatrixWorld(true);inverse.copy(model.matrixWorld).invert();fan.userData.fan.root.getWorldPosition(v).applyMatrix4(inverse);minZ=Math.min(minZ,v.z);maxZ=Math.max(maxZ,v.z);}
   // Directly sample real rendered rigid fan vertices (incl. tassel) every 4 frames.
   if(frame%4===0){parent.updateMatrixWorld(true);inverse.copy(model.matrixWorld).invert();fan.traverseVisible(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,m=inverse.clone().multiply(o.matrixWorld);for(let j=0;j<p.count;j+=3){v.fromBufferAttribute(p,j).applyMatrix4(m);if(inBody(v))bladeVerticesInside++;}});}

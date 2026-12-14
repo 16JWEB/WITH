@@ -54,14 +54,9 @@ try{
  if(process.env.HUD_CAPTURE!=='0'){
   await fs.mkdir('hud-evidence',{recursive:true});
   const evidence='hud-evidence/'+(admin?'admin':'release')+'-'+target;
-  try{
-   await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:15000});
-   await toggle.click();
-   await page.screenshot({path:evidence+'.png',timeout:15000});
-  }catch(error){
-   if(error?.name!=='TimeoutError')throw error;
-   console.warn('Optional HUD screenshot timed out after all interaction assertions passed.');
-  }
+  await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:30000});
+  await toggle.click();
+  await page.screenshot({path:evidence+'.png',timeout:30000});
  }
  console.log('compact HUD passed:',admin?'admin':'release',target);
 }finally{await browser.close();}

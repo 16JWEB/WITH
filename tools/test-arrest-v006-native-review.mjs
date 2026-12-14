@@ -49,7 +49,8 @@ try{
    const hands=['左','右'].map(s=>get(s+'手首')),feet=['左','右'].map(s=>get(s+'足首D'));
    const fingers=bones.filter(b=>/^[左右](親指|人指|中指|薬指|小指)[0-9]$/.test(b.name.normalize('NFKC')));
    if(fingers.length!==30)throw Error('Expected 30 finger joints '+id+': '+fingers.length);
-   const saved=bones.map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
+   const saved=bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
+   const resetNative=()=>{for(const {b,p,q,s} of saved){b.position.copy(p);b.quaternion.copy(q);b.scale.copy(s);}mesh.updateWorldMatrix(true,true);mesh.skeleton.update();};
    const rootNames=new Set(['腰','全ての親','センター','グルーブ']);
    const captures=new Set([168,192,216,264,294,312,342,366,442,636,671,820,1413,1593,2202,2370]);
    const coreBones=['左足D','右足D','左腕','右腕','左ひざD','右ひざD','左足首D','右足首D'].map(get);
@@ -109,14 +110,16 @@ try{
     }
     // Isolate the new core accent on the actual native runtime, including
     // the uploaded upper-body patch and floor constraint in both passes.
+    resetNative();
     const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,coreReview:false}),coreReference=[];
     const head=byName.get('頭');
-    try{for(let f=0;f<=372;f++){before.apply(f/60);if(f>=270)coreReference.push({feet:feet.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone())});}}finally{before.dispose();}
+    try{for(let f=0;f<=372;f++){before.apply(f/60);if(f>=270)coreReference.push({feet:feet.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone().normalize())});}}finally{before.dispose();}
+    resetNative();
     const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
     let coreFoot=0,corePalm=0,coreFinger=0,coreHead=0;
     try{
      if(after.coreRevision!=='v006-core-review1')throw Error(id+' core review not loaded');
-     for(let f=0;f<=372;f++){after.apply(f/60);if(f<270)continue;const r=coreReference[f-270];coreFoot=Math.max(coreFoot,...feet.map((b,i)=>b.getWorldPosition(V()).distanceTo(r.feet[i])));corePalm=Math.max(corePalm,...hands.map((b,i)=>b.getWorldQuaternion(Q()).angleTo(r.palms[i])));coreFinger=Math.max(coreFinger,...fingers.map((b,i)=>b.quaternion.angleTo(r.digits[i])));coreHead=Math.max(coreHead,head.getWorldQuaternion(Q()).angleTo(r.head));capture('core-after',f);}
+     for(let f=0;f<=372;f++){after.apply(f/60);if(f<270)continue;const r=coreReference[f-270];coreFoot=Math.max(coreFoot,...feet.map((b,i)=>b.getWorldPosition(V()).distanceTo(r.feet[i])));corePalm=Math.max(corePalm,...hands.map((b,i)=>b.getWorldQuaternion(Q()).angleTo(r.palms[i])));coreFinger=Math.max(coreFinger,...fingers.map((b,i)=>b.quaternion.clone().normalize().angleTo(r.digits[i])));coreHead=Math.max(coreHead,head.getWorldQuaternion(Q()).angleTo(r.head));capture('core-after',f);}
      const coreStats={...after.coreStats};
      if(!coreStats.attempted||!coreStats.accepted||coreStats.maxRoll>2.1||coreStats.maxDirectionChange>2.000001||coreFoot>1e-5||corePalm>1e-5||coreFinger>1e-5||coreHead>1e-5)throw Error(id+' core accent regression '+JSON.stringify({coreStats,coreFoot,corePalm,coreFinger,coreHead}));
      results.find(r=>r.id===id).core={...coreStats,coreFoot,corePalm,coreFinger,coreHead};

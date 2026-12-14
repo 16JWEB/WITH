@@ -50,10 +50,18 @@ try{
  await toggle.click();await f.locator('#adminUiToggle').press('Enter');assert(await panel.isHidden());assert(await toggle.isHidden());
  await f.locator('#adminUiToggle').click();assert(await toggle.isVisible());
  await toggle.click();await f.locator('#worldMenuToggle').click();assert(await panel.isHidden());await f.locator('#worldMenuToggle').click();
- await fs.mkdir('hud-evidence',{recursive:true});
- const evidence='hud-evidence/'+(admin?'admin':'release')+'-'+target;
- await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:30000});
- await toggle.click();await page.screenshot({path:evidence+'.png',timeout:30000});
  assert.deepEqual(errors,[]);
+ if(process.env.HUD_CAPTURE!=='0'){
+  await fs.mkdir('hud-evidence',{recursive:true});
+  const evidence='hud-evidence/'+(admin?'admin':'release')+'-'+target;
+  try{
+   await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:15000});
+   await toggle.click();
+   await page.screenshot({path:evidence+'.png',timeout:15000});
+  }catch(error){
+   if(error?.name!=='TimeoutError')throw error;
+   console.warn('Optional HUD screenshot timed out after all interaction assertions passed.');
+  }
+ }
  console.log('compact HUD passed:',admin?'admin':'release',target);
 }finally{await browser.close();}

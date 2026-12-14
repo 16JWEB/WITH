@@ -118,7 +118,7 @@ export async function readOriginalPmxZip(id,canAccess=()=>true){
 
  return file;
 }
-export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>''}){
+export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
@@ -139,6 +139,33 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  let current=null,previous=true,busy=false,registrationId=null;
  const buttons=[leni,felix,registerLeni,registerFelix];
  const variantButtons=new Map(),variantRow=document.createElement('div');
+ const unlockRow=document.createElement('form');unlockRow.hidden=true;unlockRow.id='leniReviewUnlock';
+ unlockRow.style.cssText='margin-top:7px;padding:7px;border:1px solid #c7b5e2;border-radius:7px;font-size:12px;background:#fff7ff';
+ const unlockLabel=document.createElement('label');unlockLabel.htmlFor='leniReviewInput';unlockLabel.textContent='레니 비교 코드';
+ const unlockHelp=document.createElement('div');unlockHelp.id='leniReviewHelp';unlockHelp.textContent='채팅에 받은 비교 코드나 링크를 붙여넣으세요. 이 브라우저에서는 한 번만 하면 됩니다.';
+ const unlockInput=document.createElement('input');unlockInput.id='leniReviewInput';unlockInput.type='password';unlockInput.setAttribute('aria-describedby',unlockHelp.id);unlockInput.autocomplete='off';unlockInput.autocapitalize='off';unlockInput.spellcheck=false;
+ unlockInput.style.cssText='width:100%;min-width:0;box-sizing:border-box;min-height:42px;margin:4px 0;font-size:16px';
+ const unlockSubmit=document.createElement('button');unlockSubmit.type='submit';unlockSubmit.textContent='비교 열기';
+ const unlockCancel=document.createElement('button');unlockCancel.type='button';unlockCancel.textContent='닫기';
+ for(const b of [unlockSubmit,unlockCancel])b.style.cssText='min-height:40px;padding:5px 9px;margin-right:4px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';
+ unlockRow.append(unlockLabel,unlockHelp,unlockInput,unlockSubmit,unlockCancel);
+ let requestedReviewVariant=null;
+ function closeReviewEntry(){unlockRow.hidden=true;unlockInput.value='';requestedReviewVariant=null;}
+ function reviewEntry(variant,message){
+  if(!showTestControls||!canAccess())return;
+  requestedReviewVariant=variant;unlockRow.hidden=false;report(message||'코드를 붙여넣으면 선택한 버전을 바로 열어요.');
+ }
+ unlockCancel.onclick=closeReviewEntry;
+ unlockRow.onsubmit=e=>{
+  e.preventDefault();if(!canAccess()||busy||!requestedReviewVariant)return;
+  let raw=unlockInput.value.trim(),k=/^[A-Za-z0-9_-]{43}$/.test(raw)?raw:'';
+  if(!k)try{
+   const u=new URL(raw);
+   if(u.origin==='https://16jweb.github.io'&&u.pathname.startsWith('/WITH/'))k=decodeURIComponent(u.hash).match(/^#(?:admin-world:leni:|leni=)([A-Za-z0-9_-]{43})$/)?.[1]||'';
+  }catch{}
+  if(!k){report('채팅의 비교 코드 전체를 복사해 붙여넣어 주세요.');return;}
+  unlockInput.value='';void test('leni',requestedReviewVariant,k);
+ };
  if(showTestControls){
   variantRow.setAttribute('role','group');variantRow.setAttribute('aria-label','레니 비교 버전');
   variantRow.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin-top:8px';
@@ -147,7 +174,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    b.style.cssText='flex:1;min-height:44px;padding:4px 7px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';
    b.onclick=()=>void test('leni',variant);variantButtons.set(variant,b);buttons.push(b);variantRow.append(b);
   }
-  panel.insertBefore(variantRow,wardrobePanel);
+  panel.insertBefore(variantRow,wardrobePanel);panel.insertBefore(unlockRow,wardrobePanel);
  }
  function syncVariant(){
   for(const [variant,b] of variantButtons){
@@ -175,17 +202,20 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   restore.onclick=()=>{if(current!==selected||!canAccess())return;wardrobe.restore();renderWardrobe();};wardrobePanel.append(restore);sync();
  }
  const label=id=>id==='leni'?'레니':'Felix';
- const setBusy=value=>{busy=value;for(const b of buttons)b.disabled=value;};
+ const setBusy=value=>{busy=value;for(const b of [...buttons,unlockSubmit])b.disabled=value;};
  function remove(){
   if(!current)return;current.dance?.dispose();current.sharedFirestarter?.dispose();current.arrest?.dispose();current.skate?.dispose();current.locomotion?.dispose();player.remove(current.group);dispose(current.mesh);current=null;renderWardrobe();syncVariant();delete holder.dataset.character;delete holder.dataset.motionState;delete holder.dataset.motionError;delete holder.dataset.poseDelta;rig.visible=previous;reset.disabled=turn.disabled=shadowToggle.disabled=true;shadowToggle.textContent='몸체 그림자: 끔';
  }
  registerLeni.onclick=()=>{if(canAccess()&&!busy){registrationId='leni';pick.click();}};
  registerFelix.onclick=()=>{if(canAccess()&&!busy){registrationId='felix';pick.click();}};
  leni.onclick=()=>void test('leni');felix.onclick=()=>void test('felix');
- async function test(id,variant='original'){
+ async function test(id,variant='original',manualKey=''){
   if(!canAccess()||busy||!['leni','felix'].includes(id)||!canSelect(id))return false;
   if(variant!=='original'&&(!showTestControls||id!=='leni'||!variantButtons.has(variant)))return false;
   if(id==='leni'&&current?.id==='leni'&&showTestControls&&!canSwitch()){report('춤을 멈추고 안전한 바닥에서 비교 버전을 바꿔 주세요.');return false;}
+  const key=variant==='original'?'':manualKey||getLeniReviewKey();
+  if(variant!=='original'&&!key){reviewEntry(variant);return false;}
+  if(variant==='original')closeReviewEntry();
   let variantModule=null;
   setBusy(true);report(label(id)+' 모델 불러오는 중');
   try{
@@ -209,15 +239,14 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    if(!canAccess())return;
    if(!(file instanceof Blob)){report(label(id)+' 원본 파일을 찾을 수 없습니다. ZIP 등록으로 테스트할 수 있습니다.');return;}
    if(variant!=='original'){
-    const key=getLeniReviewKey();
-    if(!key){report('레니 비교 전용 링크로 접속해 주세요.');return false;}
-    variantModule=await import('./leni-pmx-variants-admin.mjs?v=1');
+    variantModule=await import('./leni-pmx-variants-admin.mjs?v=recovery2');
     file=await variantModule.buildLeniReviewZip(file,variant,key,()=>canAccess()&&showTestControls);
+    rememberLeniReviewKey(key);closeReviewEntry();
    }
    const preserve=id==='leni'&&current?.id==='leni'&&showTestControls;
    if(preserve&&!canSwitch())return false;
    return await showModel(id,file,false,variant,variantModule,preserve);
-  }catch(e){report('원본 모델 읽기 실패: '+(e?.message||e));}
+  }catch(e){if(e?.code==='LENI_REVIEW_KEY')reviewEntry(variant,e.message);else report('모델을 불러오지 못했어요: '+(e?.message||e));}
   finally{setBusy(false);}
  }
  reset.onclick=()=>{remove();report('기존 우사기 복원');};

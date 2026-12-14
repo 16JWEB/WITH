@@ -90,16 +90,24 @@ html.with-virtual-rotation,html.with-virtual-rotation body{width:100%;height:100
 const previewKeys=['bdPreview','fsPreview','motionV2','arrestPreview'];
 // Legacy standalone motion review bookmarks now enter the ordinary administrator world.
 {const u=new URL(location.href);if(previewKeys.some(k=>u.searchParams.has(k))||u.searchParams.has('motionPanel')||['#admin-motion','#admin-rig'].includes(u.hash)){for(const k of [...previewKeys,'motionPanel'])u.searchParams.delete(k);u.hash='admin-world';history.replaceState({},'',u);}}
-// The owner receives a private fragment for the encrypted LENI review assets.
+// Recover the private preview link on entry, same-page navigation, and reload.
+const leniReviewStore='with.admin.leni-review.v1';
+const validLeniReviewKey=k=>typeof k==='string'&&/^[A-Za-z0-9_-]{43}$/.test(k);
 let leniReviewKey='';
-{
- const m=location.hash.match(/^#admin-world:leni:([A-Za-z0-9_-]{43})$/);
- if(m){
-  leniReviewKey=m[1];
-  try{sessionStorage.setItem('with.admin.leni-review.v1',leniReviewKey);}catch{}
-  history.replaceState(history.state,'','#admin-world');
- }else try{leniReviewKey=sessionStorage.getItem('with.admin.leni-review.v1')||'';}catch{}
+for(const name of ['sessionStorage','localStorage'])try{
+ const saved=window[name].getItem(leniReviewStore);
+ if(!leniReviewKey&&validLeniReviewKey(saved))leniReviewKey=saved;
+}catch{}
+function captureLeniReviewLink(){
+ const raw=location.hash;let hash=raw;
+ try{hash=decodeURIComponent(raw);}catch{}
+ const match=hash.match(/^#(?:admin-world:leni:|leni=)([A-Za-z0-9_-]{43})$/);
+ if(!match)return;
+ leniReviewKey=match[1];
+ try{sessionStorage.setItem(leniReviewStore,leniReviewKey);}catch{}
+ history.replaceState(history.state,'','#admin-world');
 }
+captureLeniReviewLink();
 const requested=()=>{const hash=location.hash.slice(1);return ['admin-motion','admin-rig'].includes(hash)?'admin-world':Object.hasOwn(views,hash)?hash:'home';};
 const frames={stable:null,test:null};const slots={stable:$('stableGameSlot'),test:$('testGameSlot')};const paths={stable:'games/stable/abc.html?uiTheme=1',test:'games/test/abc.html?uiTheme=1'};
 const kindFor=k=>k==='abc'?'stable':k==='admin-abc'?'test':null;
@@ -147,16 +155,22 @@ function installWorldBackGuard(active,currentUrl,handle,key){
  window.withWorldBackArm=child=>{if(window.withWorldAccess?.(child))armAdminBack();};
  window.withWorldAccess=child=>unlocked&&requested()==='admin-world'&&!!adminWorldFrame&&adminWorldFrame.contentWindow===child;
  window.withLeniReviewKey=child=>window.withWorldAccess(child)?leniReviewKey:'';
- function syncAdminWorld(visible){document.documentElement.classList.toggle('with-admin-world',visible);if(visible&&!adminWorldFrame){const frame=document.createElement('iframe');frame.title='월드 관리자 테스트';frame.allowFullscreen=true;frame.style.cssText='display:block;width:100%;height:100%;border:0';frame.src='world/?admin=1&ui=2&scarfTest=overlap9straight&rotateFix=4&v=3.11-leni-variant-review&pikachuTest=16&resume=1';adminWorldFrame=frame;$('adminWorldSlot').append(frame);fitVisible();armAdminBack();}else if(!visible&&adminWorldFrame){adminWorldFrame.remove();adminWorldFrame=null;}}
+ window.withRememberLeniReviewKey=(child,key)=>{
+  if(!window.withWorldAccess(child)||!validLeniReviewKey(key))return false;
+  leniReviewKey=key;
+  for(const name of ['sessionStorage','localStorage'])try{window[name].setItem(leniReviewStore,key);}catch{}
+  return true;
+ };
+ function syncAdminWorld(visible){document.documentElement.classList.toggle('with-admin-world',visible);if(visible&&!adminWorldFrame){const frame=document.createElement('iframe');frame.title='월드 관리자 테스트';frame.allowFullscreen=true;frame.style.cssText='display:block;width:100%;height:100%;border:0';frame.src='world/?admin=1&ui=2&scarfTest=overlap9straight&rotateFix=4&v=3.12-leni-review-recovery&pikachuTest=16&resume=1';adminWorldFrame=frame;$('adminWorldSlot').append(frame);fitVisible();armAdminBack();}else if(!visible&&adminWorldFrame){adminWorldFrame.remove();adminWorldFrame=null;}}
 function resetFrame(kind){const item=frames[kind];if(!item||!item.loaded)return;try{item.frame.contentDocument.getElementById('reset')?.click();}catch(e){}}
 function fitFrame(kind){const item=frames[kind];if(!item||!item.loaded||views[kind==='stable'?'abc':'admin-abc'].hidden)return;try{const d=item.frame.contentDocument,m=d.getElementById('abcGameMain');if(!m)return;const wrap=$('withScreen');const virtual=wrap.classList.contains('virtual-rotation');const height=virtual?wrap.clientHeight:window.innerHeight;const width=virtual?wrap.clientWidth:window.innerWidth;const px=height+'px';if(d.documentElement.style.getPropertyValue('--with-game-viewport-height')!==px)d.documentElement.style.setProperty('--with-game-viewport-height',px);d.documentElement.dataset.withLandscape=String(width>height);const h=Math.max(1,Math.ceil(m.getBoundingClientRect().height));if(item.frame.style.height!==h+'px')item.frame.style.height=h+'px';}catch(e){}}
 function dropFrame(kind){const item=frames[kind];if(!item)return;frames[kind]=null;item.observer?.disconnect();item.frame.remove();}
 function showFrame(kind){if(!frames[kind]){const frame=document.createElement('iframe');frame.title=kind==='stable'?'ABC SONG 정식 버전':'ABC SONG 관리자 테스트';frame.setAttribute('scrolling','no');const item={frame,observer:null,loaded:false};frames[kind]=item;frame.addEventListener('load',()=>{if(frames[kind]!==item)return;try{const m=frame.contentDocument?.getElementById('abcGameMain');if(!m)return;item.loaded=true;fitFrame(kind);if(typeof ResizeObserver==='function'){item.observer=new ResizeObserver(()=>fitFrame(kind));item.observer.observe(m);}if(!views[kind==='stable'?'abc':'admin-abc'].hidden){resetFrame(kind);fitFrame(kind);}}catch(e){}});frame.src=paths[kind];slots[kind].append(frame);}else{fitFrame(kind);resetFrame(kind);fitFrame(kind);}}
 function fitVisible(){fitFrame('stable');fitFrame('test');if(adminWorldFrame&&adminWorldFrame.style.height!=='100%')adminWorldFrame.style.height='100%';}
 window.addEventListener('resize',fitVisible,{passive:true});if(typeof MutationObserver==='function')new MutationObserver(fitVisible).observe($('withScreen'),{attributes:true,attributeFilter:['class','style','data-world-viewport-height']});
-function route(){const current=requested();if(!adminRoutes.has(current))unlocked=false;const gated=adminRoutes.has(current)&&!unlocked;const active=gated?login:views[current];const visibleRoute=gated?'login':current;if(previous!==visibleRoute&&isGame(previous))resetFrame(kindFor(previous));if(!unlocked)dropFrame('test');if(visibleRoute!=='abc')dropFrame('stable');for(const v of allViews)v.hidden=v!==active;syncAdminWorld(visibleRoute==='admin-world');if(gated&&previous!=='login'){pin.value='';error.textContent='';}if(isGame(visibleRoute)&&previous!==visibleRoute)showFrame(kindFor(visibleRoute));previous=visibleRoute;window.scrollTo(0,0);$('withScreen').scrollTop=0;}
+function route(){captureLeniReviewLink();const current=requested();if(!adminRoutes.has(current))unlocked=false;const gated=adminRoutes.has(current)&&!unlocked;const active=gated?login:views[current];const visibleRoute=gated?'login':current;if(previous!==visibleRoute&&isGame(previous))resetFrame(kindFor(previous));if(!unlocked)dropFrame('test');if(visibleRoute!=='abc')dropFrame('stable');for(const v of allViews)v.hidden=v!==active;syncAdminWorld(visibleRoute==='admin-world');if(gated&&previous!=='login'){pin.value='';error.textContent='';}if(isGame(visibleRoute)&&previous!==visibleRoute)showFrame(kindFor(visibleRoute));previous=visibleRoute;window.scrollTo(0,0);$('withScreen').scrollTop=0;}
 form.addEventListener('submit',async e=>{e.preventDefault();if(pending||!adminRoutes.has(requested())||unlocked)return;const value=pin.value;if(!/^\d{4}$/.test(value)){error.textContent='비밀번호 4자리를 입력하세요.';return;}pending=true;submit.disabled=true;error.textContent='';try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');if(!adminRoutes.has(requested()))return;if(hex==='d4758ff40ebce1b5d0980f165c14d660f4723e50cd8c59d25403cde2ad87edc6'){unlocked=true;pin.value='';route();}else{pin.value='';error.textContent='비밀번호가 일치하지 않습니다.';pin.focus();}}catch(e){error.textContent='비밀번호 확인을 사용할 수 없습니다. HTTPS 주소로 접속해 주세요.';}finally{pending=false;submit.disabled=false;}});
-document.querySelectorAll('[data-admin-lock]').forEach(b=>b.addEventListener('click',()=>{unlocked=false;route();}));window.addEventListener('hashchange',route);window.addEventListener('popstate',()=>{if(requested()!=='admin-world'||!adminWorldFrame)route();});route();})();</script><script>
+document.querySelectorAll('[data-admin-lock]').forEach(b=>b.addEventListener('click',()=>{unlocked=false;route();}));window.addEventListener('hashchange',route);window.addEventListener('pageshow',captureLeniReviewLink);window.addEventListener('popstate',()=>{if(requested()!=='admin-world'||!adminWorldFrame)route();});route();})();</script><script>
 (()=>{'use strict';
 const frame=document.getElementById('withScreen'),root=document.documentElement,buttons=[...document.querySelectorAll('[data-rotate]')];
 const viewport=document.createElement('div');viewport.id='withViewport';frame.before(viewport);viewport.append(frame);
@@ -338,4 +352,4 @@ refreshHome.addEventListener('click',()=>{
 });
 window.addEventListener('pageshow',()=>{refreshHome.disabled=false;});
 
-})();</script><script src="world/with-backup-config.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script type="module" src="world/with-backup-ui.mjs"></script><script type="module">import {WORLD_VERSION} from "./world/with-world-version.mjs?v=leni-compare311205";document.getElementById("adminWorldVersion").textContent="ADMIN · v"+WORLD_VERSION.admin;</script></body></html>
+})();</script><script src="world/with-backup-config.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script type="module" src="world/with-backup-ui.mjs"></script><script type="module">import {WORLD_VERSION} from "./world/with-world-version.mjs?v=leni-recovery312205";document.getElementById("adminWorldVersion").textContent="ADMIN · v"+WORLD_VERSION.admin;</script></body></html>

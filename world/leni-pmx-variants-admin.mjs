@@ -30,7 +30,7 @@ export async function buildLeniReviewZip(originalZip,variant,key,canAccess){
  const cipher=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
  let decoded;
  try{decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12),additionalData:new TextEncoder().encode('WITH-LENI-'+variant+'-review-v1')},cipher,payload.slice(12));}
- catch{throw Error('레니 비교 전용 링크가 이 버전과 맞지 않습니다.');}
+ catch{const error=Error('비교 코드가 맞지 않습니다. 채팅에서 다시 복사해 붙여넣어 주세요.');error.code='LENI_REVIEW_KEY';throw error;}
  const extract=allow=>f=>f.originalSize<MAX&&allow.test(f.name);
  const source=unzipSync(new Uint8Array(await originalZip.arrayBuffer()),{filter:extract(/^Leni\/(?:Leni\.pmx|tex\/Leni_000_(?:Body|Eye|Face|Hair)\.png)$/)});
  if(!source[PMX]||await sha(source[PMX])!==PMX_SHA)throw Error('레니 서버 원본이 비교 버전과 일치하지 않습니다.');

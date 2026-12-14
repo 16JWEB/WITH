@@ -17,3 +17,10 @@ test, expose the repo at localhost:8765, install Three.js 0.170.0 and Playwright
 and set `WITH_LENI_REVIEW_KEY` from the owner’s review credentials outside Git.
 The Playwright test uses a local admin-world harness; it does not log into the
 live deployment.
+
+The ordinary administrator URL also works if a mobile launcher loses the
+private fragment: choose a candidate, then paste the chat's review code or
+the complete HTTPS review link in the in-panel entry. The browser remembers
+the validated key; administrator login remains required. For the recovery
+regression run `node tools/test-leni-review-recovery-browser.mjs` with the same
+local fixture setup. The application's PIN is not needed by this test.

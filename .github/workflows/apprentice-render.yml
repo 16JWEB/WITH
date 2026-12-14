@@ -24,7 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           git show f97ff6f305c7d4bfbd4dc29e72dae9c7ec74db0f:world/academy-apprentice-visual.mjs > world/.apprentice-before.mjs
-          git show 8c392b6646901a2b42e2342f9fd13a1220c23204:world/academy-apprentice-visual.mjs > world/.apprentice-unbatched.mjs
+          git show e6036bde086c8110493b9fad1788b76fbe74b5e1:world/academy-apprentice-visual.mjs > world/.apprentice-previous.mjs
           python3 -m http.server 8765 >/tmp/apprentice-render-http.log 2>&1 &
           node tools/test-apprentice-render.mjs
       - uses: actions/upload-artifact@v4

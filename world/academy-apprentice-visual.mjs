@@ -30,12 +30,12 @@ function batchApprenticeMeshes(T,group,excluded=new Set(),retired=new Set()){
  }
  return {before,after};
 }
-export function buildApprenticeVisual(T,{room,x,z}){
+export function buildApprenticeVisual(T,{room,x,z,optimize=true}){
  const root=new T.Group();root.name='Santa apprentice · replaceable human visual';root.position.set(x,0,z);root.rotation.y=-.55;room.root.add(root);
  const model=new T.Group();model.name='Apprentice visual pivot';root.add(model);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
  const skin=mat(0xf6d3d2,{roughness:.85}),hair=mat(0x83518e,{roughness:.54}),hairLight=mat(0xc58abf,{roughness:.48}),lav=mat(0xac91d8),purple=mat(0x6d509d),cream=mat(0xf4e9dc),black=mat(0x24213b,{roughness:.81}),cloth=mat(0x302b4b,{roughness:.88}),fold=mat(0x49405e,{roughness:.85}),gold=mat(0xe8c277,{metalness:.35}),eye=mat(0x311c3d),iris=mat(0xc32e61),lip=mat(0xaf627e),white=mat(0xfff5ef),glow=mat(0xc5a6ff,{emissive:0x9870e8,emissiveIntensity:1.1}),sigilMat=mat(0xbceaff,{emissive:0x79b5ff,emissiveIntensity:2.3}),pinkGlow=mat(0xffb6f1,{emissive:0xff56bc,emissiveIntensity:2.1});
- const hairShade=mat(0x674070,{roughness:.58}),hairShine=mat(0xdca0ce,{roughness:.55}),bootMat=mat(0x262136,{roughness:.43}),soleMat=mat(0x151321,{roughness:.85}),laceMat=mat(0x61516c,{roughness:.85}),blush=mat(0xe9a4b5);
+ const hairShade=mat(0x674070,{roughness:.58}),hairShine=mat(0xdca0ce,{roughness:.55}),bootMat=mat(0x262136,{roughness:.43}),soleMat=mat(0x151321,{roughness:.85}),laceMat=mat(0x61516c,{roughness:.85}),blush=mat(0xf2bbc3);
  const sphere=new T.SphereGeometry(1,24,18),cube=new T.BoxGeometry(1,1,1);
  function mesh(parent,geo,m,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=false;parent.add(o);return o;}
  const ball=(p,m,x,y,z,a,b,c)=>mesh(p,sphere,m,x,y,z,a,b,c);
@@ -48,7 +48,18 @@ export function buildApprenticeVisual(T,{room,x,z}){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return mesh(p,g,m,0,0,0);
  }
  function stroke(p,m,pts,r=.012){const curve=new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a)));return mesh(p,new T.TubeGeometry(curve,Math.max(8,pts.length*5),r,6,false),m,0,0,0);}
- function strand(p,m,pts,widths,depth=.55){const rows=pts.map((a,i)=>[a[1],a[0],a[2],widths[i],Math.max(.006,widths[i]*depth)]).sort((a,b)=>a[0]-b[0]);return loft(p,m,rows,12);}
+ // Resample longitudinal profiles for rounded hair ribbons and face surfaces.
+ function smoothRows(rows,steps=3){
+  const out=[];
+  for(let i=0;i<rows.length-1;i++){
+   const a=rows[Math.max(0,i-1)],b=rows[i],c=rows[i+1],d=rows[Math.min(rows.length-1,i+2)];
+   for(let j=0;j<steps;j++){const u=j/steps,u2=u*u,u3=u2*u;
+    out.push(b.map((v,k)=>{if(k===0)return v+(c[k]-v)*u;const q=.5*((2*v)+(-a[k]+c[k])*u+(2*a[k]-5*v+4*c[k]-d[k])*u2+(-a[k]+3*v-3*c[k]+d[k])*u3);return k>=3?Math.max(.002,q):q;}));
+   }
+  }
+  out.push(rows[rows.length-1]);return out;
+ }
+ function strand(p,m,pts,widths,depth=.55){const rows=pts.map((a,i)=>[a[1],a[0],a[2],widths[i],Math.max(.006,widths[i]*depth)]).sort((a,b)=>a[0]-b[0]);return loft(p,m,smoothRows(rows,3),12);}
  // Loose oversized black hoodie with shoulders, dropped hem, cuffs, subtle folds and a pocket.
  loft(model,cloth,[[1.22,0,0,.35,.16],[1.27,0,0,.385,.205],[1.40,0,.01,.35,.217],[1.64,0,.015,.325,.207],[1.84,0,0,.35,.19],[1.99,0,0,.30,.16],[2.07,0,0,.17,.125]]);
  loft(model,black,[[1.22,0,0,.35,.16],[1.25,0,0,.384,.203],[1.28,0,0,.38,.207]]);
@@ -62,7 +73,10 @@ export function buildApprenticeVisual(T,{room,x,z}){
  // Human facial proportions, a softly tapered chin, shaped eyes and lashes.
  ball(model,skin,0,2.09,0,.105,.16,.10);mesh(model,new T.CylinderGeometry(.115,.115,.06,24),black,0,2.115,0);
  const head=new T.Group();head.position.set(0,2.42,.025);head.scale.set(.91,1.02,.94);model.add(head);
- loft(head,skin,[[-.235,0,.055,.025,.039],[-.21,0,.052,.085,.103],[-.158,0,.037,.145,.155],[-.073,0,.014,.186,.197],[.035,0,0,.207,.211],[.14,0,-.008,.195,.189],[.22,0,-.02,.13,.13],[.25,0,-.02,.025,.03]]);
+ const faceRows=smoothRows([[-.235,0,.055,.025,.039],[-.21,0,.052,.085,.103],[-.158,0,.037,.145,.155],[-.073,0,.014,.186,.197],[.035,0,0,.207,.211],[.14,0,-.008,.195,.189],[.22,0,-.02,.13,.13],[.25,0,-.02,.025,.03]],3);
+ loft(head,skin,faceRows,48);
+ function faceSurface(x,y){let k=0;while(k<faceRows.length-2&&faceRows[k+1][0]<y)k++;const a=faceRows[k],b=faceRows[k+1],f=T.MathUtils.clamp((y-a[0])/(b[0]-a[0]),0,1),v=a.map((n,i)=>T.MathUtils.lerp(n,b[i],f));return v[2]+v[4]*Math.sqrt(Math.max(0,1-((x-v[1])/v[3])**2));}
+ function cheekTint(x,y){const verts=[x,y,faceSurface(x,y)+.003],indices=[];for(let i=0;i<24;i++){const a=2*Math.PI*i/24,px=x+.031*Math.cos(a),py=y+.010*Math.sin(a);verts.push(px,py,faceSurface(px,py)+.003);}for(let i=0;i<24;i++)indices.push(0,1+i,1+(i+1)%24);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();mesh(head,g,blush,0,0,0);}
  ball(head,hairShade,0,.109,-.065,.225,.226,.205);
  for(const d of [-1,1]){
   const eyes=new T.Group();eyes.position.set(d*.09,-.006,.190);eyes.rotation.y=d*.18;eyes.rotation.z=d*.055;head.add(eyes);
@@ -71,18 +85,18 @@ export function buildApprenticeVisual(T,{room,x,z}){
   stroke(eyes,eye,[[-.065,.012,.008],[-.027,.031,.025],[.027,.031,.025],[.071,.012,.005]],.008);
   stroke(eyes,eye,[[d*.057,.014,.01],[d*.082,.027,.005]],.006);
   stroke(head,hair,[[d*.045,.075,.209],[d*.095,.09,.201],[d*.15,.067,.181]],.009);
-  ball(head,blush,d*.137,-.071,.169,.035,.010,.006);
+  cheekTint(d*.127,-.082);
  }
- ball(head,skin,0,-.064,.215,.017,.028,.018);
- stroke(head,lip,[[-.042,-.136,.176],[0,-.146,.189],[.042,-.136,.176]],.005);
+ ball(head,skin,0,-.064,faceSurface(0,-.064)+.002,.015,.023,.012);
+ const smile=[[-.040,-.130],[-.024,-.140],[0,-.144],[.024,-.140],[.040,-.130]].map(([x,y])=>[x,y,faceSurface(x,y)+.006]);stroke(head,lip,smile,.004);
  // Deep hood shell with open front, a pointed top and double cloth trim.
  const hood=new T.Group();head.add(hood);const hVerts=[],hIdx=[],hn=48,hr=22,opening=1.03;
- function hoodPoint(a,v){const sy=Math.sin(v)*Math.sin(a),cx=Math.cos(v)*Math.sin(a),peak=Math.max(0,sy)**7*.042;return [.337*cx,.005+.325*sy+peak,-.047+.35*Math.cos(a)+.035*Math.max(0,sy)-.012*Math.max(0,-sy)];}
+ function hoodPoint(a,v){const sy=Math.sin(v)*Math.sin(a),cx=Math.cos(v)*Math.sin(a),peak=Math.max(0,sy)**7*.065,lower=Math.max(0,-Math.sin(v))*Math.sin(a);return [(.337+.048*lower)*cx,.005+.325*sy+peak-.085*lower,-.047+.35*Math.cos(a)+.035*Math.max(0,sy)-.19*lower*lower];}
  for(let j=0;j<=hr;j++){const a=opening+(Math.PI-opening)*j/hr;for(let i=0;i<=hn;i++){const v=2*Math.PI*i/hn;hVerts.push(...hoodPoint(a,v));}}
  for(let j=0;j<hr;j++)for(let i=0;i<hn;i++){const a=j*(hn+1)+i,b=a+1,c=a+hn+1;hIdx.push(a,b,c,b,c+1,c);}
  const hg=new T.BufferGeometry();hg.setAttribute('position',new T.Float32BufferAttribute(hVerts,3));hg.setIndex(hIdx);hg.computeVertexNormals();
  const hoodMat=mat(0x30283e,{side:T.DoubleSide,roughness:.86});mesh(hood,hg,hoodMat,0,0,0);
- const rim=[];for(let i=0;i<=32;i++){const v=2*Math.PI*i/32;rim.push(hoodPoint(opening,v));}stroke(hood,fold,rim,.012);
+ const rim=[];for(let i=0;i<=40;i++){const v=-.48+(Math.PI+.96)*i/40;rim.push(hoodPoint(opening,v));}stroke(hood,fold,rim,.010);
  // Bangs and layered long mauve hair, in front of the hood and down to the hips.
  const bangs=[[-.164,-.005,.17],[-.107,.015,.198],[-.055,.04,.215],[.004,.027,.222],[.061,.041,.215],[.118,.01,.195],[.167,-.012,.167]];
  bangs.forEach(([x,y,z],i)=>{strand(head,i%3===0?hairLight:hair,[[x,y,z],[x*.96,.12,z+.012],[x*.64,.21,.17],[x*.42,.246,.10]],[.003,.033,.041,.025],.43);});
@@ -137,7 +151,7 @@ export function buildApprenticeVisual(T,{room,x,z}){
   room.obstacles.push({x:x+2.5,z:z-1.8,r:.72,h:1.5},{x:x-2.5,z:z-1.5,r:.5,h:1.6});
  }
  function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
- const retired=new Set(),modelBatch=batchApprenticeMeshes(T,model,new Set(),retired),spaceBatch=space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):{before:0,after:0};
+ const retired=new Set();const countMeshes=g=>{let n=0;g?.traverse(o=>{if(o.isMesh)n++;});return n;};const unbatched=g=>{const n=countMeshes(g);return {before:n,after:n};};const modelBatch=optimize?batchApprenticeMeshes(T,model,new Set(),retired):unbatched(model),spaceBatch=optimize&&space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):unbatched(space);
  model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
  root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};
  // Dispose only superseded geometry, preserving any shared primitive still referenced by the model.

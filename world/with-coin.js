@@ -1,7 +1,7 @@
 import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-products.mjs?v=arrest-support-v004';
 import {normalizeGamePerformance,growthGameResult,growthResults} from './arcade-growth-result.mjs?v=1';
 import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=2';
-import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=14';
+import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=15-royal-public';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);

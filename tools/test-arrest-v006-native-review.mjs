@@ -107,6 +107,20 @@ try{
       results.push({id,revision:pose.upperBodyRevision,frames:2472,fingers:fingers.length});
      }finally{pose.dispose();}
     }
+    // Isolate the new core accent on the actual native runtime, including
+    // the uploaded upper-body patch and floor constraint in both passes.
+    const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,coreReview:false}),coreReference=[];
+    const head=byName.get('頭');
+    try{for(let f=0;f<=372;f++){before.apply(f/60);if(f>=270)coreReference.push({feet:feet.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone())});}}finally{before.dispose();}
+    const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    let coreFoot=0,corePalm=0,coreFinger=0,coreHead=0;
+    try{
+     if(after.coreRevision!=='v006-core-review1')throw Error(id+' core review not loaded');
+     for(let f=0;f<=372;f++){after.apply(f/60);if(f<270)continue;const r=coreReference[f-270];coreFoot=Math.max(coreFoot,...feet.map((b,i)=>b.getWorldPosition(V()).distanceTo(r.feet[i])));corePalm=Math.max(corePalm,...hands.map((b,i)=>b.getWorldQuaternion(Q()).angleTo(r.palms[i])));coreFinger=Math.max(coreFinger,...fingers.map((b,i)=>b.quaternion.angleTo(r.digits[i])));coreHead=Math.max(coreHead,head.getWorldQuaternion(Q()).angleTo(r.head));capture('core-after',f);}
+     const coreStats={...after.coreStats};
+     if(!coreStats.attempted||!coreStats.accepted||coreStats.maxRoll>2.1||coreStats.maxDirectionChange>2.000001||coreFoot>1e-5||corePalm>1e-5||coreFinger>1e-5||coreHead>1e-5)throw Error(id+' core accent regression '+JSON.stringify({coreStats,coreFoot,corePalm,coreFinger,coreHead}));
+     results.find(r=>r.id===id).core={...coreStats,coreFoot,corePalm,coreFinger,coreHead};
+    }finally{after.dispose();}
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }
   return {results,pictures,coreAudit};

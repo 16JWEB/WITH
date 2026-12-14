@@ -140,6 +140,32 @@ try{
      if(!stats.attempted||!stats.accepted||maxHipShift<=1e-6||stats.maxKneeFlexChange>3.000001||pelvisFoot>1e-5||pelvisToe>1e-5||pelvisPalm>1e-5||pelvisFinger>1e-5||pelvisHead>1e-5)throw Error(id+' pelvis regression '+JSON.stringify({stats,maxHipShift,pelvisFoot,pelvisToe,pelvisPalm,pelvisFinger,pelvisHead}));
      results.find(r=>r.id===id).pelvis={...stats,maxHipShift,pelvisFoot,pelvisToe,pelvisPalm,pelvisFinger,pelvisHead};
     }finally{afterPelvis.dispose();}
+    // Isolate the repeated overhead phrase from the already deployed V006.
+    resetNative();
+    const refPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,overheadReview:false}),overheadBaseline=[];
+    const first=1590,last=2268;
+    try{for(let f=0;f<=last;f++){refPose.apply(f/60);if(f>=first)overheadBaseline.push(snapshotPelvis());}}finally{refPose.dispose();}
+    resetNative();
+    const newPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    let footError=0,toeError=0,palmError=0,fingerError=0,headError=0,hipChange=0,quietError=0;
+    const {overheadSample}=await import('/world/arrest2-overhead-review.mjs');
+    try{
+     if(newPose.overheadRevision!=='v007-overhead-review1')throw Error(id+' overhead not loaded');
+     for(let f=0;f<=last;f++){
+      newPose.apply(f/60);if(f<first)continue;inspect();
+      const a=snapshotPelvis(),b=overheadBaseline[f-first],gate=overheadSample(f/60)[0],shift=a.hips.distanceTo(b.hips);
+      footError=Math.max(footError,...a.feet.map((p,i)=>p.distanceTo(b.feet[i])));
+      toeError=Math.max(toeError,...a.toes.map((p,i)=>p.distanceTo(b.toes[i])));
+      palmError=Math.max(palmError,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));
+      fingerError=Math.max(fingerError,...a.digits.map((q,i)=>q.angleTo(b.digits[i])));
+      headError=Math.max(headError,a.head.angleTo(b.head));hipChange=Math.max(hipChange,shift);
+      if(!gate)quietError=Math.max(quietError,shift);
+      if([1605,1620,1650,1680,1800,1830,1860,2190,2220,2250].includes(f)){renderer.render(scene,camera);pictures.push({name:id+'-overhead-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});}
+     }
+     const stats={...newPose.overheadStats};
+     if(!stats.frames||!Number.isFinite(stats.totalAfter)||stats.totalAfter>stats.totalBefore+1e-7||stats.maxAcceptedDirectionIncrease>2.000001||hipChange<=1e-6||footError>1e-5||toeError>1e-5||palmError>1e-5||fingerError>1e-5||headError>1e-5||quietError>1e-5)throw Error(id+' overhead regression '+JSON.stringify({stats,footError,toeError,palmError,fingerError,headError,hipChange,quietError}));
+     results.find(r=>r.id===id).overhead={stats,footError,toeError,palmError,fingerError,headError,hipChange,quietError};
+    }finally{newPose.dispose();}
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }
   return {results,pictures,coreAudit};

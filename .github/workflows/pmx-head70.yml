@@ -1,0 +1,27 @@
+name: PMX head proportion actual models
+on:
+  pull_request:
+    paths:
+      - 'world/pmx-head-proportion.mjs'
+      - 'world/original-pmx-local-admin.mjs'
+      - 'world/formation-character-admin.mjs'
+      - 'tools/test-pmx-head70.mjs'
+      - '.github/workflows/pmx-head70.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node --check world/pmx-head-proportion.mjs
+          python3 -m http.server 8765 >/tmp/head70-http.log 2>&1 &
+          node tools/test-pmx-head70.mjs

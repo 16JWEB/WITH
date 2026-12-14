@@ -1,0 +1,29 @@
+{
+  "source_baseline": "WITH 0a4689401877ab33ce26b1625c8f4de81739a04e",
+  "source_sha256": "5f2a5fe414de0e3aa796fc3c863ca1b1875df86daa90e8cd522e0d9073ca0bce",
+  "verified_manifest_files": 21,
+  "fps": 60,
+  "frames": 2472,
+  "candidate_policy": "Leni: reject arm-frame if recorded direction error worsens; remove runs shorter than 3; taper retained changes toward identity over 5 frames. Usagi: preserve original patch (no usable direction guide). All candidate poses require re-render and re-audit.",
+  "characters": {
+    "leni": {
+      "original_frames": 1032,
+      "original_arm_frames": 1505,
+      "direction_regression_rejected": 621,
+      "short_run_rejected": 23,
+      "candidate_frames": 716,
+      "candidate_arm_frames": 861,
+      "candidate_max_quaternion_step_deg": 8.93116439789028
+    },
+    "usagi": {
+      "original_frames": 747,
+      "original_arm_frames": 1043,
+      "direction_regression_rejected": 0,
+      "short_run_rejected": 0,
+      "candidate_frames": 747,
+      "candidate_arm_frames": 1043,
+      "candidate_max_quaternion_step_deg": 3.479800909380687
+    }
+  },
+  "candidate_sha256": "0fb9d2a2785e1026fec66bd1bdd46cfe632f0ef5e2d08e0ff6298c5829c19044"
+}

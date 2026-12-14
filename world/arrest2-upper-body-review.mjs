@@ -39,8 +39,10 @@ export function bindArrestUpperBody(T,original,limbs,id,patch){
  const track=patch.characters[id],normal=name=>name.normalize('NFKC');
  const chains=id==='leni'?['右','左'].map(letter=>['腕','ひじ','手首'].map(end=>original.skeleton.bones.find(b=>normal(b.name)===letter+end))):id==='usagi'?limbs?.map(({arm})=>arm.bones):null;
  if(!track||chains?.length!==2||chains.some(chain=>chain.length!==3||chain.some(b=>!b)))throw Error('Arrest upper-body arm binding incomplete');
- const identity=[0,0,0,1],q=new T.Quaternion(),next=new T.Quaternion();
- return seconds=>{
+ const identity=[0,0,0,1],q=new T.Quaternion(),next=new T.Quaternion(),saved=new Map();
+ function clear(){for(const [bone,rotation] of saved)bone.quaternion.copy(rotation);if(saved.size){saved.clear();original.updateWorldMatrix(true,true);}}
+ function apply(seconds){
+  clear();
   const sample=Math.min(patch.frameCount-1,Math.max(0,seconds*patch.fps));
   const f=Math.floor(sample),blend=f===699?0:sample-f;
   let changed=false;
@@ -50,10 +52,11 @@ export function bindArrestUpperBody(T,original,limbs,id,patch){
    chain.forEach((bone,j)=>{
     q.fromArray(a?.[j]??identity).normalize();
     if(blend)q.slerp(next.fromArray(b?.[j]??identity).normalize(),blend);
-    bone.quaternion.multiply(q).normalize();
+    saved.set(bone,bone.quaternion.clone());bone.quaternion.multiply(q).normalize();
    });
    changed=true;
   }
   if(changed){original.updateWorldMatrix(true,true);original.skeleton?.update();}
- };
+ }
+ return {apply,clear};
 }

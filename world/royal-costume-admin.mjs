@@ -78,7 +78,7 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   fan.root.quaternion.copy(neutral.invert()).multiply(desired);fan.root.scale.setScalar(scale);
   root.position.copy(contact).sub(new T.Vector3(0,.032,0).multiplyScalar(scale).applyQuaternion(fan.root.quaternion));
   root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.039;
-  root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
+  root.userData.bodySample=sample;root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
  }
  if(id==='royal-hat'){
   // V3: two stepped, rounded cloth crowns, without a projecting conical brim.
@@ -328,16 +328,16 @@ export function royalFanPoseTargets(p){
  // The paw follows a short fore/aft arc; the wrist rocks the broad blade
  // around the nearly horizontal chord, rather than swiping across the face.
  const tilt=10*Math.PI/180,rim=[Math.cos(tilt),-Math.sin(tilt),0];
- const stroke=[0,.016,-.075];
+ const stroke=[0,.016,-.045];
  const wave=Math.max(0,Math.min(1,p.wave??0));
- const fan=[.055,-.115,.435].map((x,i)=>x+wave*stroke[i]);
+ const fan=[.055,-.115,.490].map((x,i)=>x+wave*stroke[i]);
  // The outer return tips the blade away from the head; the inward stroke
  // brings the blade upright. Positive Z tilt keeps the upper edge clear.
- const theta=(42-28*wave)*Math.PI/180;
+ const theta=(46-23*wave)*Math.PI/180;
  const rockingAxis=[Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
- const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
+ const ready=[.105,.005,.40],hit=[.175,-.195+rebound,.42];
  const left=blend(blend(fan,ready,prep),hit,strike);
- return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
+ return {tap,prep,strike,rest,left,right:[-.175,-.195,.42],
   // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
   axis:rockingAxis,rim,stroke,
   restAxis:[-.10,.10,.99],
@@ -401,6 +401,48 @@ function aimRoyalFan(T,root,model,wrist,axis,normal,edgeAngle,blend){
  const useAlt=natural.angleTo(alternate)+.12<natural.angleTo(goal);
  wrist.quaternion.slerp(useAlt?alternate:goal,blend);
 }
+// Conservative avatar-local front-surface clearance for the rigid leaf.
+// Reuse the current body profile (including appearance mode); reserve room
+// for the cheek contour, robe and interpolation between sampled leaf points.
+export function royalFanFrontClearance(sample,x,y,z){
+ if(y<.065||y>2.16)return 0;
+ const h=Math.max(.105,Math.min(2.12,y));
+ const rx=Math.abs(sample(h,Math.PI/2)[0])+.075;
+ const rz=Math.abs(sample(h,0)[2]);
+ const u=Math.max(0,Math.abs(x)-.045)/Math.max(.001,rx);
+ if(u>=1)return 0;
+ const front=rz*Math.sqrt(Math.max(0,1-u*u))+.105;
+ return Math.max(0,front-z);
+}
+function royalFanClearance(T,root,model,open,wrist){
+ const sample=root.userData.bodySample;
+ if(typeof sample!=='function')return 0;
+ model.updateWorldMatrix(true,true);
+ const inverse=new T.Matrix4().copy(model.matrixWorld).invert();
+ const matrix=inverse.clone().multiply(root.userData.fan.root.matrixWorld);
+ const point=new T.Vector3();
+ let deficit=0;
+ const check=(x,y,z,m)=>{point.set(x,y,z).applyMatrix4(m);deficit=Math.max(deficit,royalFanFrontClearance(sample,point.x,point.y,point.z));};
+ // The sector covers the moving gold ribs and silk, not just the hinge.
+ // Extra radial and thickness margins include the folded cover and edge trim.
+ const spread=Math.max(.012,Math.min(1,open))*2.57610597594363;
+ for(let j=0;j<=8;j++){
+  const a=(j/8-.5)*spread;
+  for(const r of [.10,.24,.41])for(const z of [-.035,.035])
+   check(Math.sin(a)*r,Math.cos(a)*r,z,matrix);
+ }
+ if(open<.10)for(const x of [-.037,.037])for(const y of [.09,.25,.41])for(const z of [-.035,.035])check(x,y,z,matrix);
+ const gripMatrix=inverse.clone().multiply(wrist.matrixWorld),g=root.userData.nativeGripCenter;
+ check(g[0],g[1],g[2]-.04,gripMatrix);
+ return deficit;
+}
+function shiftRoyalArmForward(T,model,arm,amount){
+ const shoulder=arm?.getObjectByName('Shoulder');if(!shoulder||amount<=0)return;
+ const parent=shoulder.parent;
+ const origin=parent.worldToLocal(model.localToWorld(new T.Vector3()));
+ const forward=parent.worldToLocal(model.localToWorld(new T.Vector3(0,0,amount)));
+ shoulder.position.add(forward.sub(origin));
+}
 export function stepRoyalItem(T,root,dt,eligible,model){
  if(!root){resetRoyalShoulders(model);return false;}
  const p=stepRoyalFanIdle(root.userData.state,dt,{equipped:root.visible,stationary:eligible,blocked:!eligible});
@@ -446,6 +488,18 @@ export function stepRoyalItem(T,root,dt,eligible,model){
   aimRoyalFan(T,root,model,lw,direction,new T.Vector3(0,.65,-.76),edgeAngle,1);
   model.updateMatrixWorld(true);
  }
+ // Preserve hand attachment and the existing closing gesture. The correction
+ // is applied to the real skinned shoulder, never the detached fan mesh.
+ const deficit=royalFanClearance(T,root,model,p.open,lw);
+ const correction=Math.min(.20,deficit);
+ if(correction>0){
+  shiftRoyalArmForward(T,model,left,correction);
+  if(tap>.001)shiftRoyalArmForward(T,model,right,correction*tap);
+  model.updateWorldMatrix(true,true);
+ }
+ // Record residual clearance for preview tests instead of claiming that a
+ // capped anatomical correction can solve every possible avatar pose.
+ root.userData.royalFanClearance={correction,residual:Math.max(0,deficit-correction),phase:p.phase};
  root.userData.fan.stepTassel(dt);
  return p.active;
 }

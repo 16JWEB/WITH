@@ -7,7 +7,7 @@ import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=10';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=roadsole1';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';
-import {createLeniFirestarter,preloadLeniFirestarter} from './leni-firestarter-retarget-admin.mjs?v=shared-release1';
+import {createLeniFirestarter,preloadLeniFirestarter} from './leni-firestarter-retarget-admin.mjs?v=usagi-hand-lifecycle1';
 import {createPmxArrestSampler} from './pmx-arrest-retarget-admin.mjs?v=1';
 export function createFormationAssetPool(canAccess){
  const files=new Map();
@@ -17,7 +17,7 @@ export function resolveFormationCharacter(choice,main){return ['usagi','leni','f
 function disposeMesh(mesh){if(!mesh)return;const textures=new Set();for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){if(!m)continue;for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose();}for(const t of textures)t.dispose();mesh.geometry?.dispose();mesh.skeleton?.dispose();}
 export async function createIndependentPmxMember(T,{id,root,playerScale,assets,canAccess}){
  if(!['leni','felix'].includes(id))throw Error('Unknown PMX character');
- let mesh=null,group=null,locomotion=null,skate=null,seatPose=null,disposed=false,mode='',danceDriver=null,danceClip=null,danceError=null,bindPose=null,groupPose=null,danceKey=null,arrestDriver=null,arrestError=null;
+ let mesh=null,group=null,locomotion=null,skate=null,seatPose=null,disposed=false,mode='',danceDriver=null,danceClip=null,dancePending=null,danceError=null,bindPose=null,groupPose=null,danceKey=null,arrestDriver=null,arrestError=null;
  function restoreBind(){if(!bindPose)return;for(const p of bindPose){p.b.position.copy(p.p);p.b.quaternion.copy(p.q);p.b.scale.copy(p.s);}group.position.copy(groupPose.p);group.quaternion.copy(groupPose.q);mesh.position.copy(groupPose.mp);mesh.quaternion.copy(groupPose.mq);group.updateMatrixWorld(true);}
  function leaveDance(){if(mode==='dance'||mode==='arrest'){if(mode==='arrest')arrestDriver?.restore();else danceDriver?.restore();restoreBind();locomotion?.reset();mode='';danceKey=null;}}
  function dispose(){if(disposed)return;disposed=true;try{danceDriver?.dispose();arrestDriver?.dispose();skate?.dispose();}finally{try{locomotion?.dispose();}finally{group?.removeFromParent();disposeMesh(mesh);}}}
@@ -32,11 +32,18 @@ export async function createIndependentPmxMember(T,{id,root,playerScale,assets,c
   for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){m.color?.multiplyScalar(.88);if(Number.isFinite(m.emissiveIntensity))m.emissiveIntensity*=.82;}
   group.add(mesh);root.add(group);root.updateMatrixWorld(true);
   bindPose=mesh.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));groupPose={p:group.position.clone(),q:group.quaternion.clone(),mp:mesh.position.clone(),mq:mesh.quaternion.clone()};
-  void preloadLeniFirestarter().then(clip=>{if(!disposed)danceClip=clip;}).catch(e=>{if(!disposed){danceError=e?.message||String(e);console.warn('Formation dance data unavailable',id,e);}});
   locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh,group});
   try{skate=createPmxSkate(T,{mesh,group});}catch(e){console.warn('Formation skate unavailable',id,e);}
   try{seatPose=createPmxSeat(T,{mesh,group});}catch(e){console.warn('Formation seat unavailable',id,e);}
-  return {id,group,mesh,dispose,stopDance(){if(disposed)return;leaveDance();danceKey=null;group.updateWorldMatrix(true,true);mesh.skeleton.update();},get danceError(){return danceError;},get arrestError(){return arrestError;},get danceReady(){return !!danceClip&&!danceError;},get mappedDanceBones(){return danceDriver?.mappedBones??0;},get sourceStats(){return danceDriver?.sourceStats??null;},get motionMode(){return mode;},update(dt,motion={}){
+  return {id,group,mesh,dispose,async prepareFirestarter(){
+   if(disposed||!canAccess())return false;
+   if(danceClip&&!danceError)return true;
+   if(!dancePending)dancePending=preloadLeniFirestarter().then(clip=>{
+    if(disposed||!canAccess())return false;
+    danceError=null;danceClip=clip;return true;
+   }).catch(e=>{if(!disposed)danceError=e?.message||String(e);return false;}).finally(()=>{dancePending=null;});
+   return dancePending;
+  },stopDance(){if(disposed)return;leaveDance();danceKey=null;group.updateWorldMatrix(true,true);mesh.skeleton.update();},get danceError(){return danceError;},get arrestError(){return arrestError;},get danceReady(){return !!danceClip&&!danceError;},get mappedDanceBones(){return danceDriver?.mappedBones??0;},get sourceStats(){return danceDriver?.sourceStats??null;},get motionMode(){return mode;},update(dt,motion={}){
    if(disposed)return;
    const frame=motion.danceFrame;
    if(frame?.id==='arrest'&&frame.ready&&frame.phase==='playing'&&motion.arrestPose&&!arrestError){try{if(mode!=='arrest'){leaveDance();if(mode==='skate')skate?.reset();locomotion.reset();restoreBind();arrestDriver??=createPmxArrestSampler(T,{mesh,group});mode='arrest';}if(!arrestDriver.sample(motion.arrestPose))throw Error('ARREST pose missing');return;}catch(e){arrestError=e?.message||String(e);leaveDance();console.warn('Formation ARREST unavailable',id,e);}}

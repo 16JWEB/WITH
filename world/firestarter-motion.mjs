@@ -6,11 +6,20 @@ import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
+import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
-let cached;
+// Candidate selection follows the existing authenticated administrator iframe, never a query flag alone.
+function adminR2Preview(){
+    try{return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch{return false;}
+}
+const rootDepth=clip=>clip.adminR2===true ? .63 : .18;
+let cached,cachedAdmin;
 export function loadFirestarterMotion(){
+    const adminR2=adminR2Preview();
+    if(cached&&cachedAdmin!==adminR2)cached=null;
+    cachedAdmin=adminR2;
     const fetchAsset=path=>fetch(danceAssetURL(path),{cache:'no-cache'}).then(response=>{
             if(!response.ok)throw Error('FIRESTARTER motion unavailable');
             return response.arrayBuffer();
@@ -19,16 +28,20 @@ export function loadFirestarterMotion(){
         fetchAsset(FIRESTARTER_RELEASE.support)]).then(([motion,contact])=>{
         const clip=decodeSharedDance(motion);
         if(Math.abs(clip.count/clip.fps-FIRESTARTER_DURATION)>1/clip.fps)throw Error('FIRESTARTER release duration mismatch');
-        return attachFirestarterSupport(clip,contact);
+        return attachFirestarterSupport(clip,contact,{adminR2});
     }).catch(error=>{cached=null;throw error;});
     return cached;
 }
 
-export function attachFirestarterSupport(clip,buffer){
+export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     const header=new DataView(buffer);
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
-    return {...clip,support:new Uint8Array(buffer,8)};
+    const supported={...clip,support:new Uint8Array(buffer,8)};
+    if(!adminR2)return supported;
+    const repaired=repairFirestarterSource(supported);
+    if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
+    return {...repaired,adminR2:true};
 }
 
 function envelope(T,clip,seconds){
@@ -268,7 +281,7 @@ export function createUsagiFirestarter(T,clip){
     return {group,duration:clip.count/clip.fps,apply(seconds){
         const p=sample(seconds),centre=hip(p);
         group.quaternion.identity();
-        group.position.copy(delta(origin,centre).multiply(new T.Vector3(.63,.42,.18)));
+        group.position.copy(delta(origin,centre).multiply(new T.Vector3(.63,.42,rootDepth(clip))));
         const lens=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9]));
         group.quaternion.slerp(lens,.78);
         group.parent?.getWorldQuaternion(facing)??facing.identity();
@@ -369,7 +382,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  return {duration:FIRESTARTER_DURATION,motion,apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
-  const desired=V().set(d.x*.63,0,d.z*.18);
+  const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*.18];
+  const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
   else{rig.position.x+=desired.x;rig.position.z+=desired.z;}
   const support=envelope(T,clip,seconds);

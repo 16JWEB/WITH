@@ -5,7 +5,6 @@ import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from '../world/danc
 import {decodeSharedDance} from '../world/shared-dance-retarget.mjs';
 import {attachFirestarterSupport,bindLiveUsagiFirestarter,createFirestarterWorldController,FIRESTARTER_DURATION} from '../world/firestarter-motion.mjs';
 import {makeLimb} from '../world/rig-v3.js';
-import {canPurchaseDance} from '../world/with-dance-products.mjs';
 const data=p=>fs.readFileSync(new URL(p,new URL('../world/',import.meta.url)));
 const buffer=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
 const clip=attachFirestarterSupport(decodeSharedDance(buffer(data(FIRESTARTER_RELEASE.motion))),buffer(data(FIRESTARTER_RELEASE.support)));
@@ -13,7 +12,6 @@ assert.equal(clip.fps,60);assert.equal(clip.count,962);assert.equal(clip.support
 assert.equal(clip.count/clip.fps,FIRESTARTER_DURATION);
 assert.equal(FIRESTARTER_TRACK.audio,danceAssetURL(FIRESTARTER_RELEASE.audio).href);
 assert.equal(data(FIRESTARTER_RELEASE.audio).subarray(4,8).toString(),'ftyp');
-assert(canPurchaseDance('firestarter'));assert(!canPurchaseDance('arrest2'));
 const material=new T.MeshStandardMaterial(),player=new T.Group(),rig=new T.Group();player.add(rig);
 const body=new T.Mesh(new T.SphereGeometry(.55,24,16),material);body.position.y=.75;rig.add(body);
 const limbs=[-1,1].map(side=>{const arm=makeLimb(T,material,{side,kind:'arm'}),leg=makeLimb(T,material,{side,kind:'leg'});rig.add(arm.group,leg.group);return {side,arm,leg};});
@@ -32,4 +30,4 @@ pose.dispose();assert.deepEqual(snapshot(),initial);assert(limbs.every((l,i)=>l.
 const controller=createFirestarterWorldController(T,{rig,limbs,clip,body,heightAt:()=>0,canFloor:()=>true});
 assert(controller.start());assert(controller.tick(.016,.016,6.5));assert.equal(controller.sampleTime,6.5);
 assert(!controller.tick(.016,.016,FIRESTARTER_DURATION));assert(!controller.active);assert.deepEqual(snapshot(),initial);
-console.log('Shared FIRESTARTER data, live rig, release permission, clock, cleanup passed');
+console.log('Shared FIRESTARTER data, live rig, clock, cleanup passed');

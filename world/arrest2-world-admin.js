@@ -56,7 +56,9 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=primedAudio??new Audio(audioFile);
     audio.preload='auto';
-    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt});
+    // Owner visual review: V007/V008 overhead arm candidates cause shoulder/arm jitter.
+    // Restore the pre-overhead V006 playback; keep the candidate layers available for offline review and preserve the pinky cue.
+    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt,overheadReview:false,meshReview:false});
     const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';

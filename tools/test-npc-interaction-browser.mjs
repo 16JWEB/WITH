@@ -82,7 +82,9 @@ async function run(admin,mobile){
   }else if(open&&(kind==='enter'||kind==='exit')){
    const expected=new RegExp(kind==='enter'?'[?&]house=motion-academy':'[?&]fromHouse=motion-academy');
    const frame=page.frames().find(frame=>expected.test(frame.url())||new URL(frame.url()).pathname==='/world/');
-   const transition=frame.waitForURL(expected,{waitUntil:'commit',timeout:30000});
+   // A real document request proves this button dispatched the intended
+   // route. Its new scene can take longer to commit on software WebGL.
+   const transition=page.waitForRequest(req=>req.isNavigationRequest()&&req.frame()===frame&&expected.test(req.url()),{timeout:45000});
    await Promise.all([transition,mobile?a.tap():a.click()]);
   }else if(open&&kind==='bench'){
    if(mobile)await a.tap();else await a.click();

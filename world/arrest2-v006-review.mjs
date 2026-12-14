@@ -11,7 +11,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 // Actual source heel elevations (metres) at 0.1s, 4.5–6.2s.
 // Use a bounded envelope: never change the separately taught 10–11s V005.
-const heelSamples=[.032,.0005,.003,.030,.0593,.018,.0036,.0421,.0397,.0029,.004,.019,.0339,.009,.0019,.010,.0572,.035];
+const heelSamples=[0.031,0.0005,0.0016,0.0303,0.0593,0.0201,0.0036,0.0421,0.0397,0.0029,0.0052,0.0193,0.0339,0.0108,0.0019,0.0118,0.0572,0.038];
 export function arrestV006KneeGain(t){
  if(!Number.isFinite(t)||t<=4.5||t>=6.2)return 0;
  const x=(t-4.5)*10,i=Math.min(heelSamples.length-2,Math.floor(x)),u=x-i;

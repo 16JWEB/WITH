@@ -1,0 +1,28 @@
+name: Royal fan mesh clearance regression
+on:
+  pull_request:
+    paths:
+      - 'world/royal-costume-admin.mjs'
+      - 'world/royal-fan-prototype.mjs'
+      - 'tools/test-royal-fan-clearance.mjs'
+      - '.github/workflows/royal-fan-clearance.yml'
+  push:
+    branches: [main, fix/royal-fan-clearance-v27]
+    paths:
+      - 'world/royal-costume-admin.mjs'
+      - 'tools/test-royal-fan-clearance.mjs'
+      - '.github/workflows/royal-fan-clearance.yml'
+permissions:
+  contents: read
+jobs:
+  clearance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node --check world/royal-costume-admin.mjs
+      - run: node tools/test-royal-fan-clearance.mjs

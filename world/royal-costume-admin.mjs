@@ -473,7 +473,9 @@ function clearRoyalFanPose(T,root,model,left,lw,pose,open,blend){
   {goal:[-.20,-.14,.34],axis:[-.55,.58,.60],shift:[-.065,-.008,.16]},
   {goal:[-.29,-.17,.22],axis:[-.82,.37,.44],shift:[-.085,-.008,.13]},
   {goal:[-.36,-.12,.08],axis:[-.96,.12,.25],shift:[-.10,-.008,.08]},
-  {goal:[-.35,-.20,.04],axis:[-.98,.02,.18],shift:[-.14,-.015,.08]}
+  {goal:[-.35,-.20,.04],axis:[-.98,.02,.18],shift:[-.14,-.015,.08]},
+  {goal:[-.37,-.085,.08],axis:[-.985,.03,.17],shift:[-.18,-.015,.08]},
+  {goal:[-.38,-.045,.06],axis:[-.99,.015,.14],shift:[-.20,-.02,.08]}
  ];
  for(let i=0;i<candidates.length;i++){
   const c=candidates[i];
@@ -492,7 +494,7 @@ function clearRoyalFanPose(T,root,model,left,lw,pose,open,blend){
  // instead of letting a large open leaf pass through the face.
  root.userData.fan.setOpen(0);root.userData.lastOpen=0;
  const foldedSafe=!royalFanIntersectsBody(T,root,model,0);
- return foldedSafe?5:6;
+ return foldedSafe?99:100;
 }
 export function stepRoyalItem(T,root,dt,eligible,model){
  if(!root){resetRoyalShoulders(model);return false;}

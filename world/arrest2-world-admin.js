@@ -4,8 +4,8 @@ import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=a
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';
-import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs';
-import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs';
+import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=admin304';
+import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=admin304';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);

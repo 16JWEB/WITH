@@ -99,9 +99,9 @@ try{
      const {bindLeniArrest2}=await import('/world/leni-arrest2-motion.js');
      const {createArrest2FloorGuard}=await import('/world/arrest2-floor-guard.mjs');
      const baseline=await bindLeniArrest2(T,mesh,{upperBodyPatchActive:true});
-     const guard=createArrest2FloorGuard(T,{mesh,player,groundHeightAt:()=>0});
+     const guard=createArrest2FloorGuard(T,{mesh,player,groundHeightAt:()=>0,meshReview:false});
      try{for(let f=0;f<2472;f++){guard?.clear();baseline.apply(f/60);guard?.apply();inspect();audit('before',f);capture('before',f);}}finally{guard?.dispose();baseline.dispose();}
-     const pose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+     const pose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false});
      try{
       if(pose.upperBodyRevision!=='v006-upper-review1')throw Error('Leni uploaded patch not loaded');
       for(let f=0;f<2472;f++){pose.apply(f/60);inspect();audit('after',f);capture('after',f);}
@@ -111,11 +111,11 @@ try{
     // Isolate the new core accent on the actual native runtime, including
     // the uploaded upper-body patch and floor constraint in both passes.
     resetNative();
-    const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,coreReview:false,pelvisReview:false}),coreReference=[];
+    const before=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false,coreReview:false,pelvisReview:false}),coreReference=[];
     const head=byName.get('頭');
     try{for(let f=0;f<=372;f++){before.apply(f/60);if(f>=270)coreReference.push({feet:feet.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone().normalize())});}}finally{before.dispose();}
     resetNative();
-    const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,pelvisReview:false});
+    const after=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false,pelvisReview:false});
     let coreFoot=0,corePalm=0,coreFinger=0,coreHead=0;
     try{
      if(after.coreRevision!=='v006-core-review1')throw Error(id+' core review not loaded');
@@ -125,13 +125,13 @@ try{
      results.find(r=>r.id===id).core={...coreStats,coreFoot,corePalm,coreFinger,coreHead};
     }finally{after.dispose();}
     resetNative();
-    const beforePelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,pelvisReview:false}),pelvisReference=[];
+    const beforePelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false,pelvisReview:false}),pelvisReference=[];
     const toes=['左足先EX','右足先EX'].map(get);
     const hipCenter=()=>get('左足D').getWorldPosition(V()).lerp(get('右足D').getWorldPosition(V()),.5);
     const snapshotPelvis=()=>({hips:hipCenter(),feet:feet.map(b=>b.getWorldPosition(V())),toes:toes.map(b=>b.getWorldPosition(V())),palms:hands.map(b=>b.getWorldQuaternion(Q())),head:head.getWorldQuaternion(Q()),digits:fingers.map(b=>b.quaternion.clone().normalize())});
     try{for(let f=0;f<=372;f++){beforePelvis.apply(f/60);if(f>=270)pelvisReference.push(snapshotPelvis());}}finally{beforePelvis.dispose();}
     resetNative();
-    const afterPelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    const afterPelvis=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false});
     let maxHipShift=0,pelvisFoot=0,pelvisToe=0,pelvisPalm=0,pelvisHead=0,pelvisFinger=0;
     try{
      if(afterPelvis.pelvisRevision!=='v006-pelvis-review1')throw Error(id+' pelvis review not loaded');
@@ -142,11 +142,11 @@ try{
     }finally{afterPelvis.dispose();}
     // Isolate the repeated overhead phrase from the already deployed V006.
     resetNative();
-    const refPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,overheadReview:false}),overheadBaseline=[];
+    const refPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false,overheadReview:false}),overheadBaseline=[];
     const first=1590,last=2268;
     try{for(let f=0;f<=last;f++){refPose.apply(f/60);if(f>=first)overheadBaseline.push(snapshotPelvis());}}finally{refPose.dispose();}
     resetNative();
-    const newPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    const newPose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false});
     let footError=0,toeError=0,palmError=0,fingerError=0,headError=0,hipChange=0,quietError=0;
     const {overheadSample}=await import('/world/arrest2-overhead-review.mjs');
     try{
@@ -166,6 +166,27 @@ try{
      if(!stats.frames||!Number.isFinite(stats.totalAfter)||stats.totalAfter>stats.totalBefore+1e-7||stats.maxAcceptedDirectionIncrease>2.000001||hipChange<=1e-6||footError>1e-5||toeError>1e-5||palmError>1e-5||fingerError>1e-5||headError>1e-5||quietError>1e-5)throw Error(id+' overhead regression '+JSON.stringify({stats,footError,toeError,palmError,fingerError,headError,hipChange,quietError}));
      results.find(r=>r.id===id).overhead={stats,footError,toeError,palmError,fingerError,headError,hipChange,quietError};
     }finally{newPose.dispose();}
+    resetNative();
+    const meshBaseline=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0,meshReview:false}),meshReference=[];
+    try{for(let f=0;f<=last;f++){meshBaseline.apply(f/60);if(f>=first)meshReference.push(snapshotPelvis());}}finally{meshBaseline.dispose();}
+    resetNative();
+    const meshCandidate=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
+    let meshFoot=0,meshToe=0,meshFinger=0,meshPalm=0,meshPalmOutside=0,meshHead=0,meshHip=0;
+    try{
+     if(meshCandidate.meshTargetRevision!=='v008-mesh-targets-review2')throw Error(id+' missing actual mesh region profile');
+     for(let f=0;f<=last;f++){
+      meshCandidate.apply(f/60);if(f<first)continue;inspect();
+      const a=snapshotPelvis(),b=meshReference[f-first];
+      meshFoot=Math.max(meshFoot,...a.feet.map((p,i)=>p.distanceTo(b.feet[i])));meshToe=Math.max(meshToe,...a.toes.map((p,i)=>p.distanceTo(b.toes[i])));
+      meshFinger=Math.max(meshFinger,...a.digits.map((q,i)=>q.angleTo(b.digits[i])));meshPalm=Math.max(meshPalm,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));if(!overheadSample(f/60)[0])meshPalmOutside=Math.max(meshPalmOutside,...a.palms.map((q,i)=>q.angleTo(b.palms[i])));
+      meshHead=Math.max(meshHead,a.head.angleTo(b.head));meshHip=Math.max(meshHip,a.hips.distanceTo(b.hips));
+      if([1605,1620,1650,1680,1800,1830,1860,2190,2220,2250].includes(f)){renderer.render(scene,camera);pictures.push({name:id+'-v008-mesh-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});renderer.render(scene,sideCamera);pictures.push({name:id+'-v008-mesh-side-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});}
+     }
+     const stats={...meshCandidate.meshTargetStats};
+     const engineeringPass=stats.fullStrengthHands>0&&stats.improved>0&&stats.deficitAfter<=stats.deficitBefore+1e-6&&stats.overlapAfter<=stats.overlapBefore+1e-6&&Math.max(meshFoot,meshToe,meshFinger,meshPalmOutside,meshHead,meshHip)<=1e-5&&meshPalm<=100*Math.PI/180+1e-5;
+     const provisionalTargetPass=stats.fullStrengthHands>0&&stats.goalsAfter===stats.fullStrengthHands;
+     results.find(r=>r.id===id).meshTargets={stats,engineeringPass,provisionalTargetPass,visualApproval:false,meshFoot,meshToe,meshFinger,meshPalm,meshPalmOutside,meshHead,meshHip};
+    }finally{meshCandidate.dispose();}
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }
   return {results,pictures,coreAudit};
@@ -174,7 +195,7 @@ try{
  for(const p of actual.pictures)await fs.writeFile(path.join('arrest-v006-evidence',p.name),Buffer.from(p.data,'base64'));
  await fs.writeFile('arrest-v006-evidence/core-source-audit.json',JSON.stringify({note:'2D reference is an auxiliary projection, not verified 3D ground truth. Before and after share V006 lower-body candidate; difference isolates upper-body changes.',samples:actual.coreAudit},null,2));
  assert.equal(actual.results.length,2);assert.deepEqual(errors,[]);
- report={ok:true,actual:actual.results,coreAuditSamples:actual.coreAudit.length,errors};
+ report={ok:actual.results.every(r=>r.meshTargets?.engineeringPass),qualityComplete:false,provisionalTargetsMet:actual.results.every(r=>r.meshTargets?.provisionalTargetPass),actual:actual.results,coreAuditSamples:actual.coreAudit.length,errors};
 }catch(e){report={ok:false,error:String(e),stack:e.stack,errors};}
 finally{await fs.mkdir('arrest-v006-evidence',{recursive:true});await fs.writeFile('arrest-v006-evidence/report.json',JSON.stringify(report,null,2));await browser.close();}
 console.log(JSON.stringify(report,null,2));assert(report.ok,JSON.stringify(report));

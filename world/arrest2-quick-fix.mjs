@@ -67,6 +67,8 @@ export function arrest2FingerAngles(pose,promise=0,grip=1,{review=adminArrestV00
     const from=promise?promisePose:grip<1?poses.fist:null;
     const weight=promise||1-grip;
     const target=pose==='promise'?promisePose:poses[pose];
+    // Exact endpoints avoid floating-point cancellation at full cue weight.
+    if(from&&weight===1)return from;
     return from?target.map((digit,i)=>digit.map((angle,j)=>angle+(from[i][j]-angle)*weight)):target;
 }
 

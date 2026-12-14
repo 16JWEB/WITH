@@ -2,7 +2,7 @@
 // before parent transforms or motion bind snapshots. Original ZIP is untouched.
 // Bake the weighted head surface AND head-descendant bind offsets, so
 // Skeleton.pose(), animation, preview cloning and independent members keep it.
-export function applyPmxHeadProportion(T,mesh,ratio=.7){
+export function applyPmxHeadProportion(T,mesh,ratio=.8){
  if(!mesh?.isSkinnedMesh||!Number.isFinite(ratio)||ratio<=0||ratio>1)throw Error('Invalid head proportion');
  if(mesh.userData.withHeadProportion!=null){if(mesh.userData.withHeadProportion!==ratio)throw Error('Head proportion already baked');return mesh.userData.withHeadProportion;}
  if(mesh.parent)throw Error('Apply head proportion before attaching PMX');

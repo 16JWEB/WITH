@@ -1,6 +1,6 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-v008-admin305';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=usagi-hand-lifecycle1';
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';

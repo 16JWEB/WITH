@@ -479,8 +479,11 @@ function clearRoyalFanPose(T,root,model,left,lw,pose,open,blend){
   const c=candidates[i];
   shoulder.position.copy(initial[0]);shoulder.quaternion.copy(initial[1]);elbow.quaternion.copy(initial[2]);lw.quaternion.copy(initial[3]);
   applyRoyalShoulder(T,left,c.shift,1);
-  solveRoyalArm(T,left,c.goal,1,-1);
-  const axis=new T.Vector3(...c.axis).normalize();
+  // Preserve four wrist rocks even in the outward-clearance path.
+  const swing=pose.left[2]-.435;
+  const goal=c.goal.map((v,j)=>v+(j===2?Math.max(-.045,Math.min(0,swing))*.45:0));
+  solveRoyalArm(T,left,goal,1,-1);
+  const axis=new T.Vector3(...c.axis);axis.z+=Math.max(-.045,Math.min(0,swing))*1.5;axis.normalize();
   const rim=new T.Vector3(0,axis.z,-axis.y).normalize();
   aimRoyalFan(T,root,model,lw,axis,rim.cross(axis).normalize(),0,1);
   if(!royalFanIntersectsBody(T,root,model,open))return i+1;

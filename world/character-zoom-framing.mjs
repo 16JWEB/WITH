@@ -13,15 +13,16 @@ export function characterZoomFrame({distance,baseY,height,width,depth,aspect,fov
  const closeY=height*(small?.52:humanoid?.76:.70);
  const focusY=baseY+(closeY-baseY)*w;
  const top=height*(small?1.05:1.045),bottom=height*(small?0:humanoid?.43:.30);
- const yRadius=Math.max(top-focusY,focusY-bottom,0);
+ const yRadius=Math.max(top-closeY,closeY-bottom,0);
  const horizontalRadius=humanoid?Math.hypot(width*.5,depth*.5):Math.max(width,depth)*.5;
  const c=Math.abs(Math.cos(pitch)),s=Math.abs(Math.sin(pitch));
  const tanV=Math.tan(fov*Math.PI/360),tanH=tanV*aspect;
  // Conservative projection bound including near-side depth; keep ~8% margin.
  const forward=horizontalRadius*c+yRadius*s;
  const minD=forward+Math.max(horizontalRadius/(tanH*.90),(yRadius*c+horizontalRadius*s)/(tanV*.90));
- // Fade the safety floor in; avoid changing the existing distant camera.
- return {distance:Math.max(distance,distance+(minD-distance)*w),focusY,blend:w};
+ // Stable close-range distance floor prevents reversed zoom as the aim rises.
+ // Preserve the far view; typical portrait/landscape bounds reach this floor continuously.
+ return {distance:Math.max(distance,Math.min(minD,height*2.35)),focusY,blend:w};
 }
 const nativeCache=new WeakMap();
 export function nativeZoomDimensions(T,mesh){

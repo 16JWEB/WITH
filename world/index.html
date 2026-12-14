@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=firestarter-first316209');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=interaction-copy317210');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1625,10 +1625,31 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&doorTransition){doorTrans
 let seat=null,benchTap=null,pendingBench=null,pendingDoor=null,pendingArcade=false,doorTransition=false;
 const benchAction=document.getElementById('benchAction'),houseAction=document.getElementById('houseAction'),touchInteract=document.getElementById('touchInteract');
  const touchInteractionMedia=matchMedia('(any-pointer:coarse)');
+ // Short on-button labels; NPC/object/destination names remain accessible.
+ const interactionCopy=(label,description=label)=>({label,description});
+ const talkCopy=name=>interactionCopy('대화하기',name+'와 대화하기');
+ const wizardCopy=talkCopy('마법사 산타'),coachCopy=talkCopy('모션 코치 루미'),apprenticeCopy=talkCopy('마법사 산타의 수제자');
+ const giftCopy=interactionCopy('열기','크리스마스 선물 상자 열기');
+ const fashionCopy=interactionCopy('상점','위드패션 상점 열기');
+ const sitCopy=b=>interactionCopy('앉기',seatLabel(b)+'에 앉기');
+ const moveCancelCopy=interactionCopy('이동 취소');
+ function doorCopy(d){
+  const name=(d.id==='motion-academy'||winter&&d.id==='east-south')?'모션 아카데미':d.id==='with-fashion'?'위드패션':d.id==='east-north'?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):'주택';
+  return indoors?interactionCopy('나가기',name+'에서 나가기'):interactionCopy('들어가기',name+'에 들어가기');
+ }
+ function gameCopy(c){const name=c===matchingArcade?'워드 매칭':c===alchemyArcade?'워드 연금술사':c===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'Drop the Beat';return interactionCopy('게임하기',name+' 게임하기');}
+ function paintInteraction(button,copy,shortcut=false){
+  if(button.textContent!==copy.label)button.textContent=copy.label;
+  if(button.getAttribute('aria-label')!==copy.description)button.setAttribute('aria-label',copy.description);
+  const title=copy.description+(shortcut?' [F]':'');
+  if(button.title!==title)button.title=title;
+  if(shortcut&&!button.hasAttribute('aria-keyshortcuts'))button.setAttribute('aria-keyshortcuts','F');
+ }
+
  const giftAction=christmasGift?document.createElement('button'):null,giftPoint=new T.Vector3();
  let giftDialog=null;
  if(giftAction){
-  giftAction.id='christmasGiftAction';giftAction.type='button';giftAction.textContent='상자 열어보기 [F]';giftAction.hidden=true;stage.append(giftAction);giftAction.onclick=()=>requestChristmasGift();
+  giftAction.id='christmasGiftAction';giftAction.type='button';paintInteraction(giftAction,giftCopy,true);giftAction.hidden=true;stage.append(giftAction);giftAction.onclick=()=>requestChristmasGift();
   giftDialog=document.createElement('dialog');giftDialog.id='christmasGiftDialog';giftDialog.setAttribute('aria-labelledby','giftTitle');giftDialog.style.cssText='width:min(390px,calc(100vw - 28px));box-sizing:border-box;border:1px solid #e9c574;border-radius:17px;background:#213b59;color:#fff4df;text-align:center;padding:20px';
   giftDialog.innerHTML='<div style="font-size:38px">🎁</div><h2 id="giftTitle" style="margin:5px 0;color:#ffe6a4">별빛 환영 선물</h2><p data-gift-message style="line-height:1.6"></p><p data-gift-items style="font-size:16px;font-weight:700">🎅 산타 모자　🧣 크리스마스 목도리<br>스케이트 대시 모션을 습득했습니다!<br>스케이트 대시점프 모션을 습득했습니다!<br>스케이트 이펙트를 획득했습니다!</p><p style="font-size:12px;color:#e0e9f4">무료 선물 · 위드코인 차감 없음</p><button type="button" style="width:100%;min-height:42px;background:#d9b870;color:#2c2542;border:0;border-radius:9px;font-weight:800">닫기</button>';
   document.body.append(giftDialog);giftDialog.querySelector('button').onclick=()=>giftDialog.close();giftDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));giftDialog.addEventListener('keydown',e=>e.stopPropagation());giftDialog.addEventListener('keyup',e=>e.stopPropagation());
@@ -1642,7 +1663,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  if(wizardNameplate){wizardNameplate.textContent='✦ 마법사 산타';wizardNameplate.hidden=true;wizardNameplate.style.cssText='position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 9px;border:1px solid #dfbd77;border-radius:10px;color:#fff2c4;background:#292133d9;font-size:12px;font-weight:700;text-shadow:0 1px 2px #000';stage.append(wizardNameplate);}
  let wizardDialog=null;
  if(wizardAction){
-  wizardAction.id='wizardNpcAction';wizardAction.type='button';wizardAction.textContent='대화 [F]';wizardAction.hidden=true;stage.append(wizardAction);wizardAction.onclick=()=>requestWizard();
+  wizardAction.id='wizardNpcAction';wizardAction.type='button';paintInteraction(wizardAction,wizardCopy,true);wizardAction.hidden=true;stage.append(wizardAction);wizardAction.onclick=()=>requestWizard();
   wizardDialog=document.createElement('dialog');wizardDialog.id='wizardDialog';wizardDialog.setAttribute('aria-labelledby','wizardTitle');wizardDialog.style.cssText='width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);box-sizing:border-box;border:1px solid #d7b67b;border-radius:16px;background:#fcf4e6;color:#40334e;padding:18px';
   wizardDialog.innerHTML='<h2 id="wizardTitle" style="margin:0 0 8px;color:#644b8e">🎅 여행하는 마법사 산타</h2><p style="line-height:1.65">허허, 새로운 여행자구나! 나는 여러 세계를 돌아다니며 선물을 전하는 마법사 산타란다.</p><p style="line-height:1.65">마침 네게도 줄 선물이 있지. 이 마법서를 읽으면 특별한 마을로 여행할 수 있단다.</p><p style="font-size:12px;color:#75647d">마법서를 받아 인벤토리에서 읽어 보렴.</p><button type="button" style="width:100%;min-height:42px;background:#a92d40;color:white;border:1px solid #d7b67b;border-radius:8px">선물 받기</button>';
   const wizardParagraphs=wizardDialog.querySelectorAll('p'),wizardButton=wizardDialog.querySelector('button');
@@ -1677,7 +1698,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestWizard(){if(!nearMeadowWizard())return false;clearUiInputs();menu(false);wizardDialog.dispatchEvent(new Event('wizard-refresh'));wizardDialog.showModal();wizardAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshWizardAction(){if(!wizardAction)return;const show=!touchInteractionMedia.matches&&nearMeadowWizard();if(wizardAction.hidden===show)wizardAction.hidden=!show;const p=meadowWizard.label;camera.updateMatrixWorld();wizardPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(wizardPoint.x)<=.94&&Math.abs(wizardPoint.y)<=.94&&wizardPoint.z>=-1&&wizardPoint.z<=1;if(wizardNameplate){const near=Math.hypot(player.position.x-meadowWizard.x,player.position.z-meadowWizard.z)<24;wizardNameplate.hidden=!loading.hidden||!worldAccess()||!visible||!near||show||!!wizardDialog?.open;if(!wizardNameplate.hidden){wizardNameplate.style.left=((wizardPoint.x*.5+.5)*100)+'%';wizardNameplate.style.top=((.5-wizardPoint.y*.5)*100)+'%';}}if(questBubble){const q=santaQuest.state;questBubble.hidden=!loading.hidden||!worldAccess()||!visible||Math.hypot(player.position.x-meadowWizard.x,player.position.z-meadowWizard.z)>=24||!!wizardDialog?.open||portalBook.state!=='learned'||(q==='learned'&&!['available','active'].includes(discipleQuest.state))||q==='received'||q===null;if(!questBubble.hidden){const reward=q==='accepted'&&santaQuest.ready,progress=q==='accepted'&&!reward||q==='learned'&&discipleQuest.state==='active';const presentation=questPresentation(q==='learned'?discipleQuest.state:q,reward);const status=progress?'progress':presentation.status;paintQuestMarker(questBubble,presentation);questBubble.style.left=((wizardPoint.x*.5+.5)*100)+'%';questBubble.style.top='calc('+((.5-wizardPoint.y*.5)*100)+'% - 46px)';}}if(!show)return;wizardAction.style.left=visible?((wizardPoint.x*.5+.5)*100)+'%':'50%';wizardAction.style.top=visible?((.5-wizardPoint.y*.5)*100)+'%':'76%';}
  const fashionAction=isFashion&&fashionClerk&&worldAccess()?document.createElement('button'):null,fashionLabelPoint=new T.Vector3();
- if(fashionAction){fashionAction.id='fashionNpcAction';fashionAction.type='button';fashionAction.textContent='상점 [F]';fashionAction.setAttribute('aria-label','위드패션 상점 열기');fashionAction.hidden=true;stage.append(fashionAction);fashionAction.onclick=()=>requestFashion();}
+ if(fashionAction){fashionAction.id='fashionNpcAction';fashionAction.type='button';paintInteraction(fashionAction,fashionCopy,true);fashionAction.hidden=true;stage.append(fashionAction);fashionAction.onclick=()=>requestFashion();}
  function nearFashion(){return !!(fashionClerk&&fashionOpen&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
@@ -1702,7 +1723,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function syncMotionPreviewButtons(){for(const panel of [motionInventoryPanel,motionDialog?.querySelector('.with-motion-panel')]){if(!panel)continue;for(const b of panel.querySelectorAll('[data-motion-preview-kind]')){const active=b.dataset.motionPreviewKind===motionPreviewKind;b.setAttribute('aria-pressed',String(active));b.textContent=active?'▶ 재생 중':(b.dataset.motionPreviewKind==='walk'?'걷기 미리보기':'미리보기');}}}
  function chooseMotionPreview(kind){stopInlineDance?.();motionPreviewKind=kind;motionPreviewSerial++;syncMotionPreviewButtons();}
  const academyAction=academyCoach?document.createElement('button'):null,academyPoint=new T.Vector3();
- if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';academyAction.textContent='모션 배우기 [F]';academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
+ if(academyAction){academyAction.id='academyNpcAction';academyAction.type='button';paintInteraction(academyAction,coachCopy,true);academyAction.hidden=true;academyAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(academyAction);academyAction.onclick=()=>requestAcademy();}
  function nearAcademy(){return !!(academyCoach&&motionDialog&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&academyCoach.near(player.position));}
  function requestAcademy(){if(!nearAcademy())return false;openMotion(true);academyAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshAcademyAction(){if(!academyAction)return;const show=!touchInteractionMedia.matches&&nearAcademy();if(academyAction.hidden===show)academyAction.hidden=!show;if(!show)return;const p=academyCoach.label;academyPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(academyPoint.x)<=.85&&Math.abs(academyPoint.y)<=.85&&Math.abs(academyPoint.z)<=1;academyAction.style.left=visible?(academyPoint.x*.5+.5)*100+'%':'50%';academyAction.style.top=visible?(.5-academyPoint.y*.5)*100+'%':'76%';}
@@ -1714,7 +1735,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function apprenticePurchaseDialogue(message){if(message==='구매 처리 중')speakApprentice('잠깐만! 네 물건을 준비하고 있어.');else if(message.startsWith('구매 완료'))speakApprentice('좋은 선택이야! 인벤토리에서 새로운 마법을 익혀 봐.');else if(message.includes('부족'))speakApprentice('아직 위드코인이 조금 부족한 것 같아.');else if(message.includes('이전 단계'))speakApprentice('기초부터 차근차근 익혀야 한단다!');else if(message)speakApprentice('이런, 문제가 생겼어. 다시 확인해 줄래?');}
  async function selectReagentPreview(id){const request=++reagentPreviewRequest;if(!apprenticeDialog?.open||!worldAccess()||!santaQuest.learned)return;try{if(!reagentPreview){const {createReagentPreview}=await import('./polymorph-reagent-preview-admin.mjs?v=2');if(request!==reagentPreviewRequest||!apprenticeDialog.open||!worldAccess())return;reagentPreview=createReagentPreview(T,{host:apprenticeDialog.querySelector('[data-reagent-preview]'),canAccess:()=>apprenticeDialog.open&&worldAccess()&&santaQuest.learned});}await reagentPreview.select(id);}catch(e){console.warn('Polymorph preview unavailable',e);apprenticeDialog.querySelector('[data-reagent-status]').textContent='미리보기 준비 실패';}}
  if(apprenticeAction&&apprenticeDialog){
-  apprenticeAction.id='academyApprenticeAction';apprenticeAction.type='button';apprenticeAction.textContent='마법사 제자와 대화 [F]';apprenticeAction.hidden=true;apprenticeAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(apprenticeAction);apprenticeAction.onclick=()=>requestApprentice();
+  apprenticeAction.id='academyApprenticeAction';apprenticeAction.type='button';paintInteraction(apprenticeAction,apprenticeCopy,true);apprenticeAction.hidden=true;apprenticeAction.style.cssText='position:absolute;z-index:4;transform:translate(-50%,-100%);min-height:42px;padding:8px 14px;background:#675189;color:#fff;border:1px solid #d5c3ed;border-radius:10px;white-space:nowrap;touch-action:manipulation';stage.append(apprenticeAction);apprenticeAction.onclick=()=>requestApprentice();
   apprenticeDialog.id='academyApprenticeDialog';apprenticeDialog.setAttribute('aria-labelledby','apprenticeTitle');
   const apprenticeStyle=document.createElement('style');apprenticeStyle.textContent=`
    html body #academyApprenticeDialog{width:min(410px,calc(100vw - 20px));max-width:calc(100vw - 20px);max-height:88dvh;box-sizing:border-box;border:1px solid #d7b67b;border-radius:13px;background:#fcf4e6;color:#40334e;padding:10px;overflow:hidden;font-size:13px;line-height:1.35}
@@ -2163,7 +2184,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   arcadeLabelPoint.set(c.label.x,c.label.y,c.label.z).project(camera);
   const visible=Math.abs(arcadeLabelPoint.x)<=.85&&Math.abs(arcadeLabelPoint.y)<=.85&&arcadeLabelPoint.z>=-1&&arcadeLabelPoint.z<=1;
   arcadeAction.style.left=visible?((arcadeLabelPoint.x*.5+.5)*100)+'%':'50%';arcadeAction.style.top=visible?((.5-arcadeLabelPoint.y*.5)*100)+'%':'76%';
-  const label=pendingArcade?'이동 취소':c===matchingArcade?'워드 매칭 게임하기':c===alchemyArcade?'워드 연금술사 게임하기':c===catchArcade?(adminWorld?'캐치캐치 게임하기':'워드 캐치 게임하기'):'게임하기';if(arcadeAction.textContent!==label)arcadeAction.textContent=label;arcadeAction.hidden=false;
+  paintInteraction(arcadeAction,pendingArcade?moveCancelCopy:gameCopy(c),true);arcadeAction.hidden=false;
  }
 function canUseDoor(allowMysteryForm=false){return (allowMysteryForm===true||!rockActive)&&!rideState&&towerMode==='ground'&&!benchSupport&&!benchExit&&!doorTransition&&!groundDash&&!axel&&!axelLanding&&!dashing&&!jumpCount&&!queuedJump&&!queuedDash&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed';}
 function nearDoor(){if(!canUseDoor())return null;return doors.find(d=>dist2(player.position,d.front)<=2.15**2&&(indoors?player.position.z<d.z:player.position.z>d.z))||null;}
@@ -2197,7 +2218,7 @@ function refreshHouseAction(){
  doorLabelPoint.set(d.x,d.labelY??2.95,d.z).project(camera);
  if(Math.abs(doorLabelPoint.x)>1||Math.abs(doorLabelPoint.y)>1||doorLabelPoint.z< -1||doorLabelPoint.z>1){houseAction.hidden=true;return;}
  houseAction.style.left=((doorLabelPoint.x*.5+.5)*100)+'%';houseAction.style.top=((.5-doorLabelPoint.y*.5)*100)+'%';
- const label=pendingDoor?'이동 취소':indoors?'나가기':(d.id==='motion-academy'||winter&&d.id==='east-south')?'모션 아카데미 입장':'들어가기';if(houseAction.textContent!==label)houseAction.textContent=label;houseAction.hidden=false;
+ paintInteraction(houseAction,pendingDoor?moveCancelCopy:doorCopy(d),true);houseAction.hidden=false;
 }
 houseAction.addEventListener('click',()=>{if(pendingDoor)cancelRoute();else requestDoor(nearDoor());canvas.focus({preventScroll:true});});
 function seatEase(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
@@ -2275,8 +2296,9 @@ function updateSeat(dt){
 function refreshBenchAction(){
  if(rideState||pendingRide){benchAction.hidden=true;return;}
  if(touchInteractionMedia.matches)return;
- const b=seat?seat.bench:pendingBench||closestBench(),label=seat?'일어나기':pendingBench?seatLabel(b)+' 이동 취소':seatLabel(b)+'에 앉기';
- if(benchAction.textContent!==label)benchAction.textContent=label;if(benchAction.hidden===!!b)benchAction.hidden=!b;
+ const b=seat?seat.bench:pendingBench||closestBench();
+ if(b)paintInteraction(benchAction,seat?interactionCopy('일어나기'):pendingBench?interactionCopy('이동 취소',seatLabel(b)+' 이동 취소'):sitCopy(b),true);
+ if(benchAction.hidden===!!b)benchAction.hidden=!b;
 }
 
  // Keep a single visible mobile action; in a route, cancellation takes priority.
@@ -2284,24 +2306,24 @@ function refreshBenchAction(){
   if(!touchInteractionMedia.matches||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;
   const ride=parkRideAction();if(ride)return ride;if(rideState)return null;
   const lift=towerAction();if(lift)return lift;if(towerMode!=='ground')return null;
-  if(seat)return {label:'일어나기',run:standUp};
-  if(pendingBench||pendingDoor||pendingArcade)return {label:'이동 취소',run:cancelRoute};
+  if(seat)return {...interactionCopy('일어나기'),run:standUp};
+  if(pendingBench||pendingDoor||pendingArcade)return {...moveCancelCopy,run:cancelRoute};
   if(!canUseDoor())return null;
   let best=null,bestDistance=Infinity;
-  function consider(label,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={label,run};}}
-  if(nearWelcomeGift())consider('상자 열어보기',christmasGift,requestChristmasGift);
-  if(nearMeadowWizard())consider('대화',meadowWizard,requestWizard);
-  if(nearFashion())consider('상점',fashionClerk,requestFashion);
-   if(nearAcademy())consider('모션 배우기',academyCoach,requestAcademy);
-   if(nearApprentice())consider('마법사 제자와 대화',academyApprentice,requestApprentice);
-  const nearbyGame=nearArcade();if(nearbyGame)consider(nearbyGame===matchingArcade?'워드 매칭':nearbyGame===alchemyArcade?'워드 연금술사':nearbyGame===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'게임하기',nearbyGame.front,()=>requestArcade(nearbyGame));
-  const door=nearDoor();if(door)consider(indoors?'나가기':(door.id==='motion-academy'||winter&&door.id==='east-south')?'모션 아카데미 입장':'들어가기',door.front,()=>requestDoor(door));
-  const bench=closestBench();if(bench)consider(loungeSeat(bench)?seatLabel(bench)+'에 앉기':'앉기',bench.front,()=>requestBench(bench));
+  function consider(copy,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={...copy,run};}}
+  if(nearWelcomeGift())consider(giftCopy,christmasGift,requestChristmasGift);
+  if(nearMeadowWizard())consider(wizardCopy,meadowWizard,requestWizard);
+  if(nearFashion())consider(fashionCopy,fashionClerk,requestFashion);
+  if(nearAcademy())consider(coachCopy,academyCoach,requestAcademy);
+  if(nearApprentice())consider(apprenticeCopy,academyApprentice,requestApprentice);
+  const nearbyGame=nearArcade();if(nearbyGame)consider(gameCopy(nearbyGame),nearbyGame.front,()=>requestArcade(nearbyGame));
+  const door=nearDoor();if(door)consider(doorCopy(door),door.front,()=>requestDoor(door));
+  const bench=closestBench();if(bench)consider(sitCopy(bench),bench.front,()=>requestBench(bench));
   return best;
  }
  function refreshTouchInteraction(){
   const action=getTouchInteraction();
-  if(action&&touchInteract.textContent!==action.label)touchInteract.textContent=action.label;
+  if(action)paintInteraction(touchInteract,action);
   if(touchInteract.hidden===!!action)touchInteract.hidden=!action;
  }
  touchInteract.addEventListener('click',()=>{
@@ -3200,12 +3222,12 @@ function followCamera(dt,instant=false){
  function towerAction(){
   if(!tower||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]')||isCasting()||castClock.mode==='departed')return null;
   const s=tower.spec,p=player.position;
-  if(towerMode==='ground'&&canUseDoor()&&!seat&&Math.hypot(p.x-s.x,p.z-s.entryZ)<3)return {label:'전망대 올라가기',run:()=>beginTowerRide(false)};
-  if(towerMode==='top'&&(!tower.moveTerrace||towerDeckLevel==='lower')&&Math.hypot(p.x-s.x,p.z-(s.z+3.8))<3.1)return {label:'엘리베이터 내려가기',run:()=>beginTowerRide(true)};
+  if(towerMode==='ground'&&canUseDoor()&&!seat&&Math.hypot(p.x-s.x,p.z-s.entryZ)<3)return {...interactionCopy('올라가기','오로라 전망대 올라가기'),run:()=>beginTowerRide(false)};
+  if(towerMode==='top'&&(!tower.moveTerrace||towerDeckLevel==='lower')&&Math.hypot(p.x-s.x,p.z-(s.z+3.8))<3.1)return {...interactionCopy('내려가기','오로라 전망대 엘리베이터 내려가기'),run:()=>beginTowerRide(true)};
   return null;
  }
  function refreshTowerButton(){
-  if(!towerButton)return;const a=touchInteractionMedia.matches?null:towerAction();if(towerButton.hidden===!!a)towerButton.hidden=!a;if(a&&towerButton.textContent!==a.label)towerButton.textContent=a.label;
+  if(!towerButton)return;const a=touchInteractionMedia.matches?null:towerAction();if(towerButton.hidden===!!a)towerButton.hidden=!a;if(a)paintInteraction(towerButton,a,true);
   if(towerScenicButton){const visible=towerMode==='top'&&towerDeckLevel!=='stair'&&worldAccess()&&loading.hidden&&!document.querySelector('dialog[open]');towerScenicButton.hidden=!visible;if(towerMode!=='top'&&towerScenic)setTowerScenic(false);}
  }
  // Align skinned soles to the moving floor instead of absolute ground y=0.
@@ -3293,19 +3315,19 @@ function followCamera(dt,instant=false){
  function parkRideAction(){
   if(!parkRides||!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return null;
   if(rideState){
-   if(rideState.phase==='waiting')return {label:'탑승 대기 · 취소',run:cancelParkRide};
-   if(rideState.phase==='riding')return {label:'하차하기',run:requestParkExit};
-   if(rideState.phase==='exitWait')return {label:'하차 대기 · 취소',run:()=>{parkRides.release(rideState.id);rideState.phase='riding';}};
+   if(rideState.phase==='waiting')return {...interactionCopy('대기 취소','탑승 대기 취소'),run:cancelParkRide};
+   if(rideState.phase==='riding')return {...interactionCopy('하차하기'),run:requestParkExit};
+   if(rideState.phase==='exitWait')return {...interactionCopy('대기 취소','하차 대기 취소'),run:()=>{parkRides.release(rideState.id);rideState.phase='riding';}};
    return null;
   }
-  if(pendingRide)return {label:'이동 취소',run:cancelRoute};
+  if(pendingRide)return {...moveCancelCopy,run:cancelRoute};
   if(!canUseDoor()||seat||pendingBench||pendingDoor||pendingArcade)return null;
   let best=null,nearest=5.5**2;
   for(const s of Object.values(parkRides.specs)){const d=dist2(player.position,s.entry);if(d<nearest){nearest=d;best=s;}}
-  return best?{label:best.name+' 탑승하기',run:()=>requestParkRide(best.id)}:null;
+  return best?{...interactionCopy('탑승하기',best.name+' 탑승하기'),run:()=>requestParkRide(best.id)}:null;
  }
  function refreshParkRideButton(){
-  if(!parkRideButton)return;const a=touchInteractionMedia.matches?null:parkRideAction();if(parkRideButton.hidden===!!a)parkRideButton.hidden=!a;if(a&&parkRideButton.textContent!==a.label)parkRideButton.textContent=a.label;
+  if(!parkRideButton)return;const a=touchInteractionMedia.matches?null:parkRideAction();if(parkRideButton.hidden===!!a)parkRideButton.hidden=!a;if(a)paintInteraction(parkRideButton,a,true);
   if(parkViewButton){const visible=parkCameraAvailable();parkViewButton.hidden=!visible;if(visible){const label=distance<=.85?'외부 시점 보기':'객실 내부 보기';if(parkViewButton.textContent!==label)parkViewButton.textContent=label;}}
  }
  function requestParkRide(id){

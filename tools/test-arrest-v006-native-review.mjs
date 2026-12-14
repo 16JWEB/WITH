@@ -42,6 +42,7 @@ try{
    const box=new T.Box3().setFromObject(mesh),center=box.getCenter(V()),height=box.getSize(V()).y;
    const camera=new T.OrthographicCamera(-height*.75,height*.75,height*.75,-height*.75,.01,100);
    camera.position.copy(center).add(new T.Vector3(0,0,Math.max(5,height*3)));camera.lookAt(center);
+   const sideCamera=camera.clone();sideCamera.position.copy(center).add(new T.Vector3(Math.max(5,height*3),0,0));sideCamera.lookAt(center);sideCamera.updateMatrixWorld(true);
    const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(640,640);
    const bones=mesh.skeleton.bones,byName=new Map(bones.map(b=>[b.name.normalize('NFKC'),b]));
    const get=n=>{const b=byName.get(n);if(!b)throw Error('Missing '+id+' bone '+n);return b;};
@@ -71,7 +72,7 @@ try{
     const reference=metrics(refIds.map(k=>[ref.points[k][0],-ref.points[k][1]]));
     if(actual&&source&&reference)coreAudit.push({id,label,frame:f,time:f/60,shot:f<700?'A01':'A02',referenceUse:f<372?'frontal-candidate':'diagnostic-only',actual,source,reference});
    };
-   const capture=(label,f)=>{if(!captures.has(f))return;renderer.render(scene,camera);pictures.push({name:id+'-'+label+'-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});};
+   const capture=(label,f)=>{if(!captures.has(f))return;renderer.render(scene,camera);pictures.push({name:id+'-'+label+'-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});if([264,294,312,342,366,636,671].includes(f)){renderer.render(scene,sideCamera);pictures.push({name:id+'-'+label+'-side-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});}};
    const inspect=()=>{for(const {b,p,s} of saved){if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error(id+' invalid rotation '+b.name);if(!rootNames.has(b.name.normalize('NFKC'))&&b.position.distanceTo(p)>1e-5)throw Error(id+' native offset drift '+b.name);if(b.scale.distanceTo(s)>1e-5)throw Error(id+' scale drift '+b.name);}};
    try{
     if(id==='felix'){
@@ -90,7 +91,7 @@ try{
        audit('after',f);capture('after',f);
       }
       const stats={...candidate.clearanceStats};
-      if(stats.frames!==2472||stats.maxAfter>stats.maxBefore+1e-8||stats.maxAcceptedDirectionIncrease>2.000001||maxPalm>1e-5||maxFinger>1e-5||maxFoot>1e-5)throw Error('Felix source/pose regression '+JSON.stringify({stats,maxPalm,maxFinger,maxFoot}));
+      if(stats.frames!==2472||stats.maxAfter>stats.maxBefore+1e-8||stats.maxAcceptedDirectionIncrease>2.000001||!Number.isFinite(stats.totalAfter)||stats.totalAfter>stats.totalBefore+1e-7||maxPalm>1e-5||maxFinger>1e-5||maxFoot>1e-5)throw Error('Felix source/pose regression '+JSON.stringify({stats,maxPalm,maxFinger,maxFoot}));
       results.push({id,revision:candidate.upperBodyRevision,frames:2472,maxPalm,maxFinger,maxFoot,stats});
      }finally{candidate.dispose();}
     }else{

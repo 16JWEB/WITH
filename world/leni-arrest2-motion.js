@@ -1,7 +1,7 @@
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
 import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=pmx-head1';
-import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
+import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {createArrestV006Native} from './arrest2-v006-review.mjs';
 
 export function decodeLeniArrest2(T,buffer,rig){
@@ -51,6 +51,14 @@ export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false}={}){
     const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
     if(!response.ok)throw Error('Leni motion unavailable');
     const clip=decodeLeniArrest2(T,adminArrestV005Buffer(await response.arrayBuffer(),'leni'),rig);
+    const review=adminArrestV005Enabled();
+    const snapshot=review?rig.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()})):null;
+    // AnimationMixer may skip rewriting an unchanged sample even though a
+    // procedural correction mutated the bone. In review mode sample the
+    // exact same tracks directly, starting from identical native transforms.
+    const byUuid=review?new Map(rig.skeleton.bones.map(b=>[b.uuid,b])):null;
+    const samplers=review?clip.tracks.map(track=>{const [uuid,property]=track.name.split('.');const b=byUuid.get(uuid);if(!b)throw Error('Missing Leni review track target');return {target:b[property],sample:track.createInterpolant()};}):null;
+    const restore=()=>{if(snapshot)for(const {b,p,q,s} of snapshot){b.position.copy(p);b.quaternion.copy(q);b.scale.copy(s);}};
     const mixer=new T.AnimationMixer(rig);
     const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65});
     const applyHead=bindArrest2Head(T,rig,headTrack);
@@ -58,20 +66,20 @@ export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false}={}){
     const action=mixer.clipAction(clip);
     action.setLoop(T.LoopOnce,1);
     action.clampWhenFinished=true;
-    action.play();
+    if(!review)action.play();
     let previousTime=0;
     return {
         duration:clip.duration,
         animatedBones:new Set(clip.tracks.map(t=>t.name.split('.')[0])),
         translatedBones:new Set(clip.tracks.filter(t=>t.name.endsWith('.position')).map(t=>t.name.split('.')[0])),
         apply(seconds){
-            if(seconds<previousTime)action.reset().play();
-            mixer.setTime(seconds);
+            if(review){restore();for(const {target,sample} of samplers){target.fromArray(sample.evaluate(Math.max(0,Math.min(clip.duration,seconds))));if(target.isQuaternion)target.normalize();}rig.updateWorldMatrix(true,true);}
+            else{if(seconds<previousTime)action.reset().play();mixer.setTime(seconds);}
             fix(seconds);
             applyHead(seconds);
             reviewV006(seconds);
             previousTime=seconds;
         },
-        dispose(){mixer.stopAllAction();mixer.uncacheRoot(rig);}
+        dispose(){mixer.stopAllAction();mixer.uncacheRoot(rig);restore();if(review){rig.updateWorldMatrix(true,true);rig.skeleton.update();}}
     };
 }

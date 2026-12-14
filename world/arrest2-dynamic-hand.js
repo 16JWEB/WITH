@@ -5,7 +5,7 @@ export const HAND_POSES=Object.freeze(['neutral','open','ok','point','cross']);
 const sat=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 const smooth=v=>{v=sat(v);return v*v*(3-2*v);};
 export function createDynamicHand(T,arm,side,{continuous=false}={}){
- if(![-1,1].includes(side)||arm.bones.length!==3)throw Error('V3 arm / side required');
+ if(![-1,1].includes(side)||arm.bones.length!==3||arm.skin.skeleton.bones.length!==3)throw Error('V3 arm / side required');
  const skin=arm.skin,original=skin.geometry,baseBones=arm.bones,wrist=baseBones[2];
  const xyz=Array.from(original.attributes.position.array),target=xyz.slice(),indices=Array.from(original.index.array),si=Array.from(original.attributes.skinIndex.array),sw=Array.from(original.attributes.skinWeight.array);
  // Match rig-v3's fixed ring topology. Refuse incompatible geometry rather than corrupt it.
@@ -131,7 +131,16 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  const wristBind=oldSkeleton.boneInverses[2].clone().invert();
  const currentWristInverse=wrist.matrixWorld.clone().invert();
  const inverses=[...oldSkeleton.boneInverses.map(m=>m.clone()),...newBones.map(b=>wristBind.clone().multiply(currentWristInverse).multiply(b.matrixWorld).invert())];
- skin.bind(new T.Skeleton([...baseBones,...newBones],inverses),skin.bindMatrix.clone());
+ const bindMatrix=skin.bindMatrix.clone(),skeleton=new T.Skeleton([...baseBones,...newBones],inverses);
+ function attach(){for(const d of digits)if(d.bones[0].parent!==wrist)wrist.add(d.bones[0]);skin.bind(skeleton,bindMatrix);}
+ function detach(){
+  if(skin.skeleton!==skeleton)return;
+  setUpperExtension(0);reset();skin.bind(oldSkeleton,bindMatrix);
+  for(const d of digits)d.bones[0].removeFromParent();
+  skin.updateMatrixWorld(true);
+ }
+ function dispose(){detach();geo.dispose();skeleton.dispose();}
+ attach();
  let active=false,amount=0;const current=Array.from({length:15},()=>new T.Quaternion());
  const cache={};
  function solve(d,goal,pole,depth=.012){
@@ -177,7 +186,7 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  }
  function render(value,qs){
   amount=sat(value);const enabled=amount>1e-5;
-  if(enabled!==active){active=enabled;skin.geometry=active?geo:original;skin.updateMorphTargets();}
+  if(enabled!==active||skin.geometry!==(enabled?geo:original)){active=enabled;skin.geometry=active?geo:original;skin.updateMorphTargets();}
   let k=0;for(const d of digits)for(const b of d.bones){current[k].copy(qs[k]);b.quaternion.identity().slerp(current[k++],smooth(amount/.60));}
   updateShape(amount);
  }
@@ -203,5 +212,20 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  function reset(){const p=pose('neutral');render(0,p.quats);}
  function tipWorld(name){const d=digits.find(d=>d.name===name);skin.updateWorldMatrix(true,true);return d.bones[2].localToWorld(new T.Vector3(0,-d.length/3,0));}
  function inspectDigits(){skin.updateMatrixWorld(true);const a=digits[1],b=digits[2];const chain=d=>[d.bones[1].getWorldPosition(new T.Vector3()),d.bones[2].getWorldPosition(new T.Vector3()),tipWorld(d.name)];const x=chain(a),y=chain(b);let gap=Infinity;for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let k=0;k<=8;k++)for(let m=0;m<=8;m++)gap=Math.min(gap,x[i].clone().lerp(x[i+1],k/8).distanceTo(y[j].clone().lerp(y[j+1],m/8)));const aa=chain(digits[0]),bb=chain(digits[1]);const ringMidGap=aa[0].distanceTo(bb[0]);return {ringMidGap,okTipGap:tipWorld('thumb').distanceTo(tipWorld('index')),crossCenterlineGap:gap,indexTip:tipWorld('index').toArray(),middleTip:tipWorld('middle').toArray()};}
- reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,inspectDigits,setUpperExtension,updateShape,get amount(){return amount;},get geometry(){return geo;}};
+ reset();return {digits,blend,advance,applyJointPose,applyJointQuaternions,reset,tipWorld,inspectDigits,setUpperExtension,updateShape,attach,detach,dispose,get amount(){return amount;},get geometry(){return geo;}};
+}
+
+// FIRESTARTER and Arrest can use the same avatar. Reuse one finger set per
+// native arm and remove its temporary binding when playback stops.
+const liveHands=new WeakMap();
+export function attachLiveUsagiHand(T,arm,side){
+ const {skin}=arm;
+ let saved=liveHands.get(skin);
+ if(saved?.original!==skin.geometry){
+  saved?.hand.dispose();
+  const original=skin.geometry;
+  saved={original,hand:createDynamicHand(T,arm,side,{continuous:true})};
+  liveHands.set(skin,saved);
+ }else saved.hand.attach();
+ return saved.hand;
 }

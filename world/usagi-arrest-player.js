@@ -3,7 +3,7 @@ import {createArrestClearance} from './usagi-arrest-clearance.js';
 import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {polishUsagiClip} from './arrest2-motion-polish.mjs?v=1';
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
+import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
@@ -202,7 +202,6 @@ export function createArrestPlayer(T,canvas,clip,product=ARREST_MOTION){
 }
 
 /* Live player adapter: never replace the avatar, its material, or its accessories. */
-const liveHands=new WeakMap();
 export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const {frameCount,fps}=product;
  if(product.id===ARREST2_MOTION.id)clip=polishUsagiClip(T,clip,frameCount);
@@ -211,11 +210,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone();
  const dimensions=base.map(item=>({upper:item.bones[1].p.length(),lower:item.bones[2].p.length(),arm:item.p.bones[0].name==='Shoulder'}));
  const sourceRootQ=new T.Quaternion().set(clip[3],clip[4],clip[5],clip[6]).normalize().invert();
- const hands=limbs.map(l=>{
-  let h=liveHands.get(l.arm.skin);
-  if(!h){const original=l.arm.skin.geometry;h={original,hand:createDynamicHand(T,l.arm,l.side,{continuous:true})};liveHands.set(l.arm.skin,h);}
-  return {...h,arm:l.arm,skin:l.arm.skin,side:l.side<0?'right':'left'};
- });
+ const hands=limbs.map(({arm,side})=>({arm,skin:arm.skin,hand:attachLiveUsagiHand(T,arm,side),side:side<0?'right':'left'}));
  const scratch=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
  const quickFix=product.id===ARREST2_MOTION.id;
  const reviewV006=createArrestV006Usagi(T,rig,limbs,{enabled:quickFix&&arrestV006Enabled()});
@@ -264,7 +259,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  return {duration:frameCount/fps,apply,applyLoopTransition(progress){
   apply((frameCount-1)/fps,T.MathUtils.smoothstep(progress,0,1));
  },dispose(){
-  for(const h of hands){h.hand.setUpperExtension(0);h.hand.reset();h.skin.geometry=h.original;h.skin.updateMorphTargets();}
+  for(const h of hands)h.hand.detach();
   for(const {p,pos,q,bones} of base){p.group.position.copy(pos);p.group.quaternion.copy(q);for(const x of bones){x.b.position.copy(x.p);x.b.quaternion.copy(x.q);}}
   rig.position.copy(rootP);rig.quaternion.copy(rootQ);rig.updateMatrixWorld(true);
  }};

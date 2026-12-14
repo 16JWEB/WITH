@@ -35,8 +35,8 @@ try{
    wardrobe.restore();if(mesh.material.some((m,i)=>m.visible!==originals[i]))throw Error('Wardrobe restore '+id);
    // Verify the very same FIRESTARTER source and external formation clock on each actual PMX model.
    {
-    const {loadFirestarterMotion,FIRESTARTER_DURATION}=await import('/world/firestarter-motion.mjs');
-    const {preloadLeniFirestarter,createLeniFirestarter}=await import('/world/leni-firestarter-retarget-admin.mjs');
+    const {loadFirestarterMotion,FIRESTARTER_DURATION}=await import('/world/firestarter-motion.mjs?v=usagi-hand-lifecycle1');
+    const {preloadLeniFirestarter,createLeniFirestarter}=await import('/world/leni-firestarter-retarget-admin.mjs?v=usagi-hand-lifecycle1');
     const {resolveDanceSkeleton}=await import('/world/shared-dance-retarget.mjs');
     const {createFormationDanceClock}=await import('/world/formation-dance-clock-admin.mjs');
     const clip=await loadFirestarterMotion();

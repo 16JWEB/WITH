@@ -3,7 +3,7 @@ import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand} from './arrest2-dynamic-hand.js';
+import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
@@ -338,7 +338,6 @@ export function createUsagiFirestarter(T,clip){
 
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
-const liveHandCache=new WeakMap();
 export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
@@ -349,19 +348,13 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const nodes=limbs.flatMap(l=>[l.arm,l.leg]).flatMap(p=>[p.group,...p.bones]).map(n=>({n,p:n.position.clone(),q:n.quaternion.clone()}));
  const parts=sides.map(s=>{
   const l=limbs.find(l=>l.side===s.sign);if(!l)throw Error('Usagi handedness missing');
-  const arm=l.arm,leg=l.leg,skin=arm.skin,original=skin.geometry;
-  let saved=liveHandCache.get(skin);
-  if(!saved||saved.original!==original){
-   if(saved)saved.hand.geometry.dispose();
-   saved={original,hand:createDynamicHand(T,arm,s.sign,{continuous:true})};liveHandCache.set(skin,saved);
-  }
-  const hand=saved.hand;
+  const arm=l.arm,leg=l.leg,hand=attachLiveUsagiHand(T,arm,s.sign);
   const drivers=[arm,leg].map(part=>[
    limbDriver(T,part.bones[0],part.bones[1]),
    limbDriver(T,part.bones[1],part.bones[2]),
    limbDriver(T,part.bones[2],null,V().set(0,-1,0))
   ]);
-  return {s,arm,leg,hand,original,drivers};
+  return {s,arm,leg,hand,drivers};
  });
  function restorePose(){rig.position.copy(rootP);rig.quaternion.copy(rootQ);for(const {n,p,q} of nodes){n.position.copy(p);n.quaternion.copy(q);}rig.updateMatrixWorld(true);}
  function minFoot(part){
@@ -421,7 +414,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   }
   rig.updateMatrixWorld(true);
   Object.assign(motion,{floor:support[2],air:Math.max(...support)<.05,reset:seconds===0});lastTime=seconds;
- },dispose(){if(disposed)return;disposed=true;for(const {arm,hand,original} of parts){hand.reset();arm.skin.geometry=original;arm.skin.updateMorphTargets();}restorePose();}};
+ },dispose(){if(disposed)return;disposed=true;for(const {hand} of parts)hand.detach();restorePose();}};
 }
 
 // Same controller contract as the existing world dance; the UI and formation clock stay unchanged.

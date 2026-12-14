@@ -347,6 +347,7 @@ window.addEventListener('resize',()=>{sync();hint.hidden=true;},{passive:true});
 (async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');let startupStep='3D 엔진 연결';try{
 const T=await import('three');
 const {arrangePreviewTools,bindPreviewHold,stopPreviewHold}=await import('./preview-camera-controls.mjs?v=1');
+const {characterZoomFrame,nativeZoomDimensions}=await import('./character-zoom-framing.mjs?v=1');
 startupStep='월드 초기화';
 const mapParams=new URLSearchParams(location.search),arrivalRequested=mapParams.get('arrival')==='portal';
 // Add an entry only after its map builder is connected. The skill destination list is generated from this registry.
@@ -359,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=head70308204');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=zoom309205');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1382,7 +1383,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const root=new T.Group(),c={root,id,source,nodes,model:null,copies:[],standing:null,native:null,cancelled:false,error:null,wasSeated:false,returnPose:null,lastPosition:null,avatarKey,avatarRuntime:null,pmxAvatarRuntime:null};root.name='Formation clone '+(i+1)+' · '+id;root.scale.copy(player.scale);root.visible=false;scene.add(root);
   if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);if(id==='usagi'&&cloneAvatarRuntime){try{c.avatarRuntime=cloneAvatarRuntime.attach(c,cloneAvatarRuntime.selection(member));}catch(e){c.error=e?.message||String(e);console.warn('Clone outfit failed',i,e);setSkillHint('분신 '+(i+1)+' 아바타 연결 실패 · 설정 확인');}}if(id!=='usagi'){const mesh=c.copies.find(n=>n.isSkinnedMesh);fitFormationPmxAvatar(c,member,mesh);}}catch(e){disposeFormationMember(c);throw e;}return c;}
   const canAccess=()=>!c.cancelled&&clonePreviewEnabled&&worldAccess()&&!!cloneFormation;
-  (formationModule??=import('./formation-character-admin.mjs?v=head70-admin308').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;fitFormationPmxAvatar(c,member,native.mesh);}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
+  (formationModule??=import('./formation-character-admin.mjs?v=head80-admin309').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;fitFormationPmxAvatar(c,member,native.mesh);}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
   return c;
  }
  // Seat positions follow each physical board's declared capacity.
@@ -1759,9 +1760,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const view=document.createElement('div');view.style.cssText='height:clamp(110px,25dvh,200px);border-radius:8px;overflow:hidden;touch-action:none;background:#ded5eb';panel.append(view);
   const controls=document.createElement('div');controls.style.cssText='display:flex;gap:4px;margin-top:4px';
   const status=document.createElement('small');status.setAttribute('role','status');status.style.cssText='display:block;font-size:11px;line-height:1.3;color:#d8c9ee';panel.append(controls,status);arrangePreviewTools(view,controls);dialog.append(panel);
-  let render=null,previewScene=null,cam=null,root=null,record=null,assets=null,serial=0,closed=false,yaw=0,zoom=1,drag=null,frame=0,centerY=1,distance=5,lastCharacter=null,observer=null,queuedFrame=0,readyKey=null,requestedKey=null,drawWidth=0,drawHeight=0;
+  let render=null,previewScene=null,cam=null,root=null,record=null,assets=null,serial=0,closed=false,yaw=0,zoom=1,drag=null,frame=0,centerY=1,distance=5,zoomDimensions=null,lastCharacter=null,observer=null,queuedFrame=0,readyKey=null,requestedKey=null,drawWidth=0,drawHeight=0;
   const alive=()=>!closed&&dialog.open&&worldAccess();
-  function draw(){if(!alive()||!render||!root)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);if(w!==drawWidth||h!==drawHeight){render.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();drawWidth=w;drawHeight=h;}cam.position.set(Math.sin(yaw)*distance*zoom,centerY+.25*distance*zoom,Math.cos(yaw)*distance*zoom);cam.lookAt(0,centerY,0);render.render(previewScene,cam);}
+  function draw(){if(!alive()||!render||!root)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);if(w!==drawWidth||h!==drawHeight){render.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();drawWidth=w;drawHeight=h;}const f=zoomDimensions?characterZoomFrame({...zoomDimensions,distance:distance*zoom,baseY:centerY-zoomDimensions.floor,aspect:cam.aspect,fov:cam.fov,pitch:Math.atan(.25),blend:(1-zoom)/.35}):null;const cy=f?zoomDimensions.floor+f.focusY:centerY,d=f?.distance??distance*zoom;cam.position.set(Math.sin(yaw)*d,cy+.25*d,Math.cos(yaw)*d);cam.lookAt(0,cy,0);render.render(previewScene,cam);}
   function requestDraw(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;try{draw();}catch(e){status.textContent='미리보기 렌더링 실패';console.warn(e);}});}
   function disposeRecord(){const c=record;record=null;readyKey=null;if(!c)return;c.cancelled=true;for(const resource of [c.avatarRuntime,c.pmxAvatarRuntime,c.native])try{resource?.dispose();}catch(e){console.warn('Clone preview cleanup',e);}if(!c.native&&c.model){const sk=new Set();c.model.traverse(n=>{if(n.isSkinnedMesh)sk.add(n.skeleton);});for(const x of sk)try{x?.dispose();}catch(e){console.warn(e);}}c.root.removeFromParent();}
   function init(){if(render)return;render=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});render.setPixelRatio(Math.min(devicePixelRatio||1,1.25));render.outputColorSpace=T.SRGBColorSpace;render.toneMapping=T.ACESFilmicToneMapping;render.domElement.style.cssText='display:block;width:100%;height:100%';view.append(render.domElement);previewScene=new T.Scene();previewScene.background=new T.Color(0xe4dced);cam=new T.PerspectiveCamera(36,1,.05,100);previewScene.add(new T.HemisphereLight(0xfffaf5,0xc9c0dd,2));const light=new T.DirectionalLight(0xfff5e6,2);light.position.set(3,5,4);previewScene.add(light);root=new T.Group();previewScene.add(root);if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(requestDraw);observer.observe(view);}}
@@ -1776,12 +1777,12 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     init();
     if(id==='usagi'||lastCharacter!==id||!record?.native){disposeRecord();lastCharacter=id;const group=new T.Group();root.add(group);const c={root:group,id,nodes:[],copies:[],model:null,native:null,avatarRuntime:null,pmxAvatarRuntime:null,cancelled:false};record=c;
      if(id==='usagi'){if(!cloneSkeleton||!cloneAvatarRuntime)throw Error('우사기 미리보기 준비 중');rig.traverse(n=>c.nodes.push(n));c.model=cloneSkeleton(rig);c.model.traverse(n=>c.copies.push(n));if(c.nodes.length!==c.copies.length)throw Error('캐릭터 구조 불일치');c.nodes.forEach((n,j)=>{const p=cloneBasePose.get(n);if(p){c.copies[j].position.copy(p.position);c.copies[j].quaternion.copy(p.quaternion);c.copies[j].scale.copy(p.scale);}});c.model.visible=true;group.add(c.model);c.avatarRuntime=cloneAvatarRuntime.attach(c,cloneAvatarRuntime.selection(member));c.avatarRuntime.step(0,{blocked:true,speed:0});}
-     else{const mod=await import('./formation-character-admin.mjs?v=head70-admin308');if(!alive()||ticket!==serial)return;assets??=mod.createFormationAssetPool(alive);const native=await mod.createIndependentPmxMember(T,{id,root:group,playerScale:1,assets,canAccess:()=>alive()&&ticket===serial&&!c.cancelled});if(!alive()||ticket!==serial||c.cancelled){native.dispose();return;}c.native=native;native.update(0,{blocked:true,speed:0});}
+     else{const mod=await import('./formation-character-admin.mjs?v=head80-admin309');if(!alive()||ticket!==serial)return;assets??=mod.createFormationAssetPool(alive);const native=await mod.createIndependentPmxMember(T,{id,root:group,playerScale:1,assets,canAccess:()=>alive()&&ticket===serial&&!c.cancelled});if(!alive()||ticket!==serial||c.cancelled){native.dispose();return;}c.native=native;native.update(0,{blocked:true,speed:0});}
     }
     if(!alive()||ticket!==serial)return;const c=record;
     if(c.native){c.pmxAvatarRuntime?.dispose();c.pmxAvatarRuntime=null;const requested=cloneAvatarRuntime?.pmxSelection(member);if(requested){const mod=await import('./pmx-avatar-fit-admin.mjs?v=1');if(!alive()||ticket!==serial||c.cancelled)return;c.pmxAvatarRuntime=cloneAvatarRuntime.attachPmx(mod,mod.createPmxFitProfile(T,c.native.mesh),requested);}}
     root.updateMatrixWorld(true);const bounds=new T.Box3(),partBounds=new T.Box3();c.root.traverseVisible(n=>{if(!n.isMesh||!n.geometry)return;if(n.isSkinnedMesh){n.skeleton?.update();n.computeBoundingBox?.();}else if(!n.geometry.boundingBox)n.geometry.computeBoundingBox();const local=n.isSkinnedMesh?n.boundingBox:n.geometry.boundingBox;if(local&&!local.isEmpty())bounds.union(partBounds.copy(local).applyMatrix4(n.matrixWorld));});const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 오류');
-    c.root.position.x-=center.x;c.root.position.z-=center.z;centerY=center.y;distance=Math.max(1.8,size.y*2.05,Math.max(size.x,size.z)*1.7/Math.max(.55,view.clientWidth/Math.max(1,view.clientHeight)));readyKey=nextKey;status.textContent=id==='usagi'?'우사기 · 드래그로 회전':(id==='leni'?'레니':'펠릭스')+' · 지원 소품만 반영';requestDraw();
+    c.root.position.x-=center.x;c.root.position.z-=center.z;centerY=center.y;zoomDimensions={...(c.native?nativeZoomDimensions(T,c.native.mesh):null),height:size.y,width:c.native?(nativeZoomDimensions(T,c.native.mesh)?.width??size.y*.4):size.x,depth:c.native?(nativeZoomDimensions(T,c.native.mesh)?.depth??size.y*.3):size.z,humanoid:!!c.native,floor:bounds.min.y};distance=Math.max(1.8,size.y*2.05,Math.max(size.x,size.z)*1.7/Math.max(.55,view.clientWidth/Math.max(1,view.clientHeight)));readyKey=nextKey;status.textContent=id==='usagi'?'우사기 · 드래그로 회전':(id==='leni'?'레니':'펠릭스')+' · 지원 소품만 반영';requestDraw();
    }catch(e){if(ticket===serial&&alive()){requestedKey=null;disposeRecord();status.textContent='미리보기 실패 · 다시 선택해 주세요';requestDraw();console.warn(e);}}
   }
   for(const [label,name,action] of [['↶','왼쪽 회전',hold=>yaw-=hold?.12:Math.PI/4],['↷','오른쪽 회전',hold=>yaw+=hold?.12:Math.PI/4],['＋','확대',hold=>zoom=Math.max(.65,zoom-(hold?.035:.12))],['−','축소',hold=>zoom=Math.min(1.65,zoom+(hold?.035:.12))],['정면','정면',()=>{yaw=0;zoom=1;}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',name);controls.append(b);bindPreviewHold(b,hold=>{action(hold);requestDraw();},{repeat:label!=='정면',canUse:alive});}
@@ -2447,7 +2448,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function initCheckpoint(){
   if(!worldAccess())return;
   if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
-  if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,isAcademy?2.0:4.5,16);actualCameraDistance=distance;}
+  if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,2.0,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
   try{window.parent.withWorldSyncLocation?.(window);}catch{}
@@ -3067,7 +3068,7 @@ function cameraClearance(origin,dx,dy,dz,wanted,obs){
 let towerScenic=false,towerScenicSaved=null,towerScenicButton=null;
 let actualCameraDistance=defaultView.distance,parkInsideActive=false,parkSavedNear=.1,parkSavedVisibility=true,parkSavedFov=54;
 function parkCameraAvailable(){return rideState?.id==='wheel'&&(rideState.phase==='riding'||rideState.phase==='exitWait');}
-function parkCameraMin(){return towerScenic?5.5:parkCameraAvailable()?.25:isAcademy?2.0:4.5;}
+function parkCameraMin(){return towerScenic?5.5:parkCameraAvailable()?.25:rideState||towerMode!=='ground'?4.5:2.0;}
 function setParkInside(active){if(active===parkInsideActive)return;parkInsideActive=active;if(active){parkSavedNear=camera.near;parkSavedVisibility=player.visible;parkSavedFov=camera.fov;camera.near=.035;if(adminWorld&&parkRides?.cabinView){player.visible=true;camera.fov=camera.aspect<1?100:82;}else player.visible=false;}else{camera.near=parkSavedNear;camera.fov=parkSavedFov;player.visible=parkSavedVisibility;}camera.updateProjectionMatrix();}
 // Tower sightseeing camera: keep the eye above the head, independent of look elevation.
 function towerScenicPose(px,py,pz,scale,angle,gaze,zoom,cx,cz){
@@ -3114,6 +3115,18 @@ function updateWorldViewVisibility(){
  effectViewProjection.multiplyMatrices(p,camera.matrixWorldInverse);effectFrustum.setFromProjectionMatrix(effectViewProjection);
 }
 camera.userData.withEffectVisible=(x,y,z,r)=>{if(camera.userData.withScenicView)return true;if(![x,y,z,r].every(Number.isFinite)||r<0)return true;effectSphere.center.set(x,y,z);effectSphere.radius=r;return effectFrustum.intersectsSphere(effectSphere);};
+let zoomSmallRoot=null,zoomSmallSize=null;
+function worldZoomDimensions(){
+ const mesh=originalPmxTest?.motionRig;
+ if(mesh){const p=nativeZoomDimensions(T,mesh);if(p)return p;}
+ if(rockActive){
+  const root=mysteryForm.previewRoot;
+  if(root!==zoomSmallRoot||!zoomSmallSize){zoomSmallRoot=root;root.updateWorldMatrix(true,true);const v=new T.Box3().setFromObject(root).getSize(new T.Vector3());zoomSmallSize=v.y>.01?{height:v.y,width:Math.max(.05,v.x),depth:Math.max(.05,v.z),humanoid:false,small:true}:null;}
+  if(zoomSmallSize)return zoomSmallSize;
+ }
+ const s=Math.abs(player.scale.y);
+ return {height:3.12*s,width:2.05*s,depth:1.76*s,humanoid:false};
+}
 function followCamera(dt,instant=false){
  const inside=parkCameraAvailable()&&distance<=.85;
  setParkInside(inside);
@@ -3121,13 +3134,20 @@ function followCamera(dt,instant=false){
  viewYaw+=Math.atan2(Math.sin(yaw-viewYaw),Math.cos(yaw-viewYaw))*k;
  viewPitch+=(pitch-viewPitch)*k;viewDistance+=(distance-viewDistance)*k;
  // Keep the character framed in the air without snapping on every landing.
- const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20*player.scale.y+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
+ const magicFrame=isCasting()||castClock.mode==='arrival'||castClock.mode==='departed';goal.set(player.position.x,player.position.y+1.20*player.scale.y+jump*.48+(magicFrame?.85:0)+(seat?.65*seatEase((seat.time-.32)/.68):0),player.position.z);
+ let orbitDistance=viewDistance;
+ if(!inside&&!towerScenic&&!rideState&&towerMode==='ground'&&!magicFrame&&!seat&&!benchSupport&&!benchExit){
+  const p=worldZoomDimensions(),f=characterZoomFrame({...p,distance:viewDistance,baseY:goal.y-player.position.y,aspect:camera.aspect,fov:camera.fov,pitch:viewPitch,...(p.small?{blend:(4.5-viewDistance)/2.5}:{})});
+  goal.y=player.position.y+f.focusY;orbitDistance=f.distance;
+  if(mapParams.has('cameraVerify')){stage.dataset.zoomCharacter=rockActive?mysteryForm.form:originalPmxTest?.selected||'usagi';stage.dataset.zoomRequested=String(viewDistance);stage.dataset.zoomFocus=String(f.focusY);stage.dataset.zoomHeight=String(p.height);stage.dataset.zoomFitDistance=String(f.distance);stage.dataset.zoomBlend=String(f.blend);}
+ }
+ focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
  const towerCameraActive=!!tower?.cameraLimit&&towerMode!=='ground';
  if(towerCameraActive)focus.y=Math.max(focus.y,player.position.y+.65);
  let dx=Math.sin(viewYaw)*Math.cos(viewPitch),dy=Math.sin(viewPitch),dz=Math.cos(viewYaw)*Math.cos(viewPitch);
  // Keep the orbit direction at low angles, shortening the boom before it enters the ground.
   const orbitFloor=towerCameraActive||towerMode==='top'?Math.max(CAMERA_GROUND_Y,player.position.y+.25):CAMERA_GROUND_Y;
-  const groundLimited=dy<0?Math.min(viewDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):viewDistance;
+  const groundLimited=dy<0?Math.min(orbitDistance,Math.max(.01,(focus.y-orbitFloor)/-dy)):orbitDistance;
   // Keep all room geometry opaque; limit the camera boom without changing the requested yaw.
   const obstacleClear=indoors?Math.min(interiorShellLimit(focus,dx,dy,dz,groundLimited),interiorCameraLimit(focus,dx,dy,dz,groundLimited),arcade?arcade.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited,wordCabinets?wordCabinets.cameraLimit(focus,dx,dy,dz,groundLimited):groundLimited):Math.min(groundLimited,cameraClearance(focus,dx,dy,dz,groundLimited,seat?obstacles.filter(o=>o.benchId!==seat.bench.id):obstacles));
  const terrainClear=terrainCameraLimit?Math.min(obstacleClear,terrainCameraLimit(focus,dx,dy,dz,obstacleClear)):obstacleClear;
@@ -5332,7 +5352,11 @@ function makeScarf(){
     // Keep the same framing for all motion tabs, including the neutral dance placeholder.
     const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'),danceView=motionView&&motionTab==='dance';
     let fit=danceView&&academyPreviewMode?inlineDance?.framing():null;if(!fit&&idleCharacterPreview){const group=idleCharacterPreview.target.group;group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),v=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(Number.isFinite(v.y)&&v.y>.01)fit={radius:Math.max(.22,v.y*.65,v.x*.65,v.z*.65),y:center.y,x:center.x,z:center.z};}
-    const staticInventoryMotion=!academyPreviewMode&&motionView&&(motionTab==='dance'||motionTab==='clone');const radius=fit?.radius??(danceView||staticInventoryMotion?1.75:motionView?2.9:1.85),d=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,cy=fit?.y??(danceView||staticInventoryMotion?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
+    const staticInventoryMotion=!academyPreviewMode&&motionView&&(motionTab==='dance'||motionTab==='clone');const radius=fit?.radius??(danceView||staticInventoryMotion?1.75:motionView?2.9:1.85),rawD=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,baseCy=fit?.y??(danceView||staticInventoryMotion?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
+    const native=originalPmxTest?.motionRig,nativeSize=native?nativeZoomDimensions(T,native):null;
+    const bodyHeight=nativeSize?.height??(rockActive?Math.max(.08,baseCy*2):3.12),floor=baseCy-bodyHeight*.5;
+    const frame=characterZoomFrame({height:bodyHeight,width:nativeSize?.width??bodyHeight*.66,depth:nativeSize?.depth??bodyHeight*.56,humanoid:!!nativeSize,small:rockActive,distance:rawD,baseY:baseCy-floor,aspect:previewCamera.aspect,fov:previewCamera.fov,pitch:previewPitch,blend:(previewZoom-1.05)/1.25});
+    const d=frame.distance,cy=floor+frame.focusY;
     previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(cx,cy,cz);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;
@@ -5771,7 +5795,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=head70-admin308');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=head80-admin309');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,showTestControls:adminWorld&&hasAdminAccess(),canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();const savedNormal=normalFormStore.read();if(savedNormal!=='usagi'&&santaQuest.learned&&reagentReady&&reagentStates[savedNormal]==='learned'){polyTransformBusy=true;try{const restored=await originalPmxTest.select(savedNormal);if(!restored)originalPmxTest.restore();}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}window.addEventListener('focus',()=>{void refreshReagents();});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

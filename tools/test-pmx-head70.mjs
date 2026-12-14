@@ -19,13 +19,13 @@ try{
    mesh.updateMatrixWorld(true);sk.update();
    const pivot=mesh.worldToLocal(head.getWorldPosition(V())),before=Array.from({length:p.count},(_,i)=>mesh.getVertexPosition(i,V())),bones=sk.bones.map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
    const weights=before.map((_,i)=>Math.min(1,[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)].reduce((s,k,j)=>s+(set.has(k)?[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)][j]:0),0)));
-   applyPmxHeadProportion(T,mesh,.7);sk.pose();mesh.updateMatrixWorld(true);sk.update();
+   applyPmxHeadProportion(T,mesh,.8);sk.pose();mesh.updateMatrixWorld(true);sk.update();
    let maxHead=0,maxBody=0,maxMixed=0,maxBone=0,headCount=0,bodyCount=0;
-   for(let i=0;i<p.count;i++){const w=weights[i],now=mesh.getVertexPosition(i,V()),expected=before[i].clone().sub(pivot).multiplyScalar(1-.3*w).add(pivot),e=now.distanceTo(expected);if(w>.999){maxHead=Math.max(maxHead,e);headCount++;}else if(w<1e-8){maxBody=Math.max(maxBody,e);bodyCount++;}else maxMixed=Math.max(maxMixed,e);}
-   for(const x of bones){const expected=x.p.clone().multiplyScalar(x.b!==head&&desc(x.b)?.7:1);maxBone=Math.max(maxBone,x.b.position.distanceTo(expected),x.b.scale.distanceTo(x.s));}
+   for(let i=0;i<p.count;i++){const w=weights[i],now=mesh.getVertexPosition(i,V()),expected=before[i].clone().sub(pivot).multiplyScalar(1-.2*w).add(pivot),e=now.distanceTo(expected);if(w>.999){maxHead=Math.max(maxHead,e);headCount++;}else if(w<1e-8){maxBody=Math.max(maxBody,e);bodyCount++;}else maxMixed=Math.max(maxMixed,e);}
+   for(const x of bones){const expected=x.p.clone().multiplyScalar(x.b!==head&&desc(x.b)?.8:1);maxBone=Math.max(maxBone,x.b.position.distanceTo(expected),x.b.scale.distanceTo(x.s));}
    const data={id,headCount,bodyCount,maxHead,maxBody,maxMixed,maxBone,audit:mesh.userData.withHeadProportionAudit};out.push(data);
    if(!headCount||!bodyCount||Math.max(maxHead,maxBody,maxMixed,maxBone)>1e-3)throw Error(JSON.stringify(data));
-   const snapshot=Array.from(p.array);applyPmxHeadProportion(T,mesh,.7);if(snapshot.some((v,i)=>v!==p.array[i]))throw Error('Repeated scaling');
+   const snapshot=Array.from(p.array);applyPmxHeadProportion(T,mesh,.8);if(snapshot.some((v,i)=>v!==p.array[i]))throw Error('Repeated scaling');
   }
   return out;
  });

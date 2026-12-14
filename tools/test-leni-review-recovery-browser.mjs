@@ -45,6 +45,7 @@ try{
  await panel.locator('xpath=self::*[@data-leni-variant="A"]').waitFor({timeout:100000});
  assert.equal(await form.isHidden(),true);
  assert.equal(await p.evaluate(()=>localStorage.getItem('with.admin.leni-review.v1')?.length),43);
+ await p.close();
  const reopened=await ctx.newPage(); // no fragment and no sessionStorage recovery
  await reopened.goto(origin+'/#admin-world');
  panel=await pin(reopened);
@@ -52,6 +53,7 @@ try{
  await panel.locator('xpath=self::*[@data-leni-variant="B"]').waitFor({timeout:100000});
  assert.equal(await panel.locator('#leniReviewUnlock').isHidden(),true);
  assert.deepEqual(errors,[]);
+ await reopened.close();
  const fresh=await browser.newContext({viewport:{width:412,height:820},isMobile:true,hasTouch:true});
  const entry=await fresh.newPage();
  await entry.goto(origin+'/#leni='+key);

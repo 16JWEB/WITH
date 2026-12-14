@@ -3,16 +3,18 @@
 // apply 20% residual, bounded in X/Y. No inferred depth or pelvis rotation.
 import {arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
+import {overheadSample} from './arrest2-overhead-review.mjs?v=admin304';
 export const PELVIS_REVISION='v006-pelvis-review1';
 const xs=[.00205,.000289,.000868,-.00286,-.007977,-.008052,-.005378,-.005028,-.010457,-.011688,-.001389,.001925,.001427,.008887,.006121,-.000289,.004144,.007988];
 const ys=[.012,.012,.012,.000817,-.009099,-.010228,-.009409,-.000817,.009761,.004024,-.004182,-.004785,-.006482,-.008108,-.001124,.012,.012,.012];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
-export function pelvisAccent(t){
+export function pelvisAccent(t,overhead=false){
+ if(overhead&&t>26.5&&t<37.8)return overheadSample(t).slice(1);
  if(!Number.isFinite(t)||t<=4.5||t>=6.2)return [0,0];
  const x=(t-4.5)*10,i=Math.min(xs.length-2,Math.floor(x)),u=smooth(x-i),w=smooth((t-4.5)/.15)*smooth((6.2-t)/.15);
  return [xs,ys].map(a=>(a[i]+(a[i+1]-a[i])*u)*w);
 }
-export function bindArrestPelvisReview(T,rig,{enabled=arrestV006Enabled()}={}){
+export function bindArrestPelvisReview(T,rig,{enabled=arrestV006Enabled(),overhead=false}={}){
  if(!enabled||!rig?.skeleton)return null;
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),named=new Map(rig.skeleton.bones.map(b=>[b.name.normalize('NFKC'),b])),get=n=>named.get(n);
  const desc=(b,p)=>{for(let n=b?.parent;n;n=n.parent)if(n===p)return true;return false;};
@@ -32,7 +34,7 @@ export function bindArrestPelvisReview(T,rig,{enabled=arrestV006Enabled()}={}){
  const restore=()=>{if(rootPos)root.position.copy(rootPos);for(const [b,q] of saved)b.quaternion.copy(q);rig.updateWorldMatrix(true,true);};
  const clear=()=>{if(!rootPos)return;restore();saved.clear();rootPos=null;};
  function apply(t){
-  clear();const [x,y]=pelvisAccent(t);if(!x&&!y)return;
+  clear();const [x,y]=pelvisAccent(t,overhead);if(!x&&!y)return;
   rig.updateWorldMatrix(true,true);stats.attempted++;
   const hips=point(primary[0][0]).lerp(point(primary[1][0]),.5),shoulders=point(arms[0][0]).lerp(point(arms[1][0]),.5),length=hips.distanceTo(shoulders);
   if(!Number.isFinite(length)||length<1e-6){stats.rejected++;return;}

@@ -4,14 +4,16 @@ import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=a
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';
-import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs';
+import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=admin304';
+import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=admin304';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true}){
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true,overheadReview=true}){
     const nativeRig=characterId!=='usagi';
     const patch=await loadArrestUpperBody(characterId);
+    const overheadSource=nativeRig&&overheadReview?await loadOverheadReference():null;
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(characterId==='leni'){
@@ -32,17 +34,18 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    let applyUpper,core,pelvis;
-    if(nativeRig&&pelvisReview)pelvis=bindArrestPelvisReview(T,original);
+    let applyUpper,core,pelvis,overhead;
+    if(overheadSource)overhead=bindOverheadReview(T,original,overheadSource);
+    if(nativeRig&&pelvisReview)pelvis=bindArrestPelvisReview(T,original,{overhead:!!overhead});
     if(nativeRig&&coreReview)core=bindArrestCoreReview(T,original);
     try{applyUpper=bindArrestUpperBody(T,original,limbs,characterId,patch);}catch(e){floorGuard?.dispose();motion.dispose();throw e;}
-    function apply(seconds){pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);core?.apply(seconds);pelvis?.apply(seconds);}
+    function apply(seconds){pelvis?.clear();overhead?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);core?.apply(seconds);overhead?.apply(seconds);pelvis?.apply(seconds);}
     const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
-        pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();
+        pelvis?.clear();overhead?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,pelvisRevision:pelvis?.revision??null,pelvisStats:pelvis?.stats??null,apply,applyLoopTransition,dispose(){pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,pelvisRevision:pelvis?.revision??null,pelvisStats:pelvis?.stats??null,overheadRevision:overhead?.revision??null,overheadStats:overhead?.stats??null,apply,applyLoopTransition,dispose(){pelvis?.clear();overhead?.clear();core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 
@@ -103,6 +106,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
             get upperBodyRevision(){return motion.upperBodyRevision;},
             get coreRevision(){return motion.coreRevision;},
             get pelvisRevision(){return motion.pelvisRevision;},
+            get overheadRevision(){return motion.overheadRevision;},
             tick(){
                 if(!active)return;
                 if(endedAt!==null&&motion.applyLoopTransition){

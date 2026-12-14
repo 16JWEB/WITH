@@ -1,0 +1,34 @@
+name: Apprentice multi-view render review
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/academy-apprentice-visual.mjs'
+      - 'tools/test-apprentice-render.mjs'
+      - '.github/workflows/apprentice-render.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          git show f97ff6f305c7d4bfbd4dc29e72dae9c7ec74db0f:world/academy-apprentice-visual.mjs > world/.apprentice-before.mjs
+          git show 8c392b6646901a2b42e2342f9fd13a1220c23204:world/academy-apprentice-visual.mjs > world/.apprentice-unbatched.mjs
+          python3 -m http.server 8765 >/tmp/apprentice-render-http.log 2>&1 &
+          node tools/test-apprentice-render.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apprentice-multi-view-evidence
+          path: apprentice-evidence/

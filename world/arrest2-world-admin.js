@@ -16,7 +16,7 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
         const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-knee-v005-admin1');
         motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch});
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-knee-v005-admin1');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-v006-felix-review2');
         // Felix has wider knuckle spacing in its native PMX bind.
         motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:characterId==='felix'?.30:.70});
     }else{
@@ -38,7 +38,7 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:null,apply,applyLoopTransition,dispose(){applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,apply,applyLoopTransition,dispose(){applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 

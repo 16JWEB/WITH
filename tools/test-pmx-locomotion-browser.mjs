@@ -191,7 +191,7 @@ try{
   await waitIdle(id);
   // Verify the actually rendered preview, not just the selected character label.
   const inv=frame.locator('#avatarInventory'),view=inv.locator('.avatar-preview canvas');
-  await frame.locator('#avatarToggle').click();
+  if(!await frame.locator('#avatarToggle').isVisible())await frame.locator('#worldMenuToggle').click();await frame.locator('#avatarToggle').click();
   await inv.getByRole('button',{name:'아바타',exact:true}).click();
   await inv.locator('.avatar-preview canvas[data-rendered-character="'+id+'"]').waitFor({timeout:30000});
   await inv.getByRole('button',{name:'모션',exact:true}).click();
@@ -211,13 +211,13 @@ try{
    assert(await view.isVisible(),id+' '+tab+' preview not visible');
   }
   await inv.locator('[data-close]').click();await inv.waitFor({state:'hidden'});
-  if(id==='felix'){
-   await frame.locator('#avatarToggle').click();
+  if(['leni','felix'].includes(id)){
+   if(!await frame.locator('#avatarToggle').isVisible())await frame.locator('#worldMenuToggle').click();await frame.locator('#avatarToggle').click();
    await frame.locator('#avatarInventory').getByRole('button',{name:'모션',exact:true}).click();
    await frame.locator('#avatarInventory [data-tab="dance"]').click();
    const row=frame.locator('#avatarInventory .dance-owned-row').filter({has:frame.getByText('체포',{exact:true})});
    await row.getByRole('button',{name:'춤추기',exact:true}).click();
-   const playing=frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="felix"]');
+   const playing=frame.locator('html[data-arrest2-state="playing"][data-arrest2-character="'+id+'"]');
    await playing.waitFor({timeout:20000});
    // Require observed world-frame audio progression, not a fixed delay on slow headless WebGL.
    const started=Date.now();let live,firstTime=null,advanced=false;

@@ -1,0 +1,26 @@
+name: Arrest actual world playback
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'world/index.html'
+      - 'world/arrest2-world-admin.js'
+      - 'tools/test-arrest-world-playback.mjs'
+      - '.github/workflows/arrest-world-playback.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  world-playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/arrest-world-http.log 2>&1 &
+          node tools/test-arrest-world-playback.mjs

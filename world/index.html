@@ -1493,29 +1493,29 @@ if(clonePreviewEnabled)try{const {createFormationDanceClock,repeatDeadline,repea
 function sampleFormationDance(){if(!formationDanceClock)return null;const c=formationDanceClock,p=originalPmxTest?.danceSample;let last=c.snapshot();if(p){if(last.id!==p.id||last.phase==='idle')c.begin(p.id);else if(!p.gap&&last.phase==='gap')c.begin(p.id,{repeat:true});return p.gap?c.gap():c.sample(p.time,{ready:p.ready});}if(mojiriDance?.active){if(last.id!==danceMode||last.phase==='idle')c.begin(danceMode);return c.sample(mojiriDance.sampleTime,{ready:mojiriDance.ready!==false,recovering:!!mojiriDance.stopping});}if(inventoryDanceRepeat!==null&&inventoryDanceResumeAt!==null)return c.gap();return c.stop();}
 function itemIdleBlocked(active,repeat,pmx,dance){return !!(active||repeat!==null||pmx||dance);}
 let syncDanceHeldItems=null;
-let arrest2TestDance=null,arrest2TestToken=0,arrest2Loading=false;
+let arrest2TestDance=null,arrest2TestToken=0,arrest2Loading=false,arrest2NoticeTimer=null;
+function arrest2Notice(message){let el=document.getElementById('arrest2PlaybackNotice');if(!el){el=document.createElement('div');el.id='arrest2PlaybackNotice';el.setAttribute('role','status');el.style.cssText='position:absolute;top:19%;left:50%;transform:translateX(-50%);z-index:18;max-width:85%;box-sizing:border-box;padding:7px 10px;border:1px solid #c8b3e7;border-radius:8px;background:#36284eee;color:#fff;font-size:12px;text-align:center;pointer-events:none';stage.append(el);}clearTimeout(arrest2NoticeTimer);el.textContent=message;el.hidden=!message;if(message)arrest2NoticeTimer=setTimeout(()=>{el.hidden=true;},4500);}
 function clearArrest2Test(){if(arrest2Loading||arrest2TestDance?.active)document.documentElement.dataset.arrest2State='stopped';arrest2TestToken++;arrest2Loading=false;arrest2TestDance?.stop();arrest2TestDance=null;}
 async function startArrest2Test(){
  const state=document.documentElement.dataset,characterId=originalPmxTest?.selected||'usagi';
- const fail=msg=>{state.arrest2State='error';state.arrest2Error=msg;setSkillHint(msg);status.textContent=msg;oldStatus=msg;console.warn(msg);};
+ const fail=msg=>{state.arrest2State='error';state.arrest2Error=msg;setSkillHint(msg);arrest2Notice(msg);status.textContent=msg;oldStatus=msg;console.warn(msg);};
  if(!ownsDance('arrest2')||!canMojiriDance('arrest2')||cloneFormation){fail('체포: 지상에서 이동을 멈추고 다시 눌러 주세요.');return;}
  if(!['usagi','leni','felix'].includes(characterId)){fail('체포: 지원하지 않는 캐릭터');return;}
  const token=++arrest2TestToken,original=originalPmxTest?.motionRig??rig;
  arrest2Loading=true;state.arrest2State='loading';state.arrest2Character=characterId;delete state.arrest2Error;
  syncDanceHeldItems?.(true);
  const canPlay=()=>token===arrest2TestToken&&canMojiriDance('arrest2')&&!cloneFormation&&(originalPmxTest?.motionRig??rig)===original;
- // Keep the user's click activation for Felix while its independent rig loads.
+ // Prime audio inside the actual click for every supported character before asynchronous rig loading.
  let primedAudio=null,primedPlay=null,session=null;
  try{
-  if(characterId==='felix'){
-   primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
-   primedPlay=primedAudio.play().then(()=>null,e=>e);
-  }
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=arrest-support-v004');
+  primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
+  primedPlay=primedAudio.play().then(()=>null,e=>e);
+  arrest2Notice('체포 안무 불러오는 중…');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=arrest-playback-fix1');
   if(!canPlay())throw Error('재생 준비 중 취소');
-  session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay});
+  session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
-  arrest2TestDance=session;state.arrest2State='playing';status.textContent='체포 춤';oldStatus='체포 춤';
+  arrest2TestDance=session;arrest2Notice('');state.arrest2State='playing';status.textContent='체포 춤';oldStatus='체포 춤';
  }catch(e){session?.stop();if(primedAudio){primedAudio.pause();primedAudio.removeAttribute('src');primedAudio.load();}if(token===arrest2TestToken)fail('체포 재생 실패: '+e.message);}
  finally{if(token===arrest2TestToken)arrest2Loading=false;}
 }
@@ -1683,7 +1683,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  let motionDialog=null,motionInventoryPanel=null,academyWindowFit=null,academyMode=false,motionTab='move',motionPreviewKind='dash',motionPreviewSerial=0,startAcademyMotionPreview=null,stopAcademyMotionPreview=null,playInlineDance=null,stopInlineDance=null,playWorldDance=null;
  const danceOwned=new Set();
  const adminArrest2Owned=()=>adminWorld&&hasAdminAccess()&&worldAccess();
- const ownsDance=id=>(id==='arrest2'&&adminArrest2Owned())||danceOwned.has(id);let danceOwnershipLoading=false,danceOwnershipReady=false,danceOwnershipError=false,dancePurchaseBusy=false,danceOwnershipVersion=0;
+ const ownsDance=id=>(id==='arrest2'&&(adminArrest2Owned()||danceOwned.has('arrest')))||danceOwned.has(id);let danceOwnershipLoading=false,danceOwnershipReady=false,danceOwnershipError=false,dancePurchaseBusy=false,danceOwnershipVersion=0;
  async function refreshDanceOwned(){if(danceOwnershipLoading)return;danceOwnershipLoading=true;danceOwnershipError=false;const version=danceOwnershipVersion;try{const r=await withCoinWallet?.readDanceOwnership();if(version!==danceOwnershipVersion)return;if(r?.ok){danceOwned.clear();r.ids.forEach(id=>danceOwned.add(id));danceOwnershipReady=true;}else{danceOwnershipError=true;danceOwnershipReady=false;}}catch{if(version===danceOwnershipVersion){danceOwnershipError=true;danceOwnershipReady=false;}}finally{danceOwnershipLoading=false;if(motionTab==='dance')renderMotion();}}
  function syncMotionPreviewButtons(){for(const panel of [motionInventoryPanel,motionDialog?.querySelector('.with-motion-panel')]){if(!panel)continue;for(const b of panel.querySelectorAll('[data-motion-preview-kind]')){const active=b.dataset.motionPreviewKind===motionPreviewKind;b.setAttribute('aria-pressed',String(active));b.textContent=active?'▶ 재생 중':(b.dataset.motionPreviewKind==='walk'?'걷기 미리보기':'미리보기');}}}
  function chooseMotionPreview(kind){stopInlineDance?.();motionPreviewKind=kind;motionPreviewSerial++;syncMotionPreviewButtons();}
@@ -1905,14 +1905,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
   const allowedFor=id=>worldAccess()&&(allowed||DANCE_PRODUCTS[id]?.released===true);
   if(!academyMode){
-   const visibleOwned=Object.entries(DANCE_PRODUCTS).filter(([id])=>!(adminWorld&&id==='arrest')&&ownsDance(id)); // Same ownership predicate as shop; keep legacy receipts.
+   const visibleOwned=Object.entries(DANCE_PRODUCTS).filter(([id])=>id!=='arrest'&&ownsDance(id)); // Same ownership predicate as shop; keep legacy receipts.
    if(!visibleOwned.length){const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of visibleOwned){
     const compatible=id==='arrest2'?(!originalPmxTest?.selected||['leni','felix'].includes(originalPmxTest.selected)):!originalPmxTest?.selected||(id==='arrest'&&originalPmxTest.arrestReady)||(id==='firestarter'&&originalPmxTest.firestarterReady);
     const row=document.createElement('div');row.className='dance-product-row dance-owned-row';row.dataset.danceId=id;
     const title=document.createElement('strong');title.textContent=product.name;
     const controls=document.createElement('div');controls.className='dance-product-controls';
-    const play=document.createElement('button');play.type='button';play.textContent=compatible?'춤추기':'연결 준비 중';play.disabled=!allowedFor(id)||!compatible;play.onclick=()=>{if(!allowedFor(id)||!compatible||!worldAccess()||!ownsDance(id))return;const inventory=panel.closest('#avatarInventory');if(!playWorldDance){panel.querySelector('[data-error]').textContent='월드 안무 준비 중';return;}inventory?.close();playWorldDance(id);};
+    const play=document.createElement('button');play.type='button';play.textContent=compatible?'춤추기':'연결 준비 중';play.disabled=!allowedFor(id)||!compatible;play.onclick=()=>{if(!allowedFor(id)||!compatible||!worldAccess()||!ownsDance(id))return;const inventory=panel.closest('#avatarInventory');if(!playWorldDance){panel.querySelector('[data-error]').textContent='월드 안무 준비 중';return;}inventory?.close();clearUiInputs();playWorldDance(id);};
     controls.append(play);row.append(title,controls);list.append(row);
    }
    return;
@@ -5739,7 +5739,7 @@ async function mountMojiriDance(){
    startDance(id);
   }
   restartInventoryDance=id=>startDance(id,true);
-  playWorldDance=id=>{if(!danceAccess(id)||!ownsDance(id)||!['firestarter','arrest','arrest2'].includes(id))return;stopMojiriDance();if(id==='arrest2'){if(cloneFormation){setSkillHint('체포는 현재 단독 테스트만 가능합니다.');return;}void startArrest2Test();return;}if(id==='firestarter'&&originalPmxTest?.selected&&!originalPmxTest.firestarterReady){setSkillHint('캐릭터의 FIRESTARTER 안무 골격 준비 중 또는 연결 실패');return;}if(id==='arrest'&&originalPmxTest?.selected&&!originalPmxTest.arrestReady){setSkillHint('캐릭터의 체포 안무 골격 준비 실패');return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
+  playWorldDance=id=>{if(!danceAccess(id)||!ownsDance(id)||!['firestarter','arrest','arrest2'].includes(id))return;stopMojiriDance();if(id==='arrest2'){if(cloneFormation){arrest2Notice('체포는 현재 단독 재생만 지원합니다. 분신을 해제해 주세요.');setSkillHint('체포는 현재 단독 테스트만 가능합니다.');return;}void startArrest2Test();return;}if(id==='firestarter'&&originalPmxTest?.selected&&!originalPmxTest.firestarterReady){setSkillHint('캐릭터의 FIRESTARTER 안무 골격 준비 중 또는 연결 실패');return;}if(id==='arrest'&&originalPmxTest?.selected&&!originalPmxTest.arrestReady){setSkillHint('캐릭터의 체포 안무 골격 준비 실패');return;}if(startDance(id)){inventoryDanceRepeat=id;inventoryDanceResumeAt=null;}};
   b.addEventListener('click',()=>toggleDance());
   if(firestarter){const c=document.createElement('button');c.id='firestarterDanceSkill';c.type='button';c.style.cssText=b.style.cssText;firestarterDanceButton=c;c.addEventListener('click',()=>toggleDance('firestarter'));syncMojiriDanceButton();}
   window.addEventListener('keydown',e=>{if(worldShortcut(e)==='j'&&!e.repeat&&shortcutAllowed(e)&&!document.querySelector('dialog[open]')&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden')&&hasAdminAccess()){e.preventDefault();toggleDance();}});

@@ -36,7 +36,7 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
 
 }
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null,onError=()=>{}}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=primedAudio??new Audio(audioFile);
     audio.preload='auto';
@@ -54,6 +54,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         if(!active)return;
         active=false;
         clearTimeout(timer);
+        audio.onerror=null;audio.onended=null;
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
@@ -73,10 +74,10 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
                 audio.currentTime=0;
                 await audio.play();
                 endedAt=null;
-            }catch{stop();}
+            }catch(error){stop();onError(error);}
         },loopPauseMs);
     };
-    audio.onerror=stop;
+    audio.onerror=()=>{const error=Error(audio.error?.message||'음원 로딩 실패');stop();onError(error);};
     try{
         if(primedPlay){const error=await primedPlay;if(error)throw error;audio.currentTime=0;audio.volume=1;if(audio.paused)await audio.play();}else await audio.play();
         if(!active||!canPlay()){
@@ -95,7 +96,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
                     motion.applyLoopTransition((performance.now()-endedAt-endingHoldMs)/(loopPauseMs-endingHoldMs));
                     return;
                 }
-                applyPose(Math.min(audio.currentTime,motion.duration));
+                try{applyPose(Math.min(audio.currentTime,motion.duration));}catch(error){stop();onError(error);}
             },
             stop
         };

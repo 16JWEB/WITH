@@ -26,7 +26,12 @@ try{
   const {createArrest2Pose}=await import('/world/arrest2-world-admin.js');
   const {arrestV006Enabled}=await import('/world/arrest2-v006-review.mjs');
   if(!arrestV006Enabled())throw Error('Admin review gate inactive');
-  const results=[],pictures=[];
+  const results=[],pictures=[],coreAudit=[];
+  const {decodeSharedDance}=await import('/world/shared-dance-retarget.mjs');
+  const {restoreArrestKneeV005}=await import('/world/arrest2-knee-v005-admin.mjs');
+  const master=decodeSharedDance(restoreArrestKneeV005(await (await fetch('/world/assets/motion/arrest2-shared.motion')).arrayBuffer(),'shared'));
+  const reference2D=await (await fetch('/world/assets/motion/arrest-reference-10hz-v2.json')).json();
+  if(master.count!==2472||reference2D.frames.length!==412)throw Error('Core audit source mismatch');
   const V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
   for(const [id,file] of [['leni','Leni.zip'],['felix','Summer%20Fest_Felix.zip']]){
    const res=await fetch('/world/assets/character-test/'+file);if(!res.ok)throw Error('Native model unavailable '+id);
@@ -45,13 +50,33 @@ try{
    if(fingers.length!==30)throw Error('Expected 30 finger joints '+id+': '+fingers.length);
    const saved=bones.map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
    const rootNames=new Set(['腰','全ての親','センター','グルーブ']);
-   const captures=new Set([294,312,342,442,636,671,820,1413,1593,2202,2370]);
+   const captures=new Set([168,192,216,264,294,312,342,366,442,636,671,820,1413,1593,2202,2370]);
+   const coreBones=['左足D','右足D','左腕','右腕','左ひざD','右ひざD','左足首D','右足首D'].map(get);
+   const sourceIds=[9,10,5,6,11,12,13,14],refIds=[23,24,11,12,25,26,27,28];
+   // Project onto the fixed frontal plane; normalize distances by the local torso length.
+   // Reference 2D cannot establish actual depth or world-space hip travel.
+   const metrics=pts=>{
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],length=a=>Math.hypot(...a),angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,(a[0]*b[0]+a[1]*b[1])/Math.max(1e-9,length(a)*length(b)))))*180/Math.PI;
+    const h=mid(pts[0],pts[1]),s=mid(pts[2],pts[3]),foot=mid(pts[6],pts[7]),torso=sub(s,h),scale=length(torso);
+    if(scale<1e-6)return null;
+    return {torsoRoll:Math.atan2(torso[0],torso[1])*180/Math.PI,hipRoll:Math.atan2(pts[0][1]-pts[1][1],pts[0][0]-pts[1][0])*180/Math.PI,hipX:(h[0]-foot[0])/scale,hipY:(h[1]-foot[1])/scale,kneeFlex:[0,1].map(i=>angle(sub(pts[4+i],pts[i]),sub(pts[6+i],pts[4+i])))};
+   };
+   const audit=(label,f)=>{
+    if(f%6!==0)return;
+    const ref=reference2D.frames[f/6];
+    if(!ref||!refIds.every(k=>ref.flags[k]===0&&Array.isArray(ref.points[k])&&ref.points[k].every(Number.isFinite)))return;
+    // Later reference tracking can switch or become foreshortened; mark it, do not use it as an automatic correction target.
+    const actual=metrics(coreBones.map(b=>{const p=b.getWorldPosition(V());return [p.x,p.y];}));
+    const source=metrics(sourceIds.map(k=>[master.positions[f*210+k*3],master.positions[f*210+k*3+1]]));
+    const reference=metrics(refIds.map(k=>[ref.points[k][0],-ref.points[k][1]]));
+    if(actual&&source&&reference)coreAudit.push({id,label,frame:f,time:f/60,shot:f<700?'A01':'A02',referenceUse:f<372?'frontal-candidate':'diagnostic-only',actual,source,reference});
+   };
    const capture=(label,f)=>{if(!captures.has(f))return;renderer.render(scene,camera);pictures.push({name:id+'-'+label+'-'+f+'.png',data:renderer.domElement.toDataURL('image/png').split(',')[1]});};
    const inspect=()=>{for(const {b,p,s} of saved){if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error(id+' invalid rotation '+b.name);if(!rootNames.has(b.name.normalize('NFKC'))&&b.position.distanceTo(p)>1e-5)throw Error(id+' native offset drift '+b.name);if(b.scale.distanceTo(s)>1e-5)throw Error(id+' scale drift '+b.name);}};
    try{
     if(id==='felix'){
      const baseline=await bindPmxArrest2Source(T,mesh,()=>true,{gunGap:.30,reviewClearance:false}),reference=[];
-     try{for(let f=0;f<2472;f++){baseline.apply(f/60);inspect();reference.push({hands:hands.map(b=>b.getWorldQuaternion(Q())),feet:feet.map(b=>b.getWorldPosition(V())),fingers:fingers.map(b=>b.quaternion.clone())});capture('before',f);}}finally{baseline.dispose();}
+     try{for(let f=0;f<2472;f++){baseline.apply(f/60);inspect();reference.push({hands:hands.map(b=>b.getWorldQuaternion(Q())),feet:feet.map(b=>b.getWorldPosition(V())),fingers:fingers.map(b=>b.quaternion.clone())});audit('before',f);capture('before',f);}}finally{baseline.dispose();}
      const candidate=await bindPmxArrest2Source(T,mesh,()=>true,{gunGap:.30});
      let maxPalm=0,maxFinger=0,maxFoot=0;
      try{
@@ -62,28 +87,34 @@ try{
        maxPalm=Math.max(maxPalm,...hands.map((b,i)=>b.getWorldQuaternion(Q()).angleTo(r.hands[i])));
        maxFinger=Math.max(maxFinger,...fingers.map((b,i)=>b.quaternion.angleTo(r.fingers[i])));
        maxFoot=Math.max(maxFoot,...feet.map((b,i)=>b.getWorldPosition(V()).distanceTo(r.feet[i])));
-       capture('after',f);
+       audit('after',f);capture('after',f);
       }
       const stats={...candidate.clearanceStats};
       if(stats.frames!==2472||stats.maxAfter>stats.maxBefore+1e-8||stats.maxAcceptedDirectionIncrease>2.000001||maxPalm>1e-5||maxFinger>1e-5||maxFoot>1e-5)throw Error('Felix source/pose regression '+JSON.stringify({stats,maxPalm,maxFinger,maxFoot}));
       results.push({id,revision:candidate.upperBodyRevision,frames:2472,maxPalm,maxFinger,maxFoot,stats});
      }finally{candidate.dispose();}
     }else{
+     const {bindLeniArrest2}=await import('/world/leni-arrest2-motion.js');
+     const {createArrest2FloorGuard}=await import('/world/arrest2-floor-guard.mjs');
+     const baseline=await bindLeniArrest2(T,mesh,{upperBodyPatchActive:true});
+     const guard=createArrest2FloorGuard(T,{mesh,player,groundHeightAt:()=>0});
+     try{for(let f=0;f<2472;f++){guard?.clear();baseline.apply(f/60);guard?.apply();inspect();audit('before',f);capture('before',f);}}finally{guard?.dispose();baseline.dispose();}
      const pose=await createArrest2Pose(T,{parent:player,original:mesh,characterId:id,groundHeightAt:()=>0});
      try{
       if(pose.upperBodyRevision!=='v006-upper-review1')throw Error('Leni uploaded patch not loaded');
-      for(let f=0;f<2472;f++){pose.apply(f/60);inspect();capture('after',f);}
+      for(let f=0;f<2472;f++){pose.apply(f/60);inspect();audit('after',f);capture('after',f);}
       results.push({id,revision:pose.upperBodyRevision,frames:2472,fingers:fingers.length});
      }finally{pose.dispose();}
     }
    }finally{renderer.dispose();mesh.geometry.dispose();mesh.skeleton.dispose();}
   }
-  return {results,pictures};
+  return {results,pictures,coreAudit};
  });
  await fs.mkdir('arrest-v006-evidence',{recursive:true});
  for(const p of actual.pictures)await fs.writeFile(path.join('arrest-v006-evidence',p.name),Buffer.from(p.data,'base64'));
+ await fs.writeFile('arrest-v006-evidence/core-source-audit.json',JSON.stringify({note:'2D reference is an auxiliary projection, not verified 3D ground truth. Before and after share V006 lower-body candidate; difference isolates upper-body changes.',samples:actual.coreAudit},null,2));
  assert.equal(actual.results.length,2);assert.deepEqual(errors,[]);
- report={ok:true,actual:actual.results,errors};
+ report={ok:true,actual:actual.results,coreAuditSamples:actual.coreAudit.length,errors};
 }catch(e){report={ok:false,error:String(e),stack:e.stack,errors};}
 finally{await fs.mkdir('arrest-v006-evidence',{recursive:true});await fs.writeFile('arrest-v006-evidence/report.json',JSON.stringify(report,null,2));await browser.close();}
 console.log(JSON.stringify(report,null,2));assert(report.ok,JSON.stringify(report));

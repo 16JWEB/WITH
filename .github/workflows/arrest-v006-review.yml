@@ -1,0 +1,33 @@
+name: Arrest V006 source and runtime candidate
+on:
+  pull_request:
+    paths:
+      - 'world/arrest2-v006-review.mjs'
+      - 'world/leni-arrest2-motion.js'
+      - 'world/pmx-arrest2-source.mjs'
+      - 'world/usagi-arrest-player.js'
+      - 'tools/test-arrest-v006-review.mjs'
+      - '.github/workflows/arrest-v006-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: |
+          node --check world/arrest2-v006-review.mjs
+          node --check world/pmx-arrest2-source.mjs
+          node --check world/leni-arrest2-motion.js
+          node --check world/usagi-arrest-player.js
+          node tools/test-arrest-v006-review.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/arrest-v006-http.log 2>&1 &
+          node tools/test-arrest-world-playback.mjs

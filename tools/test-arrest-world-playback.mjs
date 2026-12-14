@@ -21,6 +21,14 @@ try{
   const root=f.locator('html');await f.locator('html[data-arrest2-state="playing"]').waitFor({timeout:60000}).catch(async e=>{throw Error((admin?'admin':'release')+' '+JSON.stringify(await root.evaluate(el=>({...el.dataset})))+' '+e.message);});
   let start=null,advanced=false;for(let i=0;i<120;i++){const d=await root.evaluate(el=>({...el.dataset}));assert.equal(d.arrest2State,'playing',JSON.stringify(d));const t=Number(d.arrest2Time);if(Number.isFinite(t)&&t>.05){if(start===null)start=t;else if(t>start+.2){advanced=true;break;}}await page.waitForTimeout(250);}
   assert(advanced,'Audio and world-frame clock did not advance');assert.equal(await root.getAttribute('data-arrest2-character'),'usagi');
+  // Verify actual asset selection, not just a playing clock. Only the review
+  // branch with the candidate asset is expected to expose a revision.
+  const candidateExists=await fs.access('world/assets/motion/arrest-v006-upper-body-candidate.json').then(()=>true,()=>false);
+  if(candidateExists){
+   const expected=admin?'v006-upper-review1':'none';
+   assert.equal(await root.getAttribute('data-arrest2-upper-body-revision'),expected,'Wrong upper-body revision in '+(admin?'admin':'release')+' world');
+   console.log('Verified actual upper-body revision: '+expected);
+  }
   console.log((admin?'ADMIN':'RELEASE')+' mobile real inventory click: playing and advancing');assert.deepEqual(errors,[]);await context.close();
  }
 }finally{await browser.close();}

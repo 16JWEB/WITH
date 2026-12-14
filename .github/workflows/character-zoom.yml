@@ -6,6 +6,7 @@ on:
       - 'world/index.html'
       - 'world/pmx-head-proportion.mjs'
       - 'tools/test-character-zoom.mjs'
+      - 'tools/test-character-zoom-browser.mjs'
       - 'tools/test-pmx-head70.mjs'
       - '.github/workflows/character-zoom.yml'
   workflow_dispatch:
@@ -32,3 +33,9 @@ jobs:
       - run: |
           python3 -m http.server 8765 >/tmp/zoom-http.log 2>&1 &
           node tools/test-pmx-head70.mjs
+          node tools/test-character-zoom-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: camera-evidence
+          path: camera-evidence/

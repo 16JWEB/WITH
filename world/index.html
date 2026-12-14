@@ -3139,7 +3139,7 @@ function followCamera(dt,instant=false){
  if(!inside&&!towerScenic&&!rideState&&towerMode==='ground'&&!magicFrame&&!seat&&!benchSupport&&!benchExit){
   const p=worldZoomDimensions(),f=characterZoomFrame({...p,distance:viewDistance,baseY:goal.y-player.position.y,aspect:camera.aspect,fov:camera.fov,pitch:viewPitch,...(p.small?{blend:(4.5-viewDistance)/2.5}:{})});
   goal.y=player.position.y+f.focusY;orbitDistance=f.distance;
-  if(mapParams.has('cameraVerify')){stage.dataset.zoomCharacter=rockActive?mysteryForm.form:originalPmxTest?.selected||'usagi';stage.dataset.zoomRequested=String(viewDistance);stage.dataset.zoomFocus=String(f.focusY);stage.dataset.zoomHeight=String(p.height);stage.dataset.zoomFitDistance=String(f.distance);stage.dataset.zoomBlend=String(f.blend);}
+  if(mapParams.has('cameraVerify')){stage.dataset.zoomCharacter=rockActive?mysteryForm.form:originalPmxTest?.selected||'usagi';stage.dataset.zoomRequested=String(viewDistance);stage.dataset.zoomFocus=String(f.focusY);stage.dataset.zoomHeight=String(p.height);stage.dataset.zoomFitDistance=String(f.distance);stage.dataset.zoomBlend=String(f.blend);stage.dataset.zoomHeadRatio=String(originalPmxTest?.motionRig?.userData.withHeadProportion??1);}
  }
  focus.lerp(goal,fk);if(terrainMesh)focus.y=Math.max(focus.y,groundHeightAt(focus.x,focus.z)+.40);
  const towerCameraActive=!!tower?.cameraLimit&&towerMode!=='ground';
@@ -3170,7 +3170,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateWorldViewVisibility();updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateWorldViewVisibility();if(mapParams.has('cameraVerify')&&stage.dataset.zoomHeight){const crown=new T.Vector3(player.position.x,player.position.y+Number(stage.dataset.zoomHeight),player.position.z).project(camera);stage.dataset.zoomCrownScreenY=String(crown.y);stage.dataset.zoomActual=String(actualCameraDistance);}updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 

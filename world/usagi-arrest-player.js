@@ -1,4 +1,5 @@
 import {createArrestClearance} from './usagi-arrest-clearance.js';
+import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {polishUsagiClip} from './arrest2-motion-polish.mjs?v=1';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
@@ -87,18 +88,21 @@ function createBodyGuard(T,rig,body){
 
 export function loadArrestMotion(product=ARREST_MOTION){
     const {asset,frameCount,fps}=product;
-    let request=clipRequests.get(asset);
+    const adminV005=product.id===ARREST2_MOTION.id&&adminArrestV005Enabled();
+    const cacheKey=asset+(adminV005?'#admin-knee-v005':'');
+    let request=clipRequests.get(cacheKey);
     if(!request){
         request=fetch(new URL(asset,import.meta.url)).then(async response=>{
             if(!response.ok)throw Error('Motion unavailable');
-            const data=new DataView(await response.arrayBuffer());
+            const raw=await response.arrayBuffer();
+            const data=new DataView(adminV005?adminArrestV005Buffer(raw,'usagi'):raw);
             if(data.byteLength!==header+frameCount*stride*2||data.getUint32(0)!==0x57554d41||
                 [1,fps,frameCount,stride].some((value,i)=>data.getUint16(4+i*2,true)!==value)){
                 throw Error('Invalid Usagi motion');
             }
             return new Int16Array(data.buffer,header);
-        }).catch(error=>{clipRequests.delete(asset);throw error;});
-        clipRequests.set(asset,request);
+        }).catch(error=>{clipRequests.delete(cacheKey);throw error;});
+        clipRequests.set(cacheKey,request);
     }
     return request;
 }

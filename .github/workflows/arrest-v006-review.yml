@@ -8,6 +8,7 @@ on:
       - 'world/assets/motion/arrest-v006-upper-body-*.json'
       - 'world/assets/motion/arrest-v005-upper-body-original.json'
       - 'tools/test-arrest-v006-upper-body.mjs'
+      - 'tools/test-arrest-world-playback.mjs'
       - 'world/leni-arrest2-motion.js'
       - 'world/pmx-arrest2-source.mjs'
       - 'world/usagi-arrest-player.js'

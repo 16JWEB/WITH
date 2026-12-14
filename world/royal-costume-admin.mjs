@@ -78,7 +78,7 @@ export function createRoyalItem(T,id,model,sample,compact=false){
   fan.root.quaternion.copy(neutral.invert()).multiply(desired);fan.root.scale.setScalar(scale);
   root.position.copy(contact).sub(new T.Vector3(0,.032,0).multiplyScalar(scale).applyQuaternion(fan.root.quaternion));
   root.userData.nativeGripCenter=contact.toArray();root.userData.nativeGripAxis=new T.Vector3(0,1,0).applyQuaternion(fan.root.quaternion).toArray();root.userData.nativeGripRadius=.039;
-  root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
+  root.userData.bodySample=sample;root.userData.fan=fan;root.userData.state=createRoyalFanIdle();root.userData.lastOpen=-1;wrist.add(root);return root;
  }
  if(id==='royal-hat'){
   // V3: two stepped, rounded cloth crowns, without a projecting conical brim.
@@ -322,26 +322,26 @@ export function createRoyalItem(T,id,model,sample,compact=false){
 export function royalFanPoseTargets(p){
  const tap=p.phase==='lower'?1:p.opposite,prep=p.prep??0,strike=p.strike??0,rebound=p.rebound??0;
  const mix=(a,b,t)=>a+(b-a)*t,blend=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
- const rest=[-.045,-.245,.135];
+ const rest=[-.12,-.245,.19];
  // V21: a real face-fanning gesture. +Z is forward, +Y is up.
  // Keep the fan upright in front of the chest, with its hinge below the leaf.
  // The paw follows a short fore/aft arc; the wrist rocks the broad blade
  // around the nearly horizontal chord, rather than swiping across the face.
  const tilt=10*Math.PI/180,rim=[Math.cos(tilt),-Math.sin(tilt),0];
- const stroke=[0,.016,-.075];
+ const stroke=[-.025,.016,-.045];
  const wave=Math.max(0,Math.min(1,p.wave??0));
- const fan=[.055,-.115,.435].map((x,i)=>x+wave*stroke[i]);
+ const fan=[-.12,-.115,.435].map((x,i)=>x+wave*stroke[i]);
  // The outer return tips the blade away from the head; the inward stroke
  // brings the blade upright. Positive Z tilt keeps the upper edge clear.
- const theta=(42-28*wave)*Math.PI/180;
+ const theta=(49-20*wave)*Math.PI/180;
  const rockingAxis=[Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
- const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
+ const ready=[-.10,.005,.37],hit=[-.06,-.195+rebound,.38];
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
   // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
   axis:rockingAxis,rim,stroke,
   restAxis:[-.10,.10,.99],
-  leftRoot:[.075,-.008,.18-.035*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
+  leftRoot:[-.055,-.008,.18-.025*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
 const royalShoulderRest=new WeakMap();
 function applyRoyalShoulder(T,arm,shift,amount){
@@ -401,6 +401,101 @@ function aimRoyalFan(T,root,model,wrist,axis,normal,edgeAngle,blend){
  const useAlt=natural.angleTo(alternate)+.12<natural.angleTo(goal);
  wrist.quaternion.slerp(useAlt?alternate:goal,blend);
 }
+// Use the current avatar surface, not a wrist-only distance. The per-height
+// padded ellipse also reserves space for the fitted robe and jade belt.
+// Each fan sector is bounded by a conservative transformed box; checking
+// the boxes covers the interior of the silk, the ribs and the outer rim.
+const fanClearanceProfiles=new WeakMap();
+function clearanceProfile(root,model){
+ const body=model.getObjectByName('Sculpted seamless head and body'),key=body?.geometry;
+ const sample=root.userData.bodySample;
+ if(typeof sample!=='function')return null;
+ const robe=!!model.getObjectByName('Avatar · royal-robe')?.visible;
+ const prior=fanClearanceProfiles.get(root);
+ if(prior&&prior.key===key&&prior.robe===robe)return prior.bands;
+ const bands=[],dy=.05;
+ for(let i=0;i<45;i++){
+  const lo=i*dy,hi=lo+dy;
+  let rx=0,rz=0;
+  for(const h of [lo-.025,lo,lo+.025,hi,hi+.025]){
+   if(h<.105||h>2.12)continue;
+   rx=Math.max(rx,Math.abs(sample(h,Math.PI/2)[0]));
+   rz=Math.max(rz,Math.abs(sample(h,0)[2]));
+  }
+  const dress=robe&&lo<.76;
+  if(dress){rx=Math.max(rx,.59);rz=Math.max(rz,.57);}
+  if(rx||rz)bands.push({lo,hi,rx:rx*1.04+(dress?.13:.065),rz:rz*1.04+(dress?.13:.065)});
+ }
+ fanClearanceProfiles.set(root,{key,robe,bands});return bands;
+}
+function boxIntersectsBody(box,bands){
+ const x=Math.max(0,box.min.x,-box.max.x),z=Math.max(0,box.min.z,-box.max.z);
+ for(const b of bands){
+  if(box.max.y<b.lo||box.min.y>b.hi)continue;
+  if((x/b.rx)**2+(z/b.rz)**2<=1)return true;
+ }
+ return false;
+}
+export function royalFanIntersectsBody(T,root,model,open){
+ const bands=clearanceProfile(root,model);if(!bands)return true;
+ model.updateWorldMatrix(true,true);
+ const m=new T.Matrix4().copy(model.matrixWorld).invert().multiply(root.userData.fan.root.matrixWorld);
+ const box=new T.Box3(),v=new T.Vector3();
+ const check=(x0,x1,y0,y1,z0,z1)=>{
+  box.makeEmpty();
+  for(const x of [x0,x1])for(const y of [y0,y1])for(const z of [z0,z1])box.expandByPoint(v.set(x,y,z).applyMatrix4(m));
+  return boxIntersectsBody(box,bands);
+ };
+ // Hinge, exposed grip, folded shell, and gold trim.
+ if(check(-.038,.038,-.025,.10,-.036,.036))return true;
+ if(open<.07&&check(-.038,.038,.09,.405,-.036,.036))return true;
+ const spread=Math.max(.012,Math.min(1,open))*2.57610597594363;
+ for(let j=0;j<12;j++){
+  const a0=(j/12-.5)*spread,a1=((j+1)/12-.5)*spread;
+  for(let k=0;k<6;k++){
+   const r0=.095+k*(.305/6),r1=r0+.305/6;
+   const xx=[Math.sin(a0)*r0,Math.sin(a0)*r1,Math.sin(a1)*r0,Math.sin(a1)*r1];
+   const yy=[Math.cos(a0)*r0,Math.cos(a0)*r1,Math.cos(a1)*r0,Math.cos(a1)*r1];
+   if(a0<=0&&a1>=0)yy.push(r1);
+   if(check(Math.min(...xx)-.012,Math.max(...xx)+.012,Math.min(...yy)-.008,Math.max(...yy)+.008,-.036,.036))return true;
+  }
+ }
+ return false;
+}
+function clearRoyalFanPose(T,root,model,left,lw,pose,open,blend){
+ if(!royalFanIntersectsBody(T,root,model,open))return 0;
+ const shoulder=left.getObjectByName('Shoulder'),elbow=left.getObjectByName('Elbow');
+ const initial=[shoulder.position.clone(),shoulder.quaternion.clone(),elbow.quaternion.clone(),lw.quaternion.clone()];
+ // Re-solve the arm, with the actual hand grip intact, before changing the
+ // blade angle. Prefer the nearest safe outward diagonal rather than moving
+ // only the accessory or increasing shoulder displacement without a limit.
+ const candidates=[
+  {goal:[-.20,-.14,.34],axis:[-.55,.58,.60],shift:[-.065,-.008,.16]},
+  {goal:[-.29,-.17,.22],axis:[-.82,.37,.44],shift:[-.085,-.008,.13]},
+  {goal:[-.36,-.12,.08],axis:[-.96,.12,.25],shift:[-.10,-.008,.08]},
+  {goal:[-.35,-.20,.04],axis:[-.98,.02,.18],shift:[-.14,-.015,.08]},
+  {goal:[-.37,-.085,.08],axis:[-.985,.03,.17],shift:[-.18,-.015,.08]},
+  {goal:[-.38,-.045,.06],axis:[-.99,.015,.14],shift:[-.20,-.02,.08]}
+ ];
+ for(let i=0;i<candidates.length;i++){
+  const c=candidates[i];
+  shoulder.position.copy(initial[0]);shoulder.quaternion.copy(initial[1]);elbow.quaternion.copy(initial[2]);lw.quaternion.copy(initial[3]);
+  applyRoyalShoulder(T,left,c.shift,1);
+  // Preserve four wrist rocks even in the outward-clearance path.
+  const swing=pose.left[2]-.435;
+  const goal=c.goal.map((v,j)=>v+(j===2?Math.max(-.045,Math.min(0,swing))*.45:0));
+  solveRoyalArm(T,left,goal,1,-1);
+  const axis=new T.Vector3(...c.axis);axis.z+=Math.max(-.045,Math.min(0,swing))*1.5;axis.normalize();
+  const rim=new T.Vector3(0,axis.z,-axis.y).normalize();
+  aimRoyalFan(T,root,model,lw,axis,rim.cross(axis).normalize(),0,1);
+  if(!royalFanIntersectsBody(T,root,model,open))return i+1;
+ }
+ // A failed open pose is not accepted. Re-use the outward folded pose
+ // instead of letting a large open leaf pass through the face.
+ root.userData.fan.setOpen(0);root.userData.lastOpen=0;
+ const foldedSafe=!royalFanIntersectsBody(T,root,model,0);
+ return foldedSafe?99:100;
+}
 export function stepRoyalItem(T,root,dt,eligible,model){
  if(!root){resetRoyalShoulders(model);return false;}
  const p=stepRoyalFanIdle(root.userData.state,dt,{equipped:root.visible,stationary:eligible,blocked:!eligible});
@@ -446,6 +541,8 @@ export function stepRoyalItem(T,root,dt,eligible,model){
   aimRoyalFan(T,root,model,lw,direction,new T.Vector3(0,.65,-.76),edgeAngle,1);
   model.updateMatrixWorld(true);
  }
+ const correction=clearRoyalFanPose(T,root,model,left,lw,pose,p.open,blend);
+ root.userData.royalFanClearance={phase:p.phase,stroke:p.stroke,correction,open:root.userData.lastOpen,residual:royalFanIntersectsBody(T,root,model,root.userData.lastOpen)};
  root.userData.fan.stepTassel(dt);
  return p.active;
 }

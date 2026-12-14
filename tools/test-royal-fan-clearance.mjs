@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import {makeLimb} from '../world/rig-v3.js';
+import {createRoyalItem,stepRoyalItem,resetRoyalShoulders} from '../world/royal-costume-admin.mjs';
+import {ROYAL_FAN_TIMING as timing} from '../world/royal-fan-prototype.mjs';
+const grad={addColorStop(){}};
+const ctx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
+const html=fs.readFileSync(new URL('../world/index.html',import.meta.url),'utf8');
+const a=html.indexOf('const profile=['),b=html.indexOf('const FACE=',a);
+assert.ok(a>=0&&b>a);
+const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y,a,mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2),mode>=2,mode>=4&&mode<7);')();
+const results=[];
+for(const mode of [0,4,7,9])for(const compact of [false,true]){
+ const sample=sampleFor(mode),parent=new T.Group(),model=new T.Group();parent.add(model);parent.scale.setScalar(compact?.9:1);parent.rotation.y=compact?1.1:0;
+ const material=new T.MeshStandardMaterial();
+ const limbs=[-1,1].map(side=>makeLimb(T,material,{side,kind:'arm'}));
+ for(const l of limbs){l.group.position.x=(l.group.position.x<0?-1:1)*(mode>=9?.55:mode>=7?.605:.54);model.add(l.group);}
+ const robe=new T.Group();robe.name='Avatar · royal-robe';model.add(robe);
+ const fan=createRoyalItem(T,'royal-fan',model,sample,compact);
+ const reset=()=>{resetRoyalShoulders(model);for(let i=0;i<2;i++){const [sh,el,wr]=limbs[i].bones;sh.rotation.set(0,0,(i?1:-1)*22*Math.PI/180,'ZXY');el.rotation.set(-8*Math.PI/180,0,0);wr.rotation.set(0,0,0);}parent.updateMatrixWorld(true);};
+ let rejected=0,penetrations=0,bladeVerticesInside=0,frames=0,openFrames=0,maxCorrection=0;const strokes=new Set(),phases=new Set();let minZ=Infinity,maxZ=-Infinity;
+ const v=new T.Vector3(),inverse=new T.Matrix4();
+ const inBody=p=>{if(p.y<.105||p.y>2.12)return false;const rx=Math.abs(sample(p.y,Math.PI/2)[0]),rz=Math.abs(sample(p.y,p.z>=0?0:Math.PI)[2]);return rx>0&&rz>0&&(p.x/rx)**2+(p.z/rz)**2<.97;};
+ for(let frame=0;frame<Math.ceil((timing.wait+timing.raise+timing.open+timing.stroke*timing.count+timing.tap+timing.close+timing.lower+.2)*60);frame++){
+  reset();stepRoyalItem(T,fan,1/60,true,model);const q=fan.userData.royalFanClearance;assert.ok(q);
+  frames++;phases.add(q.phase);if(q.residual)penetrations++;if(q.correction>=99)rejected++;maxCorrection=Math.max(maxCorrection,q.correction);
+  if(q.phase==='fan'&&q.open>.99){strokes.add(q.stroke);openFrames++;parent.updateMatrixWorld(true);inverse.copy(model.matrixWorld).invert();fan.userData.fan.root.getWorldPosition(v).applyMatrix4(inverse);minZ=Math.min(minZ,v.z);maxZ=Math.max(maxZ,v.z);}
+  // Directly sample real rendered rigid fan vertices (incl. tassel) every 4 frames.
+  if(frame%4===0){parent.updateMatrixWorld(true);inverse.copy(model.matrixWorld).invert();fan.traverseVisible(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,m=inverse.clone().multiply(o.matrixWorld);for(let j=0;j<p.count;j+=3){v.fromBufferAttribute(p,j).applyMatrix4(m);if(inBody(v))bladeVerticesInside++;}});}
+ }
+ results.push({mode,compact,frames,phases:[...phases],strokes:[...strokes],openFrames,rejected,penetrations,bladeVerticesInside,maxCorrection,depthTravel:maxZ-minZ});
+}
+console.log(JSON.stringify(results,null,2));
+for(const r of results){assert.equal(r.penetrations,0,JSON.stringify(r));assert.equal(r.rejected,0,JSON.stringify(r));assert.equal(r.bladeVerticesInside,0,JSON.stringify(r));assert.equal(r.strokes.length,4,JSON.stringify(r));assert.ok(r.openFrames>=180&&r.depthTravel>.005,JSON.stringify(r));}

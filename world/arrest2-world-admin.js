@@ -32,13 +32,13 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
     let applyUpper;
     try{applyUpper=bindArrestUpperBody(T,original,limbs,characterId,patch);}catch(e){floorGuard?.dispose();motion.dispose();throw e;}
-    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.(seconds);}
+    function apply(seconds){applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);}
     const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
-        floorGuard?.clear();
+        applyUpper?.clear();floorGuard?.clear();
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:null,apply,applyLoopTransition,dispose(){floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:null,apply,applyLoopTransition,dispose(){applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 

@@ -330,18 +330,20 @@ export function royalFanPoseTargets(p){
  const tilt=10*Math.PI/180,rim=[Math.cos(tilt),-Math.sin(tilt),0];
  const stroke=[0,.016,-.075];
  const wave=Math.max(0,Math.min(1,p.wave??0));
- const fan=[.055,-.115,.435].map((x,i)=>x+wave*stroke[i]);
+ // Lower the fanning point without swinging the arm to the side. A small
+ // forward support keeps the IK from drawing the lowered grip into the chin.
+ const fan=[.055,-.195,.465].map((x,i)=>x+wave*stroke[i]);
  // The outer return tips the blade away from the head; the inward stroke
  // brings the blade upright. Positive Z tilt keeps the upper edge clear.
- const theta=(42-28*wave)*Math.PI/180;
+ const theta=(52-28*wave)*Math.PI/180;
  const rockingAxis=[Math.sin(tilt)*Math.cos(theta),Math.cos(tilt)*Math.cos(theta),Math.sin(theta)];
- const ready=[.105,.005,.27],hit=[.175,-.195+rebound,.28];
+ const ready=[.105,-.045,.31],hit=[.175,-.195+rebound,.28];
  const left=blend(blend(fan,ready,prep),hit,strike);
  return {tap,prep,strike,rest,left,right:[-.175,-.195,.28],
   // Rotate around the diagonal rim during each sweep; keep that rim angle fixed.
   axis:rockingAxis,rim,stroke,
   restAxis:[-.10,.10,.99],
-  leftRoot:[.075,-.008,.18-.035*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
+  leftRoot:[.075,-.008,.18+(.08-.015*wave)*(1-strike)-.035*strike],rightRoot:[-.075,-.008,.14+.03*strike]};
 }
 const royalShoulderRest=new WeakMap();
 function applyRoyalShoulder(T,arm,shift,amount){

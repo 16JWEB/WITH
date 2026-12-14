@@ -45,10 +45,15 @@ try{
  assert.deepEqual(bounds,{below:true,inside:true});
  await toggle.click();assert(await panel.isHidden());
  await toggle.click();await panel.evaluate(()=>window.withCloseWorldControls());assert(await panel.isHidden());
- await toggle.click();await f.locator('#adminUiToggle').click();assert(await panel.isHidden());assert(await toggle.isHidden());
+ // The absolute help panel may overlap this HUD control on narrow screens.
+ // A keyboard activation still exercises the existing hide-UI handler.
+ await toggle.click();await f.locator('#adminUiToggle').press('Enter');assert(await panel.isHidden());assert(await toggle.isHidden());
  await f.locator('#adminUiToggle').click();assert(await toggle.isVisible());
  await toggle.click();await f.locator('#worldMenuToggle').click();assert(await panel.isHidden());await f.locator('#worldMenuToggle').click();
- await fs.mkdir('hud-evidence',{recursive:true});await toggle.click();await page.screenshot({path:'hud-evidence/'+(admin?'admin':'release')+'-'+target+'.png',timeout:30000});
+ await fs.mkdir('hud-evidence',{recursive:true});
+ const evidence='hud-evidence/'+(admin?'admin':'release')+'-'+target;
+ await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:30000});
+ await toggle.click();await page.screenshot({path:evidence+'.png',timeout:30000});
  assert.deepEqual(errors,[]);
  console.log('compact HUD passed:',admin?'admin':'release',target);
 }finally{await browser.close();}

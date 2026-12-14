@@ -6,7 +6,7 @@ import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
 import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
-import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=arrest-v008';
+import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=arrest-v008-admin305';
 export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70,reviewClearance=true}={}){
  const [response,headTrack]=await Promise.all([fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)),loadArrest2Head()]);
  if(!response.ok)throw Error('Arrest2 shared source unavailable');

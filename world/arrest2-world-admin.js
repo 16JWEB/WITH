@@ -1,13 +1,13 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-v006-admin303';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-v008-admin305';
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';
 import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=admin304';
 import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=admin304';
 
-import {bindArrestMeshTargets} from './arrest2-mesh-target-review.mjs';
+import {bindArrestMeshTargets} from './arrest2-mesh-target-review.mjs?v=admin305';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
@@ -19,10 +19,10 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-v006-admin303');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-v008-admin305');
         motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch});
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-v006-admin303');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-v008-admin305');
         // Felix has wider knuckle spacing in its native PMX bind.
         motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:characterId==='felix'?.30:.70});
     }else{

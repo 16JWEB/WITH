@@ -86,7 +86,7 @@
 #benchAction{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;min-height:42px;background:#233d36ed;border-color:#aec9b0;color:#fff;font-size:13px;box-shadow:0 3px 12px #0003;white-space:nowrap}#benchAction[hidden]{display:none}#houseAction{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#263c34ed;color:white;border:1px solid #c5e6d4;border-radius:9px;padding:7px 12px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#houseAction[hidden]{display:none}#arcadeAction{position:absolute;z-index:3;transform:translate(-50%,-100%);min-height:42px;padding:7px 14px;background:#6f4227f5;color:#fff5df;border:1px solid #ffdc96;border-radius:10px;white-space:nowrap;font-weight:800;box-shadow:0 3px 12px #0005}#arcadeAction[hidden]{display:none}@media(any-pointer:coarse){#benchAction{bottom:14px;max-width:calc(100% - 180px);padding:8px 10px;font-size:12px;white-space:normal}} 
 #atmosphereToggle{font-size:12px;min-height:34px;padding:6px 10px}#atmospherePanel{margin:0 0 10px;padding:10px;border:1px solid #40586d;border-radius:10px;background:#1a2a3b;display:flex;flex-wrap:wrap;align-items:center;gap:10px}#atmosphereToggle[hidden],#atmospherePanel[hidden],#weatherChoices[hidden]{display:none}.atmosphereChoices{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.atmosphereChoices strong{font-size:12px;margin-right:3px}.atmosphereChoices button{font-size:12px;padding:6px 10px;min-height:34px}.atmosphereChoices button[aria-pressed="true"]{background:#426655;border-color:#9ddbc2;color:#fff}
 
-#worldOrientation{display:none;align-items:center;gap:4px;margin-left:auto;flex:none;flex-wrap:nowrap}#worldOrientation button{font-size:12px;min-height:34px;padding:6px 9px;white-space:nowrap;touch-action:manipulation}#worldOrientation button[aria-pressed="true"]{background:#234c42;border-color:#8ce9c6;color:#a9f7d9}
+#worldOrientation{display:none;align-items:center;gap:4px;margin-left:auto;flex:none;flex-wrap:nowrap}:is(#worldOrientation button,#worldHelpToggle){font-size:12px;min-height:34px;padding:6px 9px;white-space:nowrap;touch-action:manipulation} :is(#worldOrientation button[aria-pressed="true"],#worldHelpToggle[aria-expanded="true"]){background:#234c42;border-color:#8ce9c6;color:#a9f7d9}
 #worldOrientationHint{position:absolute;top:calc(100% + 4px);right:0;z-index:6;max-width:min(100%,320px);padding:7px 10px;border:1px solid #50647c;border-radius:8px;background:#1a2a3b;color:#e3edf9;font-size:11px;line-height:1.4;pointer-events:none}#worldOrientationHint[hidden]{display:none}
 .atmosphereCompact{display:none}
 #atmosphereToggle:not([hidden]){display:inline-flex;align-items:center;gap:3px}
@@ -99,16 +99,16 @@
  #worldBack{font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
  #worldOrientation{display:inline-flex;gap:4px}
  #atmosphereToggle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 7px;touch-action:manipulation}
- #worldOrientation button{padding:5px 7px;min-height:36px}
+ :is(#worldOrientation button,#worldHelpToggle){padding:5px 7px;min-height:36px}
 }
 @media(any-pointer:coarse) and (max-width:550px),(pointer:coarse) and (max-width:550px){
  header{gap:4px}header h1{font-size:14px}header h1 small{font-size:10px}.worldVersionPrefix{display:none}
  #worldBack{font-size:13px}#worldOrientation{gap:3px;margin-left:auto}
- #worldOrientation button{font-size:12px;padding:5px 8px;min-width:40px;min-height:36px}.orientationSuffix{display:none}
+ :is(#worldOrientation button,#worldHelpToggle){font-size:12px;padding:5px 8px;min-width:40px;min-height:36px}.orientationSuffix{display:none}
  #atmosphereToggle{font-size:11px;padding:5px 6px;min-height:36px}.atmosphereFull{display:none}.atmosphereCompact{display:inline}
 }
 @media(any-pointer:coarse) and (max-width:330px),(pointer:coarse) and (max-width:330px){
- header{gap:3px}#worldOrientation button{padding:5px 5px;min-width:36px}#atmosphereToggle{padding:5px 4px}
+ header{gap:3px}:is(#worldOrientation button,#worldHelpToggle){padding:5px 5px;min-width:36px}#atmosphereToggle{padding:5px 4px}
 }
 
 /* Half-transparent top HUD surfaces; retain opaque labels, icons and hit areas.
@@ -148,10 +148,10 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
 #stage #skillPanel>small,#stage .destination-heading{cursor:grab;touch-action:none;user-select:none}
 #stage #skillPanel>small::before,#stage .destination-heading strong::before{content:"⠿ ";color:#776394}
 @media(any-pointer:coarse) and (orientation:landscape){#stage #worldMenuButtons.world-unified>button{min-height:30px!important}}
-</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><link rel="stylesheet" href="../with-theme.css?v=3"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><link rel="stylesheet" href="../with-theme.css?v=4-help-button"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
 <style id="world-compact-hud">/* Shared compact HUD and safe viewport fit for touch devices. */
 #worldHelpRow{display:flex;align-items:center;gap:4px;position:relative;max-width:100%;pointer-events:none;margin-left:auto;flex:none;z-index:16}html body #worldHelpRow+#worldOrientation{margin-left:0}
-html body #worldHelpToggle{min-height:30px;padding:4px 8px;font-size:11px;line-height:1.25;font-weight:750;white-space:nowrap;background:#4a3e66d9;color:#f7efff;border:1px solid #ad98ca;border-radius:8px;pointer-events:auto;touch-action:manipulation}
+#worldHelpToggle{pointer-events:auto}
 #worldHelpPanel{position:absolute;top:calc(100% + 5px);right:0;z-index:16;box-sizing:border-box;width:min(290px,calc(100vw - 36px));max-width:var(--world-help-width,290px);max-height:var(--world-help-height,220px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 12px;background:#f7effbfa;color:#49325e;border:1px solid #ad98ca;border-radius:10px;box-shadow:0 4px 15px #21173540;font-size:12px;line-height:1.45;pointer-events:auto}
 #worldHelpPanel[hidden],main:has(#stage.admin-ui-hidden) #worldHelpToggle,main:has(#stage.admin-ui-hidden) #worldHelpPanel{display:none!important}
 #worldHelpPanel strong{display:block;margin-bottom:4px}
@@ -165,7 +165,7 @@ html body>main>.bar .desktop-help,html body>main>.bar .mobile-help{display:none!
  html:has(#worldBack),html:has(#worldBack) body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
  html:has(#worldBack) body>main{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;height:100dvh;max-height:100%;min-height:0;overflow:hidden;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
  html:has(#worldBack) body>main>header{flex:0 0 auto;min-height:0;margin-bottom:4px;gap:4px}
- html:has(#worldBack) body>main>header #worldOrientation button,html:has(#worldBack) body>main>header #atmosphereToggle{min-height:32px;padding-top:3px;padding-bottom:3px}
+ html:has(#worldBack) body>main>header :is(#worldOrientation button,#worldHelpToggle),html:has(#worldBack) body>main>header #atmosphereToggle{min-height:32px;padding-top:3px;padding-bottom:3px}
  html:has(#worldBack) body>main>#atmospherePanel{flex:0 1 auto;max-height:25%;min-height:0;overflow:auto;touch-action:pan-y;margin-bottom:4px}
  html:has(#worldBack) body>main>#stage{flex:1 1 0;height:auto;min-height:0;max-height:none}
  html:has(#worldBack) body>main>.bar{display:none!important}
@@ -176,7 +176,7 @@ html body>main>.bar .desktop-help,html body>main>.bar .mobile-help{display:none!
  #stage #worldCoinBalance img{width:18px;height:18px}
  #stage #skillMenu{top:7px;right:7px}
  #stage #worldMenuButtons.world-unified>#worldMenuToggle{min-height:36px;padding:4px 8px}
- #stage #adminUiToggle,html body #worldHelpToggle{min-height:32px;padding:4px 7px} @media(max-width:550px){html body #worldHelpToggle{padding:3px 5px;font-size:11px}}
+ #stage #adminUiToggle{min-height:32px;padding:4px 7px}
  #worldHelpPanel .world-help-mobile{display:block}
  #worldHelpPanel .world-help-desktop{display:none}
  #stage #touchControls{--action-bottom:max(22px,env(safe-area-inset-bottom))}
@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=royal-fan-low314207');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=help-button315208');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';

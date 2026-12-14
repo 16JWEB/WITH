@@ -1,0 +1,3 @@
+# Apprentice face draft 01 (development only)
+
+Source: pixiv HairSample_Female, CC0 (official VRoid FAQ: https://vroid.pixiv.help/hc/en-us/articles/4402614652569). Actual VRM metadata confirms CC0, Git blob 0e5235f9a7972fbcbceb74960479b208c27a8707. Face 2,361 vertices, 3,158 triangles, 41 morph targets. Source face mesh, skin and UV kept; red iris and purple brow draft and minor smile, no body or hair. Source LENI assets not copied. GLB is unlit baseline, not PMX parity. Visual likeness and side profile need review. No production files modified. Workflow produces GLB and five actual WebGL views as an artifact. Do not merge or deploy until user quality approval.

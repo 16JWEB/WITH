@@ -1,0 +1,27 @@
+name: Apprentice isolated face draft
+on:
+  push:
+    branches: [dev/apprentice-face-base-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  face:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 development/apprentice/build_face.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 >/tmp/face-http.log 2>&1 &
+          node development/apprentice/render_face.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apprentice-face-draft01
+          path: apprentice-face-evidence/

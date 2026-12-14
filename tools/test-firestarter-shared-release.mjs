@@ -38,7 +38,7 @@ assert.equal(clip.fps,60);assert.equal(clip.count,962);assert.equal(clip.support
 assert.equal(clip.count/clip.fps,FIRESTARTER_DURATION);
 assert.equal(FIRESTARTER_TRACK.audio,danceAssetURL(FIRESTARTER_RELEASE.audio).href);
 assert.equal(data(FIRESTARTER_RELEASE.audio).subarray(4,8).toString(),'ftyp');
-assert(canPurchaseDance('firestarter'));assert(!canPurchaseDance('arrest2'));
+assert(canPurchaseDance('firestarter'));assert(canPurchaseDance('arrest2'));assert(!canPurchaseDance('arrest'));
 const material=new T.MeshStandardMaterial(),player=new T.Group(),rig=new T.Group();player.add(rig);
 const body=new T.Mesh(new T.SphereGeometry(.55,24,16),material);body.position.y=.75;rig.add(body);
 const limbs=[-1,1].map(side=>{const arm=makeLimb(T,material,{side,kind:'arm'}),leg=makeLimb(T,material,{side,kind:'leg'});rig.add(arm.group,leg.group);return {side,arm,leg};});

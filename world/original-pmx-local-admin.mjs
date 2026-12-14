@@ -1,3 +1,5 @@
+import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head70-review1';
+import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=landing-target1';
@@ -202,6 +204,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    mesh.updateMatrixWorld(true);
    const bounds=new T.Box3().setFromObject(mesh,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
    if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 계산 실패');
+   if(adminArrestV005Enabled())applyPmxHeadProportion(T,mesh,.7);
    const group=new T.Group();group.name='Local original PMX';const targetHeight=id==='leni'?2.5:2.7;group.scale.setScalar(targetHeight/(size.y*player.scale.y));
    mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.castShadow=true;mesh.receiveShadow=false;mesh.frustumCulled=false; // PMX-only self-shadow isolation; keep ground shadow.
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);

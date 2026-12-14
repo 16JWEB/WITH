@@ -1,6 +1,8 @@
+import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head70-review1';
+import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 // Independent PMX member adapter. Each member owns its skeleton and pose drivers.
 // ZIP bytes may be shared within a formation, but mutable meshes and bones never are.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=roadsole1';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=head70-review1';
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=10';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=roadsole1';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';
@@ -24,6 +26,7 @@ export async function createIndependentPmxMember(T,{id,root,playerScale,assets,c
   mesh=await loadOriginalPmx(T,file);if(!canAccess())throw Error('Formation cancelled');
   mesh.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(mesh,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   if(!Number.isFinite(size.y)||size.y<.001)throw Error('Invalid character bounds');
+  if(adminArrestV005Enabled())applyPmxHeadProportion(T,mesh,.7);
   group=new T.Group();group.name='Independent '+id;group.scale.setScalar((id==='leni'?2.5:2.7)/(size.y*Math.max(.001,playerScale)));
   mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=false;
   for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){m.color?.multiplyScalar(.88);if(Number.isFinite(m.emissiveIntensity))m.emissiveIntensity*=.82;}

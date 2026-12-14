@@ -6,6 +6,10 @@ on:
       - 'world/arrest2-core-review.mjs'
       - 'world/arrest2-pelvis-review.mjs'
       - 'world/arrest2-overhead-review.mjs'
+      - 'world/arrest2-mesh-target-review.mjs'
+      - 'world/motion-mesh-profile.mjs'
+      - 'world/arrest2-quick-fix.mjs'
+      - 'tools/test-arrest-v008-hand-cue.mjs'
       - 'world/pmx-body-clearance.mjs'
       - 'tools/test-arrest-v006-native-review.mjs'
       - 'world/arrest2-upper-body-review.mjs'
@@ -43,6 +47,9 @@ jobs:
           node --check world/arrest2-core-review.mjs
           node --check world/arrest2-pelvis-review.mjs
           node --check world/arrest2-overhead-review.mjs
+          node --check world/arrest2-mesh-target-review.mjs
+          node --check world/motion-mesh-profile.mjs
+          node tools/test-arrest-v008-hand-cue.mjs
           node tools/test-arrest-v006-upper-body.mjs
       - run: npx playwright install --with-deps chromium
       - run: |

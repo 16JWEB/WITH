@@ -7,7 +7,7 @@ import {createDynamicHand} from './arrest2-dynamic-hand.js?v=bindspace1';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
-import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm,joinArrest2IndexMiddle} from './arrest2-quick-fix.mjs?v=pmx-head1';
+import {arrest2FingerAngles,arrest2HandCue,aimArrest2Arm,joinArrest2IndexMiddle} from './arrest2-quick-fix.mjs?v=arrest-v008';
 
 const stride=219,header=12,units=8192;
 const clipRequests=new Map();
@@ -22,7 +22,7 @@ function applyArrestHand(T,{skin,hand,original,side},seconds,sourceAmount,orient
  for(const [i,digit] of hand.digits.entries())for(const [j,bone] of digit.bones.entries()){
   orient(bone.quaternion);
   if(cue){
-   const spread=j===0?(side==='right'?-1:1)*(i===0?(cue.pose==='threeFinger'?.25:promise*.38):i===4?-promise*.22:0):0;
+   const spread=j===0?(side==='right'?-1:1)*(i===0?(cue.pose==='threeFinger'?.25:promise*(arrestV006Enabled()?0:.38)):i===4?-promise*.22:0):0;
    pose.setFromEuler(euler.set(-bends[i][j],0,spread));
    if(cue.weight>=1-1e-8)bone.quaternion.copy(pose);
    else bone.quaternion.slerp(pose,cue.weight);

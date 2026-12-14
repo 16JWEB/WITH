@@ -1,3 +1,4 @@
+import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 const waistSections=[[0,6.18],[9.95,13.25]];
 const threeFingerSections=[[7.06,9.55],[26.55,39.50]];
 const pinky=[13.67,17.05];
@@ -59,16 +60,21 @@ const poses={
     whistle:[[.36,.68,.57],[.75,.72,.51],curled,curled,curled],
 };
 
-export function arrest2FingerAngles(pose,promise=0,grip=1){
-    const from=promise?poses.promise:grip<1?poses.fist:null;
+// V008 user correction: only pinky extended during the promise cue.
+// Preserve legacy public motion until the new candidate is approved.
+export function arrest2FingerAngles(pose,promise=0,grip=1,{review=adminArrestV005Enabled()}={}){
+    const promisePose=review?poses.pinky:poses.promise;
+    const from=promise?promisePose:grip<1?poses.fist:null;
     const weight=promise||1-grip;
-    const target=poses[pose];
+    const target=pose==='promise'?promisePose:poses[pose];
+    // Exact endpoints avoid floating-point cancellation at full cue weight.
+    if(from&&weight===1)return from;
     return from?target.map((digit,i)=>digit.map((angle,j)=>angle+(from[i][j]-angle)*weight)):target;
 }
 
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 
-export function aimArrest2Arm(T,upper,forearm,wrist,target,weight){
+export function aimArrest2Arm(T,upper,forearm,wrist,target,weight,elbowPole=null){
     upper.updateWorldMatrix(true,true);
     const origin=upper.getWorldPosition(new T.Vector3());
     const elbow=forearm.getWorldPosition(new T.Vector3());
@@ -80,7 +86,7 @@ export function aimArrest2Arm(T,upper,forearm,wrist,target,weight){
     const axis=delta.multiplyScalar(1/length);
     const reach=clamp(length,Math.abs(a-b)+1e-5,a+b-1e-5);
     const parallel=(a*a+reach*reach-b*b)/(2*reach);
-    const plane=elbow.clone().sub(origin);
+    const plane=(elbowPole??elbow).clone().sub(origin);
     plane.addScaledVector(axis,-plane.dot(axis));
     if(plane.lengthSq()<1e-8){
         plane.set(0,0,-1).applyQuaternion(upper.parent.getWorldQuaternion(new T.Quaternion()));
@@ -225,7 +231,7 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70}={}){
             const promise=cue.pose==='promise'?1:cue.promise??0;
             part.fingers.forEach((chain,i)=>chain.forEach(({bone,axis,spread,rest},j)=>{
                 const target=rest.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,bends[i][j]));
-                if(spread&&promise)target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
+                if(spread&&promise&&(!adminArrestV005Enabled()||i!==0))target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
                 if(cue.weight>=1-1e-8)bone.quaternion.copy(target);else bone.quaternion.slerp(target,cue.weight);
             }));
             if(cue.pose==='threeFinger'){

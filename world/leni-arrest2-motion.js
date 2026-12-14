@@ -1,6 +1,7 @@
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
 import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=pmx-head1';
+import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
 
 export function decodeLeniArrest2(T,buffer,rig){
     const view=new DataView(buffer);
@@ -48,7 +49,7 @@ export async function bindLeniArrest2(T,rig){
     const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-support-v004',import.meta.url);
     const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
     if(!response.ok)throw Error('Leni motion unavailable');
-    const clip=decodeLeniArrest2(T,await response.arrayBuffer(),rig);
+    const clip=decodeLeniArrest2(T,adminArrestV005Buffer(await response.arrayBuffer(),'leni'),rig);
     const mixer=new T.AnimationMixer(rig);
     const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65});
     const applyHead=bindArrest2Head(T,rig,headTrack);

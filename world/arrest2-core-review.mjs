@@ -4,7 +4,8 @@
 import {arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
 export const CORE_REVISION='v006-core-review1';
-const keys=[.518,.675,.823,1.352,1.787,1.637,1.149,.595,.635,.826,.381,.448,1.280,1.109,.303,.098,.035,.071];
+// Recomputed directly from the committed 10Hz reference and WDC2 source.
+const keys=[0.43969,0.60305,0.92174,1.35242,1.65533,1.70543,1.03187,0.73877,0.6619,0.67817,0.4382,0.65299,1.0687,0.99227,0.535,-0.04991,0.14623,0.01117];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function coreRollDegrees(t){
  if(!Number.isFinite(t)||t<=4.5||t>=6.2)return 0;
@@ -48,8 +49,8 @@ export function bindArrestCoreReview(T,rig,{enabled=arrestV006Enabled()}={}){
    const palm=Math.max(...arms.map((a,i)=>world(a[2]).angleTo(targets[i].q)));
    const dir=Math.max(...arms.flatMap((a,i)=>direction(a).map((v,j)=>v.angleTo(targets[i].dirs[j])*180/Math.PI)));
    const headDelta=world(head).angleTo(headQ),delta=roll()-baseRoll;
-   if(![foot,hand,palm,dir,headDelta,delta].every(Number.isFinite)||foot>length*1e-5||hand>length*.005||palm>1e-5||headDelta>1e-5||dir>2.000001||delta<=1e-5||delta>2.1)continue;
-   stats.accepted++;stats.maxRoll=Math.max(stats.maxRoll,delta);stats.maxFootDrift=Math.max(stats.maxFootDrift,foot);stats.maxHandDrift=Math.max(stats.maxHandDrift,hand/length);stats.maxDirectionChange=Math.max(stats.maxDirectionChange,dir);stats.maxPalmChange=Math.max(stats.maxPalmChange,palm);stats.maxHeadChange=Math.max(stats.maxHeadChange,headDelta);return;
+   if(![foot,hand,palm,dir,headDelta,delta].every(Number.isFinite)||foot>length*1e-5||hand>length*.005||palm>1e-5||headDelta>1e-5||dir>2.000001||delta*deg<=0||Math.abs(delta)<=1e-5||Math.abs(delta)>2.1)continue;
+   stats.accepted++;stats.maxRoll=Math.max(stats.maxRoll,Math.abs(delta));stats.maxFootDrift=Math.max(stats.maxFootDrift,foot);stats.maxHandDrift=Math.max(stats.maxHandDrift,hand/length);stats.maxDirectionChange=Math.max(stats.maxDirectionChange,dir);stats.maxPalmChange=Math.max(stats.maxPalmChange,palm);stats.maxHeadChange=Math.max(stats.maxHeadChange,headDelta);return;
   }
   clear();stats.rejected++;
  }

@@ -24,7 +24,7 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  if(![shoulderWidth,hipWidth,neckHeight].every(x=>Number.isFinite(x)&&x>1e-5))return null;
  const headRadius=Math.min(shoulderWidth*.25,neckHeight*.8);
  const trunkRadius=Math.min(shoulderWidth,hipWidth)*.28;
- const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0,protected:0,clearFastPath:0,poseChecks:0};
+ const stats={frames:0,attempted:0,corrected:0,residual:0,maxBefore:0,maxAfter:0,maxCorrectionDegrees:0,maxCorrectionStepDegrees:0,resets:0,protected:0,clearFastPath:0,poseChecks:0,directionRejected:0,directionBackoffAccepted:0,directionBackoffTrials:0,totalBefore:0,totalAfter:0,maxAcceptedDirectionIncrease:0};
  function measure(side){
   stats.poseChecks++;
   const [upper,elbow,wrist]=side.arm;
@@ -49,20 +49,21 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
  const history=new Map(),maxAngle=8*Math.PI/180,rate=180*Math.PI/180;
  let previous=null;
  function reset(){history.clear();previous=null;stats.resets++;}
- function apply(seconds,{protectSide=()=>false}={}){
+ function apply(seconds,{protectSide=()=>false,directionScore=null,maxDirectionIncrease=2}={}){
   const dt=previous===null?1/60:seconds-previous;
   if(!Number.isFinite(dt)||dt<0||dt>.15)reset();
   const step=rate*Math.max(0,Math.min(.05,previous===null?1/60:seconds-previous));
   previous=seconds;stats.frames++;refresh();
   for(const side of sides){
    const first=measure(side),depth=first?.depth??0;
-   if(first){stats.attempted++;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}
-   if(protectSide(side)){history.delete(side);if(first){stats.protected++;stats.residual++;stats.maxAfter=Math.max(stats.maxAfter,depth/shoulderWidth);}continue;}
+   if(first){stats.attempted++;stats.totalBefore+=depth/shoulderWidth;stats.maxBefore=Math.max(stats.maxBefore,depth/shoulderWidth);}
+   if(protectSide(side)){history.delete(side);if(first){stats.protected++;stats.residual++;stats.totalAfter+=depth/shoulderWidth;stats.maxAfter=Math.max(stats.maxAfter,depth/shoulderWidth);}continue;}
    const prior=history.get(side);
    // No candidate correction or carry-over: leave the sampled source pose untouched.
    if(!first&&(!prior||prior.every(q=>Math.abs(q.w)>=1-1e-12))){history.delete(side);stats.clearFastPath++;continue;}
    const [upper,elbow,wrist]=side.arm;
    const saved=side.arm.map(b=>b.quaternion.clone()),hand=wrist.getWorldQuaternion(Q());
+   const beforeDirection=directionScore?.(side);
    const previousCorrection=prior??[Q(),Q()];
    const wanted=[Q(),Q()];
    if(first){
@@ -71,17 +72,41 @@ export function createPmxBodyClearance(T,rig,{sides,head,neck,pelvis,aimArm}){
     aimArm(T,upper,elbow,wrist,rig.localToWorld(target),.8);
     for(let i=0;i<2;i++)wanted[i].copy(saved[i]).invert().multiply(side.arm[i].quaternion).normalize();
    }
-   const applied=wanted.map((q,i)=>previousCorrection[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
-   for(let i=0;i<2;i++)side.arm[i].quaternion.copy(saved[i]).multiply(applied[i]).normalize();
-   upper.updateWorldMatrix(false,true);
-   wrist.quaternion.copy(wrist.parent.getWorldQuaternion(Q()).invert().multiply(hand)).normalize();
-   wrist.updateWorldMatrix(false,true);
-   let remaining=measure(side)?.depth??0;
+   const proposed=wanted.map((q,i)=>previousCorrection[i].clone().rotateTowards(Q().rotateTowards(q,maxAngle),step));
+   let applied=proposed.map(q=>q.clone());
+   function evaluate(correction){
+    for(let i=0;i<2;i++)side.arm[i].quaternion.copy(saved[i]).multiply(correction[i]).normalize();
+    upper.updateWorldMatrix(false,true);
+    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(Q()).invert().multiply(hand)).normalize();
+    wrist.updateWorldMatrix(false,true);
+    const remaining=measure(side)?.depth??0;
+    const afterDirection=directionScore?.(side);
+    const directionIncrease=beforeDirection&&afterDirection?Math.max(...afterDirection.map((v,i)=>v-beforeDirection[i])):0;
+    const directionBad=!!directionScore&&(!Number.isFinite(directionIncrease)||directionIncrease>maxDirectionIncrease+1e-7);
+    const valid=!directionBad&&Number.isFinite(remaining)&&remaining<=depth+1e-7&&(!first||remaining<depth-1e-7);
+    return {remaining,directionIncrease,directionBad,valid};
+   }
+   let trial=evaluate(applied);
+   // The original policy discarded the entire correction when the source
+   // arm direction exceeded its 2-degree error budget. Try bounded fractions
+   // of the very same candidate instead; no change for other dance callers.
+   if(directionScore&&first&&!trial.valid){
+    if(trial.directionBad)stats.directionRejected++;
+    for(const fraction of [.5,.25,.125,.0625]){
+     const partial=proposed.map(q=>Q().slerp(q,fraction));
+     if(partial.some((q,i)=>q.angleTo(previousCorrection[i])>step+1e-7))continue;
+     stats.directionBackoffTrials++;
+     const result=evaluate(partial);
+     if(result.valid){applied=partial;trial=result;stats.directionBackoffAccepted++;break;}
+    }
+   }else if(trial.directionBad)stats.directionRejected++;
+   let remaining=trial.remaining;
    // Never trade collision safety for continuity; a rejected candidate reverts to source.
-   if(!Number.isFinite(remaining)||remaining>depth+1e-7||(first&&remaining>=depth-1e-7)){
+   if(!trial.valid){
     side.arm.forEach((b,i)=>b.quaternion.copy(saved[i]));upper.updateWorldMatrix(false,true);
     remaining=depth;applied.forEach(q=>q.identity());
-   }else if(first)stats.corrected++;
+   }else{if(first)stats.corrected++;stats.maxAcceptedDirectionIncrease=Math.max(stats.maxAcceptedDirectionIncrease,trial.directionIncrease);}
+   stats.totalAfter+=remaining/shoulderWidth;
    if(first&&remaining>1e-6)stats.residual++;
    stats.maxAfter=Math.max(stats.maxAfter,remaining/shoulderWidth);
    for(let i=0;i<2;i++){

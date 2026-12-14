@@ -1,18 +1,24 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';
-import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-knee-v005-admin1';
+import {bindLiveUsagiArrest,loadArrestMotion} from './usagi-arrest-player.js?v=arrest-v006-admin303';
+
+import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
+import {bindArrestCoreReview} from './arrest2-core-review.mjs';
+import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs';
 
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0}){
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true}){
     const nativeRig=characterId!=='usagi';
+    const patch=await loadArrestUpperBody(characterId);
+    if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-knee-v005-admin1');
-        motion=await bindLeniArrest2(T,original);
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-v006-admin303');
+        motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch});
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-knee-v005-admin1');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-v006-admin303');
         // Felix has wider knuckle spacing in its native PMX bind.
         motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:characterId==='felix'?.30:.70});
     }else{
@@ -26,13 +32,17 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     }
 
     const floorGuard=nativeRig?createArrest2FloorGuard(T,{mesh:original,player:parent,groundHeightAt}):createUsagiArrest2FloorGuard(T,{rig:original,limbs,player:parent,groundHeightAt});
-    function apply(seconds){floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);}
+    let applyUpper,core,pelvis;
+    if(nativeRig&&pelvisReview)pelvis=bindArrestPelvisReview(T,original);
+    if(nativeRig&&coreReview)core=bindArrestCoreReview(T,original);
+    try{applyUpper=bindArrestUpperBody(T,original,limbs,characterId,patch);}catch(e){floorGuard?.dispose();motion.dispose();throw e;}
+    function apply(seconds){pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();motion.apply(seconds);floorGuard?.apply(characterId==='felix'?motion.groundClearance(seconds):null);applyUpper?.apply(seconds);core?.apply(seconds);pelvis?.apply(seconds);}
     const applyLoopTransition=motion.applyLoopTransition?(progress)=>{
-        floorGuard?.clear();
+        pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.clear();
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,apply,applyLoopTransition,dispose(){floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,pelvisRevision:pelvis?.revision??null,pelvisStats:pelvis?.stats??null,apply,applyLoopTransition,dispose(){pelvis?.clear();core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 
@@ -90,6 +100,9 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         return {
             get active(){return active;},
             get time(){return audio.currentTime;},
+            get upperBodyRevision(){return motion.upperBodyRevision;},
+            get coreRevision(){return motion.coreRevision;},
+            get pelvisRevision(){return motion.pelvisRevision;},
             tick(){
                 if(!active)return;
                 if(endedAt!==null&&motion.applyLoopTransition){

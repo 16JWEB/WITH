@@ -4,9 +4,10 @@ import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-he
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
+import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
 import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
-export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={}){
+export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70,reviewClearance=true}={}){
  const [response,headTrack]=await Promise.all([fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)),loadArrest2Head()]);
  if(!response.ok)throw Error('Arrest2 shared source unavailable');
  const clip=decodeSharedDance(adminArrestV005Buffer(await response.arrayBuffer(),'shared'));
@@ -60,6 +61,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={
  const sourceLeg=[];for(let i=0;i<clip.count;i+=12){for(const s of sides){sourceLeg.push(sourcePoint(i,s.hip).distanceTo(sourcePoint(i,s.knee))+sourcePoint(i,s.knee).distanceTo(sourcePoint(i,s.ankle)));}}sourceLeg.sort((a,b)=>a-b);
  const scale=targetLeg/sourceLeg[Math.floor(sourceLeg.length/2)];if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid source scale');
  const teaching=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap});
+ const reviewV006=createArrestV006Native(T,rig,{clearanceEnabled:reviewClearance}),v006=arrestV006Enabled();
  if(teaching.mappedHands!==2)throw Error('Teaching requires both 15-joint PMX hands');
  const diagnostics={source:'arrest2-shared.motion',teachingHands:teaching.mappedHands,frames:0,authoredFrames:0,contactSamples:0,maxBoneDrift:0,maxFootPitch:0,cutResets:0};
  function aim(b,child,d){
@@ -101,7 +103,7 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={
    if(contact){diagnostics.contactSamples++;if(!s.lastContact||!s.anchor)s.anchor=goal.clone();goal.x=s.anchor.x;goal.z=s.anchor.z;}
    else s.anchor=null;
    s.lastContact=contact;solve(s.leg,lp,goal,150);if(s.regular)solve(s.regular,lp,goal,150);
-   const fd=vec(points[s.heel],points[s.toe]),pitch=clamp(Math.atan2(fd.y,Math.hypot(fd.x,fd.z)),(contact?-12:-65)*rad,(contact?12:65)*rad);
+   const fd=vec(points[s.heel],points[s.toe]),pitch=arrestV006FootPitch(seconds,s.index,contact,Math.atan2(fd.y,Math.hypot(fd.x,fd.z))/rad,v006)*rad;
    fd.y=0;if(fd.lengthSq()>1e-8){fd.normalize();const z=fd.multiplyScalar(Math.cos(pitch)).add(V().set(0,Math.sin(pitch),0));const x=V().set(0,1,0).cross(z).normalize(),up=z.clone().cross(x).normalize();const fq=frame(up,x);orient(s.footCal,fq);orient(s.regularFoot,fq);}
    diagnostics.maxFootPitch=Math.max(diagnostics.maxFootPitch,Math.abs(pitch)/rad);
    const fingers=Array.from({length:5},(_,k)=>[3,2,1,0].map(j=>points[s.wrist-20+k*4+j]));
@@ -111,6 +113,11 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={
   // All additional user-taught timing and finger shapes are evaluated here,
   // on this character's native palm axes, exactly as on Leni.
   teaching(seconds);
+  // Judge additive arm correction against this frame's shared 3D source, not Leni's joint axes.
+  reviewV006(seconds,{directionScore:side=>{
+   const s=sides[side.index],ids=[s.shoulder,s.elbow,s.wrist];
+   return [0,1].map(k=>vec(p(s.arm[k]),p(s.arm[k+1])).angleTo(vec(points[ids[k]],points[ids[k+1]]))/rad);
+  }});
   diagnostics.frames++;if(ARREST2_SOURCE.authored.some(a=>inIntervals(a,i)))diagnostics.authoredFrames++;
   rig.updateWorldMatrix(true,true);rig.skeleton.update();
  }
@@ -127,6 +134,6 @@ export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70}={
   }
   return Math.max(0,low)*scale*Math.abs(rig.getWorldScale(V()).y)*(1-weight);
  }
- return {duration:clip.count/clip.fps,apply,groundClearance,diagnostics,dispose(){restore(original);rig.updateWorldMatrix(true,true);rig.skeleton.update();}};
+ return {duration:clip.count/clip.fps,upperBodyRevision:v006&&reviewClearance&&reviewV006.clearanceStats?'v006-felix-source-review2':null,clearanceStats:reviewV006.clearanceStats??null,apply,groundClearance,diagnostics,dispose(){restore(original);rig.updateWorldMatrix(true,true);rig.skeleton.update();}};
  }catch(e){restore(original);rig.updateWorldMatrix(true,true);throw e;}
 }

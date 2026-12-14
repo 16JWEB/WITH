@@ -1,3 +1,4 @@
+import {createArrestV006Usagi,arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {createArrestClearance} from './usagi-arrest-clearance.js';
 import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {polishUsagiClip} from './arrest2-motion-polish.mjs?v=1';
@@ -217,6 +218,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
  });
  const scratch=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3();
  const quickFix=product.id===ARREST2_MOTION.id;
+ const reviewV006=createArrestV006Usagi(T,rig,limbs,{enabled:quickFix&&arrestV006Enabled()});
  const separateArms=quickFix?createArrestClearance(T,rig,hands.map(({arm})=>arm)):null;
  const avoidBody=createBodyGuard(T,rig,rig.getObjectByName('Sculpted seamless head and body'));
  // The preview has different proportions. Preserve native offsets and bone lengths.
@@ -256,6 +258,7 @@ export function bindLiveUsagiArrest(T,rig,limbs,clip,product=ARREST_MOTION){
    const amount=applyArrestHand(T,entry,cueTime,value(),orient,quickFix);
    if(quickFix)avoidBody(entry.arm,entry.hand,entry.skin,amount,arrest2HandCue(cueTime,entry.side)?.pose==='threeFinger');
   }
+  if(!transition)reviewV006(seconds);
   rig.updateMatrixWorld(true);
  }
  return {duration:frameCount/fps,apply,applyLoopTransition(progress){

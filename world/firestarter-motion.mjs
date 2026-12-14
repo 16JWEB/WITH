@@ -6,6 +6,7 @@ import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand} from './arrest2-dynamic-hand.js';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
+import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -28,7 +29,7 @@ export function attachFirestarterSupport(clip,buffer){
     const header=new DataView(buffer);
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
-    return {...clip,support:new Uint8Array(buffer,8)};
+    return repairFirestarterSource({...clip,support:new Uint8Array(buffer,8)});
 }
 
 function envelope(T,clip,seconds){
@@ -268,7 +269,8 @@ export function createUsagiFirestarter(T,clip){
     return {group,duration:clip.count/clip.fps,apply(seconds){
         const p=sample(seconds),centre=hip(p);
         group.quaternion.identity();
-        group.position.copy(delta(origin,centre).multiply(new T.Vector3(.63,.42,.18)));
+        const d=delta(origin,centre),[x,z]=firestarterRootTravel(d.x,d.z);
+        group.position.set(x,d.y*.42,z);
         const lens=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9]));
         group.quaternion.slerp(lens,.78);
         group.parent?.getWorldQuaternion(facing)??facing.identity();
@@ -369,7 +371,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  return {duration:FIRESTARTER_DURATION,motion,apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
-  const desired=V().set(d.x*.63,0,d.z*.18);
+  const [travelX,travelZ]=firestarterRootTravel(d.x,d.z);
+  const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
   else{rig.position.x+=desired.x;rig.position.z+=desired.z;}
   const support=envelope(T,clip,seconds);

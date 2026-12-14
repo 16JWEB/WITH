@@ -2,7 +2,7 @@
 // When re-extracting, replace the paired motion/support files together. Bump revision for cache invalidation.
 // No UI changes are needed. Duration is checked against the decoded source.
 export const FIRESTARTER_RELEASE=Object.freeze({
- id:'firestarter',revision:'20261212-r1',duration:481/30,
+ id:'firestarter',revision:'20261214-r2-candidate',duration:481/30,
  motion:'./assets/motion/firestarter-shared.motion',
  support:'./assets/motion/firestarter-support.bin',
  audio:'./assets/firestarter/FIRESTARTER_reextract_20261212.m4a',

@@ -37,3 +37,26 @@ for(const [key,design] of Object.entries(ROYAL_FAN_DESIGNS)){
  assert(bounds.max.x-bounds.min.x>.034,key+' skirt collapsed');
  console.log(key, {samples:201,maxRingLinkCenterLineGapMM:maxTouch*1e3,maxFixedRingDriftMM:maxFixed*1e3,widthMM:(bounds.max.x-bounds.min.x)*1e3,thinRedCord:false});
 }
+
+// Layer correction must follow the exact silk mesh rather than moving the
+// artwork, ribbons, gold ribs or any geometry elsewhere on the fan.
+for(const compact of [false,true]){
+ for(const [key,design] of Object.entries(ROYAL_FAN_DESIGNS)){
+  const fan=createRoyalFanMesh(T,{compact,design});
+  const layer=fan.root.getObjectByName('Front silk motif above gold ribs');
+  const cloth=fan.root.getObjectByName('Continuous accordion silk leaf · shared seams');
+  assert(layer&&cloth,key);
+  assert.equal(layer.geometry,cloth.geometry);
+  assert.equal(layer.material.side,T.FrontSide);
+  assert.equal(layer.material.depthTest,true);
+  assert.equal(layer.material.depthWrite,false);
+  assert(layer.position.z>.00135&&layer.position.z<.003);
+  assert(layer.material.map!==cloth.material.map);
+  assert.equal(layer.visible,false);
+  fan.setOpen(.25);assert(layer.visible&&layer.material.opacity>0&&layer.material.opacity<1);
+  fan.setOpen(.5);assert.equal(layer.material.opacity,1);
+  fan.setOpen(1);assert.equal(layer.material.opacity,1);
+  fan.setOpen(0);assert.equal(layer.visible,false);
+ }
+}
+assert(!createRoyalFanMesh(T).root.getObjectByName('Front silk motif above gold ribs'));

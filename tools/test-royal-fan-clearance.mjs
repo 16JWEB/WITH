@@ -6,6 +6,7 @@ import {makeLimb} from '../world/rig-v3.js';
 import {createRoyalItem,stepRoyalItem,resetRoyalShoulders} from '../world/royal-costume-admin.mjs';
 import {ROYAL_FAN_TIMING as timing,sampleRoyalFan} from '../world/royal-fan-prototype.mjs';
 import './test-continuous-fan-leaf.mjs';
+import './test-hardware.mjs';
 const grad={addColorStop(){}};
 const ctx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
@@ -28,11 +29,12 @@ const sha=file=>{
 };
 const legacy=sha('../world/royal-costume-admin.mjs')==='b9d0727a7fd2c0d03c1e4de1111c0c6b240a53dae255561eb78970a3757a6596';
 const royalSHA=sha('../world/royal-costume-admin.mjs');
-const styledClassic=royalSHA==='5a0a022ec18d8c29d2e66f1ad1d14a92ccb93c084389b26e1b547bd56c359bab';
+const decorativeFront=royalSHA==='95caba6e5fe53d70019cc9ad1daf447b00e0f40151cd03244e0bc2dec57031bf';
+const styledClassic=decorativeFront||royalSHA==='5a0a022ec18d8c29d2e66f1ad1d14a92ccb93c084389b26e1b547bd56c359bab';
 const anchored=styledClassic||royalSHA==='7abc0ea6e885bb7efdbdf3c0119e784865d36017396e63c32b131716778469c7';
 const approvedLow=anchored||royalSHA==='ebeaf94b16cc45ecf4bc374152df19183b9bdb78bbf5264584dcd64e9167c76a';
 const pinned=legacy||approvedLow;
-if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),styledClassic?'b2f7f49ff4e83d54884714e1e87a69309a45e15e142f0ea202381ad6194473ee':anchored?'5c673fcba37ef2e2826ad99ba43a786e05ec01979e3d5dc190d18fb10c844c37':'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','pinned gold fan/tassel implementation changed');
+if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),decorativeFront?'cea129c4e6538ee97f9341b86f29cd3e617b751b97a0cdfe6ffb6efca9883a05':styledClassic?'b2f7f49ff4e83d54884714e1e87a69309a45e15e142f0ea202381ad6194473ee':anchored?'5c673fcba37ef2e2826ad99ba43a786e05ec01979e3d5dc190d18fb10c844c37':'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','pinned gold fan/tassel implementation changed');
 const legacySampleCounts=new Map([
  ['0:false',18898], ['0:true',14757], ['4:false',18942], ['4:true',14769],
  ['7:false',24472], ['7:true',19705], ['9:false',25779], ['9:true',20630],

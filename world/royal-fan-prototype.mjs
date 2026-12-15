@@ -92,6 +92,10 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
  const n=styled?(compact?18:22):(compact?14:20),r=.39,inner=.105,panels=[],ribs=[],spread=ROYAL_FAN_TIMING.spread;
  const add=(g,m,p=root)=>{const o=new T.Mesh(g,m);p.add(o);return o;};
  const continuous=styled&&design.continuousLeaf===true?createRoyalFanContinuousLeaf(T,{root,material:paper,ribs:n,compact,spread,radius:r,innerRadius:inner}):null;
+ // A/B decoration follows the exact folding leaf, not the camera/screen.
+ // A slight depth offset clears the shaft while keeping cloth, rails and rim intact.
+ const motif=continuous&&styled.motifLayer?add(continuous.mesh.geometry,styled.motifLayer):null;
+ if(motif){motif.position.z=.0021;motif.frustumCulled=false;motif.name='Front silk motif above gold ribs';}
  for(let i=0;i<=n;i++){
   const pivot=new T.Group();root.add(pivot);const edge=i===0||i===n;
   // Each guard/rib is a continuous tapered solid from the common hinge to the tip.
@@ -247,7 +251,15 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
   }
   const angle=k=>(k/n-.5)*spread*Math.max(.012,f);
   for(let i=0;i<=n;i++){ribs[i].rotation.z=-(continuous?continuous.ribAngle(f,i):angle(i));ribs[i].position.z=continuous?continuous.railDepth(i):(i-n/2)*.0025;if(styled&&(i===0||i===n))ribs[i].scale.x=.46+.54*Math.min(1, f/.25);}
-  if(continuous){continuous.setOpen(f);return;}
+  if(continuous){
+   continuous.setOpen(f);
+   if(motif){
+    // Keep the folded bundle unchanged; ease into the decorative front as it opens.
+    const t=Math.max(0,Math.min(1,(f-.16)/.24));
+    motif.material.opacity=t*t*(3-2*t);motif.visible=t>0;
+   }
+   return;
+  }
   for(let i=0;i<n;i++){
    const {leaf,trim}=panels[i],p=leaf.geometry.attributes.position,t=trim.geometry.attributes.position;
    if(styled)trim.visible=f>=.07; // Separate silk tips stay visible; no metallic bridge across the folded mouth.

@@ -1,3 +1,4 @@
+import {addRoyalFanRibStack} from './royal-fan-rib-stack.mjs?v=1';
 import {addStyledFanTassel} from './royal-fan-tassel-styled.mjs?v=r4-shop1';
 import {createRoyalFanContinuousLeaf} from './royal-fan-continuous-leaf.mjs?v=v-crease1';
 // WITH Royal Usagi — isolated prototype; no production registration.
@@ -171,7 +172,8 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
  }
  // A gold cap on the far end and two narrow side strips, never a solid gold broad face.
  if(!styled){const tip=add(new T.BoxGeometry(.054,.014,.049),gold,folded);tip.position.y=.379;}
- const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=styled?1.01:.70;
+ const ribStack=styled?addRoyalFanRibStack(T,{root,ribs,gold,compact}):null;
+ if(!styled){const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=.70;}
  const ruby=styled?null:new T.MeshStandardMaterial({color:0xc91437,metalness:.18,roughness:.22,emissive:0x660019,emissiveIntensity:.18});
  if(styled)for(const side of [-1,1]){
   // Raised hammered relief plate surrounds the cabochon without touching its clear crown.
@@ -251,6 +253,7 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
   }
   const angle=k=>(k/n-.5)*spread*Math.max(.012,f);
   for(let i=0;i<=n;i++){ribs[i].rotation.z=-(continuous?continuous.ribAngle(f,i):angle(i));ribs[i].position.z=continuous?continuous.railDepth(i):(i-n/2)*.0025;if(styled&&(i===0||i===n))ribs[i].scale.x=.46+.54*Math.min(1, f/.25);}
+  ribStack?.sync();
   if(continuous){
    continuous.setOpen(f);
    if(motif){

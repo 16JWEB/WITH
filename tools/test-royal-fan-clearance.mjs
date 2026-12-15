@@ -22,12 +22,8 @@ const sha=file=>{
  let bytes=fs.readFileSync(new URL(file,import.meta.url));
  if(file==='../world/royal-costume-admin.mjs'){
   bytes=Buffer.from(bytes.toString('utf8')
-   .replace("from './royal-fan-designs.mjs?v=gold-reflection2'","from './royal-fan-designs.mjs?v=motif-layer1'")
-   .replace("from './royal-fan-prototype.mjs?v=gold-reflection2'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
- }
- if(file==='../world/royal-fan-prototype.mjs'){
-  // Ignore only the new A/B material choice; geometry and the classic material still hash exactly.
-  bytes=Buffer.from(bytes.toString('utf8').replace('styled?(edge?styled.outerGold:styled.ribGold):gold,pivot);','gold,pivot);'));
+   .replace("from './royal-fan-designs.mjs?v=gold-satin1'","from './royal-fan-designs.mjs?v=motif-layer1'")
+   .replace("from './royal-fan-prototype.mjs?v=gold-satin1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
  }
  const cacheTags={
   '../world/royal-costume-admin.mjs':'royal-fan-prototype.mjs',

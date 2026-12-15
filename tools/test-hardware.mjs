@@ -75,13 +75,13 @@ for(const compact of [false,true])for(const [style,design] of Object.entries(ROY
  assert.equal(guards.length,2,style);
  for(const o of [...ribs,...guards]){
   assert(o.material.metalness>=.90);
-  assert(o.material.roughness<=.20);
+  assert(o.material.roughness>=.23&&o.material.roughness<=.29);
   assert.equal(o.material.envMap.mapping,T.EquirectangularReflectionMapping);
-  assert.match(o.material.customProgramCacheKey(),/^royal-crowned-gold-/);
+  assert.doesNotMatch(o.material.customProgramCacheKey(),/crowned|fanGoldAcross/, 'Rib faces must shade flat, not round');
   allGoldProbes.add(o.material.envMap);
  }
  const motif=root.getObjectByName('Front silk motif above gold ribs');
- assert.match(motif.material.customProgramCacheKey(),/^royal-gold-foil-/);
+ assert.match(motif.material.customProgramCacheKey(),/^royal-satin-foil-/);
  assert.equal(Boolean(motif.material.iridescenceMap),style==='jade_nacre');
 }
 assert.equal(allGoldProbes.size,1,'One shared reflection probe across variants and detail levels');

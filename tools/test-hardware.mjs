@@ -60,3 +60,29 @@ for(const compact of [false,true]){
  }
 }
 assert(!createRoyalFanMesh(T).root.getObjectByName('Front silk motif above gold ribs'));
+
+// Gold must be reflective across all ribs, at both detail levels, and not
+// replace the textures responsible for the silk, motif, and nacre.
+const allGoldProbes=new Set();
+for(const compact of [false,true])for(const [style,design] of Object.entries(ROYAL_FAN_DESIGNS)){
+ const {root}=createRoyalFanMesh(T,{compact,design});
+ const ribs=[],guards=[];
+ root.traverse(o=>{
+  if(o.name==='Continuous gold rib root and shaft')ribs.push(o);
+  if(o.name==='Continuous gold outer guard and grip')guards.push(o);
+ });
+ assert.equal(ribs.length,compact?17:21,style);
+ assert.equal(guards.length,2,style);
+ for(const o of [...ribs,...guards]){
+  assert(o.material.metalness>=.90);
+  assert(o.material.roughness<=.20);
+  assert.equal(o.material.envMap.mapping,T.EquirectangularReflectionMapping);
+  assert.match(o.material.customProgramCacheKey(),/^royal-crowned-gold-/);
+  allGoldProbes.add(o.material.envMap);
+ }
+ const motif=root.getObjectByName('Front silk motif above gold ribs');
+ assert.match(motif.material.customProgramCacheKey(),/^royal-gold-foil-/);
+ assert.equal(Boolean(motif.material.iridescenceMap),style==='jade_nacre');
+}
+assert.equal(allGoldProbes.size,1,'One shared reflection probe across variants and detail levels');
+assert.equal(createRoyalFanMesh(T).root.getObjectByName('Continuous gold rib root and shaft').material.envMap,null);

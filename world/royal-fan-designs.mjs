@@ -2,6 +2,30 @@ import {addRoyalFanCabochon} from './royal-fan-jewels.mjs?v=r4-shop1';
 // Procedural, original polar lacquer artwork; the shared real fan supplies every moving panel.
 const TAU=2*Math.PI,A=2.57610597594363/2;
 const gold='#9f763d', warm='#d9b481';
+// Crown the lighting normals across long gold faces, without changing shape or fit.
+// The moving highlight travels over the visible wide face, not just the beveled edge.
+function crownGold(material,key,base,tip,crown){
+ material.onBeforeCompile=s=>{
+  const vars='\nvarying float fanGoldCross;\nvarying vec3 fanGoldAcross;\nvarying vec3 fanGoldPlane;';
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>'+vars)
+   .replace('#include <beginnormal_vertex>',`
+    #include <beginnormal_vertex>
+    float fanHalf=mix(${base},${tip},smoothstep(.055,.39,position.y));
+    fanGoldCross=position.x/fanHalf;
+    fanGoldAcross=normalize(normalMatrix*vec3(1.0,0.0,0.0));
+    fanGoldPlane=normalize(normalMatrix*vec3(0.0,0.0,1.0));
+   `);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+vars)
+   .replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    float fanCap=smoothstep(.53,.94,abs(dot(normal,normalize(fanGoldPlane))));
+    float fanSlope=clamp(fanGoldCross,-1.0,1.0);
+    normal=normalize(normal+normalize(fanGoldAcross)*(fanSlope*${crown}*fanCap));
+   `);
+ };
+ material.customProgramCacheKey=()=>key;
+ return material;
+}
 const cache=new WeakMap();
 const metalReflections=new WeakMap();
 function goldReflection(T){
@@ -265,9 +289,33 @@ function drawDesign(T,jade,compact){
   material.customProgramCacheKey=()=> 'royal-mother-of-pearl-v1';
   return material;
  }
+ // Warm foil alone catches the softbox. Black/teal ink and B's nacre
+ // keep their own original light response, even on a shared atlas.
+ function coatFoil(material,map){
+  material.envMap=goldReflection(T);material.envMapIntensity=.95;
+  const shell=nacreMasks.has(map.image),applyNacre=material.onBeforeCompile;
+  material.onBeforeCompile=shader=>{
+   applyNacre(shader);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','')
+    .replace('#include <opaque_fragment>',`
+     #ifdef USE_ENVMAP
+      vec3 ink=diffuseColor.rgb;
+      float foil=smoothstep(.066,.22,ink.r)*smoothstep(.045,.17,ink.r-ink.b)*
+         smoothstep(.025,.094,ink.g-ink.b)${shell?'*(1.0-smoothstep(.08,.55,coverage))':''};
+      vec3 foilLight=getIBLRadiance(normalize(vViewPosition),normal,.27);
+      vec3 foilTint=mix(vec3(1.0,.59,.18),normalize(max(ink,vec3(.009))),.42);
+      outgoingLight=mix(outgoingLight,outgoingLight*.74+foilTint*foilLight*.73,foil*.76);
+     #endif
+     #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey=()=>shell?'royal-gold-foil-nacre-v1':'royal-gold-foil-v1';
+  return material;
+ }
  function materials(texture){
   const polishedGold={envMap:goldReflection(T),envMapIntensity:.94,metalness:.94};
-  const trim=new T.MeshPhysicalMaterial({...polishedGold,color:jade?0xe1b466:0xddaa56,roughness:.20});
+  const trim=new T.MeshPhysicalMaterial({...polishedGold,color:jade?0xe5b96e:0xe2b363,roughness:.185});
+  const ribGold=crownGold(new T.MeshPhysicalMaterial({...polishedGold,color:0xe8b861,envMapIntensity:1.15,roughness:.145}),'royal-crowned-gold-rib-v1',.00226,.00161,.91);
+  const outerGold=crownGold(trim.clone(),'royal-crowned-gold-outer-v1',.0149,.0102,.57);
   const lacquer=new T.MeshPhysicalMaterial({color:jade?0x102c2b:0x181417,roughness:.29,clearcoat:.69,clearcoatRoughness:.31,emissive:jade?0x0a1d1e:0x100d0f,emissiveIntensity:.12});
   const paper=new T.MeshPhysicalMaterial({map:texture??face,emissive:0xffffff,emissiveMap:texture??face,emissiveIntensity:.13,side:T.DoubleSide,roughness:.45,anisotropy:.47,anisotropyMap:yarn,sheen:.27,sheenColor:jade?0x20505a:0x3b302b,sheenRoughness:.69,clearcoat:.16,clearcoatRoughness:.49});
   if(!texture)coatNacre(paper,face);
@@ -277,17 +325,18 @@ function drawDesign(T,jade,compact){
    motifLayer.map=motifLayer.emissiveMap=motif;
    motifLayer.side=T.FrontSide;motifLayer.transparent=true;
    motifLayer.alphaTest=.045;motifLayer.depthWrite=false;
-   coatNacre(motifLayer,motif);
+   coatFoil(coatNacre(motifLayer,motif),motif);
+   coatFoil(paper,face);
   }
-  const engraved=new T.MeshPhysicalMaterial({...polishedGold,map:ribInlay,bumpMap:ribDepth,bumpScale:.00042,roughness:.29,metalness:.88});
+  const engraved=crownGold(new T.MeshPhysicalMaterial({...polishedGold,map:ribInlay,bumpMap:ribDepth,bumpScale:.00042,envMapIntensity:1.08,roughness:.23,metalness:.92}),'royal-crowned-engraving-v1',.0047,.0047,.54);
   const medallion=new T.MeshPhysicalMaterial({...polishedGold,map:badge,bumpMap:badge,bumpScale:.00055,roughness:.26,metalness:.89});
   const bright=new T.MeshPhysicalMaterial({...polishedGold,color:0xf1c479,roughness:.16,side:T.DoubleSide});
-  const guardFace=new T.MeshStandardMaterial({...polishedGold,map:outer,metalnessMap:goldInlayMask,roughness:.25,envMapIntensity:.79});
-  return {gold:trim,lacquer,paper,motifLayer,engraved,bright,guardFace,medallion};
+  const guardFace=crownGold(new T.MeshStandardMaterial({...polishedGold,map:outer,metalnessMap:goldInlayMask,roughness:.21,envMapIntensity:.91}),'royal-crowned-inlay-v1',.014,.0102,.51);
+  return {gold:trim,ribGold,outerGold,lacquer,paper,motifLayer,engraved,bright,guardFace,medallion};
  }
  function decorate({folded,guardZ}){
   // Single atlas per design, two lightweight alpha-tested inlay plates on the real lacquer guard.
-  const mat=coatNacre(new T.MeshPhysicalMaterial({map:guard,emissiveMap:guard,emissive:0xffffff,emissiveIntensity:.20,roughness:.33,clearcoat:.45,clearcoatRoughness:.33,alphaTest:.5,polygonOffset:true,polygonOffsetFactor:-1}),guard);
+  const mat=coatFoil(coatNacre(new T.MeshPhysicalMaterial({map:guard,emissiveMap:guard,emissive:0xffffff,emissiveIntensity:.20,roughness:.33,clearcoat:.45,clearcoatRoughness:.33,alphaTest:.5,polygonOffset:true,polygonOffsetFactor:-1}),guard),guard);
   const geo=new T.PlaneGeometry(.055,.363);
   for(const side of [-1,1]){const plate=new T.Mesh(geo,mat);plate.position.set(0,.216,side*guardZ);if(side<0)plate.rotation.y=Math.PI;plate.name='Lacquer guard · floral inlay';folded.add(plate);}
 

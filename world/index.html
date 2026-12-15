@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=tassel-anchor318211');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=fan-styles319212');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -3471,7 +3471,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=24');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(worldAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=30-tassel-anchor');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal costume unavailable',error);}
+  if(worldAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=r4-shop1');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -4381,10 +4381,14 @@ function straightenOverlapHems(T,mesh,compact,motion){
 }
 
    buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
+  const {royalFanStyle,styleRoyalFan}=await import('./royal-fan-selection.mjs?v=1');
+  const styleOf=state=>royalFanStyle(state?.royalFanStyle);
+  const isOtherFan=(item,obj,state)=>item.id==='royal-fan'&&(obj.userData.royalFanStyle??'classic')!==styleOf(state);
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
    for(const item of items)if(value[item.slot]===item.id)result[item.slot]=item.id;
+   if(Object.hasOwn(value,'royalFanStyle'))result.royalFanStyle=styleOf(value);
    if(adminWorld&&typeof value.neck==='string'&&["winter-scarf-stage1","winter-scarf-stage2","winter-scarf-stage3","winter-scarf-stage4","winter-scarf-stage4-volume","winter-scarf-stage-double","winter-scarf-stage-reference","winter-scarf-stage-puffy","winter-scarf-stage-knit","winter-scarf-stage-soft-knit","winter-scarf-stage-balanced-knit","winter-scarf-stage-design-six","winter-scarf-stage-wool-seven","winter-scarf-stage-motion-eight","winter-scarf-stage-overlap-nine"].includes(value.neck))result.neck='winter-scarf';
     if(pikachuCostume&&(value.costume==='pikachu-suit'||value.head==='pikachu-hood'||value.face==='pikachu-cheeks')){result.costume='pikachu-outfit';result.back='pikachu-tail';}
     return result;
@@ -4416,11 +4420,11 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const isRoyal=item=>item.id.startsWith('royal-');
   const isGamst=item=>item.id.startsWith('gamst-')||isMoon(item)||isRoyal(item);
   const gamstAccess=item=>worldAccess()&&(isRoyal(item)?!!royalCostume:isMoon(item)?!!moonCostume:item.id==='gamst-goggles'||item.id==='gamst-watergun');
-  function buildGamst(parent,item){if((isMoon(item)||isRoyal(item))&&parent!==rig)syncCharacterShape(parent);const root=isRoyal(item)?royalCostume.createRoyalItem(T,item.id,parent,pikachuSample,compact):isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
+  function buildGamst(parent,item,costumeState=equipped){if((isMoon(item)||isRoyal(item))&&parent!==rig)syncCharacterShape(parent);const root=isRoyal(item)?royalCostume.createRoyalItem(T,item.id,parent,pikachuSample,compact,styleOf(costumeState)):isMoon(item)?moonCostume.createMoonItem(T,item.id,parent,pikachuSample,compact):gamstCostume.createGamstItem(T,item.id,parent,pikachuSample,compact,appearanceMode>=3);root.userData.gamstFitKey=pikachuFitKey();return root;}
   const dressOn=()=>equipped.costume==='elsa-dress'&&isOwned('elsa-dress');
   const itemOn=item=>(!isGamst(item)||gamstAccess(item))&&isOwned(item.id)&&equipped[item.slot]===item.id&&(!suitOn()||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dressOn()||!['neck','top','bottom'].includes(item.slot));
   function buildElsa(item,parent=rig){if(item.id==='elsa-dress'&&parent!==rig)syncCharacterShape(parent);const root=item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,parent):elsaCostume.createElsaItem(T,item.id,pikachuSample,compact,parent);root.userData.elsaFitKey=pikachuFitKey();parent.add(root);return root;}
-  function disposeElsa(root){const maps=new Set();root.traverse(m=>{if(m.isMesh)for(const mat of Array.isArray(m.material)?m.material:[m.material])if(mat?.map)maps.add(mat.map);});disposePikachu(root);for(const tex of maps)tex.dispose();}
+  function disposeElsa(root){const maps=new Set();root.traverse(m=>{if(m.isMesh)for(const mat of Array.isArray(m.material)?m.material:[m.material])if(mat?.map)maps.add(mat.map);});disposePikachu(root);for(const tex of maps)if(!tex.userData?.sharedRoyalFanAtlas)tex.dispose();}
   function buildPikachu(item){const root=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();root.userData.pikachuFitKey=pikachuFitKey();rig.add(root);return root;}
   function syncPikachuLive(){if(pikachuCostume){pikachuCostume.setPikachuLighting(hemisphere.intensity,sun.intensity);pikachuCostume.setPikachuFaceFit(appearanceMode>=3);if(portalEffects.isFading)return;const tail=cache.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,rig,tail,suitOn()&&!!cache.get('pikachu-outfit')?.visible,tailOn()&&!!tail?.visible);}}
   function disposePikachu(root){const geometries=new Set(),materials=new Set();root.traverse(m=>{if(m.isMesh){geometries.add(m.geometry);for(const mat of Array.isArray(m.material)?m.material:[m.material])materials.add(mat);}});root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
@@ -4702,11 +4706,12 @@ function makeScarf(){
     if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){disposePikachu(obj);cache.delete(item.id);obj=null;}
     if(on&&isElsa(item)&&obj&&obj.userData.elsaFitKey!==pikachuFitKey()){disposeElsa(obj);cache.delete(item.id);obj=null;}
     if(on&&isMojiri(item)&&obj&&obj.userData.mojiriFitKey!==pikachuFitKey()){disposeElsa(obj);cache.delete(item.id);obj=null;}
-    if(on&&isGamst(item)&&obj&&obj.userData.gamstFitKey!==pikachuFitKey()){if(isRoyal(item))disposeElsa(obj);else disposePikachu(obj);cache.delete(item.id);obj=null;}
+    if(on&&isGamst(item)&&obj&&(obj.userData.gamstFitKey!==pikachuFitKey()||isOtherFan(item,obj,equipped))){if(isRoyal(item))disposeElsa(obj);else disposePikachu(obj);cache.delete(item.id);obj=null;}
     if(on&&!obj){if(isGamst(item)){if(!(isRoyal(item)?royalCostume:isMoon(item)?moonCostume:gamstCostume)||!gamstAccess(item))continue;obj=buildGamst(rig,item);}else if(isMojiri(item)){if(!mojiriModule(item)||!worldAccess())continue;obj=buildMojiri(rig,item);}else if(isElsa(item)){if(!elsaCostume||!worldAccess())continue;obj=buildElsa(item);}else if(isPikachu(item)){if(!pikachuCostume||!worldAccess())continue;obj=buildPikachu(item);}else if(isHat(item))obj=makeHat(ears[1],true,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);rig.add(obj);}else continue;cache.set(item.id,obj);}
     if(obj){if(on&&item.slot==='neck'&&(adminWorld||appearanceMode>=7))fitScarfGroup(obj,scarfShapeKey());obj.visible=on&&!(item.slot==='hands'&&heldItemsHidden);}
    }
    syncPikachuLive();
+   canvas.dataset.royalFanStyle=cache.get('royal-fan')?.visible?styleOf(equipped):'';
    gamstCostume?.syncGamstGrip(T,rig,cache.get('royal-fan')?.visible?cache.get('royal-fan'):cache.get('moon-wand')?.visible?cache.get('moon-wand'):cache.get('gamst-watergun')?.visible?cache.get('gamst-watergun'):null,activeParts.get('L arm skin'));
   }
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(equipped));storageWarning=false;}catch{storageWarning=true;}}
@@ -4727,7 +4732,7 @@ function makeScarf(){
      // Build against an isolated dummy wrist; never alter the player's or preview's rig.
      const dummy=new T.Group(),arm=new T.Group(),wrist=new T.Group();arm.name='L arm';wrist.name='Wrist';dummy.add(arm);arm.add(wrist);
      let prop=null,mount=null;const geos=new Set(),mats=new Set(),textures=new Set();
-     const dispose=()=>{mount?.removeFromParent();prop?.removeFromParent();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();};
+     const dispose=()=>{mount?.removeFromParent();prop?.removeFromParent();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)if(!t.userData?.sharedRoyalFanAtlas)t.dispose();};
      try{prop=buildGamst(dummy,item);resources(prop,geos,mats,textures);mount=mod.attachPmxHeldProp(T,profile,prop);return {dispose};}catch(e){if(prop)resources(prop,geos,mats,textures);dispose();throw e;}
     },
     attach(c,raw){
@@ -4743,10 +4748,10 @@ function makeScarf(){
      // All new skinned items bind to the cloned body skeleton, not the player's.
      const wear=item=>avatar[item.slot]===item.id&&(!suit||item.id==='royal-fan'||isPikachu(item)||item.slot==='effect'||item.slot==='back'&&!isElsa(item))&&(!dress||!['neck','top','bottom'].includes(item.slot));
      const collect=()=>{for(const obj of own.values())resources(obj,geos,mats,textures);};
-     const dispose=()=>{pikachuElectric?.disposePikachuIdle(model);collect();try{gamstCostume?.syncGamstGrip(T,model,null,activeParts.get('L arm skin'));pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),false,false);}catch{}for(const obj of own.values())obj.removeFromParent();for(const m of Object.values(materials))sharedM.add(m);for(const g of geos)if(!sharedG.has(g))g.dispose();for(const m of mats)if(!sharedM.has(m))m.dispose();for(const t of textures)if(!sharedT.has(t))t.dispose();};
+     const dispose=()=>{pikachuElectric?.disposePikachuIdle(model);collect();try{gamstCostume?.syncGamstGrip(T,model,null,activeParts.get('L arm skin'));pikachuCostume?.syncPikachuSuit(T,model,own.get('pikachu-tail'),false,false);}catch{}for(const obj of own.values())obj.removeFromParent();for(const m of Object.values(materials))sharedM.add(m);for(const g of geos)if(!sharedG.has(g))g.dispose();for(const m of mats)if(!sharedM.has(m))m.dispose();for(const t of textures)if(!sharedT.has(t)&&!t.userData?.sharedRoyalFanAtlas)t.dispose();};
      try{
       for(const item of items){if(!wear(item))continue;let obj=null;
-       if(isGamst(item)&&gamstAccess(item))obj=buildGamst(model,item);
+       if(isGamst(item)&&gamstAccess(item))obj=buildGamst(model,item,avatar);
        else if(isMojiri(item)&&mojiriModule(item))obj=buildMojiri(model,item);
        else if(isElsa(item)&&elsaCostume)obj=buildElsa(item,model);
        else if(isPikachu(item)&&pikachuCostume&&item.id==='pikachu-tail'){obj=pikachuCostume.createPikachuSuit(T,pikachuSample,compact);model.add(obj);}
@@ -5132,13 +5137,19 @@ function makeScarf(){
    for(const obj of previewItems.values())obj.visible=false;
    for(const item of items){const on=fashionFittingVisible(item,fashionEquipped);let obj=fashionPreviewItems.get(item.id);
     const fit=isHat(item)?0:item.slot==='neck'?scarfShapeKey():pikachuFitKey();
-    if(obj&&obj.userData.shopFit!==fit){obj.removeFromParent();if(isElsa(item))disposeElsa(obj);else if(isMojiri(item)||isGamst(item))disposeElsa(obj);else if(isPikachu(item))disposePikachu(obj);fashionPreviewItems.delete(item.id);obj=null;}
-    if(on&&!obj){if(isHat(item))obj=makeHat(previewEar,false,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);fitScarfGroup(obj,scarfShapeKey());previewRig.add(obj);}else if(isGamst(item)&&(isRoyal(item)?royalCostume:isMoon(item)?moonCostume:gamstCostume)&&gamstAccess(item)){obj=buildGamst(previewRig,item);}else if(isMojiri(item)&&mojiriModule(item)){obj=buildMojiri(previewRig,item);}else if(isElsa(item)&&elsaCostume){obj=buildElsa(item,previewRig);}else if(isPikachu(item)&&pikachuCostume){obj=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();previewRig.add(obj);}else continue;obj.userData.shopFit=fit;fashionPreviewItems.set(item.id,obj);}
+    if(obj&&(obj.userData.shopFit!==fit||isOtherFan(item,obj,fashionEquipped))){obj.removeFromParent();if(isElsa(item))disposeElsa(obj);else if(isMojiri(item)||isGamst(item))disposeElsa(obj);else if(isPikachu(item))disposePikachu(obj);fashionPreviewItems.delete(item.id);obj=null;}
+    if(on&&!obj){if(isHat(item))obj=makeHat(previewEar,false,item);else if(item.id==='winter-scarf'){obj=buildScarfOverlapNine(T,bodySurface,compact);fitScarfGroup(obj,scarfShapeKey());previewRig.add(obj);}else if(isGamst(item)&&(isRoyal(item)?royalCostume:isMoon(item)?moonCostume:gamstCostume)&&gamstAccess(item)){obj=buildGamst(previewRig,item,fashionEquipped);}else if(isMojiri(item)&&mojiriModule(item)){obj=buildMojiri(previewRig,item);}else if(isElsa(item)&&elsaCostume){obj=buildElsa(item,previewRig);}else if(isPikachu(item)&&pikachuCostume){obj=item.id==='pikachu-tail'?pikachuCostume.createPikachuSuit(T,pikachuSample,compact):new T.Group();previewRig.add(obj);}else continue;obj.userData.shopFit=fit;fashionPreviewItems.set(item.id,obj);}
     if(obj){obj.visible=on;if(on)obj.traverse(p=>{if(p.morphTargetInfluences)p.morphTargetInfluences.fill(0);});}
    }
    if(pikachuCostume){const tail=fashionPreviewItems.get('pikachu-tail');pikachuCostume.syncPikachuSuit(T,previewRig,tail,fashionEquipped.costume==='pikachu-outfit',fashionEquipped.back==='pikachu-tail'&&!!tail?.visible);pikachuCostume.resetPikachuMotion(tail);}
    gamstCostume?.syncGamstGrip(T,previewRig,fashionPreviewItems.get('royal-fan')?.visible?fashionPreviewItems.get('royal-fan'):fashionPreviewItems.get('moon-wand')?.visible?fashionPreviewItems.get('moon-wand'):fashionPreviewItems.get('gamst-watergun'),activeParts.get('L arm skin'));
-   fashionPreviewItems.get('royal-fan')?.userData.fan?.stepTassel(1/60,true);
+   const fan=fashionPreviewItems.get('royal-fan');
+   if(fan?.visible&&fashionEquipped.royalFanPreviewPose){
+    const spread=fashionEquipped.royalFanPreviewPose==='open'?1:0;
+    fan.userData.fan.setOpen(spread);fan.userData.lastOpen=spread;
+   }
+   fan?.userData.fan?.stepTassel(1/60,true);
+   if(previewCanvas){previewCanvas.dataset.royalFanStyle=fan?.visible?styleOf(fashionEquipped):'';previewCanvas.dataset.royalFanPose=fan?.visible?(fashionEquipped.royalFanPreviewPose??'idle'):'';}
    previewDirty=true;
   }
   let fashionFittingVisible=()=>false;
@@ -5160,7 +5171,7 @@ function makeScarf(){
     if(on&&isPikachu(item)&&obj&&obj.userData.pikachuFitKey!==pikachuFitKey()){obj.removeFromParent();previewItems.delete(item.id);obj=null;}
     if(on&&isElsa(item)&&obj&&obj.userData.elsaFitKey!==pikachuFitKey()){if(item.id==='elsa-shoes'||item.id==='elsa-dress')disposeElsa(obj);else obj.removeFromParent();previewItems.delete(item.id);obj=null;}
     if(on&&isMojiri(item)&&obj&&obj.userData.mojiriFitKey!==pikachuFitKey()){disposeElsa(obj);previewItems.delete(item.id);obj=null;}
-    if(on&&isGamst(item)&&obj&&obj.userData.gamstFitKey!==pikachuFitKey()){if(isRoyal(item))disposeElsa(obj);else disposePikachu(obj);previewItems.delete(item.id);obj=null;}
+    if(on&&isGamst(item)&&obj&&(obj.userData.gamstFitKey!==pikachuFitKey()||isOtherFan(item,obj,equipped))){if(isRoyal(item))disposeElsa(obj);else disposePikachu(obj);previewItems.delete(item.id);obj=null;}
     if(on&&!obj){const source=cache.get(item.id);if(!source)continue;
      obj=isGamst(item)?buildGamst(previewRig,item):isMojiri(item)?buildMojiri(previewRig,item):item.id==='elsa-dress'?buildElsa(item,previewRig):item.id==='elsa-shoes'?elsaCostume.createElsaShoes(T,previewRig):source.clone(true);
      if(item.id==='elsa-shoes')obj.userData.elsaFitKey=pikachuFitKey();
@@ -5315,7 +5326,7 @@ function makeScarf(){
    if(!previewRig.visible)return;
    const p=prepareMotionPreview();if(!p.driver)resetMotionPose(p);p.driver.poseCharacter(dt,0,{groundDash:null,axel:null,axelLanding:null,jump:0,vy:0,jumpCount:0,dashing:false,t:previewIdleAge});p.bridge.sync({dt,blendKey:'normal'});
    const map=fashionMode?fashionPreviewItems:previewItems,visible=id=>{const o=map.get(id);return o?.visible?o:null;},wand=visible('moon-wand'),fan=visible('royal-fan'),tail=visible('pikachu-tail');
-   royalCostume?.resetRoyalShoulders(previewRig);moonCostume?.stepMoonIdle(T,wand,dt,!!wand,previewRig);royalCostume?.stepRoyalItem(T,fan,dt,!!fan,previewRig);
+   royalCostume?.resetRoyalShoulders(previewRig);moonCostume?.stepMoonIdle(T,wand,dt,!!wand,previewRig);if(fashionMode&&fan&&fashionEquipped.royalFanPreviewPose){const spread=fashionEquipped.royalFanPreviewPose==='open'?1:0;if(fan.userData.lastOpen!==spread)fan.userData.fan.setOpen(spread);fan.userData.fan.stepTassel(dt,true);fan.userData.lastOpen=spread;}else royalCostume?.stepRoyalItem(T,fan,dt,!!fan,previewRig);
    pikachuElectric?.stepPikachuElectric(T,previewRig,p.bridge.limbs,dt,!!visible('pikachu-outfit')&&!!tail&&!fan,()=>{},false,{silent:true});
    moonCostume?.stepMoonHair(visible('moon-hair'),dt,0,false);pikachuCostume?.stepPikachuMotion(tail,dt,0,0,0,false,false,false,false);
    elsaCostume?.stepElsaClothMotion(visible('elsa-dress'),visible('elsa-cape'),dt,0,0,0,false,false,false,false,null);elsaCostume?.stepElsaHairMotion(visible('elsa-hair'),dt,0,0,0,false,false,false,false,null);
@@ -5386,13 +5397,19 @@ function makeScarf(){
     const halfV=previewCamera.fov*Math.PI/360,halfH=Math.atan(Math.tan(halfV)*previewCamera.aspect);
     // Keep the same framing for all motion tabs, including the neutral dance placeholder.
     const motionView=!fashionMode&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'),danceView=motionView&&motionTab==='dance';
-    let fit=danceView&&academyPreviewMode?inlineDance?.framing():null;if(!fit&&idleCharacterPreview){const group=idleCharacterPreview.target.group;group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),v=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(Number.isFinite(v.y)&&v.y>.01)fit={radius:Math.max(.22,v.y*.65,v.x*.65,v.z*.65),y:center.y,x:center.x,z:center.z};}
+    let fit=danceView&&academyPreviewMode?inlineDance?.framing():null;if(fashionMode&&fashionEquipped.royalFanPreviewPose){const fan=fashionPreviewItems.get('royal-fan');if(fan?.visible){fan.updateWorldMatrix(true,true);const bounds=new T.Box3().setFromObject(fan),v=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());if(Number.isFinite(v.y))fit={fan:fan.userData.fan.root,radius:Math.max(.54,v.y*.76,v.x*.76,v.z*.76),y:center.y,x:center.x,z:center.z};}}if(!fit&&idleCharacterPreview){const group=idleCharacterPreview.target.group;group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),v=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(Number.isFinite(v.y)&&v.y>.01)fit={radius:Math.max(.22,v.y*.65,v.x*.65,v.z*.65),y:center.y,x:center.x,z:center.z};}
     const staticInventoryMotion=!academyPreviewMode&&motionView&&(motionTab==='dance'||motionTab==='clone');const radius=fit?.radius??(danceView||staticInventoryMotion?1.75:motionView?2.9:1.85),rawD=(radius/Math.sin(Math.min(halfV,halfH)))/previewZoom,baseCy=fit?.y??(danceView||staticInventoryMotion?1.48:motionView?2.35:1.56),cx=fit?.x??0,cz=fit?.z??0;
     const native=originalPmxTest?.motionRig,nativeSize=native?nativeZoomDimensions(T,native):null;
     const bodyHeight=nativeSize?.height??(rockActive?Math.max(.08,baseCy*2):3.12),floor=baseCy-bodyHeight*.5;
     const frame=characterZoomFrame({height:bodyHeight,width:nativeSize?.width??bodyHeight*.66,depth:nativeSize?.depth??bodyHeight*.56,humanoid:!!nativeSize,small:rockActive,distance:rawD,baseY:baseCy-floor,aspect:previewCamera.aspect,fov:previewCamera.fov,pitch:previewPitch,blend:(previewZoom-1.05)/1.25});
-    const d=frame.distance,cy=floor+frame.focusY;
-    previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));previewCamera.lookAt(cx,cy,cz);
+    const useFanFit=!!(fit?.fan&&fashionMode&&fashionEquipped.royalFanPreviewPose),d=useFanFit?rawD:frame.distance,cy=useFanFit?baseCy:floor+frame.focusY;
+    if(useFanFit){
+     const q=fit.fan.getWorldQuaternion(new T.Quaternion()),origin=previewRig.getWorldPosition(new T.Vector3());
+     const normal=new T.Vector3(0,0,1).applyQuaternion(q),side=normal.dot(new T.Vector3(cx-origin.x,0,cz-origin.z))>=0?1:-1;
+     const direction=new T.Vector3(Math.sin(previewYaw)*Math.cos(previewPitch),Math.sin(previewPitch),side*Math.cos(previewYaw)*Math.cos(previewPitch)).applyQuaternion(q);
+     previewCamera.up.set(0,1,0).applyQuaternion(q);previewCamera.position.set(cx,cy,cz).addScaledVector(direction,d);
+    }else{previewCamera.up.set(0,1,0);previewCamera.position.set(cx+d*Math.sin(previewYaw)*Math.cos(previewPitch),cy+d*Math.sin(previewPitch),cz+d*Math.cos(previewYaw)*Math.cos(previewPitch));}
+    previewCamera.lookAt(cx,cy,cz);
     // Translate camera in screen space without changing its orientation.
     const worldPerPixel=2*d*Math.tan(halfV)/h;
     const cameraRight=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),cameraUp=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);
@@ -5483,7 +5500,7 @@ function makeScarf(){
    dialog.querySelector('[data-clear]').disabled=avatarFitLocked();info.textContent=(avatarFitLocked()?fitNote():message)+(storageWarning?' · 기기 저장을 사용할 수 없습니다.':'');
   }
   function commit(message){apply();save();syncPreview();refresh(message);}
-  dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;setBagSelection(null);equipped={};commit('모든 아바타 해제');};
+  dialog.querySelector('[data-clear]').onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;setBagSelection(null);equipped=Object.hasOwn(equipped,'royalFanStyle')?{royalFanStyle:styleOf(equipped)}:{};commit('모든 아바타 해제');};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{if(dialog.open)return;setBagSelection(null);endWindowDrag();toggle.setAttribute('aria-expanded','false');stopPreview();if(!document.getElementById('portalLearnedDialog')?.open)canvas.focus({preventScroll:true});});
   canvas.addEventListener('webglcontextlost',()=>{if(fashionShop?.dialog.open)fashionShop.close();if(dialog.open){stopPreview();dialog.close();}});
@@ -5518,8 +5535,20 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=34-royal-public');fashionFittingVisible=fittingVisible;
-   fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=r4-shop1');fashionFittingVisible=fittingVisible;
+   fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){
+    const old=fashionEquipped.royalFanPreviewPose,next=state.royalFanPreviewPose;fashionEquipped=state;
+    if(next&&old!==next){previewYaw=next==='closed'?-.32:.10;previewPitch=next==='closed'?.56:.15;previewZoom=1.24;previewPanX=previewPanY=0;}
+    else if(old&&!next)resetPreview();
+    syncPreview();
+   },onEquipRoyalFan(style){
+    if(!fashionMode||!fashionShop?.dialog.open||!worldAccess()||!ownership.ready||!isOwned('royal-fan'))return false;
+    if(avatarFitLocked())return fitNote();
+    if(formationDanceLocked())return '춤이 끝난 뒤 장착해 주세요.';
+    const old=equipped;equipped=styleRoyalFan(equipped,style);
+    save();if(storageWarning){equipped=old;refresh();return '기기에 저장하지 못했습니다. 다시 시도해 주세요.';}
+    apply();syncPreview();refresh('접부채 색상 장착');return true;
+   },onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
   return updateCloth;

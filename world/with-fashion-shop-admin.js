@@ -1,3 +1,4 @@
+import {ROYAL_FAN_ITEM,ROYAL_FAN_STYLES,royalFanStyle,styleRoyalFan} from './royal-fan-selection.mjs?v=1';
 import {setFashionIcon} from './fashion-item-icons.mjs?v=1';
 // Stage 4 · purchased cosmetics, legacy items stay owned.
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=15-royal-public';
@@ -38,7 +39,7 @@ export function fittingToggle(state,item){const next={...state};if(item.id===ROY
 export const FASHION_CATEGORIES=Object.freeze([['set','세트'],['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손']].map(Object.freeze));
 // Bundle entries only in Set; standalone one-piece costumes remain accessible under Top.
 export function fashionCategoryProducts(products,category){return products.filter(p=>{const bundle=Object.hasOwn(FASHION_MENU_SET_PARTS,p.id);return category==='set'?bundle:!bundle&&!Object.values(CHRISTMAS_PARTS).includes(p.id)&&(p.slot===category||(category==='top'&&p.slot==='costume'));});}
-export function createFashionShop({items,slots,canAccess,canOpen,previewSection,onOpen,onClose,onFit,getEquipped,allowMoon=false,allowRoyal=false,ownership={has:()=>false,hasPurchased:()=>false,ready:false,refresh:async()=>{},subscribe:()=>{}},wallet}){
+export function createFashionShop({items,slots,canAccess,canOpen,previewSection,onOpen,onClose,onFit,getEquipped,onEquipRoyalFan=()=>false,allowMoon=false,allowRoyal=false,ownership={has:()=>false,hasPurchased:()=>false,ready:false,refresh:async()=>{},subscribe:()=>{}},wallet}){
  const products=fashionCatalog(items,{allowMoon,allowRoyal}),categories=FASHION_CATEGORIES,initialParent=previewSection.parentElement;
  const style=document.createElement('style');style.textContent=`
  #fashionShop{color:#443b39;background:#fff9f1;border:1px solid #c9a66a;border-radius:17px;padding:14px;width:min(850px,calc(100vw - 22px));max-width:calc(100vw - 22px);max-height:calc(100dvh - 18px);overflow:auto;box-sizing:border-box;box-shadow:0 15px 55px #201a2480}
@@ -54,6 +55,18 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  #fashionShop .fashion-tabs[hidden],#fashionShop .fashion-subnav[hidden]{display:none!important}
  #fashionShop .fashion-subnav{position:sticky;top:0;z-index:2;background:#fff9f1;display:flex;align-items:center;gap:8px;margin:5px 0 8px;padding:3px 0;flex-wrap:wrap}#fashionShop .fashion-product[data-full-set]{grid-column:1/-1}#fashionShop .fashion-subnav strong{font-size:13px;color:#45345e}
  #fashionShop .fashion-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#fashionShop .fashion-product{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;min-width:0;overflow-wrap:anywhere;background:#fffdf8;padding:8px}
+ #fashionShop .fashion-fan-picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0;padding:3px 4px;border:1px solid #dbc5a5;border-radius:8px;min-width:0}
+ #fashionShop .fashion-fan-picker[hidden]{display:none}
+ #fashionShop .fashion-fan-options button[data-fan-style]{min-width:33px;min-height:33px;flex:0 0 33px;padding:2px;display:grid;place-items:center}
+ #fashionShop .fan-style-chip{width:17px;height:17px;border-radius:4px;border:1px solid #ffffffa6;box-shadow:0 0 0 1px #32273d;display:block}
+ #fashionShop .fashion-fan-options button[aria-pressed="true"]{outline:2px solid #5b3564;outline-offset:1px}
+ #fashionShop .fashion-fan-controls button[data-fan-preview-pose],#fashionShop .fashion-fan-controls button[data-royal-fan-equip]{min-height:33px;font-size:11px}
+ #fashionShop .fashion-fan-meta{flex-basis:100%}
+ #fashionShop .fashion-fan-options,#fashionShop .fashion-fan-controls{display:flex;flex-wrap:wrap;gap:4px}
+ #fashionShop .fashion-fan-options button,#fashionShop .fashion-fan-controls button{min-height:42px;padding:4px 6px;font-size:11px;white-space:normal}
+ #fashionShop .fashion-fan-options button{flex:1 1 80px}
+ #fashionShop .fashion-fan-options button[aria-pressed="true"],#fashionShop .fashion-fan-controls button[aria-pressed="true"]{background:#604468;color:white!important;border-color:#4d3456}
+ #fashionShop .fashion-fan-meta{font-size:11px;margin:0;color:#634359}
  #fashionShop .fashion-product strong{font-size:12px}#fashionShop .fashion-product small{font-size:11px;color:#635453}#fashionShop .fashion-price{display:flex;align-items:center;gap:3px;color:#805b20;font-weight:700;font-size:12px}#fashionShop .fashion-price img{width:16px;height:16px}
  #fashionShop .fashion-detail{margin:8px 0;border:1px solid #e1ceba;border-radius:9px;padding:8px;background:#fcf0e5;min-height:66px}#fashionShop .fashion-actions{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}#fashionShop .fashion-buy{width:100%;background:#e9dfca}
  #fashionShop .fashion-balance{display:flex;justify-content:space-between;gap:8px;background:#f4ead1;padding:8px;border-radius:8px;color:#76541e;margin:7px 0;font-weight:700}#fashionConfirm{width:min(360px,calc(100vw - 28px));box-sizing:border-box;color:#493c3b;background:#fff9f1;border:1px solid #c9a66a;border-radius:14px;padding:15px}#fashionConfirm::backdrop{background:#241b2c99}#fashionConfirm button{min-height:40px;padding:7px 14px;border:1px solid #bca48c;border-radius:8px;background:#f3e4da;color:#493c3b;margin-right:6px}#fashionConfirm button:disabled{opacity:.5}
@@ -119,9 +132,10 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  document.body.append(dialog);
  const panel=dialog.querySelector('[data-fitting]'),tabs=dialog.querySelector('.fashion-tabs'),grid=dialog.querySelector('.fashion-products'),detail=dialog.querySelector('.fashion-detail');
  const actions=document.createElement('div');actions.className='fashion-actions';const previewTools=previewSection.querySelector('.preview-tools');
+ const fanPicker=document.createElement('div');fanPicker.className='fashion-fan-picker';fanPicker.hidden=true;previewSection.append(fanPicker);
  const status=document.createElement('p');status.className='fashion-status';status.setAttribute('role','status');
  const toggle=document.createElement('button');toggle.type='button';toggle.id='fashionShopToggle';toggle.textContent='패션 상품';toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls','fashionShop');toggle.setAttribute('aria-expanded','false');
- let category='set',openedSet=null,selected=null,state={},busy=false,confirmProduct=null;
+ let category='set',openedSet=null,selected=null,state={},busy=false,confirmProduct=null,fanPose=null;
  const buy=dialog.querySelector('.fashion-buy'),balance=dialog.querySelector('[data-balance]'),purchaseStatus=dialog.querySelector('.fashion-purchase-status');
  const confirmation=document.createElement('dialog');confirmation.id='fashionConfirm';confirmation.setAttribute('aria-label','상품 구매 확인');confirmation.innerHTML='<h3>상품 구매 확인</h3><p data-summary></p><p data-after></p><button type="button" data-yes>구매 확정</button><button type="button" data-no>취소</button>';document.body.append(confirmation);
  const yes=confirmation.querySelector('[data-yes]'),no=confirmation.querySelector('[data-no]');
@@ -138,7 +152,7 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  const giftOnly=p=>!!p&&['christmas-preview-set','santa-hat','winter-scarf'].includes(p.id);
  const owned=p=>{if(p.id===CHRISTMAS_SET.id)return Object.values(CHRISTMAS_PARTS).every(id=>ownership.has(id));const q=quote(p);return q? q.complete:ownership.has(p.id);};
  const payable=p=>quote(p)?.price??p.price;
- function refreshPurchase(){const s=wallet?.snapshot;balance.textContent=s?.available?format(s.balance):'—';if(giftOnly(selected)){buy.disabled=true;buy.textContent=owned(selected)?'선물 보유 중':'크리스마스 트리 앞 선물상자에서 획득';return;}if(!FASHION_PURCHASES_ENABLED||selected?.previewOnly){buy.disabled=true;buy.textContent='미리보기 전용 · 구매 준비 중';return;}buy.disabled=busy||!selected||owned(selected)||!ownership.ready||!s?.available||!canAccess();buy.textContent=busy?'구매 처리 중…':!selected?'상품을 선택하세요':owned(selected)?'보유 중 · 인벤토리에서 장착':!ownership.ready||!s?.available?'지갑 확인 중 · 구매 불가':'구매하기 · '+format(payable(selected));}
+ function refreshPurchase(){const s=wallet?.snapshot;balance.textContent=s?.available?format(s.balance):'—';if(giftOnly(selected)){buy.disabled=true;buy.textContent=owned(selected)?'선물 보유 중':'크리스마스 트리 앞 선물상자에서 획득';return;}if(!FASHION_PURCHASES_ENABLED||selected?.previewOnly){buy.disabled=true;buy.textContent='미리보기 전용 · 구매 준비 중';return;}buy.disabled=busy||!selected||owned(selected)||!ownership.ready||!s?.available||!canAccess();buy.textContent=busy?'구매 처리 중…':!selected?'상품을 선택하세요':owned(selected)?selected.id===ROYAL_FAN_ITEM?'보유 중 · 디자인 무료 변경':'보유 중 · 인벤토리에서 장착':!ownership.ready||!s?.available?'지갑 확인 중 · 구매 불가':'구매하기 · '+format(payable(selected));}
  buy.onclick=()=>{if(giftOnly(selected)||!FASHION_PURCHASES_ENABLED||selected?.previewOnly||busy||!canAccess()||!dialog.open||!selected||owned(selected)||!ownership.ready)return;const s=wallet?.snapshot;if(!s?.available){purchaseStatus.textContent='지갑을 확인할 수 없습니다.';return;}const cost=payable(selected);if(s.balance<cost){purchaseStatus.textContent='위드코인이 '+format(cost-s.balance)+' 부족합니다.';return;}confirmProduct={...selected,confirmedPrice:cost};confirmation.querySelector('[data-summary]').textContent=selected.name+' · '+format(cost);confirmation.querySelector('[data-after]').textContent='구매 후 예상 잔액: '+format(s.balance-cost);confirmation.showModal();};
  no.onclick=()=>{if(!busy)confirmation.close();};
  confirmation.addEventListener('cancel',e=>{if(busy)e.preventDefault();});confirmation.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&busy)e.preventDefault();});confirmation.addEventListener('keyup',e=>e.stopPropagation());
@@ -149,9 +163,9 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  };
  ownership.subscribe(()=>{if(dialog.open)render();});wallet?.subscribe(()=>{if(dialog.open)refreshPurchase();});
  function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b;}
- actions.append(button('모두 해제',()=>{if(!canAccess())return;state={};apply();}),button('현재 코디',()=>{if(!canAccess())return;state={...getEquipped()};apply();}));
+ actions.append(button('모두 해제',()=>{if(!canAccess())return;state={};fanPose=null;apply();}),button('현재 코디',()=>{if(!canAccess())return;state={...getEquipped()};fanPose=null;apply();}));
  panel.append(actions,status);
- function apply(){try{onFit({...state});status.textContent='착용 중: '+(items.filter(p=>fittingVisible(p,state)).map(p=>p.name).join(' · ')||'기본 외형');}catch(error){status.textContent='미리보기 오류 · 다시 선택해 주세요.';console.warn('Fashion fitting unavailable',error);}render();}
+ function apply(){try{onFit({...state,royalFanPreviewPose:fanPose});status.textContent='착용 중: '+(items.filter(p=>fittingVisible(p,state)).map(p=>p.id===ROYAL_FAN_ITEM?ROYAL_FAN_STYLES[royalFanStyle(state.royalFanStyle)]:p.name).join(' · ')||'기본 외형');}catch(error){status.textContent='미리보기 오류 · 다시 선택해 주세요.';console.warn('Fashion fitting unavailable',error);}render();}
  function quote(p){return fashionSetQuote(p.id,id=>ownership.ready&&ownership.has(id)===true);}
  function price(p){const v=document.createElement('span');v.className='fashion-price';if(giftOnly(p)){v.textContent=owned(p)?'무료 선물 · 보유 중':'무료 선물 · 트리 앞 상자';return v;}const q=quote(p);
   if(q?.complete){v.textContent='전체 보유 · '+format(q.base);return v;}if(!q&&owned(p)){v.textContent='보유 중 · '+format(p.price);return v;}
@@ -166,17 +180,66 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
  function resetCatalogScroll(){dialog.querySelector('.fashion-catalog-pane').scrollTop=0;dialog.querySelector('.fashion-catalog-scroll').scrollTop=0;}
  function backToSets(){if(busy)return;openedSet=null;category='set';selected=null;purchaseStatus.textContent='';render();resetCatalogScroll();}
  dialog.querySelector('[data-set-back]').onclick=backToSets;
+ function renderRoyalFanControls(){
+  const wrap=fanPicker,product=products.find(p=>p.id===ROYAL_FAN_ITEM);
+  wrap.replaceChildren();
+  wrap.hidden=!product||(selected?.id!==ROYAL_FAN_ITEM&&!(category==='hands'&&state.hands===ROYAL_FAN_ITEM));
+  if(wrap.hidden)return;
+  const options=document.createElement('div');options.className='fashion-fan-options';options.setAttribute('role','group');options.setAttribute('aria-label','접부채 디자인');
+  const allowed=()=>canAccess()&&dialog.open&&!busy;
+  const chosen=royalFanStyle(state.royalFanStyle),fitted=state.hands===ROYAL_FAN_ITEM;
+  for(const [id,label] of Object.entries(ROYAL_FAN_STYLES)){
+   const b=button('',()=>{
+    if(!allowed())return;
+    const prior=document.activeElement===b;
+    selected=product;purchaseStatus.textContent='';state=styleRoyalFan(state,id);fanPose??='open';apply();
+    if(prior)fanPicker.querySelector('button[data-fan-style="'+id+'"]')?.focus({preventScroll:true});
+   });
+   b.dataset.fanStyle=id;b.setAttribute('aria-pressed',String(fitted&&id===chosen));b.setAttribute('aria-label',label);b.title=label;
+   const chip=document.createElement('span');chip.className='fan-style-chip';chip.setAttribute('aria-hidden','true');
+   chip.style.background=({classic:'#bd9132',black_lacquer:'#21191d',jade_nacre:'#16464d'})[id];b.append(chip);options.append(b);
+  }
+  wrap.append(options);
+  const equipped=getEquipped(),ownedHere=ownership.ready&&ownership.has(ROYAL_FAN_ITEM);
+  const info=document.createElement('p');info.className='fashion-fan-meta';
+  info.textContent=ownedHere?(equipped.hands===ROYAL_FAN_ITEM?'장착: '+ROYAL_FAN_STYLES[royalFanStyle(equipped.royalFanStyle)]+' · 디자인 추가 비용 없음':'접부채 보유 · 세 디자인 무료'):'접부채 한 번 구매 · 기본, A, B 디자인 포함';
+  wrap.append(info);
+  if(fitted){
+   const controls=document.createElement('div');controls.className='fashion-fan-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','접부채 미리보기와 장착');
+   for(const [pose,label] of [['open','펼친 모습'],['closed','접힌 모습']]){
+    const b=button(label,()=>{
+     if(!allowed())return;
+     const prior=document.activeElement===b;
+     selected=product;fanPose=pose;apply();
+     if(prior)fanPicker.querySelector('button[data-fan-preview-pose="'+pose+'"]')?.focus({preventScroll:true});
+    });
+    b.dataset.fanPreviewPose=pose;b.setAttribute('aria-pressed',String(fanPose===pose));controls.append(b);
+   }
+   if(ownedHere){
+    const wearing=equipped.hands===ROYAL_FAN_ITEM&&royalFanStyle(equipped.royalFanStyle)===chosen;
+    const equip=button(wearing?'장착 중':'이 디자인 장착',()=>{
+     if(!allowed()||!ownership.ready||!ownership.has(ROYAL_FAN_ITEM))return;
+     const result=onEquipRoyalFan(chosen);
+     purchaseStatus.textContent=result===true?ROYAL_FAN_STYLES[chosen]+' 장착 완료':typeof result==='string'?result:'장착하지 못했습니다. 다시 시도해 주세요.';
+     render();
+    });
+    equip.dataset.royalFanEquip='';equip.disabled=wearing;controls.append(equip);
+   }
+   wrap.append(controls);
+  }
+
+ }
  function render(){const subnav=dialog.querySelector('.fashion-subnav');tabs.hidden=!!openedSet;subnav.hidden=!openedSet;dialog.querySelector('[data-set-title]').textContent=openedSet?openedSet.name+' · 구성품':'';for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.category===category));grid.replaceChildren();const visible=openedSet?[openedSet,...FASHION_MENU_SET_PARTS[openedSet.id].map(id=>products.find(p=>p.id===id)).filter(Boolean)]:fashionCategoryProducts(products,category);if(!visible.length){const empty=document.createElement('p');empty.textContent='이 분류의 상품은 아직 없습니다.';grid.append(empty);}
-  for(const p of visible){const b=button('',()=>{if(!canAccess()||!dialog.open||busy)return;if(!openedSet&&category==='set'&&Object.hasOwn(FASHION_MENU_SET_PARTS,p.id)){openedSet=p;selected=null;purchaseStatus.textContent='';render();resetCatalogScroll();return;}selected=p;purchaseStatus.textContent='';state=fittingToggle(state,p);apply();});b.className='fashion-product';const on=fittingVisible(p,state),opensSet=!openedSet&&category==='set'&&Object.hasOwn(FASHION_MENU_SET_PARTS,p.id);if(openedSet&&p.id===openedSet.id)b.dataset.fullSet='';if(opensSet)b.setAttribute('aria-label',p.name+' 구성품 보기');else{b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',p.name+' '+(FASHION_PURCHASES_ENABLED&&!p.previewOnly&&!giftOnly(p)?p.price+' 위드코인 ':'')+(on?'미리보기 해제':'미리 착용'));}
-   const name=document.createElement('strong');name.className='fashion-product-name';const icon=document.createElement('span');icon.className='fashion-product-icon';setFashionIcon(icon,p);name.append(icon,document.createTextNode(openedSet&&p.id===CHRISTMAS_SET.id?'크리스마스 풀세트':p.name));const label=document.createElement('small');label.textContent=opensSet?'구성품 '+FASHION_MENU_SET_PARTS[p.id].length+'개 · 자세히 보기 ›':(Object.hasOwn(FASHION_MENU_SET_PARTS,p.id)?'세트 착용':p.previewOnly?'테스트 상품':owned(p)?'보유 중':'미보유')+' · '+(on?'미리 착용 중':'착용해 보기');b.append(name,price(p),label);grid.append(b);}
-  detail.replaceChildren();if(selected){const title=document.createElement('strong');title.textContent=selected.name;const desc=document.createElement('p');desc.textContent=selected.description;detail.append(title,price(selected),desc);const breakdown=setDetails(selected);if(breakdown)detail.append(breakdown);}else detail.textContent='상품을 선택해 착용해 보세요.';refreshPurchase();
+  for(const p of visible){const b=button('',()=>{if(!canAccess()||!dialog.open||busy)return;if(!openedSet&&category==='set'&&Object.hasOwn(FASHION_MENU_SET_PARTS,p.id)){openedSet=p;selected=null;purchaseStatus.textContent='';render();resetCatalogScroll();return;}selected=p;purchaseStatus.textContent='';state=fittingToggle(state,p);if(p.id===ROYAL_FAN_ITEM)fanPose=state.hands===ROYAL_FAN_ITEM?'open':null;else if(state.hands!==ROYAL_FAN_ITEM)fanPose=null;apply();});b.className='fashion-product';const on=fittingVisible(p,state),opensSet=!openedSet&&category==='set'&&Object.hasOwn(FASHION_MENU_SET_PARTS,p.id);if(openedSet&&p.id===openedSet.id)b.dataset.fullSet='';if(opensSet)b.setAttribute('aria-label',p.name+' 구성품 보기');else{b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',p.name+' '+(FASHION_PURCHASES_ENABLED&&!p.previewOnly&&!giftOnly(p)?p.price+' 위드코인 ':'')+(on?'미리보기 해제':'미리 착용'));}
+   const name=document.createElement('strong');name.className='fashion-product-name';const icon=document.createElement('span');icon.className='fashion-product-icon';setFashionIcon(icon,p);name.append(icon,document.createTextNode(openedSet&&p.id===CHRISTMAS_SET.id?'크리스마스 풀세트':p.name));const label=document.createElement('small');label.textContent=opensSet?'구성품 '+FASHION_MENU_SET_PARTS[p.id].length+'개 · 자세히 보기 ›':(Object.hasOwn(FASHION_MENU_SET_PARTS,p.id)?'세트 착용':p.previewOnly?'테스트 상품':owned(p)?'보유 중':'미보유')+' · '+(on?'미리 착용 중':'착용해 보기');b.append(name,price(p),label);b.dataset.fashionProduct=p.id;grid.append(b);}
+  detail.replaceChildren();if(selected){const title=document.createElement('strong');title.textContent=selected.name;const desc=document.createElement('p');desc.textContent=selected.description;detail.append(title,price(selected),desc);const breakdown=setDetails(selected);if(breakdown)detail.append(breakdown);}else detail.textContent='상품을 선택해 착용해 보세요.';renderRoyalFanControls();refreshPurchase();
  }
  for(const [id,name] of categories){const b=button(name,()=>{category=id;openedSet=null;selected=null;purchaseStatus.textContent='';render();resetCatalogScroll();});b.dataset.category=id;tabs.append(b);}
- function open(){if(!canAccess()||!canOpen()||dialog.open)return;state={...getEquipped()};category='set';openedSet=null;selected=null;purchaseStatus.textContent='';panel.prepend(previewSection);previewSection.append(actions);panel.scrollTop=0;resetCatalogScroll();void ownership.refresh();void wallet?.refresh();try{dialog.showModal();toggle.setAttribute('aria-expanded','true');onOpen({...state});apply();}catch(error){console.warn('Fashion shop unavailable',error);if(dialog.open)dialog.close();else{panel.append(actions);initialParent.prepend(previewSection);}}}
+ function open(){if(!canAccess()||!canOpen()||dialog.open)return;state={...getEquipped()};fanPose=null;category='set';openedSet=null;selected=null;purchaseStatus.textContent='';panel.prepend(previewSection);previewSection.append(actions);panel.scrollTop=0;resetCatalogScroll();void ownership.refresh();void wallet?.refresh();try{dialog.showModal();toggle.setAttribute('aria-expanded','true');onOpen({...state});apply();}catch(error){console.warn('Fashion shop unavailable',error);if(dialog.open)dialog.close();else{panel.append(actions);initialParent.prepend(previewSection);}}}
  function close(){if(busy)return;if(confirmation.open){confirmation.close();return;}if(dialog.open)dialog.close();}
  dialog.querySelector('[data-close]').onclick=close;toggle.onclick=open;
  dialog.addEventListener('cancel',e=>{if(busy||openedSet){e.preventDefault();if(!busy)backToSets();}});
- dialog.addEventListener('close',()=>{if(spendTimer!==null){clearTimeout(spendTimer);spendTimer=null;}balance.parentElement.querySelector('.fashion-coin-float')?.remove();balance.classList.remove('fashion-balance-spent');if(confirmation.open)confirmation.close();onClose();panel.append(actions);initialParent.prepend(previewSection);toggle.setAttribute('aria-expanded','false');state={};});
+ dialog.addEventListener('close',()=>{if(spendTimer!==null){clearTimeout(spendTimer);spendTimer=null;}balance.parentElement.querySelector('.fashion-coin-float')?.remove();balance.classList.remove('fashion-balance-spent');if(confirmation.open)confirmation.close();onClose();panel.append(actions);initialParent.prepend(previewSection);toggle.setAttribute('aria-expanded','false');state={};fanPose=null;fanPicker.hidden=true;fanPicker.replaceChildren();});
  dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(openedSet&&!busy)backToSets();else close();}});
  dialog.addEventListener('keyup',e=>e.stopPropagation());
  return {dialog,toggle,open,close};

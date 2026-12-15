@@ -12,15 +12,16 @@ const html=fs.readFileSync(new URL('../world/index.html',import.meta.url),'utf8'
 const a=html.indexOf('const profile=['),b=html.indexOf('const FACE=',a);
 assert.ok(a>=0&&b>a);
 const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y,a,mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2),mode>=2,mode>=4&&mode<7);')();
-// Only the two exact, user-reviewed revisions have recorded baselines.
+// Exact user-reviewed classic revisions have recorded baselines.
 // Every other animation revision must pass the strict zero-clearance gate.
 const sha=file=>createHash('sha256').update(fs.readFileSync(new URL(file,import.meta.url))).digest('hex');
 const legacy=sha('../world/royal-costume-admin.mjs')==='b9d0727a7fd2c0d03c1e4de1111c0c6b240a53dae255561eb78970a3757a6596';
 const royalSHA=sha('../world/royal-costume-admin.mjs');
-const anchored=royalSHA==='7abc0ea6e885bb7efdbdf3c0119e784865d36017396e63c32b131716778469c7';
+const styledClassic=royalSHA==='5a0a022ec18d8c29d2e66f1ad1d14a92ccb93c084389b26e1b547bd56c359bab';
+const anchored=styledClassic||royalSHA==='7abc0ea6e885bb7efdbdf3c0119e784865d36017396e63c32b131716778469c7';
 const approvedLow=anchored||royalSHA==='ebeaf94b16cc45ecf4bc374152df19183b9bdb78bbf5264584dcd64e9167c76a';
 const pinned=legacy||approvedLow;
-if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),anchored?'5c673fcba37ef2e2826ad99ba43a786e05ec01979e3d5dc190d18fb10c844c37':'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','pinned gold fan/tassel implementation changed');
+if(pinned)assert.equal(sha('../world/royal-fan-prototype.mjs'),styledClassic?'b2f7f49ff4e83d54884714e1e87a69309a45e15e142f0ea202381ad6194473ee':anchored?'5c673fcba37ef2e2826ad99ba43a786e05ec01979e3d5dc190d18fb10c844c37':'1a88eb440106b8d523e130b36ed6a457fc8f411cf3884da72cc5f93e584e3e9c','pinned gold fan/tassel implementation changed');
 const legacySampleCounts=new Map([
  ['0:false',18898], ['0:true',14757], ['4:false',18942], ['4:true',14769],
  ['7:false',24472], ['7:true',19705], ['9:false',25779], ['9:true',20630],

@@ -3,6 +3,36 @@ import {addRoyalFanCabochon} from './royal-fan-jewels.mjs?v=r4-shop1';
 const TAU=2*Math.PI,A=2.57610597594363/2;
 const gold='#9f763d', warm='#d9b481';
 const cache=new WeakMap();
+const metalReflections=new WeakMap();
+function goldReflection(T){
+ let map=metalReflections.get(T);if(map)return map;
+ // A small shared linear HDR probe for gold only. Its softbox reflections work in
+ // the shop and on equipped fans, even in rooms with no scene environment.
+ const width=256,height=128,pixels=new Uint16Array(width*height*4);
+ const panels=[
+  [-.1,.44,.19,.42,3.55], [1.91,.34,.11,.32,2.85],
+  [-2.18,.66,.17,.40,2.8], [.74,-.23,.29,.20,.93], [2.96,-.22,.28,.26,.84]
+ ];
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const a=((x+.5)/width-.5)*TAU,b=((y+.5)/height-.5)*Math.PI;
+  let light=0;
+  for(const [lon,lat,u,v,power] of panels){
+   const d=Math.atan2(Math.sin(a-lon),Math.cos(a-lon))/u,e=(b-lat)/v;
+   light+=power*Math.exp(-.95*(d*d+e*e));
+  }
+  const fill=.13+.11*Math.max(0,Math.sin(b))+.07*Math.exp(-12*b*b);
+  const i=(y*width+x)*4;
+  pixels[i]=T.DataUtils.toHalfFloat(fill+light);
+  pixels[i+1]=T.DataUtils.toHalfFloat(fill*.96+light*.98);
+  pixels[i+2]=T.DataUtils.toHalfFloat(fill*.86+light*.92);
+  pixels[i+3]=T.DataUtils.toHalfFloat(1);
+ }
+ map=new T.DataTexture(pixels,width,height,T.RGBAFormat,T.HalfFloatType);
+ map.mapping=T.EquirectangularReflectionMapping;
+ map.colorSpace=T.LinearSRGBColorSpace;map.minFilter=map.magFilter=T.LinearFilter;
+ map.userData.sharedRoyalFanAtlas=true;map.needsUpdate=true;
+ metalReflections.set(T,map);return map;
+}
 function drawDesign(T,jade,compact){
  let all=cache.get(T);if(!all){all=new Map();cache.set(T,all);}
  const id=(jade?'jade':'black')+(compact?'-small':'');if(all.has(id))return all.get(id);
@@ -174,6 +204,18 @@ function drawDesign(T,jade,compact){
    for(const [x,t] of [[64,16],[33,-15]]){c.beginPath();c.ellipse(x,y+t,1.8,4,t*.06,0,TAU);c.fillStyle='#d0a773';c.fill();}
   }
  });
+ const goldInlayMask=atlas(96,512,c=>{
+  c.drawImage(outer.image,0,0);
+  const data=c.getImageData(0,0,96,512);
+  for(let i=0;i<data.data.length;i+=4){
+   const mid=data.data[i+1];
+   // Keep the dark recessed decoration, reflect on bright gold inlays.
+   const weight=27+218*Math.min(1,Math.max(0,(mid-72)/97));
+   data.data[i]=data.data[i+1]=data.data[i+2]=weight;
+  }
+  c.putImageData(data,0,0);
+ });
+ goldInlayMask.colorSpace=T.NoColorSpace;
  function ribRelief(size,bump=false){
   return atlas(size,320,c=>{
    const W=c.canvas.width;
@@ -226,7 +268,8 @@ function drawDesign(T,jade,compact){
   return material;
  }
  function materials(texture){
-  const trim=new T.MeshPhysicalMaterial({color:jade?0xc4a067:0xc7975e,metalness:.68,roughness:.29,clearcoat:.50,emissive:0x634322,emissiveIntensity:.14});
+  const polishedGold={envMap:goldReflection(T),envMapIntensity:.94,metalness:.94};
+  const trim=new T.MeshPhysicalMaterial({...polishedGold,color:jade?0xe1b466:0xddaa56,roughness:.20});
   const lacquer=new T.MeshPhysicalMaterial({color:jade?0x102c2b:0x181417,roughness:.29,clearcoat:.69,clearcoatRoughness:.31,emissive:jade?0x0a1d1e:0x100d0f,emissiveIntensity:.12});
   const paper=new T.MeshPhysicalMaterial({map:texture??face,emissive:0xffffff,emissiveMap:texture??face,emissiveIntensity:.13,side:T.DoubleSide,roughness:.45,anisotropy:.47,anisotropyMap:yarn,sheen:.27,sheenColor:jade?0x20505a:0x3b302b,sheenRoughness:.69,clearcoat:.16,clearcoatRoughness:.49});
   if(!texture)coatNacre(paper,face);
@@ -238,10 +281,10 @@ function drawDesign(T,jade,compact){
    motifLayer.alphaTest=.045;motifLayer.depthWrite=false;
    coatNacre(motifLayer,motif);
   }
-  const engraved=new T.MeshPhysicalMaterial({map:ribInlay,bumpMap:ribDepth,bumpScale:.00042,roughness:.36,metalness:.49,clearcoat:.31,clearcoatRoughness:.31,emissiveMap:ribInlay,emissive:0x937251,emissiveIntensity:.14});
-  const medallion=new T.MeshPhysicalMaterial({map:badge,bumpMap:badge,bumpScale:.00055,roughness:.32,metalness:.47,clearcoat:.26,emissiveMap:badge,emissive:0x8b6239,emissiveIntensity:.15});
-  const bright=new T.MeshPhysicalMaterial({color:0xd6ac70,metalness:.55,roughness:.23,emissive:0x80572c,emissiveIntensity:.23,side:T.DoubleSide});
-  const guardFace=new T.MeshStandardMaterial({map:outer,roughness:.39,metalness:.29,emissiveMap:outer,emissive:0x786249,emissiveIntensity:.16});
+  const engraved=new T.MeshPhysicalMaterial({...polishedGold,map:ribInlay,bumpMap:ribDepth,bumpScale:.00042,roughness:.29,metalness:.88});
+  const medallion=new T.MeshPhysicalMaterial({...polishedGold,map:badge,bumpMap:badge,bumpScale:.00055,roughness:.26,metalness:.89});
+  const bright=new T.MeshPhysicalMaterial({...polishedGold,color:0xf1c479,roughness:.16,side:T.DoubleSide});
+  const guardFace=new T.MeshStandardMaterial({...polishedGold,map:outer,metalnessMap:goldInlayMask,roughness:.25,envMapIntensity:.79});
   return {gold:trim,lacquer,paper,motifLayer,engraved,bright,guardFace,medallion};
  }
  function decorate({folded,guardZ}){

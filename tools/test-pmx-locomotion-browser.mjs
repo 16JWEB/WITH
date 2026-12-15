@@ -264,7 +264,17 @@ try{
   }
   await shop.locator('[data-close]').click();await shop.waitFor({state:'hidden'});
   await af.locator('canvas[aria-label="우사기 3D 월드"]').focus();await page.keyboard.press('f');await shop.waitFor({state:'visible',timeout:20000});await current.waitFor({timeout:30000});
-  academy.push({id,viewport,preview:true,reopen:true,price:true});
+  // The browser queues close events. Reopen in the same task to exercise a stale close event.
+  await shop.evaluate(d=>{
+   const w=d.ownerDocument.defaultView,canvas=d.ownerDocument.querySelector('canvas[aria-label="우사기 3D 월드"]');
+   d.querySelector('[data-close]').click();canvas.focus();
+   canvas.dispatchEvent(new w.KeyboardEvent('keydown',{key:'f',code:'KeyF',bubbles:true}));
+   if(!d.open)throw Error('Academy did not reopen in the same task');
+  });
+  // Check after the scheduled close event and a new render, not just the old canvas.
+  await shop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await current.waitFor({timeout:30000});
+  academy.push({id,viewport,preview:true,reopen:true,rapidReopen:true,price:true});
   await shop.locator('[data-close]').click();
  }
  report={actual,integration,academy,errors,ok:true};

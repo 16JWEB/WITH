@@ -1,4 +1,4 @@
-import {ROYAL_FAN_DESIGNS} from './royal-fan-designs.mjs?v=motif-layer1';
+import {ROYAL_FAN_DESIGNS} from './royal-fan-designs.mjs?v=gold-reflection1';
 import {royalFanStyle} from './royal-fan-selection.mjs?v=1';
 import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=motif-layer1';
 export const ROYAL_ITEMS=Object.freeze([

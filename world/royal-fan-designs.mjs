@@ -191,30 +191,28 @@ function drawDesign(T,jade,compact){
    c.restore();
   }
  });
- const outer=atlas(96,512,c=>{
+ function paintOuter(c,mask){
+  const ink=rgb=>{
+   if(!mask)return rgb;
+   const green=parseInt(rgb.slice(3,5),16);
+   // Keep the dark recessed decoration; reflect on bright gold inlays.
+   const v=Math.round(27+218*Math.min(1,Math.max(0,(green-72)/97)));
+   return 'rgb('+v+','+v+','+v+')';
+  };
   const g=c.createLinearGradient(0,0,96,0);
-  for(const [a,b] of [[0,'#4b2e17'],[.16,'#a07645'],[.30,'#d6ae76'],[.53,jade?'#a77e4c':'#452d20'],[.75,jade?'#d7af79':'#201a19'],[1,'#6e482b']])g.addColorStop(a,b);
+  for(const [a,b] of [[0,'#4b2e17'],[.16,'#a07645'],[.30,'#d6ae76'],[.53,jade?'#a77e4c':'#452d20'],[.75,jade?'#d7af79':'#201a19'],[1,'#6e482b']])g.addColorStop(a,ink(b));
   c.fillStyle=g;c.fillRect(0,0,96,512);
-  for(const x of [17,79])path(c,'#e1b783',1.4,p=>{p.moveTo(x,2);p.lineTo(x,510);});
+  for(const x of [17,79])path(c,ink('#e1b783'),1.4,p=>{p.moveTo(x,2);p.lineTo(x,510);});
   for(let j=0;j<8;j++){
    const y=31+j*61;
    for(const [color,w,offset] of [['#422916',3,2.4],['#ddb382',1.35,0]]){
-    path(c,color,w,p=>{p.moveTo(49,y-27+offset);p.bezierCurveTo(63,y-19,72,y+6,51,y+10);p.bezierCurveTo(32,y+10,34,y-9,49,y-6);p.quadraticCurveTo(57,y-5,56,y+1);p.moveTo(50,y+23+offset);p.bezierCurveTo(29,y+21,25,y+6,30,y-9);p.quadraticCurveTo(37,y-22,41,y-21);});
+    path(c,ink(color),w,p=>{p.moveTo(49,y-27+offset);p.bezierCurveTo(63,y-19,72,y+6,51,y+10);p.bezierCurveTo(32,y+10,34,y-9,49,y-6);p.quadraticCurveTo(57,y-5,56,y+1);p.moveTo(50,y+23+offset);p.bezierCurveTo(29,y+21,25,y+6,30,y-9);p.quadraticCurveTo(37,y-22,41,y-21);});
    }
-   for(const [x,t] of [[64,16],[33,-15]]){c.beginPath();c.ellipse(x,y+t,1.8,4,t*.06,0,TAU);c.fillStyle='#d0a773';c.fill();}
+   for(const [x,t] of [[64,16],[33,-15]]){c.beginPath();c.ellipse(x,y+t,1.8,4,t*.06,0,TAU);c.fillStyle=ink('#d0a773');c.fill();}
   }
- });
- const goldInlayMask=atlas(96,512,c=>{
-  c.drawImage(outer.image,0,0);
-  const data=c.getImageData(0,0,96,512);
-  for(let i=0;i<data.data.length;i+=4){
-   const mid=data.data[i+1];
-   // Keep the dark recessed decoration, reflect on bright gold inlays.
-   const weight=27+218*Math.min(1,Math.max(0,(mid-72)/97));
-   data.data[i]=data.data[i+1]=data.data[i+2]=weight;
-  }
-  c.putImageData(data,0,0);
- });
+ }
+ const outer=atlas(96,512,c=>paintOuter(c,false));
+ const goldInlayMask=atlas(96,512,c=>paintOuter(c,true));
  goldInlayMask.colorSpace=T.NoColorSpace;
  function ribRelief(size,bump=false){
   return atlas(size,320,c=>{

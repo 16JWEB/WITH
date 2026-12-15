@@ -16,10 +16,13 @@ assert.ok(a>=0&&b>a);
 const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y,a,mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2),mode>=2,mode>=4&&mode<7);')();
 // Exact user-reviewed classic revisions have recorded baselines.
 // Every other animation revision must pass the strict zero-clearance gate.
-// Permit only the style-pleat cache tag rollover, not edits to the
-// approved classic model or motion. All remaining bytes stay pinned.
+// Permit only the listed style-module cache tag rollovers, not edits to
+// approved classic geometry or motion. All remaining bytes stay pinned.
 const sha=file=>{
- const bytes=fs.readFileSync(new URL(file,import.meta.url));
+ let bytes=fs.readFileSync(new URL(file,import.meta.url));
+ if(file==='../world/royal-costume-admin.mjs'){
+  bytes=Buffer.from(bytes.toString('utf8').replace("from './royal-fan-designs.mjs?v=gold-reflection1'","from './royal-fan-designs.mjs?v=motif-layer1'"));
+ }
  const cacheTags={
   '../world/royal-costume-admin.mjs':'royal-fan-prototype.mjs',
   '../world/royal-fan-prototype.mjs':'royal-fan-continuous-leaf.mjs',

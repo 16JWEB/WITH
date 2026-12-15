@@ -72,11 +72,30 @@ try{
   await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="black_lacquer"]').waitFor();
   await f.locator('#worldMenuToggle').tap();await f.locator('#avatarToggle').tap();
   const inventory=f.locator('#avatarInventory[open]');
-  const hand=inventory.locator('[data-equipment-slot="hands"]');
-  await hand.tap();assert.equal(await world.getAttribute('data-royal-fan-style'),'');
-  const cell=inventory.locator('[data-item-id="royal-fan"]');
-  await cell.tap();await cell.tap();assert.equal(await world.getAttribute('data-royal-fan-style'),'black_lacquer');
+  const hand=inventory.locator('[data-equipment-slot="hands"]'),cell=inventory.locator('[data-item-id="royal-fan"]');
+  const tip=inventory.locator('#avatarBagNameTooltip'),colors=tip.locator('[data-item-color]'),swatch=id=>tip.locator('[data-item-color="'+id+'"]');
+  const options=()=>tip.getByRole('button',{name:'색상 선택',exact:true}),remove=()=>tip.getByRole('button',{name:'해제',exact:true});
+  const worn=()=>world.getAttribute('data-royal-fan-style'),stored=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'{}'),equippedKey(admin));
+  await cell.tap();
+  await options().waitFor();await remove().waitFor();assert.equal(await colors.count(),0,'Equipped item first opens actions; no automatic swatch/equip change');
+  assert.equal(await worn(),'black_lacquer');assert.equal(await cell.getAttribute('aria-expanded'),'true');
+  await options().tap();await swatch('black_lacquer').waitFor();
+  assert.equal(await swatch('black_lacquer').getAttribute('aria-pressed'),'true');
+  assert.match(await swatch('black_lacquer').textContent(),/✓/);assert.equal(await worn(),'black_lacquer');
+  await swatch('jade_nacre').tap();await tip.waitFor({state:'hidden'});
+  assert.equal(await worn(),'jade_nacre');assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'jade_nacre'});
+  // Tapping the worn slot also opens the two actions, not immediate removal.
+  await hand.tap();await options().waitFor();assert.equal(await worn(),'jade_nacre');
+  if(process.env.FAN_EVIDENCE)await tip.screenshot({path:path.join(process.env.FAN_EVIDENCE,(admin?'admin':'public')+'-inventory-actions.png'),timeout:12000});
+  await remove().tap();assert.equal(await worn(),'');assert.deepEqual(await stored(),{royalFanStyle:'jade_nacre'});
+  await cell.tap();await swatch('jade_nacre').waitFor();assert.equal(await colors.count(),3);assert.equal(await worn(),'');
+  assert.equal(await swatch('jade_nacre').getAttribute('aria-pressed'),'true','Previously chosen color stays selected while unequipped');
+  if(process.env.FAN_EVIDENCE)await tip.screenshot({path:path.join(process.env.FAN_EVIDENCE,(admin?'admin':'public')+'-inventory-swatches.png'),timeout:12000});
+  await swatch('classic').tap();assert.equal(await worn(),'classic');assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'classic'});
   await inventory.locator('[data-close]').tap();
+  await page.goto(origin+'/__fan_shop__');await setup(true);
+  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="classic"]').waitFor();
+  assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'classic'});
   const save=async value=>page.evaluate(({k,v})=>{localStorage.setItem(k,JSON.stringify(v));},{k:equippedKey(admin),v:value});
   // Explicit old save: one receipt and hands slot, no design metadata.
   await save({hands:'royal-fan'});

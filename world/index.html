@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=fan-rivet326219');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=inventory-colors327220');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -4384,6 +4384,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
 
    buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
   const {royalFanStyle,styleRoyalFan}=await import('./royal-fan-selection.mjs?v=1');
+  const {itemColorOptions}=await import('./avatar-item-options.mjs?v=color-menu1');
   const styleOf=state=>royalFanStyle(state?.royalFanStyle);
   const isOtherFan=(item,obj,state)=>item.id==='royal-fan'&&(obj.userData.royalFanStyle??'classic')!==styleOf(state);
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
@@ -4972,6 +4973,14 @@ function makeScarf(){
    html body #avatarInventory .avatar-bag button.avatar-cell[data-item-id] .with-fashion-icon{width:100%;height:100%;max-width:42px;max-height:42px;object-fit:contain}
    html body #avatarInventory .avatar-bag button.avatar-cell[data-selected=true]{border-color:#705492;box-shadow:inset 0 0 0 1px #705492}
    html body #avatarInventory .bag-name-tooltip{position:absolute;z-index:50;box-sizing:border-box;width:max-content;max-width:min(240px,calc(100% - 12px));padding:6px 10px;background:#392650;color:#fff;border:1px solid #bba8d7;border-radius:7px;box-shadow:0 3px 10px #39265045;font-size:12px;font-weight:750;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:none}
+   html body #avatarInventory .bag-name-tooltip[data-interactive=true]{pointer-events:auto;max-width:min(250px,calc(100% - 12px));min-width:min(178px,calc(100% - 12px));}
+   html body #avatarInventory .bag-option-current{display:block;color:#f4dfaa;font-size:11px;margin-top:2px;}
+   html body #avatarInventory .bag-option-buttons{display:flex;gap:5px;margin-top:5px;}
+   html body #avatarInventory .bag-option-buttons button{flex:1 1 0;min-width:0;min-height:38px;touch-action:manipulation;border-radius:6px;background:#e9e0f3;color:#292036;border:1px solid #bca8d2;padding:3px 4px;font:700 11px/1.15 sans-serif;white-space:nowrap;}
+   html body #avatarInventory .bag-option-buttons button[data-item-color]{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;}
+   html body #avatarInventory .bag-option-buttons button[aria-pressed=true]{border-color:#9ce0b7;box-shadow:inset 0 0 0 1px #20714b;background:#dcf3e5;}
+   html body #avatarInventory .bag-option-buttons button:focus-visible{outline:2px solid #ffe296;outline-offset:1px;}
+   html body #avatarInventory .bag-option-chip{display:inline-flex;width:16px;height:16px;flex:0 0 16px;align-items:center;justify-content:center;border:1px solid #fff9;border-radius:50%;color:#fff;text-shadow:0 1px 2px #111;font-size:12px;}
    html body #avatarInventory .bag-name-tooltip[hidden]{display:none!important}
    html body #avatarInventory .bag-name-tooltip::before{content:'';position:absolute;left:var(--tip-arrow,50%);top:-5px;width:8px;height:8px;background:#392650;border-top:1px solid #bba8d7;border-left:1px solid #bba8d7;transform:translateX(-50%) rotate(45deg)}
    html body #avatarInventory .bag-name-tooltip[data-above=true]::before{top:auto;bottom:-5px;transform:translateX(-50%) rotate(225deg)}
@@ -5114,16 +5123,49 @@ function makeScarf(){
   document.body.append(dialog);
   const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'));
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
-  let selectedBagItem=null;
+  let selectedBagItem=null,bagAnchor=null,bagMode=null;
   const bagSetColors={royal:'#f2dda3',christmas:'#f4c6cd',pikachu:'#f7ed98',elsa:'#c6e6fa',moon:'#f5d2e9',gamst:'#c7e9d9',mojiri:'#d9c6ef'};
   const bagTip=document.createElement('div');bagTip.className='bag-name-tooltip';bagTip.id='avatarBagNameTooltip';bagTip.setAttribute('role','tooltip');bagTip.hidden=true;dialog.append(bagTip);
-  function positionBagTip(){const cell=itemEls.get(selectedBagItem);if(!dialog.open||dialog.dataset.inventoryTab==='motion'||dialog.dataset.inventoryTab==='general'||!cell||!cell.getClientRects().length){bagTip.hidden=true;return;}const r=cell.getBoundingClientRect(),d=dialog.getBoundingClientRect(),s=bag.closest('.avatar-scroll').getBoundingClientRect();if(r.bottom<=s.top||r.top>=s.bottom||r.right<=s.left||r.left>=s.right){bagTip.hidden=true;return;}bagTip.hidden=false;const w=bagTip.offsetWidth,h=bagTip.offsetHeight,ox=d.left+dialog.clientLeft,oy=d.top+dialog.clientTop,center=r.left+r.width/2-ox;const x=Math.max(6,Math.min(dialog.clientWidth-w-6,center-w/2));const below=r.bottom-oy+6,above=below+h>dialog.clientHeight-5&&r.top-oy-h-6>=5;bagTip.style.left=x+'px';bagTip.style.top=Math.max(5,Math.min(dialog.clientHeight-h-5,above?r.top-oy-h-6:below))+'px';bagTip.style.setProperty('--tip-arrow',Math.max(8,Math.min(w-8,center-x))+'px');bagTip.dataset.above=String(above);}
-  const setBagSelection=id=>{selectedBagItem=id;for(const [key,cell] of itemEls){const selected=key===id;cell.dataset.selected=String(selected);if(selected)cell.setAttribute('aria-describedby',bagTip.id);else cell.removeAttribute('aria-describedby');}bagTip.textContent=items.find(item=>item.id===id)?.name||'';if(!id)bagTip.hidden=true;else positionBagTip();};
+  function positionBagTip(){
+   const cell=bagAnchor;if(!dialog.open||dialog.dataset.inventoryTab==='motion'||dialog.dataset.inventoryTab==='general'||!cell?.getClientRects().length){bagTip.hidden=true;return;}
+   const r=cell.getBoundingClientRect(),d=dialog.getBoundingClientRect(),s=bag.contains(cell)?bag.closest('.avatar-scroll').getBoundingClientRect():d;
+   if(r.bottom<=s.top||r.top>=s.bottom||r.right<=s.left||r.left>=s.right){bagTip.hidden=true;return;}
+   bagTip.hidden=false;const w=bagTip.offsetWidth,h=bagTip.offsetHeight,ox=d.left+dialog.clientLeft,oy=d.top+dialog.clientTop,center=r.left+r.width/2-ox;const x=Math.max(6,Math.min(dialog.clientWidth-w-6,center-w/2));const below=r.bottom-oy+6,above=below+h>dialog.clientHeight-5&&r.top-oy-h-6>=5;bagTip.style.left=x+'px';bagTip.style.top=Math.max(5,Math.min(dialog.clientHeight-h-5,above?r.top-oy-h-6:below))+'px';bagTip.style.setProperty('--tip-arrow',Math.max(8,Math.min(w-8,center-x))+'px');bagTip.dataset.above=String(above);
+  }
+  const canUseBagOptions=item=>dialog.open&&!fashionMode&&avatarAccess()&&isOwned(item.id)&&!avatarFitLocked();
+  function equipBagItem(item){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}
+  function setBagSelection(id,mode=null,anchor=null){
+   if(bagAnchor?.hasAttribute('aria-expanded'))bagAnchor.setAttribute('aria-expanded','false');
+   selectedBagItem=id;bagAnchor=anchor??itemEls.get(id)??null;bagMode=mode;
+   const item=items.find(it=>it.id===id),options=itemColorOptions(id),interactive=!!(item&&options&&mode);
+   bagTip.dataset.interactive=String(interactive);bagTip.setAttribute('role',interactive?'group':'tooltip');bagTip.replaceChildren();
+   for(const [key,cell] of itemEls){const selected=key===id;cell.dataset.selected=String(selected);if(selected&&!interactive)cell.setAttribute('aria-describedby',bagTip.id);else cell.removeAttribute('aria-describedby');}
+   if(!item){bagTip.hidden=true;bagTip.removeAttribute('aria-label');return;}
+   const name=document.createElement('span');name.textContent=item.name;bagTip.append(name);
+   if(interactive){
+    bagAnchor.setAttribute('aria-expanded','true');bagTip.setAttribute('aria-label',item.name+' 옵션');
+    const chosen=options.read(equipped),current=options.choices.find(c=>c.id===chosen);
+    const selected=document.createElement('span');selected.className='bag-option-current';selected.textContent='선택 색상: '+current.label;bagTip.append(selected);
+    const buttons=document.createElement('div');buttons.className='bag-option-buttons';bagTip.append(buttons);
+    const makeOptionButton=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;buttons.append(b);return b;};
+    if(mode==='actions'){
+     makeOptionButton('색상 선택',()=>{if(canUseBagOptions(item)&&itemOn(item)){setBagSelection(item.id,'colors',bagAnchor);buttonsFocus();}}).dataset.optionAction='colors';
+     makeOptionButton('해제',()=>{if(!canUseBagOptions(item)||!itemOn(item))return;const returnTo=bagAnchor;delete equipped[item.slot];setBagSelection(null);commit(item.name+' 해제');(returnTo?.disabled?itemEls.get(item.id):returnTo)?.focus({preventScroll:true});}).dataset.optionAction='remove';
+    }else for(const choice of options.choices){
+     const b=makeOptionButton('',()=>{if(!canUseBagOptions(item))return;const returnTo=bagAnchor;if(!itemOn(item))equipBagItem(item);equipped=options.write(equipped,choice.id);setBagSelection(null);commit(item.name+' · '+choice.label+' 장착');returnTo?.focus({preventScroll:true});});
+     b.title=choice.label;b.dataset.itemColor=choice.id;b.setAttribute('aria-pressed',String(chosen===choice.id));b.setAttribute('aria-label',choice.label);
+     const chip=document.createElement('span');chip.className='bag-option-chip';chip.style.background=choice.color;chip.setAttribute('aria-hidden','true');chip.textContent=chosen===choice.id?'✓':'';b.append(chip,choice.short);
+    }
+   }else bagTip.removeAttribute('aria-label');
+   positionBagTip();
+  }
+  function buttonsFocus(){(bagTip.querySelector('button[aria-pressed=true]')??bagTip.querySelector('button'))?.focus({preventScroll:true});}
+  dialog.addEventListener('click',e=>{const path=e.composedPath();if(bagMode&&!path.includes(bagTip)&&!path.includes(bagAnchor)&&!e.target.closest?.('.avatar-cell[data-item-id],.avatar-slot'))setBagSelection(null);});
   bag.closest('.avatar-scroll').addEventListener('scroll',positionBagTip,{passive:true});window.addEventListener('resize',positionBagTip,{passive:true});if(typeof ResizeObserver==='function')new ResizeObserver(positionBagTip).observe(dialog);
   const avatarFitLocked=()=>!!originalPmxTest?.selected||rockActive;
   const fitNote=()=>rockActive?'변신 상태에서는 아바타를 사용할 수 없습니다.':(originalPmxTest?.selected==='leni'?'레니':'펠릭스')+' · 현재 미지원 아바타는 사용 불가 (우사기 코디는 유지됩니다).';
-  for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;setBagSelection(null);delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
-  for(const item of orderedAvatarItems()){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);b.dataset.itemId=item.id;const set=AVATAR_SETS.find(s=>s.parts.includes(item.id));b.dataset.avatarSet=set?.id||'single';b.style.setProperty('--bag-set-bg',bagSetColors[set?.id]||'#ede5f3');const unavailable=document.createElement('small');unavailable.textContent='사용 불가';unavailable.dataset.fitUnavailable='';unavailable.hidden=true;unavailable.style.cssText='position:absolute;left:1px;right:1px;bottom:1px;padding:1px;background:#3c414b;color:#f1f1f3;font-size:9px;line-height:1.15;text-align:center;border-radius:3px;pointer-events:none';b.style.position='relative';b.append(icon,unavailable);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id)||avatarFitLocked())return;if(!itemOn(item)&&selectedBagItem!==item.id){setBagSelection(item.id);return;}const next=!itemOn(item);if(next){if(!isPikachu(item)&&suitOn())delete equipped.costume;if(dressOn()&&['neck','top','bottom'].includes(item.slot))delete equipped.costume;equipped[item.slot]=item.id;}else delete equipped[item.slot];setBagSelection(null);commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
+  for(const [id,label] of slots){const cell=document.createElement('button');cell.type='button';cell.className='avatar-slot';cell.dataset.equipmentSlot=id;const name=document.createElement('span');name.textContent=label;const icon=document.createElement('small');cell.append(name,icon);cell.onclick=()=>{if(fashionMode||!dialog.open||!avatarAccess()||avatarFitLocked())return;const item=items.find(x=>x.id===equipped[id]&&itemOn(x));if(!item)return;if(itemColorOptions(item.id)){setBagSelection(item.id,'actions',cell);return;}setBagSelection(null);delete equipped[id];commit(item.name+' 해제');};slotGrid.append(cell);slotEls.set(id,{cell,icon,label});}
+  for(const item of orderedAvatarItems()){const b=document.createElement('button');b.type='button';b.className='avatar-cell';b.title=item.description;const icon=document.createElement('span');icon.className='avatar-icon';setFashionIcon(icon,item);b.dataset.itemId=item.id;const set=AVATAR_SETS.find(s=>s.parts.includes(item.id));b.dataset.avatarSet=set?.id||'single';b.style.setProperty('--bag-set-bg',bagSetColors[set?.id]||'#ede5f3');const unavailable=document.createElement('small');unavailable.textContent='사용 불가';unavailable.dataset.fitUnavailable='';unavailable.hidden=true;unavailable.style.cssText='position:absolute;left:1px;right:1px;bottom:1px;padding:1px;background:#3c414b;color:#f1f1f3;font-size:9px;line-height:1.15;text-align:center;border-radius:3px;pointer-events:none';b.style.position='relative';b.append(icon,unavailable);b.onclick=()=>{if(!avatarAccess()||!isOwned(item.id)||avatarFitLocked())return;if(itemColorOptions(item.id)){setBagSelection(item.id,itemOn(item)?'actions':'colors',b);return;}if(!itemOn(item)&&selectedBagItem!==item.id){setBagSelection(item.id);return;}const next=!itemOn(item);if(next)equipBagItem(item);else delete equipped[item.slot];setBagSelection(null);commit(item.name+(next?' 장착':' 해제'));};bag.append(b);itemEls.set(item.id,b);}
 
 
 
@@ -5491,8 +5533,8 @@ function makeScarf(){
    setActions.hidden=!visible;
   }
   function refresh(message='보유한 아바타를 선택하세요.'){
-   for(const [id,{cell,icon,label}] of slotEls){const item=avatarFitLocked()?null:items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);cell.disabled=!item;setFashionIcon(icon,item);cell.title=item?item.name+' · 눌러서 해제':'미장착';cell.setAttribute('aria-label',label+' · '+(item?item.name+' 해제':'미장착'));}
-   for(const item of items){const locked=avatarFitLocked(),on=!locked&&itemOn(item),b=itemEls.get(item.id),owned=isOwned(item.id);b.disabled=!owned||locked;b.style.display=owned?'':'none';b.style.opacity=locked?'.65':'';b.style.filter=locked?'grayscale(1)':'';b.querySelector('[data-fit-unavailable]').hidden=!locked;b.title=locked?item.name+' · 현재 변신 상태에서는 사용 불가':item.description;b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',item.name+(locked?' · 사용 불가':on?' · 장착 중, 해제':' · 장착'));}
+   for(const [id,{cell,icon,label}] of slotEls){const item=avatarFitLocked()?null:items.find(x=>x.id===equipped[id]&&itemOn(x));cell.classList.toggle('active',!!item);cell.disabled=!item;setFashionIcon(icon,item);const optioned=!!itemColorOptions(item?.id);cell.title=item?item.name+(optioned?' · 색상 선택 또는 해제':' · 눌러서 해제'):'미장착';cell.setAttribute('aria-label',label+' · '+(item?item.name+(optioned?' 색상 선택 또는 해제':' 해제'):'미장착'));if(optioned){cell.setAttribute('aria-controls',bagTip.id);cell.setAttribute('aria-expanded',String(bagAnchor===cell&&!bagTip.hidden));}else{cell.removeAttribute('aria-controls');cell.removeAttribute('aria-expanded');}}
+   for(const item of items){const locked=avatarFitLocked(),on=!locked&&itemOn(item),b=itemEls.get(item.id),owned=isOwned(item.id);b.disabled=!owned||locked;b.style.display=owned?'':'none';b.style.opacity=locked?'.65':'';b.style.filter=locked?'grayscale(1)':'';b.querySelector('[data-fit-unavailable]').hidden=!locked;b.title=locked?item.name+' · 현재 변신 상태에서는 사용 불가':item.description;b.setAttribute('aria-pressed',String(on));const optioned=!!itemColorOptions(item.id);b.setAttribute('aria-label',item.name+(locked?' · 사용 불가':optioned?(on?' · 장착 중, 색상 선택 또는 해제':' · 색상 선택 후 장착'):on?' · 장착 중, 해제':' · 장착'));if(optioned){b.setAttribute('aria-controls',bagTip.id);b.setAttribute('aria-expanded',String(bagAnchor===b&&!bagTip.hidden));}}
    const ownedCount=items.filter(i=>isOwned(i.id)).length;
    const capacity=Math.max(AVATAR_INVENTORY_CAPACITY,ownedCount);
    dialog.querySelector('[data-owned-count]').textContent='보유 아이템 · '+ownedCount+' / '+capacity;

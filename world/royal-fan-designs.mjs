@@ -53,33 +53,7 @@ function drawDesign(T,jade,compact){
   const lg=c.createLinearGradient(-w,0,w,0);lg.addColorStop(0,'#694620');lg.addColorStop(.43,'#b89057');lg.addColorStop(.55,'#d3ad68');lg.addColorStop(1,'#916335');c.fillStyle=lg;c.fill();path(c,'#4f351f',Math.max(.48,w*.075),p=>{p.moveTo(0,0);p.lineTo(0,-l*.92);});c.restore();
  }
  function branches(c,branches){for(const b of branches){const [x,y,ax,ay,bx,by,ex,ey,w]=b;path(c,gold,w,p=>{p.moveTo(x,y);p.bezierCurveTo(ax,ay,bx,by,ex,ey);});}}
- const face=atlas(compact?768:1536,compact?768:1536,c=>{
-  c.scale(c.canvas.width/1024,c.canvas.height/1024);
-  c.fillStyle=jade?'#092026':'#100c0e';c.fillRect(0,0,1024,1024);c.translate(512,1024);c.scale(1,2);
-  const at=(r,a)=>[Math.sin(a)*r,-Math.cos(a)*r];
-  const arc=(r,a=-A,b=A)=>c.arc(0,0,r,a-Math.PI/2,b-Math.PI/2);
-  c.beginPath();arc(516);c.lineTo(...at(132,A));c.arc(0,0,132,A-Math.PI/2,-A-Math.PI/2,true);c.closePath();c.clip();
-  const grd=c.createRadialGradient(15,-250,18,12,-135,410);
-  for(const [k,v] of (jade?[[0,'#0d2930'],[.45,'#0a232a'],[.78,'#071b22'],[1,'#0c272a']]:[[0,'#181113'],[.55,'#100c0e'],[.85,'#0b090c'],[1,'#131012']]))grd.addColorStop(k,v);
-  c.fillStyle=grd;c.fillRect(-512,-512,1024,512);
-  for(let g=0;g<108;g++){
-   const a=(g/107*2-1)*A;const v=(g%6)/5,shade=v<.45?(jade?'#6baab507':'#d6a27508'):'#03061118';
-   path(c,shade,g%6===3?2.75:1.55,p=>{p.moveTo(...at(136,a));p.lineTo(...at(509,a));});
-  }
-  for(let g=0;g<72;g++){const a=(g/71*2-1)*A;path(c,jade?'#a0bdc20b':'#eed29b0b',.45,p=>{p.moveTo(...at(137,a));p.quadraticCurveTo(...at(350,a+.011),...at(510,a));});}
-  for(let g=0;g<690;g++){const a=((g*.61803398875)%1*2-1)*A,r=139+(g*.377964473%1)*366;const [x,y]=at(r,a);c.fillStyle=jade?'#c1dfd016':'#e9c69b16';c.fillRect(x,y,.7+(g%3)*.34,.62);}
-  // Metallic binding painted on the same continuous silk UV, never a second strip or end lid.
-  path(c,'#60442a',13,()=>arc(501));
-  path(c,'#997245',8.8,()=>arc(503));
-  path(c,'#d5ad73',2.2,()=>arc(506));
-  path(c,'#503724',1.1,()=>arc(497.8));
-  path(c,warm,1.8,()=>arc(490));
-  for(let i=0,n=compact?18:22;i<n;i++){
-   const a=-A+2*A*(i+.05)/n,b=a+2*A*.52/n;
-   path(c,i%2?'#d8ac6f':'#bd925a',2.3,()=>arc(504,a,b));
-   path(c,'#4f3422',.9,p=>{p.moveTo(...at(498,a));p.lineTo(...at(509,a));});
-  }
-  path(c,'#68492d',1.35,()=>arc(143));
+ const paintMotif=c=>{
   if(jade){
    shell(c,230,-372,42,-.2);
    branches(c,[[-421,-138,-359,-180,-304,-255,-236,-276,7],[-295,-245,-215,-283,-181,-273,-119,-308,5.3],[-239,-275,-195,-293,-131,-379,-55,-426,3.7],[-129,-314,-80,-325,-27,-346,33,-342,3.6],[-98,-387,-93,-420,-114,-428,-123,-448,2.5],[-131,-318,-110,-306,-80,-291,-59,-291,2.4],[-187,-284,-161,-256,-152,-245,-121,-236,2.8],[-344,-205,-350,-231,-343,-249,-336,-268,2.3],[-66,-408,-13,-416,5,-419,41,-414,2.4]]);
@@ -109,6 +83,40 @@ function drawDesign(T,jade,compact){
    for(const [x,y,a] of [[0,-258,-1],[2,-283,1],[-1,-322,-1.1],[9,-312,.83]])for(let i=0;i<3;i++)leaf(c,x,y,a+(i-1)*.26,42-i*5,7);
    c.restore();
   }
+ };
+ const face=atlas(compact?768:1536,compact?768:1536,c=>{
+  c.scale(c.canvas.width/1024,c.canvas.height/1024);
+  c.fillStyle=jade?'#092026':'#100c0e';c.fillRect(0,0,1024,1024);c.translate(512,1024);c.scale(1,2);
+  const at=(r,a)=>[Math.sin(a)*r,-Math.cos(a)*r];
+  const arc=(r,a=-A,b=A)=>c.arc(0,0,r,a-Math.PI/2,b-Math.PI/2);
+  c.beginPath();arc(516);c.lineTo(...at(132,A));c.arc(0,0,132,A-Math.PI/2,-A-Math.PI/2,true);c.closePath();c.clip();
+  const grd=c.createRadialGradient(15,-250,18,12,-135,410);
+  for(const [k,v] of (jade?[[0,'#0d2930'],[.45,'#0a232a'],[.78,'#071b22'],[1,'#0c272a']]:[[0,'#181113'],[.55,'#100c0e'],[.85,'#0b090c'],[1,'#131012']]))grd.addColorStop(k,v);
+  c.fillStyle=grd;c.fillRect(-512,-512,1024,512);
+  for(let g=0;g<108;g++){
+   const a=(g/107*2-1)*A;const v=(g%6)/5,shade=v<.45?(jade?'#6baab507':'#d6a27508'):'#03061118';
+   path(c,shade,g%6===3?2.75:1.55,p=>{p.moveTo(...at(136,a));p.lineTo(...at(509,a));});
+  }
+  for(let g=0;g<72;g++){const a=(g/71*2-1)*A;path(c,jade?'#a0bdc20b':'#eed29b0b',.45,p=>{p.moveTo(...at(137,a));p.quadraticCurveTo(...at(350,a+.011),...at(510,a));});}
+  for(let g=0;g<690;g++){const a=((g*.61803398875)%1*2-1)*A,r=139+(g*.377964473%1)*366;const [x,y]=at(r,a);c.fillStyle=jade?'#c1dfd016':'#e9c69b16';c.fillRect(x,y,.7+(g%3)*.34,.62);}
+  // Metallic binding painted on the same continuous silk UV, never a second strip or end lid.
+  path(c,'#60442a',13,()=>arc(501));
+  path(c,'#997245',8.8,()=>arc(503));
+  path(c,'#d5ad73',2.2,()=>arc(506));
+  path(c,'#503724',1.1,()=>arc(497.8));
+  path(c,warm,1.8,()=>arc(490));
+  for(let i=0,n=compact?18:22;i<n;i++){
+   const a=-A+2*A*(i+.05)/n,b=a+2*A*.52/n;
+   path(c,i%2?'#d8ac6f':'#bd925a',2.3,()=>arc(504,a,b));
+   path(c,'#4f3422',.9,p=>{p.moveTo(...at(498,a));p.lineTo(...at(509,a));});
+  }
+  path(c,'#68492d',1.35,()=>arc(143));
+  paintMotif(c);
+ });
+ // Transparent art only: leave the gold rails visible where there is no motif.
+ const motif=atlas(compact?768:1536,compact?768:1536,c=>{
+  c.scale(c.canvas.width/1024,c.canvas.height/1024);c.translate(512,1024);c.scale(1,2);
+  paintMotif(c);
  });
  // Yarn follows the radius on the actual polar UV. This small non-color
  // direction map controls direct-light silk gloss, not the printed design.
@@ -222,11 +230,19 @@ function drawDesign(T,jade,compact){
   const lacquer=new T.MeshPhysicalMaterial({color:jade?0x102c2b:0x181417,roughness:.29,clearcoat:.69,clearcoatRoughness:.31,emissive:jade?0x0a1d1e:0x100d0f,emissiveIntensity:.12});
   const paper=new T.MeshPhysicalMaterial({map:texture??face,emissive:0xffffff,emissiveMap:texture??face,emissiveIntensity:.13,side:T.DoubleSide,roughness:.45,anisotropy:.47,anisotropyMap:yarn,sheen:.27,sheenColor:jade?0x20505a:0x3b302b,sheenRoughness:.69,clearcoat:.16,clearcoatRoughness:.49});
   if(!texture)coatNacre(paper,face);
+  let motifLayer=null;
+  if(!texture){
+   motifLayer=paper.clone();
+   motifLayer.map=motifLayer.emissiveMap=motif;
+   motifLayer.side=T.FrontSide;motifLayer.transparent=true;
+   motifLayer.alphaTest=.045;motifLayer.depthWrite=false;
+   coatNacre(motifLayer,motif);
+  }
   const engraved=new T.MeshPhysicalMaterial({map:ribInlay,bumpMap:ribDepth,bumpScale:.00042,roughness:.36,metalness:.49,clearcoat:.31,clearcoatRoughness:.31,emissiveMap:ribInlay,emissive:0x937251,emissiveIntensity:.14});
   const medallion=new T.MeshPhysicalMaterial({map:badge,bumpMap:badge,bumpScale:.00055,roughness:.32,metalness:.47,clearcoat:.26,emissiveMap:badge,emissive:0x8b6239,emissiveIntensity:.15});
   const bright=new T.MeshPhysicalMaterial({color:0xd6ac70,metalness:.55,roughness:.23,emissive:0x80572c,emissiveIntensity:.23,side:T.DoubleSide});
   const guardFace=new T.MeshStandardMaterial({map:outer,roughness:.39,metalness:.29,emissiveMap:outer,emissive:0x786249,emissiveIntensity:.16});
-  return {gold:trim,lacquer,paper,engraved,bright,guardFace,medallion};
+  return {gold:trim,lacquer,paper,motifLayer,engraved,bright,guardFace,medallion};
  }
  function decorate({folded,guardZ}){
   // Single atlas per design, two lightweight alpha-tested inlay plates on the real lacquer guard.

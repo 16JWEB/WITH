@@ -114,7 +114,7 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
   shape.quadraticCurveTo(0,r+.005,w*.70,r-.008);shape.lineTo(w,.095);
   shape.lineTo(.011,.035);shape.quadraticCurveTo(.013,.009,.009,-.020);shape.closePath();}
   const thickness=edge?.008:.002;
-  const rib=add(new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:!!styled,bevelThickness:styled?.00035:0,bevelSize:styled?.00045:0,bevelSegments:1,curveSegments:styled?5:4}),gold,pivot);
+  const rib=add(new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:!!styled,bevelThickness:styled?.00035:0,bevelSize:styled?.00045:0,bevelSegments:1,curveSegments:styled?5:4}),styled?(edge?styled.outerGold:styled.ribGold):gold,pivot);
   rib.position.z=-thickness/2;rib.name=edge?'Continuous gold outer guard and grip':'Continuous gold rib root and shaft';
   if(styled&&!edge){
    const flute=new T.Shape();flute.moveTo(-.00135,.017);flute.bezierCurveTo(-.0022,.048,-.0043,.086,-.0044,.111);

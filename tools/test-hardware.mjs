@@ -86,3 +86,42 @@ for(const compact of [false,true])for(const [style,design] of Object.entries(ROY
 }
 assert.equal(allGoldProbes.size,1,'One shared reflection probe across variants and detail levels');
 assert.equal(createRoyalFanMesh(T).root.getObjectByName('Continuous gold rib root and shaft').material.envMap,null);
+
+// The visibly separated root tangs must match each actual moving rib and
+// remain ordered on the pin without moving either gem plate.
+for(const compact of [false,true])for(const design of Object.values(ROYAL_FAN_DESIGNS)){
+ const {root,setOpen}=createRoyalFanMesh(T,{compact,design});
+ const stack=root.getObjectByName('Layered root tangs of the actual fan ribs');
+ const axle=root.getObjectByName('Single rivet through the fan rib stack');
+ const ribs=[],plates=[],bushings=[];
+ root.traverse(o=>{
+  if(o.name==='Continuous gold rib root and shaft'||o.name==='Continuous gold outer guard and grip')ribs.push(o.parent);
+  if(o.name==='Relief-engraved gold rosette')plates.push(o);
+  if(o.name==='Axle bushing behind the gem plate')bushings.push(o);
+  assert.notEqual(o.geometry?.type==='SphereGeometry'&&o.geometry.parameters.radius===.030,true,'Old sphere must not mask the rib stack');
+ });
+ assert(stack?.isInstancedMesh);
+ assert.equal(stack.count,ribs.length);
+ assert.equal(plates.length,2);assert.equal(bushings.length,2);
+ assert(axle?.geometry.parameters.radiusTop<.00715);
+ const m=new T.Matrix4(),p=new T.Vector3(),a=new T.Vector3(0,1,0),b=a.clone();
+ for(let j=0;j<=200;j++){
+  setOpen(j/200);
+  let z=-Infinity;
+  for(let i=0;i<ribs.length;i++){
+   stack.getMatrixAt(i,m);p.setFromMatrixPosition(m);
+   assert(Math.abs(p.z-ribs[i].position.z)<2e-8);
+   assert(p.z-z>.00191,'Layer separation must remain greater than plate thickness');
+   a.set(0,1,0).transformDirection(m);
+   b.set(0,1,0).applyEuler(ribs[i].rotation);
+   assert(a.distanceTo(b)<1e-7,'A root must turn with its actual rib');
+   z=p.z;
+  }
+  assert.deepEqual(plates.map(o=>o.position.z),[-.030,.030]);
+  for(const collar of bushings){
+   assert(collar.scale.y>0);
+   assert(Math.abs(Math.abs(collar.position.z)+collar.scale.y/2-.0302)<1e-10);
+  }
+ }
+}
+assert(!createRoyalFanMesh(T).root.getObjectByName('Layered root tangs of the actual fan ribs'));

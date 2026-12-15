@@ -23,7 +23,14 @@ const sha=file=>{
  if(file==='../world/royal-costume-admin.mjs'){
   bytes=Buffer.from(bytes.toString('utf8')
    .replace("from './royal-fan-designs.mjs?v=gold-satin1'","from './royal-fan-designs.mjs?v=motif-layer1'")
-   .replace("from './royal-fan-prototype.mjs?v=gold-satin1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
+   .replace("from './royal-fan-prototype.mjs?v=fan-rib-stack1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
+ }
+ if(file==='../world/royal-fan-prototype.mjs'){
+  // Normalize only the three A/B pivot additions; classic bytes remain pinned.
+  bytes=Buffer.from(bytes.toString('utf8')
+   .replace("import {addRoyalFanRibStack} from './royal-fan-rib-stack.mjs?v=1';\n",'')
+   .replace(" const ribStack=styled?addRoyalFanRibStack(T,{root,ribs,gold,compact}):null;\n if(!styled){const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=.70;}"," const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=styled?1.01:.70;")
+   .replace("  ribStack?.sync();\n",''));
  }
  const cacheTags={
   '../world/royal-costume-admin.mjs':'royal-fan-prototype.mjs',

@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=fan-styles319212');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=academy-reopen320213');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -2107,7 +2107,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   buildMotionPanel(motionDialog.querySelector('[data-motion-panel]'));
   const academyWindow=attachMovableWorldWindow(motionDialog,motionDialog.querySelector('[data-head]'),{center:true,modal:true});academyWindowFit=academyWindow.fitWindow;
   motionDialog.querySelector('[data-close]').onclick=()=>{stopInlineDance?.();motionDialog.close();};
-  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());motionDialog.addEventListener('close',()=>{academyWindow.endWindowDrag();stopAcademyMotionPreview?.();academyMode=false;canvas.focus({preventScroll:true});});
+  motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());
+  // A queued close event from the previous opening must not tear down the reopened preview.
+  motionDialog.addEventListener('close',()=>{if(motionDialog.open)return;academyWindow.endWindowDrag();stopAcademyMotionPreview?.();academyMode=false;canvas.focus({preventScroll:true});});
   window.addEventListener('storage',e=>{if(e.key===christmasGiftStore.key||e.key===motionKey){christmasGiftStore.read();motionLoadout.read();if(!skateEffect()){dashTrail.clear();skateWindFX?.clear();}chooseMotionPreview(motionPreviewKind);renderMotion();}});
  }
  // Arcade controls exist only in interiors containing the cabinet.

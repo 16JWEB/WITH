@@ -1,4 +1,6 @@
-import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=13-tassel-anchor';
+import {ROYAL_FAN_DESIGNS} from './royal-fan-designs.mjs?v=r4-shop1';
+import {royalFanStyle} from './royal-fan-selection.mjs?v=1';
+import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=r4-shop1';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
  {id:'royal-robe',slot:'costume',name:'홍색 곤룡포',icon:'🧥',description:'홍색 곤룡포 상의와 옥대, 별도 갈색 바지 메시'},
@@ -52,7 +54,7 @@ export function royalDragonArtwork(T,compact=false){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
 }
 
-export function createRoyalItem(T,id,model,sample,compact=false){
+export function createRoyalItem(T,id,model,sample,compact=false,fanStyle='classic'){
  const root=new T.Group();root.name='Avatar · '+id;
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.62,side:T.DoubleSide});
  const red=mat(0xa51b32),black=mat(0x211e24),gold=mat(0xd5aa55,.5),jade=mat(0x78a788);
@@ -69,7 +71,8 @@ export function createRoyalItem(T,id,model,sample,compact=false){
  }
  if(id==='royal-fan'){
   const wrist=model.getObjectByName('L arm')?.getObjectByName('Wrist');if(!wrist)throw Error('Royal fan wrist unavailable');
-  const fan=createRoyalFanMesh(T,{compact});root.add(fan.root);
+  const style=royalFanStyle(fanStyle),fan=createRoyalFanMesh(T,{compact,design:ROYAL_FAN_DESIGNS[style]});root.add(fan.root);
+  root.userData.royalFanStyle=style;
   // Rest: folded blade points forward (+Z), slightly outward.
   const scale=2.3,contact=new T.Vector3(-.022,-.073,.041);
   const axis=new T.Vector3(-.10,.10,.99).normalize(),xAxis=new T.Vector3(0,0,1).cross(axis).normalize(),zAxis=xAxis.clone().cross(axis).normalize();

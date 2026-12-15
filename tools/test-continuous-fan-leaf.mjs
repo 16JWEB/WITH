@@ -38,9 +38,24 @@ for(const compact of [true,false]){
  }
  fan.setOpen(1);
  const depthAt=j=>{
-  const row=j*columns,mid=Math.round(n*.64),t=mid/n;
+  const row=j*columns,mid=n/2,t=fan.acrossAt(mid);
   return p.getZ(row+mid)-(p.getZ(row)+(p.getZ(row+n)-p.getZ(row))*t);
  };
+ // In unrolled cross-section at each rib interval, verify both slopes are
+ // straight and meet at the midpoint, not a rounded bulge.
+ for(const f of [.14,.5,.83,1]){
+  fan.setOpen(f);
+  for(let j=0;j<=rings;j++){
+   for(let k=0;k<ribs;k++){
+    const row=j*columns+k*n,z0=p.getZ(row),z1=p.getZ(row+n);
+    const depth=i=>p.getZ(row+i)-(z0+(z1-z0)*fan.acrossAt(i));
+    const crest=depth(n/2);
+    assert(crest>0);
+    for(let i=1;i<n;i++)assert(Math.abs(depth(i)-crest*(1-Math.abs(2*fan.acrossAt(i)-1)))<1e-7,'rounded rib interval');
+   }
+  }
+ }
+ fan.setOpen(1);
  assert.ok(depthAt(rings-2)>.0068,'main leaf full-open crease depth '+depthAt(rings-2));
  assert.ok(depthAt(rings)<.0021,'outer binding remains smooth '+depthAt(rings));
  assert.deepEqual(Array.from(g.index.array),indices);assert.deepEqual(Array.from(g.attributes.uv.array),uv);
@@ -50,3 +65,4 @@ for(const compact of [true,false]){
  report.push({compact,clothDraws:1,vertices:p.count,triangles:indices.length/3,minArea,maxRailError,maxClosedWidth,stackDepth:maxZ-minZ});
 }
 console.log(JSON.stringify(report,null,2));
+

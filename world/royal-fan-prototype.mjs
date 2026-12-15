@@ -1,5 +1,5 @@
 import {addStyledFanTassel} from './royal-fan-tassel-styled.mjs?v=r4-shop1';
-import {createRoyalFanContinuousLeaf} from './royal-fan-continuous-leaf.mjs?v=r4-shop1';
+import {createRoyalFanContinuousLeaf} from './royal-fan-continuous-leaf.mjs?v=v-crease1';
 // WITH Royal Usagi — isolated prototype; no production registration.
 // Native +Z front. Fan pose outputs are independent of robe and head items.
 export const ROYAL_FAN_TIMING=Object.freeze({"wait":8,"raise":0.45,"open":0.35,"stroke":0.8,"count":4,"tap":0.35,"close":0.22,"lower":0.55,"spread":2.57610597594363});

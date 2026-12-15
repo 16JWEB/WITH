@@ -5,6 +5,7 @@ import * as T from 'three';
 import {makeLimb} from '../world/rig-v3.js';
 import {createRoyalItem,stepRoyalItem,resetRoyalShoulders} from '../world/royal-costume-admin.mjs';
 import {ROYAL_FAN_TIMING as timing,sampleRoyalFan} from '../world/royal-fan-prototype.mjs';
+import './test-continuous-fan-leaf.mjs';
 const grad={addColorStop(){}};
 const ctx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
@@ -14,7 +15,17 @@ assert.ok(a>=0&&b>a);
 const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y,a,mode>=9?layeredR(y):mode>=7?unifiedR(y):shapedRadius(y,mode>=2),mode>=9?layeredD(y):mode>=7?unifiedD(y):shapedDepth(y,mode>=2),mode>=2,mode>=4&&mode<7);')();
 // Exact user-reviewed classic revisions have recorded baselines.
 // Every other animation revision must pass the strict zero-clearance gate.
-const sha=file=>createHash('sha256').update(fs.readFileSync(new URL(file,import.meta.url))).digest('hex');
+// Permit only the style-pleat cache tag rollover, not edits to the
+// approved classic model or motion. All remaining bytes stay pinned.
+const sha=file=>{
+ const bytes=fs.readFileSync(new URL(file,import.meta.url));
+ const cacheTags={
+  '../world/royal-costume-admin.mjs':'royal-fan-prototype.mjs',
+  '../world/royal-fan-prototype.mjs':'royal-fan-continuous-leaf.mjs',
+ };
+ const tag=cacheTags[file];
+ return createHash('sha256').update(tag?bytes.toString('utf8').replace(tag+'?v=v-crease1',tag+'?v=r4-shop1'):bytes).digest('hex');
+};
 const legacy=sha('../world/royal-costume-admin.mjs')==='b9d0727a7fd2c0d03c1e4de1111c0c6b240a53dae255561eb78970a3757a6596';
 const royalSHA=sha('../world/royal-costume-admin.mjs');
 const styledClassic=royalSHA==='5a0a022ec18d8c29d2e66f1ad1d14a92ccb93c084389b26e1b547bd56c359bab';

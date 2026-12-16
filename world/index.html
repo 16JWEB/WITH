@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=santa-upright329222');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=portal-slots330223');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -608,13 +608,15 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=appearance-lod-tr
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
   const controls=document.createElement('div');controls.style.cssText='position:relative;flex:none;z-index:8';
-  const toggle=document.createElement('button');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.style.cssText='font-size:12px;min-height:34px;padding:5px 8px;white-space:nowrap';
-  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='position:absolute;top:calc(100% + 5px);right:0;min-width:144px;background:#1a2a3b;border:1px solid #547265;border-radius:9px;padding:6px;box-shadow:0 5px 15px #0004';
+  const toggle=document.createElement('button');toggle.type='button';toggle.id='meadowTreeToggle';toggle.textContent='나무';toggle.setAttribute('aria-controls','meadowTreeOptions');toggle.setAttribute('aria-expanded','false');toggle.style.cssText='font-size:12px;min-width:40px;min-height:36px;padding:5px 8px;white-space:nowrap;touch-action:manipulation';
+  const panel=document.createElement('div');panel.id='meadowTreeOptions';panel.hidden=true;panel.style.cssText='position:absolute;top:calc(100% + 5px);right:0;min-width:144px;background:#1a2a3b;border:1px solid #547265;border-radius:9px;padding:6px;box-shadow:0 5px 15px #0004';
   const buttons=[];
-  function refresh(){const current=selector.options.find(o=>o.id===selector.current);toggle.textContent='나무 · '+current.name+' ▾';for(const b of buttons){const active=b.dataset.tree===selector.current;b.setAttribute('aria-pressed',String(active));b.style.background=active?'#426655':'';}}
-  for(const o of selector.options){const b=document.createElement('button');b.type='button';b.dataset.tree=o.id;b.textContent=o.name;b.style.cssText='display:block;width:100%;margin:3px 0;text-align:left;font-size:13px;min-height:36px';b.addEventListener('click',()=>{if(!worldAccess())return;try{if(selector.select(o.id)){try{localStorage.setItem(storageKey,o.id);}catch{}refresh();}}catch(err){console.warn('Central tree preview failed',err);}panel.hidden=true;toggle.setAttribute('aria-expanded','false');});panel.append(b);buttons.push(b);}
-  toggle.addEventListener('click',()=>{if(!worldAccess())return;panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
-  document.addEventListener('pointerdown',e=>{if(!controls.contains(e.target)){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  function setTreeOptions(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));}
+  function refresh(){for(const b of buttons){const active=b.dataset.tree===selector.current;b.setAttribute('aria-pressed',String(active));b.style.background=active?'#426655':'';}}
+  for(const o of selector.options){const b=document.createElement('button');b.type='button';b.dataset.tree=o.id;b.textContent=o.name;b.style.cssText='display:block;width:100%;margin:3px 0;text-align:left;font-size:13px;min-height:36px';b.addEventListener('click',()=>{if(!worldAccess())return;try{if(selector.select(o.id)){try{localStorage.setItem(storageKey,o.id);}catch{}refresh();}}catch(err){console.warn('Central tree preview failed',err);}setTreeOptions(false);});panel.append(b);buttons.push(b);}
+  toggle.addEventListener('click',()=>{if(worldAccess()&&loading.hidden)setTreeOptions(panel.hidden);});
+  document.addEventListener('pointerdown',e=>{if(!controls.contains(e.target))setTreeOptions(false);});
+  controls.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();setTreeOptions(false);toggle.focus();}});
   try{const saved=localStorage.getItem(storageKey);selector.select(saved||'cherry');}catch(err){console.warn('Central tree restore failed',err);}
   controls.append(toggle,panel);document.querySelector('header').append(controls);refresh();
  }
@@ -1207,7 +1209,7 @@ const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z
  }
  let windFX=null,skateWindFX=null;try{const options={compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,indoors};windFX=createWindEffects(T,scene,options);skateWindFX=createWindEffects(T,scene,options);}catch(error){console.warn('Wind VFX unavailable',error);}
 
-const {createCastClock,createPortalEffects}=await import('./portal.js?v=9');
+const {createCastClock,createPortalEffects}=await import('./portal.js?v=10-material-slots');
 const {createMeditationController,MEDITATION}=await import('./meditation-motion.js?v=2');
 const {createChargeController,createChargeEffects,CHARGE}=await import('./charge-motion.js?v=2');
 // Cache one face/roughness/ear palette per comparison mode. Other expressions remain lazy.

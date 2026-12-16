@@ -1,4 +1,4 @@
-// Stylized street-mage interim human NPC. Replace only this visual builder with a future GLB;
+// Academy apprentice; the original in-game model remains a loading/error fallback.
 // quest/shop/dialog and world positioning remain in index.html.
 // Merge opaque meshes sharing a material within each rigid/animated pivot.
 // Bake local transforms and retain indexed geometry, original normals and winding.
@@ -30,7 +30,7 @@ function batchApprenticeMeshes(T,group,excluded=new Set(),retired=new Set()){
  }
  return {before,after};
 }
-export function buildApprenticeVisual(T,{room,x,z,optimize=true}){
+export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedModel=false}){
  const root=new T.Group();root.name='Santa apprentice · replaceable human visual';root.position.set(x,0,z);root.rotation.y=-.55;room.root.add(root);
  const model=new T.Group();model.name='Apprentice visual pivot';root.add(model);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
@@ -150,10 +150,44 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true}){
   for(let i=0;i<5;i++)room.obstacles.push({x:x-1.8+i*.9,z:z-3.8,r:.52,h:2.8});
   room.obstacles.push({x:x+2.5,z:z-1.8,r:.72,h:1.5},{x:x-2.5,z:z-1.5,r:.5,h:1.6});
  }
- function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
+ let approved=null;
+ async function loadApproved(){
+  const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
+  const url=new URL("./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
+  const response=await fetch(url);
+  if(!response.ok)throw new Error("Approved apprentice HTTP "+response.status);
+  let bytes=await response.arrayBuffer();
+  const signature=new Uint8Array(bytes,0,2);
+  if(signature[0]===31&&signature[1]===139){
+   bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  }
+  const gltf=await new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
+  const scene=gltf.scene;
+  const axis=(b,next,direction)=>{scene.updateMatrixWorld(true);const a=next.getWorldPosition(new T.Vector3()).sub(b.getWorldPosition(new T.Vector3())).normalize(),q=new T.Quaternion().setFromUnitVectors(a,direction.normalize());b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q.multiply(b.getWorldQuaternion(new T.Quaternion()))));};
+  const hands=["L","R"].map(side=>{
+   const bone=name=>scene.getObjectByName("J_Bip_"+side+"_"+name),upper=bone("UpperArm"),lower=bone("LowerArm"),hand=bone("Hand");
+   if(!upper||!lower||!hand)throw new Error("Approved apprentice hand bones missing");
+   const sign=Math.sign(lower.getWorldPosition(new T.Vector3()).x-upper.getWorldPosition(new T.Vector3()).x);
+   axis(upper,lower,new T.Vector3(sign*.65,-.75,0));
+   const aim=new T.Vector3(sign*.72,.50,-.32).normalize();axis(lower,hand,aim);
+   scene.updateMatrixWorld(true);const twist=new T.Quaternion().setFromAxisAngle(aim,-sign*.65);hand.quaternion.copy(hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(twist.multiply(hand.getWorldQuaternion(new T.Quaternion()))));
+   return {hand,tip:bone("Index1")||bone("Middle1")};
+  });
+  scene.rotation.y=Math.PI;scene.updateMatrixWorld(true);
+  const b=new T.Box3().setFromObject(scene,true),height=b.max.y-b.min.y;
+  if(!Number.isFinite(height)||height<.8||height>2.6)throw new Error("Approved apprentice bounds invalid");
+  scene.scale.setScalar(2.66/height);scene.position.y=-b.min.y*scene.scale.y;
+  scene.traverse(o=>{if(o.isMesh){o.castShadow=false;if(o.isSkinnedMesh)o.frustumCulled=false;}});
+  root.add(scene);root.updateMatrixWorld(true);
+  const visualOrbs=handOrbs.map((orb,i)=>{const v=orb.clone();root.add(v);return v;});
+  model.visible=false;approved={scene,hands,visualOrbs,groundY:scene.position.y};
+  root.userData.apprenticeAppearance="approved";
+ }
+ function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){const {scene,hands,visualOrbs,groundY}=approved;scene.position.y=groundY+.009*(1+Math.sin(beat*2));scene.updateWorldMatrix(true,false);visualOrbs.forEach((o,i)=>{const {hand,tip}=hands[i];const p=hand.getWorldPosition(new T.Vector3());if(tip)p.lerp(tip.getWorldPosition(new T.Vector3()),.58);root.worldToLocal(p);o.position.copy(p);o.position.y+=.16+.025*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
  const retired=new Set();const countMeshes=g=>{let n=0;g?.traverse(o=>{if(o.isMesh)n++;});return n;};const unbatched=g=>{const n=countMeshes(g);return {before:n,after:n};};const modelBatch=optimize?batchApprenticeMeshes(T,model,new Set(),retired):unbatched(model),spaceBatch=optimize&&space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):unbatched(space);
  model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
  root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};
  // Dispose only superseded geometry, preserving any shared primitive still referenced by the model.
- return {root,update};
+ const ready=loadApprovedModel?loadApproved().then(()=>true).catch(e=>{root.userData.apprenticeAppearance="fallback";console.warn("Approved Academy apprentice unavailable",e);return false;}):Promise.resolve(false);
+ return {root,update,ready};
 }

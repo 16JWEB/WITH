@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=inventory-colors327220');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=academy-cotton328221');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -510,7 +510,7 @@ let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLi
 let academyApprenticeBuilder=null;
 function decorateApprentice(room){
  const x=room.academyInterior?20:4.1,z=room.academyInterior?-22:-4.5;
- if(academyApprenticeBuilder){const visual=academyApprenticeBuilder(T,{room,x,z});academySign(room.root,'마법사의 수제자',x,3.22,z,3.3,.65);room.obstacles.push({x,z,r:.7,h:2.9});return {x,z,label:{x,y:3.7,z},near:p=>Math.hypot(p.x-x,p.z-z)<=2.5,update:visual.update};}
+ if(academyApprenticeBuilder){const visual=academyApprenticeBuilder(T,{room,x,z,loadApprovedModel:true});academySign(room.root,'마법사의 수제자',x,3.22,z,3.3,.65);room.obstacles.push({x,z,r:.7,h:2.9});return {x,z,label:{x,y:3.7,z},near:p=>Math.hypot(p.x-x,p.z-z)<=2.5,update:visual.update};}
  const group=new T.Group();group.name='마법사의 수제자';group.position.set(x,0,z);room.root.add(group);
  const fur=mat(0xf5e6d4),robe=mat(0x7760ab),dark=mat(0x403052),gold=mat(0xe8c47c),pink=mat(0xe9a4b5);
  const ball=(m,x,y,z,a,b,c)=>{const o=mesh(academyNpcGeometry(),m,group,x,y,z);o.scale.set(a,b,c);return o;};
@@ -536,7 +536,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
- if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=streetmage5'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
+ if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=cotton1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearmirror2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{

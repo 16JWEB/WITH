@@ -1,2 +1,2 @@
 // Single source of truth for the WITH world version shown in both the world and admin menu.
-export const WORLD_VERSION = Object.freeze({ admin: '3.27', release: '2.20' });
+export const WORLD_VERSION = Object.freeze({ admin: '3.28', release: '2.21' });

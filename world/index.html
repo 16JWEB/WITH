@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=portal-slots330223');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=owned-sets331224');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -4991,9 +4991,9 @@ function makeScarf(){
    html body #avatarInventory .avatar-scroll{padding:0 3px 5px 0}
    html body #avatarInventory .avatar-equipment-section,html body #avatarInventory .avatar-presets-section{display:grid;gap:5px;min-width:0}
    html body #avatarInventory .avatar-equipment-section h3,html body #avatarInventory .avatar-presets-section h3{margin:4px 0 0;font-size:12px;font-weight:800}
-   html body #avatarInventory .avatar-actions:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0;padding:6px;border:1px solid #c8b7dc;border-radius:8px;background:#f5effb}
-   html body #avatarInventory .avatar-set-heading{grid-column:1/-1;margin:0;color:#49345e;font-weight:800}
-   html body #avatarInventory button.avatar-set-button{min-width:0;min-height:34px;padding:4px 5px;font-size:12px;font-weight:750;white-space:normal;line-height:1.2;overflow-wrap:anywhere;color:#352647!important;background:#eee4f8!important;border:1px solid #bba6d5}
+   html body #avatarInventory [data-set-actions]:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:3px 0;padding:0}
+   html body #avatarInventory [data-set-actions]>.avatar-set-heading{width:auto;flex:0 0 auto;margin:0;color:#49345e;font-weight:800}
+   html body #avatarInventory button.avatar-set-button{flex:0 1 auto;width:auto;min-width:0;max-width:100%;min-height:34px;padding:4px 8px;font-size:12px;font-weight:750;white-space:nowrap;line-height:1.2;color:#352647!important;background:#eee4f8!important;border:1px solid #bba6d5}
    html body #avatarInventory button.avatar-set-button[aria-pressed=true]{color:#fff!important;background:#67488f!important;border-color:#543575!important;font-weight:800}
    html body #avatarInventory button.avatar-set-button[aria-pressed=true]::before{content:"✓ ";color:inherit}
    html body #avatarInventory button.avatar-set-button:disabled{opacity:.65}

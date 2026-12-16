@@ -145,7 +145,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  star(hat,'gold',.045,.30,.422,.18,.08);
  for(const d of [-1,1]){for(let j=0;j<3;j++){const a=d*(.50+j*.35),o=star(hat,'gold',Math.sin(a)*.49,.19+j*.018,Math.cos(a)*.421,.039);o.rotation.y=a;} }
  oval(hat,'fur',.45,.77,-.067,.14,.14,.14);
- // Golden staff with a luminous star nested in two concentric rings.
+ // Retain the original staff as a fallback if the prop cannot load.
  const staff=new T.Group();staff.position.set(.71,.024,.29);staff.rotation.z=-.055;root.add(staff);
  const shaft=mesh(staff,cyl,'wood',0,1.15,0);shaft.scale.set(.049,2.3,.049);
  for(const [y,r,h] of [[.07,.078,.13],[.23,.064,.12],[1.0,.068,.13],[2.15,.095,.18],[2.30,.11,.08]]){const band=mesh(staff,cyl,'gold',0,y,0);band.scale.set(r,h,r);}
@@ -153,6 +153,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const inner=mesh(staff,new T.TorusGeometry(.208,.014,8,compact?24:36),'gold',0,2.56,0);
  const crest=star(staff,'gold',0,2.56,.035,.197);const glow=star(staff,'starLight',0,2.56,.075,.126);
  const sparkGroup=new T.Group();staff.add(sparkGroup);const sparkGeo=new T.OctahedronGeometry(.028,0);for(let i=0;i<(compact?5:9);i++)mesh(sparkGroup,sparkGeo,'starLight');
+ const oldStaffMeshes=staff.children.filter(o=>o.isMesh);
  // Keep a small magic book as the quest prop, without obscuring the cloak.
  const book=new T.Group();book.position.set(-.56,.83,.28);book.rotation.z=.24;body.add(book);
  box(book,'ivory',0,0,0,.24,.28,.065);for(const z of [-.043,.043])box(book,'wine',0,0,z,.27,.31,.022);star(book,'gold',0,0,.06,.053);
@@ -161,6 +162,32 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const ready=loadApproved?loadSantaAppearance(T,root,body,staff).catch(error=>{
   root.userData.santaAppearance='fallback';console.warn('Approved Santa appearance unavailable',error);return false;
  }):Promise.resolve(false);
+ // The independent decorative prop is loaded only for the approved Santa.
+ const staffReady=ready.then(async approved=>{
+  if(!approved)return false;
+  try{
+   const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+   const asset=new URL('./assets/polaris-lantern-a.glb',import.meta.url);
+   const {scene}=await new GLTFLoader().loadAsync(asset.href);
+   scene.name='북극성 등불 · A';
+   scene.scale.setScalar(.955);
+   scene.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=false;o.receiveShadow=false;
+    for(const material of [o.material].flat()){
+     // The Meadow has no environment cubemap: retain readable gold without making it glow.
+     if(material.name==='Burnished gold'||material.name==='Gold recess'){
+      material.metalness*=.66;
+     }
+    }
+   });
+   staff.add(scene);
+   staff.position.x-=.105;
+   for(const mesh of oldStaffMeshes)mesh.visible=false;
+   root.userData.santaStaff='polaris-a';
+   return true;
+  }catch(error){console.warn('Polaris staff unavailable; keeping the original',error);return false;}
+ });
  // Soft fixed floor shadow makes the hover readable without enabling self-shadow.
  const hoverShadow=new T.Mesh(new T.PlaneGeometry(1.72,1.28),new T.ShaderMaterial({
   transparent:true,depthWrite:false,toneMapped:false,
@@ -177,7 +204,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
   hoverShadow.visible=approved;hoverShadow.position.y=.018-lift;
   label.y=baseY+3.30+lift;
   body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
- return {root,ready,...at,label,near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
+ return {root,ready,staffReady,...at,label,near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
 }
 
 export function placeSantaAppearance(T,root,formerBody,staff,appearance){

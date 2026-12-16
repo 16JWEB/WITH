@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=academy-cotton328221');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=santa-upright329222');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -636,13 +636,13 @@ if(worldAccess()){
 }
 if(!winter&&worldAccess()){
  try{
-  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,publicWizardAnchor,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=8');
+  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,publicWizardAnchor,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=upright-santa2');
   const options={spawn,obstacles:obstacles.slice(),roads:expansion.layout.roads,limit:mapLimit,walkable:p=>!lakeBoundary||lakeBoundary.clear(p,p,1.1)};
   let stored=null;if(adminWorld)try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
   const candidate=adminWorld&&savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;
   // Public placement is deterministic from the release map, never a player checkpoint or admin override.
   const position=adminWorld?resolveWizardPosition(stored,candidate,options):publicWizardAnchor(options);
-  meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:options.roads,limit:mapLimit,heightAt:groundHeightAt,position});
+  meadowWizard=buildMeadowWizard(T,{compact:compactGraphics,spawn,obstacles,roads:options.roads,limit:mapLimit,heightAt:groundHeightAt,position,loadApproved:true});
   // Keep one permanent anchor rather than following subsequent player checkpoints.
   if(adminWorld){try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:meadowWizard.x,z:meadowWizard.z}));}catch{}
   meadowWizard.pinPosition=p=>{if(!hasAdminAccess()||!validWizardPosition(p,options))return false;try{localStorage.setItem(WIZARD_POSITION_KEY,JSON.stringify({x:Math.round(p.x*1000)/1000,z:Math.round(p.z*1000)/1000}));return true;}catch{return false;}};}

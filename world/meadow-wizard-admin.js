@@ -39,7 +39,7 @@ export function publicWizardAnchor(options){
  return candidates[0]||wizardAnchor(spawn,obstacles,roads,limit);
 }
 // Concept 02: a rounded, smiling elderly star wizard with an embroidered velvet cloak.
-export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null}={}){
+export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null,loadApproved=false}={}){
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
  const root=new T.Group();root.name='별빛 마법사 산타 · 입체 머리카락과 레이어드 로브';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
@@ -154,7 +154,43 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const book=new T.Group();book.position.set(-.56,.83,.28);book.rotation.z=.24;body.add(book);
  box(book,'ivory',0,0,0,.24,.28,.065);for(const z of [-.043,.043])box(book,'wine',0,0,z,.27,.31,.022);star(book,'gold',0,0,.06,.053);
  root.traverse(o=>{if(o.isMesh){o.castShadow=!compact&&o.material!==m.starLight;o.receiveShadow=true;}});
+ // The approved outdoor NPC appearance loads without blocking world startup.
+ const ready=loadApproved?loadSantaAppearance(T,root,body,staff).catch(error=>{
+  root.userData.santaAppearance='fallback';console.warn('Approved Santa appearance unavailable',error);return false;
+ }):Promise.resolve(false);
  const near=p=>nearWizard(p,at);
  function update(t,p){if(!Number.isFinite(t))return;body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
- return {root,...at,label:{x:at.x,y:baseY+3.30,z:at.z},near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
+ return {root,ready,...at,label:{x:at.x,y:baseY+3.30,z:at.z},near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
+}
+
+export function placeSantaAppearance(T,root,formerBody,staff,appearance){
+ const bounds=new T.Box3().setFromObject(appearance,true);
+ const size=bounds.getSize(new T.Vector3());
+ if(!Number.isFinite(size.y)||size.y<.5||size.y>4)throw new Error('Santa height out of bounds');
+ let faces=0;
+ appearance.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  faces+=(mesh.geometry.index?.count??mesh.geometry.getAttribute('position').count)/3;
+  mesh.castShadow=false;mesh.receiveShadow=false;
+  for(const material of [mesh.material].flat()){
+   material.metalness=0;material.roughness=.83;
+  }
+ });
+ if(!faces||faces>23000)throw new Error('Santa runtime triangle budget exceeded');
+ const scale=2.96/size.y;
+ const fit=new T.Group();
+ fit.name='별빛 마법사 산타 · 세운 자세 V2';
+ fit.scale.setScalar(scale);
+ fit.position.set(-(bounds.min.x+bounds.max.x)*.5*scale,-bounds.min.y*scale,0);
+ fit.add(appearance);root.add(fit);
+ formerBody.visible=false;
+ staff.position.set(.68,.024,.22);
+ root.userData.santaAppearance='upright-v2';
+ return true;
+}
+async function loadSantaAppearance(T,root,body,staff){
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+ const url=new URL('./assets/winter-mage-santa-npc-v2.glb',import.meta.url);
+ const gltf=await new GLTFLoader().loadAsync(url.href);
+ return placeSantaAppearance(T,root,body,staff,gltf.scene);
 }

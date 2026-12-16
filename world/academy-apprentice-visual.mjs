@@ -163,15 +163,20 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   }
   const gltf=await new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
   const scene=gltf.scene;
-  const axis=(b,next,direction)=>{scene.updateMatrixWorld(true);const a=next.getWorldPosition(new T.Vector3()).sub(b.getWorldPosition(new T.Vector3())).normalize(),q=new T.Quaternion().setFromUnitVectors(a,direction.normalize());b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q.multiply(b.getWorldQuaternion(new T.Quaternion()))));};
+  // Offline calibration in the approved GLB's anatomical frame: palm normal is
+  // triangulated from wrist, middle and the index-to-little knuckle line.
+  // Shoulder aim is retained; the twist is shared by the forearm and wrist.
+  const posedArms={
+   L:[[-.003445242,.002985877,.394088660,.919061121],[.658686440,-.628750599,-.086339197,.404166304],[.457344761,.000996842,.037752219,.888487223]],
+   R:[[-.003444838,-.002985527,-.394089412,.919060800],[.658684666,.628752119,.086340712,.404166506],[.457344737,-.000995821,-.037750980,.888487289]]
+  };
   const hands=["L","R"].map(side=>{
-   const bone=name=>scene.getObjectByName("J_Bip_"+side+"_"+name),upper=bone("UpperArm"),lower=bone("LowerArm"),hand=bone("Hand");
-   if(!upper||!lower||!hand)throw new Error("Approved apprentice hand bones missing");
-   const sign=Math.sign(lower.getWorldPosition(new T.Vector3()).x-upper.getWorldPosition(new T.Vector3()).x);
-   axis(upper,lower,new T.Vector3(sign*.65,-.75,0));
-   const aim=new T.Vector3(sign*.72,.50,-.32).normalize();axis(lower,hand,aim);
-   scene.updateMatrixWorld(true);const twist=new T.Quaternion().setFromAxisAngle(aim,-sign*.65);hand.quaternion.copy(hand.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(twist.multiply(hand.getWorldQuaternion(new T.Quaternion()))));
-   return {hand,tip:bone("Index1")||bone("Middle1")};
+   const bone=name=>scene.getObjectByName("J_Bip_"+side+"_"+name);
+   const joints=["UpperArm","LowerArm","Hand"].map(bone);
+   const contact=["Thumb3","Index2","Middle2"].map(bone);
+   if([...joints,...contact].some(b=>!b))throw new Error("Approved apprentice hand bones missing");
+   joints.forEach((joint,i)=>joint.quaternion.fromArray(posedArms[side][i]).normalize());
+   return {contact};
   });
   scene.rotation.y=Math.PI;scene.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(scene,true),height=b.max.y-b.min.y;
@@ -183,7 +188,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   model.visible=false;approved={scene,hands,visualOrbs,groundY:scene.position.y};
   root.userData.apprenticeAppearance="approved";
  }
- function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){const {scene,hands,visualOrbs,groundY}=approved;scene.position.y=groundY+.009*(1+Math.sin(beat*2));scene.updateWorldMatrix(true,false);visualOrbs.forEach((o,i)=>{const {hand,tip}=hands[i];const p=hand.getWorldPosition(new T.Vector3());if(tip)p.lerp(tip.getWorldPosition(new T.Vector3()),.58);root.worldToLocal(p);o.position.copy(p);o.position.y+=.16+.025*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
+ function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){const {scene,hands,visualOrbs,groundY}=approved;scene.position.y=groundY+.009*(1+Math.sin(beat*2));scene.updateWorldMatrix(true,false);visualOrbs.forEach((o,i)=>{const {contact}=hands[i];const p=new T.Vector3(),joint=new T.Vector3();for(const bone of contact)p.add(bone.getWorldPosition(joint));p.multiplyScalar(1/contact.length);root.worldToLocal(p);o.position.copy(p);o.position.y+=.145+.02*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
  const retired=new Set();const countMeshes=g=>{let n=0;g?.traverse(o=>{if(o.isMesh)n++;});return n;};const unbatched=g=>{const n=countMeshes(g);return {before:n,after:n};};const modelBatch=optimize?batchApprenticeMeshes(T,model,new Set(),retired):unbatched(model),spaceBatch=optimize&&space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):unbatched(space);
  model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
  root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};

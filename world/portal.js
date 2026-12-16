@@ -113,9 +113,27 @@ export function createPortalEffects(T,scene,player,rig){
  function snapshot(){original.length=0;rig.traverseVisible(m=>{if(m.isMesh&&m.geometry?.getAttribute('position'))original.push({mesh:m,material:m.material,shadow:m.castShadow,fade:null});});}
  const fadeMaterials=new Map();let fading=false;
  function restore(){if(!fading)return;for(const o of original){if(o.mesh.material===o.fade)o.mesh.material=o.material;o.mesh.castShadow=o.shadow;o.fade=null;}for(const m of fadeMaterials.values())m.dispose();fadeMaterials.clear();rig.visible=true;fading=false;}
+ function cloneFadeMaterial(source){
+  if(typeof source?.clone!=='function')return source;
+  let material=fadeMaterials.get(source);
+  if(!material){
+   material=source.clone();material.onBeforeCompile=source.onBeforeCompile;
+   material.customProgramCacheKey=source.customProgramCacheKey;material.transparent=true;material.depthWrite=false;
+   fadeMaterials.set(source,material);
+  }
+  return material;
+ }
  function dissolve(amount){amount=sat(amount);if(amount<=.001){restore();return;}
-  if(!fading){snapshot();for(const o of original){let m=fadeMaterials.get(o.material);if(!m){m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.customProgramCacheKey=o.material.customProgramCacheKey;m.transparent=true;m.depthWrite=false;fadeMaterials.set(o.material,m);}o.fade=m;o.mesh.material=m;}fading=true;}
-  for(const m of fadeMaterials.values()){m.opacity=1-amount;if(m.emissive){m.emissive.setHex(0x9bdfff);m.emissiveIntensity=amount*.85;}}
+  if(!fading){
+   snapshot();
+   for(const o of original){
+    // Material arrays are per-geometry-group slots, not clonable Material instances.
+    o.fade=Array.isArray(o.material)?o.material.map(cloneFadeMaterial):cloneFadeMaterial(o.material);
+    o.mesh.material=o.fade;
+   }
+   fading=true;
+  }
+  for(const [source,m] of fadeMaterials){m.opacity=source.opacity*(1-amount);if(m.emissive){m.emissive.setHex(0x9bdfff);m.emissiveIntensity=amount*.85;}}
   for(const o of original)o.mesh.castShadow=amount<.25&&o.shadow;rig.visible=amount<.985;
  }
  let seed=481;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}

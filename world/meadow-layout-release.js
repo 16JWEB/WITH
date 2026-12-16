@@ -113,14 +113,10 @@ export function buildMeadowReleased(T,{compact=false}={}){
  const wx=-57,wz=-57,wy=hillHeight(wx,wz),mill=buildDutchWindmill(T,{x:wx,y:wy,z:wz,compact});
  outer.add(mill.root);obstacles.push(...mill.obstacles);
  const garden=buildTulipGarden(T,{heightAt:hillHeight,roads:layout.roads,compact});outer.add(garden.root);const view=buildSummitView(T,{heightAt:hillHeight,flowers:garden.flowers,compact});outer.add(view.root);benches.push(...view.benches);benchTargets.push(...view.benchTargets);obstacles.push(...view.obstacles);layout.gardenClear=(x,z)=>garden.clearGrass(x,z)||view.clearGrass(x,z)||lakeArea.clearGrass(x,z)||bridge.clearGrass(x,z)||lakeNature.clearGrass(x,z);let gardenTime=0;
- // Picnic clearing, flower garden and a closed future shop (no new transactions).
+ // Preserve the picnic clearing; the retired placeholder shop plot stays open.
  flat(new T.PlaneGeometry(5.5,3.7),mat(0xf4c8b3),-26.5,17,.035);
  const stripes=[];for(let i=0;i<6;i++)stripes.push([-29+i, .04,17,.19,.008,3.65,0]);batch(box,cream,stripes);
  mesh(box,wood,-25,.28,17,.9,.55,.65);block(-25,17,.55,.55,[]);
- const shop=new T.Group();shop.position.set(34,0,54);outer.add(shop);shop.name='Future WITH shop (closed)';
- mesh(box,cream,0,1.8,0,7,3.6,5,shop);const r=mesh(new T.CylinderGeometry(3.6,3.6,7.6,3),green,0,4.15,0,1,1,.78,shop);r.rotation.z=Math.PI/2;
- mesh(box,wood,0,1,2.53,1.25,2,.13,shop);for(const x of [-2.2,2.2])mesh(box,mat(0x82b8c7),x,2.05,2.54,1.45,1.1,.12,shop);
- for(const x of [31.5,34,36.5])for(const z of [52.4,54,55.6])block(x,z,1.55,4.8);
  let seed=3127;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const oldBanks=lakeBanks(layout.lake.bridgeZ,layout.lake),oldWest=oldBanks.west-1.1,oldEast=oldBanks.east+1.1;
  const treeRoads=layout.roads.map(r=>r.z===layout.lake.bridgeZ&&r.axis==='x'?(r.x< -49?{...r,x:(-104+oldWest)/2,w:oldWest+104}:{...r,x:oldEast/2,w:-oldEast}):r);

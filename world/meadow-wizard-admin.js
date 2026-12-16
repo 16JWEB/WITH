@@ -1,6 +1,9 @@
 // Traveling Santa wizard. Model, interaction and collision share the resolved spawn-side anchor.
 export const WIZARD=Object.freeze({x:5.2,z:100,radius:3.3,label:Object.freeze({x:5.2,y:3.6,z:100})});
 export function nearWizard(p,at=WIZARD){return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.hypot(p.x-at.x,p.z-at.z)<=at.radius;}
+// Current Academy NPC stands 2.66 world units in academy-apprentice-visual.mjs.
+const SANTA_STANDING_HEIGHT=2.96; // Approximately 11% taller; retain the approved body scale.
+const SANTA_HOVER_BASE=.105, SANTA_HOVER_AMPLITUDE=.030;
 export const WIZARD_POSITION_KEY='WITH.admin.meadow.santa-position.v1';
 export function validWizardPosition(p,{spawn={x:0,z:106},obstacles=[],roads=[],limit=108,walkable=()=>true}={}){
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return false;
@@ -158,9 +161,23 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  const ready=loadApproved?loadSantaAppearance(T,root,body,staff).catch(error=>{
   root.userData.santaAppearance='fallback';console.warn('Approved Santa appearance unavailable',error);return false;
  }):Promise.resolve(false);
+ // Soft fixed floor shadow makes the hover readable without enabling self-shadow.
+ const hoverShadow=new T.Mesh(new T.PlaneGeometry(1.72,1.28),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,toneMapped:false,
+  vertexShader:'varying vec2 p;void main(){p=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec2 p;void main(){float r=length(p);float a=.24*(1.0-smoothstep(.12,1.0,r));gl_FragColor=vec4(.13,.085,.10,a);}'
+ }));
+ hoverShadow.name='산타 공중부양 바닥 음영';hoverShadow.rotation.x=-Math.PI/2;hoverShadow.visible=false;root.add(hoverShadow);
+ const label={x:at.x,y:baseY+3.30,z:at.z};
  const near=p=>nearWizard(p,at);
- function update(t,p){if(!Number.isFinite(t))return;body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
- return {root,ready,...at,label:{x:at.x,y:baseY+3.30,z:at.z},near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
+ function update(t,p){if(!Number.isFinite(t))return;
+  const approved=root.userData.santaAppearance==='upright-v2';
+  const lift=approved?SANTA_HOVER_BASE+SANTA_HOVER_AMPLITUDE*Math.sin(t*1.6):0;
+  root.position.y=baseY+.018+lift;
+  hoverShadow.visible=approved;hoverShadow.position.y=.018-lift;
+  label.y=baseY+3.30+lift;
+  body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
+ return {root,ready,...at,label,near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
 }
 
 export function placeSantaAppearance(T,root,formerBody,staff,appearance){
@@ -174,10 +191,14 @@ export function placeSantaAppearance(T,root,formerBody,staff,appearance){
   mesh.castShadow=false;mesh.receiveShadow=false;
   for(const material of [mesh.material].flat()){
    material.metalness=0;material.roughness=.83;
+   // Texture-tinted fill reveals coat/face detail without changing Meadow lighting.
+   if(material.map&&material.emissive){
+    material.emissiveMap=material.map;material.emissive.setHex(0xf3e7dd);material.emissiveIntensity=.22;
+   }
   }
  });
  if(!faces||faces>23000)throw new Error('Santa runtime triangle budget exceeded');
- const scale=2.96/size.y;
+ const scale=SANTA_STANDING_HEIGHT/size.y;
  const fit=new T.Group();
  fit.name='별빛 마법사 산타 · 세운 자세 V2';
  fit.scale.setScalar(scale);

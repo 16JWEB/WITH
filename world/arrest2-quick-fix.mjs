@@ -22,10 +22,10 @@ function phase(t,[start,end],fade=.1){
     return u*u*(3-2*u);
 }
 
-export function arrest2HandCue(seconds,side){
+export function arrest2HandCue(seconds,side,{pinkySide='right'}={}){
     const sweepWeight=Math.max(...threeFingerSections.map(section=>hold(seconds,section)));
     if(sweepWeight)return {pose:'threeFinger',weight:sweepWeight};
-    const pinkyWeight=side==='right'?hold(seconds,pinky,.065):0;
+    const pinkyWeight=side===pinkySide?hold(seconds,pinky,.065):0;
     if(pinkyWeight)return {pose:'pinky',weight:pinkyWeight};
     if(side==='right'&&seconds>=19.92&&seconds<=fistStart){
         return {pose:'promise',weight:ramp(seconds,19.92,promiseStart)};
@@ -162,7 +162,7 @@ export function joinArrest2IndexMiddle(T,index,middle,weight,gapRatio=.70){
 const digits=['親指','人指','中指','薬指','小指'];
 const fullwidth='０１２３';
 
-export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70}={}){
+export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70,pinkySide='right'}={}){
     const find=name=>rig.getObjectByName(name)??rig.getObjectByName(name.normalize('NFKC'))??rig.skeleton?.bones.find(b=>b.name.normalize('NFKC')===name.normalize('NFKC'));
     const neck=correctNeck?find('首'):null;
     const pelvis=find('腰')??find('下半身');
@@ -210,7 +210,7 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70}={}){
         const up=new T.Vector3(0,1,0).applyQuaternion(core);
         const forward=new T.Vector3(0,0,1).applyQuaternion(core);
         for(const part of corrections){
-            const cue=arrest2HandCue(seconds,part.side);
+            const cue=arrest2HandCue(seconds,part.side,{pinkySide});
             if(!cue)continue;
             if(cue.pose==='waist'){
                 const hip=part.hip.getWorldPosition(new T.Vector3());

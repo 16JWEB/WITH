@@ -6,6 +6,7 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=
  const restA=arms.map(a=>a.position.clone()),restF=feet.map(f=>f.position.clone());
  function limb(side,kind){if(!existing)return makeLimb(T,material,{side,kind});const name=(side<0?'L ':'R ')+kind,group=rig.getObjectByName(name),skin=group?.getObjectByName(name+' skin');if(!skin?.skeleton||skin.skeleton.bones.length!==3)throw Error('Preview limb missing: '+name);return {group,skin,bones:skin.skeleton.bones};}
  const limbs=[-1,1].map(side=>({side,arm:limb(side,'arm'),leg:limb(side,'leg')}));
+ const legRest=limbs.map(l=>l.leg.group.position.clone());
  const contacts=limbs.map(l=>{if(!existing)rig.add(l.arm.group,l.leg.group);let point=l.leg.bones[2].getObjectByName('Foot contact');if(!point){point=new T.Object3D();point.name='Foot contact';point.position.set(0,-.075,.036);l.leg.bones[2].add(point);}return {children:[point]};});
  const tmp=new T.Vector3();
  // All angles are degrees and use the same axes as the approved V3 preview.
@@ -31,9 +32,15 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=
   const alpha=ease(blendAge/.16);
   for(let i=0;i<2;i++){
    const l=limbs[i];let v=basePose(i);
+   // Seated paws must reach past the round belly without shifting the seat or stand pose.
+   // Only ordinary seats use this offset; ride seats retain their tucked legs.
+   const seatReach=seatExtend?sat(seat):0;
+   l.leg.group.position.copy(legRest[i]);
+   l.leg.group.position.y-=.064*seatReach;
+   l.leg.group.position.z+=.251*seatReach;
    if(cast==='air-meditation'){const q=ease(castTime/.85);v=blend(neutral,[-10,-35,100,l.side*12,-45,95,-35],q);}
    else if(cast==='magic-dance'){const raise=clamp((arms[i].position.y-restA[i].y)*2.8,0,1);v[0]=clamp(v[0]+raise*18,0,130);v[2]=mix(v[2],55,raise);}
-   else if(seat>0){v=blend(neutral,seatExtend?[15,-10,25,0,-82,12,5]:[15,-10,25,0,-82,83,-5],seat);}
+   else if(seat>0){v=blend(neutral,seatExtend?[15,-10,25,0,-84,24,-14]:[15,-10,25,0,-82,83,-5],seat);}
    else if(axel){const q=sat(axel.age/1.20),t=ease(q/.16)*(1-ease((q-.80)/.20));v=blend(takeoff,tuck,t);v[3]=l.side*12*t;}
    else if(landing){const q=1-ease((landing.age-.14)/(.52-.14)),planted=i===landing.support;v=blend(neutral,planted?[72,-10,12,0,-35,64,-25]:[72,-10,12,0,48,22,-12],q);}
    else if(dash){

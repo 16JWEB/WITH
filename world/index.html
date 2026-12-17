@@ -360,7 +360,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=every-player-dance334227');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=photo-contact-seat335228');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -451,16 +451,21 @@ const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadow
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0;
 if(meadowPerf)renderer.setPixelRatio(meadowRatio);
 const WORLD_SHADOW_INTERVAL_MS=50; // Target 20 Hz on desktop and mobile.
-let worldShadowDue=-Infinity;
+let worldShadowDue=-Infinity,usagiContactShadow=null;
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 function renderWorldScene(forceShadow=false){
+ const useContact=!!(usagiContactShadow&&renderer.shadowMap.enabled&&rig.visible&&!originalPmxTest?.selected&&!rockActive&&towerMode==='ground'&&!rideState);
+ if(usagiContactShadow?.update(useContact))sun.shadow.needsUpdate=true;
  const now=performance.now();
  if(sun.castShadow&&renderer.shadowMap.enabled&&(forceShadow||sun.shadow.needsUpdate||now>=worldShadowDue-.25)){
   sun.shadow.needsUpdate=true;
   // Preserve the cadence despite small RAF jitter, never replay missed shadow passes.
   worldShadowDue=!forceShadow&&Number.isFinite(worldShadowDue)&&now-worldShadowDue<WORLD_SHADOW_INTERVAL_MS&&now>=worldShadowDue-.25?worldShadowDue+WORLD_SHADOW_INTERVAL_MS:now+WORLD_SHADOW_INTERVAL_MS;
  }
- renderer.render(scene,camera);
+ // Apply the exclusion only when a sunlight pass is scheduled. Restore flags
+ // immediately so other avatars, clone creation and separate previews retain them.
+ if(sun.shadow.needsUpdate)usagiContactShadow?.suppressSunCasters();
+ try{renderer.render(scene,camera);}finally{usagiContactShadow?.restoreSunCasters();}
 }
 function updateMeadowPerformance(now){
  if(!meadowPerf)return;
@@ -925,7 +930,7 @@ function earGeo(vivid=vividAppearance,colorsOnly=false){
 const earMat=new T.MeshStandardMaterial({name:'Usagi satin ear and inner pink',vertexColors:true,roughness:vividAppearance?.72:.82,metalness:0});
 const earMesh=earGeo(),pawGeo=new T.SphereGeometry(1,40,28),ears=[],arms=[],feet=[];
 startupStep='캐릭터 모델';
-const {createWorldRig}=await import('./world-rig-v3.js?v=seat7');
+const {createWorldRig}=await import('./world-rig-v3.js?v=seat8');
 function softPart(parent,material,x,y,z,sx,sy,sz,name,geometry=pawGeo){const part=mesh(geometry,material,parent,x,y,z);part.scale.set(sx,sy,sz);part.name=name;return part}
 for(const side of [-1,1]){
  const ear=new T.Group();ear.position.set(side*.156,1.92,-.035);ear.rotation.z=-side*.085;rig.add(ear);mesh(earMesh,earMat,ear).name=side<0?'Ear L':'Ear R';ears.push(ear);
@@ -934,6 +939,10 @@ for(const side of [-1,1]){
 }
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
+if(activeMap==='meadow'&&!indoors){
+ const {createUsagiContactShadow}=await import('./usagi-contact-shadow.mjs?v=1');
+ usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt});
+}
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
 // A single analytic capsule-like curve replaces the local bulge on the lower ear.
 function smoothEarRadii(q){
@@ -1273,7 +1282,7 @@ function resetCastMotion(){chargeEffects.hide();if(activeCastMotion){activeCastM
 function applyCastMotion(seconds){activeCastMotion?.controller.apply(seconds,true);articulatedRig.sync({cast:activeCastMotion?.id,castTime:seconds,ground:false});if(activeCastMotion?.id===CHARGE.id){chargeController.hands(seconds);chargeEffects.update(seconds);}}
 const castClock=createCastClock(),portalEffects=createPortalEffects(T,scene,player,rig);
 const marker=mesh(new T.RingGeometry(.22,.29,40),new T.MeshBasicMaterial({color:0x318558,side:T.DoubleSide,transparent:true,opacity:.85}),scene,0,.025,0);marker.rotation.x=-Math.PI/2;marker.visible=false;marker.castShadow=false;
-const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:1.05,pitch:.60,distance:7.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let photoMode=null;let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
+const keys=new Set(),inputMap={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight',' ':'Space'},allowed=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Shift']);const CAMERA_MIN_PITCH=-Math.PI/4,CAMERA_MAX_PITCH=85*Math.PI/180,CAMERA_GROUND_Y=.25;const defaultView=indoors?{yaw:1.05,pitch:.60,distance:7.5}:winter?{yaw:0,pitch:.10,distance:14}:{yaw:0,pitch:.30,distance:8.8};let photoMode=null,photoFrame=null;let groundDash=null,groundDashCooldown=0,nextGroundDashSupport=0,axel=null,axelLanding=null,resumeGroundDashSpeed=null;let yaw=defaultView.yaw,pitch=defaultView.pitch,distance=defaultView.distance,viewYaw=yaw,viewPitch=pitch,viewDistance=distance,heading=spawn.heading,target=null,route=[],drag=null,t=0,jump=0,vy=0,queuedJump=false,queuedDash=false,jumpCount=0,dashUsed=false,dashing=false,dashHeading=0,last=performance.now();
 // UI and input bridge. Cancellation restores the model before forwarding the original action.
 const skillToggle=document.getElementById('skillToggle'),skillPanel=document.getElementById('skillPanel'),skillButton=document.getElementById('portalSkill'),skillHint=document.getElementById('skillHint');
  const polyGroup=document.createElement('div'),polyButton=document.createElement('button'),polyChoices=document.createElement('div');polyGroup.id='polySkillGroup';polyButton.type='button';polyButton.id='polySkillToggle';polyChoices.id='polySkillChoices';polyButton.setAttribute('aria-controls',polyChoices.id);polyButton.append(makeSpellIcon('polymorph'),document.createTextNode('폴리모프'));polyChoices.hidden=true;polyChoices.style.display='none';polyGroup.append(polyButton,polyChoices);skillButton.after(polyGroup);
@@ -3167,6 +3176,19 @@ function worldZoomDimensions(){
  return {height:3.12*s,width:2.05*s,depth:1.76*s,humanoid:false};
 }
 function followCamera(dt,instant=false){
+ if(photoFrame){
+  const c=photoFrame,h=worldZoomDimensions().height;
+  const x=player.position.x+c.panX,z=player.position.z+c.panZ;
+  const baseY=player.position.y+h*(seat?.42:.53)+c.panY;
+  const oy=Math.max(baseY,terrainMesh?groundHeightAt(x,z)+.30:CAMERA_GROUND_Y);
+  goal.set(x,oy,z);
+  const cos=Math.cos(c.pitch),dx=Math.sin(c.yaw)*cos,dy=Math.sin(c.pitch),dz=Math.cos(c.yaw)*cos;
+  const floor=dy<0?Math.min(c.distance,Math.max(.08,(oy-CAMERA_GROUND_Y)/-dy)):c.distance;
+  const limit=indoors?Math.min(interiorShellLimit(goal,dx,dy,dz,floor),interiorCameraLimit(goal,dx,dy,dz,floor),arcade?.cameraLimit(goal,dx,dy,dz,floor)??floor,wordCabinets?.cameraLimit(goal,dx,dy,dz,floor)??floor):Math.min(cameraClearance(goal,dx,dy,dz,floor,obstacles),terrainCameraLimit?.(goal,dx,dy,dz,floor)??floor);
+  const applied=Math.max(.08,limit);
+  camera.position.set(x+dx*applied,oy+dy*applied,z+dz*applied);camera.lookAt(goal);
+  return;
+ }
  const inside=parkCameraAvailable()&&distance<=.85;
  setParkInside(inside);
  const k=instant?1:1-Math.exp(-dt*18),fk=instant?1:1-Math.exp(-dt*11);
@@ -6001,12 +6023,13 @@ try{
   const priorBack=window.withWorldBackAction;
   window.withWorldBackAction=()=>{if(photoMode?.leave())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}return priorBack?.()||false;};
   try{
-   const {mountPhotoMode}=await import('./photo-mode.mjs?v=1');
+   const {mountPhotoMode}=await import('./photo-mode.mjs?v=2-character-orbit');
    const photoAllowed=()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!document.querySelector('dialog[open]')&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';
    photoMode=mountPhotoMode({stage,canvas,canEnter:()=>photoAllowed()&&!groundDash&&!axel&&!axelLanding&&jump<=.001,
-    canStay:photoAllowed,getCamera:()=>({yaw,pitch,distance,minDistance:parkCameraMin()}),
-    setCamera:c=>{yaw=c.yaw;pitch=c.pitch;distance=T.MathUtils.clamp(c.distance,parkCameraMin(),16);},
-    resetCamera:c=>{yaw=viewYaw=c.yaw;pitch=viewPitch=c.pitch;distance=viewDistance=c.distance;actualCameraDistance=distance;},
+    canStay:photoAllowed,getCamera:()=>({yaw,pitch,distance}),
+    getDefaultCamera:()=>{const p=worldZoomDimensions(),fov=camera.fov,tan=Math.tan(fov*Math.PI/360);return {yaw:player.rotation.y,pitch:.10,distance:T.MathUtils.clamp(Math.max(p.height*.66,p.width*.68/Math.max(.25,camera.aspect))/tan+p.depth*.30, .75,16),minDistance:.3,fov};},
+    setCamera:c=>{photoFrame=c;followCamera(0,true);},
+    resetCamera:()=>{photoFrame=null;followCamera(0,true);},
     prepare:()=>{menu(false);keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false;marker.visible=false;},
     render:()=>{resize();followCamera(0,true);renderWorldScene(true);},
     onExit:()=>{canvas.focus({preventScroll:true});}});

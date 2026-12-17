@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 const target=process.env.PHOTO_TARGET||'portrait',viewport=target==='desktop'?{width:1280,height:800}:target==='landscape'?{width:915,height:412}:{width:412,height:915},origin='http://127.0.0.1:8765',out='photo-evidence';
 await fs.mkdir(out,{recursive:true});
-const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  const context=await browser.newContext({viewport,isMobile:target!=='desktop',hasTouch:target!=='desktop',deviceScaleFactor:1,acceptDownloads:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -15,7 +15,8 @@ try{
  await menu.click();await f.locator('#worldPhotoToggle').click();await panel.waitFor({state:'visible'});assert.equal(await stage.evaluate(el=>el.classList.contains('world-photo-active')),true);
  assert(await menu.isHidden());assert(await f.locator('#stage > canvas').isVisible());
  const yaw=panel.locator('[data-photo-field=yaw]'),initial=await yaw.inputValue();await yaw.fill(initial==='60'?'90':'60');assert.notEqual(await yaw.inputValue(),initial);
- await panel.locator('[data-photo-field=pitch]').fill('25');await panel.locator('[data-photo-field=distance]').fill('8');await page.screenshot({path:out+'/'+target+'-controls.png',timeout:60000});
+ await panel.locator('[data-photo-field=pitch]').fill('25');await panel.locator('[data-photo-field=distance]').fill('8');
+ // The actual PNG below is the visual evidence; skip a second compositor capture.;
  const pending=page.waitForEvent('download',{timeout:45000});await panel.locator('[data-photo-action=capture]').click();const download=await pending;assert.match(download.suggestedFilename(),/^WITH-.*\.png$/);await download.saveAs(out+'/'+target+'-capture.png');
  const png=await fs.readFile(out+'/'+target+'-capture.png');assert.equal(png.subarray(1,4).toString(),'PNG');assert(png.length>2000,'PNG should contain the rendered world');assert(png.readUInt32BE(16)>100&&png.readUInt32BE(20)>100);
  await panel.locator('[data-photo-action=reset]').click();assert.equal(await yaw.inputValue(),initial);await panel.locator('[data-photo-action=exit]').click();assert(await panel.isHidden());assert(await menu.isVisible());

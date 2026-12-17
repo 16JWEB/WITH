@@ -1,3 +1,5 @@
+import { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView } from './christmas-ferris-full.mjs?v=1';
+export { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView };
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
 // Christmas-only southwest rink: Three.js +Z is south.
 export const ADMIN_MAP_LIMIT=108,ADMIN_DISTRICT_SIZE=72;
@@ -1361,7 +1363,7 @@ export function buildCrystalTower(T){
 
 
 /** Admin-only layout preview; rides not yet boardable. +X east, +Z south. */
-export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:14,hub:17.5,seconds:80},carousel:{x:50,z:-27,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
+export const WINTER_LAND=Object.freeze({clock:{x:72,z:-18},wheel:{x:100,z:0,r:18,hub:26,seconds:80,cabinOffset:3.15,cabinRadius:2.05,cabinWidthScale:1.65,cabinSeatOffsets:[0,-.95,.95,-1.9,1.9],cabinBottom:5.8,seatY:-4.55,eyeY:-2.80},carousel:{x:50,z:-27,r:6},bounds:{minX:43,maxX:108,minZ:-88,maxZ:19}});
 export function buildWinterLandPreview(T){
  const root=new T.Group(),obstacles=[];root.name='WITH LAND';
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.66,...extra});
@@ -1384,12 +1386,12 @@ export function buildWinterLandPreview(T){
  solid(cl.x,cl.z,3.1,19.2);
  // Stage 2: retain the original position, west-facing axis and collision envelope.
  const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
- floor(wg,33,12,stone);
+ floor(wg,42,17,stone);
  const wheelCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
  const wheel=buildGoldenFerrisWheel(T,wg,w,{compact:wheelCompact});
  const wheelObstacleStart=obstacles.length;
- for(let z=-12.5;z<=12.5;z+=2.5)solid(w.x,w.z+z,2.75,4);
- for(const x of [-2.5,2.5])for(const z of [-8.3,8.3])solid(w.x+x,w.z+z,.85,w.hub);
+ for(let z=-18;z<=18;z+=3)solid(w.x-1.8,w.z+z,4.4,7);
+ for(const x of [-.8,3.2])for(const z of [-10.7,10.7])solid(w.x+x,w.z+z,1.05,w.hub);
  for(let i=wheelObstacleStart;i<obstacles.length;i++)obstacles[i].parkRideId='wheel';
  const ca=WINTER_LAND.carousel,cg=group(ca.x,ca.z,'Winter carousel');
  const carousel=buildGoldenCarousel(T,cg,ca,{compact:wheelCompact});
@@ -1423,7 +1425,10 @@ export function buildWinterLandPreview(T){
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
  // Boarding stairs stay inside the existing wheel footprint, between its supports.
- for(let i=0;i<9;i++){const h=(i+1)*.19,x=w.x-4.55+i*.45;block(root,wood,x,h*.5,w.z,.46,h,1.75);block(root,gold,x,h+.012,w.z,.46,.024,1.75);}
+ const platformY=w.hub-w.r-5.15;
+ for(let i=0;i<12;i++){const h=(i+1)*platformY/12,x=w.x-8.95+i*.29;block(root,wood,x,h*.5,w.z,.30,h,2.8);block(root,gold,x,h+.012,w.z,.30,.024,2.8);}
+ // Landing deck meets the enlarged cabin's west doorway at its lowest point.
+ block(root,wood,w.x-5.32,platformY*.5,w.z,.91,platformY,2.8);block(root,gold,w.x-5.32,platformY+.012,w.z,.91,.024,2.8);
  function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);updateCord(t);
@@ -1433,210 +1438,6 @@ export function buildWinterLandPreview(T){
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
  update(0,false);return {root,obstacles,update,rides,audio};
-}
-
-
-/** Rotation sign is relative to the west-facing wheel face, not world Y. */
-export function ferrisWheelPose(spec,t,i=0){
- const angle=-t*Math.PI*2/spec.seconds,phase=i*Math.PI/6+angle;
- return {angle,x:spec.r*Math.cos(phase),y:spec.hub+spec.r*Math.sin(phase),z:0};
-}
-/** Golden winter wheel: batched static geometry, twelve upright instanced cabins,
- * continuous physical light strips, additive joint-star shader, zero real-time lights. */
-export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
- const seg=compact?64:112,radial=compact?8:12,detail=compact?16:28;
- const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.42,...extra});
- const mats={
-  frame:std(0xc49345,{metalness:.56,roughness:.30}),
-  trim:std(0xf7cc79,{metalness:.36,roughness:.27}),
-  enamel:std(0x87333c,{metalness:.15,roughness:.44}),
-  ivory:std(0xffe3ac,{roughness:.46}),
-  snow:std(0xeaf3fc,{roughness:.88}),
-  glass:std(0xffce85,{emissive:0xf39a39,emissiveIntensity:.85,roughness:.22,metalness:.08,transparent:true,opacity:.52,depthWrite:false}),
-  light:new T.MeshBasicMaterial({color:0xffe5a8,toneMapped:false})
- };
- const dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
- // Merge geometry once per material. All pieces are authored in their parent's local coordinates.
- function batch(){
-  const bins={};
-  function add(key,g,x=0,y=0,z=0,sx=1,sy=1,sz=1,q=null){
-   dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.quaternion.identity();if(q)dummy.quaternion.copy(q);dummy.updateMatrix();
-   g.applyMatrix4(dummy.matrix);const h=g.index?g.toNonIndexed():g;
-   const p=h.getAttribute('position'),n=h.getAttribute('normal'),b=bins[key]||(bins[key]={p:[],n:[]});
-   for(let i=0;i<p.count;i++){b.p.push(p.getX(i),p.getY(i),p.getZ(i));b.n.push(n.getX(i),n.getY(i),n.getZ(i));}
-   if(h!==g)h.dispose();g.dispose();
-  }
-  function box(k,x,y,z,a,b,d){add(k,new T.BoxGeometry(1,1,1),x,y,z,a,b,d);}
-  function sphere(k,x,y,z,a,b,d){add(k,new T.SphereGeometry(1,detail,compact?8:14),x,y,z,a,b,d);}
-  function lathe(k,profile,x=0,y=0,z=0){add(k,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),detail),x,y,z);}
-  function rod(k,a,b,r){const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),len=v.length();if(len<1e-5)return;const q=new T.Quaternion().setFromUnitVectors(up,v.normalize());A.add(B).multiplyScalar(.5);add(k,new T.CylinderGeometry(r,r,len,radial),A.x,A.y,A.z,1,1,1,q);}
-  function ring(k,r,t,x=0,y=0,z=0,horizontal=false,segments=seg){const q=horizontal?new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2):null;add(k,new T.TorusGeometry(r,t,radial,segments),x,y,z,1,1,1,q);}
-  function finish(parent,instances=0){return Object.entries(bins).map(([k,b])=>{
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.n,3));g.computeBoundingSphere();
-   const m=instances?new T.InstancedMesh(g,mats[k],instances):new T.Mesh(g,mats[k]);m.name='Ferris · '+k;m.castShadow=false;m.receiveShadow=k!=='light';parent.add(m);
-   if(instances){m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;}return m;
-  });}
-  return {add,box,sphere,lathe,rod,ring,finish};
- }
- // Shared welcome-chest light ribbon profile: three batches, including instanced cabins.
- const wheelRibbon=new T.ShaderMaterial({
-  uniforms:{strength:{value:.55},tint:{value:new T.Color(0xffb840)}},
-  vertexShader:`
-   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
-   void main(){
-    vec4 local=vec4(position,1.0);
-    #ifdef USE_INSTANCING
-     local=instanceMatrix*local;
-    #endif
-    vec4 p=modelViewMatrix*local;
-    vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
-    vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
-    float s=length(modelViewMatrix[0].xyz);
-    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s+viewDir*.025*s;
-    vStrip=stripUV;gl_Position=projectionMatrix*p;
-   }`,
-  fragmentShader:`
-   uniform float strength;uniform vec3 tint;varying vec2 vStrip;
-   void main(){float x=abs(vStrip.x),halo=exp(-5.0*x*x)*(1.0-smoothstep(.62,1.0,x)),core=exp(-55.0*x*x);
-    gl_FragColor=vec4(mix(tint,vec3(1.0,.90,.64),core*.38),strength*(.58*halo+.27*core));
-    #include <colorspace_fragment>
-   }`,transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false
- });
- function wheelGlowBatch(parent,curves,name,instances=0){
-  const pos=[],dir=[],uv=[],indices=[];
-  for(const {points,width,closed=false} of curves){
-   const offset=pos.length/3,n=points.length;
-   for(let i=0;i<n;i++){
-    const p=points[i],a=points[i===0?(closed?n-2:0):i-1],b=points[i===n-1?(closed?1:n-1):i+1];
-    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1;
-    for(const side of [-1,1]){pos.push(...p);dir.push(dx/l,dy/l,dz/l);uv.push(side,width);}
-    if(i<n-1){const k=offset+i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
-   }
-  }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('tangentDir',new T.Float32BufferAttribute(dir,3));g.setAttribute('stripUV',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();if(g.boundingSphere)g.boundingSphere.radius+=.6;
-  const mesh=instances?new T.InstancedMesh(g,wheelRibbon,instances):new T.Mesh(g,wheelRibbon);if(instances){mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;}mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
- }
-
-
- function wheelGlowRing(r,y,z,width,horizontal=false,n=seg){return {closed:true,width,points:Array.from({length:n+1},(_,i)=>{const a=i/n*Math.PI*2;return horizontal?[r*Math.cos(a),y,z+r*Math.sin(a)]:[r*Math.cos(a),y+r*Math.sin(a),z];})};}
- const standCurves=[],rotorCurves=[],cabCurves=[];
- const R=w.r,H=w.hub,stand=batch();
- // Sculpted double A-frame with layered plinths, gold edges and luminous front ribs.
- for(const side of [-1,1])for(const foot of [-1,1]){
-  const x=foot*8.3,z=side*2.5,top=[0,H,side*1.05],base=[x,.65,z];
-  stand.box('frame',x,.31,z,1.75,.62,1.65);stand.box('trim',x,.66,z,1.46,.13,1.38);
-  stand.rod('enamel',base,top,.46);stand.rod('frame',[x-.27,.7,z],[ -.18,H-.12,side*1.05],.12);
-  stand.rod('trim',[x+.27,.7,z],[.18,H-.12,side*1.05],.12);
-  for(const offset of [-.24,.24]){const a=[x+offset,.83,z+side*.39],b=[offset*.45,H-.3,side*1.44];stand.rod('light',a,b,.055);standCurves.push({points:[a,b],width:.24});}
- }
- stand.rod('frame',[0,H,-3],[0,H,3],.53);
- for(const side of [-1,1]){
-  stand.sphere('trim',0,H,side*2.75,.85,.85,.32);
-  stand.ring('light',.61,.045,0,H,side*3.0);
-  standCurves.push(wheelGlowRing(.61,H,side*3.0,.19,false,detail));
-  stand.rod('frame',[-6.4,4,side*2.2],[6.4,4,side*2.2],.16);
- }
- const standMeshes=stand.finish(root);wheelGlowBatch(root,standCurves,'Ferris · fixed support golden ribbons');
- const rotor=new T.Group();rotor.name='Golden truss rotor';rotor.position.y=H;root.add(rotor);
- const frame=batch(),stars=[];
- const point=(r,a,z)=>[r*Math.cos(a),r*Math.sin(a),z];
- // Two full circular frames and two inner decorative rings, linked by a structural truss.
- for(const side of [-1,1]){
-  const z=side*.88,face=side*1.11;
-  for(const [r,t] of [[R,.165],[R-.72,.10],[R*.64,.105],[R*.31,.075]]){
-   frame.ring('frame',r,t,0,0,z);
-   frame.ring('light',r,.048,0,0,face);
-   rotorCurves.push(wheelGlowRing(r,0,face,r===R?.33:.21));
-  }
-  frame.ring('trim',R-.36,.065,0,0,z);
-  frame.ring('trim',1.16,.16,0,0,z);
-  frame.ring('light',.96,.06,0,0,side*1.19);rotorCurves.push(wheelGlowRing(.96,0,side*1.19,.20,false,detail));
-  for(let i=0;i<12;i++){
-   const a=i*Math.PI/6,b=a+Math.PI/12;
-   frame.rod('frame',point(1.05,a,z),point(R,a,z),.115);
-   frame.rod('light',point(1.15,a,face),point(R-.12,a,face),.043);
-   rotorCurves.push({points:[point(1.15,a,face),point(R-.12,a,face)],width:.22});
-   frame.rod('trim',point(R*.31,b,z),point(R*.64,a,z),.055);
-   frame.rod('trim',point(R*.64,b,z),point(R-.72,a,z),.055);
-   for(const rr of [R,R*.64,R*.31]){
-    const [x,y]=point(rr,a,z);frame.sphere('trim',x,y,z,.22,.22,.15);
-    stars.push([x,y,face+side*.09,rr===R?1.15:rr===R*.64?.83:.60,i*.73+rr+side]);
-   }
-   if(side===1){
-    frame.rod('frame',point(R,a,-.88),point(R,a,.88),.13);
-    frame.rod('frame',point(R-.72,a,-.88),point(R,a+Math.PI/12,.88),.065);
-   }
-  }
- }
- frame.sphere('trim',0,0,0,.89,.89,1.25);
- for(const side of [-1,1]){stars.push([0,0,side*1.34,2.05,0]);frame.ring('light',.53,.062,0,0,side*1.25);}
- const rotorMeshes=frame.finish(rotor);wheelGlowBatch(rotor,rotorCurves,'Ferris · rotating golden rings and spokes');
- // Rounded enclosed gondola: domed cap, sculpted lower shell, amber panoramic windows,
- // fine mullions, beaded bands and continuous luminous rims. Shared geometry for all 12.
- const cab=batch();
- cab.rod('frame',[0,0,0],[0,-.49,0],.11);
- cab.rod('trim',[-.42,-.19,0],[.42,-.19,0],.075);
- cab.lathe('trim',[[.94,-1.02],[.91,-.91],[.77,-.72],[.48,-.56],[.18,-.48],[0,-.51]]);
- cab.lathe('snow',[[.81,-.80],[.73,-.72],[.48,-.57],[.23,-.48],[0,-.475]]);
- cab.lathe('enamel',[[0,-2.05],[.34,-2.04],[.66,-1.96],[.86,-1.79],[.91,-1.58]]);
- cab.lathe('glass',[[.91,-1.58],[.96,-1.44],[.97,-1.26],[.94,-1.08],[.91,-1.02]]);
- cab.ring('trim',.92,.065,0,-1.02,0,true,detail);
- cab.ring('light',.94,.037,0,-1.06,0,true,detail);
- cab.ring('trim',.92,.061,0,-1.58,0,true,detail);
- cab.ring('light',.91,.040,0,-1.63,0,true,detail);
- cab.ring('trim',.71,.045,0,-1.90,0,true,detail);
- for(let k=0;k<8;k++){
-  const a=k*Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
-  cab.rod('frame',[.91*cs,-1.58,.91*sn],[.95*cs,-1.32,.95*sn],.045);
-  cab.rod('trim',[.95*cs,-1.32,.95*sn],[.91*cs,-1.02,.91*sn],.042);
-  cab.sphere('light',.88*cs,-.91,.88*sn,.065,.065,.065);
-  cab.sphere('trim',.79*cs,-1.83,.79*sn,.10,.10,.10);
- }
- cab.sphere('trim',0,-2.025,0,.26,.065,.26);
- // Small interior bench and floor, inside the existing curved cabin shell.
- cab.lathe('ivory',[[0,-1.85],[.62,-1.85],[.67,-1.81],[.67,-1.76],[0,-1.76]]);
- cab.box('enamel',0,-1.49,-.35,.98,.13,.53);
- cab.box('trim',0,-1.59,-.35,.98,.08,.53);
- cab.box('enamel',0,-1.30,-.59,.98,.37,.10);
- for(const [y,r] of [[-1.06,.94],[-1.63,.91]])cabCurves.push(wheelGlowRing(r,y,0,.14,true,detail));
- const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
- cabinMeshes.push(wheelGlowBatch(root,cabCurves,'Ferris · instanced cabin golden rims',12));
- // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
- const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
- const geometry=new T.BufferGeometry();
- geometry.setAttribute('position',new T.Float32BufferAttribute(selected.flatMap(p=>p.slice(0,3)),3));
- geometry.setAttribute('spark',new T.Float32BufferAttribute(selected.flatMap(p=>p.slice(3)),2));geometry.computeBoundingSphere();
- const uniforms={clock:{value:0},night:{value:0},pixelScale:{value:compact?230:360}};
- const glow=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
- vertexShader:`
-  attribute vec2 spark;uniform float clock,night,pixelScale;varying float vGlow;
-  void main(){vec4 p=modelViewMatrix*vec4(position,1.);float d=max(1.,-p.z);
-   float tw=.78+.22*sin(clock*1.9+spark.y);vGlow=tw*mix(.26,.92,night)*(1.-smoothstep(115.,210.,d));
-   gl_PointSize=clamp(pixelScale*spark.x/d,3.,${compact?'22.':'34.'});gl_Position=projectionMatrix*p;}
- `,
- fragmentShader:`
-  varying float vGlow;
-  void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
-   float halo=exp(-r*r*9.)*.55;float core=exp(-r*r*65.);
-   float rays=(exp(-abs(p.x)*30.)*exp(-abs(p.y)*4.)+exp(-abs(p.y)*30.)*exp(-abs(p.x)*4.))*.62;
-   float a=(halo+core+rays)*(1.-smoothstep(.76,1.,r))*vGlow;
-   if(a<.008)discard;gl_FragColor=vec4(mix(vec3(1.,.55,.12),vec3(1.,.96,.76),clamp(core+rays,0.,1.)),a);}
- `});
- const flares=new T.Points(geometry,glow);flares.name='Golden star joints';rotor.add(flares);
- // Per-frame: one rotor angle, 12 translation matrices reused across instanced materials.
- let last=-Infinity,lastNight=null;
- function update(t,night,force=false){
-  if(!Number.isFinite(t))return;
-  const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
-  if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
-   last=t;for(let i=0;i<12;i++){const p=ferrisWheelPose(w,t,i);matrix.makeTranslation(p.x,p.y,p.z);for(const mesh of cabinMeshes)mesh.setMatrixAt(i,matrix);}
-   for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
-  }
-  uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;wheelRibbon.uniforms.strength.value=night?.94:.55;mats.light.color.setHex(night?0xffedbc:0xffcf82);mats.glass.emissiveIntensity=night?1.5:.48;}
- }
- update(0,false);
- return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length+2,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
 }
 
 
@@ -1688,17 +1489,22 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  for(let i=0;i<3;i++)base.ring('trim',R+.20-i*.09,.032,.085+i*.075);
  const baseMeshes=base.finish(root);
  const ride=new T.Group();ride.name='Golden carousel rotating assembly';root.add(ride);
+ // Keep deck and horse motion in the original coordinate frame.
+ // Public carousel has no 1.65× scene scale, but mounted players retain full size.
+ const roof=new T.Group();roof.name='Carousel · raised canopy assembly';roof.position.y=2.10;ride.add(roof);
+ const roofTrim=batch();
+ const columnCaps=[[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0+roof.position.y,.70,.18],[4.23+roof.position.y,.98,.28]];
  const frame=batch();frame.cyl('red',0,.43,0,R,.18);frame.cyl('wood',0,.57,0,R-.08,.12);
  frame.ring('gold',R-.035,.09,.53);frame.ring('light',R-.025,.034,.57);
  frame.ring('trim',R-.38,.026,.635);frame.ring('trim',R*.47,.025,.635);
  // Central ornate column, mirror-like blue panels and molded gold capitals.
- frame.cyl('blue',0,2.48,0,.61,3.70);
- for(const [y,r,h] of [[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0,.70,.18],[4.23,.98,.28]]){
+ frame.cyl('blue',0,2.48+roof.position.y/2,0,.61,3.70+roof.position.y);
+ for(const [y,r,h] of columnCaps){
   frame.cyl('gold',0,y,0,r,h);frame.ring('light',r*.98,.032,y+h*.45);
  }
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
-  frame.rod('trim',[.64*cs,1.25,.64*sn],[.64*cs,3.94,.64*sn],.047);
+  frame.rod('trim',[.64*cs,1.25,.64*sn],[.64*cs,3.94+roof.position.y,.64*sn],.047);
   const b=a+Math.PI/8;
   frame.ell('ivory',.61*Math.cos(b),2.6,.61*Math.sin(b),.095,.88,.095);
  }
@@ -1716,31 +1522,32 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   for(let j=0;j<rows;j++)for(let k=0;k<per;k++){const a=baseIndex+j*(per+1)+k,b=a+1,c=a+per+1,d=c+1;idx.push(a,b,c,b,d,c);}
  }
  const canopy=new T.BufferGeometry();canopy.setAttribute('position',new T.Float32BufferAttribute(pos,3));canopy.setAttribute('normal',new T.Float32BufferAttribute(nor,3));canopy.setAttribute('color',new T.Float32BufferAttribute(col,3));canopy.setIndex(idx);canopy.computeBoundingSphere();
- const canopyMesh=new T.Mesh(canopy,std(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.74}));canopyMesh.name='Eight curved royal blue and ivory canopy panels';canopyMesh.receiveShadow=true;ride.add(canopyMesh);
+ const canopyMesh=new T.Mesh(canopy,std(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.74}));canopyMesh.name='Eight curved royal blue and ivory canopy panels';canopyMesh.receiveShadow=true;roof.add(canopyMesh);
  // Curved ribs trace the panel seams, with continuous light along each seam.
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,pts=[],lit=[];
   for(let j=0;j<=12;j++){const r=.28+(R-.28)*j/12,y=carouselCanopyHeight(r,R);pts.push([r*Math.cos(a),y+.035,r*Math.sin(a)]);lit.push([r*Math.cos(a),y+.085,r*Math.sin(a)]);}
-  frame.tube('gold',pts,.047);frame.tube('light',lit,.021);
+  roofTrim.tube('gold',pts,.047);roofTrim.tube('light',lit,.021);
  }
- frame.cyl('gold',0,4.31,0,R,.30);frame.ring('gold',R,.115,4.48);frame.ring('trim',R,.072,4.14);
- frame.ring('light',R+.025,.039,4.46);frame.ring('light',R+.025,.031,4.18);
+ roofTrim.cyl('gold',0,4.31,0,R,.30);roofTrim.ring('gold',R,.115,4.48);roofTrim.ring('trim',R,.072,4.14);
+ roofTrim.ring('light',R+.025,.039,4.46);roofTrim.ring('light',R+.025,.031,4.18);
  // Raised medallions, scalloped floral swags and tiny pearl bulbs on the perimeter.
  for(let i=0;i<16;i++){
   const a=i*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a),q=new T.Quaternion().setFromAxisAngle(up,-a);
-  frame.add('blue',new T.SphereGeometry(1,detail,8),R*cs,4.29,R*sn,.105,.205,.32,q);
-  frame.add('gold',new T.SphereGeometry(1,detail,8),(R+.075)*cs,4.29,(R+.075)*sn,.075,.145,.22,q);
-  frame.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.068,.068,.068);
+  roofTrim.add('blue',new T.SphereGeometry(1,detail,8),R*cs,4.29,R*sn,.105,.205,.32,q);
+  roofTrim.add('gold',new T.SphereGeometry(1,detail,8),(R+.075)*cs,4.29,(R+.075)*sn,.075,.145,.22,q);
+  roofTrim.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.068,.068,.068);
   const pts=[];for(let j=0;j<=8;j++){const u=j/8,b=a+u*Math.PI/8;pts.push([(R+.032)*Math.cos(b),4.37-.17*Math.sin(Math.PI*u),(R+.032)*Math.sin(b)]);}
-  frame.tube('trim',pts,.028);
+  roofTrim.tube('trim',pts,.028);
  }
- frame.ell('gold',0,6.45,0,.38,.22,.38);frame.ell('light',0,6.66,0,.12,.12,.12);
+ roofTrim.ell('gold',0,6.45,0,.38,.22,.38);roofTrim.ell('light',0,6.66,0,.12,.12,.12);
+ const roofMeshes=roofTrim.finish(roof);
  // Full height stationary poles relative to the rotating deck; no stretching with horse bob.
  for(let i=0;i<CAROUSEL_MOTION.count;i++){
   const p=carouselHorsePose(0,i);
-  frame.rod('gold',[p.x,.65,p.z],[p.x,4.48,p.z],.072);
-  frame.ring('trim',.12,.033,.76,p.x,p.z);frame.ring('trim',.12,.033,4.30,p.x,p.z);
-  const helix=[];for(let j=0;j<=48;j++){const a=j*Math.PI/4;helix.push([p.x+.075*Math.cos(a),.78+j*3.35/48,p.z+.075*Math.sin(a)]);}
+  frame.rod('gold',[p.x,.65,p.z],[p.x,4.48+roof.position.y,p.z],.072);
+  frame.ring('trim',.12,.033,.76,p.x,p.z);frame.ring('trim',.12,.033,4.30+roof.position.y,p.x,p.z);
+  const helix=[],turnSteps=Math.round(48*(3.35+roof.position.y)/3.35);for(let j=0;j<=turnSteps;j++){const a=j*Math.PI/4;helix.push([p.x+.075*Math.cos(a),.78+j*(3.35+roof.position.y)/turnSteps,p.z+.075*Math.sin(a)]);}
   frame.tube('trim',helix,.012);
  }
  const frameMeshes=frame.finish(ride);
@@ -1832,14 +1639,16 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   const mesh=new T.Mesh(g,trimGlow);mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
  }
  glowBatch(root,[glowRing(R+.36,.33,.28)],'Carousel · fixed base golden halo');
- const glowCurves=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34),glowRing(R+.065,.57,.33)];
- for(const [y,r,h] of [[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0,.70,.18],[4.23,.98,.28]])glowCurves.push(glowRing(r+.025,y+h*.45,.12));
+ const roofGlows=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34)];
+ const glowCurves=[glowRing(R+.065,.57,.33)];
+ for(const [y,r,h] of columnCaps)glowCurves.push(glowRing(r+.025,y+h*.45,.12));
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,points=[];
   for(let j=0;j<=16;j++){const r=.28+(R-.28)*j/16;points.push([r*Math.cos(a),carouselCanopyHeight(r,R)+.145,r*Math.sin(a)]);}
-  glowCurves.push({points,width:.23});
+  roofGlows.push({points,width:.23});
  }
- glowBatch(ride,glowCurves,'Carousel · rotating canopy and deck golden halos');
+ glowBatch(ride,glowCurves,'Carousel · rotating deck and mast golden halos');
+ glowBatch(roof,roofGlows,'Carousel · raised canopy golden halos');
  // One unshadowed light near the center, scaled with the ride and attenuated by distance.
  const lightScale=spec.scale||1,carouselLight=new T.PointLight(0xffc47b,0,9.8*lightScale,2);
  carouselLight.name='Carousel · warm interior illumination';carouselLight.position.set(0,3.05,0);carouselLight.castShadow=false;root.add(carouselLight);
@@ -1850,7 +1659,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  const sparkMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
   vertexShader:`uniform float night,clock;varying float a;void main(){vec4 p=modelViewMatrix*vec4(position,1.);a=mix(.18,.75,night)*(.83+.17*sin(clock*1.6+position.x*2.));gl_PointSize=clamp(170./max(1.,-p.z),2.,${compact?'16.':'24.'});gl_Position=projectionMatrix*p;}`,
   fragmentShader:`varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float v=exp(-r*r*7.)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(1.,.76,.33,v*a);}`});
- const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';ride.add(sparkMesh);
+ const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';roof.add(sparkMesh);
  let last=-Infinity,lastNight=null;
  function update(t,night,force=false,viewer=null){
   if(!Number.isFinite(t))return;
@@ -1871,7 +1680,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xffedb5:0xffd394);}
  }
  update(0,false);
- return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+4,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
+ return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+roofMeshes.length+5,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
 }
 
 
@@ -2194,7 +2003,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
 export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
  const specs={
-  wheel:{id:'wheel',name:'대관람차',entry:{x:WINTER_LAND.wheel.x-5.6,z:WINTER_LAND.wheel.z},count:12,period:WINTER_LAND.wheel.seconds},
+  wheel:{id:'wheel',fullCabin:true,name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,seatOffsets:WINTER_LAND.wheel.cabinSeatOffsets,period:WINTER_LAND.wheel.seconds},
   carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};
@@ -2217,7 +2026,7 @@ export function createWinterRideController(){
  function sample(id,index){
   const p=state[id];if(id==='wheel'){
    const w=WINTER_LAND.wheel,q=ferrisWheelPose(w,p.time,index);
-   return {x:w.x+.22,y:q.y-1.60,z:w.z+q.x,heading:-Math.PI/2,scale:.32};
+   return {x:w.x-w.cabinOffset+.53,y:q.y+w.seatY,z:w.z+q.x,heading:-Math.PI/2,scale:1,eye:{x:w.x-w.cabinOffset+.12,y:q.y+w.eyeY,z:w.z+q.x}};
   }
   const ca=WINTER_LAND.carousel,q=carouselHorsePose(p.time,index),a=q.rotation;
   return {x:ca.x+q.x*Math.cos(a)+q.z*Math.sin(a),y:q.y+.36,z:ca.z-q.x*Math.sin(a)+q.z*Math.cos(a),heading:q.yaw+a+Math.PI/2,scale:.57};
@@ -2310,14 +2119,6 @@ export function createWinterLandAudio(){
  async function resume(){if(enabled&&!disposed){try{await ctx.resume();if(enabled&&!disposed){master.gain.setTargetAtTime(.72,ctx.currentTime,.08);next=ctx.currentTime+.05;lastHour=hourKey(new Date());lastTick=-Infinity;}}catch{}}}
  function dispose(){disposed=true;enabled=false;activation++;bellRemaining=0;stopVoices();ctx?.close().catch(()=>{});}
  return {update,setEnabled,pause,resume,dispose,get enabled(){return enabled;}};
-}
-
-export function winterCabinView(p,yaw,pitch,distance){
- // The public wheel still has its original small gondola. Use its actual window height.
- const x=p.x-.80,y=p.y+.30,z=p.z+.12;
- // Drag controls direction independently of eye position: all 360 degrees are available.
- const cp=Math.cos(pitch),dx=-Math.sin(yaw)*cp,dy=-Math.sin(pitch),dz=-Math.cos(yaw)*cp;
- return {x,y,z,target:{x:x+8*dx,y:y+8*dy,z:z+8*dz}};
 }
 
 /** Shared replaceable attendant kiosk for all three attractions. */

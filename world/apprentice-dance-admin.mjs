@@ -1,3 +1,4 @@
+import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=vroid-dance1';
 // Animate the approved skinned VRoid asset in place; never swap its mesh or share PMX local axes.
 import {bindHumanoidFirestarter} from './firestarter-motion.mjs?v=vroid-dance1';
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
@@ -44,9 +45,11 @@ function bindHandCues(T,rig){
  });
 }
 export async function bindApprenticeArrest(T,rig,floorRoot,{canPlay=()=>true,rootTravel=true}={}){
- const clip=await loadArrest(T);
+ const [clip,headTrack]=await Promise.all([loadArrest(T),loadArrest2Head()]);
  if(!canPlay())throw Error('재생 준비 중 취소');
  rig.updateWorldMatrix(true,true);
+ const neck=rig.getObjectByName('J_Bip_C_Neck'),neckRest=neck.quaternion.clone();
+ const head=bindArrest2Head(T,rig,headTrack);
  const cues=bindHandCues(T,rig),motion=bindHumanoidFirestarter(T,rig,clip,floorRoot,{rootTravel});
- return {duration:motion.duration,upperBodyRevision:'vroid-source-hand-cues1',apply(seconds){motion.apply(seconds);cues(seconds);},dispose(){motion.dispose();}};
+ return {duration:motion.duration,upperBodyRevision:'vroid-source-hand-head1',apply(seconds){motion.apply(seconds);head(seconds);cues(seconds);},dispose(){neck.quaternion.copy(neckRest);motion.dispose();}};
 }

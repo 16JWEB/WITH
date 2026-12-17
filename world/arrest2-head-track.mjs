@@ -22,13 +22,15 @@ export function loadArrest2Head(){
 }
 
 export function bindArrest2Head(T,rig,values){
-    let skeleton=rig.skeleton;
+    const vroid=!!rig.getObjectByName('J_Bip_C_Hips');
+    let skeleton=vroid?rig.getObjectByName('Body')?.skeleton:rig.skeleton;
     if(!skeleton)rig.traverse(node=>{if(!skeleton&&node.isSkinnedMesh)skeleton=node.skeleton;});
     if(!skeleton)throw Error('PMX neck/head rig unavailable');
     const named=new Map(skeleton.bones.map(bone=>[bone.name.normalize('NFKC'),bone]));
     const bind=new Map(skeleton.bones.map((bone,i)=>[bone,skeleton.boneInverses[i].clone().invert()]));
-    const neck=named.get('首'),head=named.get('頭'),left=named.get('左腕'),right=named.get('右腕');
-    const hips=named.get('腰')??named.get('下半身');
+    const neck=named.get(vroid?'J_Bip_C_Neck':'首'),head=named.get(vroid?'J_Bip_C_Head':'頭'),
+        left=named.get(vroid?'J_Bip_L_UpperArm':'左腕'),right=named.get(vroid?'J_Bip_R_UpperArm':'右腕');
+    const hips=vroid?named.get('J_Bip_C_Hips'):named.get('腰')??named.get('下半身');
     if(!neck||!head||!left||!right||!hips||!bind.has(neck.parent)||!bind.has(head.parent)){
         throw Error('PMX neck/head bind pose incomplete');
     }

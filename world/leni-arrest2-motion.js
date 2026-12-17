@@ -1,6 +1,6 @@
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
-import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=arrest-v008-admin305';
+import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=arrest-leni-pinky-left1';
 import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {createArrestV006Native} from './arrest2-v006-review.mjs';
 
@@ -46,7 +46,7 @@ export function decodeLeniArrest2(T,buffer,rig){
     return new T.AnimationClip('체포2',frameCount/fps,channels);
 }
 
-export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false}={}){
+export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false,pinkySide='right'}={}){
     const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-support-v004',import.meta.url);
     const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
     if(!response.ok)throw Error('Leni motion unavailable');
@@ -60,7 +60,7 @@ export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false}={}){
     const samplers=review?clip.tracks.map(track=>{const [uuid,property]=track.name.split('.');const b=byUuid.get(uuid);if(!b)throw Error('Missing Leni review track target');return {target:b[property],sample:track.createInterpolant()};}):null;
     const restore=()=>{if(snapshot)for(const {b,p,q,s} of snapshot){b.position.copy(p);b.quaternion.copy(q);b.scale.copy(s);}};
     const mixer=new T.AnimationMixer(rig);
-    const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65});
+    const fix=createLeniArrest2Fix(T,rig,{correctNeck:false,gunGap:.65,pinkySide});
     const applyHead=bindArrest2Head(T,rig,headTrack);
     const reviewV006=createArrestV006Native(T,rig,{clearanceEnabled:!upperBodyPatchActive});
     const action=mixer.clipAction(clip);

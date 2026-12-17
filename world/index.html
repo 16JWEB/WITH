@@ -1,7 +1,11 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#211b4b"><title>WITH · WORLD</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101b2b;color:#f0f6ff;font-family:system-ui,sans-serif}main{max-width:1400px;margin:auto;padding:14px}header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}a{color:#8ce9c6;text-decoration:none;font-weight:800}h1{font-size:20px;margin:0}small{color:#aebed0}#stage{position:relative;height:clamp(300px,70vh,850px);height:clamp(300px,70svh,850px);border:1px solid #354a5d;border-radius:14px;overflow:hidden;background:#d7eac8;touch-action:none;overscroll-behavior:contain;isolation:isolate}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#hud{position:absolute;left:12px;top:12px;background:#132c36da;color:white;padding:10px 14px;border-radius:10px;pointer-events:none;font-size:13px}#hud b{display:block;color:#f8e7ad;margin:0}#hud [hidden]{display:none}#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#172d32;background:#d7eac8;padding:20px;z-index:2}#loading[hidden]{display:none}.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.bar p{font-size:12px;color:#c1cddd;margin:3px 0;line-height:1.7}button{color:#eef7ff;background:#25364c;border:1px solid #50647c;border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer;touch-action:none}button:focus-visible,a:focus-visible{outline:2px solid #8ce9c6;outline-offset:3px}.dpad{display:grid;grid-template-columns:repeat(3,42px);gap:4px}.dpad button{padding:8px;min-height:40px}.actions{display:flex;gap:6px;flex-wrap:wrap}#touchHint{display:none}@media(pointer:coarse){#touchHint{display:inline}}@media(max-width:650px){main{padding:8px}#stage{height:clamp(270px,60vh,650px);height:clamp(270px,60svh,650px)}.bar{align-items:flex-start}.bar p{width:100%}button{padding:8px 10px}}
+*{box-sizing:border-box}body{margin:0;background:#101b2b;color:#f0f6ff;font-family:system-ui,sans-serif}main{max-width:1400px;margin:auto;padding:14px}header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}a{color:#8ce9c6;text-decoration:none;font-weight:800}h1{font-size:20px;margin:0}small{color:#aebed0}#stage{position:relative;height:clamp(300px,70vh,850px);height:clamp(300px,70svh,850px);border:1px solid #354a5d;border-radius:14px;overflow:hidden;background:#d7eac8;touch-action:none;overscroll-behavior:contain;isolation:isolate}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#hud{position:absolute;left:12px;top:12px;background:#132c36da;color:white;padding:10px 14px;border-radius:10px;pointer-events:none;font-size:13px}#hud b{display:block;color:#f8e7ad;margin:0}#hud [hidden]{display:none}#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#172d32;background:#d7eac8;padding:20px;z-index:2}#loading[hidden]{display:none}
+#loading[data-recovery]{gap:14px;padding:20px;z-index:30}
+#loading .world-recovery-action{justify-self:center;min-height:44px;padding:9px 18px;border:1px solid #675083;border-radius:10px;background:#463061;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer}
+#loading .world-recovery-action:focus-visible{outline:3px solid #614287;outline-offset:3px}
+#loading .world-recovery-action:disabled{opacity:.72;cursor:wait}.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.bar p{font-size:12px;color:#c1cddd;margin:3px 0;line-height:1.7}button{color:#eef7ff;background:#25364c;border:1px solid #50647c;border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer;touch-action:none}button:focus-visible,a:focus-visible{outline:2px solid #8ce9c6;outline-offset:3px}.dpad{display:grid;grid-template-columns:repeat(3,42px);gap:4px}.dpad button{padding:8px;min-height:40px}.actions{display:flex;gap:6px;flex-wrap:wrap}#touchHint{display:none}@media(pointer:coarse){#touchHint{display:inline}}@media(max-width:650px){main{padding:8px}#stage{height:clamp(270px,60vh,650px);height:clamp(270px,60svh,650px)}.bar{align-items:flex-start}.bar p{width:100%}button{padding:8px 10px}}
 
 /* Hide world HUD and controls for every loading state, including the pre-script first paint. */
 #stage>#loading:not([hidden])~:not(canvas),#stage>#loading:not([hidden])~:not(canvas) *{visibility:hidden!important;pointer-events:none!important}
@@ -352,7 +356,26 @@ window.addEventListener('resize',syncArcadeOrientation,{passive:true});screen.or
 window.addEventListener('resize',()=>{sync();hint.hidden=true;},{passive:true});screen.orientation?.addEventListener?.('change',sync);sync();
 })();</script>
 <script type="module">
-(async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');let startupStep='3D 엔진 연결';try{
+(async()=>{if(window.withWorldShell===true)return;const stage=document.getElementById('stage'),loading=document.getElementById('loading'),status=document.getElementById('status');let startupStep='3D 엔진 연결',fatalWorld=false;
+function showWorldRecovery(message){
+ if(fatalWorld)return;
+ fatalWorld=true;
+ for(const dialog of stage.querySelectorAll('dialog[open]'))dialog.close();
+ const notice=document.createElement('span');notice.textContent=message;
+ const retry=document.createElement('button');retry.type='button';retry.className='world-recovery-action';retry.textContent='월드 다시 열기';
+ retry.addEventListener('click',()=>{
+  if(retry.disabled)return;
+  retry.disabled=true;notice.textContent='월드를 다시 불러오는 중…';
+  const url=new URL(location.href);
+  url.searchParams.delete('arrival');url.searchParams.delete('fromHouse');
+  url.searchParams.set('worldRetry',Date.now().toString(36));
+  // Reenter only this world document; the shell and stored account data stay put.
+  try{location.replace(url.href);}catch(error){console.warn('WITH world reopen failed',error);notice.textContent=message;retry.disabled=false;}
+ });
+ loading.dataset.recovery='true';loading.replaceChildren(notice,retry);loading.hidden=false;
+ retry.focus({preventScroll:true});
+}
+try{
 const T=await import('three');
 const {arrangePreviewTools,bindPreviewHold,stopPreviewHold}=await import('./preview-camera-controls.mjs?v=1');
 const {characterZoomFrame,nativeZoomDimensions}=await import('./character-zoom-framing.mjs?v=1');
@@ -368,7 +391,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=ferris-carousel-skate336229');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=reopen-leni337230');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1532,7 +1555,7 @@ async function startArrest2Test(){
   primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
   primedPlay=primedAudio.play().then(()=>null,e=>e);
   arrest2Notice('체포 안무 불러오는 중…');
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=vroid-dance1');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=leni-pinky-left1');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -3438,7 +3461,7 @@ function followCamera(dt,instant=false){
  }
 let updateAdminAvatar=null,renderAdminPreview=null,refreshAvatarFit=null,fieldCoins=null,lakeAudioRefresh=-Infinity;
  var originalPmxTest=null;
-function frame(now){try{updateMeadowPerformance(now);runFrame(now);}catch(error){try{photoMode?.leave();}catch{}try{interruptInventoryDance();}catch(e){console.warn('Dance emergency stop failed',e);}console.error('WITH world frame failed',error);loading.hidden=false;loading.textContent='월드 실행 오류 ('+(error?.message||String(error))+') · 새로고침해 주세요.';}}
+function frame(now){if(fatalWorld)return;try{updateMeadowPerformance(now);runFrame(now);}catch(error){try{photoMode?.leave();}catch{}try{interruptInventoryDance();}catch(e){console.warn('Dance emergency stop failed',e);}console.error('WITH world frame failed',error);showWorldRecovery('월드 실행이 중단됐어요.');}}
 function advanceCloneGait(phases,dt,motion){const next={...phases},speed=Math.max(0,Number(motion.speed)||0);dt=Math.min(.05,Math.max(0,Number(dt)||0));if(motion.blocked||motion.air||motion.dashJump||motion.skate||motion.seat||speed<=.09)return next;const leniCycle=motion.dash?.76:Math.max(.65,Math.min(1.15,1.05/Math.max(.75,speed/2.5)));next.leni=(next.leni+dt/leniCycle)%1;next.felix=(next.felix+dt/(motion.dash?.60:.91))%1;return next;}
 let playerHudRefresh=null;
 function renderWorldWithClones(dt=0,motion={}){const measure=!!formationMeter&&!!cloneFormation&&worldAccess();const perfStart=measure?performance.now():0;cloneFrameDt=dt;formationDanceFrame=sampleFormationDance();if(!formationDanceLocked())danceFormationLock=null;if(cloneFormation){Object.assign(cloneGaitPhases,advanceCloneGait(cloneGaitPhases,dt,motion));cloneFrameMotion={...motion,danceFrame:formationDanceFrame,arrestPose:formationDanceFrame?.id==='arrest'?mojiriDance?.poseFrame:null,gaitPhases:{...cloneGaitPhases}};}else cloneFrameMotion=motion;try{updateFormationClones();}catch(e){console.warn('Formation preview disabled',e);setCloneFormation(0);}const perfPose=measure?performance.now():0;renderWorldScene();try{playerHudRefresh?.();}catch(error){playerHudRefresh=null;for(const id of ['playerExpHud','playerNameplate']){const node=document.getElementById(id);if(node)node.hidden=true;}console.warn('Profile HUD disabled',error);}if(formationMeter){formationMeterPanel.hidden=!measure;if(measure){const end=performance.now();formationMeter.record(perfStart,perfPose-perfStart,end-perfPose);const report=formationMeter.report(end);if(report){const visible=formationClones.filter(c=>c?.root.visible).length,stats=formationClones.find(c=>c?.native?.sourceStats)?.native.sourceStats;formationMeterPanel.textContent=['군무 '+(cloneFormation+1)+'인 · 표시 '+(visible+1)+'명',report.fps.toFixed(1)+' FPS · p95 '+report.frameP95.toFixed(1)+'ms','분신 갱신 '+report.cloneMs.toFixed(2)+'ms · 렌더 제출 '+report.renderMs.toFixed(2)+'ms','draw '+renderer.info.render.calls+' · tris '+renderer.info.render.triangles,'안무 '+(formationDanceFrame?.id||'대기')+' / '+(formationDanceFrame?.phase||'idle')+' / '+(formationDanceFrame?.time||0).toFixed(3)+'s',stats?'원본 계산 '+stats.evaluations+' · 캐시 재사용 '+stats.hits:'원본 캐시 대기'].join('\n');}}else formationMeter.reset();}}
@@ -5447,7 +5470,7 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=vroid-dance1'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=leni-pinky-left1'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
@@ -6082,7 +6105,7 @@ try{
   }catch(error){console.warn('Profile HUD unavailable',error);}
  }
  await mountUnifiedWorldMenu().catch(error=>console.warn('World menu unavailable',error));
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null;loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}// Prepare the initial view while the existing loading overlay still covers the world.
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();showWorldRecovery('그래픽 연결이 끊겼어요.');parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}// Prepare the initial view while the existing loading overlay still covers the world.
 startupStep='GPU 사전 준비';
 async function prepareWorldGpu(){
  const started=performance.now(),gl=renderer.getContext();
@@ -6125,7 +6148,7 @@ async function prepareWorldGpu(){
  }
  return !gl.isContextLost();
 }
-if(!await prepareWorldGpu()){loading.hidden=false;loading.textContent='그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';return;}
+if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요.');return;}
 last=performance.now();requestAnimationFrame(frame);
-}catch(e){loading.hidden=false;loading.textContent='월드를 열 수 없습니다. ['+startupStep+'] ('+e.message+') · 새로고침해 주세요.';console.error(e)}})();
+}catch(e){showWorldRecovery('월드를 열지 못했어요.');console.error('WITH startup: '+startupStep,e)}})();
 </script></body></html>

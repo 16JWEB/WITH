@@ -24,8 +24,8 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(characterId==='leni'){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-v008-admin305');
-        motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch});
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=arrest-leni-pinky-left1');
+        motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch,pinkySide:'left'});
     }else if(nativeRig){
         const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=arrest-v008-admin305');
         // Felix has wider knuckle spacing in its native PMX bind.

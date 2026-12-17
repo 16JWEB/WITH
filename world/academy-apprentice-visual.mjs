@@ -30,7 +30,7 @@ function batchApprenticeMeshes(T,group,excluded=new Set(),retired=new Set()){
  }
  return {before,after};
 }
-export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedModel=false}){
+export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedModel=false,dancePlayer=false}){
  const root=new T.Group();root.name='Santa apprentice · replaceable human visual';root.position.set(x,0,z);root.rotation.y=-.55;room.root.add(root);
  const model=new T.Group();model.name='Apprentice visual pivot';root.add(model);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
@@ -161,6 +161,10 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   if(signature[0]===31&&signature[1]===139){
    bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   }
+  if(dancePlayer){
+   const {patchApprenticeBootJoints}=await import('./apprentice-boot-skin-patch.mjs?v=1');
+   patchApprenticeBootJoints(bytes);
+  }
   const gltf=await new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
   const scene=gltf.scene;
   // Offline calibration in the approved GLB's anatomical frame: palm normal is
@@ -178,7 +182,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
    joints.forEach((joint,i)=>joint.quaternion.fromArray(posedArms[side][i]).normalize());
    return {contact};
   });
-  scene.rotation.y=Math.PI;scene.updateMatrixWorld(true);
+  scene.name='Approved apprentice dance rig';scene.rotation.y=Math.PI;scene.updateMatrixWorld(true);
   const b=new T.Box3().setFromObject(scene,true),height=b.max.y-b.min.y;
   if(!Number.isFinite(height)||height<.8||height>2.6)throw new Error("Approved apprentice bounds invalid");
   scene.scale.setScalar(2.66/height);scene.position.y=-b.min.y*scene.scale.y;
@@ -188,11 +192,11 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   model.visible=false;approved={scene,hands,visualOrbs,groundY:scene.position.y};
   root.userData.apprenticeAppearance="approved";
  }
- function update(t){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){const {scene,hands,visualOrbs,groundY}=approved;scene.position.y=groundY+.009*(1+Math.sin(beat*2));scene.updateWorldMatrix(true,false);visualOrbs.forEach((o,i)=>{const {contact}=hands[i];const p=new T.Vector3(),joint=new T.Vector3();for(const bone of contact)p.add(bone.getWorldPosition(joint));p.multiplyScalar(1/contact.length);root.worldToLocal(p);o.position.copy(p);o.position.y+=.145+.02*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
+ function update(t,{dancing=false}={}){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){const {scene,hands,visualOrbs,groundY}=approved;for(const o of visualOrbs)o.visible=!dancing;scene.position.y=groundY+(dancing?0:.009*(1+Math.sin(beat*2)));scene.updateWorldMatrix(true,false);if(!dancing)visualOrbs.forEach((o,i)=>{const {contact}=hands[i];const p=new T.Vector3(),joint=new T.Vector3();for(const bone of contact)p.add(bone.getWorldPosition(joint));p.multiplyScalar(1/contact.length);root.worldToLocal(p);o.position.copy(p);o.position.y+=.145+.02*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
  const retired=new Set();const countMeshes=g=>{let n=0;g?.traverse(o=>{if(o.isMesh)n++;});return n;};const unbatched=g=>{const n=countMeshes(g);return {before:n,after:n};};const modelBatch=optimize?batchApprenticeMeshes(T,model,new Set(),retired):unbatched(model),spaceBatch=optimize&&space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):unbatched(space);
  model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
  root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};
  // Dispose only superseded geometry, preserving any shared primitive still referenced by the model.
  const ready=loadApprovedModel?loadApproved().then(()=>true).catch(e=>{root.userData.apprenticeAppearance="fallback";console.warn("Approved Academy apprentice unavailable",e);return false;}):Promise.resolve(false);
- return {root,update,ready};
+ return {root,update,ready,get danceRig(){return approved?.scene??null;}};
 }

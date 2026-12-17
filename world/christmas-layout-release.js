@@ -1,3 +1,4 @@
+import {ferrisStairRoute} from './ferris-stair-route.mjs?v=1';
 import { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView } from './christmas-ferris-full.mjs?v=1';
 export { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView };
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
@@ -1424,11 +1425,14 @@ export function buildWinterLandPreview(T){
 
  const ambiance=buildWinterLandNight(T,{compact:wheelCompact});root.add(ambiance.root);
  const audio=createWinterLandAudio();
- // Boarding stairs stay inside the existing wheel footprint, between its supports.
- const platformY=w.hub-w.r-5.15;
- for(let i=0;i<12;i++){const h=(i+1)*platformY/12,x=w.x-8.95+i*.29;block(root,wood,x,h*.5,w.z,.30,h,2.8);block(root,gold,x,h+.012,w.z,.30,.024,2.8);}
- // Landing deck meets the enlarged cabin's west doorway at its lowest point.
- block(root,wood,w.x-5.32,platformY*.5,w.z,.91,platformY,2.8);block(root,gold,w.x-5.32,platformY+.012,w.z,.91,.024,2.8);
+ // Normal movement must stop at these stairs; the authored boarding
+ // animation moves across this footprint directly, not through navigation.
+ const wheelStairs=rides.specs.wheel.stairs;
+ obstacles.push(wheelStairs.obstacle);
+ for(const {x,h,w:width} of [...wheelStairs.treads,wheelStairs.deck]){
+  block(root,wood,x,h*.5,w.z,width,h,wheelStairs.width);
+  block(root,gold,x,h+.012,w.z,width,.024,wheelStairs.width);
+ }
  function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);updateCord(t);
@@ -2002,8 +2006,9 @@ export function buildWinterLandDecor(T,{compact=false}={}){
 /** Ride clocks are shared by models and riders. Docking never reverses a ride. */
 export function createWinterRideController(){
  const TAU=Math.PI*2,mod=(x,n)=>((x%n)+n)%n;
+ const stairs=ferrisStairRoute(WINTER_LAND.wheel);
  const specs={
-  wheel:{id:'wheel',fullCabin:true,name:'대관람차',entry:{x:WINTER_LAND.wheel.x-9.9,z:WINTER_LAND.wheel.z},count:12,seatOffsets:WINTER_LAND.wheel.cabinSeatOffsets,period:WINTER_LAND.wheel.seconds},
+  wheel:{id:'wheel',fullCabin:true,name:'대관람차',entry:stairs.entry,exit:stairs.exit,stairs,count:12,seatOffsets:WINTER_LAND.wheel.cabinSeatOffsets,period:WINTER_LAND.wheel.seconds},
   carousel:{id:'carousel',name:'회전목마',entry:{x:WINTER_LAND.carousel.x,z:WINTER_LAND.carousel.z+8},count:CAROUSEL_MOTION.count,period:TAU/Math.abs(CAROUSEL_MOTION.angularSpeed)}
  };
  const state={wheel:{time:0,target:null,index:null,occupied:false},carousel:{time:0,target:null,index:null,occupied:false}};

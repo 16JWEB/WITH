@@ -7,7 +7,7 @@ const css=world.match(/<style>([\s\S]*?)<\/style>/)[1];
 const buttons=cut("  parkRideButton=document.createElement('button');","\n }\n function tryParkKioskTap");
 const camera=cut('function parkCameraAvailable(){','\n');
 const ride=cut(' function parkRideAction(){',' function requestParkRide(id)');
-const exit=cut(' function requestParkExit(){',' function finishParkExit(){');
+const exit=cut(' function requestParkExit(){',' function finishParkExit(');
 const touch=cut(' function getTouchInteraction(){','\nfunction tryBenchTap(e)');
 const html=`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><main><div id="stage"><div id="touchControls"><button id="joystick">이동</button><button id="touchInteract" hidden>상호작용</button><button id="touchJump">점프</button><button id="touchDash">대시</button></div><canvas></canvas></div></main>
 <script>

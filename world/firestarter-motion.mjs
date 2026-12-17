@@ -1,6 +1,6 @@
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
-import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1';
@@ -84,7 +84,7 @@ function readFrame(T,clip){
         if(seconds===previous)return points;
         previous=seconds;
         const t=T.MathUtils.clamp(seconds*clip.fps,0,clip.count-1);
-        const frame=Math.floor(t),u=t-frame,a=frame*210,b=Math.min(frame+1,clip.count-1)*210;
+        const frame=Math.floor(t),u=t-frame,a=frame*210,b=(clip.cuts?.includes(frame+1)?frame:Math.min(frame+1,clip.count-1))*210;
         for(let i=0;i<points.length;i++){
             const offset=i*3;
             const at=j=>T.MathUtils.lerp(clip.positions[a+offset+j],clip.positions[b+offset+j],u)*.0001;
@@ -153,12 +153,15 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     },0);
     const axisCorrection=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),footForward<0?Math.PI:0);
     const baseFacing=rig.getWorldQuaternion(new T.Quaternion());
+    // VRoid faces -Z in bind space. Calibrate the head in the same anatomical
+    // frame used by the source sampler, or the face can turn halfway around.
+    const headFacing=m.head?.name==='J_Bip_C_Head'?baseFacing.clone().multiply(axisCorrection):baseFacing;
     const torso=basisDriver(T,m.pelvis,delta(position(m.pelvis),position(m.chest)),
                            delta(position(m.thighR),position(m.thighL)));
     const chestDrive=basisDriver(T,m.chest,delta(position(m.pelvis),position(m.chest)),
                                 delta(position(m.upperArmR),position(m.upperArmL)));
-    const headDrive=m.head?basisDriver(T,m.head,new T.Vector3(0,1,0).applyQuaternion(baseFacing),
-                                      new T.Vector3(1,0,0).applyQuaternion(baseFacing)):null;
+    const headDrive=m.head?basisDriver(T,m.head,new T.Vector3(0,1,0).applyQuaternion(headFacing),
+                                      new T.Vector3(1,0,0).applyQuaternion(headFacing)):null;
     const restored=new Map();
     function remember(bone){
         if(bone&&!restored.has(bone))restored.set(bone,bone.quaternion.clone());

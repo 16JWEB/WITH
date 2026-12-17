@@ -13,6 +13,11 @@ const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
 export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true,overheadReview=true,meshReview=true}){
+    if(characterId==='apprentice'){
+        if(!original?.parent)throw Error('수제자 골격을 찾을 수 없습니다.');
+        const {bindApprenticeArrest}=await import('./apprentice-dance-admin.mjs?v=1');
+        return bindApprenticeArrest(T,original,original.parent,{canPlay,rootTravel:false});
+    }
     const nativeRig=characterId!=='usagi';
     const patch=await loadArrestUpperBody(characterId);
     const overheadSource=nativeRig&&overheadReview?await loadOverheadReference():null;

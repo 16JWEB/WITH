@@ -26,6 +26,7 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=
   for(let j=0;j<n;j+=5){skin.getVertexPosition(j,tmp);tmp.applyMatrix4(skin.matrixWorld);y=Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));}
   skin.getVertexPosition(n-1,tmp);tmp.applyMatrix4(skin.matrixWorld);return Math.min(y,tmp.y-(heightAt?.(tmp.x,tmp.z)??0));
  }
+ let skateGroundY=null;
  let lastBlendKey=null,lastPose=[null,null],blendFrom=[null,null],blendAge=.16;
  function sync({dash=null,axel=null,landing=null,air=false,airDash=false,seat=0,seatExtend=false,cast=null,castTime=0,ground=true,blendKey=null,dt=0}={}){
   if(blendKey===null){lastBlendKey=null;lastPose=[null,null];blendAge=.16;}else if(blendKey!==lastBlendKey){const bridge=lastBlendKey!==null&&(blendKey.startsWith('basic')||lastBlendKey.startsWith('basic'));blendFrom=lastPose.map(v=>v?.slice()??null);blendAge=bridge?0:.16;lastBlendKey=blendKey;}
@@ -57,8 +58,19 @@ export function createWorldRig(T,rig,material,arms,feet,{heightAt=null,existing=
   if(heightAt){if(rig.parent)rig.parent.updateWorldMatrix(true,false);rig.updateMatrixWorld(true);}else rig.updateMatrixWorld(true);
   if(ground&&!air&&!cast&&seat===0){
    const sole=Math.min(...limbs.map(sampleSole));
-   if(Number.isFinite(sole)){rig.position.y+=clamp(.012-sole,-.36,.32);rig.updateMatrixWorld(true);}
-  }
+   if(Number.isFinite(sole)){
+    let lift=clamp(.012-sole,-.36,.32);
+    if(heightAt&&dash&&!dash.prep&&dash.releaseAge==null&&dt>0){
+     // Small discontinuities at meadow road edges enter through both the avatar
+     // root and sampled soles. Filter the *combined* visual height, not physics.
+     const target=rig.matrixWorld.elements[13]+lift;
+     if(skateGroundY===null||Math.abs(target-skateGroundY)>.025)skateGroundY=target;
+     else skateGroundY=target+clamp((skateGroundY-target)*Math.exp(-dt*24),-.008,.008);
+     lift+=skateGroundY-target;
+    }else skateGroundY=null;
+    rig.position.y+=lift;rig.updateMatrixWorld(true);
+   }else skateGroundY=null;
+  }else skateGroundY=null;
  }
  return {sync,contacts,limbs};
 }

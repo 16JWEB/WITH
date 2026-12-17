@@ -2009,17 +2009,21 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  for(let i=0;i<3;i++)base.ring('trim',R+.20-i*.09,.032,.085+i*.075);
  const baseMeshes=base.finish(root);
  const ride=new T.Group();ride.name='Golden carousel rotating assembly';root.add(ride);
+ // Keep deck and horse motion in the original coordinate frame.
+ const roof=new T.Group();roof.name='Carousel · raised canopy assembly';roof.position.y=.76;ride.add(roof);
+ const roofTrim=batch();
+ const columnCaps=[[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0+roof.position.y,.70,.18],[4.23+roof.position.y,.98,.28]];
  const frame=batch();frame.cyl('red',0,.43,0,R,.18);frame.cyl('wood',0,.57,0,R-.08,.12);
  frame.ring('gold',R-.035,.09,.53);frame.ring('light',R-.025,.034,.57);
  frame.ring('trim',R-.38,.026,.635);frame.ring('trim',R*.47,.025,.635);
  // Central ornate column, mirror-like blue panels and molded gold capitals.
- frame.cyl('blue',0,2.48,0,.61,3.70);
- for(const [y,r,h] of [[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0,.70,.18],[4.23,.98,.28]]){
+ frame.cyl('blue',0,2.48+roof.position.y/2,0,.61,3.70+roof.position.y);
+ for(const [y,r,h] of columnCaps){
   frame.cyl('gold',0,y,0,r,h);frame.ring('light',r*.98,.032,y+h*.45);
  }
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
-  frame.rod('trim',[.64*cs,1.25,.64*sn],[.64*cs,3.94,.64*sn],.047);
+  frame.rod('trim',[.64*cs,1.25,.64*sn],[.64*cs,3.94+roof.position.y,.64*sn],.047);
   const b=a+Math.PI/8;
   frame.ell('ivory',.61*Math.cos(b),2.6,.61*Math.sin(b),.095,.88,.095);
  }
@@ -2037,25 +2041,26 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   for(let j=0;j<rows;j++)for(let k=0;k<per;k++){const a=baseIndex+j*(per+1)+k,b=a+1,c=a+per+1,d=c+1;idx.push(a,b,c,b,d,c);}
  }
  const canopy=new T.BufferGeometry();canopy.setAttribute('position',new T.Float32BufferAttribute(pos,3));canopy.setAttribute('normal',new T.Float32BufferAttribute(nor,3));canopy.setAttribute('color',new T.Float32BufferAttribute(col,3));canopy.setIndex(idx);canopy.computeBoundingSphere();
- const canopyMesh=new T.Mesh(canopy,std(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.74}));canopyMesh.name='Eight curved royal blue and ivory canopy panels';canopyMesh.receiveShadow=true;ride.add(canopyMesh);
+ const canopyMesh=new T.Mesh(canopy,std(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.74}));canopyMesh.name='Eight curved royal blue and ivory canopy panels';canopyMesh.receiveShadow=true;roof.add(canopyMesh);
  // Curved ribs trace the panel seams, with continuous light along each seam.
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,pts=[],lit=[];
   for(let j=0;j<=12;j++){const r=.28+(R-.28)*j/12,y=carouselCanopyHeight(r,R);pts.push([r*Math.cos(a),y+.035,r*Math.sin(a)]);lit.push([r*Math.cos(a),y+.085,r*Math.sin(a)]);}
-  frame.tube('gold',pts,.047);frame.tube('light',lit,.062);
+  roofTrim.tube('gold',pts,.047);roofTrim.tube('light',lit,.062);
  }
- frame.cyl('gold',0,4.31,0,R,.30);frame.ring('gold',R,.115,4.48);frame.ring('trim',R,.072,4.14);
- frame.ring('light',R+.06,.085,4.46);frame.ring('light',R+.06,.065,4.18);
+ roofTrim.cyl('gold',0,4.31,0,R,.30);roofTrim.ring('gold',R,.115,4.48);roofTrim.ring('trim',R,.072,4.14);
+ roofTrim.ring('light',R+.06,.085,4.46);roofTrim.ring('light',R+.06,.065,4.18);
  // Raised medallions, scalloped floral swags and tiny pearl bulbs on the perimeter.
  for(let i=0;i<16;i++){
   const a=i*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a),q=new T.Quaternion().setFromAxisAngle(up,-a);
-  frame.add('blue',new T.SphereGeometry(1,detail,8),R*cs,4.29,R*sn,.105,.205,.32,q);
-  frame.add('gold',new T.SphereGeometry(1,detail,8),(R+.075)*cs,4.29,(R+.075)*sn,.075,.145,.22,q);
-  frame.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.11,.11,.11);
+  roofTrim.add('blue',new T.SphereGeometry(1,detail,8),R*cs,4.29,R*sn,.105,.205,.32,q);
+  roofTrim.add('gold',new T.SphereGeometry(1,detail,8),(R+.075)*cs,4.29,(R+.075)*sn,.075,.145,.22,q);
+  roofTrim.ell('light',(R+.16)*cs,4.29,(R+.16)*sn,.11,.11,.11);
   const pts=[];for(let j=0;j<=8;j++){const u=j/8,b=a+u*Math.PI/8;pts.push([(R+.032)*Math.cos(b),4.37-.17*Math.sin(Math.PI*u),(R+.032)*Math.sin(b)]);}
-  frame.tube('trim',pts,.028);
+  roofTrim.tube('trim',pts,.028);
  }
- frame.ell('gold',0,6.45,0,.38,.22,.38);frame.ell('light',0,6.66,0,.12,.12,.12);
+ roofTrim.ell('gold',0,6.45,0,.38,.22,.38);roofTrim.ell('light',0,6.66,0,.12,.12,.12);
+ const roofMeshes=roofTrim.finish(roof);
  // Golden telescoping supports below each horse, never above its belly.
  // Static sleeve is fixed to the deck; the inner rod is part of the bobbing horse batch.
  for(let i=0;i<CAROUSEL_MOTION.count;i++){
@@ -2158,14 +2163,16 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   const mesh=new T.Mesh(g,trimGlow);mesh.name=name;mesh.receiveShadow=false;mesh.castShadow=false;parent.add(mesh);return mesh;
  }
  glowBatch(root,[glowRing(R+.36,.33,.28)],'Carousel · fixed base golden halo');
- const glowCurves=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34),glowRing(R+.065,.57,.33)];
- for(const [y,r,h] of [[.78,.99,.24],[1.0,.76,.20],[1.21,.69,.12],[4.0,.70,.18],[4.23,.98,.28]])glowCurves.push(glowRing(r+.025,y+h*.45,.12));
+ const roofGlows=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34)];
+ const glowCurves=[glowRing(R+.065,.57,.33)];
+ for(const [y,r,h] of columnCaps)glowCurves.push(glowRing(r+.025,y+h*.45,.12));
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,points=[];
   for(let j=0;j<=16;j++){const r=.28+(R-.28)*j/16;points.push([r*Math.cos(a),carouselCanopyHeight(r,R)+.145,r*Math.sin(a)]);}
-  glowCurves.push({points,width:.23});
+  roofGlows.push({points,width:.23});
  }
- glowBatch(ride,glowCurves,'Carousel · rotating canopy and deck golden halos');
+ glowBatch(ride,glowCurves,'Carousel · rotating deck and mast golden halos');
+ glowBatch(roof,roofGlows,'Carousel · raised canopy golden halos');
  // One unshadowed light near the center, scaled with the ride and attenuated by distance.
  const lightScale=spec.scale||1,carouselLight=new T.PointLight(0xffc47b,0,9.8*lightScale,2);
  carouselLight.name='Carousel · warm interior illumination';carouselLight.position.set(0,3.05,0);carouselLight.castShadow=false;root.add(carouselLight);
@@ -2176,7 +2183,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  const sparkMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
   vertexShader:`uniform float night,clock;varying float a;void main(){vec4 p=modelViewMatrix*vec4(position,1.);a=mix(.68,1.0,night)*(.86+.14*sin(clock*1.6+position.x*2.));gl_PointSize=clamp(260./max(1.,-p.z),4.,${compact?'16.':'24.'});gl_Position=projectionMatrix*p;}`,
   fragmentShader:`varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);float v=exp(-r*r*7.)*(1.-smoothstep(.75,1.,r));gl_FragColor=vec4(1.,.76,.33,v*a);}`});
- const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';ride.add(sparkMesh);
+ const sparkMesh=new T.Points(sparkGeo,sparkMat);sparkMesh.name='Carousel gold glints';roof.add(sparkMesh);
  let last=-Infinity,lastNight=null;
  function update(t,night,force=false,viewer=null){
   if(!Number.isFinite(t))return;
@@ -2197,7 +2204,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2cb:0xffe3a8);}
  }
  update(0,false);
- return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+4,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
+ return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+roofMeshes.length+5,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
 }
 
 

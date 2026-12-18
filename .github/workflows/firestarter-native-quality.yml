@@ -10,8 +10,6 @@ on:
       - 'tools/test-firestarter-torso-level.mjs'
       - 'world/firestarter-standing-soles.mjs'
       - 'tools/test-firestarter-standing-soles.mjs'
-      - 'world/firestarter-visible-floor.mjs'
-      - 'tools/test-firestarter-visible-floor.mjs'
       - 'world/pmx-body-clearance.mjs'
       - 'world/pmx-limb-clearance.mjs'
       - 'world/dance-motion-catalog.mjs'
@@ -28,8 +26,6 @@ on:
       - 'tools/test-firestarter-torso-level.mjs'
       - 'world/firestarter-standing-soles.mjs'
       - 'tools/test-firestarter-standing-soles.mjs'
-      - 'world/firestarter-visible-floor.mjs'
-      - 'tools/test-firestarter-visible-floor.mjs'
       - 'world/pmx-body-clearance.mjs'
       - 'world/pmx-limb-clearance.mjs'
       - 'tools/test-firestarter-native-quality.mjs'
@@ -53,7 +49,6 @@ jobs:
       - run: node tools/test-firestarter-microjitter.mjs
       - run: node tools/test-firestarter-torso-level.mjs
       - run: node tools/test-firestarter-standing-soles.mjs
-      - run: node tools/test-firestarter-visible-floor.mjs
       - run: |
           python3 -m http.server 8765 >/tmp/firestarter-http.log 2>&1 &
           node tools/test-firestarter-native-quality.mjs

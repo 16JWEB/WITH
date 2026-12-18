@@ -20,6 +20,29 @@ export function canalBlockers(s) {
  for(const u of [-s.a/2,s.a/2])for(let i=0;i<=6;i++)add(u,s.w*(i/6-.5));
  return result;
 }
+
+const pinNoise=(seed,i)=>((Math.imul(seed^Math.imul(i+1,0x45d9f3b),0x27d4eb2d)>>>0)%65521)/65521;
+export function canalPinpointWrap(a,b,size,{compact=false,seed=1}={}){
+ const d=b.map((x,i)=>x-a[i]),len=Math.hypot(...d);if(len<.001)return [];
+ const axis=d.map(x=>x/len),h=Math.abs(axis[1])>.9?[1,0,0]:[0,1,0];
+ const cross=(x,y)=>[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
+ const u=cross(axis,h),um=Math.hypot(...u);for(let i=0;i<3;i++)u[i]/=um;
+ const v=cross(axis,u),mid=.080*size+.009,pitch=Math.max(.086,Math.min(.33,.066+mid*2.1));
+ const spacing=compact?.210:.186;
+ const n=Math.max(2,Math.ceil(len*Math.hypot(1,2*Math.PI*mid/pitch)/spacing)),result=[];
+ for(let i=0;i<n;i++){
+  const w=pinNoise(seed,i*3);
+  if(i>1&&i<n-2&&w<.085)continue; // hand-wound spacing, not a uniform line
+  const t=(i+.5+(w-.5)*.52)/n;
+  const radius=size*(.095-.031*t)+.010;
+  const angle=seed*.618+2*Math.PI*len*t/pitch+.42*(pinNoise(seed,i*3+1)-.5);
+  const tone=pinNoise(seed,i*3+2);
+  result.push([a[0]+d[0]*t+radius*(u[0]*Math.cos(angle)+v[0]*Math.sin(angle)),
+   a[1]+d[1]*t+radius*(u[1]*Math.cos(angle)+v[1]*Math.sin(angle)),
+   a[2]+d[2]*t+radius*(u[2]*Math.cos(angle)+v[2]*Math.sin(angle)),tone]);
+ }
+ return result;
+}
 export function buildStarlightCanals(T,{compact=false}={}) {
  const root=new T.Group();root.name='Christmas starlight canal: district 4';const obstacles=[];
  const dummy=new T.Object3D();
@@ -76,7 +99,7 @@ export function buildStarlightCanals(T,{compact=false}={}) {
  }
  for(const s of CANALS){
   const g=new T.Group();g.name=s.name;g.position.set(s.x,0,s.z); if(!s.alongX)g.rotation.y=-Math.PI/2;root.add(g);neighborhoods.push(g);
-  const p=new Map(),lights=[],twigLights=[],lanternGlow=[],windowReflections=[];
+  const p=new Map(),lights=[],twigLights=[],leftPins=[],lanternGlow=[],windowReflections=[];
   function shape(key,geo,x,y,z,xx,yy,zz,rotation=0,q=null){
    const tag=key+geo.uuid;if(!p.has(tag))p.set(tag,{key,geo,parts:[]});p.get(tag).parts.push([x,y,z,xx,yy,zz,rotation,q]);
   }
@@ -109,18 +132,20 @@ export function buildStarlightCanals(T,{compact=false}={}) {
     const tv=k*(hh+bank.tree),ht=4.05+rand()*1.0;const foot=[u,0,tv],tip=[u+.08,ht,tv];
     cylinderBetween(foot,tip,'tree',1.35);
     const o=xy(s,u,tv);obstacles.push({...o,r:.50,h:ht,canal:s.id});
-    function decorate(a,end,n){for(let j=0;j<n;j++){const t=(j+1)/(n+1),phi=j*1.94;lights.push([a[0]+(end[0]-a[0])*t+Math.cos(phi)*.10,a[1]+(end[1]-a[1])*t,a[2]+(end[2]-a[2])*t+Math.sin(phi)*.10])}}
-    decorate(foot,tip,compact?31:45);
+    let strand=0;
+    function wrapLeft(a,end,size){const seed=Math.round((u+32)*1024)+ ++strand*101;for(const pin of canalPinpointWrap(a,end,size,{compact,seed}))leftPins.push(pin);}
+    function decorate(a,end,n,size){if(k<0){wrapLeft(a,end,size);return;}for(let j=0;j<n;j++){const t=(j+1)/(n+1),phi=j*1.94;lights.push([a[0]+(end[0]-a[0])*t+Math.cos(phi)*.10,a[1]+(end[1]-a[1])*t,a[2]+(end[2]-a[2])*t+Math.sin(phi)*.10])}}
+    decorate(foot,tip,compact?31:45,1.35);
     for(let j=0;j<9;j++){
      const ang=j*2.399+rand()*.38,f=.41+j*.051,len=(1.28+rand()*.74)*(1-.058*j);
      const a=[u,ht*f,tv],end=[u+Math.cos(ang)*len,ht*(f+.19),tv+Math.sin(ang)*len];
-     cylinderBetween(a,end,'tree',.67);decorate(a,end,compact?14:23);
+     cylinderBetween(a,end,'tree',.67);decorate(a,end,compact?14:23,.67);
      for(let q=0;q<3;q++){const t=.41+q*.19;
       const f1=a.map((w,i)=>w+(end[i]-w)*t);const f2=[f1[0]+Math.cos(ang+(q?-.64:.63))*.69,f1[1]+.55,f1[2]+Math.sin(ang+(q?-.64:.63))*.69];
-      cylinderBetween(f1,f2,'tree',.32);decorate(f1,f2,compact?8:13);
+      cylinderBetween(f1,f2,'tree',.32);decorate(f1,f2,compact?8:13,.32);
       const t3=f1.map((d,i)=>d+.61*(f2[i]-d));
       const t4=[t3[0]+Math.cos(ang-q*.67)*.49,t3[1]+.33,t3[2]+Math.sin(ang-q*.67)*.49];
-      cylinderBetween(t3,t4,'tree',.22);decorate(t3,t4,compact?4:7);
+      cylinderBetween(t3,t4,'tree',.22);decorate(t3,t4,compact?4:7,.22);
       // Break the repeated Y shape with uneven fine tips, not thicker light strands.
       for(let z=0;z<(compact?2:3);z++){
        if(compact&&j>6&&q===2)continue;
@@ -128,7 +153,8 @@ export function buildStarlightCanals(T,{compact=false}={}) {
        const rz=ang+(z%2?1:-1)*(.64+rand()*.84)+q*.20;
        const length=.18+rand()*.42, dy=.18+rand()*.36;
        const twig=[a3[0]+Math.cos(rz)*length,a3[1]+dy,a3[2]+Math.sin(rz)*length];
-       cylinderBetween(a3,twig,'tree',.105+rand()*.075);
+       const twigSize=.105+rand()*.075;cylinderBetween(a3,twig,'tree',twigSize);
+       if(k<0){wrapLeft(a3,twig,twigSize);continue;}
        const n=compact?3:4;
        for(let k=0;k<n;k++){const m=.28+k*.63/(n-1);twigLights.push(a3.map((v,i)=>v+(twig[i]-v)*m));}
       }
@@ -283,6 +309,23 @@ export function buildStarlightCanals(T,{compact=false}={}) {
   if(!compact){
    const halo=new T.Points(geometry,new T.PointsMaterial({map:tex,color:0xffa134,size:.64,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.19}));
    halo.name='Gold fairy light halo';halo.renderOrder=2;g.add(halo);
+  }
+  // Left bank only: one depth-tested point batch with a tight core and almost
+  // no halo. Native tree geometry conceals bulbs on its far side for free.
+  if(leftPins.length){
+   const bead=document.createElement('canvas');bead.width=bead.height=32;
+   const c=bead.getContext('2d'),r=c.createRadialGradient(16,16,0,16,16,16);
+   for(const [t,a] of [[0,1],[.18,.97],[.33,.64],[.49,.19],[.75,.025],[1,0]])r.addColorStop(t,'rgba(255,255,255,'+a+')');
+   c.fillStyle=r;c.fillRect(0,0,32,32);
+   const map=new T.CanvasTexture(bead),geo=new T.BufferGeometry(),xyz=[],rgb=[];
+   for(const [x,y,z,tone] of leftPins){
+    xyz.push(x,y,z);
+    rgb.push(.78+.22*tone,.44+.26*tone,.12+.23*tone);
+   }
+   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+   const points=new T.Points(geo,new T.PointsMaterial({map,vertexColors:true,size:compact?.105:.115,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.93}));
+   points.name='District 4 left bank tiny wrapped tree lights';g.add(points);
   }
   const lanternGeo=new T.BufferGeometry();
   lanternGeo.setAttribute('position',new T.Float32BufferAttribute(lanternGlow.flat(),3));

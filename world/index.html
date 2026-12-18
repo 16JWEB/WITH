@@ -675,7 +675,7 @@ sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,com
 // Test world only: keep public Christmas, district 7, and Meadow unchanged.
 if(winter&&adminWorld&&hasAdminAccess()){
  try{
-  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=5');
+  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=6-left-pinpoints');
   const canals=buildStarlightCanals(T,{compact:compactGraphics});scene.add(canals.root);
   obstacles.push(...canals.obstacles);
   const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);canals.update(time,pos);};

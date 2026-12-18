@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {CANALS,BRIDGE_WIDTH,canalBlockers,CANAL_WALKS} from '../world/starlight-canal.mjs';
+import {CANALS,BRIDGE_WIDTH,canalBlockers,CANAL_WALKS,canalPinpointWrap} from '../world/starlight-canal.mjs';
 const get=(s,u,v)=>s.alongX?[s.x+u,s.z+v]:[s.x+v,s.z+u];
 function clear(s,a,b){
  const dx=b[0]-a[0],dz=b[1]-a[1],len=dx*dx+dz*dz;
@@ -29,3 +29,26 @@ assert.match(world,/if\(winter&&adminWorld&&hasAdminAccess\(\)\)\{\s*try\{\s*con
 assert.match(world,/obstacles\.push\(\.\.\.canals\.obstacles\)/);
 assert(!world.includes('snowlight-canal-local-kit.glb'));
 console.log('District 4 widened to 10.4; bridge and banks checked; district 7 remains unchanged.');
+
+
+for(const [a,b,size] of [[[0,0,0],[.08,4.2,0],1.35],[[1,2,3],[1.78,2.59,2.8],.32],[[2,2.8,1],[2.53,3.11,1.42],.153]]){
+ const d=b.map((x,i)=>x-a[i]),length=Math.hypot(...d),axis=d.map(x=>x/length);
+ const dot=(x,y)=>x.reduce((q,v,i)=>q+v*y[i],0);
+ for(const compact of [true,false]){
+  const options={compact,seed:1817},bulbs=canalPinpointWrap(a,b,size,options);
+  assert.deepEqual(bulbs,canalPinpointWrap(a,b,size,options));
+  assert.notDeepEqual(bulbs,canalPinpointWrap(a,b,size,{...options,seed:1818}));
+  let last=0;const angles=new Set();
+  for(const p of bulbs){
+   const offset=p.slice(0,3).map((x,i)=>x-a[i]),dist=dot(offset,axis),t=dist/length;
+   assert(t>0&&t<1&&dist>last);last=dist;
+   const foot=offset.map((x,i)=>x-axis[i]*dist);
+   assert(Math.abs(Math.hypot(...foot)-(size*(.095-.031*t)+.010))<1e-9);
+   assert(p[3]>=0&&p[3]<=1);
+   angles.add(foot.map(x=>+(x>=0)).join(''));
+  }
+  assert(bulbs.length>=3&&angles.size>=(size<.2?3:4),'light wraps around the branch as well as up it');
+ }
+ assert(canalPinpointWrap(a,b,size).length>=canalPinpointWrap(a,b,size,{compact:true}).length);
+}
+console.log('District 4 left pinpoints are deterministic, follow tapered branch surfaces, and use fewer particles on mobile.');

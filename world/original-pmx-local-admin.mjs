@@ -120,7 +120,7 @@ export async function readOriginalPmxZip(id,canAccess=()=>true){
 
  return file;
 }
-export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,sourceLimbs=null}){
+export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,sourceLimbs=null,groundAt=null}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
@@ -316,19 +316,19 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
   try{
    if(selected.visual){
-    const mod=await import('./firestarter-motion.mjs?v=firestarter-standing-soles1'),clip=await mod.loadFirestarterMotion();
+    const mod=await import('./firestarter-motion.mjs?v=firestarter-visible-floor1'),clip=await mod.loadFirestarterMotion();
     if(current!==selected||!canAccess()||!canPrepare())return false;
     if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
-    const motion=withApprenticeGroundBind(selected.visual.danceRig,()=>mod.bindHumanoidFirestarter(T,selected.visual.danceRig,clip,selected.group,{rootTravel:false}));
+    const motion=withApprenticeGroundBind(selected.visual.danceRig,()=>mod.bindHumanoidFirestarter(T,selected.visual.danceRig,clip,selected.group,{rootTravel:false,groundAt}));
     selected.sharedFirestarter={sampleAt(t){if(!Number.isFinite(t))return false;motion.apply(t);return true;},restore(){motion.dispose();},dispose(){motion.dispose();}};
     selected.sharedFirestarterError=null;return true;
    }
-   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-standing-soles1'),clip=await mod.preloadLeniFirestarter();
+   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-visible-floor1'),clip=await mod.preloadLeniFirestarter();
    if(current!==selected||!canAccess()||!canPrepare())return false;
    if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
    selected.skate?.reset();selected.locomotion?.reset();
    selected.sharedFirestarter?.dispose();
-   selected.sharedFirestarter=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,externalClock:true,rootTravel:false,canAccess:()=>canAccess()&&current===selected});
+   selected.sharedFirestarter=mod.createLeniFirestarter(T,{mesh:selected.mesh,group:selected.group,clip,externalClock:true,rootTravel:false,groundAt,canAccess:()=>canAccess()&&current===selected});
    selected.sharedFirestarterError=null;return true;
   }catch(e){if(current===selected&&canPrepare())selected.sharedFirestarterError=e?.message||String(e);return false;}
  }

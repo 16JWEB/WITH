@@ -7,9 +7,9 @@ const joints=[
     [15,0,48],[16,0,48],[17,0,48],[18,1,48],[19,1,48],[20,1,48] // foot
 ];
 const stride=210;
-// This release has two deliberate kicks. Also leave the short preparation and
-// follow-through around each kick untouched, including in the admin R2 repair.
-const protectKick=t=>(t>=10.05&&t<=11.00)||(t>=12.05&&t<=12.90);
+// Protect both source high kicks and the reviewed R2 support gesture. Leave
+// their short preparation and follow-through untouched as well.
+const protectKick=t=>(t>=6.25&&t<=6.82)||(t>=10.05&&t<=11.00)||(t>=12.05&&t<=12.90);
 
 export function reduceFirestarterJitter(clip){
     if(clip.fps!==60||clip.count!==962||clip.positions?.length!==clip.count*stride||

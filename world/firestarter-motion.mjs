@@ -8,7 +8,8 @@ import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
 
-import {reduceFirestarterJitter} from './firestarter-microjitter.mjs';
+import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
+import {firestarterTorsoPitch} from './firestarter-torso-level.mjs';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -39,7 +40,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     const header=new DataView(buffer);
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
-    const supported={...clip,support:new Uint8Array(buffer,8)};
+    const supported={...clip,support:new Uint8Array(buffer,8),firestarterTorsoLevel:true};
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
@@ -210,6 +211,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     const floorScale=floorRoot.getWorldScale(new T.Vector3()).y||1;
     const rootParentScale=m.pelvis.parent.getWorldScale(new T.Vector3()).y||floorScale;
     const rootFacing=new T.Quaternion(),working=new T.Quaternion(),groundOrigin=new T.Vector3();
+    const levelAxis=new T.Vector3(), levelQ=new T.Quaternion();
     const restore=()=>{
         floorRoot.position.copy(floor);m.pelvis.position.copy(pelvisRest);
         for(const [bone,rotation] of restored)bone.quaternion.copy(rotation);
@@ -225,6 +227,11 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         const p=sample(seconds),centre=hip(p),shoulder=shoulders(p);
         const upward=vec(centre,shoulder);
         const ha=vec(p[10],p[9]),sa=vec(p[6],p[5]);
+        const pitch=firestarterTorsoPitch(clip,seconds);
+        if(pitch){
+            levelQ.setFromAxisAngle(levelAxis.set(1,0,0).applyQuaternion(working),pitch);
+            upward.applyQuaternion(levelQ);ha.applyQuaternion(levelQ);sa.applyQuaternion(levelQ);
+        }
         const rootMove=delta(origin,centre).applyQuaternion(axisCorrection).multiplyScalar(scale/rootParentScale);
         // Shared world travel is already collision-tested by the leader. Do not apply it a second time inside each PMX skeleton.
         if(!rootTravel){rootMove.x=0;rootMove.z=0;}
@@ -349,7 +356,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  const parent=rig.parent,baseFloor=parent?.getWorldPosition(V()).y??0;
  const sample=readFrame(T,clip),first=sample(0),origin=hip(first),baseBasis=frameBasis(T,delta(origin,shoulders(first)),delta(first[10],first[9])).invert();
- const facing=Q(),travel=V(),motion={speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false,reset:true};
+ const facing=Q(),travel=V(),levelQ=Q(),levelInverse=Q(),levelAxis=V().set(1,0,0),motion={speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false,reset:true};
  const nodes=limbs.flatMap(l=>[l.arm,l.leg]).flatMap(p=>[p.group,...p.bones]).map(n=>({n,p:n.position.clone(),q:n.quaternion.clone()}));
  const parts=sides.map(s=>{
   const l=limbs.find(l=>l.side===s.sign);if(!l)throw Error('Usagi handedness missing');
@@ -386,7 +393,12 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   else{rig.position.x+=desired.x;rig.position.z+=desired.z;}
   const support=envelope(T,clip,seconds);
   rig.position.y+=d.y*.42;
-  rig.quaternion.copy(rootQ).multiply(frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis));
+    // Usagi already subtracts the opening basis; change coordinates on both
+  // sides of that relative rotation, keeping the neutral opening untouched.
+  const relative=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis);
+  const pitch=firestarterTorsoPitch(clip,seconds);
+  if(pitch){levelQ.setFromAxisAngle(levelAxis,pitch);relative.premultiply(levelQ).multiply(levelInverse.copy(levelQ).invert());}
+  rig.quaternion.copy(rootQ).multiply(relative);
   if(parent)parent.getWorldQuaternion(facing).multiply(rootQ);else facing.copy(rootQ);
   rig.updateMatrixWorld(true);
   for(const {s,hand,drivers} of parts){

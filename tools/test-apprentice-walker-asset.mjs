@@ -30,3 +30,23 @@ for(const side of ["L","R"]){
 const body=next.doc.meshes[next.doc.nodes[1].mesh];
 assert.equal(body.name,"Body.baked | Pixal3D footwear render mask");
 console.log("PASS: original source binary, meshes, skin, all unrelated nodes and both weighted walker meshes");
+const compressed=readAsset("academy-apprentice-pixal-walker-v2.glb.gz");
+for(const key of ["nodes","meshes","skins","accessors","materials","samplers"])assert.deepEqual(compressed.doc[key],next.doc[key]);
+const walker=next.doc.materials.at(-1);
+const textureIndices=[walker.normalTexture.index,walker.pbrMetallicRoughness.baseColorTexture.index,walker.pbrMetallicRoughness.metallicRoughnessTexture.index];
+const changedViews=new Set();
+for(const index of textureIndices){
+ const expected=next.doc.textures[index].source;
+ assert.equal(compressed.doc.textures[index].extensions.EXT_texture_webp.source,expected);
+ assert.equal(compressed.doc.images[expected].mimeType,"image/webp");
+ changedViews.add(next.doc.images[expected].bufferView);
+}
+for(const [i,view] of next.doc.bufferViews.entries()){
+ if(changedViews.has(i))continue;
+ const updated=compressed.doc.bufferViews[i];
+ assert.equal(updated.byteLength,view.byteLength);
+ assert.deepEqual(compressed.binary.subarray(updated.byteOffset??0,(updated.byteOffset??0)+updated.byteLength),next.binary.subarray(view.byteOffset??0,(view.byteOffset??0)+view.byteLength));
+}
+assert.ok(compressed.doc.extensionsRequired.includes("EXT_texture_webp"));
+assert.ok(compressed.binary.length<next.binary.length);
+console.log("PASS: compressed boot textures exclusively; every other buffer view and mesh/skin/accessor/material preserved");

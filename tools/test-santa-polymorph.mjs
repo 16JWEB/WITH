@@ -14,3 +14,25 @@ const felixBuy=reagentPlan(balance,'felix',undefined,undefined,'buy',3000);asser
 const oldFelix={id:'shop:polymorph-v1:felix',kind:'spend',source:'shop',amount:3000,productId:'felix'};
 assert.equal(reagentState('felix',oldFelix,undefined),'owned');assert.equal(reagentPlan(buy.next,'felix',oldFelix,undefined,'use').state,'learned');assert.equal(reagentPlan(buy.next,'felix',oldFelix,undefined,'buy',3000).duplicate,true);
 console.log('Leni and Felix reagent sales and preserved ownership passed');
+
+// Test shortcut must be disabled for both public and unauthorized admin access.
+let testPermission=false,failStore=false;
+const testData=new Map(),testStorage=()=>({
+ getItem:k=>testData.get(k)??null,
+ setItem:(k,v)=>{if(failStore)throw Error('blocked');testData.set(k,v);},
+ removeItem:k=>testData.delete(k)
+});
+const testOpts={...opts,admin:true,storage:testStorage,canAccess:()=>true,canTest:()=>testPermission};
+const forTest=createSantaQuest(testOpts),forPublic=createSantaQuest({...testOpts,admin:false,canTest:()=>true});
+assert.equal(forTest.finishForTest(),false);
+assert.equal(forPublic.finishForTest(),false);
+testPermission=true;failStore=true;
+assert.equal(forTest.finishForTest(),false);assert.equal(forTest.state,'none');
+failStore=false;
+assert.equal(forTest.finishForTest(),true);
+assert.equal(forTest.state,'learned');
+assert.equal(await forTest.claim(),false);
+assert.equal(forTest.learn(),false);
+assert.equal(createSantaQuest(testOpts).learned,true);
+assert.equal(forPublic.state,'none');
+console.log('Authenticated test shortcut persists the learned state without creating ordinary book rewards');

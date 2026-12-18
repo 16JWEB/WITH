@@ -50,3 +50,29 @@ for(const [i,view] of next.doc.bufferViews.entries()){
 assert.ok(compressed.doc.extensionsRequired.includes("EXT_texture_webp"));
 assert.ok(compressed.binary.length<next.binary.length);
 console.log("PASS: compressed boot textures exclusively; every other buffer view and mesh/skin/accessor/material preserved");
+const optimized=readAsset("academy-apprentice-pixal-walker-v3.glb.gz");
+for(const key of ["nodes","meshes","skins","images","textures","materials","samplers"])assert.deepEqual(optimized.doc[key],compressed.doc[key]);
+const changedAccessors=new Set(),changedGeometryViews=new Set();
+for(const side of ["L","R"]){
+ const boot=optimized.doc.nodes.find(n=>n.name==="Pixal3D Walker "+side);
+ const mesh=optimized.doc.meshes[boot.mesh].primitives[0];
+ assert.equal(optimized.doc.accessors[mesh.indices].count,45000);
+ for(const id of [mesh.indices,...Object.values(mesh.attributes)]){
+  changedAccessors.add(id);
+  changedGeometryViews.add(optimized.doc.accessors[id].bufferView);
+ }
+ const weights=optimized.doc.accessors[mesh.attributes.WEIGHTS_0],view=optimized.doc.bufferViews[weights.bufferView],offset=(view.byteOffset??0)+(weights.byteOffset??0);
+ for(let i=0;i<weights.count;i++){
+  const sum=[0,1,2,3].reduce((total,j)=>total+optimized.binary.readFloatLE(offset+i*16+j*4),0);
+  assert.ok(Math.abs(sum-1)<1e-5);
+ }
+}
+for(const [i,a] of compressed.doc.accessors.entries())if(!changedAccessors.has(i))assert.deepEqual(optimized.doc.accessors[i],a);
+for(const [i,view] of compressed.doc.bufferViews.entries()){
+ if(changedGeometryViews.has(i))continue;
+ const updated=optimized.doc.bufferViews[i];
+ assert.equal(updated.byteLength,view.byteLength);
+ assert.deepEqual(optimized.binary.subarray(updated.byteOffset??0,(updated.byteOffset??0)+updated.byteLength),compressed.binary.subarray(view.byteOffset??0,(view.byteOffset??0)+view.byteLength));
+}
+assert.ok(optimized.binary.length<compressed.binary.length);
+console.log("PASS: 30,000 boot triangles; existing textures, non-boot buffers, skeleton and materials identical");

@@ -153,7 +153,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
  let approved=null;
  async function loadApproved(){
   const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
-  async function parseAsset(useWalker,walkerVersion=3){
+  async function parseAsset(useWalker,walkerVersion=4){
    const url=new URL(useWalker?`./assets/academy-apprentice-pixal-walker-v${walkerVersion}.glb.gz`:"./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
    const response=await fetch(url);
    if(!response.ok)throw new Error("Approved apprentice HTTP "+response.status);
@@ -169,7 +169,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
    return new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
   }
   let gltf;
-  if(walkerPreview){for(const version of [3,2,1]){try{gltf=await parseAsset(true,version);break;}catch(error){console.warn("Pixal walker version "+version+" unavailable",error);}}}
+  if(walkerPreview){for(const version of [4,3,2,1]){try{gltf=await parseAsset(true,version);break;}catch(error){console.warn("Pixal walker version "+version+" unavailable",error);}}}
   if(!gltf)gltf=await parseAsset(false);
   const scene=gltf.scene;
   // Offline calibration in the approved GLB's anatomical frame: palm normal is

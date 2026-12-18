@@ -76,3 +76,36 @@ for(const [i,view] of compressed.doc.bufferViews.entries()){
 }
 assert.ok(optimized.binary.length<compressed.binary.length);
 console.log("PASS: 30,000 boot triangles; existing textures, non-boot buffers, skeleton and materials identical");
+const cleaned=readAsset("academy-apprentice-pixal-walker-v4.glb.gz");
+assert.equal(cleaned.doc.meshes.length,optimized.doc.meshes.length-3);
+assert.equal(cleaned.doc.nodes.length,optimized.doc.nodes.length-3);
+assert.ok(!cleaned.doc.meshes.some(m=>/low-profile shoe shells|Custom slim ankle boot shaft/.test(m.name)));
+assert.ok(cleaned.doc.meshes.some(m=>m.name==="Body.baked"));
+const compSize={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},typeSize={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
+function assertSameAccessor(a,ai,b,bi){
+ const aa=a.doc.accessors[ai],bb=b.doc.accessors[bi];
+ assert.equal(aa.count,bb.count);assert.equal(aa.componentType,bb.componentType);assert.equal(aa.type,bb.type);
+ const av=a.doc.bufferViews[aa.bufferView],bv=b.doc.bufferViews[bb.bufferView];
+ const size=compSize[aa.componentType]*typeSize[aa.type];
+ const ao=(av.byteOffset??0)+(aa.byteOffset??0),bo=(bv.byteOffset??0)+(bb.byteOffset??0);
+ const as=av.byteStride??size,bs=bv.byteStride??size;
+ if(as===size&&bs===size){
+  assert.deepEqual(a.binary.subarray(ao,ao+aa.count*size),b.binary.subarray(bo,bo+bb.count*size));
+ }else for(let i=0;i<aa.count;i++)assert.deepEqual(a.binary.subarray(ao+i*as,ao+i*as+size),b.binary.subarray(bo+i*bs,bo+i*bs+size));
+}
+for(const m of cleaned.doc.meshes){
+ const prev=optimized.doc.meshes.find(o=>o.name===m.name);
+ assert.ok(prev);assert.equal(prev.primitives.length,m.primitives.length);
+ for(const [i,p] of m.primitives.entries()){
+  const q=prev.primitives[i];assertSameAccessor(optimized,q.indices,cleaned,p.indices);
+  for(const [attr,id] of Object.entries(p.attributes))assertSameAccessor(optimized,q.attributes[attr],cleaned,id);
+  for(const [t,target] of (p.targets??[]).entries())for(const [attr,id] of Object.entries(target))assertSameAccessor(optimized,q.targets[t][attr],cleaned,id);
+ }
+}
+for(const [i,skin] of cleaned.doc.skins.entries()){
+ const oldSkin=optimized.doc.skins[i];
+ assertSameAccessor(optimized,oldSkin.inverseBindMatrices,cleaned,skin.inverseBindMatrices);
+ assert.deepEqual(skin.joints.map(id=>cleaned.doc.nodes[id].name),oldSkin.joints.map(id=>optimized.doc.nodes[id].name));
+}
+assert.ok(cleaned.binary.length<optimized.binary.length);
+console.log("PASS: excluded retired footwear, all surviving mesh attributes and skin matrices byte-identical");

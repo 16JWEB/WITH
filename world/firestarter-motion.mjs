@@ -10,7 +10,7 @@ import {repairFirestarterSource,firestarterRootTravel} from './firestarter-sourc
 
 import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
 import {firestarterTorsoPitch} from './firestarter-torso-level.mjs';
-import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs';
+import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=sole-history-test1';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -45,7 +45,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
-    return reduceFirestarterJitter({...repaired,adminR2:true});
+    return reduceFirestarterJitter({...repaired,adminR2:true,firestarterStableSoleHistory:true});
 }
 
 function envelope(T,clip,seconds){
@@ -198,7 +198,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
     });
-    const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet):null;
+    const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet,{syncAttachedBind:clip.firestarterStableSoleHistory===true}):null;
     for(const [i,f] of feet.entries()){
         f.neutralSole=clip.firestarterStandingSoles?createNeutralSoleDriver(T,f.ankle,f.toe):null;
         f.restSole=soleHeight?.(i);

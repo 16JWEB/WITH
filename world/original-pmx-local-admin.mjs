@@ -316,14 +316,14 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
   try{
    if(selected.visual){
-    const mod=await import('./firestarter-motion.mjs?v=firestarter-standing-soles1'),clip=await mod.loadFirestarterMotion();
+    const mod=await import('./firestarter-motion.mjs?v=firestarter-sole-history-test1'),clip=await mod.loadFirestarterMotion();
     if(current!==selected||!canAccess()||!canPrepare())return false;
     if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
     const motion=withApprenticeGroundBind(selected.visual.danceRig,()=>mod.bindHumanoidFirestarter(T,selected.visual.danceRig,clip,selected.group,{rootTravel:false}));
     selected.sharedFirestarter={sampleAt(t){if(!Number.isFinite(t))return false;motion.apply(t);return true;},restore(){motion.dispose();},dispose(){motion.dispose();}};
     selected.sharedFirestarterError=null;return true;
    }
-   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-standing-soles1'),clip=await mod.preloadLeniFirestarter();
+   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-sole-history-test1'),clip=await mod.preloadLeniFirestarter();
    if(current!==selected||!canAccess()||!canPrepare())return false;
    if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
    selected.skate?.reset();selected.locomotion?.reset();

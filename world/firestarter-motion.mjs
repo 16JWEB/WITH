@@ -9,6 +9,7 @@ import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
 
 import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
+import {smoothFirestarterLateKick} from './firestarter-late-kick.mjs?v=1';
 import {firestarterTorsoPitch,firestarterUprightPitch} from './firestarter-torso-level.mjs?v=upright-test1';
 import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=sole-history-test1';
 
@@ -45,7 +46,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
-    return reduceFirestarterJitter({...repaired,adminR2:true,firestarterStableSoleHistory:true,firestarterUprightTest:true});
+    return smoothFirestarterLateKick(reduceFirestarterJitter({...repaired,adminR2:true,firestarterStableSoleHistory:true,firestarterUprightTest:true}));
 }
 
 function envelope(T,clip,seconds){

@@ -19,7 +19,7 @@ export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
 function adminR2Preview(){
     try{return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch{return false;}
 }
-const rootDepth=clip=>clip.adminR2===true ? .63 : .18;
+const rootDepth=clip=>Number.isFinite(clip.rootTravelDepth)?clip.rootTravelDepth:clip.adminR2===true ? .63 : .18;
 let cached,cachedAdmin;
 export function loadFirestarterMotion(){
     const adminR2=adminR2Preview();
@@ -443,10 +443,10 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   return y;
  }
  let lastTime=0,disposed=false;
- return {duration:FIRESTARTER_DURATION,motion,apply(seconds){
+ return {duration:Number.isFinite(clip.rootTravelDepth)?clip.count/clip.fps:FIRESTARTER_DURATION,motion,apply(seconds){
   if(disposed)return;restorePose();
   const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
-  const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*.18];
+  const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*rootDepth(clip)];
   const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
   else{rig.position.x+=desired.x;rig.position.z+=desired.z;}

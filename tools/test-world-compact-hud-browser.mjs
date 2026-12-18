@@ -25,6 +25,18 @@ try{
  const helpStyle=()=>style('#worldHelpToggle'),orientationStyle=pressed=>style('#worldOrientation [aria-pressed='+pressed+']');
  assert.deepEqual(await helpStyle(),await orientationStyle('false'),'closed help style matches unselected orientation control');
  const headerOrder=await toggle.evaluate(el=>{const row=el.parentElement,orientation=document.getElementById('worldOrientation');return row.parentElement.tagName==='HEADER'&&row.nextElementSibling===orientation&&el.getBoundingClientRect().right<=orientation.getBoundingClientRect().left;});assert(headerOrder,'Help must sit immediately left of orientation buttons');
+ const refresh=f.locator('#worldPageRefresh');
+ assert.equal(await refresh.count(),admin?1:0,'Page refresh is available only in the authenticated test world');
+ if(admin){
+  assert(await refresh.isVisible());
+  assert(await refresh.evaluate(el=>{const help=document.getElementById('worldHelpToggle');return el.nextElementSibling===help&&el.getBoundingClientRect().right<=help.getBoundingClientRect().left;}),'Refresh must be immediately left of Help');
+  await refresh.evaluate(()=>{window.__oldWorldDocument=true;});
+  const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&new URL(frame.url()).searchParams.get('admin')==='1',timeout:30000});
+  await refresh.click();await refreshed;
+  await toggle.waitFor({state:'visible',timeout:120000});
+  await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
+  assert.equal(await refresh.evaluate(()=>window.__oldWorldDocument),undefined,'Refresh replaces the test-world document');
+ }
  assert(await f.locator('.bar .mobile-help').isHidden());
  const fit=await stage.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight,top:el.getBoundingClientRect().top,scroll:document.documentElement.scrollHeight}));
  assert.ok(fit.bottom<=fit.height-8,JSON.stringify(fit));

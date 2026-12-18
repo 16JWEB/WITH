@@ -97,6 +97,16 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
  // A slight depth offset clears the shaft while keeping cloth, rails and rim intact.
  const motif=continuous&&styled.motifLayer?add(continuous.mesh.geometry,styled.motifLayer):null;
  if(motif){motif.position.z=.0021;motif.frustumCulled=false;motif.name='Front silk motif above gold ribs';}
+ // Back-side artwork keeps the same folds and lays on the viewer side of the rear ribs.
+ const rearMotif=motif?(()=>{
+  const material=motif.material.clone();
+  material.side=T.BackSide;
+  material.onBeforeCompile=motif.material.onBeforeCompile;
+  material.customProgramCacheKey=motif.material.customProgramCacheKey;
+  const mesh=add(motif.geometry,material);
+  mesh.position.z=-motif.position.z;mesh.frustumCulled=false;mesh.name='Rear silk motif above gold ribs';
+  return mesh;
+ })():null;
  for(let i=0;i<=n;i++){
   const pivot=new T.Group();root.add(pivot);const edge=i===0||i===n;
   // Each guard/rib is a continuous tapered solid from the common hinge to the tip.
@@ -260,6 +270,7 @@ export function createRoyalFanMesh(T,{compact=false,texture=null,design=null}={}
     // Keep the folded bundle unchanged; ease into the decorative front as it opens.
     const t=Math.max(0,Math.min(1,(f-.16)/.24));
     motif.material.opacity=t*t*(3-2*t);motif.visible=t>0;
+    rearMotif.material.opacity=motif.material.opacity;rearMotif.visible=motif.visible;
    }
    return;
   }

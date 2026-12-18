@@ -125,3 +125,26 @@ for(const compact of [false,true])for(const design of Object.values(ROYAL_FAN_DE
  }
 }
 assert(!createRoyalFanMesh(T).root.getObjectByName('Layered root tangs of the actual fan ribs'));
+
+for(const compact of [false,true])for(const [style,design] of Object.entries({classic:null,...ROYAL_FAN_DESIGNS})){
+ const {root,setOpen}=createRoyalFanMesh(T,{compact,design});
+ const front=root.getObjectByName('Front silk motif above gold ribs'),rear=root.getObjectByName('Rear silk motif above gold ribs');
+ if(!design){assert.equal(front,undefined);assert.equal(rear,undefined);continue;}
+ assert(front&&rear,style);
+ assert.equal(front.geometry,rear.geometry);
+ assert.equal(front.material.side,T.FrontSide);
+ assert.equal(rear.material.side,T.BackSide);
+ assert.equal(front.material.map,rear.material.map);
+ assert.equal(front.material.onBeforeCompile,rear.material.onBeforeCompile);
+ assert.equal(front.material.customProgramCacheKey(),rear.material.customProgramCacheKey());
+ assert.equal(front.position.z,-rear.position.z);
+ assert(rear.position.z<-.00186);
+ for(const open of [0,.16,.2,.28,.4,.62,1,.5,.28,.1,0]){
+  setOpen(open);
+  assert.equal(rear.visible,open>.16);
+  assert.equal(rear.visible,front.visible);
+  assert.equal(rear.material.opacity,front.material.opacity);
+  assert.equal(rear.material.opacity===1,open>=.4);
+ }
+}
+console.log('A/B motif above front and rear ribs, same geometry/texture/foil and fold fade; classic unchanged');

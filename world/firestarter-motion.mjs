@@ -10,6 +10,7 @@ import {repairFirestarterSource,firestarterRootTravel} from './firestarter-sourc
 
 import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
 import {firestarterTorsoPitch} from './firestarter-torso-level.mjs';
+import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -40,7 +41,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     const header=new DataView(buffer);
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
-    const supported={...clip,support:new Uint8Array(buffer,8),firestarterTorsoLevel:true};
+    const supported={...clip,support:new Uint8Array(buffer,8),firestarterTorsoLevel:true,firestarterStandingSoles:true};
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
@@ -197,6 +198,12 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
     });
+    const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet):null;
+    for(const [i,f] of feet.entries()){
+        f.neutralSole=clip.firestarterStandingSoles?createNeutralSoleDriver(T,f.ankle,f.toe):null;
+        f.restSole=soleHeight?.(i);
+        f.restMarker=Math.min(position(f.ankle).y,f.toe?position(f.toe).y:Infinity);
+    }
     const nativeSides=sides.map((s,index)=>({index,arm:[m['upperArm'+s.side],m['lowerArm'+s.side],m['hand'+s.side]],leg:[m['thigh'+s.side],m['shin'+s.side],m['foot'+s.side]],fingers:digits.map(name=>[1,2,3].map(j=>m[name+j+s.side]))}));
     const clearance=enableClearance?createPmxBodyClearance(T,rig,{sides:nativeSides,head:m.head,neck:m.neck,pelvis:m.pelvis,aimArm:aimArrest2Arm}):null;
     const limbClearance=enableClearance?createPmxLimbClearance(T,rig,{sides:nativeSides,aimArm:aimArrest2Arm,protectFinger:()=>true,allowLegCorrection:false}):null;
@@ -239,17 +246,35 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         torso(frameBasis(T,upward,ha));
         chestDrive(frameBasis(T,upward,sa));
         if(headDrive)headDrive(frameBasis(T,vec(p[69],mid(p[1],p[2])),vec(p[2],p[1])));
-        for(const f of feet){
-            const [a,b,c]=f.s.arm,[h,k,n,t]=f.s.leg;
+        const support=envelope(T,clip,seconds),soleWeight=[0,0];
+        for(const [i,f] of feet.entries()){
+            const [a,b,c]=f.s.arm,[h,k,n,t,heel]=f.s.leg;
             f.upper?.(vec(p[a],p[b]));f.forearm?.(vec(p[b],p[c]));
             f.thigh?.(vec(p[h],p[k]));f.shin?.(vec(p[k],p[n]));
             f.foot?.(vec(p[n],p[t]));
+            if(f.neutralSole){
+                // Marker 17/20 is the heel, unlike the ankle-to-toe ray
+                // (which is steep even when an ordinary shoe is planted).
+                const sole=vec(p[heel],p[t]),pitch=Math.atan2(sole.y,Math.hypot(sole.x,sole.z));
+                const fit=firestarterSoleContact(clip,seconds,support,i,pitch);
+                f.neutralSole(vec(p[n],p[t]),fit.pitch,fit.weight);
+                soleWeight[i]=fit.weight;
+            }
             const hand=handPoints(p,f.s.digit);
             f.palm?.(frameBasis(T,vec(p[c],hand[2][0]),vec(hand[4][0],hand[1][0])));
             for(let i=0;i<digits.length;i++)for(let j=0;j<3;j++)f.fingers[i][j]?.(vec(hand[i][j],hand[i][j+1]));
         }
-        const support=envelope(T,clip,seconds);
-        const heights=feet.map(f=>footHeight([f]));
+        // The old ankle/toe Y proxy may intersect the floor while the boot
+        // mesh floats. Use actual sole deltas from the same neutral baseline
+        // only while this side qualifies as a supported, ordinary stance.
+        rig.updateWorldMatrix(true,true);
+        function lowest(f,i){
+            const marker=footHeight([f]);
+            if(!soleHeight||soleWeight[i]<=0||!Number.isFinite(f.restSole))return marker;
+            const actual=soleHeight(i);
+            return Number.isFinite(actual)?T.MathUtils.lerp(marker,actual+f.restMarker-f.restSole,soleWeight[i]):marker;
+        }
+        const heights=feet.map(lowest);
         const bodyHeight=Math.min(position(m.pelvis).y,position(m.chest).y)-length*.14;
         const shift=contactCorrection(T,ground,heights,support,bodyHeight);
         floorRoot.position.y+=shift/parentScale;
@@ -258,7 +283,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             const f=feet[i],strength=support[i];
             if(strength<.05)continue;
             const tip=position(f.ankle);
-            tip.y+=ground-footHeight([f]);
+            tip.y+=ground-lowest(f,i);
             plantFoot(T,f.hip,f.knee,f.ankle,tip,strength);
         }
         rig.updateWorldMatrix(true,true);

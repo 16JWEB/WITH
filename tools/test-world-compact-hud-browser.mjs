@@ -8,12 +8,20 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 try{
  const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
  const page=await context.newPage(),errors=[];
+ let bootPending=true;
+ let allowEngine;
+ const engineGate=new Promise(resolve=>{allowEngine=resolve;});
  page.on('pageerror',e=>errors.push(e.message));
- await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{return r.abort();}});
+ await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{if(bootPending)await engineGate;const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'text/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{return r.abort();}});
  await context.route(origin+'/__hud_test__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;let direction=innerWidth>innerHeight?"landscape":"portrait";window.withWorldDirection=w=>window.withWorldAccess(w)?direction:null;window.withWorldOrientation=(w,t)=>{if(!window.withWorldAccess(w))return false;direction=t;return true;};document.getElementById("world").src="/world/?map=meadow'+(admin?'&admin=1':'')+'";</script>'}));
- await page.goto(origin+'/__hud_test__');
+ await page.goto(origin+'/__hud_test__',{waitUntil:'domcontentloaded'});
  const f=page.frameLocator('#world'),toggle=f.locator('#worldHelpToggle'),panel=f.locator('#worldHelpPanel'),stage=f.locator('#stage');
  await toggle.waitFor({state:'visible',timeout:120000});
+ assert(await f.locator('#loading').isVisible(),'Engine is blocked but the header is already visible');
+ assert(await f.locator('#worldPageRefresh').isEnabled());
+ await toggle.click();assert(await panel.locator('.world-help-mobile').isVisible());
+ await toggle.click();assert(await panel.isHidden());
+ bootPending=false;allowEngine();
  await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
  assert(await panel.isHidden());
  const activeDirection=await f.locator('#worldOrientation [aria-pressed=true]').getAttribute('data-world-orientation');
@@ -26,18 +34,19 @@ try{
  assert.deepEqual(await helpStyle(),await orientationStyle('false'),'closed help style matches unselected orientation control');
  const headerOrder=await toggle.evaluate(el=>{const row=el.parentElement,orientation=document.getElementById('worldOrientation');return row.parentElement.tagName==='HEADER'&&row.nextElementSibling===orientation&&el.getBoundingClientRect().right<=orientation.getBoundingClientRect().left;});assert(headerOrder,'Help must sit immediately left of orientation buttons');
  const refresh=f.locator('#worldPageRefresh');
- assert.equal(await refresh.count(),admin?1:0,'Page refresh is available only in the authenticated test world');
- if(admin){
+ assert.equal(await refresh.count(),1,'Page refresh is available in both worlds');
+ {
   assert(await refresh.isVisible());
   assert(await refresh.evaluate(el=>{const help=document.getElementById('worldHelpToggle');return el.nextElementSibling===help&&el.getBoundingClientRect().right<=help.getBoundingClientRect().left;}),'Refresh must be immediately left of Help');
   await refresh.evaluate(()=>{window.__oldWorldDocument=true;});
-  const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&new URL(frame.url()).searchParams.get('admin')==='1',timeout:30000});
+  const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&new URL(frame.url()).searchParams.has('worldRetry'),timeout:30000});
   await refresh.click();await refreshed;
   await toggle.waitFor({state:'visible',timeout:120000});
   await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
-  assert.equal(await refresh.evaluate(()=>window.__oldWorldDocument),undefined,'Refresh replaces the test-world document');
+  assert.equal(await refresh.evaluate(()=>window.__oldWorldDocument),undefined,'Refresh replaces the world document');
  }
- assert(await f.locator('.bar .mobile-help').isHidden());
+ assert.equal(await refresh.evaluate(()=>new URL(location.href).searchParams.get('admin')),admin?'1':null);
+ assert.equal(await refresh.evaluate(()=>new URL(location.href).searchParams.get('map')),'meadow');
  const fit=await stage.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight,top:el.getBoundingClientRect().top,scroll:document.documentElement.scrollHeight}));
  assert.ok(fit.bottom<=fit.height-8,JSON.stringify(fit));
  assert.ok(fit.scroll<=fit.height+1,JSON.stringify(fit));
@@ -70,5 +79,13 @@ try{
   await toggle.click();
   await page.screenshot({path:evidence+'.png',timeout:30000});
  }
+ await stage.evaluate(el=>el.querySelector('canvas').dispatchEvent(new Event('webglcontextlost',{cancelable:true})));
+ const retry=f.locator('#loading .world-recovery-action');
+ await retry.waitFor({state:'visible'});
+ const beforeRetry=await retry.evaluate(()=>location.href);
+ const recovered=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&frame.url()!==beforeRetry&&new URL(frame.url()).searchParams.has('worldRetry')});
+ await retry.click();await recovered;
+ await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
+ assert.deepEqual(errors,[]);
  console.log('compact HUD passed:',admin?'admin':'release',target);
 }finally{await browser.close();}

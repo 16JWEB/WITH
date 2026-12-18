@@ -45,7 +45,7 @@ html body #stage{border-color:var(--with-edge)}
 html body .bar p,html body header small,html body #skillHint,html body #destinationHint,html body .destination-current{color:var(--with-soft)}
 html body #worldLocationHud #hud,html body #hud{background:#291f49e8;border:1px solid #a98cde;color:var(--text)}
 html body #hud b{color:var(--with-gold)}
-html body #skillToggle,html body #avatarToggle,html body #atmosphereToggle,html body #worldOrientation button,html body #worldHelpToggle{background:var(--with-button);border-color:var(--line);color:var(--text)}
+html body #skillToggle,html body #avatarToggle,html body #atmosphereToggle,html body #worldOrientation button,html body #worldHelpToggle,html body #worldPageRefresh{background:var(--with-button);border-color:var(--line);color:var(--text)}
 html body #skillToggle kbd,html body #avatarToggle kbd{background:#695292;color:#fff}
 html body #worldOrientation button[aria-pressed=true],html body #worldHelpToggle[aria-expanded=true],html body .atmosphereChoices button[aria-pressed=true],html body #atmosphereToggle[aria-expanded=true]{background:var(--with-primary);border-color:var(--with-edge);color:#fff}
 html body #skillPanel,html body #destinationPanel,html body #atmospherePanel,html body #worldOrientationHint{background:var(--with-panel);border-color:var(--with-edge);color:var(--text);box-shadow:var(--with-shadow)}

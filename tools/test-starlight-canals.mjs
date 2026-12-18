@@ -43,7 +43,7 @@ for(const [a,b,size] of [[[0,0,0],[.08,4.2,0],1.35],[[1,2,3],[1.78,2.59,2.8],.32
    const offset=p.slice(0,3).map((x,i)=>x-a[i]),dist=dot(offset,axis),t=dist/length;
    assert(t>0&&t<1&&dist>last);last=dist;
    const foot=offset.map((x,i)=>x-axis[i]*dist);
-   assert(Math.abs(Math.hypot(...foot)-(size*(.095-.031*t)+.010))<1e-9);
+   assert(Math.abs(Math.hypot(...foot)-(size*(.095-.031*t)+.018))<1e-9);
    assert(p[3]>=0&&p[3]<=1);
    angles.add(foot.map(x=>+(x>=0)).join(''));
   }

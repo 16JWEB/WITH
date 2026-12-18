@@ -34,7 +34,7 @@ export function canalPinpointWrap(a,b,size,{compact=false,seed=1}={}){
   const w=pinNoise(seed,i*3);
   if(i>1&&i<n-2&&w<.085)continue; // hand-wound spacing, not a uniform line
   const t=(i+.5+(w-.5)*.52)/n;
-  const radius=size*(.095-.031*t)+.010;
+  const radius=size*(.095-.031*t)+.018;
   const angle=seed*.618+2*Math.PI*len*t/pitch+.42*(pinNoise(seed,i*3+1)-.5);
   const tone=pinNoise(seed,i*3+2);
   result.push([a[0]+d[0]*t+radius*(u[0]*Math.cos(angle)+v[0]*Math.sin(angle)),
@@ -315,16 +315,22 @@ export function buildStarlightCanals(T,{compact=false}={}) {
   if(leftPins.length){
    const bead=document.createElement('canvas');bead.width=bead.height=32;
    const c=bead.getContext('2d'),r=c.createRadialGradient(16,16,0,16,16,16);
-   for(const [t,a] of [[0,1],[.18,.97],[.33,.64],[.49,.19],[.75,.025],[1,0]])r.addColorStop(t,'rgba(255,255,255,'+a+')');
+   for(const [t,a] of [[0,1],[.39,.99],[.57,.91],[.69,.29],[.83,.045],[1,0]])r.addColorStop(t,'rgba(255,255,255,'+a+')');
    c.fillStyle=r;c.fillRect(0,0,32,32);
    const map=new T.CanvasTexture(bead),geo=new T.BufferGeometry(),xyz=[],rgb=[];
    for(const [x,y,z,tone] of leftPins){
     xyz.push(x,y,z);
-    rgb.push(.78+.22*tone,.44+.26*tone,.12+.23*tone);
+    rgb.push(1,.48+.37*tone,.10+.28*tone);
    }
    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-   const points=new T.Points(geo,new T.PointsMaterial({map,vertexColors:true,size:compact?.105:.115,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.93}));
+   const pinMaterial=new T.PointsMaterial({map,vertexColors:true,size:compact?.135:.145,transparent:true,depthWrite:false,blending:T.NormalBlending,toneMapped:false,opacity:.98});
+   // Retain subpixel-size geometry but keep a readable core from the bridge approach.
+   pinMaterial.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = max(gl_PointSize, 3.0);\n#include <logdepthbuf_vertex>');
+   };
+   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v2';
+   const points=new T.Points(geo,pinMaterial);
    points.name='District 4 left bank tiny wrapped tree lights';g.add(points);
   }
   const lanternGeo=new T.BufferGeometry();

@@ -8,6 +8,8 @@ import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
 
+import {reduceFirestarterJitter} from './firestarter-microjitter.mjs';
+
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
 // Candidate selection follows the existing authenticated administrator iframe, never a query flag alone.
@@ -38,10 +40,10 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
     const supported={...clip,support:new Uint8Array(buffer,8)};
-    if(!adminR2)return supported;
+    if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
-    return {...repaired,adminR2:true};
+    return reduceFirestarterJitter({...repaired,adminR2:true});
 }
 
 function envelope(T,clip,seconds){

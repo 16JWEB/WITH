@@ -1,6 +1,6 @@
 // Conservative limb clearance. Native joint positions and lengths remain unchanged.
 // Proxies measure bone-center proximity, not full skin or clothing intersections.
-import {arrest2HandCue} from './arrest2-quick-fix.mjs?v=hands1821-v1';
+import {arrest2HandCue} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 import {capsulePenetration} from './pmx-body-clearance.mjs?v=2';
 
 export function createPmxLimbClearance(T,rig,{sides,aimArm,protectFinger=(side,seconds)=>!!arrest2HandCue(seconds,side.index===0?'left':'right')?.weight,allowLegCorrection=true}){

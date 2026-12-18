@@ -1556,7 +1556,7 @@ async function startArrest2Test(){
   primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
   primedPlay=primedAudio.play().then(()=>null,e=>e);
   arrest2Notice('체포 안무 불러오는 중…');
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=hands1821-v1');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=hands1821-roll2');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');

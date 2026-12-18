@@ -5,7 +5,7 @@ import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mj
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {ARREST2_SOURCE} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
-import {arrest2HandCue,arrest2FingerAngles,turnArrest2PalmUp,arrest2PalmUpWeight,easeArrest2LeftArmOut} from './arrest2-quick-fix.mjs?v=hands1821-v1';
+import {arrest2HandCue,arrest2FingerAngles,turnArrest2PalmUp,arrest2PalmUpWeight,easeArrest2LeftArmOut,rollArrest2LeftWrist} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 
 let arrestSource;
 async function loadArrest(T){
@@ -43,7 +43,10 @@ function bindHandCues(T,rig){
  return seconds=>sides.forEach(({digits,wrist,elbow,bindNormal,upper},s)=>{
   if(arrest2PalmUpWeight(seconds))turnArrest2PalmUp(T,wrist,elbow,bindNormal,seconds);
   const cue=arrest2HandCue(seconds,s===0?'left':'right');if(!cue?.weight)return;
-  if(cue.pose==='outwardShaka'&&upper&&sides[1].upper)easeArrest2LeftArmOut(T,upper,elbow,wrist,pos(upper).sub(pos(sides[1].upper)),seconds);
+  if(cue.pose==='outwardShaka'){
+   if(upper&&sides[1].upper)easeArrest2LeftArmOut(T,upper,elbow,wrist,pos(upper).sub(pos(sides[1].upper)),seconds);
+   rollArrest2LeftWrist(T,wrist,elbow,seconds);
+  }
   const angles=arrest2FingerAngles(cue.pose,cue.promise,cue.grip,{review:true,fromPose:cue.fromPose});
   digits.forEach((chain,i)=>chain.forEach(({bone,axis,rest},j)=>bone.quaternion.slerp(axisQ.setFromAxisAngle(axis,angles[i][j]).premultiply(rest),cue.weight).normalize()));
   rig.updateWorldMatrix(true,true);

@@ -155,9 +155,34 @@ export function turnArrest2PalmUp(T,wrist,elbow,bindNormal,seconds){
 }
 
 export function arrest2OutwardArmWeight(seconds){
-    return Number.isFinite(seconds)?hold(seconds,[20.23,20.83],.18):0;
+    return Number.isFinite(seconds)?hold(seconds,[21.34,21.58],.26):0;
 }
-export function easeArrest2LeftArmOut(T,upper,elbow,wrist,outward,seconds){
+// Reference 30fps: hold close through 20.8; opens around 21.0; widest ~21.4–21.6.
+ // Test choreography: three directional wrist accents, NOT a 270-degree physical spin.
+ const outwardRollKeys=[[20.19,0],[20.31,30],[20.44,-36],[20.57,27],[20.72,-39],[20.89,25],[21.15,-42],[21.42,-14],[21.70,0]];
+ export function arrest2OutwardRollDegrees(seconds){
+    if(!Number.isFinite(seconds)||seconds<=outwardRollKeys[0][0]||seconds>=outwardRollKeys.at(-1)[0])return 0;
+    for(let i=1;i<outwardRollKeys.length;i++){
+        const [end,to]=outwardRollKeys[i];
+        if(seconds<=end){
+            const [start,from]=outwardRollKeys[i-1];
+            return from+(to-from)*ramp(seconds,start,end);
+        }
+    }
+    return 0;
+ }
+ export function rollArrest2LeftWrist(T,wrist,elbow,seconds){
+    const degrees=arrest2OutwardRollDegrees(seconds);
+    if(!degrees||!wrist?.parent||!elbow)return false;
+    const axis=wrist.getWorldPosition(new T.Vector3()).sub(elbow.getWorldPosition(new T.Vector3())).normalize();
+    if(axis.lengthSq()<.9)return false;
+    const swing=new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180);
+    const pose=wrist.getWorldQuaternion(new T.Quaternion());
+    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(swing.multiply(pose))).normalize();
+    wrist.updateWorldMatrix(false,true);
+    return true;
+ }
+ export function easeArrest2LeftArmOut(T,upper,elbow,wrist,outward,seconds){
     const weight=arrest2OutwardArmWeight(seconds);
     if(!weight||!upper||!elbow||!wrist||!outward)return false;
     const joint=b=>b.getWorldPosition(new T.Vector3());
@@ -264,6 +289,7 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70,pinkySid
                 const other=corrections.find(p=>p.side==='right');
                 const outward=other?part.upper.getWorldPosition(new T.Vector3()).sub(other.upper.getWorldPosition(new T.Vector3())):new T.Vector3(1,0,0).applyQuaternion(core);
                 easeArrest2LeftArmOut(T,part.upper,part.elbow,part.wrist,outward,seconds);
+                rollArrest2LeftWrist(T,part.wrist,part.elbow,seconds);
             }
             if(cue.pose==='waist'){
                 const hip=part.hip.getWorldPosition(new T.Vector3());

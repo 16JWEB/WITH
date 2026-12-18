@@ -30,7 +30,7 @@ function batchApprenticeMeshes(T,group,excluded=new Set(),retired=new Set()){
  }
  return {before,after};
 }
-export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedModel=false,dancePlayer=false}){
+export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedModel=false,dancePlayer=false,walkerPreview=false}){
  const root=new T.Group();root.name='Santa apprentice · replaceable human visual';root.position.set(x,0,z);root.rotation.y=-.55;room.root.add(root);
  const model=new T.Group();model.name='Apprentice visual pivot';root.add(model);
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.75,...extra});
@@ -153,19 +153,23 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
  let approved=null;
  async function loadApproved(){
   const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
-  const url=new URL("./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
-  const response=await fetch(url);
-  if(!response.ok)throw new Error("Approved apprentice HTTP "+response.status);
-  let bytes=await response.arrayBuffer();
-  const signature=new Uint8Array(bytes,0,2);
-  if(signature[0]===31&&signature[1]===139){
-   bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  async function parseAsset(useWalker){
+   const url=new URL(useWalker?"./assets/academy-apprentice-pixal-walker-v1.glb.gz":"./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
+   const response=await fetch(url);
+   if(!response.ok)throw new Error("Approved apprentice HTTP "+response.status);
+   let bytes=await response.arrayBuffer();
+   const signature=new Uint8Array(bytes,0,2);
+   if(signature[0]===31&&signature[1]===139){
+    bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+   }
+   if(dancePlayer&&!useWalker){
+    const {patchApprenticeBootJoints}=await import('./apprentice-boot-skin-patch.mjs?v=1');
+    patchApprenticeBootJoints(bytes);
+   }
+   return new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
   }
-  if(dancePlayer){
-   const {patchApprenticeBootJoints}=await import('./apprentice-boot-skin-patch.mjs?v=1');
-   patchApprenticeBootJoints(bytes);
-  }
-  const gltf=await new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
+  let gltf;
+  try{gltf=await parseAsset(walkerPreview);}catch(error){if(!walkerPreview)throw error;console.warn("Pixal walker preview unavailable, loading approved apprentice",error);gltf=await parseAsset(false);}
   const scene=gltf.scene;
   // Offline calibration in the approved GLB's anatomical frame: palm normal is
   // triangulated from wrist, middle and the index-to-little knuckle line.

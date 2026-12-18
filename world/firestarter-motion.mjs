@@ -9,7 +9,7 @@ import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';
 
 import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
-import {firestarterTorsoPitch} from './firestarter-torso-level.mjs';
+import {firestarterTorsoPitch,firestarterUprightPitch} from './firestarter-torso-level.mjs?v=upright-test1';
 import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=sole-history-test1';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
@@ -45,7 +45,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
-    return reduceFirestarterJitter({...repaired,adminR2:true,firestarterStableSoleHistory:true});
+    return reduceFirestarterJitter({...repaired,adminR2:true,firestarterStableSoleHistory:true,firestarterUprightTest:true});
 }
 
 function envelope(T,clip,seconds){
@@ -105,6 +105,21 @@ function frameBasis(T,along,across){
     return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
 }
 const delta=(a,b)=>b.clone().sub(a);
+// Highest spine bone exclusive to the upper body: do not turn the pelvis,
+// any leg parent, or the world root when straightening a humanoid.
+function upperBodyPivot(chest,pelvis,legs){
+    const excluded=new Set();
+    for(let bone of [pelvis,...legs])for(;bone;bone=bone.parent)excluded.add(bone);
+    let result=null;
+    for(let bone=chest;bone?.isBone&&!excluded.has(bone);bone=bone.parent)result=bone;
+    return result;
+}
+function uprightAngle(clip,seconds,up,axis,bodySupport){
+    axis.y=0;
+    if(axis.lengthSq()<1e-8)return 0;
+    axis.normalize();
+    return firestarterUprightPitch(clip,seconds,up.y,up.z*axis.x-up.x*axis.z,bodySupport);
+}
 const mid=(a,b)=>a.clone().lerp(b,.5);
 const hip=p=>mid(p[9],p[10]);
 const shoulders=p=>mid(p[5],p[6]);
@@ -170,7 +185,8 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     function remember(bone){
         if(bone&&!restored.has(bone))restored.set(bone,bone.quaternion.clone());
     }
-    [m.pelvis,m.chest,m.head,...sides.flatMap((s,i)=>[m['foot'+s.side],toe[i]])].forEach(remember);
+    const upperPivot=clip.firestarterUprightTest===true?upperBodyPivot(m.chest,m.pelvis,[m.thighL,m.thighR]):null;
+    [m.pelvis,m.chest,m.head,upperPivot,...sides.flatMap((s,i)=>[m['foot'+s.side],toe[i]])].forEach(remember);
     const feet=sides.map((s,i)=>{
         const side=s.side;
         const make=(first,second)=>{
@@ -219,6 +235,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     const rootParentScale=m.pelvis.parent.getWorldScale(new T.Vector3()).y||floorScale;
     const rootFacing=new T.Quaternion(),working=new T.Quaternion(),groundOrigin=new T.Vector3();
     const levelAxis=new T.Vector3(), levelQ=new T.Quaternion();
+    const uprightAxis=new T.Vector3(),uprightUp=new T.Vector3(),uprightOtherShoulder=new T.Vector3(),uprightHip=new T.Vector3(),upperLocal=new T.Quaternion(),upperParentInv=new T.Quaternion();
     const restore=()=>{
         floorRoot.position.copy(floor);m.pelvis.position.copy(pelvisRest);
         for(const [bone,rotation] of restored)bone.quaternion.copy(rotation);
@@ -245,8 +262,23 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         m.pelvis.position.copy(pelvisRest).add(rootMove);
         torso(frameBasis(T,upward,ha));
         chestDrive(frameBasis(T,upward,sa));
-        if(headDrive)headDrive(frameBasis(T,vec(p[69],mid(p[1],p[2])),vec(p[2],p[1])));
         const support=envelope(T,clip,seconds),soleWeight=[0,0];
+        let straighten=0;
+        if(upperPivot){
+            // Evaluate the rig's actual chest axis: a PMX rest pose can add pitch
+            // that is absent in the source markers.
+            m.upperArmL.getWorldPosition(uprightUp).lerp(m.upperArmR.getWorldPosition(uprightOtherShoulder),.5)
+                .sub(m.pelvis.getWorldPosition(uprightHip));
+            m.thighL.getWorldPosition(uprightAxis).sub(m.thighR.getWorldPosition(uprightHip));
+            straighten=uprightAngle(clip,seconds,uprightUp,uprightAxis,support[2]);
+        }
+        if(straighten){
+            upperPivot.parent.getWorldQuaternion(upperParentInv).invert();
+            upperLocal.setFromAxisAngle(uprightAxis.applyQuaternion(upperParentInv),straighten);
+            upperPivot.quaternion.premultiply(upperLocal);
+            upperPivot.updateWorldMatrix(false,true);
+        }
+        if(headDrive)headDrive(frameBasis(T,vec(p[69],mid(p[1],p[2])),vec(p[2],p[1])));
         for(const [i,f] of feet.entries()){
             const [a,b,c]=f.s.arm,[h,k,n,t,heel]=f.s.leg;
             f.upper?.(vec(p[a],p[b]));f.forearm?.(vec(p[b],p[c]));
@@ -383,6 +415,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const sample=readFrame(T,clip),first=sample(0),origin=hip(first),baseBasis=frameBasis(T,delta(origin,shoulders(first)),delta(first[10],first[9])).invert();
  const facing=Q(),travel=V(),levelQ=Q(),levelInverse=Q(),levelAxis=V().set(1,0,0),motion={speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false,reset:true};
  const nodes=limbs.flatMap(l=>[l.arm,l.leg]).flatMap(p=>[p.group,...p.bones]).map(n=>({n,p:n.position.clone(),q:n.quaternion.clone()}));
+ const uprightUp=V(),uprightAxis=V(),uprightDelta=Q(),preserveLegs=Q(),originalRelative=Q();
  const parts=sides.map(s=>{
   const l=limbs.find(l=>l.side===s.sign);if(!l)throw Error('Usagi handedness missing');
   const arm=l.arm,leg=l.leg,hand=attachLiveUsagiHand(T,arm,s.sign);
@@ -423,6 +456,18 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   const relative=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis);
   const pitch=firestarterTorsoPitch(clip,seconds);
   if(pitch){levelQ.setFromAxisAngle(levelAxis,pitch);relative.premultiply(levelQ).multiply(levelInverse.copy(levelQ).invert());}
+  const straighten=clip.firestarterUprightTest===true?uprightAngle(clip,seconds,
+      uprightUp.set(0,1,0).applyQuaternion(relative),
+      uprightAxis.set(1,0,0).applyQuaternion(relative),support[2]):0;
+  if(straighten&&parts.every(part=>part.leg.group.parent===rig)){
+   originalRelative.copy(relative);
+   relative.premultiply(uprightDelta.setFromAxisAngle(uprightAxis,straighten));
+   preserveLegs.copy(relative).invert().multiply(originalRelative);
+   for(const {leg} of parts){
+    leg.group.position.applyQuaternion(preserveLegs);
+    leg.group.quaternion.premultiply(preserveLegs);
+   }
+  }
   rig.quaternion.copy(rootQ).multiply(relative);
   if(parent)parent.getWorldQuaternion(facing).multiply(rootQ);else facing.copy(rootQ);
   rig.updateMatrixWorld(true);

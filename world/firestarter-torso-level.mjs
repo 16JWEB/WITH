@@ -24,3 +24,13 @@ export function firestarterTorsoPitch(clip,seconds){
     }
     return FIRESTARTER_STANDING_TORSO_PITCH*gain;
 }
+
+// Correct only the backward component around the dancer's own horizontal hip axis.
+export function firestarterUprightPitch(clip,seconds,torsoY,forwardDot,bodySupport=0){
+    if(clip.firestarterUprightTest!==true||!Number.isFinite(seconds+torsoY+forwardDot)||torsoY<=0)return 0;
+    const back=-Math.atan2(forwardDot,torsoY);
+    const dead=1.25*Math.PI/180,cap=18*Math.PI/180;
+    const amount=Math.min(cap,Math.max(0,back-dead));
+    const airborneToFloor=1-smooth((seconds-13.35)/.30);
+    return amount*smooth(amount/(2*Math.PI/180))*airborneToFloor*(1-smooth(bodySupport/.08));
+}

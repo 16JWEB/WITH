@@ -52,12 +52,13 @@ function bindHandCues(T,rig){
   rig.updateWorldMatrix(true,true);
  });
 }
+import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 export async function bindApprenticeArrest(T,rig,floorRoot,{canPlay=()=>true,rootTravel=true}={}){
  const [clip,headTrack]=await Promise.all([loadArrest(T),loadArrest2Head()]);
  if(!canPlay())throw Error('재생 준비 중 취소');
  rig.updateWorldMatrix(true,true);
  const neck=rig.getObjectByName('J_Bip_C_Neck'),neckRest=neck.quaternion.clone();
  const head=bindArrest2Head(T,rig,headTrack);
- const cues=bindHandCues(T,rig),motion=bindHumanoidFirestarter(T,rig,clip,floorRoot,{rootTravel});
+ const cues=bindHandCues(T,rig),motion=withApprenticeGroundBind(rig,()=>bindHumanoidFirestarter(T,rig,clip,floorRoot,{rootTravel}));
  return {duration:motion.duration,upperBodyRevision:'vroid-source-hand-head1',apply(seconds){motion.apply(seconds);head(seconds);cues(seconds);},dispose(){neck.quaternion.copy(neckRest);motion.dispose();}};
 }

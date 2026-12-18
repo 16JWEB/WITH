@@ -17,7 +17,7 @@ const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true,overheadReview=true,meshReview=true,faceAccent=true}){
     if(characterId==='apprentice'){
         if(!original?.parent)throw Error('수제자 골격을 찾을 수 없습니다.');
-        const {bindApprenticeArrest}=await import('./apprentice-dance-admin.mjs?v=hands1821-roll2');
+        const {bindApprenticeArrest}=await import('./apprentice-dance-admin.mjs?v=ground1');
         const accent=faceAccent?bindArrestOverheadFaceAccent(T,original):null;
         const motion=await bindApprenticeArrest(T,original,original.parent,{canPlay,rootTravel:false});
         if(!accent)return motion;

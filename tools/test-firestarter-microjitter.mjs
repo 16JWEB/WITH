@@ -20,7 +20,7 @@ for(const adminR2 of [false,true]){
         const at=f*210+j*3,t=f/result.fps;
         const before=original.positions.subarray(at,at+3),after=result.positions.subarray(at,at+3);
         const group=groups.find(g=>j>=g.lo&&j<=g.hi);
-        const locked=f<4||f>=result.count-4||t>=10.05&&t<=11||t>=12.05&&t<=12.9||original.support[f*3+2]>12||!group;
+        const locked=f<4||f>=result.count-4||t>=6.25&&t<=6.82||t>=10.05&&t<=11||t>=12.05&&t<=12.9||original.support[f*3+2]>12||!group;
         if(locked)assert.deepEqual(after,before,`unexpected change ${f}/${j}`);
         const dist=Math.hypot(...Array.from(before,(x,i)=>x-after[i]));
         if(!dist)continue;

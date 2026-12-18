@@ -1,5 +1,5 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
-import {loadFirestarterMotion,bindHumanoidFirestarter,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=firestarter-microjitter1';
+import {loadFirestarterMotion,bindHumanoidFirestarter,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=firestarter-torso-level1';
 import {defs} from './master-motion-admin.js';
 import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
 let pending=null;

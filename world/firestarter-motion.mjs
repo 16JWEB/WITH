@@ -148,6 +148,11 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig);
     if(!compatible)throw Error('공통 관절 매핑 오류: '+[...missing,...malformed].join(', '));
     rig.updateWorldMatrix(true,true);
+    const samplesSkin=clip.firestarterStandingSoles||clip.firestarterVisibleFloor;
+    // Attached SkinnedMesh refreshes bindMatrixInverse only through this
+    // override, not Object3D.updateWorldMatrix. Read neutral skin from the
+    // restored pose even after a seek/rebind without an intervening render.
+    if(samplesSkin)rig.updateMatrixWorld(true);
     const position=bone=>bone.getWorldPosition(new T.Vector3());
     const floor=floorRoot.position.clone(),pelvisRest=m.pelvis.position.clone();
     const toe=sides.map(s=>rig.getObjectByName(s.japanese+'足先EX')??m['toe'+s.side]);
@@ -328,7 +333,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             }
         }
         rig.updateWorldMatrix(true,true);rig.skeleton?.update();
-    },dispose(){clearance?.reset();restore();}};
+    },dispose(){clearance?.reset();restore();if(samplesSkin)rig.updateMatrixWorld(true);}};
 }
 
 export function createUsagiFirestarter(T,clip){

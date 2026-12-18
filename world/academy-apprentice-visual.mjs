@@ -153,8 +153,8 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
  let approved=null;
  async function loadApproved(){
   const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js");
-  async function parseAsset(useWalker,walkerVersion=4){
-   const url=new URL(useWalker?`./assets/academy-apprentice-pixal-walker-v${walkerVersion}.glb.gz`:"./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
+  async function parseAsset(useWalker,walkerVersion=5){
+   const url=new URL(useWalker?`./assets/academy-apprentice-pixal-walker-v${walkerVersion}.${walkerVersion===5?"wpk":"glb"}.gz`:"./assets/academy-apprentice-cotton-v1.glb.gz",import.meta.url);
    const response=await fetch(url);
    if(!response.ok)throw new Error("Approved apprentice HTTP "+response.status);
    let bytes=await response.arrayBuffer();
@@ -162,6 +162,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
    if(signature[0]===31&&signature[1]===139){
     bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
    }
+   if(useWalker&&walkerVersion===5){const {unpackApprenticeWalker}=await import("./apprentice-walker-unpack.mjs?v=1");bytes=unpackApprenticeWalker(bytes);}
    if(dancePlayer&&!useWalker){
     const {patchApprenticeBootJoints}=await import('./apprentice-boot-skin-patch.mjs?v=1');
     patchApprenticeBootJoints(bytes);
@@ -169,7 +170,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
    return new GLTFLoader().parseAsync(bytes,new URL(".",url).href);
   }
   let gltf;
-  if(walkerPreview){for(const version of [4,3,2,1]){try{gltf=await parseAsset(true,version);break;}catch(error){console.warn("Pixal walker version "+version+" unavailable",error);}}}
+  if(walkerPreview){for(const version of [5,4,3,2,1]){try{gltf=await parseAsset(true,version);break;}catch(error){console.warn("Pixal walker version "+version+" unavailable",error);}}}
   if(!gltf)gltf=await parseAsset(false);
   const scene=gltf.scene;
   // Offline calibration in the approved GLB's anatomical frame: palm normal is

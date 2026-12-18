@@ -109,3 +109,10 @@ for(const [i,skin] of cleaned.doc.skins.entries()){
 }
 assert.ok(cleaned.binary.length<optimized.binary.length);
 console.log("PASS: excluded retired footwear, all surviving mesh attributes and skin matrices byte-identical");
+const packedBytes=gunzipSync(readFileSync(new URL("../world/assets/academy-apprentice-pixal-walker-v5.wpk.gz",import.meta.url)));
+const {unpackApprenticeWalker}=await import("../world/apprentice-walker-unpack.mjs");
+const unpacked=Buffer.from(unpackApprenticeWalker(packedBytes.buffer.slice(packedBytes.byteOffset,packedBytes.byteOffset+packedBytes.byteLength)));
+const approvedBytes=gunzipSync(readFileSync(new URL("../world/assets/academy-apprentice-pixal-walker-v4.glb.gz",import.meta.url)));
+assert.deepEqual(unpacked,approvedBytes);
+assert.ok(readFileSync(new URL("../world/assets/academy-apprentice-pixal-walker-v5.wpk.gz",import.meta.url)).length<readFileSync(new URL("../world/assets/academy-apprentice-pixal-walker-v4.glb.gz",import.meta.url)).length);
+console.log("PASS: mirrored and losslessly packed walker reconstructs complete approved GLB byte for byte");

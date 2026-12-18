@@ -34,7 +34,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
     if(target.id==='usagi'){
      let pose;
      try{
-      const mod=await import('./firestarter-motion.mjs?v=vroid-dance1'),clip=await mod.loadFirestarterMotion();
+      const mod=await import('./firestarter-motion.mjs?v=firestarter-microjitter1'),clip=await mod.loadFirestarterMotion();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.bindLiveUsagiFirestarter(T,target.original,target.limbs,clip);
       nativeFirestarter={id:target.id,group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
@@ -42,7 +42,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
     }else if(target.id==='apprentice'){
      let pose;
      try{
-      const mod=await import('./firestarter-motion.mjs?v=vroid-dance1'),clip=await mod.loadFirestarterMotion();
+      const mod=await import('./firestarter-motion.mjs?v=firestarter-microjitter1'),clip=await mod.loadFirestarterMotion();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.bindHumanoidFirestarter(T,target.original,clip,target.group,{rootTravel:true});
       nativeFirestarter={id:target.id,group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
@@ -50,7 +50,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,dirt
     }else{
      let pose;
      try{
-      const mod=await import('./leni-firestarter-retarget-admin.mjs?v=vroid-dance1'),clip=await mod.preloadLeniFirestarter();
+      const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-microjitter1'),clip=await mod.preloadLeniFirestarter();
       if(token!==serial||!canAccess()){target.dispose();return;}
       pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:true,canAccess:()=>token===serial&&canAccess()});
       nativeFirestarter={id:target.id,group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};

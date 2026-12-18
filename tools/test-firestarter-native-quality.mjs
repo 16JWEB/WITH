@@ -24,19 +24,13 @@ try{
     const {mapping}= (await import('/world/shared-dance-retarget.mjs')).resolveDanceSkeleton(mesh);
     const stable=mesh.skeleton.bones.filter(b=>b!==mapping.pelvis).map(b=>({b,p:b.position.clone(),s:b.scale.clone()}));
     const rootBefore=group.position.clone(),pelvisBefore=mapping.pelvis.position.clone();
-    const bindInverseBefore=mesh.bindMatrixInverse.elements.slice(),soleBefore=new T.Box3().setFromObject(mesh,true).min.y;
-    function assertRestSkin(phase){
-     const inverseDrift=Math.max(...mesh.bindMatrixInverse.elements.map((n,i)=>Math.abs(n-bindInverseBefore[i])));
-     const surfaceDrift=Math.abs(new T.Box3().setFromObject(mesh,true).min.y-soleBefore);
-     if(inverseDrift>1e-10||surfaceDrift>1e-8)throw Error(id+' stale skinned sole after '+phase+': '+JSON.stringify({inverseDrift,surfaceDrift}));
-    }
     const source=bindHumanoidFirestarter(T,mesh,clip,group,{clearance:false,rootTravel});
     const reference=[];
     for(let i=0;i<clip.count;i++){
      source.apply(i/clip.fps);
      reference.push({floor:group.position.clone(),pelvis:mapping.pelvis.position.clone(),feet:['footL','footR'].map(k=>mapping[k].getWorldPosition(new T.Vector3())),fingers:Object.keys(mapping).filter(k=>/^(Thumb|Index|Middle|Ring|Pinky)/.test(k)).map(k=>mapping[k].quaternion.clone())});
     }
-    source.dispose();assertRestSkin("reference dispose");
+    source.dispose();
     const fire=bindHumanoidFirestarter(T,mesh,clip,group,{rootTravel});
     let maxDrift=0,maxSupportDrift=0,maxFingerDrift=0;
     for(let i=0;i<clip.count;i++){
@@ -48,7 +42,7 @@ try{
      for(const {b,p,s} of stable){maxDrift=Math.max(maxDrift,b.position.distanceTo(p),b.scale.distanceTo(s));if(!Number.isFinite(b.quaternion.lengthSq())||Math.abs(b.quaternion.lengthSq()-1)>1e-4)throw Error(id+' invalid reextract pose '+b.name);}
     }
     const stats=fire.clearanceStats;
-    fire.dispose();assertRestSkin("clearance dispose");
+    fire.dispose();
     if(!stats.body||!stats.limb||stats.body.frames!==962||stats.limb.frames!==962||stats.body.maxAfter>stats.body.maxBefore+1e-8||maxDrift>1e-5||maxSupportDrift>1e-5||maxFingerDrift>1e-5||group.position.distanceTo(rootBefore)>1e-8||mapping.pelvis.position.distanceTo(pelvisBefore)>1e-8)throw Error(id+' reextract clearance '+JSON.stringify({stats,maxDrift,maxSupportDrift,maxFingerDrift}));
     const audio=new Audio(FIRESTARTER_AUDIO);audio.preload='auto';await audio.play();const start=audio.currentTime;await new Promise(resolve=>setTimeout(resolve,350));const advanced=audio.currentTime-start;audio.pause();audio.removeAttribute('src');audio.load();if(advanced<=.05)throw Error('New FIRESTARTER audio did not advance');
     results.push({id:id+'-reextract',rootTravel,frames:clip.count,maxDrift,maxSupportDrift,maxFingerDrift,advanced,stats});

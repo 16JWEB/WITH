@@ -11,7 +11,6 @@ import {repairFirestarterSource,firestarterRootTravel} from './firestarter-sourc
 import {reduceFirestarterJitter} from './firestarter-microjitter.mjs?v=2';
 import {firestarterTorsoPitch} from './firestarter-torso-level.mjs';
 import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs';
-import {createFirestarterBodyFloorSampler,firestarterFloorEnvelope,firestarterFloorFoot,firestarterFloorPalm} from './firestarter-visible-floor.mjs';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -42,7 +41,7 @@ export function attachFirestarterSupport(clip,buffer,{adminR2=false}={}){
     const header=new DataView(buffer);
     if(buffer.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||
         header.getUint32(4,true)!==clip.count)throw Error('Invalid FIRESTARTER support track');
-    const supported={...clip,support:new Uint8Array(buffer,8),firestarterTorsoLevel:true,firestarterStandingSoles:true,firestarterVisibleFloor:true};
+    const supported={...clip,support:new Uint8Array(buffer,8),firestarterTorsoLevel:true,firestarterStandingSoles:true};
     if(!adminR2)return reduceFirestarterJitter(supported);
     const repaired=repairFirestarterSource(supported);
     if(repaired===supported)throw Error('FIRESTARTER R2 source fixture mismatch');
@@ -144,15 +143,10 @@ function handPoints(p,start){
     return digits.map((_,i)=>[3,2,1,0].map(j=>p[start+i*4+j]));
 }
 
-export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true,clearance:enableClearance=true,groundAt=null}={}){
+export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true,clearance:enableClearance=true}={}){
     const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig);
     if(!compatible)throw Error('공통 관절 매핑 오류: '+[...missing,...malformed].join(', '));
     rig.updateWorldMatrix(true,true);
-    const samplesSkin=clip.firestarterStandingSoles||clip.firestarterVisibleFloor;
-    // Attached SkinnedMesh refreshes bindMatrixInverse only through this
-    // override, not Object3D.updateWorldMatrix. Read neutral skin from the
-    // restored pose even after a seek/rebind without an intervening render.
-    if(samplesSkin)rig.updateMatrixWorld(true);
     const position=bone=>bone.getWorldPosition(new T.Vector3());
     const floor=floorRoot.position.clone(),pelvisRest=m.pelvis.position.clone();
     const toe=sides.map(s=>rig.getObjectByName(s.japanese+'足先EX')??m['toe'+s.side]);
@@ -204,7 +198,6 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
     });
-    const bodyFloor=clip.firestarterVisibleFloor?createFirestarterBodyFloorSampler(T,rig,m):null;
     const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet):null;
     for(const [i,f] of feet.entries()){
         f.neutralSole=clip.firestarterStandingSoles?createNeutralSoleDriver(T,f.ankle,f.toe):null;
@@ -283,11 +276,6 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         }
         const heights=feet.map(lowest);
         const bodyHeight=Math.min(position(m.pelvis).y,position(m.chest).y)-length*.14;
-        const floorWeight=firestarterFloorEnvelope(clip,seconds,support[2]);
-        // Visible geometric plane, sampled at each support point. Previews
-        // have no world terrain, so use the model's neutral visible sole.
-        const neutralSole=Math.min(...feet.map(f=>Number.isFinite(f.restSole)?f.restSole-f.restMarker:0));
-        const surface=groundAt??(()=>ground+neutralSole);
         const shift=contactCorrection(T,ground,heights,support,bodyHeight);
         floorRoot.position.y+=shift/parentScale;
         rig.updateWorldMatrix(true,true);
@@ -303,37 +291,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         clearance?.apply(seconds,{protectSide:side=>support[2]>.05||position(side.arm[2]).y<=ground+shoulderWidth*.8});
         limbClearance?.apply(seconds);
         rig.updateWorldMatrix(true,true);rig.skeleton?.update();
-        // Sample the final post-clearance orientation. The capture explicitly
-        // plants only the low supported foot and the two late-floor palms.
-        // End-effector solves change Y only and preserve its world rotation.
-        if(bodyFloor&&floorWeight>0){
-            floorRoot.updateMatrixWorld(true);
-            const bodyGap=bodyFloor(0,surface);
-            if(Number.isFinite(bodyGap)&&bodyGap<0){
-                const contactProgress=T.MathUtils.clamp((seconds-14.27)/.25,0,1);
-                const established=contactProgress*contactProgress*(3-2*contactProgress);
-                const lift=Math.min(-bodyGap+.002,length*.31)*floorWeight*established;
-                floorRoot.position.y+=lift/parentScale;
-                floorRoot.updateMatrixWorld(true);
-            }
-            function pinVertical(region,upper,middle,tip,weight,stepLimit,margin){
-                if(weight<=0)return;
-                for(let attempt=0;attempt<2;attempt++){
-                    const residual=bodyFloor(region,surface)-margin;
-                    if(!Number.isFinite(residual)||Math.abs(residual)<.002)break;
-                    const target=position(tip);
-                    target.y-=T.MathUtils.clamp(residual,-stepLimit,stepLimit);
-                    plantFoot(T,upper,middle,tip,target,weight);
-                }
-            }
-            for(let i=0;i<feet.length;i++){
-                const f=feet[i],side=f.s.side;
-                pinVertical(i+1,f.hip,f.knee,f.ankle,firestarterFloorFoot(support[2],support[i]),length*.095,.001);
-                pinVertical(i+3,m['upperArm'+side],m['lowerArm'+side],m['hand'+side],firestarterFloorPalm(seconds,support[2],i),length*.09,.004);
-            }
-        }
-        rig.updateWorldMatrix(true,true);rig.skeleton?.update();
-    },dispose(){clearance?.reset();restore();if(samplesSkin)rig.updateMatrixWorld(true);}};
+    },dispose(){clearance?.reset();restore();}};
 }
 
 export function createUsagiFirestarter(T,clip){

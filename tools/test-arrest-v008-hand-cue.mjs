@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
-import {arrest2FingerAngles,arrest2HandCue} from '../world/arrest2-quick-fix.mjs';
+import {arrest2FingerAngles,arrest2HandCue,arrest2PalmUpWeight} from '../world/arrest2-quick-fix.mjs';
 const corrected=arrest2FingerAngles('promise',0,1,{review:true}),legacy=arrest2FingerAngles('promise',0,1,{review:false}),pinky=arrest2FingerAngles('pinky');
 assert.deepEqual(corrected,pinky);assert.notDeepEqual(legacy,corrected);assert(corrected[0][1]>1&&corrected.slice(1,4).every(a=>a[1]>1)&&corrected[4].every(v=>v<.1));
 assert.deepEqual(arrest2FingerAngles('fist',1,1,{review:true}),corrected);
 assert.deepEqual(arrest2FingerAngles('threeFinger',0,1,{review:true}),arrest2FingerAngles('threeFinger',0,1,{review:false}));
-assert.equal(arrest2HandCue(20.5,'right').pose,'promise');assert.equal(arrest2HandCue(23.55,'left').pose,'whistle');
-console.log('V008 promise shape definition verified; lyric timing, wrist direction and rendered hand still require visual verification.');
+for(let f=20*60;f<=21.72*60;f++){
+ const t=f/60, l=arrest2HandCue(t,'left');
+ assert.equal(l.pose,'outwardShaka','moving left arm must hold the shape at every frame');
+ assert.equal(l.weight,1);
+ assert.equal(arrest2HandCue(t,'right'),null);
+ const shape=arrest2FingerAngles(l.pose);
+ assert(shape[0].every(v=>v<.1)&&shape[4].every(v=>v<.1)&&shape.slice(1,4).every(d=>d[1]>1));
+}
+assert.equal(arrest2PalmUpWeight(18.2),1);assert.equal(arrest2PalmUpWeight(17.8),0);assert.equal(arrest2PalmUpWeight(18.7),0);
+const handoff=arrest2HandCue(21.73,'left');
+assert.equal(handoff.fromPose,'outwardShaka');assert(handoff.promise>0&&handoff.promise<1);
+assert.equal(arrest2HandCue(21.8,'left').pose,'fist');
+assert.equal(arrest2HandCue(23.55,'left').pose,'whistle');
+console.log('18s wrist accent and 20–21.72s left shaka are verified frame by frame; rendered rigs still need visual verification.');
 const leni={pinkySide:'left'};
 let inHold=0;
 for(let f=0;f<2472;f++){

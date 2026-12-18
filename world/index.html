@@ -486,8 +486,14 @@ const WORLD_SHADOW_INTERVAL_MS=50; // Target 20 Hz on desktop and mobile.
 let worldShadowDue=-Infinity,usagiContactShadow=null;
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 function renderWorldScene(forceShadow=false){
- const useContact=!!(usagiContactShadow&&renderer.shadowMap.enabled&&rig.visible&&!originalPmxTest?.selected&&!rockActive&&towerMode==='ground'&&!rideState);
- if(usagiContactShadow?.update(useContact))sun.shadow.needsUpdate=true;
+ const selected=originalPmxTest?.selected,visual=(!selected&&rig.visible)||!!selected;
+ const eligible=visual&&!rockActive&&towerMode==='ground'&&!rideState;
+ const apprentice=selected==='apprentice';
+ // Indoor sunlight has no shadow pass. This floor mesh is drawn independently.
+ const floorOnly=eligible&&(apprentice||indoors);
+ const fallback=floorOnly?{apprentice,hovering:apprentice&&!originalPmxTest?.apprenticeDancing,gap:Math.max(0,jump)}:null;
+ const useContact=eligible&&(floorOnly||(!selected&&activeMap==='meadow'&&renderer.shadowMap.enabled));
+ if(usagiContactShadow?.update(useContact,fallback))sun.shadow.needsUpdate=true;
  const now=performance.now();
  if(sun.castShadow&&renderer.shadowMap.enabled&&(forceShadow||sun.shadow.needsUpdate||now>=worldShadowDue-.25)){
   sun.shadow.needsUpdate=true;
@@ -971,8 +977,8 @@ for(const side of [-1,1]){
 }
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
-if(activeMap==='meadow'&&!indoors){
- const {createUsagiContactShadow}=await import('./usagi-contact-shadow.mjs?v=1');
+{
+ const {createUsagiContactShadow}=await import('./usagi-contact-shadow.mjs?v=avatar-floor2');
  usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt});
 }
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
@@ -1556,7 +1562,7 @@ async function startArrest2Test(){
   primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
   primedPlay=primedAudio.play().then(()=>null,e=>e);
   arrest2Notice('체포 안무 불러오는 중…');
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=overhead-face1');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=overhead-face1-apprentice-floor1');
   if(!canPlay())throw Error('재생 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -6019,7 +6025,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=pixal-walker-pack5-firestarter-torso-level1');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=pixal-walker-pack5-firestarter-torso-level1-floor1');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),canSwitch:()=>canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();const savedNormal=normalFormStore.read();if(savedNormal!=='usagi'&&santaQuest.learned&&reagentReady&&reagentStates[savedNormal]==='learned'){polyTransformBusy=true;try{const restored=await originalPmxTest.select(savedNormal);if(!restored)originalPmxTest.restore();}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}window.addEventListener('focus',()=>{void refreshReagents();});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

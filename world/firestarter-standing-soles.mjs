@@ -24,10 +24,18 @@ export function firestarterSoleContact(clip,seconds,support,side,heelPitch){
     return {weight,pitch:relative*DEG};
 }
 
-export function createStandingSoleSampler(T,rig,feet){
+export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false}={}){
     // Capture the lower contour once from the neutral mesh, split in bind
     // space by nearest ankle, and sample skinned vertices at runtime. Works
     // with native PMX and child skinned GLB meshes; no shoe/rig name lists.
+    // Sampling can happen between renders, twice around a floor-root shift.
+    // Object3D.updateWorldMatrix refreshes matrixWorld but intentionally skips
+    // the SkinnedMesh.updateMatrixWorld bind-inverse override. Synchronize
+    // only attached skin at the point of use; detached skin keeps its bind.
+    const refresh=mesh=>{
+        if(syncAttachedBind&&mesh.isSkinnedMesh&&mesh.bindMode===T.AttachedBindMode)mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
+    };
+    rig.traverse(refresh);
     const meshes=[],v=new T.Vector3(),bounds=new T.Box3().setFromObject(rig,true);
     if(!Number.isFinite(bounds.min.y))return null;
     const f=feet.map(({ankle})=>ankle.getWorldPosition(new T.Vector3()));
@@ -53,6 +61,7 @@ export function createStandingSoleSampler(T,rig,feet){
         let low=Infinity;
         for(const {mesh,samples} of meshes){
             if(!mesh.visible)continue;
+            refresh(mesh);
             for(const i of samples[side]){
                 mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);
                 low=Math.min(low,v.y);

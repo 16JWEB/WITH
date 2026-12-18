@@ -136,7 +136,9 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
  let crystal=null,space=null;
  if(room.academyInterior){
   space=new T.Group();space.position.set(x,0,z);room.root.add(space);
-  mesh(space,new T.CylinderGeometry(3.8,3.8,.025,48),mat(0xcbb3e8),0,.015,0);
+  const rugRadius=3.8,rugThickness=.025,rugCenterY=.015;
+  mesh(space,new T.CylinderGeometry(rugRadius,rugRadius,rugThickness,48),mat(0xcbb3e8),0,rugCenterY,0);
+  (room.walkableSurfaces??=[]).push({x,z,r:rugRadius,y:rugCenterY+rugThickness/2});
   const ring=mesh(space,new T.TorusGeometry(3.6,.025,8,48),gold,0,.035,0);ring.rotation.x=-Math.PI/2;
   const inner=mesh(space,new T.TorusGeometry(1.25,.018,8,32),glow,0,.038,0);inner.rotation.x=-Math.PI/2;
   // Bookshelf and potion stand behind the NPC, outside the approach path.

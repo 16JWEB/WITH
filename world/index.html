@@ -483,17 +483,20 @@ const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadow
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0;
 if(meadowPerf)renderer.setPixelRatio(meadowRatio);
 const WORLD_SHADOW_INTERVAL_MS=50; // Target 20 Hz on desktop and mobile.
-let worldShadowDue=-Infinity,usagiContactShadow=null;
+let worldShadowDue=-Infinity,usagiContactShadow=null,floorContactMode=null;
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 function renderWorldScene(forceShadow=false){
- const selected=originalPmxTest?.selected,visual=(!selected&&rig.visible)||!!selected;
- const eligible=visual&&!rockActive&&towerMode==='ground'&&!rideState;
- const apprentice=selected==='apprentice';
- // Indoor sunlight has no shadow pass. This floor mesh is drawn independently.
- const floorOnly=eligible&&(apprentice||indoors);
- const fallback=floorOnly?{apprentice,hovering:apprentice&&!originalPmxTest?.apprenticeDancing,gap:Math.max(0,jump)}:null;
- const useContact=eligible&&(floorOnly||(!selected&&activeMap==='meadow'&&renderer.shadowMap.enabled));
- if(usagiContactShadow?.update(useContact,fallback))sun.shadow.needsUpdate=true;
+ const mode=floorContactMode?.({selected:originalPmxTest?.selected,rigVisible:rig.visible,visible:player.visible,rockActive,towerMode,rideState});
+ // Render floor contact each frame in every world, even where sunlight
+ // shadows are unavailable. This does not enable anyone's self-shadow.
+ const fallback=mode&&mode!=='usagi'?{apprentice:mode==='apprentice',hovering:!originalPmxTest?.apprenticeDancing,jump:Math.max(0,jump)}:null;
+ // The movement system already knows the supported seat. Sample only that
+ // footprint, never raycast every prop or confuse vault clearance with a top.
+ const board=mode&&(seat?.bench||benchSupport||benchExit);
+ const boardY=board?benchSeatTop(board):null;
+ const boardReceiver=board&&benchSeatContains(board,player.position)&&(seat||boardY<=player.position.y+jump+.025)
+  ?{y:boardY,contains:(x,z)=>benchSeatContains(board,{x,z})}:null;
+ if(usagiContactShadow?.update(!!mode,fallback,boardReceiver))sun.shadow.needsUpdate=true;
  const now=performance.now();
  if(sun.castShadow&&renderer.shadowMap.enabled&&(forceShadow||sun.shadow.needsUpdate||now>=worldShadowDue-.25)){
   sun.shadow.needsUpdate=true;
@@ -502,7 +505,7 @@ function renderWorldScene(forceShadow=false){
  }
  // Apply the exclusion only when a sunlight pass is scheduled. Restore flags
  // immediately so other avatars, clone creation and separate previews retain them.
- if(sun.shadow.needsUpdate)usagiContactShadow?.suppressSunCasters();
+ if(sun.castShadow&&renderer.shadowMap.enabled&&sun.shadow.needsUpdate)usagiContactShadow?.suppressSunCasters();
  try{renderer.render(scene,camera);}finally{usagiContactShadow?.restoreSunCasters();}
 }
 function updateMeadowPerformance(now){
@@ -546,7 +549,7 @@ let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLi
   ball(group,dark,0,1.26,.435,.035,.025,.02);mesh(new T.BoxGeometry(.35,.13,.06),gold,group,0,.91,.35);
   academySign(root,'모션 코치 루미',0,2.9,-4.48,2.8,.65);
   if(!room.academyInterior)academySign(root,'MOTION ACADEMY',0,4.2,-11.72,7.5,1.5);
-  if(!room.academyInterior)for(const x of [-4,4]){const pad=mesh(new T.CylinderGeometry(1.5,1.5,.04,40),lav,root,x,.023,0);pad.receiveShadow=true;const ring=mesh(new T.TorusGeometry(1.35,.025,8,40),gold,root,x,.055,0);ring.rotation.x=-Math.PI/2;}
+  if(!room.academyInterior)for(const x of [-4,4]){const pad=mesh(new T.CylinderGeometry(1.5,1.5,.04,40),lav,root,x,.023,0);pad.receiveShadow=true;(room.walkableSurfaces??=[]).push({x,z:0,r:1.5,y:.043});const ring=mesh(new T.TorusGeometry(1.35,.025,8,40),gold,root,x,.055,0);ring.rotation.x=-Math.PI/2;}
   room.obstacles.push({x:0,z:-4.5,r:.7,h:2.45});
   return {x:0,z:-4.5,label:{x:0,y:3.55,z:-4.5},near:p=>Math.hypot(p.x,p.z+4.5)<=2.5};
  }
@@ -579,7 +582,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
- if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=pixal-walker-pack5'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
+ if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=walkable-rug1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearmirror2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
@@ -590,7 +593,7 @@ if(indoors){
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=hall60-2':'./game-house-room-release.js?v=hall60-2');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
- const premiumRoom=!!room;room??=buildCottageRoom(T);const roomGround=createWalkableGround(room.heightAt??(()=>0));roomGround.add(room.walkableSurfaces);groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
+ const premiumRoom=!!room;room??=buildCottageRoom(T);const roomGround=createWalkableGround(room.heightAt??(()=>0));groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}roomGround.add(room.walkableSurfaces);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
  else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf,room.shellCeiling);
@@ -988,7 +991,8 @@ for(const side of [-1,1]){
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
 {
- const {createUsagiContactShadow}=await import('./usagi-contact-shadow.mjs?v=avatar-floor2');
+ const {createUsagiContactShadow,floorContactMode:chooseFloorContact}=await import('./usagi-contact-shadow.mjs?v=allmaps-floor2');
+ floorContactMode=chooseFloorContact;
  usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt});
 }
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.

@@ -35,7 +35,8 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    const row=r+1,column=j+1,thumb=p.name==='thumb';
    const affected=[],inflation=[];
    for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
-    const id=vertex(row+dy,column+dx);
+    const col=column+dx;
+    const id=vertex(row+dy,col);
     affected.push(id);
     // Rounded broad crown: adjacent columns reach almost the same height.
     const axial=[.30,.85,1,.98,.62][dy+2],influence=axial*(dx===0?1:.94);
@@ -53,6 +54,14 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
     target[k+2]+=.014*influence;
     si.splice(w,4,2,bidx,bidx+1,bidx+2);
     sw.splice(w,4,1-influence,influence*(1-influence),tip*(1-tip),tip*tip);
+    // The radial UV seam duplicates columns 0 and 24. They are the same
+    // point on the closed arm, so the pinky must deform both identically.
+    if(col===0||col===24){
+     const twin=vertex(row+dy,col===0?24:0),tk=twin*3,tw=twin*4;
+     affected.push(twin);inflation.push({id:twin,x:bx,y:0,z:bz});
+     for(let axis=0;axis<3;axis++)target[tk+axis]=xyz[tk+axis]+(target[k+axis]-xyz[k+axis]);
+     for(let j=0;j<4;j++){si[tw+j]=si[w+j];sw[tw+j]=sw[w+j];}
+    }
    }
    patchVertices.push(affected);inflationDeltas.push(inflation);
    digits.push({name:p.name,root,bones,length:p.len});
@@ -132,14 +141,37 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  const currentWristInverse=wrist.matrixWorld.clone().invert();
  const inverses=[...oldSkeleton.boneInverses.map(m=>m.clone()),...newBones.map(b=>wristBind.clone().multiply(currentWristInverse).multiply(b.matrixWorld).invert())];
  const bindMatrix=skin.bindMatrix.clone(),skeleton=new T.Skeleton([...baseBones,...newBones],inverses);
+ // Keep the tone on the animated paw only. Use bind-space height so a
+ // reoriented wrist still shades the same portion of the existing fur.
+ let pawMaterial=null,furMaterial=null;
+ function updatePawTone(enabled){
+  if(!enabled){
+   if(pawMaterial&&skin.material===pawMaterial)skin.material=furMaterial;
+   return;
+  }
+  if(skin.material!==pawMaterial&&skin.material?.name!=='Usagi satin fur')return;
+  if(!pawMaterial||skin.material!==pawMaterial&&skin.material!==furMaterial){
+   pawMaterial?.dispose();
+   furMaterial=skin.material;pawMaterial=furMaterial.clone();
+   pawMaterial.onBeforeCompile=(shader,renderer)=>{
+    furMaterial.onBeforeCompile.call(furMaterial,shader,renderer);
+    shader.vertexShader='varying float usagiPawTone;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nusagiPawTone=smoothstep(.370,.468,-position.y);');
+    shader.fragmentShader='varying float usagiPawTone;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vec3(.84,.79,.73),usagiPawTone);');
+   };
+   pawMaterial.customProgramCacheKey=()=> furMaterial.customProgramCacheKey()+':with-usagi-paw-tone-v1';
+  }
+  pawMaterial.color.copy(furMaterial.color);pawMaterial.roughness=furMaterial.roughness;
+  skin.material=pawMaterial;
+ }
  function attach(){for(const d of digits)if(d.bones[0].parent!==wrist)wrist.add(d.bones[0]);skin.bind(skeleton,bindMatrix);}
  function detach(){
+  updatePawTone(false);
   if(skin.skeleton!==skeleton)return;
   setUpperExtension(0);reset();skin.bind(oldSkeleton,bindMatrix);
   for(const d of digits)d.bones[0].removeFromParent();
   skin.updateMatrixWorld(true);
  }
- function dispose(){detach();geo.dispose();skeleton.dispose();}
+ function dispose(){detach();pawMaterial?.dispose();geo.dispose();skeleton.dispose();}
  attach();
  let active=false,amount=0;const current=Array.from({length:15},()=>new T.Quaternion());
  const cache={};
@@ -191,6 +223,7 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
   updateShape(amount);
  }
  function updateShape(value){
+  if(continuous)updatePawTone(skin.geometry===geo&&value>1e-5);
   if(skin.geometry!==geo)return;
   if(!continuous){skin.morphTargetInfluences[0]=value;return;}
   for(const [i,digit] of digits.entries()){

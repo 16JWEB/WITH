@@ -3,7 +3,7 @@ import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1';
+import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1-paw2';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {repairFirestarterSource,firestarterRootTravel} from './firestarter-source-repair.mjs?v=r2-admin1';

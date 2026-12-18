@@ -27,13 +27,15 @@ export function arrest2HandCue(seconds,side,{pinkySide='right'}={}){
     if(sweepWeight)return {pose:'threeFinger',weight:sweepWeight};
     const pinkyWeight=side===pinkySide?hold(seconds,pinky,.065):0;
     if(pinkyWeight)return {pose:'pinky',weight:pinkyWeight};
-    if(side==='right'&&seconds>=19.92&&seconds<=fistStart){
-        return {pose:'promise',weight:ramp(seconds,19.92,promiseStart)};
+    // The shared capture extends L at 20.25–20.75 s; R remains close to the chest.
+    // Keep the taught thumb/pinky shape on that moving hand through the next beat.
+    if(side==='left'&&seconds>=19.92&&seconds<=fistStart){
+        return {pose:'outwardShaka',weight:ramp(seconds,19.92,promiseStart)};
     }
     if(seconds>fistStart&&seconds<fistClosed){
         const close=ramp(seconds,fistStart,fistClosed);
-        return side==='right'
-            ?{pose:'fist',weight:1,promise:1-close}
+        return side==='left'
+            ?{pose:'fist',weight:1,promise:1-close,fromPose:'outwardShaka'}
             :{pose:'fist',weight:close};
     }
     if(side==='left'&&seconds>=whistleStart&&seconds<25.94){
@@ -56,15 +58,16 @@ const poses={
     threeFinger:[straight,straight,straight,curled,curled],
     pinky:[thumb,curled,curled,curled,straight],
     promise:[straight,curled,curled,curled,straight],
+    outwardShaka:[straight,curled,curled,curled,straight],
     fist:[thumb,curled,curled,curled,curled],
     whistle:[[.36,.68,.57],[.75,.72,.51],curled,curled,curled],
 };
 
 // V008 user correction: only pinky extended during the promise cue.
 // Preserve legacy public motion until the new candidate is approved.
-export function arrest2FingerAngles(pose,promise=0,grip=1,{review=adminArrestV005Enabled()}={}){
+export function arrest2FingerAngles(pose,promise=0,grip=1,{review=adminArrestV005Enabled(),fromPose}={}){
     const promisePose=review?poses.pinky:poses.promise;
-    const from=promise?promisePose:grip<1?poses.fist:null;
+    const from=promise?(poses[fromPose]??promisePose):grip<1?poses.fist:null;
     const weight=promise||1-grip;
     const target=pose==='promise'?promisePose:poses[pose];
     // Exact endpoints avoid floating-point cancellation at full cue weight.
@@ -126,6 +129,75 @@ function orientPalm(T,wrist,restBasis,along,palm,weight){
     const parent=wrist.parent.getWorldQuaternion(new T.Quaternion()).invert();
     wrist.quaternion.slerp(parent.multiply(desired),weight);
     wrist.updateWorldMatrix(false,true);
+}
+
+// 18-second palms-up accent: twist the wrists only; never shift the elbow or hand position.
+export function arrest2PalmUpWeight(seconds){
+    return Number.isFinite(seconds)?hold(seconds,[18.02,18.52],.12):0;
+}
+export function turnArrest2PalmUp(T,wrist,elbow,bindNormal,seconds){
+    const weight=arrest2PalmUpWeight(seconds);
+    if(!weight||!wrist?.parent||!elbow||!bindNormal)return false;
+    const q=wrist.getWorldQuaternion(new T.Quaternion());
+    const along=wrist.getWorldPosition(new T.Vector3()).sub(elbow.getWorldPosition(new T.Vector3())).normalize();
+    if(along.lengthSq()<.9)return false;
+    const up=new T.Vector3(0,1,0);
+    const target=up.clone().addScaledVector(along,-up.dot(along));
+    const normal=bindNormal.clone().applyQuaternion(q);
+    normal.addScaledVector(along,-normal.dot(along));
+    if(target.lengthSq()<.035||normal.lengthSq()<.035)return false;
+    const angle=Math.atan2(along.dot(normal.clone().cross(target)),normal.dot(target));
+    const delta=clamp(angle,-Math.PI*.85,Math.PI*.85)*weight;
+    const goal=q.premultiply(new T.Quaternion().setFromAxisAngle(along,delta));
+    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(goal)).normalize();
+    wrist.updateWorldMatrix(false,true);
+    return true;
+}
+
+export function arrest2OutwardArmWeight(seconds){
+    return Number.isFinite(seconds)?hold(seconds,[21.34,21.58],.26):0;
+}
+// Reference 30fps: hold close through 20.8; opens around 21.0; widest ~21.4–21.6.
+ // Test choreography: three directional wrist accents, NOT a 270-degree physical spin.
+ const outwardRollKeys=[[20.19,0],[20.31,30],[20.44,-36],[20.57,27],[20.72,-39],[20.89,25],[21.15,-42],[21.42,-14],[21.70,0]];
+ export function arrest2OutwardRollDegrees(seconds){
+    if(!Number.isFinite(seconds)||seconds<=outwardRollKeys[0][0]||seconds>=outwardRollKeys.at(-1)[0])return 0;
+    for(let i=1;i<outwardRollKeys.length;i++){
+        const [end,to]=outwardRollKeys[i];
+        if(seconds<=end){
+            const [start,from]=outwardRollKeys[i-1];
+            return from+(to-from)*ramp(seconds,start,end);
+        }
+    }
+    return 0;
+ }
+ export function rollArrest2LeftWrist(T,wrist,elbow,seconds){
+    const degrees=arrest2OutwardRollDegrees(seconds);
+    if(!degrees||!wrist?.parent||!elbow)return false;
+    const axis=wrist.getWorldPosition(new T.Vector3()).sub(elbow.getWorldPosition(new T.Vector3())).normalize();
+    if(axis.lengthSq()<.9)return false;
+    const swing=new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180);
+    const pose=wrist.getWorldQuaternion(new T.Quaternion());
+    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(swing.multiply(pose))).normalize();
+    wrist.updateWorldMatrix(false,true);
+    return true;
+ }
+ export function easeArrest2LeftArmOut(T,upper,elbow,wrist,outward,seconds){
+    const weight=arrest2OutwardArmWeight(seconds);
+    if(!weight||!upper||!elbow||!wrist||!outward)return false;
+    const joint=b=>b.getWorldPosition(new T.Vector3());
+    const start=joint(upper),bend=joint(elbow),hand=joint(wrist),bind=wrist.getWorldQuaternion(new T.Quaternion());
+    const total=start.distanceTo(bend)+bend.distanceTo(hand);
+    const side=outward.clone();side.y=0;if(side.lengthSq()<1e-6||total<1e-6)return false;side.normalize();
+    const current=hand.clone().sub(start).dot(side);
+    // Preserve a take that already flares out. Only supply the missing lateral motion.
+    const add=Math.max(0,total*.66-current);if(add<total*.025)return false;
+    const target=hand.clone().addScaledVector(side,add);
+    const elbowPole=bend.clone().addScaledVector(side,total*.32);
+    aimArrest2Arm(T,upper,elbow,wrist,target,weight,elbowPole);
+    wrist.quaternion.copy(wrist.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(bind)).normalize();
+    wrist.updateWorldMatrix(false,true);
+    return true;
 }
 
 // Bring the extended pair together without changing the wrist or phalanx lengths.
@@ -210,8 +282,15 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70,pinkySid
         const up=new T.Vector3(0,1,0).applyQuaternion(core);
         const forward=new T.Vector3(0,0,1).applyQuaternion(core);
         for(const part of corrections){
+            if(arrest2PalmUpWeight(seconds))turnArrest2PalmUp(T,part.wrist,part.elbow,new T.Vector3(0,1,0).applyQuaternion(part.restBasis),seconds);
             const cue=arrest2HandCue(seconds,part.side,{pinkySide});
             if(!cue)continue;
+            if(cue.pose==='outwardShaka'){
+                const other=corrections.find(p=>p.side==='right');
+                const outward=other?part.upper.getWorldPosition(new T.Vector3()).sub(other.upper.getWorldPosition(new T.Vector3())):new T.Vector3(1,0,0).applyQuaternion(core);
+                easeArrest2LeftArmOut(T,part.upper,part.elbow,part.wrist,outward,seconds);
+                rollArrest2LeftWrist(T,part.wrist,part.elbow,seconds);
+            }
             if(cue.pose==='waist'){
                 const hip=part.hip.getWorldPosition(new T.Vector3());
                 const pelvisPoint=pelvis.getWorldPosition(new T.Vector3());
@@ -227,11 +306,12 @@ export function createLeniArrest2Fix(T,rig,{correctNeck=true,gunGap=.70,pinkySid
                 const direction=up.clone().negate().addScaledVector(forward,-.14);
                 orientPalm(T,part.wrist,part.restBasis,direction,outside,cue.weight);
             }
-            const bends=arrest2FingerAngles(cue.pose,cue.promise,cue.grip);
-            const promise=cue.pose==='promise'?1:cue.promise??0;
+            const bends=arrest2FingerAngles(cue.pose,cue.promise,cue.grip,{fromPose:cue.fromPose});
+            const shaka=cue.pose==='outwardShaka'||cue.fromPose==='outwardShaka';
+            const promise=cue.pose==='promise'||cue.pose==='outwardShaka'?1:cue.promise??0;
             part.fingers.forEach((chain,i)=>chain.forEach(({bone,axis,spread,rest},j)=>{
                 const target=rest.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,bends[i][j]));
-                if(spread&&promise&&(!adminArrestV005Enabled()||i!==0))target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
+                if(spread&&promise&&(shaka||!adminArrestV005Enabled()||i!==0))target.multiply(new T.Quaternion().setFromAxisAngle(spread,promise*(i===0?.26:.17)));
                 if(cue.weight>=1-1e-8)bone.quaternion.copy(target);else bone.quaternion.slerp(target,cue.weight);
             }));
             if(cue.pose==='threeFinger'){

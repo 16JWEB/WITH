@@ -9,8 +9,17 @@ export function createSantaQuest({admin=false,canAccess,canTest=()=>false,storag
  state=read();
  function testReady(){try{return admin&&canTest()&&canAccess()&&read()==='accepted'&&storage().getItem(testKey)==='1';}catch{return false;}}
  function completeForTest(){if(!admin||!canTest()||!canAccess()||read()!=='accepted')return false;try{storage().setItem(testKey,'1');return true;}catch{return false;}}
+ // Separate from the legacy count simulation: test completion grants no ordinary
+ // inventory reward, enters the normal learned state and is guarded at mutation time.
+ function finishForTest(){
+  if(!admin||!canTest()||!canAccess())return false;
+  const current=read();if(current===null)return false;if(current==='learned')return true;
+  try{storage().setItem(key,'learned');state='learned';}catch{return false;}
+  try{storage().removeItem(testKey);}catch{}
+  return true;
+ }
  async function refresh(){if(!canAccess())return null;if(pending)return pending;pending=(async()=>{try{const r=await Promise.all(SANTA_GAMES.map(([id])=>readGame(id)));counts=r.every(v=>v?.ok&&Number.isSafeInteger(v.count)&&v.count>=0)?r.map(v=>v.count):null;return counts;}catch{counts=null;return null;}finally{pending=null;}})();return pending;}
- return {key,get state(){return canAccess()?read():null;},get learned(){return canAccess()&&read()==='learned';},get counts(){return testReady()?SANTA_GAMES.map(()=>SANTA_TARGET):counts?.slice()??null;},get ready(){return testReady()||!!counts&&counts.every(n=>n>=SANTA_TARGET);},completeForTest,refresh,accept:()=>change('none','accepted'),async claim(){if(testReady()){const ok=change('accepted','received');if(ok)try{storage().removeItem(testKey);}catch{}return ok;}const c=await refresh();return !!c&&c.every(n=>n>=SANTA_TARGET)&&change('accepted','received');},learn:()=>change('received','learned')};
+ return {key,get state(){return canAccess()?read():null;},get learned(){return canAccess()&&read()==='learned';},get counts(){return testReady()?SANTA_GAMES.map(()=>SANTA_TARGET):counts?.slice()??null;},get ready(){return testReady()||!!counts&&counts.every(n=>n>=SANTA_TARGET);},completeForTest,finishForTest,refresh,accept:()=>change('none','accepted'),async claim(){if(testReady()){const ok=change('accepted','received');if(ok)try{storage().removeItem(testKey);}catch{}return ok;}const c=await refresh();return !!c&&c.every(n=>n>=SANTA_TARGET)&&change('accepted','received');},learn:()=>change('received','learned')};
 }
 // Angular, irregular rock: the support height follows the actual lowest vertex.
 // Rotation is in world space, not reset when the player changes facing.

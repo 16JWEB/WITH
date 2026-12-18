@@ -13,21 +13,23 @@ import {bindArrestOverheadFaceAccent} from './arrest2-overhead-face-accent.mjs?v
 
 import {bindArrestRebound} from './arrest2-rebound-accent.mjs?v=1';
 
+import {bindArrestHeadBeat} from './arrest2-head-beat-test.mjs?v=1';
+
 const loopPauseMs=1000, endingHoldMs=250;
 const audioFile=new URL('./assets/motion/arrest-41s.m4a',import.meta.url);
 
-export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true,overheadReview=true,meshReview=true,faceAccent=true,reboundReview=true}){
+export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,characterId='usagi',limbs,groundHeightAt=()=>0,coreReview=true,pelvisReview=true,overheadReview=true,meshReview=true,faceAccent=true,reboundReview=true,headBeatTest=false}){
     if(characterId==='apprentice'){
         if(!original?.parent)throw Error('수제자 골격을 찾을 수 없습니다.');
         const {bindApprenticeArrest}=await import('./apprentice-dance-admin.mjs?v=ground1');
-        const accent=faceAccent?bindArrestOverheadFaceAccent(T,original):null;
+        const accent=headBeatTest?bindArrestHeadBeat(T,original):faceAccent?bindArrestOverheadFaceAccent(T,original):null;
         const motion=await bindApprenticeArrest(T,original,original.parent,{canPlay,rootTravel:false});
         const rebound=reboundReview?bindArrestRebound(T,original):null;
         if(!accent&&!rebound)return motion;
-        return {...motion,reboundStats:rebound?.stats??null,apply(seconds){rebound?.clear();accent?.clear();motion.apply(seconds);accent?.apply(seconds);rebound?.apply(seconds);},dispose(){rebound?.clear();accent?.clear();motion.dispose();}};
+        return {...motion,headBeatRevision:accent?.revision??null,reboundStats:rebound?.stats??null,apply(seconds){rebound?.clear();accent?.clear();motion.apply(seconds);accent?.apply(seconds);rebound?.apply(seconds);},dispose(){rebound?.clear();accent?.clear();motion.dispose();}};
     }
     const nativeRig=characterId!=='usagi';
-    const accent=nativeRig&&faceAccent?bindArrestOverheadFaceAccent(T,original):null;
+    const accent=headBeatTest?bindArrestHeadBeat(T,original,nativeRig?null:limbs):nativeRig&&faceAccent?bindArrestOverheadFaceAccent(T,original):null;
     const patch=await loadArrestUpperBody(characterId);
     const overheadSource=nativeRig&&overheadReview?await loadOverheadReference():null;
     if(!canPlay())throw Error('Playback was cancelled');
@@ -63,17 +65,17 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
         motion.applyLoopTransition(progress);
         floorGuard?.apply(null);
     }:null;
-    return {duration:motion.duration,reboundStats:rebound?.stats??null,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,pelvisRevision:pelvis?.revision??null,pelvisStats:pelvis?.stats??null,overheadRevision:overhead?.revision??null,overheadStats:overhead?.stats??null,meshTargetRevision:meshTargets?.revision??null,meshTargetStats:meshTargets?.stats??null,apply,applyLoopTransition,dispose(){rebound?.clear();accent?.clear();meshTargets?.clear();pelvis?.clear();overhead?.clear();core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
+    return {duration:motion.duration,headBeatRevision:accent?.revision??null,reboundStats:rebound?.stats??null,upperBodyRevision:applyUpper?UPPER_BODY_REVISION:motion.upperBodyRevision??null,coreRevision:core?.revision??null,coreStats:core?.stats??null,pelvisRevision:pelvis?.revision??null,pelvisStats:pelvis?.stats??null,overheadRevision:overhead?.revision??null,overheadStats:overhead?.stats??null,meshTargetRevision:meshTargets?.revision??null,meshTargetStats:meshTargets?.stats??null,apply,applyLoopTransition,dispose(){rebound?.clear();accent?.clear();meshTargets?.clear();pelvis?.clear();overhead?.clear();core?.clear();applyUpper?.clear();floorGuard?.dispose();motion.dispose();original.updateWorldMatrix(true,true);}};
 
 }
 
-export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null,onError=()=>{}}){
+export async function startArrest2(T,{parent,original,canPlay,characterId='usagi',limbs,groundHeightAt,primedAudio=null,primedPlay=null,onError=()=>{},headBeatTest=false}){
     if(!canPlay())throw Error('Move to a clear area and stop moving');
     const audio=primedAudio??new Audio(audioFile);
     audio.preload='auto';
     // Owner visual review: V007/V008 overhead arm candidates cause shoulder/arm jitter.
     // Restore the pre-overhead V006 playback; keep the candidate layers available for offline review and preserve the pinky cue.
-    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt,overheadReview:false,meshReview:false});
+    const motion=await createArrest2Pose(T,{parent,original,canPlay,characterId,limbs,groundHeightAt,overheadReview:false,meshReview:false,headBeatTest});
     const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();
     carrier.name='Arrest2 rehearsal';
@@ -123,6 +125,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
         return {
             get active(){return active;},
             get time(){return audio.currentTime;},
+            get headBeatRevision(){return motion.headBeatRevision;},
             get upperBodyRevision(){return motion.upperBodyRevision;},
             get coreRevision(){return motion.coreRevision;},
             get pelvisRevision(){return motion.pelvisRevision;},

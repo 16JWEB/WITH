@@ -672,6 +672,16 @@ startupStep='게임 하우스 및 배경';
 const {upgradeScenery}=await import('./visual-upgrade.js?v=17-appearance-trial');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
+// Test world only: keep public Christmas, district 7, and Meadow unchanged.
+if(winter&&adminWorld&&hasAdminAccess()){
+ try{
+  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=7-readable-pinpoints');
+  const canals=buildStarlightCanals(T,{compact:compactGraphics});scene.add(canals.root);
+  obstacles.push(...canals.obstacles);
+  const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);canals.update(time,pos);};
+ }catch(error){console.warn('Christmas canal comparison unavailable',error);}
+}
+
 if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=64-wheelsteps':'./christmas-layout-release.js?v=15-wheelsteps');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
 if(worldAccess()){
  startupStep='위드스퀘어 광장';
@@ -5726,7 +5736,7 @@ function makeScarf(){
    point('위드스퀘어',72,57,Math.PI),
    point('위드패션 입구',59.8,68.35,Math.PI),
    point('빈집터',-72,-18,0),
-   point('4번 · 하우징 예정 구역',-45,0,-Math.PI/2)
+   (adminWorld?point('4번 · 별빛 운하',-100,-27,Math.PI/2):point('4번 · 하우징 예정 구역',-45,0,-Math.PI/2)),
   ]:[
    point('시작 지점',home.x,home.z,home.heading),
    point('중앙정원',0,8,Math.PI),
@@ -6072,7 +6082,7 @@ try{
   const {squareSpec}=await import('./with-square-admin.js?v=3');
   if(isWinter){
    const m=await import(adminWorld?'./christmas-layout-admin.js?v=64-wheelsteps':'./christmas-layout-release.js?v=15-wheelsteps');
-   return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS,rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
+   return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:adminWorld?m.ADMIN_WINTER_DISTRICTS.map(d=>d.number===4?{...d,name:'빈집터 · 별빛 운하'}:d):m.ADMIN_WINTER_DISTRICTS,rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
   }
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=appearance-lod-trial1':'./meadow-layout-release.js?v=empty-shop2');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};

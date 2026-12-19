@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs/promises';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import {createNeonBJumpContact} from '../world/neon-b-jump-contact.mjs';
 import {createStandingSoleSampler} from '../world/firestarter-standing-soles.mjs';
 import {danceRigProfile} from '../world/dance-rig-profiles.mjs';
 import {makeLimb} from '../world/rig-v3.js';
-const [deps,candidateDir,out]=process.argv.slice(2);
+const [deps,candidateDir,out,baselinePath]=process.argv.slice(2);
 const load=p=>import(pathToFileURL(path.join(deps,'three',p)).href);
 const T=await load('build/three.module.js');
 const {Parser}=await load('examples/jsm/libs/mmdparser.module.js');
@@ -79,11 +80,14 @@ async function fixture(characterId,id,bytes){
  pose.dispose();
  return frames;
 }
+const aPath=motionDir+'/duet-a-walkoff-023.motion';
+const base=baselinePath?await fs.readFile(baselinePath):execFileSync('git',['show','9f0c814:'+aPath],{cwd:repo});
+const candidate=await fs.readFile(candidateDir?path.join(candidateDir,'duet-a-kick.motion'):path.join(repo,aPath));
 const report=[];
 for(const characterId of ['leni','felix','apprentice','usagi']){
  const id='duet-a';
- const before=await fixture(characterId,id,await fs.readFile(path.join(repo,motionDir,id+'-walkoff-023.motion')));
- const after=await fixture(characterId,id,await fs.readFile(path.join(candidateDir,id+'-kick.motion')));
+ const before=await fixture(characterId,id,base);
+ const after=await fixture(characterId,id,candidate);
  const pick=(r,f)=>r.find(p=>p.f===f);
  const metrics=r=>[710,724,730].map(f=>{const p=pick(r,f),l=p.legs[0];return {f,ankleY:l.ankle[1],flex:l.flex,hipDistance:Math.hypot(...l.ankle.map((v,i)=>v-l.hip[i])),sole:p.sole};});
  let groundedDrift=0,hipDrift=0,maxContactDrop=0,maxBoneDist=0;

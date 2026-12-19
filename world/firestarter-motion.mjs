@@ -168,11 +168,13 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         return sum+delta(position(m['foot'+s.side]),position(toe[i]))
             .applyQuaternion(rig.getWorldQuaternion(new T.Quaternion()).invert()).z;
     },0);
-    const axisCorrection=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),footForward<0?Math.PI:0);
+    const calibratedForward=axes.forward;
+    const yaw=Array.isArray(calibratedForward)?Math.atan2(calibratedForward[0],calibratedForward[2]):footForward<0?Math.PI:0;
+    const axisCorrection=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw);
     const baseFacing=rig.getWorldQuaternion(new T.Quaternion());
     // VRoid faces -Z in bind space. Calibrate the head in the same anatomical
     // frame used by the source sampler, or the face can turn halfway around.
-    const headFacing=m.head?.name==='J_Bip_C_Head'?baseFacing.clone().multiply(axisCorrection):baseFacing;
+    const headFacing=(calibratedForward||m.head?.name==='J_Bip_C_Head')?baseFacing.clone().multiply(axisCorrection):baseFacing;
     const torso=basisDriver(T,m.pelvis,delta(position(m.pelvis),position(m.chest)),
                            delta(position(m.thighR),position(m.thighL)));
     const chestDrive=basisDriver(T,m.chest,delta(position(m.pelvis),position(m.chest)),

@@ -1,6 +1,7 @@
 // One runtime entry point. World, inventory, shop, preview and formation supply
 // the selected character's rig and a time from their existing audio clock.
 import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs';
+import {assertMeasuredDanceRigBinding} from './dance-rig-calibration.mjs';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-368';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
@@ -10,6 +11,7 @@ export async function createDancePose(T,options){
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
  const profile=requireDanceRigProfile(characterId),master=Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id];
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
+ assertMeasuredDanceRigBinding(profile,original);
  let pose;
  if(master.rules==='arrest2'){
   const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=common-dance-368');

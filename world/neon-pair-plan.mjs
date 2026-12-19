@@ -27,5 +27,5 @@ export function neonEarlyPairOffset(role, seconds) {
   // B advances during the approaching step, holds for the shoulder beat,
   // then gives the depth back on the next step; A stays in front.
   const forward=.20*ease(3.25,3.66)*(1-ease(4.91,5.55));
-  return [t>=3.40?0:.22-.34*ease(1.42,2.26)+.12*ease(2.79,3.40), forward];
+  return [t>=3.40?0:.22*(1-ease(2.96,3.40)), forward];
 }

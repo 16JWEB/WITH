@@ -1,17 +1,17 @@
 import {createNeonBOpeningLegs} from './neon-b-opening-legs.mjs?v=neon-b-legs-1';
 import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=neon-arm-return-ground-1';
-import {bindNeonReturnSway} from './neon-return-sway.mjs?v=neon-return-sway-1';
+import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=neon-reveal-389';
 import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=neon-b-upright-1';
 import {createNeonKneeAccent} from './neon-knee-accent.mjs?v=knee-1900-1';
-import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-settle-386';
+import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-planted-389';
 import {createNeonExitGrounding} from './neon-exit-grounding.mjs?v=neon-last-step1';
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-settle-386';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-settle-386';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-settle-386';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-planted-389';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-planted-389';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-planted-389';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
-import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-settle-386';
+import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-planted-389';
 
 const cache=new Map();
 export function loadDuetMotion(id){
@@ -35,6 +35,7 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const face=bindNeonFaceCompanion?.(original,id);
     const groundB=bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot:floorRoot??original.parent,groundHeightAt});
     const swing=bindNeonReturnSway(T,{id,original,characterId,stageYaw});
+    const plantedReveal=bindNeonBPlantedReveal(T,{id,original,characterId,stageYaw});
     const openingLegs=id==='duet-b'?createNeonBOpeningLegs(T,{original,characterId}):null;
     const openingUpright=id==='duet-b'?createNeonBOpeningUpright(T,{original,characterId}):null;
     const kneeAccent=createNeonKneeAccent(T,{id,original,characterId,limbs});
@@ -44,8 +45,8 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        swing?.restore();openingUpright?.restore();openingLegs?.restore();pose.apply(t);openingLegs?.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);groundB?.(t);swing?.(t);face?.apply(t);
-    },dispose(){try{face?.dispose();}finally{swing?.restore();openingUpright?.restore();openingLegs?.restore();pose.dispose();}}};
+        swing?.restore();plantedReveal?.restore();openingUpright?.restore();openingLegs?.restore();pose.apply(t);openingLegs?.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);groundB?.(t);plantedReveal?.(t);swing?.(t);face?.apply(t);
+    },dispose(){try{face?.dispose();}finally{swing?.restore();plantedReveal?.restore();openingUpright?.restore();openingLegs?.restore();pose.dispose();}}};
 }
 
 export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){
@@ -56,7 +57,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-settle-386');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

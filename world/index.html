@@ -28,6 +28,7 @@
 @media(any-pointer:coarse) and (max-width:360px){#touchControls{--jump-size:68px;--dash-size:56px;--action-gap:10px;--action-right:max(14px,env(safe-area-inset-right))}#joystick{left:max(12px,env(safe-area-inset-left));width:92px;height:92px}}
 @media(any-pointer:coarse) and (orientation:landscape){#touchControls{--jump-size:66px;--dash-size:62px;--action-bottom:max(16px,env(safe-area-inset-bottom));--action-gap:10px}}
 .mobile-help{display:none}
+ body.admin-world>main>.bar>.actions{display:none!important}
  @media(any-pointer:coarse){body:not(.admin-world) .actions{display:none}}
 @media(any-pointer:coarse){#touchControls{display:block}.desktop-help,.dpad,.desktop-jump{display:none}.mobile-help{display:block}#stage{height:clamp(280px,72vh,850px);height:clamp(280px,72svh,850px)}}
 @media(any-pointer:coarse) and (orientation:landscape){main{padding:6px 10px}header{margin-bottom:5px}#stage{height:calc(100vh - 44px);height:calc(100svh - 44px);min-height:180px}#joystick{width:102px;height:102px;bottom:12px}.bar{margin-top:6px}}
@@ -2058,6 +2059,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     const play=document.createElement('button');play.type='button';play.className='motion-preview-play';play.textContent='미리보기';play.dataset.motionPreviewKind=key;play.setAttribute('aria-label',name+' 미리보기');play.onclick=()=>chooseMotionPreview(key);controls.append(pick,play);row.append(controls);list.append(row);}syncMotionPreviewButtons();
    return;
   }
+  if(adminWorld&&!testWorldDanceCharacterAllowed()){const info=document.createElement("div");info.className="motion-pending";info.textContent="테스트 월드에서는 레니만 안무를 재생할 수 있어요.";list.append(info);return;}
   const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
   const allowedFor=id=>worldAccess()&&(allowed||DANCE_PRODUCTS[id]?.released===true);
   if(allowed)for(const [id,track] of Object.entries(DUET_TRACKS)){
@@ -5580,10 +5582,10 @@ function makeScarf(){
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
-     if(!previewActive||!academyPreviewMode||!worldAccess()||!(['firestarter','arrest2'].includes(id)||isDuetDance(id)&&adminWorld&&hasAdminAccess()))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
+     if(!previewActive||!academyPreviewMode||!worldAccess()||!testWorldDanceCharacterAllowed()||!(['firestarter','arrest2'].includes(id)||isDuetDance(id)&&adminWorld&&hasAdminAccess()))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
      resetPreviewItemIdle();previewIdleAt=previewIdleAge=0;clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:()=>{clearIdleCharacterPreview();return currentArrest2Preview();},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess(),canDuetAccess:()=>adminWorld&&hasAdminAccess(),duetTracks:DUET_TRACKS,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:()=>{clearIdleCharacterPreview();return currentArrest2Preview();},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess()&&testWorldDanceCharacterAllowed(),canDuetAccess:()=>adminWorld&&hasAdminAccess(),duetTracks:DUET_TRACKS,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}
@@ -5596,7 +5598,7 @@ function makeScarf(){
    // Do not animate or clone meshes for a preview that is intentionally hidden (owned dance or general items).
    const w=previewHost.clientWidth,h=previewHost.clientHeight;
    if(w<1||h<1||canvas.width<1||canvas.height<1){previewW=previewH=0;previewDirty=true;return;}
-   try{stepMotionPreview(performance.now());if(motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
+   try{stepMotionPreview(performance.now());if(testWorldDanceCharacterAllowed()&&motionTab==='dance'&&(academyPreviewMode||dialog.dataset.inventoryTab==='motion'))inlineDance?.step(performance.now());else if(inlineDance?.active)stopInlineDance?.();}catch(error){console.warn('Motion preview animation unavailable',error);if(previewMotionWasActive&&motionPreviewState)resetMotionPose(motionPreviewState);previewMotionWasActive=false;previewStatus.textContent='모션 미리보기 오류';}
    if(previewCanvas?.hidden){previewCanvas.hidden=false;previewDirty=true;}
    if(w!==previewW||h!==previewH){previewW=w;previewH=h;previewDirty=true;}
    if(previewAppearanceRevision!==appearanceRevision){syncCharacterShape(previewRig);if(fashionMode){const shoe=fashionPreviewItems.get('elsa-shoes');if(shoe){disposeElsa(shoe);fashionPreviewItems.delete('elsa-shoes');}syncFashionPreview();}else syncPreview();previewDirty=true;previewAppearanceRevision=appearanceRevision;}
@@ -5951,7 +5953,8 @@ function mountWorldUiToggle(){
  window.addEventListener('pagehide',()=>setHidden(false));
 }
 // Released dances require ownership; all unreleased dances remain administrator-only.
-function danceAccess(id){return worldAccess()&&(adminWorld?hasAdminAccess():(id==='firestarter'||id==='arrest2')&&DANCE_PRODUCTS[id]?.released===true&&ownsDance(id));}
+function testWorldDanceCharacterAllowed(){return !adminWorld||(originalPmxTest?.selected==='leni'&&!cloneFormation);}
+function danceAccess(id){return worldAccess()&&testWorldDanceCharacterAllowed()&&(adminWorld?hasAdminAccess():(id==='firestarter'||id==='arrest2')&&DANCE_PRODUCTS[id]?.released===true&&ownsDance(id));}
 function canMojiriDance(id=danceMode){
  return danceAccess(id)&&!rockActive&&loading.hidden&&canUseDoor()&&!seat&&!arcadeUI?.isOpen&&castClock.mode==='idle'&&!target&&!pendingBench&&!pendingDoor&&!pendingArcade&&!pendingRide&&!keys.size&&Math.hypot(stickX,stickY)<.001&&jump<=.001&&jumpId===null&&dashId===null; // UI windows and HUD visibility do not interrupt world dancing.
 }

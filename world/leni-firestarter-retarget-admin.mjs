@@ -1,5 +1,5 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
-import {loadFirestarterMotion,bindHumanoidFirestarter,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=firestarter-kick-flow-test1';
+import {loadFirestarterMotion,bindSharedLandmarkPose,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=firestarter-kick-flow-test1';
 import {defs} from './master-motion-admin.js';
 import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
 let pending=null;
@@ -61,9 +61,9 @@ function createLegacyLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},
 
 // All native world/preview/formation callers share the release loader above.
 // The old explicit legacy clip contract remains available for historical diagnostics.
-export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true}){
+export function createLeniFirestarter(T,{mesh,group,clip,canAccess,notify=()=>{},externalClock=false,rootTravel=true,characterId='leni'}){
  if(!clip?.positions)return createLegacyLeniFirestarter(T,{mesh,group,clip,canAccess,notify,externalClock,rootTravel});
- const pose=bindHumanoidFirestarter(T,mesh,clip,group,{rootTravel});
+ const pose=bindSharedLandmarkPose(T,{characterId,original:mesh,clip,floorRoot:group,rootTravel});
  const audio=externalClock?null:new Audio(FIRESTARTER_AUDIO);if(audio)audio.preload='auto';
  let active=false,gap=0,startAt=0,serial=0,media=false,wait=false,sampleTime=0,cycle=0,disposed=false,evaluations=0,hits=0,last=NaN;
  const restore=()=>{pose.dispose();last=NaN;};

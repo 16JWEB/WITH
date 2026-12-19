@@ -1,3 +1,6 @@
+import {loadDanceMaster} from './shared-dance-masters.mjs';
+import {bakeArrestReference} from './arrest-reference-retarget.mjs';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 import {polishScalars,polishQuaternions} from './arrest2-motion-polish.mjs?v=1';
 import {createLeniArrest2Fix} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
@@ -46,11 +49,13 @@ export function decodeLeniArrest2(T,buffer,rig){
     return new T.AnimationClip('체포2',frameCount/fps,channels);
 }
 
-export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false,pinkySide='right'}={}){
-    const source=new URL('./assets/motion/leni-arrest2.motion?v=arrest-support-v004',import.meta.url);
-    const [response,headTrack]=await Promise.all([fetch(source),loadArrest2Head()]);
-    if(!response.ok)throw Error('Leni motion unavailable');
-    const clip=decodeLeniArrest2(T,adminArrestV005Buffer(await response.arrayBuffer(),'leni'),rig);
+const generatedReference=new WeakMap();
+export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false,pinkySide='right',referenceRest=requireDanceRigProfile('leni').referenceRest}={}){
+    const [master,headTrack]=await Promise.all([loadDanceMaster('arrest2'),loadArrest2Head()]);
+    let byProfile=generatedReference.get(T);if(!byProfile){byProfile=new WeakMap();generatedReference.set(T,byProfile);}
+    let raw=byProfile.get(referenceRest);
+    if(!raw){raw=bakeArrestReference(T,master.clip,referenceRest);byProfile.set(referenceRest,raw);}
+    const clip=decodeLeniArrest2(T,adminArrestV005Buffer(raw,'leni'),rig);
     const review=adminArrestV005Enabled();
     const snapshot=review?rig.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()})):null;
     // AnimationMixer may skip rewriting an unchanged sample even though a

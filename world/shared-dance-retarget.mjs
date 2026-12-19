@@ -49,8 +49,8 @@ for(const side of ['L','R']){
     for(const name of fingerNames)for(let j=1;j<=3;j++)vroidAliases[name+j+side]='J_Bip_'+side+'_'+(name==='Pinky'?'Little':name)+j;
 }
 
-export function resolveDanceSkeleton(rig){
-    const explicit=rig.userData.motionBones??{}, bones=new Map(), repeated=new Set();
+export function resolveDanceSkeleton(rig,profileMapping={}){
+    const explicit={...profileMapping,...rig.userData.motionBones}, bones=new Map(), repeated=new Set();
     rig.traverse(bone=>{
         if(!bone.isBone)return;
         const key=norm(bone.name);
@@ -60,7 +60,7 @@ export function resolveDanceSkeleton(rig){
     const mapping={};
     for(const [key,choices] of Object.entries({...aliases,...fingerKeys})){
         const selected=typeof explicit[key]==='string'
-            ? rig.getObjectByName(explicit[key])
+            ? (rig.getObjectByName(explicit[key])??(!repeated.has(norm(explicit[key]))?bones.get(norm(explicit[key])):undefined))
             : [...choices,vroidAliases[key]].filter(Boolean).map(norm).filter(candidate=>!repeated.has(candidate)).map(candidate=>bones.get(candidate)).find(Boolean);
         if(selected?.isBone)mapping[key]=selected;
     }

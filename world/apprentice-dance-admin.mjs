@@ -1,26 +1,9 @@
-import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=vroid-dance1';
+import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs';
+import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 // Animate the approved skinned VRoid asset in place; never swap its mesh or share PMX local axes.
-import {bindHumanoidFirestarter} from './firestarter-motion.mjs?v=vroid-dance1';
-import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
-import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
-import {ARREST2_SOURCE} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
-import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=vroid-dance1';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {arrest2HandCue,arrest2FingerAngles,turnArrest2PalmUp,arrest2PalmUpWeight,easeArrest2LeftArmOut,rollArrest2LeftWrist} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
-
-let arrestSource;
-async function loadArrest(T){
- arrestSource??=fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)).then(async r=>{
-  if(!r.ok)throw Error('체포 공통 원본을 불러올 수 없습니다.');
-  const clip=decodeSharedDance(adminArrestV005Buffer(await r.arrayBuffer(),'shared'));
-  if(clip.fps!==ARREST2_SOURCE.fps||clip.count!==ARREST2_SOURCE.frames)throw Error('체포 시간축 불일치');
-  const support=new Uint8Array(clip.count*3);
-  for(const [side,ranges] of ARREST2_SOURCE.contact.entries())for(const [a,b] of ranges){
-   for(let k=a;k<b;k++)support[k*3+side]=Math.max(support[k*3+side],Math.round(255*Math.min(1,(k-a+1)/4,(b-k)/4)));
-  }
-  return {...clip,cuts:ARREST2_SOURCE.cuts,support,positions:polishMasterPositions(T,clip.positions,clip.count)};
- }).catch(e=>{arrestSource=null;throw e;});
- return arrestSource;
-}
 
 // A curl uses each actual finger's bind direction and its own palm normal.
 function bindHandCues(T,rig){
@@ -54,11 +37,11 @@ function bindHandCues(T,rig){
 }
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 export async function bindApprenticeArrest(T,rig,floorRoot,{canPlay=()=>true,rootTravel=true}={}){
- const [clip,headTrack]=await Promise.all([loadArrest(T),loadArrest2Head()]);
+ const [clip,headTrack]=await Promise.all([loadArrestLandmarkMotion(T),loadArrest2Head()]);
  if(!canPlay())throw Error('재생 준비 중 취소');
  rig.updateWorldMatrix(true,true);
  const neck=rig.getObjectByName('J_Bip_C_Neck'),neckRest=neck.quaternion.clone();
  const head=bindArrest2Head(T,rig,headTrack);
- const cues=bindHandCues(T,rig),motion=withApprenticeGroundBind(rig,()=>bindHumanoidFirestarter(T,rig,clip,floorRoot,{rootTravel}));
+ const cues=bindHandCues(T,rig),motion=withApprenticeGroundBind(rig,()=>bindSharedLandmarkPose(T,{characterId:'apprentice',original:rig,clip,floorRoot,rootTravel}));
  return {duration:motion.duration,upperBodyRevision:'vroid-source-hand-head1',apply(seconds){motion.apply(seconds);head(seconds);cues(seconds);},dispose(){neck.quaternion.copy(neckRest);motion.dispose();}};
 }

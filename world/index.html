@@ -412,7 +412,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=arrest-wrist-rollback-363242');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=grounded-mages-364243');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -510,7 +510,7 @@ function renderWorldScene(forceShadow=false){
  const mode=floorContactMode?.({selected:originalPmxTest?.selected,rigVisible:rig.visible,visible:player.visible,rockActive,towerMode,rideState});
  // Render floor contact each frame in every world, even where sunlight
  // shadows are unavailable. This does not enable anyone's self-shadow.
- const fallback=mode&&mode!=='usagi'?{apprentice:mode==='apprentice',hovering:!originalPmxTest?.apprenticeDancing,jump:Math.max(0,jump)}:null;
+ const fallback=mode&&mode!=='usagi'?{apprentice:mode==='apprentice',jump:Math.max(0,jump)}:null;
  // The movement system already knows the supported seat. Sample only that
  // footprint, never raycast every prop or confuse vault clearance with a top.
  const board=mode&&(seat?.bench||benchSupport||benchExit);
@@ -603,7 +603,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
- if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=walkable-rug1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
+ if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=grounded-mages1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearmirror2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
  if(!winter&&isGameHouse&&worldAccess())try{
@@ -715,7 +715,7 @@ if(worldAccess()){
 }
 if(!winter&&worldAccess()){
  try{
-  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,publicWizardAnchor,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=polaris-a1');
+  const {buildMeadowWizard,resolveWizardPosition,validWizardPosition,publicWizardAnchor,WIZARD_POSITION_KEY}=await import('./meadow-wizard-admin.js?v=polaris-a1-grounded1');
   const options={spawn,obstacles:obstacles.slice(),roads:expansion.layout.roads,limit:mapLimit,walkable:p=>!lakeBoundary||lakeBoundary.clear(p,p,1.1)};
   let stored=null;if(adminWorld)try{stored=JSON.parse(localStorage.getItem(WIZARD_POSITION_KEY)||'null');}catch{}
   const candidate=adminWorld&&savedCheckpoint?.map==='meadow'&&!savedCheckpoint.house?savedCheckpoint.position:null;
@@ -6082,7 +6082,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=pixal-walker-pack5-firestarter-kick-flow-test1-floor1');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=pixal-walker-pack5-firestarter-kick-flow-test1-floor1-grounded1');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),canSwitch:()=>canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();const savedNormal=normalFormStore.read();if(savedNormal!=='usagi'&&santaQuest.learned&&reagentReady&&reagentStates[savedNormal]==='learned'){polyTransformBusy=true;try{const restored=await originalPmxTest.select(savedNormal);if(!restored)originalPmxTest.restore();}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}window.addEventListener('focus',()=>{void refreshReagents();});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

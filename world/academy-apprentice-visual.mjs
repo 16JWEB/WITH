@@ -128,6 +128,8 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   for(let i=0;i<4;i++){const fx=(i-1.5)*.028,spread=(i-1.5)*.014,len=[.067,.091,.086,.063][i];const a=[fx,.045,0],b=[fx+spread*.55,.045+len*.58,.009],c=[fx+spread,.045+len,.029];limb(hand,skin,a,b,.013,.011);ball(hand,skin,...b,.011,.011,.011);limb(hand,skin,b,c,.011,.008);ball(hand,skin,...c,.008,.009,.008);}
   limb(hand,skin,[-d*.043,-.012,.008],[-d*.083,.032,.025],.020,.014);limb(hand,skin,[-d*.083,.032,.025],[-d*.09,.062,.045],.014,.010);
  }
+ const fallbackSoleY=Math.min(...legs.map(leg=>new T.Box3().setFromObject(leg,true).min.y));
+ model.position.y=-fallbackSoleY;
  // Hand magic, held slightly above the palms; no actual gameplay or collision changes.
  const haloSize=48,haloPixels=new Uint8Array(haloSize*haloSize*4);for(let y=0;y<haloSize;y++)for(let x=0;x<haloSize;x++){const r=Math.hypot((x+.5-haloSize/2)/(haloSize/2),(y+.5-haloSize/2)/(haloSize/2)),i=(y*haloSize+x)*4;haloPixels[i]=255;haloPixels[i+1]=112;haloPixels[i+2]=218;haloPixels[i+3]=Math.round(170*Math.max(0,1-r)**2);}const haloTexture=new T.DataTexture(haloPixels,haloSize,haloSize);haloTexture.needsUpdate=true;
  const haloMat=new T.SpriteMaterial({map:haloTexture,transparent:true,depthWrite:false,blending:T.AdditiveBlending});const coreMat=new T.MeshBasicMaterial({color:0xffe2f6});
@@ -138,7 +140,9 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   space=new T.Group();space.position.set(x,0,z);room.root.add(space);
   const rugRadius=3.8,rugThickness=.025,rugCenterY=.015;
   mesh(space,new T.CylinderGeometry(rugRadius,rugRadius,rugThickness,48),mat(0xcbb3e8),0,rugCenterY,0);
-  (room.walkableSurfaces??=[]).push({x,z,r:rugRadius,y:rugCenterY+rugThickness/2});
+  const rugTop=rugCenterY+rugThickness/2;
+  (room.walkableSurfaces??=[]).push({x,z,r:rugRadius,y:rugTop});
+  root.position.y=rugTop;
   const ring=mesh(space,new T.TorusGeometry(3.6,.025,8,48),gold,0,.035,0);ring.rotation.x=-Math.PI/2;
   const inner=mesh(space,new T.TorusGeometry(1.25,.018,8,32),glow,0,.038,0);inner.rotation.x=-Math.PI/2;
   // Bookshelf and potion stand behind the NPC, outside the approach path.
@@ -200,7 +204,7 @@ export function buildApprenticeVisual(T,{room,x,z,optimize=true,loadApprovedMode
   model.visible=false;approved={scene,hands,visualOrbs,groundY:scene.position.y};
   root.userData.apprenticeAppearance="approved";
  }
- function update(t,{dancing=false}={}){const beat=t*2.6;model.position.y=.012*(1+Math.sin(beat*2));model.rotation.z=.022*Math.sin(beat);head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){root.userData.apprenticeDancing=dancing;const {scene,hands,visualOrbs,groundY}=approved;for(const o of visualOrbs)o.visible=!dancing;scene.position.y=groundY+(dancing?0:.009*(1+Math.sin(beat*2)));scene.updateWorldMatrix(true,false);if(!dancing)visualOrbs.forEach((o,i)=>{const {contact}=hands[i];const p=new T.Vector3(),joint=new T.Vector3();for(const bone of contact)p.add(bone.getWorldPosition(joint));p.multiplyScalar(1/contact.length);root.worldToLocal(p);o.position.copy(p);o.position.y+=.145+.02*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
+ function update(t,{dancing=false}={}){const beat=t*2.6;head.rotation.y=.045*Math.sin(t*.8);longHair.rotation.z=.012*Math.sin(beat);arms[0].rotation.z=-.13+.06*Math.sin(beat);arms[1].rotation.z=.13-.06*Math.sin(beat);arms[0].rotation.x=.08*Math.sin(beat);arms[1].rotation.x=-.08*Math.sin(beat);handOrbs.forEach((o,i)=>{o.position.y=.23+.035*Math.sin(beat+i);o.rotation.y=t*.8+i;const pulse=.92+.10*Math.sin(t*3+i);o.scale.setScalar(pulse);});if(approved){root.userData.apprenticeDancing=dancing;const {scene,hands,visualOrbs,groundY}=approved;for(const o of visualOrbs)o.visible=!dancing;scene.position.y=groundY;scene.updateWorldMatrix(true,false);if(!dancing)visualOrbs.forEach((o,i)=>{const {contact}=hands[i];const p=new T.Vector3(),joint=new T.Vector3();for(const bone of contact)p.add(bone.getWorldPosition(joint));p.multiplyScalar(1/contact.length);root.worldToLocal(p);o.position.copy(p);o.position.y+=.145+.02*Math.sin(beat+i);o.rotation.y=t*.8+i;o.scale.copy(handOrbs[i].scale);});}if(crystal){crystal.rotation.y=t*.8;crystal.position.y=1.85+.09*Math.sin(t*1.8);}}
  const retired=new Set();const countMeshes=g=>{let n=0;g?.traverse(o=>{if(o.isMesh)n++;});return n;};const unbatched=g=>{const n=countMeshes(g);return {before:n,after:n};};const modelBatch=optimize?batchApprenticeMeshes(T,model,new Set(),retired):unbatched(model),spaceBatch=optimize&&space?batchApprenticeMeshes(T,space,new Set([crystal]),retired):unbatched(space);
  model.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});space?.traverse(o=>{if(o.isMesh)retired.delete(o.geometry);});for(const g of retired)g.dispose();
  root.userData.visualBatch={before:modelBatch.before+spaceBatch.before,after:modelBatch.after+spaceBatch.after};

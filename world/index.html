@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-planted-389');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=inventory-coexist-390');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1760,7 +1760,7 @@ function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?
  }
  attachStagePanelDrag(skillPanel,skillPanel.querySelector(':scope > small'));attachStagePanelDrag(destinationPanel,destinationPanel.querySelector('.destination-heading'));
  function menuIsOpen(){return !skillPanel.hidden||!destinationPanel.hidden;}
- function blockingWorldDialog(){return document.querySelector('dialog[open]:not(#avatarInventory)');}
+ function blockingWorldDialog(){return document.querySelector(adminWorld?'dialog[open]:not(#avatarInventory)':'dialog[open]');}
 function menu(open){polyChoices.hidden=true;polyChoices.style.display='none';if(clonePreviewChoices){clonePreviewChoices.hidden=true;clonePreviewChoices.style.display='none';}syncPortalSkill();skillPanel.hidden=!open;destinationPanel.hidden=true;skillToggle.setAttribute('aria-expanded',String(open));if(open)skillHint.textContent=defaultSkillHint;}
 function openDestinations(){
  if(!portalLearned()){menu(true);return;}
@@ -1801,12 +1801,12 @@ function startMagic(mapId){if(rockActive){setSkillHint('기본 우사기로 돌�
  windFX?.clear();skateWindFX?.clear();selectedDestination=chosen.id;resetCastMotion();selectCastMotion();articulatedRig.sync();if(activeCastMotion.id===CHARGE.id)chargeEffects.start();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
 syncPortalSkill();
-skillToggle.addEventListener('click',()=>{if(worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!blockingWorldDialog())menu(!menuIsOpen());});
+skillToggle.addEventListener('click',()=>{if(!adminWorld||worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!blockingWorldDialog())menu(!menuIsOpen());});
 skillButton.addEventListener('click',openDestinations);
 destinationBack.addEventListener('click',()=>menu(true));
 window.addEventListener('keydown',e=>{
  if(worldShortcut(e)==='k'&&!e.repeat&&shortcutAllowed(e)&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!blockingWorldDialog()){e.preventDefault();menu(!menuIsOpen());}
- if(e.key==='Escape'&&!e.defaultPrevented&&!blockingWorldDialog()){if(cancelMagic())e.preventDefault();if(menuIsOpen()){menu(false);e.preventDefault();}}
+ if(e.key==='Escape'){if(!adminWorld){if(cancelMagic())e.preventDefault();menu(false);}else if(!e.defaultPrevented&&!blockingWorldDialog()){if(cancelMagic())e.preventDefault();if(menuIsOpen()){menu(false);e.preventDefault();}}}
 });
 function beginArrival(){castClock.arrive();articulatedRig.sync();portalEffects.arrive();skillButton.disabled=true;}
 function updateMagic(dt){
@@ -5420,8 +5420,8 @@ function makeScarf(){
   }
   // Keep these floating controls in the same stacking context so the menu and
   // skills remain clickable even where their windows overlap.
-  stage.append(dialog);
-  const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'),{reserveTop:()=>document.getElementById('worldMenuButtons').getBoundingClientRect().bottom+5});
+  (adminWorld?stage:document.body).append(dialog);
+  const {fitWindow,endWindowDrag}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'),{reserveTop:adminWorld?()=>document.getElementById('worldMenuButtons').getBoundingClientRect().bottom+5:null});
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   let selectedBagItem=null,bagAnchor=null,bagMode=null;
   const bagSetColors={royal:'#f2dda3',christmas:'#f4c6cd',pikachu:'#f7ed98',elsa:'#c6e6fa',moon:'#f5d2e9',gamst:'#c7e9d9',mojiri:'#d9c6ef'};
@@ -5861,7 +5861,7 @@ function makeScarf(){
   // This is a non-modal fitting window: movement keys remain gameplay keys even when a button has focus.
   // Enter/Tab remain available for keyboard selection of inventory controls.
   dialog.addEventListener('keydown',e=>{
-   if(worldShortcut(e)==='i'&&shortcutAllowed(e)){
+   if(!adminWorld&&e.key==='Escape'||worldShortcut(e)==='i'&&shortcutAllowed(e)){
     e.stopPropagation();e.preventDefault();if(!e.repeat)dialog.close();return;
    }
    const k=key(e);
@@ -5869,7 +5869,7 @@ function makeScarf(){
     e.stopPropagation();e.preventDefault();if(!e.repeat)press(k);return;
    }
    // Keep world shortcuts available; do not swallow K (skills) and F (bench).
-   if(e.key!=='Escape'&&!['k','f'].includes(worldShortcut(e)))e.stopPropagation();
+   if((!adminWorld||e.key!=='Escape')&&!['k','f'].includes(worldShortcut(e)))e.stopPropagation();
   });
   dialog.addEventListener('keyup',e=>{const k=key(e);if(allowed.has(k))release(k);e.stopPropagation();});
   function open(){
@@ -5882,7 +5882,7 @@ function makeScarf(){
   }
   openSpellInventory=()=>{if(!avatarAccess()||!portalBook)return;if(!dialog.open)open();if(dialog.open){showSpellInventory();dialog.scrollTop=0;}};
   toggle.onclick=()=>{if(dialog.open)dialog.close();else open();};
-  window.addEventListener('keydown',e=>{if(worldShortcut(e)==='i'&&!e.repeat&&shortcutAllowed(e)){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&!e.defaultPrevented&&dialog.open&&!blockingWorldDialog()){e.preventDefault();dialog.close();}});
+  window.addEventListener('keydown',e=>{if(worldShortcut(e)==='i'&&!e.repeat&&shortcutAllowed(e)){e.preventDefault();if(dialog.open)dialog.close();else open();}else if(e.key==='Escape'&&dialog.open&&(!adminWorld||!e.defaultPrevented&&!blockingWorldDialog())){if(adminWorld)e.preventDefault();dialog.close();}});
   refresh();refreshPolyInventory=()=>{refresh();refreshPresets();refreshSpellbook();if(dialog.open)previewStatus.textContent=avatarFitLocked()?fitNote():'';};
   refreshGiftInventory=()=>{apply();syncPreview();refresh('크리스마스 선물 획득');for(const fn of ownedListeners)try{fn();}catch{}};
   window.addEventListener('storage',e=>{if(e.key===christmasGiftStore.key&&christmasGiftStore.read()){if(christmasGiftStore.opened)christmasGift?.open();refreshGiftInventory?.();}});
@@ -6311,9 +6311,9 @@ try{
   toggle.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||blockingWorldDialog())return;const open=!host.classList.contains('is-open');if(open)menu(false);setOpen(open);});
   quest.addEventListener('click',()=>{if(!mapToggle)return;mapToggle.click();const d=document.getElementById('withWorldMap');const q=d?.querySelector('.wm-quest-toggle');if(d?.open&&q&&!q.hidden&&q.getAttribute('aria-expanded')!=='true')q.click();});
   document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))setOpen(false);});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!blockingWorldDialog()&&host.classList.contains('is-open')){e.preventDefault();setOpen(false);toggle.focus({preventScroll:true});}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&host.classList.contains('is-open')&&(!adminWorld||!e.defaultPrevented&&!blockingWorldDialog())){if(adminWorld)e.preventDefault();setOpen(false);toggle.focus({preventScroll:true});}});
   const priorBack=window.withWorldBackAction;
-  window.withWorldBackAction=()=>{if(photoMode?.leave())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
+  window.withWorldBackAction=()=>{if(photoMode?.leave())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(adminWorld&&!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
   try{
    const {mountPhotoMode}=await import('./photo-mode.mjs?v=2-character-orbit');
    const photoAllowed=()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!document.querySelector('dialog[open]')&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';

@@ -2,12 +2,26 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-const origin='http://127.0.0.1:19876',out=process.env.INVENTORY_SKILL_EVIDENCE;
+import http from 'node:http';
+const out=process.env.INVENTORY_SKILL_EVIDENCE,repo=process.cwd();
+const types={'.html':'text/html','.mjs':'application/javascript','.js':'application/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.m4a':'audio/mp4'};
+const server=http.createServer(async(req,res)=>{
+ try{
+  let url=new URL(req.url,'http://127.0.0.1'),name=decodeURIComponent(url.pathname);
+  if(name.endsWith('/'))name+='index.html';
+  const file=path.resolve(repo,'.'+name);
+  if(!file.startsWith(repo+path.sep))throw Error('outside workspace');
+  const body=await fs.readFile(file);res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');res.end(body);
+ }catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--disable-software-rasterizer']});
 try{
  for(const {label,viewport,hasTouch,admin,house} of [
   {label:'desktop',viewport:{width:1320,height:860},hasTouch:false,admin:true,house:'motion-academy'},
-  {label:'portrait',viewport:{width:390,height:844},hasTouch:true,admin:false,house:null},
+  {label:'portrait',viewport:{width:390,height:844},hasTouch:true,admin:true,house:null},
+  {label:'official',viewport:{width:1280,height:840},hasTouch:false,admin:false,house:null},
   {label:'landscape',viewport:{width:844,height:390},hasTouch:true,admin:true,house:null},
  ]){
   const context=await browser.newContext({viewport,isMobile:hasTouch,hasTouch,deviceScaleFactor:1});
@@ -20,12 +34,23 @@ try{
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/__inventory_skill__');
-  await page.locator('#world').evaluate((e,{admin,house})=>{e.src='/world/?map=meadow&ui=2'+(admin?'&admin=1':'')+(house?'&house='+house:'');},{admin,house});
+  const nav=page.waitForRequest(r=>r.isNavigationRequest()&&new URL(r.url()).pathname==='/world/');
+  await page.locator('#world').evaluate((e,{admin,house})=>{e.src='/world/?map=meadow&ui=2'+(admin?'&admin=1':'')+(house?'&house='+house:'');},{admin,house});await nav;
   const f=page.frameLocator('#world'), inv=f.locator('#avatarInventory'), menu=f.locator('#worldMenuToggle'), skill=f.locator('#skillToggle'),panel=f.locator('#skillPanel');
   const use=locator=>hasTouch?locator.tap({timeout:20000}):locator.click({timeout:20000});
+  await f.locator('#loading').waitFor({state:'attached',timeout:120000});
   await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
   await use(menu);await use(f.locator('#avatarToggle'));await inv.waitFor({state:'visible'});
   assert.equal(await inv.evaluate(e=>e.matches(':modal')),false);
+  if(!admin){
+   assert.equal(await inv.evaluate(e=>e.parentElement===e.ownerDocument.body),true);
+   await menu.evaluate(e=>e.click());
+   assert.equal(await menu.getAttribute('aria-expanded'),'false','official modal policy changed');
+   assert(await inv.isVisible());
+   assert.deepEqual(errors,[]);
+   console.log('official inventory remains on its existing routing');
+   await context.close();continue;
+  }
   const original=await inv.boundingBox();
   await use(menu);
   assert.equal(await menu.getAttribute('aria-expanded'),'true');
@@ -62,4 +87,4 @@ try{
   console.log(label, 'inventory/menu/skills coexistence, hit targets, close order and routing verified');
   await context.close();
  }
-}finally{await browser.close();}
+}finally{await browser.close();await new Promise(r=>server.close(r));}

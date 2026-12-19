@@ -1007,7 +1007,7 @@ export function buildNorthPreview(T){
   aurora.add(buildExtraAurora(T,uniforms,compact));
   root.add(aurora);aurora.visible=false;
   return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day',lighting=null){
-   park.update(t,night,pos);tower.updateLighting(t,'night',pos);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
+   park.update(t,night,pos);tower.updateLighting(t,'night',pos,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
    if(lighting){
     const {hemisphere,sun,sky}=lighting;
     if(sky?.uniforms?.auroraClock){sky.uniforms.auroraClock.value=t;sky.uniforms.auroraStrength.value=night?1:0;}
@@ -1193,6 +1193,14 @@ export function planAuroraGroup({mode,level,progress,origin,heading,offsets,spec
   }
   return result;
 }
+// Keep existing near lighting; the bounded boost makes a subpixel ribbon
+// readable across the canal without increasing world illumination.
+export function winterLandmarkGlow(viewer, anchor, night) {
+ if(!Number.isFinite(viewer?.x)||!Number.isFinite(viewer?.z)||!Number.isFinite(anchor?.x)||!Number.isFinite(anchor?.z))return 0;
+ const d=Math.hypot(viewer.x-anchor.x,viewer.z-anchor.z);
+ const smooth=(a,b)=>{const u=Math.max(0,Math.min(1,(d-a)/(b-a)));return u*u*(3-2*u);};
+ return smooth(42,106)*(1-smooth(205,295))*(night?1:.48);
+}
 export function buildCrystalTower(T){
  const spec=TOWER_SPEC,H=spec.height,root=new T.Group(),obstacles=[];root.name='Aurora crystal observation tower · premium stage 6';root.position.set(spec.x,0,spec.z);
  const metal=new T.MeshStandardMaterial({color:0xc8d8e5,metalness:.58,roughness:.32}),gold=new T.MeshStandardMaterial({color:0xd9bd83,metalness:.45,roughness:.32}),wood=new T.MeshStandardMaterial({color:0x9f7352,roughness:.85}),snow=new T.MeshStandardMaterial({color:0xe8f2fc,roughness:.78}),glass=new T.MeshStandardMaterial({color:0xa7d9ee,transparent:true,opacity:.18,depthWrite:false,roughness:.18,metalness:.08,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({color:0xffd98e,toneMapped:false});
@@ -1211,7 +1219,7 @@ export function buildCrystalTower(T){
  const warm=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),cool=new T.MeshBasicMaterial({color:0xd0f1ff,toneMapped:false});
  // Reuse the four original instanced vertical strips. The glow travels along
  // their true height in the shader; no moving mesh, per-frame texture or light.
- const lineUniforms={brightness:{value:.94},liftHeight:{value:0},liftDirection:{value:1},liftActive:{value:0},shaftHeight:{value:H},warmColor:{value:new T.Color(0xffd397)}};
+ const lineUniforms={brightness:{value:.94},reach:{value:0},liftHeight:{value:0},liftDirection:{value:1},liftActive:{value:0},shaftHeight:{value:H},warmColor:{value:new T.Color(0xffd397)}};
  const shaftLine=new T.ShaderMaterial({uniforms:lineUniforms,toneMapped:false,
   vertexShader:`
    varying float vHeight;
@@ -1224,7 +1232,7 @@ export function buildCrystalTower(T){
     gl_Position=projectionMatrix*modelViewMatrix*p;
    }`,
   fragmentShader:`
-   uniform float brightness,liftHeight,liftDirection,liftActive,shaftHeight;
+   uniform float brightness,reach,liftHeight,liftDirection,liftActive,shaftHeight;
    uniform vec3 warmColor;varying float vHeight;
    void main(){
     float d=vHeight-liftHeight;
@@ -1232,7 +1240,7 @@ export function buildCrystalTower(T){
     float core=exp(-q*q);
     float trail=exp(-tr*tr);
     float endFade=smoothstep(0.0,0.8,vHeight)*smoothstep(0.0,0.8,shaftHeight-vHeight);
-    float intensity=clamp(brightness*(.79+.11*endFade)+liftActive*(.36*core+.17*trail),0.0,1.0);
+    float intensity=clamp(brightness*(.79+.11*endFade)+reach*.12*endFade+liftActive*(.36*core+.17*trail),0.0,1.0);
     gl_FragColor=vec4(warmColor*intensity,1.0);
     #include <colorspace_fragment>
    }`});
@@ -1505,14 +1513,14 @@ export function buildCrystalTower(T){
  pools.instanceMatrix.needsUpdate=true;pools.computeBoundingSphere();root.add(pools);
  // Smooth time-of-day transitions. Glass optics remain restrained at every time.
  // Continuous soft gold halos, based on the same view-facing ribbon as the tree tinsel.
- const haloMat=new T.ShaderMaterial({uniforms:{strength:{value:1},tint:{value:new T.Color(0xffb840)}},
+ const haloMat=new T.ShaderMaterial({uniforms:{strength:{value:1},reach:{value:0},tint:{value:new T.Color(0xffb840)}},
   vertexShader:`
-   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;uniform float reach;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.0);
     vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
     vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
-    p.xyz+=normalize(across)*stripUV.x*stripUV.y+viewDir*.018;
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y*(1.0+.95*reach)+viewDir*.018;
     vStrip=stripUV;gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
@@ -1561,7 +1569,7 @@ export function buildCrystalTower(T){
  const queue=buildBoardingCord(T,{x:0,z:spec.entryZ-spec.z-1.15,yaw:Math.PI/2});root.add(queue.root);
  for(const o of [...kiosk.obstacles,...queue.obstacles])obstacles.push({...o,x:o.x+spec.x,z:o.z+spec.z,cameraSpheres:o.cameraSpheres.map(p=>({...p,x:p.x+spec.x,z:p.z+spec.z}))});
  let queueOpen=false;
- function updateLighting(time,phase='night',viewer=null){
+ function updateLighting(time,phase='night',viewer=null,landmarkNight=(phase==='night')){
   const t=Number.isFinite(time)?time:0,dt=lastLightTime===null?1:Math.max(0,Math.min(.1,t-lastLightTime));lastLightTime=t;queue.update(t,queueOpen);
   arrivalAge=Math.min(3,arrivalAge+dt);
   // setCab is only called during rides; extinguish the trailing highlight if
@@ -1573,7 +1581,9 @@ export function buildCrystalTower(T){
   if(accent!==previousAccent){for(const {mat,gain,base} of lightingMats){if(previousAccent>=0&&mat!==deckWarm&&mat!==deckCool)continue;mat.color.copy(base).multiplyScalar(Math.min(1,(.13+.87*lightLevel)*gain+((mat===deckWarm||mat===deckCool)?accent:0)));}previousAccent=accent;}
   // Gift chest's soft pulse and continuous gold edge glow; no additional point lights or shadow maps.
   const shimmer=.5+.5*Math.sin(t*2.1),near=viewer&&Number.isFinite(viewer.x)&&Number.isFinite(viewer.z)?Math.hypot(viewer.x-spec.x,viewer.z-spec.z):0,fade=Math.max(0,Math.min(1,(44-near)/18));
-  haloMat.uniforms.strength.value=(.85+.12*shimmer+.30*accent)*(.55+.45*fade);
+  const reach=winterLandmarkGlow(viewer,spec,landmarkNight);
+  lineUniforms.reach.value=haloMat.uniforms.reach.value=reach;
+  haloMat.uniforms.strength.value=(.85+.12*shimmer+.30*accent)*(.55+.45*fade+.44*reach);
   poolMat.opacity=(.28+.07*shimmer)*lightLevel*lightLevel*fade;
   const y=Number.isFinite(viewer?.y)?viewer.y:0,atTop=y>H-4,upperFloor=y>H+2.8;
   cabinLamp.intensity=18+1.4*shimmer;
@@ -1749,7 +1759,7 @@ export function buildWinterLandPreview(T){
  function update(t,night,pos){
   clock.update(t,night);
   rides.advance(t);updateCord(t);
-  wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'));
+  wheel.update(rides.time('wheel'),night,rides.docked('wheel')||rides.occupied('wheel'),pos);
   carousel.update(rides.time('carousel'),night,rides.docked('carousel')||rides.occupied('carousel'),pos);
   decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);festivalNetwork.update(t,night);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
@@ -1802,9 +1812,9 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  }
  // Shared welcome-chest light ribbon profile: three batches, including instanced cabins.
  const wheelRibbon=new T.ShaderMaterial({
-  uniforms:{strength:{value:.55},tint:{value:new T.Color(0xffb840)}},
+  uniforms:{strength:{value:.55},reach:{value:0},tint:{value:new T.Color(0xffb840)}},
   vertexShader:`
-   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;
+   attribute vec3 tangentDir;attribute vec2 stripUV;varying vec2 vStrip;uniform float reach;
    void main(){
     vec4 local=vec4(position,1.0);
     #ifdef USE_INSTANCING
@@ -1814,7 +1824,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
     vec3 t=normalize(mat3(modelViewMatrix)*tangentDir),viewDir=normalize(-p.xyz);
     vec3 across=cross(t,viewDir);if(dot(across,across)<.00001)across=vec3(1.0,0.0,0.0);
     float s=length(modelViewMatrix[0].xyz);
-    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s+viewDir*.025*s;
+    p.xyz+=normalize(across)*stripUV.x*stripUV.y*s*(1.0+.85*reach)+viewDir*.025*s;
     vStrip=stripUV;gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
@@ -1956,7 +1966,7 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  const flares=new T.Points(geometry,glow);flares.name='Golden star joints';rotor.add(flares);
  // Per-frame: one rotor angle, 12 translation matrices reused across instanced materials.
  let last=-Infinity,lastNight=null;
- function update(t,night,force=false){
+ function update(t,night,force=false,viewer=null){
   if(!Number.isFinite(t))return;
   const pose=ferrisWheelPose(w,t);rotor.rotation.z=pose.angle;
   if(t!==last&&(force||t<last||t-last>=(compact?1/30:1/60)||last===-Infinity)){
@@ -1964,7 +1974,10 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
    for(const mesh of cabinMeshes)mesh.instanceMatrix.needsUpdate=true;
   }
   uniforms.clock.value=t;
-  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;wheelRibbon.uniforms.strength.value=night?.94:.55;mats.light.color.setHex(night?0xfff2ce:0xffe2a1);mats.glass.opacity=night?.17:.13;}
+  const reach=winterLandmarkGlow(viewer,w,night);
+  wheelRibbon.uniforms.reach.value=reach;
+  wheelRibbon.uniforms.strength.value=(night?.94:.55)+.39*reach;
+  if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2ce:0xffe2a1);mats.glass.opacity=night?.17:.13;}
  }
  update(0,false);
  return {update,rotor,cabinMeshes,stats:{staticBatches:standMeshes.length+rotorMeshes.length+2,cabinBatches:cabinMeshes.length,stars:selected.length,cabins:12,lights:0,compact}};
@@ -1980,6 +1993,14 @@ export function carouselHorsePose(t,i){
 export function carouselCanopyHeight(r,R=6){
  const u=Math.max(0,Math.min(1,r/R));
  return 4.48+2.03*Math.pow(1-u,1.58);
+}
+// Five physical light strips distributed around the center pole, not five
+// changes to the pole itself. Heights remain between the existing ornaments.
+export function carouselMastGoldStrips(roofRise=.76){
+ return Array.from({length:5},(_,i)=>{
+  const a=(i+.13)*TAU/5,x=.622*Math.cos(a),z=.622*Math.sin(a);
+  return {points:[[x,1.34,z],[x,3.94+roofRise,z]],width:.079};
+ });
 }
 export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  const R=spec.r,seg=compact?64:112,radial=compact?6:10,detail=compact?12:20;
@@ -2037,6 +2058,8 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   const b=a+Math.PI/8;
   frame.ell('ivory',.61*Math.cos(b),2.6,.61*Math.sin(b),.095,.88,.095);
  }
+ const mastGoldStrips=carouselMastGoldStrips(roof.position.y);
+ for(const {points:[a,b]} of mastGoldStrips)frame.rod('light',a,b,.016);
  // Roof fabric: eight alternating blue/ivory curved panels with analytic normals.
  const pos=[],nor=[],col=[],idx=[],rows=compact?12:20,per=compact?8:14;
  const blue=new T.Color(0x315b9b),cream=new T.Color(0xffebc8);
@@ -2174,7 +2197,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  }
  glowBatch(root,[glowRing(R+.36,.33,.28)],'Carousel · fixed base golden halo');
  const roofGlows=[glowRing(R+.15,4.46,.43),glowRing(R+.15,4.18,.34)];
- const glowCurves=[glowRing(R+.065,.57,.33)];
+ const glowCurves=[glowRing(R+.065,.57,.33),...mastGoldStrips];
  for(const [y,r,h] of columnCaps)glowCurves.push(glowRing(r+.025,y+h*.45,.12));
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4,points=[];
@@ -2214,7 +2237,7 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
   if(night!==lastNight){lastNight=night;uniforms.night.value=night?1:0;mats.light.color.setHex(night?0xfff2cb:0xffe3a8);}
  }
  update(0,false);
- return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+roofMeshes.length+5,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,lights:1,compact}};
+ return {update,ride,horseMeshes,stats:{staticBatches:baseMeshes.length+frameMeshes.length+roofMeshes.length+5,horseBatches:horseMeshes.length,horses:CAROUSEL_MOTION.count,glints:sparks.length/3,mastGoldStrips:mastGoldStrips.length,lights:1,compact}};
 }
 
 

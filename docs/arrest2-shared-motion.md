@@ -20,3 +20,7 @@
 
 ## 공통 안무 시간 보정 v1
 `arrest2-motion-polish.mjs` is the single timeline edit policy: final horizontal translation (39.25s onward), head (36.85s onward), wrist orientation (all frames). Centered smoothing and bidirectional angular limiting avoid playback lag and do not cross the source cut. Direct master positions rotate each complete hand rigidly, preserving joint distances; baked Leni and Usagi channels use the same policy on wrist rotations and existing root/head channels, not digit channels. The original binaries and taught cue timings remain unchanged. Live Usagi still intentionally has no horizontal root travel or separate preview neck channels; full raw rebaking is not performed. Actual visual fidelity and contact are separate checks.
+
+## 공용 엔진 이전 이후
+
+2026-12-19 공용 구조에서는 레니의 기존 전용 채널을 검증된 공용 WDC2에서 런타임으로 생성한다. 자세한 기준, 프로필 등록 및 회귀검사는 [공용 안무 엔진](common-dance-engine.md)을 참조한다. 위의 전용 재생 경로 설명은 이전 기준 버전의 기록이다.

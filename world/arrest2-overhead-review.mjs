@@ -3,7 +3,7 @@
 // of source hip-minus-ankle high-pass motion (0.8s centred mean), torso-normalized.
 // This is a conservative accent candidate, not a new video-derived 3D solve.
 import {arrestV006Enabled} from './arrest2-v006-review.mjs';
-import {decodeSharedDance} from './shared-dance-retarget.mjs';
+import {loadDanceMaster} from './shared-dance-masters.mjs';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=arrest-v007-overhead';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
 export const OVERHEAD_REVISION='v007-overhead-review1';
@@ -17,7 +17,7 @@ export function overheadSample(t){
 let sourceRequest;
 export async function loadOverheadReference(){
  if(!arrestV006Enabled())return null;
- if(!sourceRequest)sourceRequest=(async()=>{const r=await fetch(new URL('./assets/motion/arrest2-shared.motion?v=arrest-support-v004',import.meta.url));if(!r.ok)throw Error('Overhead source missing');const clip=decodeSharedDance(await r.arrayBuffer());if(clip.count!==2472||clip.fps!==60)throw Error('Overhead source shape');return clip;})().catch(e=>{sourceRequest=null;throw e;});
+ if(!sourceRequest)sourceRequest=(async()=>{const {clip}=await loadDanceMaster('arrest2');if(clip.count!==2472||clip.fps!==60)throw Error('Overhead source shape');return clip;})().catch(e=>{sourceRequest=null;throw e;});
  return sourceRequest;
 }
 export function bindOverheadReview(T,rig,clip){

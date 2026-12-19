@@ -16,7 +16,13 @@ try{
   const f=page.frameLocator('#world');
   await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
   await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();
-  const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();await inv.locator('[data-tab="dance"]').click();
+  const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(!admin){
+   assert.equal(await inv.locator('[data-tab="dance"]').isVisible(),false,'Release dance must remain hidden even if an older account owns it');
+   assert.equal(await inv.locator('[data-dance-id="arrest2"]').count(),0);
+   assert.deepEqual(errors,[]);console.log('RELEASE mobile: purchase history does not re-enable dance');
+   await context.close();continue;
+  }
+  await inv.locator('[data-tab="dance"]').click();
   await inv.locator('[data-dance-id="arrest2"]').getByRole('button',{name:'춤추기',exact:true}).click();
   const root=f.locator('html');await f.locator('html[data-arrest2-state="playing"]').waitFor({timeout:60000}).catch(async e=>{throw Error((admin?'admin':'release')+' '+JSON.stringify(await root.evaluate(el=>({...el.dataset})))+' '+e.message);});
   let start=null,advanced=false;for(let i=0;i<120;i++){const d=await root.evaluate(el=>({...el.dataset}));assert.equal(d.arrest2State,'playing',JSON.stringify(d));const t=Number(d.arrest2Time);if(Number.isFinite(t)&&t>.05){if(start===null)start=t;else if(t>start+.2){advanced=true;break;}}await page.waitForTimeout(250);}

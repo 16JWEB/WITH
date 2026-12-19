@@ -1,7 +1,7 @@
 // Map the authored Mojiri dance to existing VRM/PMX skeletons. Never resize
 // native bones, change player position, or mutate skin/geometry.
 import {mojiriDancePose} from './mojiri-dance-admin.js?v=25';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';
 const rad=Math.PI/180;
 const aliases={pelvis:'Hips',chest:'Chest',head:'Head',upperArm:'UpperArm',lowerArm:'LowerArm',hand:'Hand',thigh:'UpperLeg',shin:'LowerLeg',foot:'Foot',toe:'Toe',middle:'Middle1'};
 

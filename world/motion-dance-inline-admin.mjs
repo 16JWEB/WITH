@@ -30,57 +30,15 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
   audio.src=new URL(availableTracks[id].audio,import.meta.url).href;
   const activation=requestAudio(id==='firestarter'||isDuetDance(id));
   try{
-   if(id==='firestarter'){
-    const target=currentCharacter?.();
-    if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
-    characterLabel=target.label;
-    if(target.id==='usagi'){
-     let pose;
-     try{
-      const mod=await import('./firestarter-motion.mjs?v=firestarter-kick-flow-test1-paw2'),clip=await mod.loadFirestarterMotion();
-      if(token!==serial||!canAccess()){target.dispose();return;}
-      pose=mod.bindLiveUsagiFirestarter(T,target.original,target.limbs,clip);
-      nativeFirestarter={id:target.id,group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
-     }catch(e){pose?.dispose();target.dispose();throw e;}
-    }else if(target.id==='apprentice'){
-     let pose;
-     try{
-      const mod=await import('./firestarter-motion.mjs?v=firestarter-kick-flow-test1-paw2'),clip=await mod.loadFirestarterMotion();
-      if(token!==serial||!canAccess()){target.dispose();return;}
-      pose=mod.bindHumanoidFirestarter(T,target.original,clip,target.group,{rootTravel:true});
-      nativeFirestarter={id:target.id,group:target.group,apply(t){pose.apply(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
-     }catch(e){pose?.dispose();target.dispose();throw e;}
-    }else{
-     let pose;
-     try{
-      const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-kick-flow-test1'),clip=await mod.preloadLeniFirestarter();
-      if(token!==serial||!canAccess()){target.dispose();return;}
-      pose=mod.createLeniFirestarter(T,{mesh:target.original,group:target.original.parent,clip,externalClock:true,rootTravel:true,canAccess:()=>token===serial&&canAccess()});
-      nativeFirestarter={id:target.id,group:target.group,apply(t){pose.sampleAt(t);},dispose(){try{pose.dispose();}finally{target.dispose();}}};
-     }catch(e){pose?.dispose();target.dispose();throw e;}
-    }
-   }else if(isDuetDance(id)){
-    const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-023-exit1');
-    if(token!==serial||!allowed())return;
+   if(id==='firestarter'||id==='arrest2'||isDuetDance(id)){
     const target=currentCharacter?.();if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
     characterLabel=target.label;let pose;
     try{
-     pose=await createDuetPose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
+     const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-369');
+     pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
      if(token!==serial||!allowed()){pose.dispose();target.dispose();return;}
-     nativeFirestarter={id:target.id,group:target.group,apply:t=>pose.apply(t),dispose(){try{pose.dispose();}finally{target.dispose();}}};
+     nativeFirestarter={id:target.id,group:target.group,apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
     }catch(error){pose?.dispose();target.dispose();throw error;}
-   }else if(id==='arrest2'){
-    const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=overhead-face1-paw2-rebound1');
-    if(token!==serial||!canAccess())return;
-    const target=currentCharacter?.();
-    if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
-    characterLabel=target.label;
-    let pose;
-    try{
-     pose=await createArrest2Pose(T,{parent:target.parent,original:target.original,characterId:target.id,limbs:target.limbs,groundHeightAt:()=>0,canPlay:()=>token===serial&&canAccess()});
-     if(token!==serial||!canAccess()){pose.dispose();target.dispose();return;}
-     arrest2={id:target.id,group:target.group,apply:seconds=>pose.apply(Math.min(seconds,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
-    }catch(e){target.dispose();throw e;}
    }else{
     const [m,u,res]=await Promise.all([import('./human-arrest-reference-v2-admin.mjs?v=19'),import('./human-arrest-usagi-dual-admin.mjs'),fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url))]);
     if(!res.ok)throw Error('안무 파일 HTTP '+res.status);

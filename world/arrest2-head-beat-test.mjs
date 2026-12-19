@@ -1,4 +1,4 @@
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 import {overheadFaceAccent,ARREST_OVERHEAD_MATCHES} from './arrest2-overhead-face-accent.mjs?v=1';
 export const ARREST_HEAD_BEAT_REVISION='head-side-beat-test1';

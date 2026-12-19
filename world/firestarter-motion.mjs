@@ -1,7 +1,9 @@
+import {loadDanceMaster} from './shared-dance-masters.mjs';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
-import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
-import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK,danceAssetURL} from './dance-motion-catalog.mjs';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';
+import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK} from './dance-motion-catalog.mjs';
 import {makeLimb} from './rig-v3.js?v=3';
 import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1-paw2';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
@@ -25,13 +27,7 @@ export function loadFirestarterMotion(){
     const adminR2=adminR2Preview();
     if(cached&&cachedAdmin!==adminR2)cached=null;
     cachedAdmin=adminR2;
-    const fetchAsset=path=>fetch(danceAssetURL(path),{cache:'no-cache'}).then(response=>{
-            if(!response.ok)throw Error('FIRESTARTER motion unavailable');
-            return response.arrayBuffer();
-        });
-    cached??=Promise.all([fetchAsset(FIRESTARTER_RELEASE.motion),
-        fetchAsset(FIRESTARTER_RELEASE.support)]).then(([motion,contact])=>{
-        const clip=decodeSharedDance(motion);
+    cached??=loadDanceMaster('firestarter').then(({clip,support:contact})=>{
         if(Math.abs(clip.count/clip.fps-FIRESTARTER_DURATION)>1/clip.fps)throw Error('FIRESTARTER release duration mismatch');
         return attachFirestarterSupport(clip,contact,{adminR2});
     }).catch(error=>{cached=null;throw error;});
@@ -159,23 +155,26 @@ function handPoints(p,start){
     return digits.map((_,i)=>[3,2,1,0].map(j=>p[start+i*4+j]));
 }
 
-export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true,clearance:enableClearance=true}={}){
-    const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig);
+export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=true,clearance:enableClearance=true,mapping={},axes={}}={}){
+    const {mapping:m,missing,malformed,compatible}=resolveDanceSkeleton(rig,mapping);
     if(!compatible)throw Error('공통 관절 매핑 오류: '+[...missing,...malformed].join(', '));
     rig.updateWorldMatrix(true,true);
     const position=bone=>bone.getWorldPosition(new T.Vector3());
     const floor=floorRoot.position.clone(),pelvisRest=m.pelvis.position.clone();
-    const toe=sides.map(s=>rig.getObjectByName(s.japanese+'足先EX')??m['toe'+s.side]);
+    const toe=sides.map(s=>m['toe'+s.side]??rig.getObjectByName(s.japanese+'足先EX'));
+    const jointAxis=key=>Array.isArray(axes[key])?new T.Vector3().fromArray(axes[key]).normalize():undefined;
     const footForward=sides.reduce((sum,s,i)=>{
         if(!toe[i])return sum;
         return sum+delta(position(m['foot'+s.side]),position(toe[i]))
             .applyQuaternion(rig.getWorldQuaternion(new T.Quaternion()).invert()).z;
     },0);
-    const axisCorrection=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),footForward<0?Math.PI:0);
+    const calibratedForward=axes.forward;
+    const yaw=Array.isArray(calibratedForward)?Math.atan2(calibratedForward[0],calibratedForward[2]):footForward<0?Math.PI:0;
+    const axisCorrection=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw);
     const baseFacing=rig.getWorldQuaternion(new T.Quaternion());
     // VRoid faces -Z in bind space. Calibrate the head in the same anatomical
     // frame used by the source sampler, or the face can turn halfway around.
-    const headFacing=m.head?.name==='J_Bip_C_Head'?baseFacing.clone().multiply(axisCorrection):baseFacing;
+    const headFacing=(calibratedForward||m.head?.name==='J_Bip_C_Head')?baseFacing.clone().multiply(axisCorrection):baseFacing;
     const torso=basisDriver(T,m.pelvis,delta(position(m.pelvis),position(m.chest)),
                            delta(position(m.thighR),position(m.thighL)));
     const chestDrive=basisDriver(T,m.chest,delta(position(m.pelvis),position(m.chest)),
@@ -192,7 +191,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         const side=s.side;
         const make=(first,second)=>{
             const a=m[first+side],b=m[second+side];remember(a);
-            return limbDriver(T,a,b);
+            return limbDriver(T,a,b,jointAxis(first+side));
         };
         const ankle=m['foot'+side],wrist=m['hand'+side];
         const finger=(name,j)=>m[name+j+side];
@@ -201,10 +200,11 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
         const palm=index&&little&&middle?basisDriver(T,wrist,delta(position(wrist),position(middle)),
                                                      delta(position(little),position(index))):null;
         const bones=digits.map(name=>[1,2,3].map(j=>finger(name,j)));
-        const fingers=bones.map(chain=>chain.map((bone,i)=>{
+        const fingers=bones.map((chain,digit)=>chain.map((bone,i)=>{
             if(!bone)return null;
             remember(bone);
-            if(chain[i+1])return limbDriver(T,bone,chain[i+1]);
+            const configured=jointAxis(digits[digit]+(i+1)+side);
+            if(configured||chain[i+1])return limbDriver(T,bone,chain[i+1],configured);
             if(i===2&&chain[1]){
                 const axis=delta(position(chain[1]),position(bone)).normalize()
                     .applyQuaternion(bone.getWorldQuaternion(new T.Quaternion()).invert());
@@ -213,7 +213,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             return null;
         }));
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
-            thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i])};
+            thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i],jointAxis('foot'+side))};
     });
     const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet,{syncAttachedBind:clip.firestarterStableSoleHistory===true}):null;
     for(const [i,f] of feet.entries()){
@@ -417,7 +417,7 @@ export function createUsagiFirestarter(T,clip){
 
 // Bind the actual equipped Usagi; never swap to a generated preview shell.
 // World and shop use exactly the same point sampler, hands and contact track.
-export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null}={}){
+export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoot=null,body=null,rootTravel=true}={}){
  if(limbs?.length!==2)throw Error('Live Usagi limbs missing');
  rig.updateWorldMatrix(true,true);
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
@@ -458,7 +458,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*rootDepth(clip)];
   const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
-  else{rig.position.x+=desired.x;rig.position.z+=desired.z;}
+  else if(rootTravel){rig.position.x+=desired.x;rig.position.z+=desired.z;}
   const support=envelope(T,clip,seconds);
   rig.position.y+=d.y*.42;
     // Usagi already subtracts the opening basis; change coordinates on both
@@ -519,9 +519,16 @@ export function createFirestarterWorldController(T,{rig,limbs,clip,heightAt,move
  let pose=null,active=false,time=0,checked=false;
  function stop(){const was=active;active=false;pose?.dispose();pose=null;return was;}
  return {get active(){return active;},get sampleTime(){return time;},get stopping(){return false;},get costumesUpdated(){return false;},get motion(){return pose?.motion??null;},
-  start(){if(active)return false;time=0;checked=false;try{pose=bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt,moveRoot,body});active=true;pose.apply(0);return true;}catch(e){stop();console.warn('FIRESTARTER live binding unavailable',e);return false;}},
+  start(){if(active)return false;time=0;checked=false;try{pose=bindSharedLandmarkPose(T,{characterId:'usagi',original:rig,limbs,clip,groundHeightAt:heightAt,moveRoot,body});active=true;pose.apply(0);return true;}catch(e){stop();console.warn('FIRESTARTER live binding unavailable',e);return false;}},
   stop,tick(dt,elapsed=dt,audioTime=null){if(!active)return false;time=Math.max(time,Number.isFinite(audioTime)?audioTime:time+Math.max(0,elapsed));if(time>=FIRESTARTER_DURATION){stop();return false;}
    const support=envelope(T,clip,time);if(!checked&&support[2]>.05){checked=true;if(canFloor&&!canFloor()){onFloorBlocked?.();stop();return false;}}
    pose.apply(time);return true;
   }};
+}
+
+// Profile-selected landmark solver used by every playback context.
+export function bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot=original.parent??original,groundHeightAt=null,rootTravel=true,moveRoot=null,body=null}){
+ const profile=requireDanceRigProfile(characterId);
+ if(profile.family==='compact')return bindLiveUsagiFirestarter(T,original,limbs,clip,{heightAt:groundHeightAt,moveRoot,body,rootTravel});
+ return bindHumanoidFirestarter(T,original,clip,floorRoot,{rootTravel,clearance:profile.clearance.enabled!==false,mapping:profile.mapping,axes:profile.axes});
 }

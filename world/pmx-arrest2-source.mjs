@@ -1,16 +1,16 @@
+import {loadDanceMaster} from './shared-dance-masters.mjs';
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
-import {decodeSharedDance} from './shared-dance-retarget.mjs';
+import {decodeSharedDance} from './shared-dance-retarget.mjs?v=common-dance-369';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
 import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
 import {createLeniArrest2Fix,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{gunGap=.70,reviewClearance=true}={}){
- const [response,headTrack]=await Promise.all([fetch(new URL(ARREST2_SOURCE.asset,import.meta.url)),loadArrest2Head()]);
- if(!response.ok)throw Error('Arrest2 shared source unavailable');
- const clip=decodeSharedDance(adminArrestV005Buffer(await response.arrayBuffer(),'shared'));
+ const [master,headTrack]=await Promise.all([loadDanceMaster('arrest2'),loadArrest2Head()]);
+ const clip=decodeSharedDance(adminArrestV005Buffer(master.raw,'shared'));
  if(clip.fps!==60||clip.count!==2472||!canPlay())throw Error('Invalid or cancelled Arrest2 source');
  const polishedPositions=polishMasterPositions(T,clip.positions,clip.count);
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),clamp=T.MathUtils.clamp,rad=Math.PI/180;

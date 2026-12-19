@@ -1,3 +1,4 @@
+import {createNeonKneeAccent} from './neon-knee-accent.mjs?v=knee-1900-1';
 import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-arms-385';
 import {createNeonExitGrounding} from './neon-exit-grounding.mjs?v=neon-last-step1';
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-arms-385';
@@ -28,13 +29,14 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
     const face=bindNeonFaceCompanion?.(original,id);
+    const kneeAccent=createNeonKneeAccent(T,{id,original,characterId,limbs});
     const mid=createNeonMidFormation(T,{id,original,characterId,limbs,stageYaw});
     const exitGrounding=id==='duet-b'?createNeonExitGrounding(T,{id,original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
     const jump=id==='duet-b'?createNeonBJumpContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        pose.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);face?.apply(t);
+        pose.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);face?.apply(t);
     },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
 }
 

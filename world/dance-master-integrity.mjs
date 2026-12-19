@@ -355,7 +355,7 @@ export const DANCE_MASTER_INTEGRITY=Object.freeze({
     ]
   },
   "duet-a": {
-    "motionSHA256": "3a686ede22a6b703c49636499c33c332f1b17d3d0253c4b8a5fe91c65244ffa4",
+    "motionSHA256": "afc343867b5c3a073d05a2b67e700e28ee636ef14fc730821ef5ae23a54b3fd2",
     "supportSHA256": "ca749a8fc838266f4526defa988dcaf457af4c8da6c5c64e325f1c89c9737c9b",
     "frames": 1486,
     "fps": 60,

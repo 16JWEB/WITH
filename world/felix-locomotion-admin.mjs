@@ -1,5 +1,19 @@
-// Felix only. Authored reference-inspired motions; no measured video rotations.
-export function createFelixLocomotion(T,{mesh,group}){
+// Felix only. Aerial pose beats are authored from local source frame observations, not reconstructed 3D.
+// Phase clock remains owned by the game. These visual keys are a retimed
+// reading of frames 56–96, not source travel or reconstructed joint angles.
+// [phase, visual pitch, kick hip/knee, support hip/knee, torso, kick/support arm,
+// kick/support elbow, kick/support ankle]. Endpoints meet across game states.
+const FELIX_AERIAL_SOURCE={
+ prep:[[0,0,-15,22,24,32,12,-18,35,24,24,6,12],[.46,9,-28,14,30,44,23,-34,23,30,26,4,8],[1,35,-63,13,7,14,43,-55,11,76,34,2,16]],
+ flight:[[0,35,-63,13,7,14,43,-55,11,76,34,2,16],[.15,69,-99,11,18,20,30,-52,0,80,35,3,18],[.36,130,-89,11,54,17,17,-35,-12,69,51,8,12],[.53,185,-66,12,87,15,10,-32,-5,60,57,8,10],[.69,232,-40,16,70,21,12,-18,2,57,52,5,7],[.85,278,1,15,31,34,20,-5,13,54,45,4,4],[1,312,24,17,-36,56,30,13,24,46,52,0,15]],
+ land:[[0,-48,24,17,-36,56,30,13,24,46,52,0,15],[.34,-31,19,34,-23,55,34,10,21,38,42,0,11],[.72,-7,0,23,15,39,17,-8,20,33,30,0,9],[1,0,-12,13,21,22,8,-15,20,24,26,4,8]]
+};
+function sourceAerialAllowed(){
+ if(typeof window==='undefined')return true; // native local QA entry
+ try{return window.parent!==window&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent.withWorldAccess?.(window)===true;}
+ catch{return false;}
+}
+export function createFelixLocomotion(T,{mesh,group,dashAerial=sourceAerialAllowed()?'source':'stock'}){
  const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),native={'腰':4,'上半身':11,'上半身2':12,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':53,'左ひじ':58,'左手首':63,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32},get=n=>{const b=all[native[n]]?.name===n?all[native[n]]:byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
  const waist=get('腰'),spine=get('上半身'),chest=get('上半身2'),head=get('頭'),hips=get('下半身');
  const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));
@@ -46,12 +60,35 @@ export function createFelixLocomotion(T,{mesh,group}){
  const sample=low.filter((_,j)=>j%Math.max(1,Math.ceil(low.length/192))===0),sv=V();
  function soleY(){if(!group.parent||!sample.length)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of sample){mesh.applyBoneTransform(j,sv.fromBufferAttribute(gp,j));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}return y;}
  const soleFloor=soleY();
+ // Use both actual shoe meshes for source-based skill contact. Separate
+ // neutral offsets avoid a single stride-biased floor sample favoring a shoe.
+ const shoeVertices=[[],[]],shoeBind=sides.map(s=>point(s.foot));
+ if(dashAerial!=='stock')for(let i=0;i<gp.count;i++){
+  if(gp.getY(i)>minY+(maxY-minY)*.075)continue;
+  sv.fromBufferAttribute(gp,i);
+  const side=shoeBind[0].distanceToSquared(sv)<=shoeBind[1].distanceToSquared(sv)?0:1;
+  shoeVertices[side].push(i);
+ }
+ function skillSoleYs(){
+  if(!group.parent||shoeVertices.some(s=>!s.length))return [NaN,NaN];
+  group.updateWorldMatrix(true,true);
+  return shoeVertices.map(list=>{
+   let y=Infinity;
+   for(const i of list){mesh.applyBoneTransform(i,sv.fromBufferAttribute(gp,i));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}
+   return y;
+  });
+ }
+ const skillSoleBind=skillSoleYs();
+ function skillSoleOffset(){
+  const current=skillSoleYs();
+  return current.every(Number.isFinite)&&skillSoleBind.every(Number.isFinite)?Math.min(...current.map((y,i)=>y-skillSoleBind[i])):soleY()-soleFloor;
+ }
  // Stratified actual skin samples: include extremities and each height band.
  const aerialSamples=new Set(sample),bands=Array.from({length:16},()=>[]);
  for(let j=0;j<gp.count;j++){const b=Math.min(15,Math.max(0,Math.floor((gp.getY(j)-minY)/Math.max(1e-6,maxY-minY)*16)));bands[b].push(j);}
  for(const band of bands){const stride=Math.max(1,Math.ceil(band.length/48));for(let j=0;j<band.length;j+=stride)aerialSamples.add(band[j]);}
  function bodyFloorY(){if(!group.parent)return NaN;group.updateWorldMatrix(true,true);let y=Infinity;for(const j of aerialSamples){mesh.applyBoneTransform(j,sv.fromBufferAttribute(gp,j));mesh.localToWorld(sv);group.parent.worldToLocal(sv);y=Math.min(y,sv.y);}return y;}
- let aerialClearance=0,landingContact=null;
+ let aerialClearance=0,landingContact=null,dashRecoveryAge=Infinity;
  const e=new T.Euler(0,0,0,'XYZ');
  function rotate(b,x=0,y=0,z=0){b.quaternion.copy(rest.get(b)).multiply(Q().setFromEuler(e.set(x*rad,y*rad,z*rad))).normalize();}
  function aim(b,a,d){b.updateWorldMatrix(true,false);const v=d.normalize().applyQuaternion(mesh.getWorldQuaternion(Q())).applyQuaternion(b.getWorldQuaternion(Q()).invert());b.quaternion.multiply(Q().setFromUnitVectors(a,v)).normalize();b.updateWorldMatrix(false,true);}
@@ -67,12 +104,12 @@ export function createFelixLocomotion(T,{mesh,group}){
  }
  let phase=0,gait=0,run=0,mode='ground',age=0,from=null,lead=1,landing=Infinity,lastAir=false;
  const capture=()=>controlled.map(b=>b.quaternion.clone());
- function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));setSpin(0);group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;aerialClearance=0;landingContact=null;}
+ function reset(){for(const b of controlled)b.quaternion.copy(rest.get(b));setSpin(0);group.position.y=baseY;group.updateMatrixWorld(true);phase=gait=run=age=0;mode='ground';from=null;lead=1;landing=Infinity;lastAir=false;aerialClearance=0;landingContact=null;dashRecoveryAge=Infinity;}
  function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
   const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
-  if(next!==mode){from=capture();age=0;if(next==='skill-prep')lead=Math.cos(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.cos(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
-  age+=dt;landing+=dt;lastAir=air;
+  if(next!==mode){from=capture();age=0;dashRecoveryAge=dashAerial!=='stock'&&mode==='skill-land'&&next==='ground'&&!blocked?0:Infinity;if(next==='skill-prep')lead=Math.cos(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.cos(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
+  age+=dt;landing+=dt;dashRecoveryAge+=dt;lastAir=air;
   const moving=mode==='ground'&&!blocked&&speed>.09;
   const mix=(v,target)=>v+(target-v)*(1-Math.exp(-12*dt));
   gait=mix(gait,moving?1:0);run=mix(run,moving&&dash?1:0);
@@ -98,8 +135,9 @@ export function createFelixLocomotion(T,{mesh,group}){
     [0,26,16,-32,55,23,18,32],[.30,20,36,-20,50,35,9,24],
     [.65,4,21,14,32,16,-12,18],[1,-12,8,22,18,6,-15,20]
    ],p);
-   const [kickHip,kickKnee,pushHip,pushKnee,lean,kickArm,pushArm]=pose;
-   aerialRoll=flight?front*Math.PI*2*smooth((p-.025)/.94):0;
+   const source=dashAerial!=='stock'&&Object.hasOwn(FELIX_AERIAL_SOURCE,kind)?samplePose(FELIX_AERIAL_SOURCE[kind],p):null;
+   const [kickHip,kickKnee,pushHip,pushKnee,lean,kickArm,pushArm]=source?source.slice(1,8):pose;
+   aerialRoll=source?front*source[0]*rad:flight?front*Math.PI*2*smooth((p-.025)/.94):0;
    // Keep shoulder, pelvis and face forward; the only whole-body rotation is pitch.
    rotate(waist,front*lean*.28,0,0);
    rotate(hips,0,0,0);
@@ -107,7 +145,7 @@ export function createFelixLocomotion(T,{mesh,group}){
    rotate(chest,0,0,0);rotate(head,-front*Math.min(12,lean*.28),0,0);
    for(const s of sides){
     const kicking=s.d===lead,hip=kicking?kickHip:pushHip,knee=kicking?kickKnee:pushKnee,arm=kicking?kickArm:pushArm;
-    limbs(s,hip,knee,arm,kind==='flight'?36:24,.09,kicking?6:12,0);
+    limbs(s,hip,knee,arm,source?source[kicking?8:9]:kind==='flight'?36:24,.09,source?source[kicking?10:11]:kicking?6:12,0);
    }
   }else if(mode!=='ground'){
    const rising=smooth(Math.max(0,verticalSpeed)/4.7),fall=smooth(Math.max(0,-verticalSpeed)/4.7),apex=1-Math.max(rising,fall);
@@ -152,8 +190,16 @@ export function createFelixLocomotion(T,{mesh,group}){
    aerialClearance=Math.max(needed,aerialClearance*Math.exp(-18*dt));
    group.position.y+=aerialClearance;landingContact=null;
   }else if((mode==='skill-land'||mode==='skill-prep')&&!air&&Number.isFinite(soleFloor)){
-   aerialClearance=0;const min=soleY();if(Number.isFinite(min))group.position.y+=soleFloor-min;
-   landingContact=soleY()-soleFloor;
+   aerialClearance=0;
+   if(dashAerial!=='stock'){const gap=skillSoleOffset();if(Number.isFinite(gap))group.position.y-=gap;}
+   else{const min=soleY();if(Number.isFinite(min))group.position.y+=soleFloor-min;}
+   landingContact=dashAerial!=='stock' ? skillSoleOffset() : soleY()-soleFloor;
+  }else if(mode==='ground'&&!air&&!blocked&&dashRecoveryAge<.24&&Number.isFinite(soleFloor)){
+   // Only the exiting dash-jump pose can get this short visual handoff.
+   // No parent/root move and no correction to ordinary locomotion.
+   aerialClearance=0;landingContact=null;
+   const gap=skillSoleOffset(),weight=1-smooth((dashRecoveryAge-.14)/.10);
+   if(Number.isFinite(gap))group.position.y+=Math.max(0,-gap)*weight;
   }else{aerialClearance=0;landingContact=null;}
   group.updateMatrixWorld(true);
  }

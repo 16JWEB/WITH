@@ -5,7 +5,7 @@ import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 // Administrator-only, browser-local PMX inspection.
 // Original models stay in browser-local storage; test buttons never open the file picker.
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=landing-target1';
-import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=forward-split3';
+import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=felix-aerial-tested-392';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';
 import {createPmxSkate} from './pmx-skate-admin.mjs?v=1';
 import {createPmxArrestSampler} from './pmx-arrest-retarget-admin.mjs?v=1';

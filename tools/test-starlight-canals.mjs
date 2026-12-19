@@ -25,7 +25,7 @@ for(const s of CANALS){
  assert(clear(s,p,p),s.id+' photo spot collides');
 }
 const world=fs.readFileSync(new URL('../world/index.html',import.meta.url),'utf8');
-assert.match(world,/if\(winter&&adminWorld&&hasAdminAccess\(\)\)\{\s*try\{\s*const \{buildStarlightCanals\}/);
+assert.match(world,/if\(winter\)\{\s*try\{\s*const \{buildStarlightCanals\}/);
 assert.match(world,/obstacles\.push\(\.\.\.canals\.obstacles\)/);
 assert(!world.includes('snowlight-canal-local-kit.glb'));
 console.log('District 4 widened to 10.4; bridge and banks checked; district 7 remains unchanged.');

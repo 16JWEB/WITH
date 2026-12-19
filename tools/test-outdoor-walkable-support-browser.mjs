@@ -81,6 +81,6 @@ try{
  const bridge=await garden.evaluate(()=>window.__outdoorQA.height(-49.5,78));assert(bridge>3.2,'existing Garden arched bridge lost its height');
  await points(garden,[[65,53,.057,'Garden WITH Square paver']]);
  const publicChristmas=await open('christmas',false);
- await points(publicChristmas,[[0,69.75,0,'Public rink retains prior gameplay height'],[-73,-27,0,'Test-only canal not present on public map']]);
+ await points(publicChristmas,[[0,69.75,0,'Public rink retains prior gameplay height'],[-73,-27,.071,'Public canal bridge',false],[-80,-34.95,.06,'Public north bank'],[-80,-18.15,.06,'Public south bank'],[-80,-27,0,'Public canal water is not a support surface'],[-80,-32.2,0,'Public canal bank blocker',true]]);
  console.log('Outdoor support and collision regression passed, including local avatar crossing onto the rink.');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

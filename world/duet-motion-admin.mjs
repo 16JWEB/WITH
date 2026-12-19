@@ -1,6 +1,6 @@
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-master-374';
 import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-master-374';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-master-374';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-b-soft-reach1';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
@@ -10,7 +10,7 @@ export function loadDuetMotion(id){
     if(!track)throw Error('등록되지 않은 듀엣 안무');
     if(!cache.has(id)){
         cache.set(id,loadDanceMaster(id).then(({clip,support})=>{
-            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true};
+            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true,softWalkoffReach:id==='duet-b'};
         }).catch(error=>{cache.delete(id);throw error;}));
     }
     return cache.get(id);

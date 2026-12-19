@@ -62,6 +62,21 @@ function contactCorrection(T,ground,footHeights,weights,bodyHeight){
     return T.MathUtils.lerp(correction,body,weights[2]);
 }
 
+function softenNeonWalkoffReach(T,upper,knee,foot,target,seconds){
+    // Near full extension the regular IK hard clamp causes a visible knee snap.
+    // Round this singular boundary only in B's observed walk-off window.
+    const smooth=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*x*(10+x*(-15+6*x));};
+    const blend=smooth((seconds-22.44)/.13)*smooth((23.65-seconds)/.16);
+    if(!blend)return;
+    const h=upper.getWorldPosition(new T.Vector3()),k=knee.getWorldPosition(new T.Vector3()),f=foot.getWorldPosition(new T.Vector3());
+    const upperLen=h.distanceTo(k),lowerLen=k.distanceTo(f),max=upperLen+lowerLen-1e-5,ray=target.clone().sub(h),distance=ray.length();
+    const width=(upperLen+lowerLen)*.024,margin=max-distance;
+    if(distance<1e-5||width<1e-5||Math.abs(margin)>=width)return;
+    // C1 soft minimum, equal to the existing hard rule outside the band.
+    const softMargin=(margin+width)**2/(4*width);
+    const hardMargin=Math.max(0,margin);
+    target.copy(h.addScaledVector(ray,(max-hardMargin-blend*(softMargin-hardMargin))/distance));
+}
 function plantFoot(T,upper,knee,foot,target,weight){
     const orientation=foot.getWorldQuaternion(new T.Quaternion());
     aimArrest2Arm(T,upper,knee,foot,target,weight);
@@ -326,6 +341,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             if(strength<.05)continue;
             const tip=position(f.ankle);
             tip.y+=ground-lowest(f,i);
+            if(clip.softWalkoffReach)softenNeonWalkoffReach(T,f.hip,f.knee,f.ankle,tip,seconds);
             plantFoot(T,f.hip,f.knee,f.ankle,tip,strength);
         }
         rig.updateWorldMatrix(true,true);

@@ -140,7 +140,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
   const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-master-374');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
-  assert.deepEqual(revision,['dc2659b9bff37dadbfdc7b252455911d622879cf2f4e3088efb4e06b6086a6a9','6fc31a41b088c7b8c3ab1a3713907f18e681cdee3b5473a89edcf032c8c0fcfd']);
+  assert.deepEqual(revision,['dc2659b9bff37dadbfdc7b252455911d622879cf2f4e3088efb4e06b6086a6a9','dbedc2c6f724aacccc72fd2ade162d5dee0eaf5365bc8c5cfdc199b91c08a5f4']);
 
   await frame.evaluate(()=>{window.__neonAudio.at(-1).currentTime=23.2;});
   await frame.waitForFunction(()=>window.__neonClones().frame?.time>23.2);

@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-b-tail-379');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=clone-appearance-380');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1415,12 +1415,20 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const formation=Number.isInteger(raw?.formation)&&raw.formation>=1&&raw.formation<=10?raw.formation:1;
   const layouts=Array.from({length:10},(_,i)=>{
    const size=i<4||i===8?4:5,r=raw?.layouts?.[i],positions=Array.isArray(r?.positions)&&r.positions.length===size&&new Set(r.positions).size===size&&r.positions.every(n=>Number.isInteger(n)&&n>=0&&n<size)?r.positions.slice():size===4?[1,0,2,3]:[2,0,1,3,4];
-   const members=Array.from({length:4},(_,j)=>{const m=r?.members?.[j],avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
-    return {character:cloneCharacters.includes(m?.character)?m.character:'same',avatarMode:m?.avatarMode==='custom'?'custom':'same',avatar};});
-   return {positions,members};
+   return {positions};
+  });
+  // Appearance belongs to the clone slot, not to a formation. Recover legacy
+  // choices from the active layout first; default layouts must not erase them.
+  const oldLayouts=Array.isArray(raw?.layouts)?raw.layouts:[];
+  const isConfigured=m=>!!m&&(cloneCharacters.includes(m.character)&&m.character!=='same'||m.avatarMode==='custom');
+  const members=Array.from({length:4},(_,j)=>{
+   const active=oldLayouts[formation-1]?.members?.[j];
+   const m=Array.isArray(raw?.members)?raw.members[j]:isConfigured(active)?active:oldLayouts.map(l=>l?.members?.[j]).find(isConfigured)??active;
+   const avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
+   return {character:cloneCharacters.includes(m?.character)?m.character:'same',avatarMode:m?.avatarMode==='custom'?'custom':'same',avatar};
   });
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
-  return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants};
+  return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants,members};
  }
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
@@ -1439,7 +1447,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  function prepareDanceFormation(id,repeat=false,localOffsets=null){
   if(!cloneFormation){danceFormationLock=null;return true;}
   // Do not start the shared soundtrack while summoned models or their motion data are still loading.
-  const members=cloneSettings.layouts[cloneSettings.formation-1].members,main=originalPmxTest?.selected||'usagi';
+  const members=cloneSettings.members,main=originalPmxTest?.selected||'usagi';
   for(let i=0;i<cloneFormation;i++){const c=formationClones[i],wanted=members[i]?.character==='same'?main:members[i]?.character||main;if(!c||c.id!==wanted||c.error||(!c.model&&!c.native)){setSkillHint('분신 '+(i+1)+' 캐릭터 또는 안무 준비 중 · 연결 상태를 확인해 주세요.');return false;}}
   const lock=repeat&&danceFormationLock?.id===id&&danceFormationLock.count===cloneFormation?danceFormationLock:{id,count:cloneFormation,yaw:heading,offsets:rotateFormationOffsets(localOffsets??cloneOffsets(cloneSettings,cloneFormation),heading)};
   const p=player.position;
@@ -1570,7 +1578,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  function updateFormationClones(){
   if(!clonePreviewEnabled)return;
   if(!cloneFormation||!worldAccess()||!cloneSkeleton||rockActive){if(formationClones.length)clearFormationClones();return;}
-  const main=originalPmxTest?.selected||'usagi',livePmx=main==='usagi'?null:player.children.find(n=>n.name==='Local original PMX'),members=cloneSettings.layouts[cloneSettings.formation-1].members;
+  const main=originalPmxTest?.selected||'usagi',livePmx=main==='usagi'?null:player.children.find(n=>n.name==='Local original PMX'),members=cloneSettings.members;
   const nodesBySource=new Map();
   while(formationClones.length>cloneFormation)disposeFormationMember(formationClones.pop());
   for(let i=0;i<cloneFormation;i++){
@@ -2072,7 +2080,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    const label=document.createElement('strong');label.textContent=roles[r];label.style.cssText='font-size:12px;white-space:nowrap;color:'+(unlocked?'#342643':'#63576f');row.append(label);
    const empty=[['','—']];
    row.append(compactSelect(roles[r]+' 위치',enabled?layout.positions.map((_,i)=>[i,(i+1)+'번']):empty,enabled?layout.positions[r]:'',enabled,v=>{setClonePosition(cloneSettings,cloneSettings.formation,r,Number(v));save();renderMotion();}));
-   const member=r?layout.members[r-1]:null;
+   const member=r?cloneSettings.members[r-1]:null;
    if(!r){for(const label of ['본체','—']){const el=document.createElement('span');el.textContent=label;el.style.cssText='font-size:12px;color:#49395e;text-align:center';row.append(el);}}
    else{
     const character=document.createElement('button');character.type='button';character.disabled=!enabled;character.textContent=enabled?(cloneCharacterLabels[member.character]||'본체와 동일'):'—';character.setAttribute('aria-label',roles[r]+' 캐릭터 선택');character.style.cssText=compactStyle+(enabled?'background:#e7d9f3;color:#382653;border:1px solid #967eaf;':lockedStyle);character.onclick=()=>{if(enabled)openCloneCharacterPicker(r,member,()=>{save();renderMotion();},character);};row.append(character);

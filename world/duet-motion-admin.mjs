@@ -1,12 +1,16 @@
-import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-arms-385';
+import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=neon-arm-return-ground-1';
+import {bindNeonReturnSway} from './neon-return-sway.mjs?v=neon-return-sway-1';
+import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=neon-b-upright-1';
+import {createNeonKneeAccent} from './neon-knee-accent.mjs?v=knee-1900-1';
+import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-settle-386';
 import {createNeonExitGrounding} from './neon-exit-grounding.mjs?v=neon-last-step1';
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-arms-385';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-arms-385';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-arms-385';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-settle-386';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-settle-386';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-settle-386';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
-import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-arms-385';
+import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-settle-386';
 
 const cache=new Map();
 export function loadDuetMotion(id){
@@ -28,14 +32,18 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
     const face=bindNeonFaceCompanion?.(original,id);
+    const groundB=bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot:floorRoot??original.parent,groundHeightAt});
+    const swing=bindNeonReturnSway(T,{id,original,characterId,stageYaw});
+    const openingUpright=id==='duet-b'?createNeonBOpeningUpright(T,{original,characterId}):null;
+    const kneeAccent=createNeonKneeAccent(T,{id,original,characterId,limbs});
     const mid=createNeonMidFormation(T,{id,original,characterId,limbs,stageYaw});
     const exitGrounding=id==='duet-b'?createNeonExitGrounding(T,{id,original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
     const jump=id==='duet-b'?createNeonBJumpContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        pose.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);face?.apply(t);
-    },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
+        swing?.restore();openingUpright?.restore();pose.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);groundB?.(t);swing?.(t);face?.apply(t);
+    },dispose(){try{face?.dispose();}finally{swing?.restore();openingUpright?.restore();pose.dispose();}}};
 }
 
 export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){
@@ -46,7 +54,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-arms-385');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-settle-386');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

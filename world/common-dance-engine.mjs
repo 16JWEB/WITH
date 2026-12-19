@@ -1,9 +1,9 @@
 // One runtime entry point. World, inventory, shop, preview and formation supply
 // the selected character's rig and a time from their existing audio clock.
-import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs?v=neon-arms-385';
+import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs?v=neon-settle-386';
 import {assertMeasuredDanceRigBinding} from './dance-rig-calibration.mjs?v=common-dance-369';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
-import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-arms-385';
+import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-settle-386';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 
 export async function createDancePose(T,options){
@@ -14,7 +14,7 @@ export async function createDancePose(T,options){
  assertMeasuredDanceRigBinding(profile,original);
  let pose;
  if(master.rules==='arrest2'){
-  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=neon-arms-385');
+  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=neon-settle-386');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
  }else if(master.rules==='firestarter'){
   const clip=options.clip??await loadFirestarterMotion();
@@ -22,7 +22,7 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-arms-385');
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-settle-386');
   pose=await createDuetPose(T,{...options,canPlay});
  }
  if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}

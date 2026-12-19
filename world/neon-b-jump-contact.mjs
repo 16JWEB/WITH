@@ -8,7 +8,7 @@ const ramp=(t,a,b)=>{
     return x*x*(3-2*x);
 };
 
-// 023 B loading and landing only. Measure the rendered shoe rather than
+// 023 B loading, landing, and the source-observed lateral transfer. Measure the rendered shoe rather than
 // a nominal ankle/toe ground offset (boot and heel shapes differ per rig).
 export function createNeonBJumpContact(T,{original,characterId,limbs,floorRoot,groundHeightAt}){
     const rig=requireDanceRigProfile(characterId);
@@ -38,7 +38,11 @@ export function createNeonBJumpContact(T,{original,characterId,limbs,floorRoot,g
         const f=time*60;
         const load=ramp(f,447,453)*(1-ramp(f,461,464));
         const land=ramp(f,483,486)*(1-ramp(f,487,492));
-        const weight=Math.max(load,land);
+        // 023 B keeps one shoe down while transferring weight here. This is
+        // separate from the actual jump earlier and the later high leg accent.
+        const lateral=ramp(f,1185,1189)*(1-ramp(f,1208,1215));
+        const walk=ramp(f,1314,1321)*(1-ramp(f,1403,1411));
+        const weight=Math.max(load,land,lateral,walk);
         if(!weight)return;
         root.updateWorldMatrix(true,true);
         root.getWorldPosition(p);
@@ -48,7 +52,7 @@ export function createNeonBJumpContact(T,{original,characterId,limbs,floorRoot,g
         if(!Number.isFinite(actual))return;
         // Q: Is the nearest leg actually within a plausible landing gap?
         // Respect the real airborne frames instead of dragging B down early.
-        const close=land>load && actual>y ? 1-ramp(actual-y,.048,.11) : 1;
+        const close=land>load && land>lateral && land>walk && actual>y ? 1-ramp(actual-y,.048,.11) : 1;
         const dy=Math.max(-.095,Math.min(.095,y-actual))*weight*close;
         if(Math.abs(dy)<.00005)return;
         p.y+=dy;

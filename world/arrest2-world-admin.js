@@ -1,15 +1,15 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-arms-385';
-import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=neon-arms-385';
-import {bindApprenticeArrest} from './apprentice-dance-admin.mjs?v=neon-arms-385';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-settle-386';
+import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=neon-settle-386';
+import {bindApprenticeArrest} from './apprentice-dance-admin.mjs?v=neon-settle-386';
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';
-import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=neon-arms-385';
-import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=neon-arms-385';
+import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=neon-settle-386';
+import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=neon-settle-386';
 
-import {bindArrestMeshTargets} from './arrest2-mesh-target-review.mjs?v=neon-arms-385';
+import {bindArrestMeshTargets} from './arrest2-mesh-target-review.mjs?v=neon-settle-386';
 
 import {bindArrestOverheadFaceAccent} from './arrest2-overhead-face-accent.mjs?v=1';
 
@@ -42,10 +42,10 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(profile.referenceRest){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=neon-arms-385');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=neon-settle-386');
         motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch,pinkySide:'left',referenceRest:profile.referenceRest});
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=neon-arms-385');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=neon-settle-386');
         // Felix has wider knuckle spacing in its native PMX bind.
         motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:profile.clearance.gunGap??.70});
     }else{
@@ -82,7 +82,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     audio.preload='auto';
     // Owner visual review: V007/V008 overhead arm candidates cause shoulder/arm jitter.
     // Restore the pre-overhead V006 playback; keep the candidate layers available for offline review and preserve the pinky cue.
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-arms-385');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-settle-386');
     const motion=await createDancePose(T,{id:'arrest2',parent,original,canPlay,characterId,limbs,groundHeightAt,headBeatTest});
     const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();

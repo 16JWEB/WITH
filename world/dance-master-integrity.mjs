@@ -355,19 +355,19 @@ export const DANCE_MASTER_INTEGRITY=Object.freeze({
     ]
   },
   "duet-a": {
-    "motionSHA256": "3547da09b12f4b7bf423a9b44bac60e1362f35fd4622f4544695abeb7a32f53c",
-    "supportSHA256": "4931d9581169d6db187a30d476589eb74cd7cb3b7a85509e804008bdbfa001b8",
-    "frames": 1344,
+    "motionSHA256": "8a99e638070af34ab769e3f67a065ecbba269e02ddbd70edf6d9a968fe9896dc",
+    "supportSHA256": "3be496f7b263c9e33e56d4e6cf9ba93636e22b909b66450ce0bf7ef401cb6f99",
+    "frames": 1486,
     "fps": 60,
-    "seconds": 22.4,
+    "seconds": 24.766666666666666,
     "rules": "neon"
   },
   "duet-b": {
-    "motionSHA256": "4dc436d539c4f2607a0af1d05f936a4233a1b09ff918c1f94a75c1fa3d9103a1",
-    "supportSHA256": "0761361e5764852756dc96153fed65a47e6293c691386db51810dca5744e287b",
-    "frames": 1344,
+    "motionSHA256": "85541e9e49f2ad91e9d47b7e4b30e7a9d347edc876da6af13a7d7bbbf664c938",
+    "supportSHA256": "e339d3cf5a4e04d0710238f0dc8b6613d3999227222908be6134af12ee2b79e7",
+    "frames": 1486,
     "fps": 60,
-    "seconds": 22.4,
+    "seconds": 24.766666666666666,
     "rules": "neon-retreat"
   }
 });

@@ -25,7 +25,7 @@ export function projectContactSample(y,baseY){
  return {y:alpha>0?y:baseY,alpha};
 }
 
-export function createUsagiContactShadow(T,{scene,player,rig,contacts,heightAt}){
+export function createUsagiContactShadow(T,{scene,player,rig,contacts,heightAt,projectDanceReceiver}){
  const geo=new T.PlaneGeometry(1,1,8,8),position=geo.attributes.position,uv=geo.attributes.uv;
  position.setUsage(T.DynamicDrawUsage);
  const colors=new T.Float32BufferAttribute(new Float32Array(uv.count*4).fill(1),4);
@@ -45,7 +45,7 @@ export function createUsagiContactShadow(T,{scene,player,rig,contacts,heightAt})
  const feet=contacts.map(()=>new T.Vector3()),casters=[];
  let enabled=false,last=null;
  return {
-  update(active,avatar=null,receiver=null){
+  update(active,avatar=null,receiver=null,dancePose=null){
    const sunReplacement=active&&!avatar;
    const changed=sunReplacement!==enabled;enabled=sunReplacement;
    shadow.visible=false;
@@ -53,10 +53,12 @@ export function createUsagiContactShadow(T,{scene,player,rig,contacts,heightAt})
    const {x:anchorX,y:playerY,z:anchorZ}=player.position;
    if(![anchorX,playerY,anchorZ].every(Number.isFinite))return changed;
    const floorAt=(x,z)=>receiver?.contains(x,z)?Math.max(receiver.y,heightAt(x,z)):heightAt(x,z);
-   const anchorFloor=floorAt(anchorX,anchorZ);
+   const dance=dancePose?projectDanceReceiver?.(dancePose,floorAt):null;
+   const anchorFloor=dance?.floor??floorAt(anchorX,anchorZ);
    if(!Number.isFinite(anchorFloor))return changed;
-   let x=anchorX,z=anchorZ,groundGap=Number.isFinite(avatar?.jump)?playerY+avatar.jump-anchorFloor:avatar?.gap??0;
-   if(!avatar&&feet.length){
+   let x=dance?.x??anchorX,z=dance?.z??anchorZ;
+   let groundGap=dance?.gap??(Number.isFinite(avatar?.jump)?playerY+avatar.jump-anchorFloor:avatar?.gap??0);
+   if(!dance&&!avatar&&feet.length){
     let sumX=0,sumZ=0,minGap=Infinity,valid=0;
     for(let i=0;i<feet.length;i++){
      const f=contacts[i].children[0].getWorldPosition(feet[i]);
@@ -71,7 +73,7 @@ export function createUsagiContactShadow(T,{scene,player,rig,contacts,heightAt})
      x+=dx*weight;z+=dz*weight;groundGap=minGap;
     }
    }
-   const baseGap=Math.max(Number.isFinite(groundGap)?groundGap:0,playerY-anchorFloor);
+   const baseGap=Math.max(Number.isFinite(groundGap)?groundGap:0,dance?.gap!=null?0:playerY-anchorFloor);
    const profile=avatar?avatarContactProfile(baseGap,avatar):contactShadowProfile(baseGap,player.scale.x);
    mat.opacity=profile.opacity;
    if(!(mat.opacity>.002&&Number.isFinite(profile.width)&&Number.isFinite(profile.depth)))return changed;

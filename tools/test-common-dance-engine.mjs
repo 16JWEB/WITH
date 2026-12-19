@@ -25,7 +25,7 @@ assert.equal(baked.byteLength,1180032);
 // Exact baseline at main 856acdf before removing the generated Leni asset.
 assert.equal(sha(baked),'718a777e8fca5b6c926efe47d1e3cf7978a1bc21671c028488245be8de50eed8');
 assert.equal(restoreArrestKneeV005(baked,'leni').byteLength,baked.byteLength);
-assert.equal(await fs.stat(new URL('../world/assets/motion/leni-arrest2.motion',import.meta.url)).catch(()=>null),null);
+assert.equal(sha(await fs.readFile(new URL('../world/assets/motion/leni-arrest2.motion',import.meta.url))),sha(baked),'Retained legacy file must be the exact baseline; current runtime does not request it.');
 const material=new T.MeshStandardMaterial();
 function compact(){
  const parent=new T.Group(),rig=new T.Group();parent.add(rig);

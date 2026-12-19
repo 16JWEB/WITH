@@ -1,8 +1,8 @@
 // Two independently extracted dancers share the original duet audio clock.
-const duration = 672 / 30;
-const audio = './assets/motion/duet-source-22s.m4a?v=20261219-1';
+const duration = 1486 / 60;
+const audio = './assets/motion/duet-023-walkoff-loop.m4a?v=20261219-exit1';
 export const DUET_TRACKS = Object.freeze({
-    'duet-a': Object.freeze({name:'Neon A', duration, audio, motion:'./assets/motion/duet-a-height-023.motion?v=20261219-3', support:'./assets/motion/duet-a-height-023-support.bin?v=20261219-3'}),
-    'duet-b': Object.freeze({name:'Neon B', duration, audio, motion:'./assets/motion/duet-b-height-023.motion?v=20261219-3', support:'./assets/motion/duet-b-height-023-support.bin?v=20261219-3'}),
+    'duet-a': Object.freeze({name:'Neon A', duration, audio, motion:'./assets/motion/duet-a-walkoff-023.motion?v=20261219-exit1', support:'./assets/motion/duet-a-walkoff-023-support.bin?v=20261219-exit1'}),
+    'duet-b': Object.freeze({name:'Neon B', duration, audio, motion:'./assets/motion/duet-b-walkoff-023.motion?v=20261219-exit1', support:'./assets/motion/duet-b-walkoff-023-support.bin?v=20261219-exit1'}),
 });
 export const isDuetDance = id => Object.hasOwn(DUET_TRACKS, id);

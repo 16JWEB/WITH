@@ -1,7 +1,7 @@
 // Retarget the FINAL Leni PMX pose, including authored hand and head corrections,
 // rather than rebuilding choreography from the lower-fidelity position stream.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=common-dance-368';
-import {bindLeniArrest2} from './leni-arrest2-motion.js?v=common-dance-368';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=common-dance-369';
+import {bindLeniArrest2} from './leni-arrest2-motion.js?v=common-dance-369';
 import {createProportionSolver} from './pmx-dance-proportions.mjs?v=support1';
 const norm=n=>String(n).normalize('NFKC');
 const standard=/^(?:全ての親|センター|グルーブ|腰|下半身|上半身[123]?|首|頭|[左右](?:肩[PC]?|腕|腕捩\d*|ひじ|手捩\d*|手首|足D?|ひざD?|足首D?|足先EX|(?:親指|人指|中指|薬指|小指)[0123]))$/;

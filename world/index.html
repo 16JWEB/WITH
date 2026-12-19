@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=common-dance-368');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=common-dance-369245');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -505,7 +505,7 @@ const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadow
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0;
 if(meadowPerf)renderer.setPixelRatio(meadowRatio);
 const WORLD_SHADOW_INTERVAL_MS=50; // Target 20 Hz on desktop and mobile.
-let worldShadowDue=-Infinity,usagiContactShadow=null,floorContactMode=null;
+let worldShadowDue=-Infinity,usagiContactShadow=null,floorContactMode=null,danceContactPose=null,projectDanceReceiver=null;
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 function renderWorldScene(forceShadow=false){
  const mode=floorContactMode?.({selected:originalPmxTest?.selected,rigVisible:rig.visible,visible:player.visible,rockActive,towerMode,rideState});
@@ -518,7 +518,12 @@ function renderWorldScene(forceShadow=false){
  const boardY=board?benchSeatTop(board):null;
  const boardReceiver=board&&benchSeatContains(board,player.position)&&(seat||boardY<=player.position.y+jump+.025)
   ?{y:boardY,contains:(x,z)=>benchSeatContains(board,{x,z})}:null;
- if(usagiContactShadow?.update(!!mode,fallback,boardReceiver))sun.shadow.needsUpdate=true;
+ // One floor-lighting rule, applied after the live pose. Dance IDs and character profiles do not own shadows.
+ const danceActive=!!(arrest2TestDance?.active||mojiriDance?.active||originalPmxTest?.dancing);
+ const visualRig=originalPmxTest?.motionRig??rig;
+ if(mode&&danceContactPose&&!danceActive&&!seat&&!jump)danceContactPose.calibrate(visualRig);
+ const dancePose=mode&&danceActive?danceContactPose?.sample(visualRig):null;
+ if(usagiContactShadow?.update(!!mode,fallback,boardReceiver,dancePose))sun.shadow.needsUpdate=true;
  const now=performance.now();
  if(sun.castShadow&&renderer.shadowMap.enabled&&(forceShadow||sun.shadow.needsUpdate||now>=worldShadowDue-.25)){
   sun.shadow.needsUpdate=true;
@@ -1013,9 +1018,14 @@ for(const side of [-1,1]){
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
 {
- const {createUsagiContactShadow,floorContactMode:chooseFloorContact}=await import('./usagi-contact-shadow.mjs?v=allmaps-floor2');
+ const {createUsagiContactShadow,floorContactMode:chooseFloorContact}=await import('./usagi-contact-shadow.mjs?v=dance-floor-follow1');
+ if(adminWorld){
+  const {createDanceContactPose,chooseDanceReceiver}=await import('./dance-contact-pose.mjs?v=1');
+  projectDanceReceiver=chooseDanceReceiver;
+  danceContactPose=createDanceContactPose(T,{player,compactRig:rig,contacts:articulatedRig.contacts});
+ }
  floorContactMode=chooseFloorContact;
- usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt});
+ usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt,projectDanceReceiver});
 }
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
 // A single analytic capsule-like curve replaces the local bulge on the lower ear.
@@ -1459,7 +1469,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!cloneFormation)return true;
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id))return false;
-  const {createDancePose}=await import('./common-dance-engine.mjs');
+  const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-369');
   const members=formationClones.slice(0,cloneFormation);
   const available=()=>canPlay()&&members.length===cloneFormation&&members.every((c,i)=>c===formationClones[i]&&!c.cancelled);
   if(!available())return false;
@@ -1497,7 +1507,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const root=new T.Group(),c={root,id,source,nodes,model:null,copies:[],standing:null,native:null,cancelled:false,error:null,wasSeated:false,returnPose:null,lastPosition:null,avatarKey,avatarRuntime:null,pmxAvatarRuntime:null};root.name='Formation clone '+(i+1)+' · '+id;root.scale.copy(player.scale);root.visible=false;scene.add(root);
   if(source){try{c.model=cloneSkeleton(source);c.model.traverse(n=>c.copies.push(n));if(c.copies.length!==nodes.length)throw Error('Clone hierarchy mismatch');root.add(c.model);if(id==='usagi'&&cloneAvatarRuntime){try{c.avatarRuntime=cloneAvatarRuntime.attach(c,cloneAvatarRuntime.selection(member));}catch(e){c.error=e?.message||String(e);console.warn('Clone outfit failed',i,e);setSkillHint('분신 '+(i+1)+' 아바타 연결 실패 · 설정 확인');}}if(id!=='usagi'){const mesh=c.copies.find(n=>n.isSkinnedMesh);fitFormationPmxAvatar(c,member,mesh);}}catch(e){disposeFormationMember(c);throw e;}return c;}
   const canAccess=()=>!c.cancelled&&clonePreviewEnabled&&worldAccess()&&!!cloneFormation;
-  (formationModule??=import('./formation-character-admin.mjs?v=common-dance-368').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;fitFormationPmxAvatar(c,member,native.mesh);}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
+  (formationModule??=import('./formation-character-admin.mjs?v=common-dance-369').catch(e=>{formationModule=null;throw e;})).then(async mod=>{if(!canAccess())return;formationAssets??=mod.createFormationAssetPool(()=>clonePreviewEnabled&&worldAccess()&&!!cloneFormation);const native=await mod.createIndependentPmxMember(T,{id,root,playerScale:player.scale.y,assets:formationAssets,canAccess});if(!canAccess()){native.dispose();return;}c.native=native;fitFormationPmxAvatar(c,member,native.mesh);}).catch(e=>{if(!c.cancelled){c.error=e?.message||String(e);console.warn('Formation member failed',i,id,e);setSkillHint('분신 '+(i+1)+' · '+id+' 모델 연결 실패');}});
   return c;
  }
  // Seat positions follow each physical board's declared capacity.
@@ -1606,7 +1616,7 @@ let formationDanceClock=null,formationDanceFrame=null,danceRepeatDeadline=now=>n
 let formationMeter=null,formationMeterPanel=null;
 if(clonePreviewEnabled&&new URLSearchParams(location.search).get('formationVerify')==='1')try{const {createFormationMeter}=await import('./formation-meter-admin.mjs?v=1');formationMeter=createFormationMeter();formationMeterPanel=document.createElement('pre');formationMeterPanel.setAttribute('aria-label','군무 성능 진단');formationMeterPanel.style.cssText='position:absolute;top:64px;left:8px;z-index:12;pointer-events:none;padding:8px;margin:0;border-radius:8px;background:#151b2cdd;color:#fff;font:11px/1.45 monospace;max-width:calc(100% - 16px);white-space:pre-wrap';formationMeterPanel.hidden=true;stage.append(formationMeterPanel);}catch(e){console.warn('Formation diagnostics unavailable',e);}
 if(clonePreviewEnabled)try{const {createFormationDanceClock,repeatDeadline,repeatDue}=await import('./formation-dance-clock-admin.mjs?v=2');danceRepeatDeadline=repeatDeadline;danceRepeatDue=repeatDue;formationDanceClock=createFormationDanceClock();formationDanceFrame=formationDanceClock.snapshot();}catch(e){console.warn('Formation clock unavailable',e);}
-function sampleFormationDance(){if(!formationDanceClock)return null;const c=formationDanceClock,p=originalPmxTest?.danceSample;let last=c.snapshot();if(arrest2TestDance?.active){const id=arrest2TestDance.danceId||'arrest2';if(last.id!==id||last.phase==='idle')c.begin(id);return c.sample(arrest2TestDance.time,{ready:true});}if(p){if(last.id!==p.id||last.phase==='idle')c.begin(p.id);else if(!p.gap&&last.phase==='gap')c.begin(p.id,{repeat:true});return p.gap?c.gap():c.sample(p.time,{ready:p.ready});}if(mojiriDance?.active){if(last.id!==danceMode||last.phase==='idle')c.begin(danceMode);return c.sample(mojiriDance.sampleTime,{ready:mojiriDance.ready!==false,recovering:!!mojiriDance.stopping});}if(inventoryDanceRepeat!==null&&inventoryDanceResumeAt!==null)return c.gap();return c.stop();}
+function sampleFormationDance(){if(!formationDanceClock)return null;const c=formationDanceClock,p=originalPmxTest?.danceSample;let last=c.snapshot();if(arrest2TestDance?.active){const id=arrest2TestDance.danceId||'arrest2';if(last.id!==id||last.phase==='idle')c.begin(id);else if(arrest2TestDance.danceId&&arrest2TestDance.time<last.time-.25){c.gap();c.begin(id,{repeat:true});}return c.sample(arrest2TestDance.time,{ready:true});}if(p){if(last.id!==p.id||last.phase==='idle')c.begin(p.id);else if(!p.gap&&last.phase==='gap')c.begin(p.id,{repeat:true});return p.gap?c.gap():c.sample(p.time,{ready:p.ready});}if(mojiriDance?.active){if(last.id!==danceMode||last.phase==='idle')c.begin(danceMode);return c.sample(mojiriDance.sampleTime,{ready:mojiriDance.ready!==false,recovering:!!mojiriDance.stopping});}if(inventoryDanceRepeat!==null&&inventoryDanceResumeAt!==null)return c.gap();return c.stop();}
 function itemIdleBlocked(active,repeat,pmx,dance){return !!(active||repeat!==null||pmx||dance);}
 let syncDanceHeldItems=null;
 let firestarterLoading=false,firestarterToken=0;
@@ -1628,7 +1638,7 @@ async function startArrest2Test(){
   primedAudio=new Audio(new URL('./assets/motion/arrest-41s.m4a',location.href));primedAudio.preload='auto';primedAudio.volume=0;
   primedPlay=primedAudio.play().then(()=>null,e=>e);
   arrest2Notice('체포 안무 불러오는 중…');
-  const {startArrest2}=await import('./arrest2-world-admin.js?v=common-dance-368');
+  const {startArrest2}=await import('./arrest2-world-admin.js?v=common-dance-369');
   if(!canPlay()||!await prepareSharedFormation('arrest2',canPlay))throw Error('분신 안무 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -1648,7 +1658,7 @@ async function startDuetTest(id){
  const fail=error=>{state.duetState='error';state.duetError=error?.message||String(error);setSkillHint('듀엣 재생 실패: '+state.duetError);arrest2Notice('듀엣 재생 실패: '+state.duetError);};
  try{
   audio=new Audio(new URL(track.audio,location.href));audio.preload='auto';audio.volume=0;const primedPlay=audio.play().then(()=>null,e=>e);
-  const {startDuet}=await import('./duet-motion-admin.mjs?v=common-dance-368');
+  const {startDuet}=await import('./duet-motion-admin.mjs?v=common-dance-369');
   if(!canPlay()||!await prepareSharedFormation(id,canPlay))throw Error('분신 안무 준비 중 취소');
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,canPlay,primedAudio:audio,primedPlay,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
@@ -1854,8 +1864,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=arrest-support-v004');
- const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs'):{hasDanceRigProfile:()=>false};
- const {DUET_TRACKS,isDuetDance}=adminWorld&&hasAdminAccess()?await import('./duet-motion-catalog.mjs?v=neon-023-ground1'):{DUET_TRACKS:{},isDuetDance:()=>false};
+ const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs?v=common-dance-369'):{hasDanceRigProfile:()=>false};
+ const {DUET_TRACKS,isDuetDance}=adminWorld&&hasAdminAccess()?await import('./duet-motion-catalog.mjs?v=neon-023-exit1'):{DUET_TRACKS:{},isDuetDance:()=>false};
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){
   const phase=button.dataset.dancePreview===shopPreviewId?shopPreviewPhase:'idle';
@@ -1964,7 +1974,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     init();
     if(id==='usagi'||lastCharacter!==id||!record?.native){disposeRecord();lastCharacter=id;const group=new T.Group();root.add(group);const c={root:group,id,nodes:[],copies:[],model:null,native:null,avatarRuntime:null,pmxAvatarRuntime:null,cancelled:false};record=c;
      if(id==='usagi'){if(!cloneSkeleton||!cloneAvatarRuntime)throw Error('우사기 미리보기 준비 중');rig.traverse(n=>c.nodes.push(n));c.model=cloneSkeleton(rig);c.model.traverse(n=>c.copies.push(n));if(c.nodes.length!==c.copies.length)throw Error('캐릭터 구조 불일치');c.nodes.forEach((n,j)=>{const p=cloneBasePose.get(n);if(p){c.copies[j].position.copy(p.position);c.copies[j].quaternion.copy(p.quaternion);c.copies[j].scale.copy(p.scale);}});c.model.visible=true;group.add(c.model);c.avatarRuntime=cloneAvatarRuntime.attach(c,cloneAvatarRuntime.selection(member));c.avatarRuntime.step(0,{blocked:true,speed:0});}
-     else{const mod=await import('./formation-character-admin.mjs?v=common-dance-368');if(!alive()||ticket!==serial)return;assets??=mod.createFormationAssetPool(alive);const native=await mod.createIndependentPmxMember(T,{id,root:group,playerScale:1,assets,canAccess:()=>alive()&&ticket===serial&&!c.cancelled});if(!alive()||ticket!==serial||c.cancelled){native.dispose();return;}c.native=native;native.update(0,{blocked:true,speed:0});}
+     else{const mod=await import('./formation-character-admin.mjs?v=common-dance-369');if(!alive()||ticket!==serial)return;assets??=mod.createFormationAssetPool(alive);const native=await mod.createIndependentPmxMember(T,{id,root:group,playerScale:1,assets,canAccess:()=>alive()&&ticket===serial&&!c.cancelled});if(!alive()||ticket!==serial||c.cancelled){native.dispose();return;}c.native=native;native.update(0,{blocked:true,speed:0});}
     }
     if(!alive()||ticket!==serial)return;const c=record;
     if(c.native?.mesh?.isSkinnedMesh){c.pmxAvatarRuntime?.dispose();c.pmxAvatarRuntime=null;const requested=cloneAvatarRuntime?.pmxSelection(member);if(requested){const mod=await import('./pmx-avatar-fit-admin.mjs?v=1');if(!alive()||ticket!==serial||c.cancelled)return;c.pmxAvatarRuntime=cloneAvatarRuntime.attachPmx(mod,mod.createPmxFitProfile(T,c.native.mesh),requested);}}
@@ -5612,7 +5622,7 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=common-dance-368'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=common-dance-369'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
@@ -5987,7 +5997,7 @@ function mountWorldUiToggle(){
  window.addEventListener('pagehide',()=>setHidden(false));
 }
 // Released dances require ownership; all unreleased dances remain administrator-only.
-// Temporary playback quarantine, not dance ownership: all tracks remain shared catalogue items.
+// Shared catalogue uses validated rigs; only administrators can open dance gameplay.
 function danceCatalogAccess(){return adminWorld&&hasAdminAccess()&&worldAccess();}
 function worldDanceCharacterAllowed(){return danceCatalogAccess()&&hasDanceRigProfile(originalPmxTest?.selected||'usagi');}
 function danceAccess(id){return !!id&&worldDanceCharacterAllowed();}
@@ -6049,7 +6059,7 @@ async function mountMojiriDance(){
   const prepareFirestarter=()=>{
    if(firestarter)return Promise.resolve(firestarter);
    if(!firestarterPreparation)firestarterPreparation=(async()=>{
-    const mod=await import('./firestarter-motion.mjs?v=common-dance-368'),clip=await mod.loadFirestarterMotion();
+    const mod=await import('./firestarter-motion.mjs?v=common-dance-369'),clip=await mod.loadFirestarterMotion();
     if(!worldAccess())throw Error('월드 연결이 종료됐습니다.');
     firestarter=mod.createFirestarterWorldController(T,{rig,limbs:articulatedRig.limbs,clip,body:bodyMesh,moveRoot:moveFirestarterRoot,heightAt:(x,z)=>rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');}});
     return firestarter;
@@ -6121,7 +6131,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=common-dance-368');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=common-dance-369');
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),canSwitch:()=>canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();const savedNormal=normalFormStore.read();if(savedNormal!=='usagi'&&santaQuest.learned&&reagentReady&&reagentStates[savedNormal]==='learned'){polyTransformBusy=true;try{const restored=await originalPmxTest.select(savedNormal);if(!restored)originalPmxTest.restore();}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}window.addEventListener('focus',()=>{void refreshReagents();});
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}

@@ -1,6 +1,6 @@
 // Runtime registry, shared by preview, world and formation playback. A profile
 // declares a rig family and static body calibration; it never names a dance file.
-import {measureDanceRig} from './dance-rig-calibration.mjs';
+import {measureDanceRig} from './dance-rig-calibration.mjs?v=common-dance-369';
 import {LENI_REST_NODES} from './leni-motion-bind-profile.mjs';
 
 const profiles=new Map();

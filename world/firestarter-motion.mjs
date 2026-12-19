@@ -279,7 +279,16 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
             upperPivot.quaternion.premultiply(upperLocal);
             upperPivot.updateWorldMatrix(false,true);
         }
-        if(headDrive)headDrive(frameBasis(T,vec(p[69],mid(p[1],p[2])),vec(p[2],p[1])));
+        if(headDrive){
+            if(clip.headMarkersFromBvh===true){
+                // The dense BVH markers have known offsets in the Head bone's
+                // local frame. Recover its up and left axes independently of
+                // neck length, camera foreshortening and synthetic face depth.
+                const ears=mid(p[3],p[4]),eyes=mid(p[1],p[2]);
+                const headUp=vec(ears,eyes).multiplyScalar(.075).addScaledVector(vec(ears,p[0]),-.062);
+                headDrive(frameBasis(T,headUp,vec(p[1],p[2])));
+            }else headDrive(frameBasis(T,vec(p[69],mid(p[1],p[2])),vec(p[2],p[1])));
+        }
         for(const [i,f] of feet.entries()){
             const [a,b,c]=f.s.arm,[h,k,n,t,heel]=f.s.leg;
             f.upper?.(vec(p[a],p[b]));f.forearm?.(vec(p[b],p[c]));

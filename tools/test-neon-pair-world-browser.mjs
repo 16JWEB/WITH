@@ -161,7 +161,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
    }
    await fs.writeFile(path.join(out,'intro-'+n+'.json'),JSON.stringify(proof,null,2));
    assert(Math.abs(proof[0].stage[0][0]-(lead==='A'?.10:-.10))<.015,'B starts on the same stage centerline');
-   assert((lead==='A'?-1:1)*proof[2].stage[0][0]>.21,'B travels sideways during emergence');
+   for(const step of proof.slice(1,4))assert(Math.abs(step.stage[0][0]-proof[0].stage[0][0])<.016,'planted reveal must not slide the pair sideways');
    assert(Math.abs(proof[4].stage[0][0]-(lead==='A'?-.12:.12))<.02,'placement returns to prior stage path');
    assert(Math.abs(Math.abs(proof[6].stage[0][1])-.42)<.015,'B closes depth at the overhead/shoulder beat');
    assert(Math.abs(Math.abs(proof[7].stage[0][1])-.62)<.015,'B later returns to baseline stage slot');

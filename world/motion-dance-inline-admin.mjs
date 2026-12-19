@@ -34,7 +34,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
     const target=currentCharacter?.();if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
     characterLabel=target.label;let pose;
     try{
-     const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-370');
+     const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-master-374');
      pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
      if(token!==serial||!allowed()){pose.dispose();target.dispose();return;}
      nativeFirestarter={id:target.id,group:target.group,apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};

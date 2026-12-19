@@ -32,7 +32,7 @@ for(const admin of [true,false]){
   if(rel.includes('..'))return rt.abort();
   if(rel.endsWith('/'))rel+='index.html';
   if(rel==='/world/index.html'){
-   const html=(await fs.readFile(path.join(repo,rel),'utf8')).replace(" touchInteract.addEventListener('click',()=>{"," window.__neonFixtureStop=()=>stopMojiriDance(true);window.__neonMorphSnap=()=>{let r=[];originalPmxTest?.motionRig?.traverse(o=>{if(o.morphTargetInfluences)r.push(...o.morphTargetInfluences)});return r;}; window.__neonFormation=(n=3)=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);cloneSettings.count=n;selectCloneGroup(1);const members=cloneSettings.layouts[cloneSettings.formation-1].members;members[0].character='leni';members[1].character='felix';members[2].character='apprentice';setCloneFormation(n);};window.__neonSummonPanel=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(1);skillPanel.hidden=false;skillPanel.style.display='block';clonePreviewChoices.hidden=false;clonePreviewChoices.style.display='flex';renderCloneSkillChoices();};window.__neonCloseSkill=()=>{skillPanel.hidden=true;skillPanel.style.display='none';};window.__neonOpenSpace=(n,role)=>{const offsets=rotateFormationOffsets(neonPairPlan(role,n).offsets,heading);const home=player.position;for(let r=0;r<=18;r++){for(let j=0;j<16;j++){const angle=j*Math.PI/8,p={x:home.x+r*Math.cos(angle),z:home.z+r*Math.sin(angle)};if(formationPathClear(p,p,offsets,(a,b,m)=>segmentClear(a,b,obstacles,m),WORLD_LIMIT-PLAYER_RADIUS)){home.set(p.x,groundHeightAt(p.x,p.z),p.z);return p;}}}throw Error('open stage not found');};window.__neonClones=()=>({frame:formationDanceFrame,count:formationClones.length,ready:formationClones.every(c=>!!c.native||!!c.model),poses:formationClones.filter(c=>c.sharedPose).length, offsets:danceFormationLock?.offsets, local:formationClones.map(c=>({position:c.root.position.toArray(),visible:c.root.visible,role:c.sharedPose?c.sharedRole:null}))}); touchInteract.addEventListener('click',()=>{");
+   const html=(await fs.readFile(path.join(repo,rel),'utf8')).replace(" touchInteract.addEventListener('click',()=>{"," window.__neonFixtureStop=()=>stopMojiriDance(true);window.__neonMorphSnap=()=>{let r=[];originalPmxTest?.motionRig?.traverse(o=>{if(o.morphTargetInfluences)r.push(...o.morphTargetInfluences)});return r;}; window.__cloneSpacingAudit=()=>{const result=[];for(let group=1;group<=5;group++)for(let count=1;count<=4;count++)for(const alternate of (cloneVariantLabels[group]?[0,1]:[0])){const layout=cloneLayoutId(group,count),settings=normalizeCloneSettings({count,formation:layout,variants:{[group]:alternate}});const slots=cloneLayoutPoints(settings),keys=settings.layouts[layout-1].positions,base=slots[keys[0]],actual=cloneOffsets(settings,count),expected=keys.slice(1,count+1).map(i=>[(slots[i][0]-base[0])*.6,(slots[i][1]-base[1])*.6]);result.push({group,count,alternate,consistent:actual.every((p,i)=>p[0]===expected[i][0]&&p[1]===expected[i][1]),noneOverlap:actual.every(p=>Math.hypot(...p)>1)});}return result;};window.__neonFormation=(n=3)=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);cloneSettings.count=n;selectCloneGroup(1);const members=cloneSettings.layouts[cloneSettings.formation-1].members;members[0].character='leni';members[1].character='felix';members[2].character='apprentice';setCloneFormation(n);};window.__neonSummonPanel=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(1);skillPanel.hidden=false;skillPanel.style.display='block';clonePreviewChoices.hidden=false;clonePreviewChoices.style.display='flex';renderCloneSkillChoices();};window.__neonCloseSkill=()=>{skillPanel.hidden=true;skillPanel.style.display='none';};window.__neonOpenSpace=(n,role)=>{const offsets=rotateFormationOffsets(neonPairPlan(role,n).offsets,heading);const home=player.position;for(let r=0;r<=18;r++){for(let j=0;j<16;j++){const angle=j*Math.PI/8,p={x:home.x+r*Math.cos(angle),z:home.z+r*Math.sin(angle)};if(formationPathClear(p,p,offsets,(a,b,m)=>segmentClear(a,b,obstacles,m),WORLD_LIMIT-PLAYER_RADIUS)){home.set(p.x,groundHeightAt(p.x,p.z),p.z);return p;}}}throw Error('open stage not found');};window.__neonClones=()=>({frame:formationDanceFrame,count:formationClones.length,ready:formationClones.every(c=>!!c.native||!!c.model),poses:formationClones.filter(c=>c.sharedPose).length, offsets:danceFormationLock?.offsets, stage:(()=>{const yaw=danceFormationLock?.yaw??heading;return formationClones.map(c=>{const dx=c.root.position.x-player.position.x,dz=c.root.position.z-player.position.z;return [dx*Math.cos(yaw)-dz*Math.sin(yaw),dx*Math.sin(yaw)+dz*Math.cos(yaw)];});})(), local:formationClones.map(c=>({position:c.root.position.toArray(),visible:c.root.visible,role:c.sharedPose?c.sharedRole:null}))}); touchInteract.addEventListener('click',()=>{");
    assert(html.includes('__neonFixtureStop'));
    return rt.fulfill({contentType:'text/html',body:html});
   }  try{
@@ -53,7 +53,7 @@ for(const admin of [true,false]){
  const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.71':'2.46');
+ console.log('world ready',version); assert.equal(version,admin?'3.73':'2.46');
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
@@ -93,10 +93,11 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
  await frame.waitForFunction(()=>window.__neonClones().count===0);
  await frame.evaluate(()=>window.__neonCloseSkill());
  const li=await openInv();
- assert.equal(await li.locator('[data-dance-id="duet-a"],[data-dance-id="duet-b"]').count(),2);
+ assert.equal(await li.locator('[data-dance-id="neon"]').count(),1);
 
 
  const pairs=[];
+ const spacing=await frame.evaluate(()=>window.__cloneSpacingAudit());assert.equal(spacing.length,32);assert(spacing.every(row=>row.consistent&&row.noneOverlap));
  const getAudio=()=>frame.evaluate(()=>{ const found=window.__neonAudio;const x=found.at(-1);return {count:found.length,loop:x?.loop,paused:x?.paused,at:x?.currentTime,src:x?.getAttribute('src'),duration:x?.duration};});
  for(const [n,lead] of [[0,'A'],[1,'A'],[3,'B']]){
   const inv=n===0?li:await openInv();
@@ -104,15 +105,20 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
    await frame.evaluate(({n,lead})=>{window.__neonOpenSpace(n,lead);window.__neonFormation(n);},{n,lead});
    await frame.waitForFunction(n=>window.__neonClones().count===n&&window.__neonClones().ready,n,{timeout:45000});
   }
-  const row=inv.locator('[data-dance-id="neon-duet"]');
+  const row=inv.locator('[data-dance-id="neon"]');
   assert.equal(await row.count(),1);
-  await row.getByRole('button',{name:'NEON 듀엣',exact:true}).click();
+  const entry=row.getByRole('button',{name:/^(NEON [AB]|듀엣)$/});
+  assert.equal(await entry.count(),3);
+  const bounds=await entry.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));assert(Math.max(...bounds)-Math.min(...bounds)<2);
+
+  await row.getByRole('button',{name:'듀엣',exact:true}).click();
   await row.getByRole('button',{name:'내가 '+lead,exact:true}).click();
   if(!n){assert.match(await inv.locator('[data-error]:visible').textContent(), /1명 또는 3명/);assert.equal((await getAudio()).count,0);await inv.evaluate(x=>x.close());continue;}
   await f.locator('html[data-duet-state="playing"]').waitFor({timeout:35000}).catch(async e=>{console.log('PLAY ERROR',await f.locator('html').getAttribute('data-duet-error'),await frame.evaluate(()=>window.__neonClones()),errs);throw e;});
   await frame.waitForFunction(()=>window.__neonClones().frame?.phase==='playing');
   const synced=await frame.evaluate(()=>window.__neonClones());
   assert.equal(synced.poses,n);
+  assert(Math.abs(synced.stage[0][1]-(lead==='A'?.62:-.62))<1e-7,'stage side reversed');
   assert(synced.local.every(c=>c.visible));
   assert.deepEqual(synced.local.map(c=>c.role),n===1?['duet-b']:['duet-a','duet-a','duet-b']);
   assert.equal(synced.frame.id,'duet-'+lead.toLowerCase());
@@ -127,7 +133,17 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   pairs.push({n,lead,before,synced,tail,after});
  }
  assert.deepEqual(errs,[]);
- reports.push({version,admin,pairs,errors:errs});
+ await frame.evaluate(()=>window.__neonFormation(0));
+ for(const role of ['A','B']){
+  const inv=await openInv();
+  await inv.locator('[data-dance-id="neon"]').getByRole('button',{name:'NEON '+role,exact:true}).click();
+  await f.locator('html[data-duet-state="playing"]').waitFor({timeout:35000});
+  assert.equal(await f.locator('html').getAttribute('data-duet-id'),'duet-'+role.toLowerCase());
+  assert.equal((await getAudio()).loop,true);
+  await frame.evaluate(()=>window.__neonFixtureStop());
+ }
+ reports.push({version,admin,pairs,spacing,soloAandB:true,errors:errs});
+
  await ctx.close();
 }
 await fs.writeFile(path.join(out,'neon-pair-playback-audit.json'),JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));

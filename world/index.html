@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=clone-readable-372');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-row-373');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1425,7 +1425,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
- function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[layout[i][0]-base[0],layout[i][1]-base[1]]);}
+ // Retain the full-size diagram for readability; apply the common spacing only in the world.
+ const cloneWorldSpacing=.60;
+ function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[(layout[i][0]-base[0])*cloneWorldSpacing,(layout[i][1]-base[1])*cloneWorldSpacing]);}
  // Choreography turns belong to the character, never to the formation coordinate frame.
  function rotateFormationOffsets(offsets,yaw){const c=Math.cos(yaw),s=Math.sin(yaw);return offsets.map(([x,z])=>[x*c+z*s,-x*s+z*c]);}
  function formationPoints(origin,offsets){return [[0,0],...offsets].map(([x,z])=>({x:origin.x+x,z:origin.z+z}));}
@@ -1869,7 +1871,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=arrest-support-v004');
  const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs'):{hasDanceRigProfile:()=>false};
- const neonPairPlan=adminWorld&&hasAdminAccess()?(await import('./neon-pair-plan.mjs?v=1')).neonPairPlan:null;
+ const neonPairPlan=adminWorld&&hasAdminAccess()?(await import('./neon-pair-plan.mjs?v=023-start-373')).neonPairPlan:null;
  const {DUET_TRACKS,isDuetDance}=adminWorld&&hasAdminAccess()?await import('./duet-motion-catalog.mjs?v=neon-023-exit1'):{DUET_TRACKS:{},isDuetDance:()=>false};
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){
@@ -2114,29 +2116,36 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
   const allowedFor=id=>allowed&&!!id;
   if(allowed&&!academyMode&&neonPairPlan&&Object.keys(DUET_TRACKS).length===2){
-   const row=document.createElement('div');row.className='dance-product-row';row.dataset.danceId='neon-duet';
-   const title=document.createElement('strong');title.textContent='NEON 듀엣';
+   const row=document.createElement('div');row.className='dance-product-row';row.dataset.danceId='neon';
+   const title=document.createElement('strong');title.textContent='NEON';
    const controls=document.createElement('div');controls.className='dance-product-controls';
-   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='NEON 듀엣';toggle.setAttribute('aria-expanded','false');
-   const roles=['A','B'].map(role=>{
-    const button=document.createElement('button');button.type='button';button.textContent='내가 '+role;button.hidden=true;
+   const roleControls=document.createElement('div');roleControls.className='dance-product-controls';roleControls.hidden=true;
+   roleControls.setAttribute('role','group');roleControls.setAttribute('aria-label','NEON 듀엣 배역');
+   for(const seat of ['A','B']){
+    const play=document.createElement('button');play.type='button';play.textContent=seat;play.setAttribute('aria-label','NEON '+seat);
+    play.onclick=()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;panel.closest('#avatarInventory')?.close();clearUiInputs();playWorldDance?.('duet-'+seat.toLowerCase());};
+    controls.append(play);
+   }
+   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='듀엣';toggle.setAttribute('aria-expanded','false');
+   for(const role of ['A','B']){
+    const button=document.createElement('button');button.type='button';button.textContent='내가 '+role;
     button.onclick=()=>{
      if(!adminWorld||!hasAdminAccess()||!worldAccess())return;
      const plan=neonPairPlan(role,cloneFormation);
      if(!plan){panel.querySelector('[data-error]').textContent='분신을 1명 또는 3명 소환한 뒤 선택해 주세요.';return;}
      panel.closest('#avatarInventory')?.close();clearUiInputs();stopMojiriDance();void startDuetTest(plan.roles[0],plan);
-    };return button;
-   });
-   toggle.onclick=()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));for(const button of roles)button.hidden=!open;};
-   controls.append(toggle,...roles);row.append(title,controls);list.append(row);
+    };roleControls.append(button);
+   }
+   roleControls.style.cssText='grid-column:1 / -1;justify-content:flex-end;display:none';
+   toggle.onclick=()=>{const open=roleControls.hidden;roleControls.style.display=open?'flex':'none';roleControls.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+   controls.append(toggle);row.append(title,controls,roleControls);list.append(row);
   }
-  if(allowed)for(const [id,track] of Object.entries(DUET_TRACKS)){
+  if(allowed&&academyMode)for(const [id,track] of Object.entries(DUET_TRACKS)){
    const row=document.createElement('div');row.className='dance-product-row';row.dataset.danceId=id;
    const title=document.createElement('strong');title.textContent=track.name;
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const play=document.createElement('button');play.type='button';
-   if(academyMode){play.dataset.dancePreview=id;paintShopPreviewButton(play);play.onclick=()=>{if(adminWorld&&hasAdminAccess()&&worldAccess())void playInlineDance?.(id);};}
-   else{play.textContent='테스트 춤추기';play.onclick=()=>{if(!adminWorld||!hasAdminAccess()||!worldAccess())return;panel.closest('#avatarInventory')?.close();clearUiInputs();playWorldDance?.(id);};}
+   play.dataset.dancePreview=id;paintShopPreviewButton(play);play.onclick=()=>{if(adminWorld&&hasAdminAccess()&&worldAccess())void playInlineDance?.(id);};
    controls.append(play);row.append(title,controls);list.append(row);
   }
   if(!academyMode){

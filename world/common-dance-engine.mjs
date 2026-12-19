@@ -22,7 +22,7 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=common-dance-369');
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-023-face1');
   pose=await createDuetPose(T,{...options,canPlay});
  }
  if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}

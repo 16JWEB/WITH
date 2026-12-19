@@ -1658,7 +1658,7 @@ async function startDuetTest(id){
  const fail=error=>{state.duetState='error';state.duetError=error?.message||String(error);setSkillHint('듀엣 재생 실패: '+state.duetError);arrest2Notice('듀엣 재생 실패: '+state.duetError);};
  try{
   audio=new Audio(new URL(track.audio,location.href));audio.preload='auto';audio.volume=0;const primedPlay=audio.play().then(()=>null,e=>e);
-  const {startDuet}=await import('./duet-motion-admin.mjs?v=common-dance-369');
+  const {startDuet}=await import('./duet-motion-admin.mjs?v=neon-023-face1');
   if(!canPlay()||!await prepareSharedFormation(id,canPlay))throw Error('분신 안무 준비 중 취소');
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,canPlay,primedAudio:audio,primedPlay,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');

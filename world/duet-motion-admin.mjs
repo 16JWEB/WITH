@@ -20,12 +20,15 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     if(!canPlay())throw Error('듀엣 테스트 권한이 없습니다.');
     const clip=await loadDuetMotion(id);
     if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
+    const {bindNeonFaceCompanion}=await import('./neon-face-companion.mjs?v=023-face1').catch(()=>({bindNeonFaceCompanion:null}));
+    if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
+    const face=bindNeonFaceCompanion?.(original,id);
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        pose.apply(t);retreat?.(t);
-    },dispose(){pose.dispose();}};
+        pose.apply(t);retreat?.(t);face?.apply(t);
+    },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
 }
 
 export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,canPlay,primedAudio,primedPlay,onError=()=>{},onStop=()=>{}}){

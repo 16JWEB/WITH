@@ -31,7 +31,7 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
 }
 
-export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,canPlay,primedAudio,primedPlay,onError=()=>{},onStop=()=>{}}){
+export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){
     const audio=primedAudio;
     let pose=null,active=true;
     function stop(){
@@ -43,7 +43,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
-        audio.currentTime=0;audio.loop=true;audio.volume=1;if(audio.paused)await audio.play();
+        audio.currentTime=0;audio.loop=loop;audio.volume=1;if(audio.paused)await audio.play();
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
         audio.onended=stop;audio.onerror=()=>{stop();onError(Error('듀엣 음원 로딩 실패'));};
         pose.apply(0);

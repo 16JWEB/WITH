@@ -505,7 +505,7 @@ const meadowMaxRatio=Math.min(devicePixelRatio||1,meadowMobile?1.25:1.75),meadow
 let meadowRatio=meadowPerf?Math.min(meadowMaxRatio,meadowMobile?1.25:1.5):1,meadowSampleStart=0,meadowSampleFrames=0,meadowFastWindows=0,meadowLastFrame=0;
 if(meadowPerf)renderer.setPixelRatio(meadowRatio);
 const WORLD_SHADOW_INTERVAL_MS=50; // Target 20 Hz on desktop and mobile.
-let worldShadowDue=-Infinity,usagiContactShadow=null,floorContactMode=null;
+let worldShadowDue=-Infinity,usagiContactShadow=null,floorContactMode=null,danceContactPose=null,projectDanceReceiver=null;
 sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
 function renderWorldScene(forceShadow=false){
  const mode=floorContactMode?.({selected:originalPmxTest?.selected,rigVisible:rig.visible,visible:player.visible,rockActive,towerMode,rideState});
@@ -518,7 +518,12 @@ function renderWorldScene(forceShadow=false){
  const boardY=board?benchSeatTop(board):null;
  const boardReceiver=board&&benchSeatContains(board,player.position)&&(seat||boardY<=player.position.y+jump+.025)
   ?{y:boardY,contains:(x,z)=>benchSeatContains(board,{x,z})}:null;
- if(usagiContactShadow?.update(!!mode,fallback,boardReceiver))sun.shadow.needsUpdate=true;
+ // One floor-lighting rule, applied after the live pose. Dance IDs and character profiles do not own shadows.
+ const danceActive=!!(arrest2TestDance?.active||mojiriDance?.active||originalPmxTest?.dancing);
+ const visualRig=originalPmxTest?.motionRig??rig;
+ if(mode&&danceContactPose&&!danceActive&&!seat&&!jump)danceContactPose.calibrate(visualRig);
+ const dancePose=mode&&danceActive?danceContactPose?.sample(visualRig):null;
+ if(usagiContactShadow?.update(!!mode,fallback,boardReceiver,dancePose))sun.shadow.needsUpdate=true;
  const now=performance.now();
  if(sun.castShadow&&renderer.shadowMap.enabled&&(forceShadow||sun.shadow.needsUpdate||now>=worldShadowDue-.25)){
   sun.shadow.needsUpdate=true;
@@ -1013,9 +1018,14 @@ for(const side of [-1,1]){
 softPart(rig,tailMat,0,.425,-.55,.245,.231,.239,'Tail');
 const articulatedRig=createWorldRig(T,rig,plush,arms,feet,{heightAt:(x,z)=>benchSupport?player.position.y+.003:groundHeightAt(x,z)+.003});
 {
- const {createUsagiContactShadow,floorContactMode:chooseFloorContact}=await import('./usagi-contact-shadow.mjs?v=allmaps-floor2');
+ const {createUsagiContactShadow,floorContactMode:chooseFloorContact}=await import('./usagi-contact-shadow.mjs?v=dance-floor-follow1');
+ if(adminWorld){
+  const {createDanceContactPose,chooseDanceReceiver}=await import('./dance-contact-pose.mjs?v=1');
+  projectDanceReceiver=chooseDanceReceiver;
+  danceContactPose=createDanceContactPose(T,{player,compactRig:rig,contacts:articulatedRig.contacts});
+ }
  floorContactMode=chooseFloorContact;
- usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt});
+ usagiContactShadow=createUsagiContactShadow(T,{scene,player,rig,contacts:articulatedRig.contacts,heightAt:groundHeightAt,projectDanceReceiver});
 }
 // Stage 3 uses the same skin topology, bone transforms, indices and weights. Only cached rest surfaces change.
 // A single analytic capsule-like curve replaces the local bulge on the lower ear.

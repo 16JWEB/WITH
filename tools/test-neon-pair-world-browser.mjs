@@ -108,6 +108,11 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
  const saved=await frame.evaluate(()=>window.__cloneStored());
  assert.equal(saved.count,4);
  assert.deepEqual(saved.members,oldAppearance);
+ assert.equal(saved.active,true,'number-button summons immediately');
+ await frame.waitForFunction(()=>window.__neonClones().count===4);
+ await cloneSection.getByRole('button',{name:'분신 0개',exact:true}).click();
+ await frame.waitForFunction(()=>window.__neonClones().count===0);
+ assert.equal((await frame.evaluate(()=>window.__cloneStored())).active,false,'0 dismisses before the no-partner test');
  await cloneInv.evaluate(x=>x.close());
  const li=await openInv();
  assert.equal(await li.locator('[data-dance-id="neon"]').count(),1);

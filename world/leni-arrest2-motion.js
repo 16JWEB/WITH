@@ -52,7 +52,8 @@ export function decodeLeniArrest2(T,buffer,rig){
 const generatedReference=new WeakMap();
 export async function bindLeniArrest2(T,rig,{upperBodyPatchActive=false,pinkySide='right',referenceRest=requireDanceRigProfile('leni').referenceRest}={}){
     const [master,headTrack]=await Promise.all([loadDanceMaster('arrest2'),loadArrest2Head()]);
-    let byProfile=generatedReference.get(T);if(!byProfile){byProfile=new WeakMap();generatedReference.set(T,byProfile);}
+    let byMaster=generatedReference.get(T);if(!byMaster){byMaster=new WeakMap();generatedReference.set(T,byMaster);}
+    let byProfile=byMaster.get(master);if(!byProfile){byProfile=new WeakMap();byMaster.set(master,byProfile);}
     let raw=byProfile.get(referenceRest);
     if(!raw){raw=bakeArrestReference(T,master.clip,referenceRest);byProfile.set(referenceRest,raw);}
     const clip=decodeLeniArrest2(T,adminArrestV005Buffer(raw,'leni'),rig);

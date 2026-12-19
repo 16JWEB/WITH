@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const [out,repo,deps,chrome,live,adminVersion='3.88',publicVersion='2.48']=process.argv.slice(2);
+const [out,repo,deps,chrome,live,adminVersion='3.89',publicVersion='2.48']=process.argv.slice(2);
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
 const browser=await chromium.launch({headless:true,executablePath:chrome,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--disable-software-rasterizer','--autoplay-policy=user-gesture-required']});
 const origin=live==='live'?'https://16jweb.github.io/WITH':'http://neon-ui.local';
@@ -108,6 +108,11 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
  const saved=await frame.evaluate(()=>window.__cloneStored());
  assert.equal(saved.count,4);
  assert.deepEqual(saved.members,oldAppearance);
+ assert.equal(saved.active,true,'number-button summons immediately');
+ await frame.waitForFunction(()=>window.__neonClones().count===4);
+ await cloneSection.getByRole('button',{name:'분신 0개',exact:true}).click();
+ await frame.waitForFunction(()=>window.__neonClones().count===0);
+ assert.equal((await frame.evaluate(()=>window.__cloneStored())).active,false,'0 dismisses before the no-partner test');
  await cloneInv.evaluate(x=>x.close());
  const li=await openInv();
  assert.equal(await li.locator('[data-dance-id="neon"]').count(),1);
@@ -156,7 +161,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
    }
    await fs.writeFile(path.join(out,'intro-'+n+'.json'),JSON.stringify(proof,null,2));
    assert(Math.abs(proof[0].stage[0][0]-(lead==='A'?.10:-.10))<.015,'B starts on the same stage centerline');
-   assert((lead==='A'?-1:1)*proof[2].stage[0][0]>.21,'B travels sideways during emergence');
+   for(const step of proof.slice(1,4))assert(Math.abs(step.stage[0][0]-proof[0].stage[0][0])<.016,'planted reveal must not slide the pair sideways');
    assert(Math.abs(proof[4].stage[0][0]-(lead==='A'?-.12:.12))<.02,'placement returns to prior stage path');
    assert(Math.abs(Math.abs(proof[6].stage[0][1])-.42)<.015,'B closes depth at the overhead/shoulder beat');
    assert(Math.abs(Math.abs(proof[7].stage[0][1])-.62)<.015,'B later returns to baseline stage slot');
@@ -174,7 +179,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,true);
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
-  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-settle-386');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
+  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-planted-389');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
   const {createHash}=await import('node:crypto');const wanted=await Promise.all(['a','b'].map(async id=>createHash('sha256').update(await fs.readFile(path.join(repo,'world/assets/motion/duet-'+id+'-walkoff-023.motion'))).digest('hex')));assert.deepEqual(revision,wanted);
 
   await frame.evaluate(()=>{window.__neonAudio.at(-1).currentTime=23.2;});

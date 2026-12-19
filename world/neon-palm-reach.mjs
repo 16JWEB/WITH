@@ -25,10 +25,11 @@ function actor(T,src,side){
         target:vec(),toward:vec(),tmp:vec(),pole:vec(),fingerPos:finger.map(vec),touch:[arm[1],arm[2],...tips],
         world:quat(),goalWorld:quat(),saved:arm.map(quat),savedGap:[],length:0};
 }
-export function bindNeonPalmReach(T,a,b){
+export function bindNeonPalmReach(T,a,b,{stageYaw}={}){
     const A=actor(T,a,'L'),B=actor(T,b,'R');
     if(!A||!B)return null;
     const pair=[A,B],axis=new T.Vector3(),vertical=new T.Vector3(0,1,0);
+    const stageRight=Number.isFinite(stageYaw)?new T.Vector3(Math.cos(stageYaw),0,-Math.sin(stageYaw)):null;
     const x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3(),safeP=new T.Vector3(),diff=new T.Vector3();
     const matrix=new T.Matrix4(),refQ=new T.Quaternion(),goalQ=new T.Quaternion(),inv=new T.Quaternion();
     function palmOrientation(r,w){
@@ -66,7 +67,7 @@ export function bindNeonPalmReach(T,a,b){
             if(r.length<.1)return false;
         }
         const relative=A.u.distanceTo(B.u)/(A.length+B.length);
-        const w=base*(1-ease(relative,1.46,1.92));
+        const w=stageRight?base:base*(1-ease(relative,1.46,1.92));
         if(w<.01)return false;
         axis.copy(B.u).sub(A.u);axis.y=0;
         if(axis.lengthSq()<.015)return false;
@@ -79,11 +80,12 @@ export function bindNeonPalmReach(T,a,b){
             r.target.y=r.u.y-r.length*.16+Math.max(-.13,Math.min(.13,(averageY-r.u.y)*.38));
             // An inward hand should never push through its own chest.
             if(diff.copy(r.target).sub(r.chest).length()<r.length*.27)return false;
-            r.tmp.copy(r.target).sub(r.h).multiplyScalar(.91*w);
-            if(r.tmp.length()>r.length*.56*w)r.tmp.setLength(r.length*.56*w);
-            r.target.copy(r.h).add(r.tmp).sub(r.u);
-            if(r.target.length()>r.length*(.985-.05*w))r.target.setLength(r.length*(.985-.05*w));
-            r.target.add(r.u);
+            r.tmp.copy(r.h).sub(r.u);
+            const startLength=r.tmp.length();
+            if(startLength<1e-4)return false;
+            r.target.sub(r.u).normalize();
+            r.tmp.normalize().lerp(r.target,w).normalize();
+            r.target.copy(r.u).addScaledVector(r.tmp,Math.min(r.length*.993,startLength+(r.length*.993-startLength)*w));
             wrist.getWorldQuaternion(r.world);
             palmOrientation(r,w);
             r.pole.copy(r.e);r.pole.y-=r.length*.14*w;

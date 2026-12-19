@@ -120,7 +120,7 @@ export async function readOriginalPmxZip(id,canAccess=()=>true){
 
  return file;
 }
-export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,sourceLimbs=null}){
+export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,onTestCharacterSelected=()=>{},sourceLimbs=null}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
@@ -216,7 +216,12 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   for(const m of materials){for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose();}
   for(const v of [...geometry,...textures,...skeletons])v.dispose();
  }
- leni.onclick=()=>void test('leni');felix.onclick=()=>void test('felix');apprentice.onclick=()=>void showApprentice();
+ const selectCharacter=(id,...args)=>id==='apprentice'?showApprentice():test(id,...args);
+ async function selectTestCharacter(id){
+  if(!showTestControls||!canAccess())return;
+  if(await selectCharacter(id)&&canAccess())onTestCharacterSelected(id);
+ }
+ leni.onclick=()=>void selectTestCharacter('leni');felix.onclick=()=>void selectTestCharacter('felix');apprentice.onclick=()=>void selectTestCharacter('apprentice');
  async function showApprentice(){
   if(!showTestControls||!canAccess()||!canSelect('apprentice')||busy)return false;
   if(!canSwitch()){report('안전한 바닥에서 캐릭터를 바꿔 주세요.');return false;}
@@ -278,7 +283,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   }catch(e){if(e?.code==='LENI_REVIEW_KEY')reviewEntry(variant,e.message);else report('모델을 불러오지 못했어요: '+(e?.message||e));}
   finally{setBusy(false);}
  }
- reset.onclick=()=>{remove();report('기존 우사기 복원');};
+ reset.onclick=()=>{if(showTestControls&&canAccess()&&!busy){remove();onTestCharacterSelected('usagi');report('기존 우사기 복원');}};
  turn.onclick=()=>{if(current&&canAccess())current.group.rotation.y+=Math.PI;};
  shadowToggle.onclick=()=>{if(!current||!canAccess())return;current.mesh.receiveShadow=!current.mesh.receiveShadow;current.tone.apply(current.mesh.receiveShadow);shadowToggle.textContent='몸체 그림자: '+(current.mesh.receiveShadow?'켬':'끔');};
  async function showModel(id,file,persist,variant='original',variantModule=null,preserve=false){
@@ -316,14 +321,14 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
   try{
    if(selected.visual){
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-settle-386');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
     if(current!==selected||!canAccess()||!canPrepare())return false;
     if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
     const motion=await createDancePose(T,{id:'firestarter',characterId:selected.id,original:selected.visual.danceRig,floorRoot:selected.group,rootTravel:false,canPlay:()=>canAccess()&&current===selected&&canPrepare()});
     selected.sharedFirestarter={sampleAt(t){if(!Number.isFinite(t))return false;motion.apply(t);return true;},restore(){motion.dispose();},dispose(){motion.dispose();}};
     selected.sharedFirestarterError=null;return true;
    }
-   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=neon-settle-386'),clip=await mod.preloadLeniFirestarter();
+   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=neon-planted-389'),clip=await mod.preloadLeniFirestarter();
    if(current!==selected||!canAccess()||!canPrepare())return false;
    if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
    selected.skate?.reset();selected.locomotion?.reset();
@@ -341,7 +346,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    current.mojiri=withApprenticeGroundBind(danceRig,()=>createMojiriHumanoid(T,{rig:danceRig,floorRoot:current.group,sourceRig:rig,sourceLimbs}));return true;
   }catch(e){report('모지리 골격 연결 실패: '+e.message);return false;}
  }
- return {select:test,prepareFirestarter,prepareMojiri,restore(){if(busy)return false;remove();return true;},get selected(){return current?.id??null;},get motionRig(){return current?.visual?.danceRig??current?.mesh??null;},get apprenticeDancing(){return !!current?.visual?.root.userData.apprenticeDancing;},get arrestReady(){return !!current?.arrest&&!current.arrestError;},get firestarterReady(){return !!current?.sharedFirestarter&&!current.sharedFirestarterError;},get firestarterError(){return current?.sharedFirestarterError;},get dancing(){return !!current?.dance?.active;},get danceSample(){const d=current?.dance;return d?.active?{id:'firestarter',time:d.sampleTime,gap:d.gap,ready:d.ready,cycle:d.cycle}:null;},get skateContacts(){return current?.skate?.active?current.skate.contacts:null;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.mojiri){current.mojiri.dispose();current.mojiri=null;}if(current?.dance?.active)current.dance.stop();if(current?.sharedFirestarterActive){current.sharedFirestarter?.restore();current.sharedFirestarterActive=false;current.locomotion?.reset();}if(current?.arrestActive){current.arrest?.restore();current.arrestActive=false;current.locomotion?.reset();}},update(dt,motion={}){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(!current)return;rig.visible=false;
+ return {select:selectCharacter,prepareFirestarter,prepareMojiri,restore(){if(busy)return false;remove();return true;},get selected(){return current?.id??null;},get motionRig(){return current?.visual?.danceRig??current?.mesh??null;},get apprenticeDancing(){return !!current?.visual?.root.userData.apprenticeDancing;},get arrestReady(){return !!current?.arrest&&!current.arrestError;},get firestarterReady(){return !!current?.sharedFirestarter&&!current.sharedFirestarterError;},get firestarterError(){return current?.sharedFirestarterError;},get dancing(){return !!current?.dance?.active;},get danceSample(){const d=current?.dance;return d?.active?{id:'firestarter',time:d.sampleTime,gap:d.gap,ready:d.ready,cycle:d.cycle}:null;},get skateContacts(){return current?.skate?.active?current.skate.contacts:null;},play(id){if(current?.id!=='leni'||id!=='firestarter'||!canAccess())return false;if(!current.dance){report('레니 안무 준비 중 또는 연결 실패');return false;}try{current.locomotion?.reset();return current.dance.start();}catch(e){current.dance.stop();report('레니 춤 재생 실패: '+e.message);return false;}},stop(){if(current?.mojiri){current.mojiri.dispose();current.mojiri=null;}if(current?.dance?.active)current.dance.stop();if(current?.sharedFirestarterActive){current.sharedFirestarter?.restore();current.sharedFirestarterActive=false;current.locomotion?.reset();}if(current?.arrestActive){current.arrest?.restore();current.arrestActive=false;current.locomotion?.reset();}},update(dt,motion={}){holder.hidden=!canAccess();if(!canAccess()){remove();return;}if(!current)return;rig.visible=false;
   try{
    if(motion.mojiriTime!==undefined&&current.mojiri){
     current.visual?.update(performance.now()/1000,{dancing:true});if(!current.mojiri.sample(motion.mojiriTime))throw Error('모지리 자세 적용 실패');holder.dataset.motionState='모지리';return;

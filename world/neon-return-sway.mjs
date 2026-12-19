@@ -20,12 +20,22 @@ function belongsTo(node,ancestor){
     for(let x=node;x;x=x.parent)if(x===ancestor)return true;
     return false;
 }
-export function bindNeonReturnSway(T,{id,original,characterId,stageYaw}){
+export function bindNeonBPlantedReveal(T,options){
+    return options.id==='duet-b'?bindNeonReturnSway(T,{
+        ...options,lowerPivot:true,curve:(_,t)=>Number.isFinite(t)?9.0*bell(t,1.40,1.63,1.75,2.06)+2.8*bell(t,1.70,1.90,2.78,3.08):0
+    }):null;
+}
+export function bindNeonReturnSway(T,{id,original,characterId,stageYaw,lowerPivot=false,curve=neonReturnSwayDegrees}){
     if(id!=='duet-a'&&id!=='duet-b')return null;
     const profile=danceRigProfile(characterId);
     if(!profile||profile.family==='compact'||!original)return null;
     const {mapping:m}=resolveDanceSkeleton(original,profile.mapping);
-    const chest=m.chest;
+    let chest=m.chest;
+    if(lowerPivot){
+        // Prefer the lowest shared upper-body parent that cannot carry a leg or the pelvis.
+        const protectedBones=[m.pelvis,m.thighL,m.thighR,m.footL,m.footR];
+        while(chest?.parent?.isBone&&!protectedBones.some(b=>belongsTo(b,chest.parent)))chest=chest.parent;
+    }
     if(!chest?.parent||!m.pelvis||!m.footL||!m.footR)return null;
     if([m.pelvis,m.thighL,m.thighR,m.footL,m.footR].some(b=>belongsTo(b,chest)))return null;
     if(!m.head||[m.handL,m.handR].some(b=>!b||!belongsTo(b,chest)))return null;
@@ -59,14 +69,15 @@ export function bindNeonReturnSway(T,{id,original,characterId,stageYaw}){
         if(forward.lengthSq()<.5)return null;
     }
     const worldRoll=Q(),branchOriginalQ=Q(),branchOriginalP=V(),branchQ=Q(),branchP=V(),center=V(),inverse=Q();
-    let branchDirty=false;
+    const originalPivotQ=Q();let pivotDirty=false,branchDirty=false;
     function restore(){
+        if(pivotDirty){chest.quaternion.copy(originalPivotQ);chest.updateWorldMatrix(false,true);pivotDirty=false;}
         if(!branchDirty)return;
         detached.position.copy(branchOriginalP);detached.quaternion.copy(branchOriginalQ);
         detached.updateWorldMatrix(false,true);branchDirty=false;
     }
     const apply=t=>{
-        const deg=neonReturnSwayDegrees(id,t);
+        const deg=curve(id,t);
         if(Math.abs(deg)<1e-7)return;
         // Call after the canonical pose APPLY each frame; this is relative
         // to that restored pose. Arms/heads inherit as one connected branch.
@@ -81,6 +92,7 @@ export function bindNeonReturnSway(T,{id,original,characterId,stageYaw}){
             detached.updateWorldMatrix(false,true);branchDirty=true;
         }
         target.copy(forward).applyQuaternion(chest.parent.getWorldQuaternion(inv).invert());
+        originalPivotQ.copy(chest.quaternion);pivotDirty=true;
         chest.quaternion.premultiply(delta.setFromAxisAngle(target,radians));
         chest.updateWorldMatrix(false,true);
         original.skeleton?.update();

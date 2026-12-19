@@ -1,4 +1,4 @@
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-settle-386';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-planted-389';
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.

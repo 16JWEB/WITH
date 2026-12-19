@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-duet-loop-375');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=live-forward-376');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1871,7 +1871,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=arrest-support-v004');
  const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs'):{hasDanceRigProfile:()=>false};
- const neonPairPlan=adminWorld&&hasAdminAccess()?(await import('./neon-pair-plan.mjs?v=023-start-373')).neonPairPlan:null;
+ const neonPairPlan=adminWorld&&hasAdminAccess()?(await import('./neon-pair-plan.mjs?v=live-forward-376')).neonPairPlan:null;
  const {DUET_TRACKS,isDuetDance}=adminWorld&&hasAdminAccess()?await import('./duet-motion-catalog.mjs?v=neon-master-374'):{DUET_TRACKS:{},isDuetDance:()=>false};
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){

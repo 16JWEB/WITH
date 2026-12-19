@@ -19,7 +19,7 @@ const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y
 // Permit only the listed style-module cache tag rollovers, not edits to
 // approved classic geometry or motion. All remaining bytes stay pinned.
 const sha=file=>{
- let bytes=fs.readFileSync(new URL(file,import.meta.url));
+ let bytes=Buffer.from(fs.readFileSync(new URL(file,import.meta.url),'utf8').replace(/\r\n/g,'\n'));
  if(file==='../world/royal-costume-admin.mjs'){
   bytes=Buffer.from(bytes.toString('utf8')
    .replace("from './royal-fan-designs.mjs?v=gold-satin1'","from './royal-fan-designs.mjs?v=motif-layer1'")

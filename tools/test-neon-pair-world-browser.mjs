@@ -56,7 +56,7 @@ for(const admin of [true,false]){
  const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.81':'2.46');
+ console.log('world ready',version); assert.equal(version,admin?'3.82':'2.47');
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 

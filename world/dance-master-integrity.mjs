@@ -355,7 +355,7 @@ export const DANCE_MASTER_INTEGRITY=Object.freeze({
     ]
   },
   "duet-a": {
-    "motionSHA256": "b1454185d3d7c24860b0b9d87f7d451a77567153f578ae3727c8f8c6bf4861db",
+    "motionSHA256": "0b354c8939b32171a4efd5511018ab77428076995411bb5447685be386ff9807",
     "supportSHA256": "ca749a8fc838266f4526defa988dcaf457af4c8da6c5c64e325f1c89c9737c9b",
     "frames": 1486,
     "fps": 60,
@@ -363,8 +363,8 @@ export const DANCE_MASTER_INTEGRITY=Object.freeze({
     "rules": "neon"
   },
   "duet-b": {
-    "motionSHA256": "86dbd4d82dc4aea0cf3202a6da6761ab8275291e4f34954044b2fdc8c998f183",
-    "supportSHA256": "6483b06dfc35bd5c67da297a02fdd8e2268fccc446d764e289f75ac43d97fa43",
+    "motionSHA256": "29257d029d9ba817768910bce113c94a6a044d84e83269f119efdee2cdcdb15e",
+    "supportSHA256": "824890dce48cfd2ea30b6d84e1a84830e33a4687453074c464bdb7f9fc8bd693",
     "frames": 1486,
     "fps": 60,
     "seconds": 24.766666666666666,

@@ -5,6 +5,8 @@ import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-review-381
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
+import {createNeonMidFormation} from './neon-mid-formation.mjs?v=local-mid-1';
+
 const cache=new Map();
 export function loadDuetMotion(id){
     const track=DUET_TRACKS[id];
@@ -17,7 +19,7 @@ export function loadDuetMotion(id){
     return cache.get(id);
 }
 
-export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,canPlay=()=>true}){
+export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,stageYaw,canPlay=()=>true}){
     if(!canPlay())throw Error('듀엣 테스트 권한이 없습니다.');
     const clip=await loadDuetMotion(id);
     if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
@@ -25,15 +27,16 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
     const face=bindNeonFaceCompanion?.(original,id);
+    const mid=createNeonMidFormation(T,{id,original,characterId,limbs,stageYaw});
     const exitGrounding=id==='duet-b'?createNeonExitGrounding(T,{id,original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        pose.apply(t);retreat?.(t);exitGrounding?.(t);face?.apply(t);
+        pose.apply(t);mid?.(t);retreat?.(t);exitGrounding?.(t);face?.apply(t);
     },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
 }
 
-export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){
+export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){
     const audio=primedAudio;
     let pose=null,active=true;
     function stop(){
@@ -42,7 +45,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
     }
     try{
         const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-review-381');
-        pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,canPlay});
+        pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
         audio.currentTime=0;audio.loop=loop;audio.volume=1;if(audio.paused)await audio.play();

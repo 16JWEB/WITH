@@ -330,7 +330,19 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    pinMaterial.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = max(gl_PointSize, 3.0);\n#include <logdepthbuf_vertex>');
    };
-   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v2';
+   // Add emissive radiance inside the existing alpha mask. The brightest
+   // part is a tiny gold core, not a new halo or light on the tree bark.
+   const preservePinFootprint=pinMaterial.onBeforeCompile;
+   pinMaterial.onBeforeCompile=shader=>{
+    preservePinFootprint(shader);
+    const emit='outgoingLight = diffuseColor.rgb;';
+    shader.fragmentShader=shader.fragmentShader.replace(emit,emit+`
+     float wrappedGoldCore=smoothstep(.36,.80,diffuseColor.a);
+     vec3 wrappedGoldEmission=mix(vec3(1.33,1.31,.93),vec3(1.76,1.63,1.00),wrappedGoldCore);
+     outgoingLight *= wrappedGoldEmission;
+    `);
+   };
+   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v3-emissive-core';
    const points=new T.Points(geo,pinMaterial);
    points.name='District 4 left bank tiny wrapped tree lights';g.add(points);
   }

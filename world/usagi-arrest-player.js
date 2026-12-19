@@ -89,6 +89,7 @@ function createBodyGuard(T,rig,body){
 }
 
 export function loadArrestMotion(product=ARREST_MOTION){
+    if(!product.asset)return Promise.reject(new Error('This avatar dance is currently unavailable.'));
     const {asset,frameCount,fps}=product;
     const adminV005=product.id===ARREST2_MOTION.id&&adminArrestV005Enabled();
     const cacheKey=asset+(adminV005?'#admin-knee-v005':'');

@@ -1,6 +1,8 @@
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=duet2';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-ground1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {bindHumanoidFirestarter,bindLiveUsagiFirestarter} from './firestarter-motion.mjs?v=duet-runtime2';
+
+import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=neon-023-ground1';
 
 const cache=new Map();
 export function loadDuetMotion(id){
@@ -27,7 +29,11 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const pose=characterId==='usagi'
         ?bindLiveUsagiFirestarter(T,original,limbs,clip,{heightAt:groundHeightAt})
         :bindHumanoidFirestarter(T,original,clip,floorRoot??original.parent,{rootTravel:true});
-    return {duration:DUET_TRACKS[id].duration,apply(seconds){pose.apply(Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration)));},dispose(){pose.dispose();}};
+    const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
+    return {duration:DUET_TRACKS[id].duration,apply(seconds){
+        const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
+        pose.apply(t);retreat?.(t);
+    },dispose(){pose.dispose();}};
 }
 
 export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,canPlay,primedAudio,primedPlay,onError=()=>{},onStop=()=>{}}){

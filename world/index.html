@@ -1480,10 +1480,11 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id,false,duetPlan?.offsets)){if(duetPlan)throw Error(skillHint.textContent);return false;}
   const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-arms-385');
-  const [shoulder,palmMeet]=duetPlan?await Promise.all([
+  const [shoulder,palmMeet,palmTouch]=duetPlan?await Promise.all([
    import('./neon-shoulder-reach.mjs?v=neon-arms-385'),
    import('./neon-palm-meet.mjs?v=neon-arms-385'),
-  ]):[null,null];
+   import('./neon-palm-touch.mjs?v=neon-arms-385'),
+  ]):[null,null,null];
   const members=formationClones.slice(0,cloneFormation);
   const available=()=>canPlay()&&members.length===cloneFormation&&members.every((c,i)=>c===formationClones[i]&&!c.cancelled);
   if(!available())return false;
@@ -1509,7 +1510,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(shoulderRigs)for(let i=0;i+1<shoulderRigs.length;i+=2){
     const ai=duetPlan.roles[i]==='duet-a'?i:i+1,bi=ai===i?i+1:i;
     const reach=shoulder.bindNeonShoulderReach(T,shoulderRigs[ai],shoulderRigs[bi]);
-    const palms=palmMeet?.bindNeonPalmMeet(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const stageYaw=danceFormationLock?.yaw;
+    const clearPalmPath=(a,b)=>[a,b].every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&Math.max(Math.abs(p.x),Math.abs(p.z))<WORLD_LIMIT-PLAYER_RADIUS)&&!blocked(b.x,b.z)&&segmentClear(a,b,obstacles,.05)&&Math.abs(groundHeightAt(a.x,a.z)-groundHeightAt(b.x,b.z))<=.17;
+    const palms=Number.isFinite(stageYaw)?palmTouch?.bindNeonPalmTouch(T,shoulderRigs[ai],shoulderRigs[bi],{stageYaw,canMove:(_, {from,to,footFrom,footTo})=>clearPalmPath(from,to)&&clearPalmPath(footFrom,footTo)}):palmMeet?.bindNeonPalmMeet(T,shoulderRigs[ai],shoulderRigs[bi]);
     const apply=reach||palms?(time)=>{reach?.(time);palms?.(time);}:null;
     if(apply)neonShoulderPairs.push({apply,clones:[ai,bi].filter(j=>j>0).map(j=>members[j-1])});
    }

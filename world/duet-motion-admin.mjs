@@ -1,3 +1,5 @@
+import {bindNeonReturnSway} from './neon-return-sway.mjs?v=neon-return-sway-1';
+import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=neon-b-upright-1';
 import {createNeonKneeAccent} from './neon-knee-accent.mjs?v=knee-1900-1';
 import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-arms-385';
 import {createNeonExitGrounding} from './neon-exit-grounding.mjs?v=neon-last-step1';
@@ -29,6 +31,8 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
     const face=bindNeonFaceCompanion?.(original,id);
+    const swing=bindNeonReturnSway(T,{id,original,characterId,stageYaw});
+    const openingUpright=id==='duet-b'?createNeonBOpeningUpright(T,{original,characterId}):null;
     const kneeAccent=createNeonKneeAccent(T,{id,original,characterId,limbs});
     const mid=createNeonMidFormation(T,{id,original,characterId,limbs,stageYaw});
     const exitGrounding=id==='duet-b'?createNeonExitGrounding(T,{id,original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt}):null;
@@ -36,8 +40,8 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        pose.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);face?.apply(t);
-    },dispose(){try{face?.dispose();}finally{pose.dispose();}}};
+        swing?.restore();openingUpright?.restore();pose.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);swing?.(t);face?.apply(t);
+    },dispose(){try{face?.dispose();}finally{swing?.restore();openingUpright?.restore();pose.dispose();}}};
 }
 
 export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,primedAudio,primedPlay,loop=true,onError=()=>{},onStop=()=>{}}){

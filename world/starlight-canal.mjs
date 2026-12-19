@@ -310,21 +310,22 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    const halo=new T.Points(geometry,new T.PointsMaterial({map:tex,color:0xffa134,size:.64,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.19}));
    halo.name='Gold fairy light halo';halo.renderOrder=2;g.add(halo);
   }
-  // Left bank only: one depth-tested point batch with a tight core and almost
-  // no halo. Native tree geometry conceals bulbs on its far side for free.
+  // Left bank only: one depth-tested point batch, with the original tight pin mask.
+  // Match the right bank's warm additive emission without growing the sprites.
   if(leftPins.length){
    const bead=document.createElement('canvas');bead.width=bead.height=32;
    const c=bead.getContext('2d'),r=c.createRadialGradient(16,16,0,16,16,16);
    for(const [t,a] of [[0,1],[.39,.99],[.57,.91],[.69,.29],[.83,.045],[1,0]])r.addColorStop(t,'rgba(255,255,255,'+a+')');
    c.fillStyle=r;c.fillRect(0,0,32,32);
    const map=new T.CanvasTexture(bead),geo=new T.BufferGeometry(),xyz=[],rgb=[];
+   const amberGold=new T.Color(0xffa735),lightGold=new T.Color(0xffc36b);
    for(const [x,y,z,tone] of leftPins){
     xyz.push(x,y,z);
-    rgb.push(1,.48+.37*tone,.10+.28*tone);
+    rgb.push(1,amberGold.g+(lightGold.g-amberGold.g)*tone,amberGold.b+(lightGold.b-amberGold.b)*tone);
    }
    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-   const pinMaterial=new T.PointsMaterial({map,vertexColors:true,size:compact?.135:.145,transparent:true,depthWrite:false,blending:T.NormalBlending,toneMapped:false,opacity:.98});
+   const pinMaterial=new T.PointsMaterial({map,vertexColors:true,size:compact?.135:.145,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.84});
    // Retain subpixel-size geometry but keep a readable core from the bridge approach.
    pinMaterial.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = max(gl_PointSize, 3.0);\n#include <logdepthbuf_vertex>');

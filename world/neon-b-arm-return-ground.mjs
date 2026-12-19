@@ -10,10 +10,10 @@ const ease=(t,a,b)=>{
     return x*x*x*(10+x*(-15+6*x));
 };
 export function neonBArmReturnGroundWindow(t){
-    if(!Number.isFinite(t)||t<=5.097||t>=5.475)return [0,0];
-    const strength=ease(t,5.097,5.218)*(1-ease(t,5.388,5.475));
+    if(!Number.isFinite(t)||t<=5.035||t>=5.55)return [0,0];
+    const strength=ease(t,5.035,5.185)*(1-ease(t,5.41,5.55));
     // Allow the genuine quick transfer; don't glue either shoe flat.
-    const allowance=.022+.040*ease(t,5.161,5.218)*(1-ease(t,5.261,5.349));
+    const allowance=.023+.008*ease(t,5.161,5.218)*(1-ease(t,5.261,5.349));
     return [strength,allowance];
 }
 export function bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot,groundHeightAt}){
@@ -42,7 +42,7 @@ export function bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot,gr
         const lowest=Math.min(s0,s1)-overlap*overlap/(4*width);
         const excess=lowest-allowance;
         if(excess<=.003)return;
-        const amount=Math.min(.280,excess)*strength;
+        const amount=Math.min(.34,excess)*strength;
         floorRoot.getWorldPosition(root);root.y-=amount;
         floorRoot.position.copy(floorRoot.parent.worldToLocal(root));
         floorRoot.updateWorldMatrix(true,true);

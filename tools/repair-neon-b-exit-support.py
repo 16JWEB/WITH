@@ -30,4 +30,3 @@ assert all(u==v for u,v in zip(out[:8+1329*3],base[:8+1329*3]))
 assert out[8+1400*3:]==base[8+1400*3:]
 assert out[10::3]==base[10::3]
 Path(sys.argv[2]).write_bytes(out)
-

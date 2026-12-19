@@ -19,4 +19,3 @@ for f in range(1187,1212):
   patched[idx]=max(data[idx],round(v))
 assert patched[:8+1187*3]==data[:8+1187*3] and patched[8+1212*3:]==data[8+1212*3:]
 Path(sys.argv[2]).write_bytes(patched)
-

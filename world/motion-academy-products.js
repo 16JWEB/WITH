@@ -3,7 +3,7 @@ export const ARREST_MOTION=Object.freeze({
     name:'체포',
     character:'우사기',
     price:2000,
-    asset:'./assets/motion/usagi-arrest.bin',
+    asset:null,
     fps:30,
     frameCount:1236,
 });
@@ -13,7 +13,7 @@ export const ARREST2_MOTION=Object.freeze({
     name:'체포',
     character:'우사기',
     price:2000,
-    asset:'./assets/motion/usagi-arrest2.bin?v=arrest-support-v004',
+    asset:null,
     fps:60,
     frameCount:2472,
 });

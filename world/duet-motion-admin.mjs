@@ -1,6 +1,6 @@
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-master-374';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-master-374';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-master-374';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-b-tail-379';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-b-tail-379';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-b-tail-379';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
@@ -10,7 +10,7 @@ export function loadDuetMotion(id){
     if(!track)throw Error('등록되지 않은 듀엣 안무');
     if(!cache.has(id)){
         cache.set(id,loadDanceMaster(id).then(({clip,support})=>{
-            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true};
+            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true,softWalkoffReach:id==='duet-b'};
         }).catch(error=>{cache.delete(id);throw error;}));
     }
     return cache.get(id);
@@ -39,7 +39,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-master-374');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-b-tail-379');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

@@ -1,7 +1,7 @@
-import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=neon-b-tail-379';
+import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=neon-review-381';
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';
 // Animate the approved skinned VRoid asset in place; never swap its mesh or share PMX local axes.
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-b-tail-379';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-review-381';
 import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';
 import {arrest2HandCue,arrest2FingerAngles,turnArrest2PalmUp,arrest2PalmUpWeight,easeArrest2LeftArmOut,rollArrest2LeftWrist} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 

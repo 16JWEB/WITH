@@ -1,4 +1,4 @@
-import {DUET_TRACKS} from './duet-motion-catalog.mjs';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=duet2';
 import {decodeSharedDance} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {bindHumanoidFirestarter,bindLiveUsagiFirestarter} from './firestarter-motion.mjs?v=duet-runtime1';
 

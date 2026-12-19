@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=live-forward-376');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=clone-spacing-377');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1426,7 +1426,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
  function saveCloneSettings(){try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  // Retain the full-size diagram for readability; apply the common spacing only in the world.
- const cloneWorldSpacing=.60;
+ const cloneWorldSpacing=.70;
  function cloneOffsets(settings,count){const p=settings.layouts[settings.formation-1].positions,layout=cloneLayoutPoints(settings),base=layout[p[0]];return p.slice(1,count+1).map(i=>[(layout[i][0]-base[0])*cloneWorldSpacing,(layout[i][1]-base[1])*cloneWorldSpacing]);}
  // Choreography turns belong to the character, never to the formation coordinate frame.
  function rotateFormationOffsets(offsets,yaw){const c=Math.cos(yaw),s=Math.sin(yaw);return offsets.map(([x,z])=>[x*c+z*s,-x*s+z*c]);}

@@ -1,5 +1,5 @@
 import {ROYAL_FAN_DESIGNS} from './royal-fan-designs.mjs?v=gold-satin1';
-import {royalFanStyle} from './royal-fan-selection.mjs?v=1';
+import {royalFanStyle} from './royal-fan-selection.mjs?v=fan-ab-persist1';
 import {createRoyalFanMesh,createRoyalFanIdle,stepRoyalFanIdle} from './royal-fan-prototype.mjs?v=rear-motif1';
 export const ROYAL_ITEMS=Object.freeze([
  {id:'royal-hat',slot:'head',name:'임금님 익선관',icon:'👑',description:'둥근 검은 비단 관, 뒤쪽 날개와 금장 장식'},
@@ -54,7 +54,7 @@ export function royalDragonArtwork(T,compact=false){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=compact?1:4;return tex;
 }
 
-export function createRoyalItem(T,id,model,sample,compact=false,fanStyle='classic'){
+export function createRoyalItem(T,id,model,sample,compact=false,fanStyle){
  const root=new T.Group();root.name='Avatar · '+id;
  const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,metalness,roughness:.62,side:T.DoubleSide});
  const red=mat(0xa51b32),black=mat(0x211e24),gold=mat(0xd5aa55,.5),jade=mat(0x78a788);

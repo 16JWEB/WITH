@@ -3,7 +3,7 @@ export const SQUARE_SPEC=Object.freeze({x:72,z:72,half:22.5,shop:Object.freeze({
 export const MEADOW_SQUARE_SPEC=Object.freeze({x:65,z:65,half:22.5,shop:Object.freeze({...SQUARE_SPEC.shop,x:SQUARE_SPEC.shop.x-7,z:SQUARE_SPEC.shop.z-7}),fountain:Object.freeze({...SQUARE_SPEC.fountain,x:65,z:69}),gate:Object.freeze({x:65,z:43})});
 export const squareSpec=winter=>winter?SQUARE_SPEC:MEADOW_SQUARE_SPEC;
 export function buildWithSquare(T,{compact=false,winter=true,fivePerson=false}={}){
- const root=new T.Group(),obstacles=[],benches=[],benchTargets=[],S=SQUARE_SPEC;
+ const root=new T.Group(),obstacles=[],benches=[],benchTargets=[],walkableSurfaces=[],S=SQUARE_SPEC;
  root.name='WITH SQUARE · '+(winter?'Christmas':'Meadow')+' fashion district';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.8,...extra});
  const m={stone:mat(winter?0xd9d5ca:0xe8d9b8),paver:mat(winter?0xd7cfc1:0xd7c49e),rim:mat(winter?0xb4a38a:0xb49b73),wall:mat(winter?0xf5e5d5:0xffefce),plinth:mat(winter?0xc9b6a6:0xc6aa88),pink:mat(winter?0xb87c8e:0x91ae89),roof:mat(winter?0xa66c81:0x426b54),snow:mat(winter?0xf2f7ff:0x547c62),gold:mat(0xc8a05e,{metalness:.48,roughness:.36}),dark:mat(0x304b46),wood:mat(0x91684f),iron:mat(0x3c4b4d),glass:mat(0xffda9d,{emissive:0xe6a257,emissiveIntensity:winter?.65:.28,roughness:.42}),inside:mat(0x755b56),water:mat(0x8ac6dc,{metalness:.12,roughness:.22}),waterGlow:mat(0xc1e9fa,{emissive:0x559cbf,emissiveIntensity:.26}),green:mat(winter?0x48735e:0x61944b),flowerPink:mat(0xf6a7be),flowerCream:mat(0xffefb4),flowerLav:mat(0xc5a7e1),flowerCenter:mat(0xe5b84e),dress:mat(0xb4c9ed),dress2:mat(0xe5a4bc),dress3:mat(0xc9b2df)};
@@ -22,9 +22,13 @@ export function buildWithSquare(T,{compact=false,winter=true,fivePerson=false}={
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false,side:T.DoubleSide}));mesh.position.set(x,y,z);mesh.rotation.y=ry;parent.add(mesh);
  }
  // Walkable pavers: keep existing district roads and future plots open.
- box('stone',72,.019,72,44,.038,44,0,0,false);
- box('paver',72,.043,76,9,.028,35,0,0,false);
- box('paver',72,.045,76,43,.028,8,0,0,false);
+ function floor(k,x,y,z,w,h,d){
+  box(k,x,y,z,w,h,d,0,0,false);
+  walkableSurfaces.push({x:x+squareSpec(winter).x-S.x,z:z+squareSpec(winter).z-S.z,w,d,y:y+h/2});
+ }
+ floor('stone',72,.019,72,44,.038,44);
+ floor('paver',72,.043,76,9,.028,35);
+ floor('paver',72,.045,76,43,.028,8);
  box('rim',72,.065,50.4,20,.025,.24,0,0,false);
  for(let i=0;i<18;i++){let z=51+i*2.4;box('rim',67.5,.061,z,.09,.018,2.35,0,0,false);box('rim',76.5,.061,z,.09,.018,2.35,0,0,false);}
  for(let i=0;i<18;i++){let x=51+i*2.4;box('rim',x,.065,72,.09,.018,1,0,0,false);box('rim',x,.065,80,.09,.018,1,0,0,false);}
@@ -135,5 +139,5 @@ export function buildWithSquare(T,{compact=false,winter=true,fivePerson=false}={
   for(const b of benches){b.x+=dx;b.z+=dz;b.front.x+=dx;b.front.z+=dz;}
  }
  root.updateMatrixWorld(true);
- return {root,obstacles,benches,benchTargets,spec:squareSpec(winter),stats:{batches:batches.size,instances:[...batches.values()].reduce((n,b)=>n+b.rows.length,0)}};
+ return {root,obstacles,benches,benchTargets,walkableSurfaces,spec:squareSpec(winter),stats:{batches:batches.size,instances:[...batches.values()].reduce((n,b)=>n+b.rows.length,0)}};
 }

@@ -1,4 +1,4 @@
-import {ROYAL_FAN_ITEM,ROYAL_FAN_STYLES,royalFanStyle,styleRoyalFan} from './royal-fan-selection.mjs?v=1';
+import {ROYAL_FAN_ITEM,ROYAL_FAN_OPTIONS,ROYAL_FAN_STYLES,royalFanStyle,styleRoyalFan} from './royal-fan-selection.mjs?v=fan-ab-persist1';
 import {setFashionIcon} from './fashion-item-icons.mjs?v=1';
 // Stage 4 · purchased cosmetics, legacy items stay owned.
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED} from './with-fashion-products.js?v=15-royal-public';
@@ -188,7 +188,7 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
   const options=document.createElement('div');options.className='fashion-fan-options';options.setAttribute('role','group');options.setAttribute('aria-label','접부채 디자인');
   const allowed=()=>canAccess()&&dialog.open&&!busy;
   const chosen=royalFanStyle(state.royalFanStyle),fitted=state.hands===ROYAL_FAN_ITEM;
-  for(const [id,label] of Object.entries(ROYAL_FAN_STYLES)){
+  for(const {id,label,color} of ROYAL_FAN_OPTIONS){
    const b=button('',()=>{
     if(!allowed())return;
     const prior=document.activeElement===b;
@@ -197,12 +197,12 @@ export function createFashionShop({items,slots,canAccess,canOpen,previewSection,
    });
    b.dataset.fanStyle=id;b.setAttribute('aria-pressed',String(fitted&&id===chosen));b.setAttribute('aria-label',label);b.title=label;
    const chip=document.createElement('span');chip.className='fan-style-chip';chip.setAttribute('aria-hidden','true');
-   chip.style.background=({classic:'#bd9132',black_lacquer:'#21191d',jade_nacre:'#16464d'})[id];b.append(chip);options.append(b);
+   chip.style.background=color;b.append(chip);options.append(b);
   }
   wrap.append(options);
   const equipped=getEquipped(),ownedHere=ownership.ready&&ownership.has(ROYAL_FAN_ITEM);
   const info=document.createElement('p');info.className='fashion-fan-meta';
-  info.textContent=ownedHere?(equipped.hands===ROYAL_FAN_ITEM?'장착: '+ROYAL_FAN_STYLES[royalFanStyle(equipped.royalFanStyle)]+' · 디자인 추가 비용 없음':'접부채 보유 · 세 디자인 무료'):'접부채 한 번 구매 · 기본, A, B 디자인 포함';
+  info.textContent=ownedHere?(equipped.hands===ROYAL_FAN_ITEM?'장착: '+ROYAL_FAN_STYLES[royalFanStyle(equipped.royalFanStyle)]+' · 디자인 추가 비용 없음':'접부채 보유 · 두 디자인 무료'):'접부채 한 번 구매 · A, B 디자인 포함';
   wrap.append(info);
   if(fitted){
    const controls=document.createElement('div');controls.className='fashion-fan-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','접부채 미리보기와 장착');

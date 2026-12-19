@@ -44,7 +44,7 @@ export function canalPinpointWrap(a,b,size,{compact=false,seed=1}={}){
  return result;
 }
 export function buildStarlightCanals(T,{compact=false}={}) {
- const root=new T.Group();root.name='Christmas starlight canal: district 4';const obstacles=[];
+ const root=new T.Group();root.name='Christmas starlight canal: district 4';const obstacles=[],walkableSurfaces=[];
  const dummy=new T.Object3D();
  const box=new T.BoxGeometry(1,1,1),gable=new T.ConeGeometry(.71,1,4,1), sphere=new T.SphereGeometry(1,8,6),stick=new T.CylinderGeometry(.064,.095,1,6);
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.89,...extra});
@@ -111,13 +111,16 @@ export function buildStarlightCanals(T,{compact=false}={}) {
   }
   water(s,g);obstacles.push(...canalBlockers(s));
   const hh=s.w/2;
-  // Light paving stays above the visual water, gameplay remains on the flat world floor.
-  b('stone',0,.025,0,BRIDGE_WIDTH,.092,s.w+.65);
+  // Register only the deck and promenade slabs, not water, parapets, rails, or houses.
+  function floor(u,y,v,w,h,d){
+   b('stone',u,y,v,w,h,d);walkableSurfaces.push({...xy(s,u,v),w:s.alongX?w:d,d:s.alongX?d:w,y:y+h/2});
+  }
+  floor(0,.025,0,BRIDGE_WIDTH,.092,s.w+.65);
   for(let i=0;i<8;i++) b('trim',0,.074,-hh+.45+i*(s.w-.9)/7,BRIDGE_WIDTH-.25,.019,.10);
   for(const k of [-1,1]){
    const bank=k<0?CANAL_WALKS.north:CANAL_WALKS.south;
    const v=k*(hh+bank.center);
-   b('stone',0,.025,v,s.a+2.2,.07,bank.width);
+   floor(0,.025,v,s.a+2.2,.07,bank.width);
    b('snow',0,.038,k*(hh+bank.center+bank.width/2+.25),s.a+4,.06,.50);
    for(let j=0;j<Math.floor(s.a/1.38);j++){
     const u=-s.a/2+.68+j*1.38;if(Math.abs(u)<BRIDGE_WIDTH/2)continue;
@@ -223,6 +226,14 @@ export function buildStarlightCanals(T,{compact=false}={}) {
       const a=.63*side,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),a);
       shape(trim,box,u+side*.89,h+.40,f,1.75,.11,.12,0,q);
      }
+    }
+    // On the backs, low warm panes are visible when returning from the district paths.
+    const rear=v+k*1.91;
+    for(const x of [u-1.63,u+1.63]){
+     b(trim,x,1.64,rear,1.12,1.24,.11);
+     b('amber',x,1.64,rear+k*.067,.92,1.04,.031);
+     windowReflections.push([x,1.64,rear+k*.085,.88,1.0,k>0?0:Math.PI,.58]);
+     b('mullion',x,1.64,rear+k*.089,.051,1.08,.04);b('mullion',x,1.64,rear+k*.089,.96,.052,.04);
     }
     // Turn corners into inhabited facades too: the west walls dominate
     // the approved canal camera, so keep them lit instead of blank boxes.
@@ -330,7 +341,19 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    pinMaterial.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = max(gl_PointSize, 3.0);\n#include <logdepthbuf_vertex>');
    };
-   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v2';
+   // Add emissive radiance inside the existing alpha mask. The brightest
+   // part is a tiny gold core, not a new halo or light on the tree bark.
+   const preservePinFootprint=pinMaterial.onBeforeCompile;
+   pinMaterial.onBeforeCompile=shader=>{
+    preservePinFootprint(shader);
+    const emit='outgoingLight = diffuseColor.rgb;';
+    shader.fragmentShader=shader.fragmentShader.replace(emit,emit+`
+     float wrappedGoldCore=smoothstep(.36,.80,diffuseColor.a);
+     vec3 wrappedGoldEmission=mix(vec3(1.33,1.31,.93),vec3(1.76,1.63,1.00),wrappedGoldCore);
+     outgoingLight *= wrappedGoldEmission;
+    `);
+   };
+   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v3-emissive-core';
    const points=new T.Points(geo,pinMaterial);
    points.name='District 4 left bank tiny wrapped tree lights';g.add(points);
   }
@@ -362,5 +385,5 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();g.add(mesh);
   }
  }
- return {root,obstacles,update(time,pos){for(const c of clocks)c.value=time||0;if(pos)for(let i=0;i<neighborhoods.length;i++){const s=CANALS[i];neighborhoods[i].visible=Math.hypot(pos.x-s.x,pos.z-s.z)<(compact?92:130)}}};
+ return {root,obstacles,walkableSurfaces,update(time,pos){for(const c of clocks)c.value=time||0;if(pos)for(let i=0;i<neighborhoods.length;i++){const s=CANALS[i];neighborhoods[i].visible=Math.hypot(pos.x-s.x,pos.z-s.z)<(compact?92:130)}}};
 }

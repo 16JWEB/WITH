@@ -3,13 +3,22 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as T from 'three';
 import {makeLimb} from '../world/rig-v3.js';
-import {createRoyalItem,stepRoyalItem,resetRoyalShoulders} from '../world/royal-costume-admin.mjs';
+import {stepRoyalItem,resetRoyalShoulders} from '../world/royal-costume-admin.mjs';
 import {ROYAL_FAN_TIMING as timing,sampleRoyalFan} from '../world/royal-fan-prototype.mjs';
 import './test-continuous-fan-leaf.mjs';
 import './test-hardware.mjs';
 const grad={addColorStop(){}};
 const ctx=new Proxy({createLinearGradient:()=>grad,createRadialGradient:()=>grad},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
+// Historical gold-fan regression fixture. The retired style is not reachable
+// from the production selector or save normalization. Keep its size/motion pins
+// independent of the two A/B styles now used in gameplay.
+const historicalCostumeURL=new URL('../world/royal-costume-admin.mjs',import.meta.url);
+const historicalSource=fs.readFileSync(historicalCostumeURL,'utf8')
+ .replace(/from '(\.\/[^']+)'/g,(_all,spec)=>"from '"+new URL(spec,historicalCostumeURL).href+"'")
+ .replace("const style=royalFanStyle(fanStyle),fan=createRoyalFanMesh(T,{compact,design:ROYAL_FAN_DESIGNS[style]});","const style='classic',fan=createRoyalFanMesh(T,{compact});");
+assert.ok(historicalSource.includes("const style='classic',fan=createRoyalFanMesh(T,{compact});"));
+const {createRoyalItem}=await import('data:text/javascript;base64,'+Buffer.from(historicalSource).toString('base64'));
 const html=fs.readFileSync(new URL('../world/index.html',import.meta.url),'utf8');
 const a=html.indexOf('const profile=['),b=html.indexOf('const FACE=',a);
 assert.ok(a>=0&&b>a);
@@ -22,6 +31,8 @@ const sha=file=>{
  let bytes=Buffer.from(fs.readFileSync(new URL(file,import.meta.url),'utf8').replace(/\r\n/g,'\n'));
  if(file==='../world/royal-costume-admin.mjs'){
   bytes=Buffer.from(bytes.toString('utf8')
+   .replace("from './royal-fan-selection.mjs?v=fan-ab-persist1'","from './royal-fan-selection.mjs?v=1'")
+   .replace("compact=false,fanStyle){","compact=false,fanStyle='classic'){")
    .replace("from './royal-fan-designs.mjs?v=gold-satin1'","from './royal-fan-designs.mjs?v=motif-layer1'")
    .replace("from './royal-fan-prototype.mjs?v=rear-motif1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
  }

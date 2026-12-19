@@ -1485,7 +1485,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
   const [shoulder,palmReach]=duetPlan?await Promise.all([
    import('./neon-shoulder-reach.mjs?v=neon-planted-389'),
-   import('./neon-palm-reach.mjs?v=neon-reach-387'),
+   import('./neon-palm-reach.mjs?v=neon-axis-389'),
   ]):[null,null];
   const members=formationClones.slice(0,cloneFormation);
   const available=()=>canPlay()&&members.length===cloneFormation&&members.every((c,i)=>c===formationClones[i]&&!c.cancelled);
@@ -1512,7 +1512,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(shoulderRigs)for(let i=0;i+1<shoulderRigs.length;i+=2){
     const ai=duetPlan.roles[i]==='duet-a'?i:i+1,bi=ai===i?i+1:i;
     const reach=shoulder.bindNeonShoulderReach(T,shoulderRigs[ai],shoulderRigs[bi]);
-    const palms=palmReach?.bindNeonPalmReach(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const palms=palmReach?.bindNeonPalmReach(T,shoulderRigs[ai],shoulderRigs[bi],{stageYaw:danceFormationLock?.yaw});
     const apply=reach||palms?(time)=>{reach?.(time);palms?.(time);}:null;
     if(apply)neonShoulderPairs.push({apply,clones:[ai,bi].filter(j=>j>0).map(j=>members[j-1])});
    }

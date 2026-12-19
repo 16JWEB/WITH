@@ -60,8 +60,17 @@ def render(src,dst,cmp,name,out,gpu):
   f.stdin.close()
  if f.wait()!=0:raise RuntimeError('ffmpeg comparison render failed: '+name)
 
+def compare_samples(before,after):
+ if len(before)!=len(after):return {'status':'frame_count_changed'}
+ mm=[]; sole=[]
+ for i,(b,a) in enumerate(zip(before,after)):
+  if abs(b['t']-a['t'])>1e-6 or b['p'].keys()!=a['p'].keys():return {'status':'time_or_mapping_changed','first_frame':i}
+  mm.extend(1000*float(np.linalg.norm(np.array(b['p'][k])-np.array(a['p'][k]))) for k in b['p'])
+  sole.extend(1000*abs(x-y) for x,y in zip(b['soles'],a['soles']) if x is not None and y is not None)
+ return {'status':'measured','joint_samples':len(mm),'joint_p95_mm':round(float(np.quantile(mm,.95)),4) if mm else None,'joint_max_mm':round(max(mm),4) if mm else None,'sole_p95_mm':round(float(np.quantile(sole,.95)),4) if sole else None,'sole_max_mm':round(max(sole),4) if sole else None}
+
 def main():
- p=argparse.ArgumentParser();p.add_argument('before',type=pathlib.Path);p.add_argument('after',type=pathlib.Path);p.add_argument('out',type=pathlib.Path);p.add_argument('--gpu',action='store_true');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('before',type=pathlib.Path);p.add_argument('after',type=pathlib.Path);p.add_argument('out',type=pathlib.Path);p.add_argument('--gpu',action='store_true');p.add_argument('--reuse-video',action='store_true');a=p.parse_args()
  a.out.mkdir(parents=True,exist_ok=True);before=load(a.before/'audit.json');after=load(a.after/'audit.json')
  x={(c.get('id'),c.get('avatar')):c for c in before['runs']};rows=[]
  for d in after['runs']:
@@ -70,8 +79,9 @@ def main():
   n=d['id']+'__'+d['avatar']; video=a.out/(n+'.mp4')
   changed={k: [b['issues'].get(k,{}).get('count',0),d['issues'].get(k,{}).get('count',0)] for k in sorted(set(b['issues'])|set(d['issues']))}
   stable=(a.before/b['poseFile']).read_bytes()==(a.after/d['poseFile']).read_bytes()
-  row={'id':k,'frames':[b['scan']['frames'],d['scan']['frames']],'diagnostic_frame_counts':changed,'byte_equal_sampled_body':stable,'video':video.name}
-  render(b,d,(a.before,a.after),n,video,a.gpu); rows.append(row); print(n,row['frames'],stable,flush=True)
+  row={'id':k,'frames':[b['scan']['frames'],d['scan']['frames']],'diagnostic_frame_counts':changed,'byte_equal_pose_and_sole_file':stable,'sample_delta':compare_samples(data(b,a.before),data(d,a.after)),'video':video.name}
+  if not (a.reuse_video and video.is_file() and video.stat().st_size>0):render(b,d,(a.before,a.after),n,video,a.gpu)
+  rows.append(row); print(n,row['frames'],stable,flush=True)
  (a.out/'compare.json').write_text(json.dumps({'before':before['rev'],'after':after['rev'],'combos':rows,'quality':'diagnostic only; sampled skeletons and clearance proxies, verify surface and musical beats separately'},indent=2),encoding='utf-8')
  if len([x for x in rows if x.get('video')])!=16:raise SystemExit('Comparison is incomplete')
 if __name__=='__main__':main()

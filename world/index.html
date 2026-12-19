@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-master-374');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-duet-loop-375');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1666,7 +1666,7 @@ async function startDuetTest(id,duetPlan=null){
   audio=new Audio(new URL(track.audio,location.href));audio.preload='auto';audio.volume=0;const primedPlay=audio.play().then(()=>null,e=>e);
   const {startDuet}=await import('./duet-motion-admin.mjs?v=neon-master-374');
   if(!canPlay()||!await prepareSharedFormation(id,canPlay,duetPlan))throw Error('분신 안무 준비 중 취소');
-  session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,canPlay,primedAudio:audio,primedPlay,loop:!duetPlan,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
+  session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,canPlay,primedAudio:audio,primedPlay,loop:true,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
   arrest2TestDance=session;state.duetState='playing';status.textContent=duetPlan?'NEON 듀엣':track.name+' 춤';oldStatus=status.textContent;
  }catch(error){session?.stop();if(audio){audio.pause();audio.removeAttribute('src');audio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();syncDanceHeldItems?.(false);fail(error);}}

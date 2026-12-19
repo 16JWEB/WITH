@@ -1,4 +1,4 @@
-import {loadDanceMaster} from './shared-dance-masters.mjs';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-master-374';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';

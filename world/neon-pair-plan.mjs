@@ -1,14 +1,16 @@
-// A single soundtrack drives one or two pairs using the existing shared NEON masters.
+// Coordinates follow the dance stage: at the canonical front view (-Z),
+// A starts in front, and B starts just behind and to its screen left.
 export function neonPairPlan(lead, cloneCount) {
   if ((lead !== 'A' && lead !== 'B') || (cloneCount !== 1 && cloneCount !== 3)) return null;
   const a = 'duet-a', b = 'duet-b';
-  const roles = lead === 'A' ? [a,b] : [b,a];
-  const span = 1.65, depth = -2.6, stagger = .48;
-  const leadX = lead === 'A' ? 0 : span;
-  const offsets = [[lead === 'A' ? span : -span,0]];
-  if (cloneCount === 3) {
-    roles.push(a,b);
-    offsets.push([stagger-leadX,depth],[span+stagger-leadX,depth]);
-  }
+  const slot = new Map([[a,[0,0]],[b,[.12,.62]]]);
+  const chosen = lead==='A'?a:b, partner=lead==='A'?b:a;
+  const [x,z]=slot.get(chosen);
+  const offsets=[], roles=[chosen];
+  const add=(role,dx=0,dz=0)=>{
+    const [sx,sz]=slot.get(role); roles.push(role); offsets.push([sx+dx-x,sz+dz-z]);
+  };
+  add(partner);
+  if (cloneCount===3) { add(a,-.48,2.7); add(b,-.48,2.7); }
   return { roles, offsets };
 }

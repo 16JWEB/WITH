@@ -60,7 +60,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
      }catch(e){pose?.dispose();target.dispose();throw e;}
     }
    }else if(isDuetDance(id)){
-    const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-023-ground1');
+    const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-023-exit1');
     if(token!==serial||!allowed())return;
     const target=currentCharacter?.();if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
     characterLabel=target.label;let pose;

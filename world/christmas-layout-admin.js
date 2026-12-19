@@ -481,7 +481,7 @@ export function buildChristmas(T){
  // Volumetric-looking five-point gold star, visible from both approaches.
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.43:.91,x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}shape.closePath();
  const starGeo=new T.ExtrudeGeometry(shape,{depth:.17,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.065,bevelThickness:.06});starGeo.translate(0,0,-.085);
- const starMat=std(0xffd375,{metalness:.36,roughness:.32,emissive:0xffaa32,emissiveIntensity:.8});
+ const starMat=std(0xffd375,{metalness:.30,roughness:.33,emissive:0xffad37,emissiveIntensity:1.65});
  add(starGeo,starMat,0,12.48,0);const starSide=add(starGeo,starMat,0,12.48,0);starSide.rotation.y=Math.PI/2;
  add(new T.CylinderGeometry(.065,.085,.88,12),gold,0,11.88,0);
  const heroDecorations=new T.Group();heroDecorations.name='Giant Christmas tree decorations';
@@ -615,9 +615,15 @@ export function buildChristmas(T){
   for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
   festivalMesh.instanceColor.needsUpdate=glowColor.needsUpdate=true;
   for(let i=0;i<treeLights.length;i++){const {light,power}=treeLights[i];light.intensity=festivalLevel*power;}
-  starMat.emissiveIntensity=festivalLevel*(.85+.18*Math.sin(time*1.6));starGlow.material.opacity=festivalLevel*(.68+.10*Math.sin(time*1.6));
+  const starPulse=Math.sin(time*1.55);starMat.emissiveIntensity=festivalLevel*(1.65+.08*starPulse);starGlow.material.opacity=festivalLevel*(.94+.035*starPulse);starAura.material.opacity=festivalLevel*(.36+.025*starPulse);starGlow.visible=starAura.visible=festivalLevel>.001;
  }
- const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0xffd58b,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));starGlow.position.set(0,12.48*HERO_TREE_SCALE,0);starGlow.scale.set(3.7*HERO_TREE_SCALE,3.7*HERO_TREE_SCALE,1);root.add(starGlow);updateTreeLights(0);
+ // Warm amber falloff reuses the lamp texture; no new light or bloom pass.
+ function addTopperGlow(name,color,size){
+  const halo=new T.Sprite(new T.SpriteMaterial({map:glowTex,color,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  halo.name=name;halo.position.set(0,12.48*HERO_TREE_SCALE,0);halo.scale.set(size*HERO_TREE_SCALE,size*HERO_TREE_SCALE,1);root.add(halo);return halo;
+ }
+ const starAura=addTopperGlow('Christmas topper warm amber aura',0xff8d2a,8.6);
+ const starGlow=addTopperGlow('Christmas topper bright gold halo',0xffc769,5.05);updateTreeLights(0);
  // Layered mountain silhouettes beyond the play boundary; no collision or height changes.
  const mountains=batch(new T.ConeGeometry(1,1,7),std(0x798ba6),18),mountainSnow=batch(new T.ConeGeometry(1,1,7),std(0xbfcfe0),18);
  for(let i=0;i<18;i++){const a=i*TAU/18,r=174+rand()*10,h=12+rand()*16,w=10+rand()*12,x=Math.cos(a)*r,z=Math.sin(a)*r;put(mountains,i,x,h*.5-.5,z,w,h,w*.78,a);put(mountainSnow,i,x,h*.76-.5,z,w*.49,h*.49,w*.38,a);}

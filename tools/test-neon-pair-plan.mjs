@@ -9,12 +9,12 @@ for (const n of [1,3]) {
   assert.equal(p.roles[1],'duet-'+other);
   assert.equal(p.offsets.length,n);
   const [x,z]=p.offsets[0];
-  assert.equal(x,role==='A'?.12:-.12);
-  assert.equal(z,role==='A'?.62:-.62);
+  assert.equal(x,role==='A'?-.12:.12);
+  assert.equal(z,role==='A'?-.62:.62);
   if (n===3){
    assert.deepEqual(p.roles.slice(2),['duet-a','duet-b']);
-   assert(Math.abs(p.offsets[2][1]-p.offsets[1][1]-.62)<1e-9);
-   assert(p.offsets[1][1]>1.5);
+   assert(Math.abs(p.offsets[2][1]-p.offsets[1][1]+.62)<1e-9);
+   assert(p.offsets[1][1]<-1.5);
   }
  }
 }

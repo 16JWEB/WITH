@@ -9,9 +9,9 @@ function ease(t,start,end){
 }
 const GUIDE = Object.freeze({
     'duet-a': {
-        left:[13.94,14.22,15.28,15.80],
+        left:[13.94,14.22,15.70,16.13],
         right:[14.19,14.49,15.98,16.36],
-        body:[13.93,14.57,15.66,16.38],
+        body:[13.93,14.57,15.98,16.38],
         amount:-.48,
     },
     'duet-b': {
@@ -25,7 +25,7 @@ const shift=(t,a)=>ease(t,a[0],a[1])*(1-ease(t,a[2],a[3]));
 export function neonMidFormationOffsets(id,t){
     const p=Object.hasOwn(GUIDE,id)?GUIDE[id]:null;
     if(!p || !Number.isFinite(t))return [0,0,0];
-    const right=shift(t,p.right)*(id==='duet-b'?(1-.45*ease(t,15.11,15.43)):1);
+    const right=shift(t,p.right)*(id==='duet-b'?(1-.15*ease(t,15.11,15.43)):1);
     return [shift(t,p.body),shift(t,p.left),right].map(k=>p.amount*k);
 }
 

@@ -1,4 +1,4 @@
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-ground1';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-exit1';
 import {decodeSharedDance} from './shared-dance-retarget.mjs?v=vroid-dance1';
 import {bindHumanoidFirestarter,bindLiveUsagiFirestarter} from './firestarter-motion.mjs?v=duet-runtime2';
 
@@ -41,16 +41,16 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
     let pose=null,active=true;
     function stop(){
         if(!active)return;
-        active=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
+        active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
         pose=await createDuetPose(T,{id,original,characterId,limbs,groundHeightAt,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
-        audio.currentTime=0;audio.volume=1;if(audio.paused)await audio.play();
+        audio.currentTime=0;audio.loop=true;audio.volume=1;if(audio.paused)await audio.play();
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
         audio.onended=stop;audio.onerror=()=>{stop();onError(Error('듀엣 음원 로딩 실패'));};
         pose.apply(0);
-        return {danceId:id,get active(){return active;},get time(){return audio.currentTime;},tick(){if(!active)return false;if(!canPlay()||audio.currentTime>=pose.duration){stop();return false;}pose.apply(audio.currentTime);return true;},stop};
+        return {danceId:id,get active(){return active;},get time(){return audio.currentTime;},tick(){if(!active)return false;if(!canPlay()){stop();return false;}pose.apply(Math.min(audio.currentTime,pose.duration));return true;},stop};
     }catch(error){stop();throw error;}
 }

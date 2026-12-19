@@ -103,4 +103,3 @@ for(const characterId of ['leni','felix','apprentice','usagi']){
 }
 console.log(JSON.stringify(report,null,2));
 if(out)await fs.writeFile(out,JSON.stringify(report,null,2));
-

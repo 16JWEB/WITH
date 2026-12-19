@@ -56,7 +56,7 @@ for(const admin of [true,false]){
  const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.80':'2.46');
+ console.log('world ready',version); assert.equal(version,admin?'3.81':'2.46');
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
@@ -156,8 +156,8 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,true);
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
-  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-b-tail-379');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
-  assert.deepEqual(revision,['dc2659b9bff37dadbfdc7b252455911d622879cf2f4e3088efb4e06b6086a6a9','dbedc2c6f724aacccc72fd2ade162d5dee0eaf5365bc8c5cfdc199b91c08a5f4']);
+  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-review-381');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
+  assert.deepEqual(revision,['b1454185d3d7c24860b0b9d87f7d451a77567153f578ae3727c8f8c6bf4861db','86dbd4d82dc4aea0cf3202a6da6761ab8275291e4f34954044b2fdc8c998f183']);
 
   await frame.evaluate(()=>{window.__neonAudio.at(-1).currentTime=23.2;});
   await frame.waitForFunction(()=>window.__neonClones().frame?.time>23.2);

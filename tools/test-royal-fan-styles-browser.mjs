@@ -1,14 +1,30 @@
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-const origin=process.env.FAN_TEST_ORIGIN||'http://127.0.0.1:8765';
-const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const repo=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
+const deps=process.env.WITH_TEST_DEPS||path.join(repo,'node_modules');
+const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
+const origin=process.env.FAN_TEST_ORIGIN||'http://fan-ab.local';
+const local=!process.env.FAN_TEST_ORIGIN;
+const types={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.mp3':'audio/mpeg','.ogg':'audio/ogg'};
+
+const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio','--enable-gpu','--use-angle=d3d11']});
 const equippedKey=admin=>admin?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
 try{
  for(const admin of [false,true]){
   const ctx=await b.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-  await ctx.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join('node_modules/three',rel))});}catch{return r.abort();}});
+  if(local){
+   await ctx.route('**/*',route=>route.abort());
+   await ctx.route(origin+'/**',async route=>{
+    const url=new URL(route.request().url()),encoded=decodeURIComponent(url.pathname),rel=encoded.endsWith('/')?encoded+'index.html':encoded;
+    const file=path.resolve(repo,'.'+rel);
+    if(!file.startsWith(repo+path.sep))return route.abort();
+    try{return route.fulfill({contentType:types[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});}
+    catch{return route.fulfill({status:404});}
+   });
+  }
+  await ctx.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',async r=>{const rel=new URL(r.request().url()).pathname.split('three@0.170.0/')[1];if(!rel||rel.includes('..'))return r.abort();try{await r.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join(deps,'three',rel))});}catch{return r.abort();}});
   await ctx.route(origin+'/__fan_shop__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>window.withWorldAccess=w=>w===document.getElementById("world").contentWindow;</script>'}));
   const page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/__fan_shop__');
@@ -43,6 +59,8 @@ try{
   await setup(false);
   const before=await wallet();assert.equal(before.royalFan,0);
   await open();
+  assert.deepEqual(await shop.locator('button[data-fan-style]').evaluateAll(nodes=>nodes.map(n=>n.dataset.fanStyle)),['black_lacquer','jade_nacre']);
+  assert.match(await shop.innerText(),/A, B 디자인 포함/);
   await select('black_lacquer');
   assert.match(await shop.locator('.fashion-buy').textContent(),/900 WC/);
   assert.equal(await shop.locator('[data-royal-fan-equip]').count(),0,'Purchase-free variant fitting must not bypass item entitlement');
@@ -88,19 +106,33 @@ try{
   await hand.tap();await options().waitFor();assert.equal(await worn(),'jade_nacre');
   if(process.env.FAN_EVIDENCE)await tip.screenshot({path:path.join(process.env.FAN_EVIDENCE,(admin?'admin':'public')+'-inventory-actions.png'),timeout:12000});
   await remove().tap();assert.equal(await worn(),'');assert.deepEqual(await stored(),{royalFanStyle:'jade_nacre'});
-  await cell.tap();await swatch('jade_nacre').waitFor();assert.equal(await colors.count(),3);assert.equal(await worn(),'');
+  await cell.tap();await swatch('jade_nacre').waitFor();assert.equal(await colors.count(),2);assert.equal(await worn(),'');
   assert.equal(await swatch('jade_nacre').getAttribute('aria-pressed'),'true','Previously chosen color stays selected while unequipped');
   if(process.env.FAN_EVIDENCE)await tip.screenshot({path:path.join(process.env.FAN_EVIDENCE,(admin?'admin':'public')+'-inventory-swatches.png'),timeout:12000});
-  await swatch('classic').tap();assert.equal(await worn(),'classic');assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'classic'});
+  assert.deepEqual(await colors.evaluateAll(nodes=>nodes.map(n=>n.dataset.itemColor)),['black_lacquer','jade_nacre']);
+  await inventory.locator('[data-close]').tap();
+  // Unequipped stays unequipped on re-entry, but B remains remembered and can be worn again.
+  await page.goto(origin+'/__fan_shop__');await setup(true);
+  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style=""]').waitFor();
+  assert.deepEqual(await stored(),{royalFanStyle:'jade_nacre'});
+  await f.locator('#worldMenuToggle').tap();await f.locator('#avatarToggle').tap();
+  await cell.tap();await swatch('jade_nacre').waitFor();assert.equal(await swatch('jade_nacre').getAttribute('aria-pressed'),'true');
+  await swatch('jade_nacre').tap();assert.equal(await worn(),'jade_nacre');
   await inventory.locator('[data-close]').tap();
   await page.goto(origin+'/__fan_shop__');await setup(true);
-  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="classic"]').waitFor();
-  assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'classic'});
+  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="jade_nacre"]').waitFor();
+  assert.deepEqual(await stored(),{hands:'royal-fan',royalFanStyle:'jade_nacre'});
   const save=async value=>page.evaluate(({k,v})=>{localStorage.setItem(k,JSON.stringify(v));},{k:equippedKey(admin),v:value});
-  // Explicit old save: one receipt and hands slot, no design metadata.
-  await save({hands:'royal-fan'});
-  await page.goto(origin+'/__fan_shop__');await setup(true);
-  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="classic"]').waitFor();
+  // Explicit old saves: same receipt, legacy classic or missing design. Do not drop other slots or fields.
+  for(const legacy of [{hands:'royal-fan',head:'royal-hat',custom:7,royalFanStyle:'classic'},{hands:'royal-fan'}]){
+   await save(legacy);await page.goto(origin+'/__fan_shop__');await setup(true);
+   await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style="black_lacquer"]').waitFor();
+   assert.deepEqual(await stored(),{...legacy,royalFanStyle:'black_lacquer'});
+  }
+  // Migration remembers an allowed preference without turning it into equipment.
+  await save({royalFanStyle:'classic'});await page.goto(origin+'/__fan_shop__');await setup(true);
+  await f.locator('canvas[aria-label="우사기 3D 월드"][data-royal-fan-style=""]').waitFor();
+  assert.deepEqual(await stored(),{royalFanStyle:'black_lacquer'});
   assert.deepEqual(await wallet(),{balance:before.balance-900,royalFan:1});
   assert.deepEqual(errors,[]);
   console.log(admin?'admin':'public','both designs, open/fold, unowned preview, one 900-WC entitlement, change/reload/unequip/legacy save verified');

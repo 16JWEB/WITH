@@ -3743,7 +3743,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=24');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
-  if(worldAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=rear-motif1');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal costume unavailable',error);}
+  if(worldAccess())try{royalCostume=await import('./royal-costume-admin.mjs?v=fan-ab-persist1');items.push(...royalCostume.ROYAL_ITEMS);}catch(error){console.warn('Royal costume unavailable',error);}
   // Paid variants are additive: never revoke the existing free inventory.
   let paidFashion=id=>/^(elsa-|mojiri-|pikachu-|fashion-|gamst-|moon-)/.test(id),paidItems=[],ownedPaid=new Set(),ownershipReady=false,ownershipRevision=-1;
   const ownedListeners=new Set();
@@ -4653,15 +4653,15 @@ function straightenOverlapHems(T,mesh,compact,motion){
 }
 
    buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
-  const {royalFanStyle,styleRoyalFan}=await import('./royal-fan-selection.mjs?v=1');
-  const {itemColorOptions}=await import('./avatar-item-options.mjs?v=color-menu1');
+  const {ROYAL_FAN_ITEM,royalFanStyle,styleRoyalFan,migrateRoyalFanState}=await import('./royal-fan-selection.mjs?v=fan-ab-persist1');
+  const {itemColorOptions}=await import('./avatar-item-options.mjs?v=fan-ab-persist1');
   const styleOf=state=>royalFanStyle(state?.royalFanStyle);
-  const isOtherFan=(item,obj,state)=>item.id==='royal-fan'&&(obj.userData.royalFanStyle??'classic')!==styleOf(state);
+  const isOtherFan=(item,obj,state)=>item.id===ROYAL_FAN_ITEM&&obj.userData.royalFanStyle!==styleOf(state);
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
    for(const item of items)if(value[item.slot]===item.id)result[item.slot]=item.id;
-   if(Object.hasOwn(value,'royalFanStyle'))result.royalFanStyle=styleOf(value);
+   const fan=migrateRoyalFanState(value);if(Object.hasOwn(fan,'royalFanStyle'))result.royalFanStyle=fan.royalFanStyle;
    if(adminWorld&&typeof value.neck==='string'&&["winter-scarf-stage1","winter-scarf-stage2","winter-scarf-stage3","winter-scarf-stage4","winter-scarf-stage4-volume","winter-scarf-stage-double","winter-scarf-stage-reference","winter-scarf-stage-puffy","winter-scarf-stage-knit","winter-scarf-stage-soft-knit","winter-scarf-stage-balanced-knit","winter-scarf-stage-design-six","winter-scarf-stage-wool-seven","winter-scarf-stage-motion-eight","winter-scarf-stage-overlap-nine"].includes(value.neck))result.neck='winter-scarf';
     if(pikachuCostume&&(value.costume==='pikachu-suit'||value.head==='pikachu-hood'||value.face==='pikachu-cheeks')){result.costume='pikachu-outfit';result.back='pikachu-tail';}
     return result;
@@ -4672,7 +4672,11 @@ function straightenOverlapHems(T,mesh,compact,motion){
   try{presets=normalizePresets(JSON.parse(localStorage.getItem(presetKey)||'null'));}catch{presetWarning=true;}
   function savePresets(){try{localStorage.setItem(presetKey,JSON.stringify(presets));presetWarning=false;}catch{presetWarning=true;}}
   let equipped={},storageWarning=false;
-  try{equipped=normalize(JSON.parse(localStorage.getItem(storageKey)||'{}'));}catch{storageWarning=true;}
+  try{
+   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'),migrated=migrateRoyalFanState(saved);
+   equipped=normalize(migrated);
+   if(migrated!==saved)localStorage.setItem(storageKey,JSON.stringify(migrated));
+  }catch{storageWarning=true;}
   const cache=new Map(),materials={};
   function material(name,color){return materials[name]||(materials[name]=new T.MeshStandardMaterial({color,roughness:.88,metalness:0}));}
   const make=(geo,mat,parent,x=0,y=0,z=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};
@@ -5793,7 +5797,7 @@ function makeScarf(){
    const title=document.createElement('div'),name=document.createElement('strong'),summary=document.createElement('small');name.textContent='코디 '+(i+1);title.append(name,summary);row.append(title);
    const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label','코디 '+(i+1)+' '+label);b.onclick=()=>{if(avatarAccess())action();};row.append(b);return b;};
    const saveButton=button('저장',()=>{if(avatarFitLocked())return;if(presets[i]!==null&&!window.confirm('코디 '+(i+1)+'을 덮어쓸까요?'))return;presets[i]=normalize(equipped);savePresets();refreshPresets();presetMessage('코디 '+(i+1)+' 저장');});
-   const load=button('적용',()=>{if(presets[i]===null||avatarFitLocked())return;equipped=normalize(presets[i]);commit('코디 '+(i+1)+' 적용');presetMessage('코디 '+(i+1)+' 적용');});
+   const load=button('적용',()=>{if(presets[i]===null||avatarFitLocked())return;const next=normalize(presets[i]);if(next.hands!==ROYAL_FAN_ITEM&&Object.hasOwn(equipped,'royalFanStyle'))next.royalFanStyle=styleOf(equipped);equipped=next;commit('코디 '+(i+1)+' 적용');presetMessage('코디 '+(i+1)+' 적용');});
    const remove=button('삭제',()=>{if(presets[i]===null||!window.confirm('코디 '+(i+1)+'을 삭제할까요?'))return;presets[i]=null;savePresets();refreshPresets();presetMessage('코디 '+(i+1)+' 삭제');});
    presetRows.push({summary,save:saveButton,load,remove});presetList.append(row);
   }
@@ -5860,7 +5864,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=r4-shop1');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=fan-ab-persist1');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){
     const old=fashionEquipped.royalFanPreviewPose,next=state.royalFanPreviewPose;fashionEquipped=state;
     if(next&&old!==next){previewYaw=next==='closed'?-.32:.10;previewPitch=next==='closed'?.56:.15;previewZoom=1.24;previewPanX=previewPanY=0;}

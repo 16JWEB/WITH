@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const [out,repo,deps,chrome,live,adminVersion='3.84',publicVersion='2.47']=process.argv.slice(2);
+const [out,repo,deps,chrome,live,adminVersion='3.85',publicVersion='2.47']=process.argv.slice(2);
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
 const browser=await chromium.launch({headless:true,executablePath:chrome,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--disable-software-rasterizer','--autoplay-policy=user-gesture-required']});
 const origin=live==='live'?'https://16jweb.github.io/WITH':'http://neon-ui.local';
@@ -174,7 +174,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,true);
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
-  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-jump-384');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
+  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-arms-385');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
   const {createHash}=await import('node:crypto');const wanted=await Promise.all(['a','b'].map(async id=>createHash('sha256').update(await fs.readFile(path.join(repo,'world/assets/motion/duet-'+id+'-walkoff-023.motion'))).digest('hex')));assert.deepEqual(revision,wanted);
 
   await frame.evaluate(()=>{window.__neonAudio.at(-1).currentTime=23.2;});

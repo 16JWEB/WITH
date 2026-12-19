@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld)document.documentElement.classList.add('admin-world-fit');
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=clone-spacing-377');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-role-row-378');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -2136,7 +2136,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
      panel.closest('#avatarInventory')?.close();clearUiInputs();stopMojiriDance();void startDuetTest(plan.roles[0],plan);
     };roleControls.append(button);
    }
-   roleControls.style.cssText='grid-column:1 / -1;justify-content:flex-end;display:none';
+   roleControls.style.cssText='grid-column:1 / -1;grid-row:2;justify-content:flex-end;display:none;padding-top:3px';
    toggle.onclick=()=>{const open=roleControls.hidden;roleControls.style.display=open?'flex':'none';roleControls.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
    controls.append(toggle);row.append(title,controls,roleControls);list.append(row);
   }

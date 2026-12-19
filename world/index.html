@@ -672,14 +672,14 @@ if(indoors){
 }else{
 let baseOutdoorHeight=()=>0;
 const outdoorGround=createWalkableGround((x,z)=>baseOutdoorHeight(x,z));
-groundHeightAt=outdoorGround.heightAt;
+if(adminWorld)groundHeightAt=outdoorGround.heightAt;
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=67-winter-support':'./christmas-layout-release.js?v=16-outdoor-support');const map=buildChristmas(T);outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=67-winter-support':'./christmas-layout-release.js?v=16-outdoor-support');const map=buildChristmas(T);if(adminWorld)outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
 }else{
-const map=adminWorld?(await import('./meadow-layout-admin.js?v=appearance-lod-trial1')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=empty-shop2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;baseOutdoorHeight=map.heightAt;outdoorGround.add(map.walkableSurfaces);terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
+const map=adminWorld?(await import('./meadow-layout-admin.js?v=appearance-lod-trial1')).buildMeadowPreview(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4}):(await import('./meadow-layout-release.js?v=empty-shop2')).buildMeadowReleased(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;benches=map.benches;benchTargets=map.benchTargets;expansion=map.expansion;updateWorldLights=map.update;baseOutdoorHeight=map.heightAt;if(adminWorld)outdoorGround.add(map.walkableSurfaces);else groundHeightAt=map.heightAt;terrainMesh=map.hillMesh;terrainSurfaces=map.terrainSurfaces??[terrainMesh];terrainCameraLimit=map.hillCameraLimit;terrainAirOffset=map.hillAirOffset;lakeBoundary=map.lakeBoundary??null;
  // Administrator-only garden selector. Persist independently of world checkpoints.
  if(adminWorld&&map.centralTree){
   const selector=map.centralTree,storageKey='with-admin-meadow-central-tree-v1';
@@ -715,11 +715,11 @@ if(winter&&adminWorld&&hasAdminAccess()){
  }catch(error){console.warn('Christmas canal comparison unavailable',error);}
 }
 
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=67-winter-support':'./christmas-layout-release.js?v=16-outdoor-support');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=67-winter-support':'./christmas-layout-release.js?v=16-outdoor-support');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);if(adminWorld)outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
 if(worldAccess()){
  startupStep='위드스퀘어 광장';
  const {buildWithSquare}=await import('./with-square-admin.js?v=4-outdoor-support');
- const square=buildWithSquare(T,{compact:compactGraphics,winter,fivePerson:adminWorld});scene.add(square.root);obstacles.push(...square.obstacles);outdoorGround.add(square.walkableSurfaces);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
+ const square=buildWithSquare(T,{compact:compactGraphics,winter,fivePerson:adminWorld});scene.add(square.root);obstacles.push(...square.obstacles);if(adminWorld)outdoorGround.add(square.walkableSurfaces);benches.push(...square.benches);benchTargets.push(...square.benchTargets);
  if(worldAccess())try{const {buildMotionAcademy}=await import('./motion-academy-admin.js?v=2');if(worldAccess()){const academy=buildMotionAcademy(T,{square:square.spec,winter,compact:compactGraphics});scene.add(academy.root);obstacles.push(...academy.obstacles);academyEntrance=academy.door;}}catch(error){console.warn('Motion Academy exterior unavailable',error);}
 }
 if(!winter&&worldAccess()){
@@ -1203,7 +1203,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
 startupStep='이동 효과';
 const {createDashTrail}=await import('./dash-trail.js?v=5');
 const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=67-winter-support':'./christmas-layout-release.js?v=16-outdoor-support')).overlapsRink:null;
-const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
+const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
  function createWindEffects(T,scene,{compact=false,indoors=false,preview=false}={}){
@@ -6144,7 +6144,7 @@ async function mountMojiriDance(){
    if(!firestarterPreparation)firestarterPreparation=(async()=>{
     const mod=await import('./firestarter-motion.mjs?v=neon-settle-386'),clip=await mod.loadFirestarterMotion();
     if(!worldAccess())throw Error('월드 연결이 종료됐습니다.');
-    firestarter=mod.createFirestarterWorldController(T,{rig,limbs:articulatedRig.limbs,clip,body:bodyMesh,moveRoot:moveFirestarterRoot,heightAt:(x,z)=>groundHeightAt(x,z),canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');}});
+    firestarter=mod.createFirestarterWorldController(T,{rig,limbs:articulatedRig.limbs,clip,body:bodyMesh,moveRoot:moveFirestarterRoot,heightAt:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');}});
     return firestarter;
    })().finally(()=>{firestarterPreparation=null;});
    return firestarterPreparation;

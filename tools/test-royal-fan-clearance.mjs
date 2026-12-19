@@ -19,17 +19,19 @@ const sampleFor=new Function(html.slice(a,b)+';return mode=>(y,a)=>bodySurface(y
 // Permit only the listed style-module cache tag rollovers, not edits to
 // approved classic geometry or motion. All remaining bytes stay pinned.
 const sha=file=>{
- let bytes=fs.readFileSync(new URL(file,import.meta.url));
+ let bytes=Buffer.from(fs.readFileSync(new URL(file,import.meta.url),'utf8').replace(/\r\n/g,'\n'));
  if(file==='../world/royal-costume-admin.mjs'){
   bytes=Buffer.from(bytes.toString('utf8')
    .replace("from './royal-fan-designs.mjs?v=gold-satin1'","from './royal-fan-designs.mjs?v=motif-layer1'")
-   .replace("from './royal-fan-prototype.mjs?v=fan-rib-stack1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
+   .replace("from './royal-fan-prototype.mjs?v=rear-motif1'","from './royal-fan-prototype.mjs?v=motif-layer1'"));
  }
  if(file==='../world/royal-fan-prototype.mjs'){
   // Normalize only the three A/B pivot additions; classic bytes remain pinned.
   bytes=Buffer.from(bytes.toString('utf8')
    .replace("import {addRoyalFanRibStack} from './royal-fan-rib-stack.mjs?v=1';\n",'')
    .replace(" const ribStack=styled?addRoyalFanRibStack(T,{root,ribs,gold,compact}):null;\n if(!styled){const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=.70;}"," const pin=add(new T.SphereGeometry(.030,20,12),gold);pin.scale.z=styled?1.01:.70;")
+   .replace(" // Back-side artwork keeps the same folds and lays on the viewer side of the rear ribs.\n const rearMotif=motif?(()=>{\n  const material=motif.material.clone();\n  material.side=T.BackSide;\n  material.onBeforeCompile=motif.material.onBeforeCompile;\n  material.customProgramCacheKey=motif.material.customProgramCacheKey;\n  const mesh=add(motif.geometry,material);\n  mesh.position.z=-motif.position.z;mesh.frustumCulled=false;mesh.name='Rear silk motif above gold ribs';\n  return mesh;\n })():null;\n",'')
+   .replace("    rearMotif.material.opacity=motif.material.opacity;rearMotif.visible=motif.visible;\n",'')
    .replace("  ribStack?.sync();\n",''));
  }
  const cacheTags={

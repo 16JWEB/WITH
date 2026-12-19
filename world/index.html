@@ -1480,7 +1480,10 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id,false,duetPlan?.offsets)){if(duetPlan)throw Error(skillHint.textContent);return false;}
   const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-jump-384');
-  const shoulder=duetPlan?await import('./neon-shoulder-reach.mjs?v=neon-jump-384'):null;
+  const [shoulder,palmMeet]=duetPlan?await Promise.all([
+   import('./neon-shoulder-reach.mjs?v=neon-jump-384'),
+   import('./neon-palm-meet.mjs?v=neon-palm-1'),
+  ]):[null,null];
   const members=formationClones.slice(0,cloneFormation);
   const available=()=>canPlay()&&members.length===cloneFormation&&members.every((c,i)=>c===formationClones[i]&&!c.cancelled);
   if(!available())return false;
@@ -1505,7 +1508,9 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    }
    if(shoulderRigs)for(let i=0;i+1<shoulderRigs.length;i+=2){
     const ai=duetPlan.roles[i]==='duet-a'?i:i+1,bi=ai===i?i+1:i;
-    const apply=shoulder.bindNeonShoulderReach(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const reach=shoulder.bindNeonShoulderReach(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const palms=palmMeet?.bindNeonPalmMeet(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const apply=reach||palms?(time)=>{reach?.(time);palms?.(time);}:null;
     if(apply)neonShoulderPairs.push({apply,clones:[ai,bi].filter(j=>j>0).map(j=>members[j-1])});
    }
    return true;

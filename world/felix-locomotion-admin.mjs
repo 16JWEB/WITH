@@ -8,7 +8,12 @@ const FELIX_AERIAL_SOURCE={
  flight:[[0,35,-63,13,7,14,43,-55,11,76,34,2,16],[.15,69,-99,11,18,20,30,-52,0,80,35,3,18],[.36,130,-89,11,54,17,17,-35,-12,69,51,8,12],[.53,185,-66,12,87,15,10,-32,-5,60,57,8,10],[.69,232,-40,16,70,21,12,-18,2,57,52,5,7],[.85,278,1,15,31,34,20,-5,13,54,45,4,4],[1,312,24,17,-36,56,30,13,24,46,52,0,15]],
  land:[[0,-48,24,17,-36,56,30,13,24,46,52,0,15],[.34,-31,19,34,-23,55,34,10,21,38,42,0,11],[.72,-7,0,23,15,39,17,-8,20,33,30,0,9],[1,0,-12,13,21,22,8,-15,20,24,26,4,8]]
 };
-export function createFelixLocomotion(T,{mesh,group,dashAerial='source'}){
+function sourceAerialAllowed(){
+ if(typeof window==='undefined')return true; // native local QA entry
+ try{return window.parent!==window&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent.withWorldAccess?.(window)===true;}
+ catch{return false;}
+}
+export function createFelixLocomotion(T,{mesh,group,dashAerial=sourceAerialAllowed()?'source':'stock'}){
  const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),native={'腰':4,'上半身':11,'上半身2':12,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':53,'左ひじ':58,'左手首':63,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32},get=n=>{const b=all[native[n]]?.name===n?all[native[n]]:byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
  const waist=get('腰'),spine=get('上半身'),chest=get('上半身2'),head=get('頭'),hips=get('下半身');
  const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));

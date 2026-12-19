@@ -3,7 +3,7 @@ export const WIZARD=Object.freeze({x:5.2,z:100,radius:3.3,label:Object.freeze({x
 export function nearWizard(p,at=WIZARD){return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.hypot(p.x-at.x,p.z-at.z)<=at.radius;}
 // Current Academy NPC stands 2.66 world units in academy-apprentice-visual.mjs.
 const SANTA_STANDING_HEIGHT=2.96; // Approximately 11% taller; retain the approved body scale.
-const SANTA_HOVER_BASE=.105, SANTA_HOVER_AMPLITUDE=.030;
+
 export const WIZARD_POSITION_KEY='WITH.admin.meadow.santa-position.v1';
 export function validWizardPosition(p,{spawn={x:0,z:106},obstacles=[],roads=[],limit=108,walkable=()=>true}={}){
  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return false;
@@ -44,7 +44,7 @@ export function publicWizardAnchor(options){
 // Concept 02: a rounded, smiling elderly star wizard with an embroidered velvet cloak.
 export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],limit=108,heightAt=()=>0,position=null,loadApproved=false}={}){
  const at=position||wizardAnchor(spawn,obstacles,roads,limit),baseY=heightAt(at.x,at.z)||0,yaw=Math.atan2((spawn?.x??0)-at.x,(spawn?.z??106)-at.z);
- const root=new T.Group();root.name='별빛 마법사 산타 · 입체 머리카락과 레이어드 로브';root.position.set(at.x,baseY+.018,at.z);root.rotation.y=yaw;
+ const root=new T.Group();root.name='별빛 마법사 산타 · 입체 머리카락과 레이어드 로브';root.position.set(at.x,baseY,at.z);root.rotation.y=yaw;
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.76,...extra});
  const m={skin:mat(0xffdfc4),blush:mat(0xf4a299),eye:mat(0x51302b),mouth:mat(0x883a3a),tongue:mat(0xf8908b),beard:mat(0xfff6e9),hair:mat(0xfff2e6),hairShade:mat(0xece0d4),fur:mat(0xfff5e2),red:mat(0xa51c3b),wine:mat(0x61152f),velvet:mat(0xb82645),ivory:mat(0xffe7ba),boot:mat(0x493025),gold:mat(0xf3c568,{metalness:.48,roughness:.34}),gem:mat(0x72cfff,{metalness:.18,roughness:.22,emissive:0x2279b3,emissiveIntensity:.26}),wood:mat(0xa66b35),starLight:new T.MeshBasicMaterial({color:0xffe49a,toneMapped:false})};
  const sphere=new T.SphereGeometry(1,compact?16:28,compact?12:20),cyl=new T.CylinderGeometry(1,1,1,compact?16:28);
@@ -188,21 +188,21 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
    return true;
   }catch(error){console.warn('Polaris staff unavailable; keeping the original',error);return false;}
  });
- // Soft fixed floor shadow makes the hover readable without enabling self-shadow.
+ // Keep the ground shadow without enabling self-shadow.
  const hoverShadow=new T.Mesh(new T.PlaneGeometry(1.72,1.28),new T.ShaderMaterial({
   transparent:true,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec2 p;void main(){p=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'varying vec2 p;void main(){float r=length(p);float a=.24*(1.0-smoothstep(.12,1.0,r));gl_FragColor=vec4(.13,.085,.10,a);}'
  }));
- hoverShadow.name='산타 공중부양 바닥 음영';hoverShadow.rotation.x=-Math.PI/2;hoverShadow.visible=false;root.add(hoverShadow);
+ hoverShadow.name='산타 공중부양 바닥 음영';hoverShadow.rotation.x=-Math.PI/2;hoverShadow.position.y=.036;hoverShadow.visible=false;root.add(hoverShadow);
  const label={x:at.x,y:baseY+3.30,z:at.z};
  const near=p=>nearWizard(p,at);
  function update(t,p){if(!Number.isFinite(t))return;
   const approved=root.userData.santaAppearance==='upright-v2';
-  const lift=approved?SANTA_HOVER_BASE+SANTA_HOVER_AMPLITUDE*Math.sin(t*1.6):0;
-  root.position.y=baseY+.018+lift;
-  hoverShadow.visible=approved;hoverShadow.position.y=.018-lift;
-  label.y=baseY+3.30+lift;
+
+
+  hoverShadow.visible=approved;
+
   body.scale.y=1+.006*Math.sin(t*1.6);head.rotation.x=.012+.015*Math.sin(t);const delta=near(p)?Math.atan2(p.x-at.x,p.z-at.z)-yaw:0;head.rotation.y=Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(delta),Math.cos(delta))))*.60;inner.rotation.y=.35*Math.sin(t*.8);glow.scale.setScalar(.126*(1+.06*Math.sin(t*2.6)));for(const [i,o] of sparkGroup.children.entries()){const a=t*.65+i*2.39996;o.position.set(Math.cos(a)*(.32+.035*Math.sin(i)),2.56+.27*Math.sin(a*1.4+i),Math.sin(a)*.16);o.scale.setScalar(.7+.3*Math.sin(t*2+i)**2);}}
  return {root,ready,staffReady,...at,label,near,update,obstacles:[{x:at.x,z:at.z,r:1.02,h:3.25,cameraSpheres:[{x:at.x,y:baseY+.72,z:at.z,r:.79},{x:at.x,y:baseY+1.7,z:at.z,r:.65},{x:at.x,y:baseY+2.16,z:at.z,r:.86},{x:at.x,y:baseY+2.75,z:at.z,r:.42}]}]};
 }

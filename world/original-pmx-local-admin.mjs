@@ -224,7 +224,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   setBusy(true);report('수제자 모델 불러오는 중');
   const group=new T.Group();group.name='Apprentice player test';
   try{
-   const {buildApprenticeVisual}=await import('./academy-apprentice-visual.mjs?v=pixal-walker-floor1');
+   const {buildApprenticeVisual}=await import('./academy-apprentice-visual.mjs?v=grounded-mages1');
    if(!canAccess()||!canSelect('apprentice')||!canSwitch())return false;
    const visual=buildApprenticeVisual(T,{room:{root:group},x:0,z:0,loadApprovedModel:true,dancePlayer:true,walkerPreview:true});
    if(!await visual.ready)throw Error('승인된 수제자 모델을 불러올 수 없습니다.');

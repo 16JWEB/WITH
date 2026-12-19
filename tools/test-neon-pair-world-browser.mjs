@@ -53,7 +53,7 @@ for(const admin of [true,false]){
  const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.74':'2.46');
+ console.log('world ready',version); assert.equal(version,admin?'3.75':'2.46');
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
@@ -122,7 +122,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   assert(synced.local.every(c=>c.visible));
   assert.deepEqual(synced.local.map(c=>c.role),n===1?['duet-b']:['duet-a','duet-a','duet-b']);
   assert.equal(synced.frame.id,'duet-'+lead.toLowerCase());
-  const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,false);
+  const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,true);
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
   const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-master-374');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
@@ -132,9 +132,16 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   await frame.waitForFunction(()=>window.__neonClones().frame?.time>23.2);
   const tail=await frame.evaluate(()=>window.__neonClones());
   assert.equal(tail.poses,n);
-  await f.locator('html[data-duet-state="stopped"]').waitFor({timeout:12000});
+  await frame.waitForFunction(()=>window.__neonClones().frame?.cycle===1&&window.__neonClones().frame?.time<2,{},{timeout:12000});
+  const wrapped=await frame.evaluate(()=>window.__neonClones());
+  assert.equal(wrapped.poses,n);
+  assert.deepEqual(wrapped.local.map(c=>c.role),synced.local.map(c=>c.role));
+  assert.equal((await getAudio()).count,before.count);
+  assert.equal((await getAudio()).paused,false);
+  await frame.evaluate(()=>window.__neonFixtureStop());
+  await f.locator('html[data-duet-state="stopped"]').waitFor({timeout:5000});
   const after=await getAudio();assert.equal(after.src,null);assert(after.paused);assert.equal((await frame.evaluate(()=>window.__neonClones())).poses,0);
-  pairs.push({n,lead,before,synced,tail,after});
+  pairs.push({n,lead,before,synced,tail,wrapped,after});
  }
  assert.deepEqual(errs,[]);
  await frame.evaluate(()=>window.__neonFormation(0));

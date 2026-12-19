@@ -1,6 +1,6 @@
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=duet2';
 import {decodeSharedDance} from './shared-dance-retarget.mjs?v=vroid-dance1';
-import {bindHumanoidFirestarter,bindLiveUsagiFirestarter} from './firestarter-motion.mjs?v=duet-runtime1';
+import {bindHumanoidFirestarter,bindLiveUsagiFirestarter} from './firestarter-motion.mjs?v=duet-runtime2';
 
 const cache=new Map();
 export function loadDuetMotion(id){
@@ -14,7 +14,7 @@ export function loadDuetMotion(id){
         cache.set(id,Promise.all([fetchAsset(track.motion),fetchAsset(track.support)]).then(([motion,support])=>{
             const clip=decodeSharedDance(motion),header=new DataView(support);
             if(Math.abs(clip.count/clip.fps-track.duration)>1/clip.fps||support.byteLength!==8+3*clip.count||header.getUint32(0)!==0x57465331||header.getUint32(4,true)!==clip.count)throw Error('듀엣 안무 시간축 또는 접지 파일 불일치');
-            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63};
+            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true};
         }).catch(error=>{cache.delete(id);throw error;}));
     }
     return cache.get(id);

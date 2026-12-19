@@ -6,7 +6,7 @@ function texture(T,kind,rx,ry=rx){
  const q=Math.max(0,Math.min(255,Math.round(232+b*255+(rand()-.5)*24))),i=(y*n+x)*4;data.set([q,q,q,255],i);}
  const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(rx,ry);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;return tex;
 }
-export function cottageLayout(plots,winter=true){return plots.filter(p=>p.id==='east-north'||winter&&p.id==='east-south').map(p=>({x:p.x,z:p.z,id:p.id,r:5.15,h:6.1}));}
+export function cottageLayout(plots,winter=true){return plots.filter(p=>p.id==='east-north'||winter&&p.id==='east-south').map(p=>({x:p.x,z:p.z,id:p.id,r:5.15,h:6.1,...(p.facingZ===-1?{facingZ:-1}:{})}));}
 function cottageFestiveLayout(){
  const snow=[],bulbs=[],leaves=[],berries=[],bows=[],pine=[],gold=[];
  const slope=1.85/3.1;
@@ -61,7 +61,7 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
  function pool(x,z,w,d){const m=new T.Mesh(poolGeo,glowMat);m.rotation.x=-Math.PI/2;m.position.set(x,.045,z);m.scale.set(w,d,1);root.add(m);}
  for(const [index,p] of cottageLayout(layout.plots,winter).entries()){
   const replacement=replaceCottage?.(p);if(replacement){root.add(replacement.root);obstacles.push(...replacement.obstacles);continue;}
-  const group=new T.Group();group.name='Timber cottage '+p.id;group.position.set(p.x,0,p.z);root.add(group);
+  const group=new T.Group();group.name='Timber cottage '+p.id;group.position.set(p.x,0,p.z);const face=p.facingZ??1;if(face<0)group.rotation.y=Math.PI;root.add(group);
   const items=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]));const put=(k,...a)=>{if(k!=='snow'||winter)items[k].push(a);};
   put('stone',0,.20,0,6.8,.4,5.8);put('wall',0,1.95,0,6.2,3.3,5.2);
   const gable=new T.Shape();gable.moveTo(-3.1,0);gable.lineTo(3.1,0);gable.lineTo(0,1.85);gable.closePath();
@@ -70,8 +70,8 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   for(const side of [-1,1]){put('roof',side*1.64,4.62,0,span,.20,6.25,-side*ang);put('snow',side*1.64,4.79,0,span+.14,.32,6.35,-side*ang);put('beam',side*3.06,1.95,0,.20,3.4,5.25);put('beam',side*3.08,1.92,2.66,.22,3.4,.18);}
   put('snow',0,5.71,0,.48,.30,6.38);put('beam',0,3.56,2.65,6.35,.20,.19);
   for(let i=0;i<10;i++)for(const side of [-1,1])put('beam',0,.48+i*.30,side*2.61,6.2,.038,.035);
-  function windowFront(x,y,z){put('glass',x,y,z,1.10,1.18,.07);for(const dx of [-.62,.62,0])put('beam',x+dx,y,z+.055,.11,1.34,.11);for(const dy of [-.64,.64,0])put('beam',x,y+dy,z+.055,1.35,.105,.11);put('snow',x,y-.72,z+.07,1.42,.10,.27);}
-  for(const x of [-1.95,1.95])windowFront(x,2.10,2.68);windowFront(0,4.12,2.68);
+  function windowFront(x,y,z,side=1){put('glass',x,y,z,1.10,1.18,.07);for(const dx of [-.62,.62,0])put('beam',x+dx,y,z+side*.055,.11,1.34,.11);for(const dy of [-.64,.64,0])put('beam',x,y+dy,z+side*.055,1.35,.105,.11);put('snow',x,y-.72,z+side*.07,1.42,.10,.27);}
+  for(const x of [-1.95,1.95])windowFront(x,2.10,2.68);windowFront(0,4.12,2.68);if(face<0)for(const x of [-1.95,1.95])windowFront(x,2.10,-2.68,-1);
   for(const side of [-1,1]){put('glass',side*3.15,2.08,0,.07,1.22,1.40);for(const z of [-.75,0,.75])put('beam',side*3.20,2.08,z,.12,1.35,.10);for(const y of [1.42,2.08,2.74])put('beam',side*3.20,y,0,.12,.10,1.56);}
   put('door',0,1.22,2.69,1.34,2.12,.12);for(const x of [-.75,.75])put('beam',x,1.28,2.78,.15,2.22,.18);put('beam',0,2.42,2.78,1.65,.18,.18);put('metal',.45,1.10,2.80,.11,.11,.08);
   put('stone',0,.15,3.10,2.20,.30,.88);put('snow',0,.32,3.12,2.22,.08,.88);
@@ -101,11 +101,11 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   }
   // Plain timber trim and green roof in the meadow; no snow, wreaths, ribbons or festive light pools.
   if(!winter)put('roof',0,5.59,0,.34,.18,6.25);
-  batch(group,items);if(winter){festiveOrb??=new T.SphereGeometry(1,compact?8:12,compact?6:8);addCottageFestive(T,group,std,glowMap,festiveOrb);pool(p.x,p.z+3.8,6.2,4.4);}
+  batch(group,items);if(winter){festiveOrb??=new T.SphereGeometry(1,compact?8:12,compact?6:8);addCottageFestive(T,group,std,glowMap,festiveOrb);pool(p.x,p.z+face*3.8,6.2,4.4);}
   // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
   for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
    const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];
-   obstacles.push({x:p.x+dx,z:p.z+dz,r:1.12,h:p.h,cameraSpheres});
+   obstacles.push({x:p.x+face*dx,z:p.z+face*dz,r:1.12,h:p.h,cameraSpheres});
   }
  }
  // Road lanterns are now built exclusively by christmas.js.

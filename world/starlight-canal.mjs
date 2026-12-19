@@ -227,6 +227,14 @@ export function buildStarlightCanals(T,{compact=false}={}) {
       shape(trim,box,u+side*.89,h+.40,f,1.75,.11,.12,0,q);
      }
     }
+    // On the backs, low warm panes are visible when returning from the district paths.
+    const rear=v+k*1.91;
+    for(const x of [u-1.63,u+1.63]){
+     b(trim,x,1.64,rear,1.12,1.24,.11);
+     b('amber',x,1.64,rear+k*.067,.92,1.04,.031);
+     windowReflections.push([x,1.64,rear+k*.085,.88,1.0,k>0?0:Math.PI,.58]);
+     b('mullion',x,1.64,rear+k*.089,.051,1.08,.04);b('mullion',x,1.64,rear+k*.089,.96,.052,.04);
+    }
     // Turn corners into inhabited facades too: the west walls dominate
     // the approved canal camera, so keep them lit instead of blank boxes.
     for(const end of [-1,1]){

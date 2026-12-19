@@ -20,4 +20,3 @@ export function smoothNeonWalkoffSwing(id,clip,support){
     }
     return {...clip,positions};
 }
-

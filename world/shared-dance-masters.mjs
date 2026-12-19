@@ -1,9 +1,9 @@
 // One cached source request per active choreography, shared across every rig.
 import {decodeSharedDance} from './shared-dance-retarget.mjs?v=common-dance-369';
 import {FIRESTARTER_RELEASE,danceAssetURL} from './dance-motion-catalog.mjs';
-import {DANCE_MASTER_INTEGRITY} from './dance-master-integrity.mjs?v=neon-review-381';
+import {DANCE_MASTER_INTEGRITY} from './dance-master-integrity.mjs?v=neon-duet-383';
 import {ARREST2_SOURCE} from './arrest2-source-metadata.mjs';
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-review-381';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-duet-383';
 
 const arrest=Object.freeze({motion:ARREST2_SOURCE.asset,duration:ARREST2_SOURCE.frames/ARREST2_SOURCE.fps,audio:'./assets/motion/arrest-41s.m4a',rules:'arrest2'});
 export const SHARED_DANCE_MASTERS=Object.freeze({

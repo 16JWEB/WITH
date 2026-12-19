@@ -59,4 +59,3 @@ export function createNeonBOpeningLegs(T,{original,characterId}){
     }
     return {apply,restore};
 }
-

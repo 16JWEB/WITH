@@ -1,9 +1,28 @@
 // Shared walkable surface registry. Only explicitly registered floor-like objects
 // count as support: walls, furniture, NPCs and ceiling are never auto-promoted.
 export function createWalkableGround(base=()=>0){
- const surfaces=[];
- function add(rows=[]){for(const row of rows){if(!row||![row.x,row.z,row.y].every(Number.isFinite))continue;if(row.r>0||row.w>0&&row.d>0)surfaces.push({...row});}}
- function heightAt(x,z){let y=base(x,z);for(const s of surfaces){const dx=x-s.x,dz=z-s.z;const inside=s.r>0?dx*dx+dz*dz<=s.r*s.r:Math.abs(dx)<=s.w/2&&Math.abs(dz)<=s.d/2;if(inside)y=Math.max(y,s.y);}return y;}
+ const cells=new Map(),large=[],cellSize=8;
+ const cell=(v)=>Math.floor(v/cellSize);
+ function add(rows=[]){for(const row of rows){
+  if(!row||![row.x,row.z,row.y].every(Number.isFinite))continue;
+  const circle=Number.isFinite(row.r)&&row.r>0;
+  const rx=circle?row.r:row.w/2,rz=circle?row.r:row.d/2;
+  if(!Number.isFinite(rx)||!Number.isFinite(rz)||rx<=0||rz<=0)continue;
+  const s={x:row.x,z:row.z,y:row.y,rx,rz,circle};
+  const x0=cell(s.x-rx),x1=cell(s.x+rx),z0=cell(s.z-rz),z1=cell(s.z+rz);
+  if((x1-x0+1)*(z1-z0+1)>64||![x0,x1,z0,z1].every(Number.isSafeInteger)){large.push(s);continue;}
+  for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
+   const key=i+':'+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(s);
+  }
+ }}
+ function sample(rows,x,z,y){for(let i=0;i<rows.length;i++){
+  const s=rows[i],dx=x-s.x,dz=z-s.z;
+  if(s.circle?dx*dx+dz*dz<=s.rx*s.rx:Math.abs(dx)<=s.rx&&Math.abs(dz)<=s.rz)y=Math.max(y,s.y);
+ }return y;}
+ function heightAt(x,z){
+  let y=sample(large,x,z,base(x,z));
+  const local=cells.get(cell(x)+':'+cell(z));return local?sample(local,x,z,y):y;
+ }
  return {add,heightAt};
 }
 // Quest state shared by journal, NPC markers and future quest providers.

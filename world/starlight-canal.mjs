@@ -44,7 +44,7 @@ export function canalPinpointWrap(a,b,size,{compact=false,seed=1}={}){
  return result;
 }
 export function buildStarlightCanals(T,{compact=false}={}) {
- const root=new T.Group();root.name='Christmas starlight canal: district 4';const obstacles=[];
+ const root=new T.Group();root.name='Christmas starlight canal: district 4';const obstacles=[],walkableSurfaces=[];
  const dummy=new T.Object3D();
  const box=new T.BoxGeometry(1,1,1),gable=new T.ConeGeometry(.71,1,4,1), sphere=new T.SphereGeometry(1,8,6),stick=new T.CylinderGeometry(.064,.095,1,6);
  const std=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.89,...extra});
@@ -111,13 +111,16 @@ export function buildStarlightCanals(T,{compact=false}={}) {
   }
   water(s,g);obstacles.push(...canalBlockers(s));
   const hh=s.w/2;
-  // Light paving stays above the visual water, gameplay remains on the flat world floor.
-  b('stone',0,.025,0,BRIDGE_WIDTH,.092,s.w+.65);
+  // Register only the deck and promenade slabs, not water, parapets, rails, or houses.
+  function floor(u,y,v,w,h,d){
+   b('stone',u,y,v,w,h,d);walkableSurfaces.push({...xy(s,u,v),w:s.alongX?w:d,d:s.alongX?d:w,y:y+h/2});
+  }
+  floor(0,.025,0,BRIDGE_WIDTH,.092,s.w+.65);
   for(let i=0;i<8;i++) b('trim',0,.074,-hh+.45+i*(s.w-.9)/7,BRIDGE_WIDTH-.25,.019,.10);
   for(const k of [-1,1]){
    const bank=k<0?CANAL_WALKS.north:CANAL_WALKS.south;
    const v=k*(hh+bank.center);
-   b('stone',0,.025,v,s.a+2.2,.07,bank.width);
+   floor(0,.025,v,s.a+2.2,.07,bank.width);
    b('snow',0,.038,k*(hh+bank.center+bank.width/2+.25),s.a+4,.06,.50);
    for(let j=0;j<Math.floor(s.a/1.38);j++){
     const u=-s.a/2+.68+j*1.38;if(Math.abs(u)<BRIDGE_WIDTH/2)continue;
@@ -374,5 +377,5 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();g.add(mesh);
   }
  }
- return {root,obstacles,update(time,pos){for(const c of clocks)c.value=time||0;if(pos)for(let i=0;i<neighborhoods.length;i++){const s=CANALS[i];neighborhoods[i].visible=Math.hypot(pos.x-s.x,pos.z-s.z)<(compact?92:130)}}};
+ return {root,obstacles,walkableSurfaces,update(time,pos){for(const c of clocks)c.value=time||0;if(pos)for(let i=0;i<neighborhoods.length;i++){const s=CANALS[i];neighborhoods[i].visible=Math.hypot(pos.x-s.x,pos.z-s.z)<(compact?92:130)}}};
 }

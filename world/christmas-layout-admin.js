@@ -12,6 +12,7 @@ export function rinkLanterns(){
 }
 export function southwestTree(o){return overlapsRink(o,4);}
 export function overlapsRink(o,r=0){return o.x+r>RINK.minX&&o.x-r<RINK.maxX&&o.z+r>RINK.minZ&&o.z-r<RINK.maxZ;}
+const RINK_FLOOR_Y=.052;
 export function buildIceRink(T){
  const root=new T.Group();root.name='Christmas ice rink · clear of pedestrian paths';
  const w=RINK.maxX-RINK.minX,d=RINK.maxZ-RINK.minZ,cx=(RINK.minX+RINK.maxX)/2,cz=(RINK.minZ+RINK.maxZ)/2;
@@ -26,7 +27,7 @@ export function buildIceRink(T){
  for(let i=0;i<2300;i++){const x=rnd()*canvas.width,y=rnd()*canvas.height,a=rnd()*Math.PI*2,len=5+rnd()*38,bend=(rnd()-.5)*len*.32;ctx.strokeStyle=i%4?'rgba(241,250,255,0.16)':'rgba(93,151,182,0.10)';ctx.lineWidth=.45+rnd()*.65;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.cos(a)*len*.5-Math.sin(a)*bend,y+Math.sin(a)*len*.5+Math.cos(a)*bend,x+Math.cos(a)*len,y+Math.sin(a)*len);ctx.stroke();}
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const material=new T.MeshStandardMaterial({name:'Smooth pale blue skating ice',color:0xffffff,map,roughness:.26,metalness:.04});
- const plane=new T.Mesh(new T.PlaneGeometry(w,d),material);plane.name='Ice surface';plane.rotation.x=-Math.PI/2;plane.position.set(cx,.052,cz);plane.receiveShadow=true;root.add(plane);
+ const plane=new T.Mesh(new T.PlaneGeometry(w,d),material);plane.name='Ice surface';plane.rotation.x=-Math.PI/2;plane.position.set(cx,RINK_FLOOR_Y,cz);plane.receiveShadow=true;root.add(plane);
  const edgeMat=new T.MeshStandardMaterial({color:0xe1f2fa,roughness:.58});
  for(const [x,z,ww,dd] of [[cx,RINK.minZ+.09,w,.18],[cx,RINK.maxZ-.09,w,.18],[RINK.minX+.09,cz,.18,d],[RINK.maxX-.09,cz,.18,d]]){const edge=new T.Mesh(new T.PlaneGeometry(ww,dd),edgeMat);edge.rotation.x=-Math.PI/2;edge.position.set(x,.056,z);edge.receiveShadow=true;root.add(edge);}
  return root;
@@ -683,7 +684,14 @@ export function buildChristmas(T){
   for(const yaw of [0,Math.PI])benches.push({id,x,z,yaw,seatY,seatHalf:2.175,seatSlots:[-1.8,-.9,0,.9,1.8],front:{x,z:z+Math.cos(yaw)*1.65}});
  }
  root.add(buildIceRink(T));
- return {root,obstacles,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
+ const walkableSurfaces=[
+  {x:0,z:0,w:5.6,d:49,y:.012},{x:0,z:0,w:49,d:5.6,y:.013},
+  {x:0,z:0,r:9.05*HERO_PLAZA_SCALE,y:.019},{x:0,z:0,r:8.72*HERO_PLAZA_SCALE,y:.024},
+  {x:0,z:0,r:8.34*HERO_PLAZA_SCALE,y:.033},
+  ...tiles.map(([x,z,w,d])=>({x,z,w,d,y:.0385})),
+  {x:(RINK.maxX+RINK.minX)/2,z:(RINK.maxZ+RINK.minZ)/2,w:RINK.maxX-RINK.minX,d:RINK.maxZ-RINK.minZ,y:RINK_FLOOR_Y},
+ ];
+ return {root,obstacles,walkableSurfaces,spawn,limit,treeCount:trees.length,lampCount:lamps.length,lampHeight:lampTop,festivalBulbCount:festivalBulbs.length,heroHeight:tree.height,bulbCount:0,ornamentCount:ornaments.length+festiveOrnamentCount,giftCount:gifts.length,benches,benchTargets,update: updateTreeLights,atmosphere:{uniforms:sky.material.uniforms,setStars},setFestival};
 }
 
 // Admin-only district registry: +X east, +Z south; row-major 3x3 grid.
@@ -1006,7 +1014,7 @@ export function buildNorthPreview(T){
   }
   aurora.add(buildExtraAurora(T,uniforms,compact));
   root.add(aurora);aurora.visible=false;
-  return {root,obstacles,tower,rides:park.rides,audio:park.audio,update(t,night,pos,phase=night?'night':'day',lighting=null){
+  return {root,obstacles,tower,rides:park.rides,audio:park.audio,walkableSurfaces:park.walkableSurfaces,update(t,night,pos,phase=night?'night':'day',lighting=null){
    park.update(t,night,pos);tower.updateLighting(t,'night',pos,night);aurora.visible=!!night;uniforms.clock.value=t;uniforms.strength.value=night?1:0;
    if(lighting){
     const {hemisphere,sun,sky}=lighting;
@@ -1708,7 +1716,7 @@ export function buildWinterLandPreview(T){
  solid(cl.x,cl.z,3.1,19.2);
  // Stage 2: retain the original position, west-facing axis and collision envelope.
  const w=WINTER_LAND.wheel,wg=group(w.x,w.z,'Golden Ferris wheel · west facing');wg.rotation.y=-Math.PI/2;
- floor(wg,42,17,stone);
+ const wheelFloor=floor(wg,42,17,stone);
  const wheelCompact=(typeof matchMedia==='function'&&matchMedia('(any-pointer:coarse)').matches)||(typeof navigator!=='undefined'&&(navigator.deviceMemory||8)<=4);
  const wheel=buildGoldenFerrisWheel(T,wg,w,{compact:wheelCompact});
  const wheelObstacleStart=obstacles.length;
@@ -1764,7 +1772,7 @@ export function buildWinterLandPreview(T){
   decor.update(t,night);ambiance.update(t,night,pos);parkLights.update(t,night,pos);festivalNetwork.update(t,night);audio.update(t,pos);
   glass.emissiveIntensity=night?1.8:.65;lamp.color.setHex(night?0xffd88d:0xe8b675);
  }
- update(0,false);return {root,obstacles,update,rides,audio};
+ update(0,false);return {root,obstacles,update,rides,audio,walkableSurfaces:[{x:w.x,z:w.z,w:wheelFloor.geometry.parameters.height,d:wheelFloor.geometry.parameters.width,y:wheelFloor.position.y},...decor.walkableSurfaces]};
 }
 
 
@@ -2515,7 +2523,8 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  function paveRect(x,z,w,h){for(let i=Math.ceil((x-w/2+.48)/step);i<=Math.floor((x+w/2-.48)/step);i++)for(let j=Math.ceil((z-h/2+.48)/step);j<=Math.floor((z+h/2-.48)/step);j++){const xx=i*step,zz=j*step;if(xx<43||xx>93||zz< -67||zz>18)continue;if(Math.hypot(xx-WINTER_LAND.clock.x,zz-WINTER_LAND.clock.z)<4.1||Math.hypot(xx-WINTER_LAND.carousel.x,zz-WINTER_LAND.carousel.z)<6.6)continue;cells.add(i+','+j);}}
  for(const p of roads)paveRect(p.x,p.z,p.w,p.d);
  paveRect(80,-44,17,3.8);paveRect(88,-44,6,6);
- for(const s of cells){const [i,j]=s.split(',').map(Number),h=((i*17+j*31)%3+3)%3;box(['stone','stone2','stone3'][h],i*step,.029,j*step,.914,.020,.914);}
+ const walkableSurfaces=[];
+ for(const s of cells){const [i,j]=s.split(',').map(Number),h=((i*17+j*31)%3+3)%3,x=i*step,z=j*step,w=.914,mid=.029,thickness=.020;box(['stone','stone2','stone3'][h],x,mid,z,w,thickness,w);walkableSurfaces.push({x,z,w,d:w,y:mid+thickness/2});}
  // Open stretches of low timber fencing. Collision samples cover rails, not roads.
  for(const p of plan.posts){box('wood',p.x,.61,p.z,.26,1.22,.26);box('trim',p.x,1.19,p.z,.35,.15,.35);ell('snow',p.x,1.31,p.z,.22,.095,.22);solid(p.x,p.z,.22,1.4);}
  for(const [a,b] of plan.rails){
@@ -2538,7 +2547,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
  for(const [x,z] of plan.gifts){box('red',x,.28,z,.57,.56,.52);box('gold',x,.29,z,.10,.59,.55);box('gold',x,.29,z,.60,.59,.09);bow(x,.57,z+.06,.42);solid(x,z,.38,.65);}
  // Walk-in photo zone: a gold star frame with open middle, no new building.
  const {x:px,z:pz}=WINTER_LAND_DECOR.photo;
- const plinth=new T.Mesh(new T.CircleGeometry(2.8,compact?32:64),mats.stone2);plinth.rotation.x=-Math.PI/2;plinth.position.set(px,.048,pz);root.add(plinth);
+ const plinth=new T.Mesh(new T.CircleGeometry(2.8,compact?32:64),mats.stone2);plinth.rotation.x=-Math.PI/2;plinth.position.set(px,.048,pz);root.add(plinth);walkableSurfaces.push({x:px,z:pz,r:plinth.geometry.parameters.radius,y:plinth.position.y});
  const star=[];for(let i=0;i<=10;i++){const a=Math.PI/2-i*Math.PI/5,r=i%2?1.25:2.25;star.push([px+r*Math.cos(a),2.58+r*Math.sin(a),pz-1.75]);}
  tube('gold',star,.10);tube('light',star.map(([x,y,z])=>[x,y,z+.12]),.036);
  for(const s of [-1,1]){const x=px+s*1.95;box('wood',x,.18,pz-1.75,.55,.36,.55);rod('gold',[x,.28,pz-1.75],[px+s*2.25*Math.sin(Math.PI/5),2.58-2.25*Math.cos(Math.PI/5),pz-1.75],.09);solid(x,pz-1.75,.34,1.4);}
@@ -2553,7 +2562,7 @@ export function buildWinterLandDecor(T,{compact=false}={}){
   const m=new T.Mesh(g,mats[k]);m.name='Winter decor · '+k;m.receiveShadow=k!=='light';root.add(m);meshes.push(m);
  }
  let prev=null;function update(t,night){if(night!==prev){prev=night;mats.light.color.setHex(night?0xffe7ae:0xe5b777);gateGlow.uniforms.strength.value=night?1.0:.65;}}
- update(0,false);return {root,obstacles,update,stats:{batches:meshes.length+3,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
+ update(0,false);return {root,obstacles,walkableSurfaces,update,stats:{batches:meshes.length+3,pavers:cells.size,posts:plan.posts.length,rails:plan.rails.length,trees:plan.trees.length,gifts:plan.gifts.length,lights:0,compact}};
 }
 
 /** Ride clocks are shared by models and riders. Docking never reverses a ride. */

@@ -6216,20 +6216,25 @@ try{
   nicknameChange.style.cssText+=';flex:none;padding:6px 12px;white-space:nowrap';
   function editNickname(edit){nickname.hidden=!edit;nicknameValue.hidden=edit;nicknameChange.textContent=edit?'취소':'변경';nicknameChange.setAttribute('aria-expanded',String(edit));if(!edit)nickname.value=savedNickname;else{nickname.focus({preventScroll:true});nickname.select();}}
   nicknameChange.addEventListener('click',()=>{if(save.disabled)return;editNickname(nickname.hidden);});
-  function paint(){const p=store.read(),l=levelProgress(p.totalExp);savedNickname=p.nickname;nicknameValue.textContent=savedNickname||'없음';editNickname(false);nicknameChange.disabled=false;showLevel.checked=p.showLevel;showNickname.checked=p.showNickname;dialog.querySelector('[data-profile-level]').textContent='Lv. '+l.level+(l.max?' · MAX':' · '+l.exp+' / '+l.next+' EXP');message.textContent='';save.disabled=false;}
-  settings.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;menu(false);clearUiInputs();try{paint();}catch(e){save.disabled=true;nicknameChange.disabled=true;editNickname(false);message.textContent='기존 저장 데이터를 읽을 수 없습니다. 데이터는 변경하지 않습니다.';}dialog.showModal();settingsWindow.fitWindow();});
-  form.addEventListener('submit',e=>{e.preventDefault();if(save.disabled)return;try{store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint();message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
+  function refreshProfileHud(profile){
+   try{playerHudRefresh?.(profile);}catch(error){console.warn('Profile HUD refresh unavailable',error);}
+  }
+  function paint(p=store.read()){const l=levelProgress(p.totalExp);savedNickname=p.nickname;nicknameValue.textContent=savedNickname||'없음';editNickname(false);nicknameChange.disabled=false;showLevel.checked=p.showLevel;showNickname.checked=p.showNickname;dialog.querySelector('[data-profile-level]').textContent='Lv. '+l.level+(l.max?' · MAX':' · '+l.exp+' / '+l.next+' EXP');message.textContent='';save.disabled=false;}
+  settings.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;menu(false);clearUiInputs();try{paint();}catch(e){save.disabled=true;nicknameChange.disabled=true;editNickname(false);message.textContent='기존 저장 데이터를 읽을 수 없습니다. 데이터는 변경하지 않습니다.';}dialog.showModal();settingsWindow.fitWindow();refreshProfileHud();});
+  form.addEventListener('submit',e=>{e.preventDefault();if(save.disabled)return;try{const p=store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint(p);refreshProfileHud(p);message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   for(const event of ['keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
-  dialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+  dialog.addEventListener('close',()=>{refreshProfileHud();canvas.focus({preventScroll:true});});
   document.body.append(dialog);const settingsWindow=attachMovableWorldWindow(dialog,dialog.querySelector('#playerSettingsTitle'),{center:true});settings.disabled=false;
   // Reuse the existing player-only HUD; no clone identities or new reward rules.
   try{
-   const {mountProfileHud}=await import('./player-profile-hud.mjs?v=1');
+   const {mountProfileHud}=await import('./player-profile-hud.mjs?v=2');
    const hud=mountProfileHud({stage}),point=new T.Vector3();
    let profile=null,lastRead=-Infinity,lastMesh=null,headBone=null;
-   playerHudRefresh=()=>{
-    const now=performance.now();if(now-lastRead>=250){lastRead=now;try{profile=store.read();}catch{profile=null;}}
+   playerHudRefresh=(saved)=>{
+    const now=performance.now();
+    if(saved!==undefined){profile=saved;lastRead=now;}
+    else if(now-lastRead>=250){lastRead=now;try{profile=store.read();}catch{profile=null;}}
     const hidden=!worldAccess()||!loading.hidden||stage.classList.contains('admin-ui-hidden')||!!arcadeUI?.isOpen||!!document.querySelector('dialog[open]');
     if(!profile){for(const id of ['playerExpHud','playerNameplate']){const node=document.getElementById(id);if(node)node.hidden=true;}return;}
     const mesh=originalPmxTest?.motionRig??null;

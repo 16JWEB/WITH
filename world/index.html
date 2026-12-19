@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-settle-386');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-reach-387');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1480,11 +1480,10 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id,false,duetPlan?.offsets)){if(duetPlan)throw Error(skillHint.textContent);return false;}
   const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-settle-386');
-  const [shoulder,palmMeet,palmTouch]=duetPlan?await Promise.all([
+  const [shoulder,palmReach]=duetPlan?await Promise.all([
    import('./neon-shoulder-reach.mjs?v=neon-settle-386'),
-   import('./neon-palm-meet.mjs?v=neon-settle-386'),
-   import('./neon-palm-touch.mjs?v=neon-settle-386'),
-  ]):[null,null,null];
+   import('./neon-palm-reach.mjs?v=neon-reach-387'),
+  ]):[null,null];
   const members=formationClones.slice(0,cloneFormation);
   const available=()=>canPlay()&&members.length===cloneFormation&&members.every((c,i)=>c===formationClones[i]&&!c.cancelled);
   if(!available())return false;
@@ -1510,9 +1509,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
    if(shoulderRigs)for(let i=0;i+1<shoulderRigs.length;i+=2){
     const ai=duetPlan.roles[i]==='duet-a'?i:i+1,bi=ai===i?i+1:i;
     const reach=shoulder.bindNeonShoulderReach(T,shoulderRigs[ai],shoulderRigs[bi]);
-    const stageYaw=danceFormationLock?.yaw;
-    const clearPalmPath=(a,b)=>[a,b].every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&Math.max(Math.abs(p.x),Math.abs(p.z))<WORLD_LIMIT-PLAYER_RADIUS)&&!blocked(b.x,b.z)&&segmentClear(a,b,obstacles,.05)&&Math.abs(groundHeightAt(a.x,a.z)-groundHeightAt(b.x,b.z))<=.17;
-    const palms=Number.isFinite(stageYaw)?palmTouch?.bindNeonPalmTouch(T,shoulderRigs[ai],shoulderRigs[bi],{stageYaw,canMove:(_, {from,to,footFrom,footTo})=>clearPalmPath(from,to)&&clearPalmPath(footFrom,footTo)}):palmMeet?.bindNeonPalmMeet(T,shoulderRigs[ai],shoulderRigs[bi]);
+    const palms=palmReach?.bindNeonPalmReach(T,shoulderRigs[ai],shoulderRigs[bi]);
     const apply=reach||palms?(time)=>{reach?.(time);palms?.(time);}:null;
     if(apply)neonShoulderPairs.push({apply,clones:[ai,bi].filter(j=>j>0).map(j=>members[j-1])});
    }

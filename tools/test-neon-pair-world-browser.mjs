@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const [out,repo,deps,chrome,live,adminVersion='3.86',publicVersion='2.47']=process.argv.slice(2);
+const [out,repo,deps,chrome,live,adminVersion='3.87',publicVersion='2.47']=process.argv.slice(2);
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
 const browser=await chromium.launch({headless:true,executablePath:chrome,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--disable-software-rasterizer','--autoplay-policy=user-gesture-required']});
 const origin=live==='live'?'https://16jweb.github.io/WITH':'http://neon-ui.local';

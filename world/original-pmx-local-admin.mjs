@@ -316,7 +316,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
   try{
    if(selected.visual){
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-369');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-370');
     if(current!==selected||!canAccess()||!canPrepare())return false;
     if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
     const motion=await createDancePose(T,{id:'firestarter',characterId:selected.id,original:selected.visual.danceRig,floorRoot:selected.group,rootTravel:false,canPlay:()=>canAccess()&&current===selected&&canPrepare()});

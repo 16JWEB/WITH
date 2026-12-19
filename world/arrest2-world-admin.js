@@ -82,7 +82,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     audio.preload='auto';
     // Owner visual review: V007/V008 overhead arm candidates cause shoulder/arm jitter.
     // Restore the pre-overhead V006 playback; keep the candidate layers available for offline review and preserve the pinky cue.
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-369');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=common-dance-370');
     const motion=await createDancePose(T,{id:'arrest2',parent,original,canPlay,characterId,limbs,groundHeightAt,headBeatTest});
     const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();

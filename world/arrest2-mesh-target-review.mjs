@@ -1,7 +1,7 @@
 // V008 candidate: move the actual skin surface toward an overhead target,
 // rather than preserving incorrect V007 upper-arm directions.
 // Only bilateral overhead phrases. No pose-quality completion claim.
-import {overheadSample} from './arrest2-overhead-review.mjs?v=neon-jump-384';
+import {overheadSample} from './arrest2-overhead-review.mjs?v=neon-arms-385';
 import {createMotionMeshProfile} from './motion-mesh-profile.mjs?v=admin305';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=arrest-v008-admin305';
 export const MESH_TARGET_REVISION='v008-mesh-targets-review2';

@@ -316,14 +316,14 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
   try{
    if(selected.visual){
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-jump-384');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-arms-385');
     if(current!==selected||!canAccess()||!canPrepare())return false;
     if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
     const motion=await createDancePose(T,{id:'firestarter',characterId:selected.id,original:selected.visual.danceRig,floorRoot:selected.group,rootTravel:false,canPlay:()=>canAccess()&&current===selected&&canPrepare()});
     selected.sharedFirestarter={sampleAt(t){if(!Number.isFinite(t))return false;motion.apply(t);return true;},restore(){motion.dispose();},dispose(){motion.dispose();}};
     selected.sharedFirestarterError=null;return true;
    }
-   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=neon-jump-384'),clip=await mod.preloadLeniFirestarter();
+   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=neon-arms-385'),clip=await mod.preloadLeniFirestarter();
    if(current!==selected||!canAccess()||!canPrepare())return false;
    if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
    selected.skate?.reset();selected.locomotion?.reset();

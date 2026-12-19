@@ -1,3 +1,4 @@
+import {smoothNeonWalkoffSwing} from './neon-walkoff-swing.mjs?v=neon-walkoff-swing-1';
 import {createNeonBOpeningLegs} from './neon-b-opening-legs.mjs?v=neon-b-legs-1';
 import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=neon-arm-return-ground-1';
 import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=neon-reveal-389';
@@ -19,7 +20,8 @@ export function loadDuetMotion(id){
     if(!track)throw Error('등록되지 않은 듀엣 안무');
     if(!cache.has(id)){
         cache.set(id,loadDanceMaster(id).then(({clip,support})=>{
-            return {...clip,support:new Uint8Array(support,8),rootTravelDepth:.63,headMarkersFromBvh:true,softWalkoffReach:id==='duet-b'};
+            const contact=new Uint8Array(support,8);
+            return {...smoothNeonWalkoffSwing(id,clip,contact),support:contact,rootTravelDepth:.63,headMarkersFromBvh:true,softWalkoffReach:id==='duet-b'};
         }).catch(error=>{cache.delete(id);throw error;}));
     }
     return cache.get(id);

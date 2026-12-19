@@ -1,4 +1,4 @@
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-arms-385';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-settle-386';
 import {bakeArrestReference} from './arrest-reference-retarget.mjs';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-head1';

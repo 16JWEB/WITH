@@ -3,7 +3,7 @@
 // of source hip-minus-ankle high-pass motion (0.8s centred mean), torso-normalized.
 // This is a conservative accent candidate, not a new video-derived 3D solve.
 import {arrestV006Enabled} from './arrest2-v006-review.mjs';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-arms-385';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-settle-386';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=arrest-v007-overhead';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=pmx-head1';
 export const OVERHEAD_REVISION='v007-overhead-review1';

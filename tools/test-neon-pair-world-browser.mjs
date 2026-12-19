@@ -11,7 +11,7 @@ const contentType=(f)=>f.endsWith('.js')||f.endsWith('.mjs')?'text/javascript':f
 const reports=[];
 try{
 for(const admin of [true,false]){
- const ctx=await browser.newContext({viewport:{width:admin?1000:412,height:admin?660:915},isMobile:!admin,hasTouch:!admin});
+ const ctx=await browser.newContext({viewport:{width:admin?438:412,height:admin?730:915},isMobile:!admin,hasTouch:!admin});
 
  await ctx.route('**/*',rt=>rt.abort());
  await ctx.addInitScript(()=>{
@@ -53,7 +53,7 @@ for(const admin of [true,false]){
  const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.77':'2.46');
+ console.log('world ready',version); assert.equal(version,admin?'3.78':'2.46');
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
@@ -112,6 +112,14 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   const bounds=await entry.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));assert(Math.max(...bounds)-Math.min(...bounds)<2);
 
   await row.getByRole('button',{name:'듀엣',exact:true}).click();
+  const openLayout=await row.evaluate(el=>{
+   const a=[...el.querySelectorAll(':scope > .dance-product-controls:nth-child(2) button')].map(x=>x.getBoundingClientRect());
+   const b=[...el.querySelectorAll('[aria-label="NEON 듀엣 배역"] button')].map(x=>x.getBoundingClientRect());
+   return {mainBottom:Math.max(...a.map(x=>x.bottom)),selectionTop:Math.min(...b.map(x=>x.top)),nextTop:el.nextElementSibling?.getBoundingClientRect().top??Infinity,selectionBottom:Math.max(...b.map(x=>x.bottom)),visible:b.every(x=>x.width>0&&x.height>0)};
+  });
+  assert(openLayout.visible&&openLayout.selectionTop>=openLayout.mainBottom+2&&openLayout.nextTop>=openLayout.selectionBottom,'Expanded role buttons overlap the main dance actions or the next track');
+  if(!n)await inv.screenshot({path:path.join(out,'WITH-neon-duet-role-row-438.png')});
+
   await row.getByRole('button',{name:'내가 '+lead,exact:true}).click();
   if(!n){assert.match(await inv.locator('[data-error]:visible').textContent(), /1명 또는 3명/);assert.equal((await getAudio()).count,0);await inv.evaluate(x=>x.close());continue;}
   await f.locator('html[data-duet-state="playing"]').waitFor({timeout:35000}).catch(async e=>{console.log('PLAY ERROR',await f.locator('html').getAttribute('data-duet-error'),await frame.evaluate(()=>window.__neonClones()),errs);throw e;});

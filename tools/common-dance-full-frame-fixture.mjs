@@ -116,7 +116,7 @@ export async function scanRig(T,context,c,id,pose,original,limbs,opts={}){
    stats.balance.push(deviation*mm); addIssue('com_support_proxy_mm',i,deviation*mm,Math.round(h*.35*mm),'pelvis/chest proxy only');
   }
   for(const [a,b] of edges){
-   if(!P[a]||!P[b]||m[b].parent!==m[a])continue;
+   if(!P[a]||!P[b]||!m[a]||!m[b]||m[b].parent!==m[a])continue;
    const val=len(P[a],P[b]);const k=a+'>'+b;
    if(!expected.has(k)&&val>.005)expected.set(k,val);
    if(expected.has(k)){const delta=Math.abs(val/expected.get(k)-1)*100;stats.boneScale.push(delta);addIssue('local_bone_length_pct',i,delta,5,k);}

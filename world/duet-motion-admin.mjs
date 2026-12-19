@@ -1,8 +1,8 @@
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-ground1';
 import {loadDanceMaster} from './shared-dance-masters.mjs';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=duet-runtime2';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-368';
 
-import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=neon-023-ground1';
+import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-368';
 
 const cache=new Map();
 export function loadDuetMotion(id){

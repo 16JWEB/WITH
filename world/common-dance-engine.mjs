@@ -2,7 +2,7 @@
 // the selected character's rig and a time from their existing audio clock.
 import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
-import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=firestarter-kick-flow-test1-paw2';
+import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-368';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 
 export async function createDancePose(T,options){
@@ -12,7 +12,7 @@ export async function createDancePose(T,options){
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  let pose;
  if(master.rules==='arrest2'){
-  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=common-engine1');
+  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=common-dance-368');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
  }else if(master.rules==='firestarter'){
   const clip=options.clip??await loadFirestarterMotion();
@@ -20,7 +20,7 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=common-engine1');
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=common-dance-368');
   pose=await createDuetPose(T,{...options,canPlay});
  }
  if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}

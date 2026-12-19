@@ -323,7 +323,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
     selected.sharedFirestarter={sampleAt(t){if(!Number.isFinite(t))return false;motion.apply(t);return true;},restore(){motion.dispose();},dispose(){motion.dispose();}};
     selected.sharedFirestarterError=null;return true;
    }
-   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=firestarter-kick-flow-test1'),clip=await mod.preloadLeniFirestarter();
+   const mod=await import('./leni-firestarter-retarget-admin.mjs?v=common-dance-368'),clip=await mod.preloadLeniFirestarter();
    if(current!==selected||!canAccess()||!canPrepare())return false;
    if(selected.sharedFirestarter&&!selected.sharedFirestarterError)return true;
    selected.skate?.reset();selected.locomotion?.reset();

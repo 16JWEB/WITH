@@ -1,5 +1,5 @@
 // One cached source request per active choreography, shared across every rig.
-import {decodeSharedDance} from './shared-dance-retarget.mjs';
+import {decodeSharedDance} from './shared-dance-retarget.mjs?v=common-dance-368';
 import {FIRESTARTER_RELEASE,danceAssetURL} from './dance-motion-catalog.mjs';
 import {ARREST2_SOURCE} from './arrest2-source-metadata.mjs';
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-ground1';

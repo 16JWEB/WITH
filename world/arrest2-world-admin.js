@@ -1,13 +1,13 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=duet-runtime2';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-368';
 import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs';
-import {bindApprenticeArrest} from './apprentice-dance-admin.mjs?v=ground1';
+import {bindApprenticeArrest} from './apprentice-dance-admin.mjs?v=common-dance-368';
 
 import {loadArrestUpperBody,bindArrestUpperBody,UPPER_BODY_REVISION} from './arrest2-upper-body-review.mjs';
 import {bindArrestCoreReview} from './arrest2-core-review.mjs';
 import {bindArrestPelvisReview} from './arrest2-pelvis-review.mjs?v=admin304';
-import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=admin304';
+import {loadOverheadReference,bindOverheadReview} from './arrest2-overhead-review.mjs?v=common-dance-368';
 
 import {bindArrestMeshTargets} from './arrest2-mesh-target-review.mjs?v=admin305';
 
@@ -42,10 +42,10 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(profile.referenceRest){
-        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=hands1821-roll2');
+        const {bindLeniArrest2}=await import('./leni-arrest2-motion.js?v=common-dance-368');
         motion=await bindLeniArrest2(T,original,{upperBodyPatchActive:!!patch,pinkySide:'left',referenceRest:profile.referenceRest});
     }else if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=hands1821-roll2');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=common-dance-368');
         // Felix has wider knuckle spacing in its native PMX bind.
         motion=await bindPmxArrest2Source(T,original,canPlay,{gunGap:profile.clearance.gunGap??.70});
     }else{

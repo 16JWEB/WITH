@@ -3,7 +3,7 @@ import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=pmx-he
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
-import {decodeSharedDance} from './shared-dance-retarget.mjs';
+import {decodeSharedDance} from './shared-dance-retarget.mjs?v=common-dance-368';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';
 import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs';
 import {ARREST2_SOURCE,inIntervals} from './arrest2-source-metadata.mjs?v=arrest-support-v004';

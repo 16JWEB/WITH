@@ -1,6 +1,6 @@
 // Common Arrest landmark preparation and support intervals.
 import {loadDanceMaster} from './shared-dance-masters.mjs';
-import {decodeSharedDance} from './shared-dance-retarget.mjs';
+import {decodeSharedDance} from './shared-dance-retarget.mjs?v=common-dance-368';
 import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=1';
 import {ARREST2_SOURCE} from './arrest2-source-metadata.mjs?v=arrest-support-v004';
 import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=1';

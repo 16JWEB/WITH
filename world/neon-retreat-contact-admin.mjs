@@ -1,6 +1,6 @@
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=vroid-dance1';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-368';
 import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=sole-history-test1';
 
 // 30 Hz smoothed pelvis-minus-sole targets from the tested NEON B source track.

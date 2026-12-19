@@ -1,4 +1,4 @@
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-368';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=hands1821-roll2';
 // Synced source: wide landing/compression 17.33–17.55; hips initiate recovery,
 // shoulders and head snap through the opposite diagonal at 17.87–18.13.

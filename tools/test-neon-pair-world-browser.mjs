@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const [out,repo,deps,chrome,live]=process.argv.slice(2);
+const [out,repo,deps,chrome,live,adminVersion='3.83',publicVersion='2.47']=process.argv.slice(2);
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
 const browser=await chromium.launch({headless:true,executablePath:chrome,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--disable-software-rasterizer','--autoplay-policy=user-gesture-required']});
 const origin=live==='live'?'https://16jweb.github.io/WITH':'http://neon-ui.local';
@@ -35,7 +35,7 @@ for(const admin of [true,false]){
   if(rel.includes('..'))return rt.abort();
   if(rel.endsWith('/'))rel+='index.html';
   if(rel==='/world/index.html'){
-   const html=(await fs.readFile(path.join(repo,rel),'utf8')).replace(" touchInteract.addEventListener('click',()=>{"," window.__neonFixtureStop=()=>stopMojiriDance(true);window.__neonMorphSnap=()=>{let r=[];originalPmxTest?.motionRig?.traverse(o=>{if(o.morphTargetInfluences)r.push(...o.morphTargetInfluences)});return r;}; window.__cloneAppearanceFixture=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);const old=Array.from({length:10},()=>({}));old[4]={members:[{character:'felix',avatarMode:'custom',avatar:{head:'example-hat'}},{character:'leni',avatarMode:'custom',avatar:{top:'example-coat'}}]};cloneSettings=normalizeCloneSettings({count:2,formation:1,layouts:old});saveCloneSettings();return JSON.parse(JSON.stringify(cloneSettings.members));};window.__cloneStored=()=>normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)));window.__cloneSpacingAudit=()=>{const result=[];for(let group=1;group<=5;group++)for(let count=1;count<=4;count++)for(const alternate of (cloneVariantLabels[group]?[0,1]:[0])){const layout=cloneLayoutId(group,count),settings=normalizeCloneSettings({count,formation:layout,variants:{[group]:alternate}});const slots=cloneLayoutPoints(settings),keys=settings.layouts[layout-1].positions,base=slots[keys[0]],actual=cloneOffsets(settings,count),expected=keys.slice(1,count+1).map(i=>[(slots[i][0]-base[0])*.7,(slots[i][1]-base[1])*.7]);result.push({group,count,alternate,consistent:actual.every((p,i)=>p[0]===expected[i][0]&&p[1]===expected[i][1]),noneOverlap:actual.every(p=>Math.hypot(...p)>1)});}return result;};window.__neonFormation=(n=3)=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);cloneSettings.count=n;selectCloneGroup(1);const members=cloneSettings.members;members[0].character='leni';members[1].character='felix';members[2].character='apprentice';setCloneFormation(n);};window.__neonSummonPanel=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(1);skillPanel.hidden=false;skillPanel.style.display='block';clonePreviewChoices.hidden=false;clonePreviewChoices.style.display='flex';renderCloneSkillChoices();};window.__neonCloseSkill=()=>{skillPanel.hidden=true;skillPanel.style.display='none';};window.__neonOpenSpace=(n,role)=>{const offsets=rotateFormationOffsets(neonPairPlan(role,n).offsets,heading);const home=player.position;for(let r=0;r<=18;r++){for(let j=0;j<16;j++){const angle=j*Math.PI/8,p={x:home.x+r*Math.cos(angle),z:home.z+r*Math.sin(angle)};if(formationPathClear(p,p,offsets,(a,b,m)=>segmentClear(a,b,obstacles,m),WORLD_LIMIT-PLAYER_RADIUS)){home.set(p.x,groundHeightAt(p.x,p.z),p.z);return p;}}}throw Error('open stage not found');};window.__neonFront=()=>{yaw=viewYaw=heading;pitch=viewPitch=.10;distance=viewDistance=6;followCamera(0,true);camera.updateMatrixWorld(true);return camera.position.clone().sub(player.position).dot(new T.Vector3(Math.sin(heading),0,Math.cos(heading)));};window.__neonViewPositions=()=>{const d=p=>p.clone().applyMatrix4(camera.matrixWorldInverse).z;return {main:d(player.position),clones:formationClones.map(c=>d(c.root.position))};};window.__neonClones=()=>({frame:formationDanceFrame,count:formationClones.length,ready:formationClones.every(c=>!!c.native||!!c.model),poses:formationClones.filter(c=>c.sharedPose).length, offsets:danceFormationLock?.offsets, stage:(()=>{const yaw=danceFormationLock?.yaw??heading;return formationClones.map(c=>{const dx=c.root.position.x-player.position.x,dz=c.root.position.z-player.position.z;return [dx*Math.cos(yaw)-dz*Math.sin(yaw),dx*Math.sin(yaw)+dz*Math.cos(yaw)];});})(), local:formationClones.map(c=>({position:c.root.position.toArray(),visible:c.root.visible,role:c.sharedPose?c.sharedRole:null}))}); touchInteract.addEventListener('click',()=>{");
+   const html=(await fs.readFile(path.join(repo,rel),'utf8')).replace(" touchInteract.addEventListener('click',()=>{"," window.__neonFixtureStop=()=>stopMojiriDance(true);window.__neonMorphSnap=()=>{let r=[];originalPmxTest?.motionRig?.traverse(o=>{if(o.morphTargetInfluences)r.push(...o.morphTargetInfluences)});return r;}; window.__cloneAppearanceFixture=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);const old=Array.from({length:10},()=>({}));old[4]={members:[{character:'felix',avatarMode:'custom',avatar:{head:'example-hat'}},{character:'leni',avatarMode:'custom',avatar:{top:'example-coat'}}]};cloneSettings=normalizeCloneSettings({count:2,formation:1,layouts:old});saveCloneSettings();return JSON.parse(JSON.stringify(cloneSettings.members));};window.__cloneStored=()=>normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)));window.__cloneSpacingAudit=()=>{const result=[];for(let group=1;group<=5;group++)for(let count=1;count<=4;count++)for(const alternate of (cloneVariantLabels[group]?[0,1]:[0])){const layout=cloneLayoutId(group,count),settings=normalizeCloneSettings({count,formation:layout,variants:{[group]:alternate}});const slots=cloneLayoutPoints(settings),keys=settings.layouts[layout-1].positions,base=slots[keys[0]],actual=cloneOffsets(settings,count),expected=keys.slice(1,count+1).map(i=>[(slots[i][0]-base[0])*.7,(slots[i][1]-base[1])*.7]);result.push({group,count,alternate,consistent:actual.every((p,i)=>p[0]===expected[i][0]&&p[1]===expected[i][1]),noneOverlap:actual.every(p=>Math.hypot(...p)>1)});}return result;};window.__neonFormation=(n=3)=>{refreshCloneLearned=async()=>true;applyCloneLearned(4);cloneSettings.count=n;selectCloneGroup(1);const members=cloneSettings.members;members[0].character='leni';members[1].character='felix';members[2].character='apprentice';setCloneFormation(n);};window.__neonSummonPanel=()=>{refreshCloneLearned=async()=>true;applyCloneLearned(1);skillPanel.hidden=false;skillPanel.style.display='block';clonePreviewChoices.hidden=false;clonePreviewChoices.style.display='flex';renderCloneSkillChoices();};window.__neonCloseSkill=()=>{skillPanel.hidden=true;skillPanel.style.display='none';};window.__neonOpenSpace=(n,role)=>{const offsets=rotateFormationOffsets(neonPairPlan(role,n).offsets,heading);const home=player.position;for(let r=0;r<=18;r++){for(let j=0;j<16;j++){const angle=j*Math.PI/8,p={x:home.x+r*Math.cos(angle),z:home.z+r*Math.sin(angle)};const dx=.57*Math.sin(heading),dz=.57*Math.cos(heading),clear=(p2)=>formationPathClear(p,p2,offsets,(a,b,m)=>segmentClear(a,b,obstacles,m),WORLD_LIMIT-PLAYER_RADIUS);if(clear({x:p.x+dx,z:p.z+dz})&&clear({x:p.x-dx,z:p.z-dz})){home.set(p.x,groundHeightAt(p.x,p.z),p.z);return p;}}}throw Error('open stage not found');};window.__neonFront=()=>{yaw=viewYaw=heading;pitch=viewPitch=.10;distance=viewDistance=6;followCamera(0,true);camera.updateMatrixWorld(true);return camera.position.clone().sub(player.position).dot(new T.Vector3(Math.sin(heading),0,Math.cos(heading)));};window.__neonReadyForReview=()=>({pairs:neonShoulderPairs.length,mid:neonMidStageYaw(danceFormationLock)});window.__neonViewPositions=()=>{const d=p=>p.clone().applyMatrix4(camera.matrixWorldInverse).z;return {main:d(player.position),clones:formationClones.map(c=>d(c.root.position))};};window.__neonClones=()=>({frame:formationDanceFrame,count:formationClones.length,ready:formationClones.every(c=>!!c.native||!!c.model),poses:formationClones.filter(c=>c.sharedPose).length, offsets:danceFormationLock?.offsets, stage:(()=>{const yaw=danceFormationLock?.yaw??heading;return formationClones.map(c=>{const dx=c.root.position.x-player.position.x,dz=c.root.position.z-player.position.z;return [dx*Math.cos(yaw)-dz*Math.sin(yaw),dx*Math.sin(yaw)+dz*Math.cos(yaw)];});})(), local:formationClones.map(c=>({position:c.root.position.toArray(),visible:c.root.visible,role:c.sharedPose?c.sharedRole:null}))}); touchInteract.addEventListener('click',()=>{");
    assert(html.includes('__neonFixtureStop'));
    return rt.fulfill({contentType:'text/html',body:html});
   }  try{
@@ -53,10 +53,10 @@ for(const admin of [true,false]){
  console.log('starting browser route',admin); const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
  await page.goto(origin+'/__duet_world__');
  await page.locator('#world').evaluate((e,x)=>e.src=x.origin+'/world/?map=meadow&ui=2'+(x.admin?'&admin=1':''),{origin,admin});
- const f=page.frameLocator('#world');await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
+ const f=page.frameLocator('#world');await f.locator('#worldVersionNumber').waitFor({state:'attached',timeout:90000});await f.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const frame=page.frames().find(r=>r.url().includes('/world/'));assert(frame);
  let version=await f.locator('#worldVersionNumber').textContent();version=version.trim();
- console.log('world ready',version); assert.equal(version,admin?'3.82':'2.47');
+ console.log('world ready',version); assert.equal(version,admin?adminVersion:publicVersion);
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
@@ -141,9 +141,27 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   if(!n){assert.match(await inv.locator('[data-error]:visible').textContent(), /1명 또는 3명/);assert.equal((await getAudio()).count,0);await inv.evaluate(x=>x.close());continue;}
   await f.locator('html[data-duet-state="playing"]').waitFor({timeout:35000}).catch(async e=>{console.log('PLAY ERROR',await f.locator('html').getAttribute('data-duet-error'),await frame.evaluate(()=>window.__neonClones()),errs);throw e;});
   await frame.waitForFunction(()=>window.__neonClones().frame?.phase==='playing');
-  const synced=await frame.evaluate(()=>window.__neonClones());
+  const synced=await frame.evaluate(()=>window.__neonClones());const runtime=await frame.evaluate(()=>window.__neonReadyForReview());assert.equal(runtime.pairs,(n+1)/2);assert(Number.isFinite(runtime.mid),'room must allow stage depth');
   assert.equal(synced.poses,n);
   const forwardCamera=await frame.evaluate(()=>window.__neonFront());
+  if(n){
+   const proof=[];
+   for(const t of [.4,1.667,2.133,2.5,3.5,3.633,4.367,9.3,14.767]){
+    await frame.evaluate(t=>{window.__neonAudio.at(-1).currentTime=t;},t);
+    await frame.waitForFunction(t=>{const x=window.__neonClones().frame?.time;return x>=t&&x<t+.35;},t);
+    await frame.evaluate(()=>window.__neonFront());
+    const actual=await frame.evaluate(()=>window.__neonClones());
+    await f.locator('canvas').first().screenshot({path:path.join(out,'latest-'+n+'-'+t+'.png')});
+    proof.push({t,stage:actual.stage,time:actual.frame.time,visible:actual.local.map(c=>c.visible)});
+   }
+   await fs.writeFile(path.join(out,'intro-'+n+'.json'),JSON.stringify(proof,null,2));
+   assert(Math.abs(proof[0].stage[0][0]-(lead==='A'?.10:-.10))<.015,'B starts on the same stage centerline');
+   assert((lead==='A'?-1:1)*proof[2].stage[0][0]>.21,'B travels sideways during emergence');
+   assert(Math.abs(proof[4].stage[0][0]-(lead==='A'?-.12:.12))<.02,'placement returns to prior stage path');
+   assert(Math.abs(Math.abs(proof[6].stage[0][1])-.42)<.015,'B closes depth at the overhead/shoulder beat');
+   assert(Math.abs(Math.abs(proof[7].stage[0][1])-.62)<.015,'B later returns to baseline stage slot');
+  }
+
   assert(forwardCamera>1,'test camera must be in front of the live avatar');
   const front=await frame.evaluate(()=>window.__neonViewPositions());
   assert(lead==='A'?front.main>front.clones[0]+.45:front.clones[0]>front.main+.45,'B must be farther from the stage-facing camera');
@@ -156,8 +174,8 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   const before=await getAudio();assert.equal(before.count,n===1?1:2);assert.equal(before.loop,true);
   assert(before.duration>24.7&&before.duration<24.9);
   assert.match(before.src,/NEON-upload-audio-aligned-candidate-1486f/);
-  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-review-381');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
-  assert.deepEqual(revision,['b1454185d3d7c24860b0b9d87f7d451a77567153f578ae3727c8f8c6bf4861db','86dbd4d82dc4aea0cf3202a6da6761ab8275291e4f34954044b2fdc8c998f183']);
+  const revision=await frame.evaluate(async()=>{const {DANCE_MASTER_INTEGRITY}=await import('/world/dance-master-integrity.mjs?v=neon-duet-383');return ['duet-a','duet-b'].map(role=>DANCE_MASTER_INTEGRITY[role].motionSHA256);});
+  const {createHash}=await import('node:crypto');const wanted=await Promise.all(['a','b'].map(async id=>createHash('sha256').update(await fs.readFile(path.join(repo,'world/assets/motion/duet-'+id+'-walkoff-023.motion'))).digest('hex')));assert.deepEqual(revision,wanted);
 
   await frame.evaluate(()=>{window.__neonAudio.at(-1).currentTime=23.2;});
   await frame.waitForFunction(()=>window.__neonClones().frame?.time>23.2);
@@ -172,7 +190,7 @@ const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.loca
   await frame.evaluate(()=>window.__neonFixtureStop());
   await f.locator('html[data-duet-state="stopped"]').waitFor({timeout:5000});
   const after=await getAudio();assert.equal(after.src,null);assert(after.paused);assert.equal((await frame.evaluate(()=>window.__neonClones())).poses,0);
-  pairs.push({n,lead,before,synced,front,tail,wrapped,after});
+  pairs.push({n,lead,before,synced,front,tail,wrapped,after,runtime});
  }
  assert.deepEqual(errs,[]);
  await frame.evaluate(()=>window.__neonFormation(0));

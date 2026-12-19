@@ -1,5 +1,5 @@
 // Admin-only experimental PMX adapter for the existing human recovery clip.
-import {loadFirestarterMotion,bindSharedLandmarkPose,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=neon-review-381';
+import {loadFirestarterMotion,bindSharedLandmarkPose,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=neon-duet-383';
 import {defs} from './master-motion-admin.js';
 import {repeatDeadline,repeatDue} from './formation-dance-clock-admin.mjs?v=2';
 let pending=null;

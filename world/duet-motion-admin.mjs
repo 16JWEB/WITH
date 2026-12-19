@@ -1,11 +1,11 @@
 import {createNeonExitGrounding} from './neon-exit-grounding.mjs?v=neon-last-step1';
-import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-review-381';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-review-381';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-review-381';
+import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-duet-383';
+import {loadDanceMaster} from './shared-dance-masters.mjs?v=neon-duet-383';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-duet-383';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';
 
-import {createNeonMidFormation} from './neon-mid-formation.mjs?v=local-mid-1';
+import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-duet-383';
 
 const cache=new Map();
 export function loadDuetMotion(id){
@@ -44,7 +44,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-review-381');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-duet-383');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

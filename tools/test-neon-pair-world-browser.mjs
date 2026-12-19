@@ -17,6 +17,9 @@ for(const admin of [true,false]){
  await ctx.addInitScript(()=>{
    const AudioOriginal=window.Audio;
    window.__neonAudio=[];
+   window.__oldDebugEver=false;
+   new MutationObserver(records=>{for(const m of records)for(const n of m.addedNodes)if(n.nodeType===1&&(n.matches?.('#appearanceCompare,#export')||n.querySelector?.('#appearanceCompare,#export')))window.__oldDebugEver=true;}).observe(document,{childList:true,subtree:true});
+
    window.Audio=function(src){const a=new AudioOriginal(src);if(src&&String(src).includes('NEON-upload-audio-aligned-candidate-1486f'))window.__neonAudio.push(a);return a;};
    window.Audio.prototype=AudioOriginal.prototype;
  });
@@ -57,6 +60,7 @@ for(const admin of [true,false]){
 const openInv=async()=>{await f.locator('#worldMenuToggle').click();await f.locator('#avatarToggle').click();const inv=f.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();if(admin)await inv.locator('[data-tab="dance"]').click();return inv;};
  const actions=f.locator('main > .bar > .actions');if(admin)assert.equal(await actions.isVisible(),false);
 
+ assert.equal(await frame.evaluate(()=>window.__oldDebugEver),false,'legacy buttons appear during startup');
  if(!admin){
    const inv=await openInv();
    assert.equal(await inv.locator('[data-dance-id]').count(),0);

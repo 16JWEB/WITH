@@ -412,7 +412,7 @@ function findMap(id){return MAPS.find(m=>m.id===id&&m.available);}
 function destinationMap(id,current,inside=false){const map=findMap(id);return map&&(inside||map.id!==current)?map:null;}
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
- if(adminWorld)document.documentElement.classList.add('admin-world-fit');
+ if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
  const {WORLD_VERSION}=await import('./with-world-version.mjs?v=clone-appearance-380');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
@@ -1344,13 +1344,6 @@ function setCharacterAppearance(mode){
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);releaseInactiveExpressions(appearanceAssets);
  appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;appearanceUniforms.usagiPlush.value=mode===10?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
-}
-if(adminWorld){
- const compare=document.createElement('button');compare.id='appearanceCompare';compare.type='button';
- function label(){compare.textContent='우사기 외형: '+['기존형','개선형 1','모찌형 1단계','모찌형 2단계','모찌형 3단계','모찌형 4단계','모찌형 5단계','모찌형 일체형','모찌형 최종(이전)','모찌형 분리 실루엣','보송이형 테스트'][appearanceMode];compare.setAttribute('aria-label',compare.textContent+' · 누르면 다음 외형');}
- label();compare.title='우사기 본체 외형 비교 · 아바타 아이템 유지';
- document.querySelector('.actions').append(compare);
- compare.onclick=()=>{if(!hasAdminAccess())return;try{setCharacterAppearance((appearanceMode+1)%11);label();}catch(error){console.warn('Appearance comparison failed',error);compare.title='외형 전환 실패 · 기존 외형 유지';}};
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -2646,7 +2639,6 @@ canvas.addEventListener('pointermove',e=>{
 });
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{const tap=benchTap;if(tap?.id===e.pointerId)benchTap=null;if(ev==='pointerup'&&tap?.id===e.pointerId&&performance.now()-tap.at<500&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=9&&sceneTouches.size<=1)tryBenchTap(e);endCamera(e);});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);distance=T.MathUtils.clamp(distance*Math.exp(Math.max(-600,Math.min(600,dy))*.001),parkCameraMin(),16)},{passive:false});
- if(adminWorld){const b=document.createElement('button');b.id='export';b.type='button';b.textContent='GLB 저장';document.querySelector('.actions').append(b);document.body.classList.add('admin-world');b.onclick=async()=>{if(!hasAdminAccess()||!restRig||!cloneSkeleton)return;b.disabled=true;try{const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');if(!hasAdminAccess())return;const model=cloneSkeleton(restRig);model.updateMatrixWorld(true);const buffer=await new GLTFExporter().parseAsync(model,{binary:true});if(!hasAdminAccess())return;const url=URL.createObjectURL(new Blob([buffer],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='usagi-world-v3.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert('GLB 저장 실패: '+e.message)}finally{b.disabled=false}};}
 // Use stable CSS viewport heights; only resize the drawing buffer when the actual stage changes.
 // Apply resize within the render loop to avoid a cleared buffer between frames.
 let resizePending=true,renderWidth=0,renderHeight=0;

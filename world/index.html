@@ -1864,7 +1864,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRICE,DANCE_PRODUCTS}=await import('./with-dance-products.mjs?v=arrest-support-v004');
- const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs?v=common-dance-369'):{hasDanceRigProfile:()=>false};
+ const {hasDanceRigProfile}=adminWorld&&hasAdminAccess()?await import('./dance-rig-profiles.mjs'):{hasDanceRigProfile:()=>false};
  const {DUET_TRACKS,isDuetDance}=adminWorld&&hasAdminAccess()?await import('./duet-motion-catalog.mjs?v=neon-023-exit1'):{DUET_TRACKS:{},isDuetDance:()=>false};
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){

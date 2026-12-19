@@ -1,5 +1,5 @@
 import {DUET_TRACKS} from './duet-motion-catalog.mjs?v=neon-023-exit1';
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=common-dance-369';
+import {loadDanceMaster} from './shared-dance-masters.mjs';
 import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-369';
 
 import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=common-dance-369';

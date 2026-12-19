@@ -1,4 +1,4 @@
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=common-dance-369';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {aimArrest2Arm} from './arrest2-quick-fix.mjs';
 import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';
 import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=sole-history-test1';

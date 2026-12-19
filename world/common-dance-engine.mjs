@@ -1,8 +1,8 @@
 // One runtime entry point. World, inventory, shop, preview and formation supply
 // the selected character's rig and a time from their existing audio clock.
-import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs?v=common-dance-369';
+import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs';
 import {assertMeasuredDanceRigBinding} from './dance-rig-calibration.mjs?v=common-dance-369';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=common-dance-369';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-369';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 

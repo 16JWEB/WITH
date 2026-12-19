@@ -1,5 +1,5 @@
-import {loadDanceMaster} from './shared-dance-masters.mjs?v=common-dance-369';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=common-dance-369';
+import {loadDanceMaster} from './shared-dance-masters.mjs';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {createPmxBodyClearance} from './pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from './pmx-limb-clearance.mjs?v=3';
 import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=common-dance-369';

@@ -1,5 +1,5 @@
 import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=felix-ground5';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=common-dance-369';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
 import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=common-dance-369';
 import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs';
 import {bindApprenticeArrest} from './apprentice-dance-admin.mjs?v=common-dance-369';

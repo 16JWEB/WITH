@@ -136,16 +136,9 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:36px;padding:4px 7px;background:#654e85;color:#fff;border:1px solid #ac95cf;border-radius:6px';row.append(b);
  }
  if(showTestControls){
-  const santa=document.createElement('button');santa.type='button';santa.textContent='산타 초판 보기';
+  const santa=document.createElement('button');santa.type='button';santa.textContent='산타 이동 테스트';
   santa.style.cssText='grid-column:1/-1;min-height:40px;padding:6px 9px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';row.append(santa);
-  santa.onclick=async()=>{
-   const allowed=()=>showTestControls&&canAccess();
-   if(!allowed()||santa.disabled||document.querySelector('dialog[open]'))return;
-   santa.disabled=true;
-   try{const {openSantaGrayPreview}=await import('./santa-gray-preview-admin.mjs?v=gray-santa-secured-v2-402');if(allowed())await openSantaGrayPreview(T,{canAccess:allowed,anchor:santa});}
-   catch(e){if(allowed())report('산타 초판 미리보기를 열지 못했습니다.');console.warn('Santa draft entry',e);}
-   finally{santa.disabled=false;}
-  };
+  santa.onclick=()=>void selectTestCharacter('santa');
  }
  const shadowToggle=document.createElement('button');shadowToggle.type='button';shadowToggle.textContent='몸체 그림자: 끔';shadowToggle.style.cssText='grid-column:1/-1;min-height:36px;padding:4px 7px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';shadowToggle.disabled=true;row.append(shadowToggle);
  reset.disabled=turn.disabled=true;
@@ -214,10 +207,10 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   const restore=document.createElement('button');restore.type='button';restore.textContent='기본 의상 모두 복원';restore.style.cssText='width:100%;min-height:32px;margin-top:4px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';
   restore.onclick=()=>{if(current!==selected||!canAccess())return;wardrobe.restore();renderWardrobe();};wardrobePanel.append(restore);sync();
  }
- const label=id=>id==='leni'?'레니':id==='apprentice'?'수제자':'Felix';
+ const label=id=>id==='santa'?'산타':id==='leni'?'레니':id==='apprentice'?'수제자':'Felix';
  const setBusy=value=>{busy=value;for(const b of [...buttons,unlockSubmit])b.disabled=value;};
  function remove(){
-  if(!current)return;current.mojiri?.dispose();current.dance?.dispose();current.sharedFirestarter?.dispose();current.arrest?.dispose();current.skate?.dispose();current.locomotion?.dispose();player.remove(current.group);if(current.visual)disposeVisual(current.group);else dispose(current.mesh);current=null;renderWardrobe();syncVariant();delete holder.dataset.character;delete holder.dataset.motionState;delete holder.dataset.motionError;delete holder.dataset.poseDelta;rig.visible=previous;reset.disabled=turn.disabled=shadowToggle.disabled=true;shadowToggle.textContent='몸체 그림자: 끔';
+  if(!current)return;current.mojiri?.dispose();current.dance?.dispose();current.sharedFirestarter?.dispose();current.arrest?.dispose();current.skate?.dispose();current.locomotion?.dispose();player.remove(current.group);if(current.disposeModel)current.disposeModel();else if(current.visual)disposeVisual(current.group);else dispose(current.mesh);current=null;renderWardrobe();syncVariant();delete holder.dataset.character;delete holder.dataset.motionState;delete holder.dataset.motionError;delete holder.dataset.poseDelta;rig.visible=previous;reset.disabled=turn.disabled=shadowToggle.disabled=true;shadowToggle.textContent='몸체 그림자: 끔';
  }
  function disposeVisual(group){
   const geometry=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
@@ -228,7 +221,53 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   for(const m of materials){for(const v of Object.values(m))if(v?.isTexture)textures.add(v);m.dispose();}
   for(const v of [...geometry,...textures,...skeletons])v.dispose();
  }
- const selectCharacter=(id,...args)=>id==='apprentice'?showApprentice():test(id,...args);
+ const selectCharacter=(id,...args)=>id==='santa'?showSanta(...args):id==='apprentice'?showApprentice():test(id,...args);
+ async function promptSantaCode(opening){
+  if(!opening()||document.querySelector('dialog[open]'))return '';
+  return new Promise(resolve=>{
+   const dialog=document.createElement('dialog');dialog.id='santaPlayableKeyDialog';dialog.style.cssText='width:min(390px,calc(100% - 24px));border:1px solid #b49fc9;border-radius:10px;padding:14px;color:#382747';
+   const form=document.createElement('form');form.innerHTML='<h2 style="margin:0 0 8px">산타 이동 테스트</h2><label style="display:grid;gap:5px">산타 이동 테스트 코드<input type="password" required spellcheck="false" autocomplete="off" style="min-height:36px"></label><button type="submit">이동 테스트 시작</button><button type="button" data-cancel>취소</button>';
+   const input=form.querySelector('input');let answer='';
+   dialog.append(form);document.body.append(dialog);
+   form.onsubmit=e=>{e.preventDefault();if(opening())answer=input.value.trim();input.value='';dialog.close();};
+   form.querySelector('[data-cancel]').onclick=()=>dialog.close();
+   dialog.addEventListener('close',()=>{input.value='';dialog.remove();resolve(answer);},{once:true});
+   dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('keyup',e=>e.stopPropagation());
+   try{dialog.showModal();}catch{dialog.remove();resolve('');}
+  });
+ }
+ async function showSanta(){
+  const allowed=()=>showTestControls&&canAccess()&&canSelect('santa');
+  const opening=()=>allowed()&&canSwitch();
+  if(!allowed()||busy)return false;
+  if(!opening()){report('안전한 바닥에서 산타를 선택해 주세요.');return false;}
+  if(current?.id==='santa')return true;
+  setBusy(true);
+  const group=new T.Group();group.name='Santa test player';group.visible=false;
+  let model,locomotion,santa;
+  try{
+   santa=await import('./santa-playable-test-admin.mjs?v=santa-moving-403');
+   if(!opening())return false;
+   let code=santa.savedSantaCode();
+   if(!santa.validSantaCode(code))code=await promptSantaCode(opening);
+   if(!opening()||!code)return false;
+   report('산타 이동 모델 불러오는 중');
+   model=await santa.loadSantaPlayable(T,{code,canAccess:opening});
+   if(!opening())return false;
+   group.scale.setScalar(1.72/(model.modelHeight*Math.max(.001,player.getWorldScale(new T.Vector3()).y)));
+   group.add(model.scene);player.add(group);group.updateMatrixWorld(true);
+   locomotion=createFelixLocomotion(T,{mesh:model.mesh,group,dashAerial:'stock'});
+   if(!opening())return false;
+   closeReviewEntry();remove();previous=rig.visible;rig.visible=false;
+   group.visible=true;current={id:'santa',group,mesh:model.mesh,locomotion,disposeModel:model.dispose,lastSample:0,lastPose:null,poseDelta:0};
+   holder.dataset.character='santa';holder.dataset.motionState='대기';
+   reset.disabled=turn.disabled=false;shadowToggle.disabled=true;
+   santa.rememberSantaCode(code);
+   renderWardrobe();syncVariant();report('산타 이동 테스트 · 걷기·달리기·점프');
+   return true;
+  }catch(e){if(e?.name==='SantaCodeError')santa?.rejectSantaCode();report(e?.message||'산타 이동 테스트를 시작하지 못했어요.');return false;}
+  finally{if(current?.group!==group){locomotion?.dispose();model?.dispose();group.removeFromParent();}setBusy(false);}
+ }
  async function selectTestCharacter(id){
   if(!showTestControls||!canAccess())return;
   if(await selectCharacter(id)&&canAccess())onTestCharacterSelected(id);

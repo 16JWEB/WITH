@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {WORLD_VERSION} from '../world/with-world-version.mjs';
 const pw=process.env.WITH_BROWSER_DEPS,three=process.env.WITH_TEST_DEPS;
 if(!pw||!three)throw Error('Set WITH_BROWSER_DEPS and WITH_TEST_DEPS to the established dependencies');
 const {chromium}=createRequire(path.join(pw,'fixture.cjs'))('playwright');
@@ -32,30 +33,42 @@ try{
     return r.fulfill({contentType:mime[path.extname(f)]||'application/octet-stream',body});
    }catch{return r.fulfill({status:404});}
   });
-  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await ctx.newPage(),errors=[],discarded=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('arrest2-early-pressure-preview'))discarded.push(r.url());});
   await page.goto(origin+'/host');
   const w=page.frameLocator('#world');
   await w.locator('#loading').waitFor({state:'attached'});if(mode!=='unauth')await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
-  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?'3.98':'2.50');
+  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?WORLD_VERSION.admin:WORLD_VERSION.release);
   if(mode==='unauth'){assert.equal(await w.locator('[data-tab="dance-review"]').count(),0);await ctx.close();console.log(mode+' passed');continue;}
   const open=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const inv=w.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();return inv;};
   let inv=await open();
-  if(!admin){assert.equal(await inv.locator('[data-tab="dance-review"]').count(),0);await ctx.close();console.log(mode+' passed');continue;}
-  const tab=inv.locator('[data-tab="dance"] + [data-tab="dance-review"]');await tab.click();
-  const play=inv.getByRole('button',{name:'체포 초반 발 디딤 개선 중 춤추기',exact:true});assert(await play.isDisabled(),'must not allow unvalidated rig');
+  const assertRemoved=async()=>{
+   assert.equal(await inv.locator('[data-tab="dance-review"],[data-dance-review]').count(),0);
+   assert.equal(await inv.getByRole('button',{name:'춤 개선 중',exact:true}).count(),0);
+  };
+  await assertRemoved();
+  await inv.locator('[data-tab="dance"]').click();
+  assert.equal(await inv.locator('[data-dance-id="neon"]').count(),1);
+  if(!admin){
+   assert(await inv.getByRole('button',{name:'NEON A',exact:true}).isDisabled());
+   assert.deepEqual(discarded,[]);assert.deepEqual(errors,[]);
+   await ctx.close();console.log(mode+' NEON available in the normal tab; preview absent');continue;
+  }
   await inv.evaluate(x=>x.close());
-  const panel=w.locator('#localPmxPanel');
-  await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).click();
-  await panel.getByRole('button',{name:'Felix 테스트',exact:true}).click();
-  await w.locator('#localPmxPanel[data-character="felix"]').waitFor({state:'visible',timeout:45000});
-  await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).click();
-  inv=await open();await inv.locator('[data-tab="dance-review"]').click();
-  await inv.getByRole('button',{name:'체포 초반 발 디딤 개선 중 춤추기'}).click();
+  if(mode==='admin'){
+   const panel=w.locator('#localPmxPanel');
+   await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).click();
+   await panel.getByRole('button',{name:'Felix 테스트',exact:true}).click();
+   await w.locator('#localPmxPanel[data-character="felix"]').waitFor({state:'visible',timeout:45000});
+   await panel.getByRole('button',{name:'캐릭터 테스트',exact:true}).click();
+  }
+  inv=await open();await assertRemoved();await inv.locator('[data-tab="dance"]').click();
+  await inv.locator('[data-dance-id="arrest2"]').getByRole('button',{name:'춤추기',exact:true}).click();
   await w.locator('html[data-arrest2-state="playing"],html[data-arrest2-state="error"]').waitFor({state:'attached',timeout:50000});
   assert.equal(await w.locator('html').getAttribute('data-arrest2-state'),'playing',await w.locator('html').getAttribute('data-arrest2-error')??'');
-  assert.equal(await w.locator('html').getAttribute('data-arrest2-early-pressure-review'),'candidate');
-  assert.equal(await w.locator('html').getAttribute('data-arrest2-character'),'felix');
+  assert.equal(await w.locator('html').getAttribute('data-arrest2-early-pressure-review'),null);
+  assert.equal(await w.locator('html').getAttribute('data-arrest2-character'),mode==='admin'?'felix':'usagi');
   assert.equal(await inv.isVisible(),false);
+  assert.deepEqual(discarded,[]);
   assert.deepEqual(errors,[]);
   console.log(mode+' passed actual character playback');
   await ctx.close();

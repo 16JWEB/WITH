@@ -28,8 +28,9 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=retarget-421');
-  pose=await createDuetPose(T,{...options,canPlay,neonPolish:options.neonPolish===true});
+  const santa=characterId==='santa-tpose-candidate';
+  const {createDuetPose}=await import(santa?'./duet-motion-admin.mjs?v=retarget-421-santa-424':'./duet-motion-admin.mjs?v=retarget-421');
+  pose=await createDuetPose(T,{...options,canPlay,selectedRigProfile:santa?profile:undefined,neonPolish:options.neonPolish===true});
  }
  }catch(error){attachments?.dispose();throw error;}
  if(!canPlay()){pose.dispose();attachments?.dispose();throw Error('안무 재생 준비 중 취소');}

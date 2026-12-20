@@ -10,8 +10,8 @@ const ramp=(t,a,b)=>{
 
 // 023 B loading, landing, and the source-observed lateral transfer. Measure the rendered shoe rather than
 // a nominal ankle/toe ground offset (boot and heel shapes differ per rig).
-export function createNeonBJumpContact(T,{original,characterId,limbs,floorRoot,groundHeightAt}){
-    const rig=requireDanceRigProfile(characterId);
+export function createNeonBJumpContact(T,{selectedRigProfile,original,characterId,limbs,floorRoot,groundHeightAt}){
+    const rig=(selectedRigProfile??requireDanceRigProfile(characterId));
     const compact=rig.family==='compact';
     const root=compact?original:floorRoot;
     if(!root?.parent)return null;

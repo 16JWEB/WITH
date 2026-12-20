@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=santa-moving-403');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=santa-label-404');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -6258,7 +6258,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=santa-moving-403');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=santa-label-404');
   let restoringTestForm=false;
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),onTestCharacterSelected:id=>{if(!testFormStore.write(id))setSkillHint('테스트 캐릭터를 이 기기에 저장하지 못했습니다.');cloneResumeCharacterReady=true;resumeStoredClones();syncPoly();refreshPolyInventory();},canSwitch:()=>restoringTestForm&&adminWorld&&hasAdminAccess()||canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();
   const savedTest=testFormStore.read(),savedNormal=normalFormStore.read();

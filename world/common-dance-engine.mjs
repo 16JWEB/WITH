@@ -14,7 +14,12 @@ export async function createDancePose(T,options){
  assertMeasuredDanceRigBinding(profile,original);
  let pose;
  if(master.rules==='arrest2'){
-  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=neon-planted-389');
+  let review=false;
+  if(options.adminEarlyPressureReview===true&&characterId==='felix'){
+   const {canUseArrestEarlyPressureReview}=await import('./arrest-early-pressure-review-gate.mjs');
+   review=canUseArrestEarlyPressureReview();
+  }
+  const {createArrest2Pose}=review?await import('./arrest2-early-pressure-preview.mjs?v=1'):await import('./arrest2-world-admin.js?v=neon-planted-389');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
  }else if(master.rules==='firestarter'){
   const clip=options.clip??await loadFirestarterMotion();

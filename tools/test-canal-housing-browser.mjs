@@ -111,7 +111,7 @@ try{
    assert.equal(await frame('return w.__housingQ.mounted'),false,'buying is not placing');
    await openPlacement();
    await until(()=>frame('return d.querySelector("#housingPlacementHud")?.dataset.mode==="position"'),'position editor');
-   await key('ArrowRight',20);await key('Enter');
+   await key('ArrowRight',32);await key('Enter');
    await until(()=>frame('return w.__housingQ.mounted'),'real glass mounted');
    const saved=await frame('return JSON.parse(w.localStorage.getItem("WITH.world.housing-placement.v1")).items[0]');
    assert.equal(saved.offset,5);assert.equal(saved.wall,'south');

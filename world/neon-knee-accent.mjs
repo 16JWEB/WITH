@@ -10,7 +10,7 @@ export function neonKneeAccentWeight(t){
     return Number.isFinite(t)?ease(t,18.82,18.965)*(1-ease(t,19.012,19.105)):0;
 }
 function getLegs(src){
-    const p=danceRigProfile(src?.characterId);
+    const p=src?.selectedRigProfile??danceRigProfile(src?.characterId);
     if(!p||!src.original)return null;
     if(p.family==='compact')return [1,-1].map(side=>src.limbs?.find(l=>l.side===side)?.leg?.bones?.slice(0,3));
     const {mapping:m}=resolveDanceSkeleton(src.original,p.mapping);

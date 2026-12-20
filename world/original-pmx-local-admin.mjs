@@ -1,3 +1,4 @@
+import {installPmxSoftTone} from './pmx-soft-tone.mjs?v=1';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 import {createMojiriHumanoid} from './mojiri-humanoid-admin.mjs?v=native1';
 import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head80-review1';
@@ -50,21 +51,10 @@ export async function loadOriginalPmx(T,file){
    new MMDLoader(manager).load(ROOT+path,m=>{mesh=m;ready=true;done();},undefined,reject);
   });
   if(!mesh?.isSkinnedMesh)throw Error('스킨 메시 없음');
+  installPmxSoftTone(T,mesh);
   return mesh;
  }catch(e){dispose(mesh);throw e;}
  finally{for(const url of urls.values())URL.revokeObjectURL(url);}
-}
-// Preserve original PMX texture/color data. With unstable body-shadow reception
-// disabled, gently reduce diffuse and emissive washout without adding another
-// shadow pass or changing alpha, depth, skinning or original toon maps.
-function createPmxTone(mesh){
- const originals=(Array.isArray(mesh.material)?mesh.material:[mesh.material]).filter(Boolean).map(material=>({material,color:material.color?.clone(),emissiveIntensity:material.emissiveIntensity}));
- return {apply(shadowEnabled){
-  for(const {material,color,emissiveIntensity} of originals){
-   if(color)material.color.copy(color).multiplyScalar(shadowEnabled?1:.88);
-   if(Number.isFinite(emissiveIntensity))material.emissiveIntensity=emissiveIntensity*(shadowEnabled?1:.82);
-  }
- }};
 }
 // Original material IDs and index counts read from the two bundled PMX files.
 // Never guess on a replacement ZIP: require the same named material, or the
@@ -314,7 +304,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    const wardrobe=variantModule?variantModule.wrapLeniWardrobe(baseWardrobe,mesh,variant):baseWardrobe;
    if(old){group.rotation.copy(old.group.rotation);for(const key of old.wardrobe.hidden)wardrobe.set(key,true);}
    group.add(mesh);remove();previous=rig.visible;rig.visible=false;player.add(group);
-   const tone=createPmxTone(mesh);tone.apply(false);
+   const tone=installPmxSoftTone(T,mesh);
    current={id,variant,group,mesh,tone,wardrobe,dance:null,sharedFirestarter:null,sharedFirestarterActive:false,sharedFirestarterError:null,arrest:null,arrestActive:false,arrestError:null,locomotion:null,skate:null,seatPose:null,motionError:null,motionState:null,lastSample:0,lastPose:null,poseDelta:0};holder.dataset.character=id;holder.dataset.motionState='loading';delete holder.dataset.motionError;delete holder.dataset.poseDelta;mesh=null;reset.disabled=turn.disabled=shadowToggle.disabled=false;shadowToggle.textContent='몸체 그림자: 끔';renderWardrobe();syncVariant();
    if(showTestControls)try{current.arrest=createPmxArrestSampler(T,{mesh:current.mesh,group});}catch(e){current.arrestError=e?.message||String(e);console.warn('PMX ARREST setup',id,e);} 
    try{current.locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh:current.mesh,group});}catch(e){current.motionError=e?.message||String(e);holder.dataset.motionError=current.motionError;holder.dataset.motionState='error';console.error('PMX locomotion initialization failed',id,e);report(label(id)+' 이동 연결 실패: '+current.motionError);}

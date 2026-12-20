@@ -1,6 +1,6 @@
 // Retarget the FINAL Leni PMX pose, including authored hand and head corrections,
 // rather than rebuilding choreography from the lower-fidelity position stream.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=neon-planted-389';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=pmx-soft-tone-1';
 import {bindLeniArrest2} from './leni-arrest2-motion.js?v=neon-planted-389';
 import {createProportionSolver} from './pmx-dance-proportions.mjs?v=support1';
 const norm=n=>String(n).normalize('NFKC');

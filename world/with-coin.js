@@ -244,12 +244,12 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
  async function provisionAdminTestCoins(){
   if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
   try{const d=await getDB();const r=await transaction(d,'readwrite',(tx,run,done)=>{
-   const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),w=wallets.get('wallet'),old=receipts.get('test:royal-test-20000-v1');let n=0;
+   const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),w=wallets.get('wallet'),old=receipts.get('test:admin-entry-1000000-v1');let n=0;
    const finish=run(()=>{if(++n!==2)return;if(!access()||disposed){done(fail('denied'));return;}if(!validWallet(w.result))throw Error('corrupt');
     if(old.result){done({ok:true,duplicate:true,balance:w.result.balance,revision:w.result.revision});return;}
-    const amount=Math.max(0,20000-w.result.balance);
-    if(amount){const r=applyOperation(w.result,undefined,'earn',{source:'test',id:'royal-test-20000-v1',amount});if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add(r.receipt);done({ok:true,balance:r.balance,revision:r.revision});}
-    else{receipts.add({id:'test:royal-test-20000-v1',source:'test',kind:'completion',amount:0,revision:w.result.revision,createdAt:Date.now()});done({ok:true,balance:w.result.balance,revision:w.result.revision});}
+    const amount=Math.max(0,1_000_000-w.result.balance);
+    if(amount){const r=applyOperation(w.result,undefined,'earn',{source:'test',id:'admin-entry-1000000-v1',amount});if(!r.ok){done(r);return;}wallets.put(r.next);receipts.add(r.receipt);done({ok:true,balance:r.balance,revision:r.revision});}
+    else{receipts.add({id:'test:admin-entry-1000000-v1',source:'test',kind:'completion',amount:0,revision:w.result.revision,createdAt:Date.now()});done({ok:true,balance:w.result.balance,revision:w.result.revision});}
    });w.onsuccess=finish;old.onsuccess=finish;
   });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});try{channel?.postMessage({type:'changed'});}catch{}}return r;}catch(e){return fail('storage');}
  }

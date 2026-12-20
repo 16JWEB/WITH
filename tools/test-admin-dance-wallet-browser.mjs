@@ -24,7 +24,7 @@ try{
     else if(u.pathname==='/host')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe id="world"></iframe><script>const f=document.querySelector("#world");window.withWorldAccess=w=>w===f.contentWindow;</script>'});
     else{
      if((failure==='ceiling'&&u.pathname==='/world/housing-ceiling-runtime.mjs')||
-       (failure==='wallet'&&u.pathname==='/world/with-coin.js'&&u.search.includes('world-home-footsteps')))return route.fulfill({status:503});
+       (failure==='wallet'&&u.pathname==='/world/with-coin.js'&&/world-home-footsteps|admin-entry-coins-426/.test(u.search)))return route.fulfill({status:503});
      f=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));
      if(!f.startsWith(root+path.sep))return route.abort();
     }
@@ -47,7 +47,7 @@ try{
     const m=await import('/world/with-coin.js'),w=m.createAdminWallet({canAccess:()=>true});
     try{await w.provisionAdminTestCoins();return (await w.readDanceOwnership()).balance;}finally{w.dispose();}
    });
-   assert.ok(seed>=2000);
+   assert.equal(seed,1_000_000);
    await page.locator('#world').evaluate(el=>el.src='/world/?map=meadow&house=motion-academy&admin=1');
    const f=page.frameLocator('#world');
    await f.locator('#loading').waitFor({state:'attached'});

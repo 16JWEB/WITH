@@ -11,9 +11,9 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),rel=decodeURIComponent(u.pathname);
  if(rel==='/housing-test'){
   const admin=u.searchParams.has('admin'),outside=u.searchParams.has('outside'),academy=u.searchParams.has('academy');
-  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-9.1,z:9.35,heading:Math.PI};
+  const position=outside?{x:-63.6,z:-38.1,heading:Math.PI}:{x:-9.1,z:9.35,heading:Math.PI};
   const house=outside?null:academy?'motion-academy':'east-south';
-  const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:Math.PI,pitch:.28,distance:6}:null};
+  const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:0,pitch:.28,distance:6}:null};
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
@@ -50,12 +50,13 @@ try{
  const tab=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page');
  ws=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- let id=0;const pending=new Map(),errors=[],confirmations=[];
- ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Page.javascriptDialogOpening'){confirmations.push(x.params.message);void cmd('Page.handleJavaScriptDialog',{accept:true});}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
+ let id=0;const pending=new Map(),errors=[],confirmations=[],nativePrompts=[];
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Page.javascriptDialogOpening'){nativePrompts.push(x.params.message);void cmd('Page.handleJavaScriptDialog',{accept:false});}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const call=++id;const timer=setTimeout(()=>{pending.delete(call);reject(Error("Chrome timed out: "+method));},45000);pending.set(call,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({method,params,id:call}));});
  const evaljs=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
  const frame=code=>evaljs('(()=>{const f=document.querySelector("iframe"),d=f?.contentDocument,w=f?.contentWindow;if(!d||!w)return false;'+code+'})()');
  const ready='return d.querySelector("#loading")?.hidden&&d.querySelector("canvas")';
+ async function confirmInWorld(accept=true){await until(()=>frame('return d.querySelector("#withGameConfirm")?.open'),'themed in-game confirmation');const msg=await frame('return d.querySelector("#withGameConfirmMessage").textContent');if(accept)confirmations.push(msg);await frame('d.querySelector('+(accept?'"#withGameConfirmAccept"':'"#withGameConfirmCancel"')+').click();return true');}
  await cmd('Page.enable');await cmd('Runtime.enable');
  for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
   await cmd('Emulation.setDeviceMetricsOverride',{width:run.touch?820:1180,height:run.touch?440:800,deviceScaleFactor:1,mobile:run.touch});
@@ -77,16 +78,18 @@ try{
    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
    assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
+   await frame('d.querySelectorAll("#housingUpgradeOffers button")[0].click();return true');await confirmInWorld(false);
+   await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'purchase cancellable');
    for(const tier of [150,200,300]){
     const selector=JSON.stringify('[data-housing-tier="'+tier+'"]');
     await until(()=>frame('return !d.querySelector('+selector+').disabled'),tier+' available');
-    await frame('d.querySelector('+selector+').click();return true');
+    await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();
     await until(()=>frame('return d.querySelector('+selector+').textContent==="구매 완료"'),tier+' paid');
     assert.equal(await frame('return d.querySelector('+selector+').disabled'),true);
    }
    await frame('d.querySelector("#housingTabShop").click();return true');
    await until(()=>frame('return !d.querySelector("#housingWindowBuy").disabled'),'window available');
-   await frame('d.querySelector("#housingWindowBuy").click();return true');
+   await frame('d.querySelector("#housingWindowBuy").click();return true');await confirmInWorld();
    await until(()=>frame('return d.querySelector("#housingWindowBuy").textContent==="구매 완료"'),'window paid');
    assert.equal(await frame('return d.querySelector("#housingWindowBuy").disabled'),true);
    const results=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
@@ -100,14 +103,15 @@ try{
     await frame('w.__housingQ.nearBot();return true');
     await until(()=>frame('const b=d.querySelector("#housingManagerAction");return b&&!b.hidden;'),'expanded bot action');
     await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingPlace").click();return true');
-    await until(()=>frame('return d.querySelector("#housingPlacementDialog")?.open&&!!d.querySelector("[data-housing-owned-item]")'),'owned item selection');
-    await frame('d.querySelector("[data-housing-owned-item]").click();return true');
+    await until(()=>frame('return d.querySelector("#avatarInventory")?.open&&d.querySelector("#avatarInventory").dataset.inventoryTab==="housing"&&!!d.querySelector("#housingInventoryPanel [data-housing-owned-item]")'),'owned item selection');
+    assert.equal(await frame('return Boolean(d.querySelector("#housingPlacementDialog"))'),false,'separate placement popup absent');
+   await frame('d.querySelector("#housingInventoryPanel [data-housing-owned-item]").click();return true');
    }
    async function key(k,count=1){return frame('for(let i=0;i<'+count+';i++)d.querySelector("canvas").dispatchEvent(new w.KeyboardEvent("keydown",{key:'+JSON.stringify(k)+',bubbles:true}));return true');}
    assert.equal(await frame('return w.__housingQ.mounted'),false,'buying is not placing');
    await openPlacement();
    await until(()=>frame('return d.querySelector("#housingPlacementHud")?.dataset.mode==="position"'),'position editor');
-   await key('ArrowRight',20);await key('Enter');
+   await key('ArrowRight',32);await key('Enter');
    await until(()=>frame('return w.__housingQ.mounted'),'real glass mounted');
    const saved=await frame('return JSON.parse(w.localStorage.getItem("WITH.world.housing-placement.v1")).items[0]');
    assert.equal(saved.offset,5);assert.equal(saved.wall,'south');
@@ -117,12 +121,26 @@ try{
    const beforeWindowReload=await frame('return w.performance.timeOrigin');
    await frame('w.location.reload();return true').catch(()=>{});
    await until(()=>frame('return w.performance.timeOrigin!=='+beforeWindowReload+'&&d.querySelector("#loading")?.hidden&&w.__housingQ?.mounted'),'placed glass restored after new world load');
+   async function openShop(){
+    await frame('w.__housingQ.nearBot();return true');
+    await until(()=>frame('const b=d.querySelector("#housingManagerAction");return b&&!b.hidden;'),'near bot for resale');
+    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabShop").click();return true');
+   }
+   await openShop();
+   await until(()=>frame('return d.querySelector("#housingShopStatus").textContent.includes("회수한 뒤 판매")'),'placed shop guidance');
+   assert.equal(await frame('return d.querySelector("#housingWindowSell").hidden'),true);
+   await frame('d.querySelector("#housingClose").click();return true');
    await openPlacement();
    await until(()=>frame('return d.querySelector("#housingPlacementHud")?.dataset.mode==="select"'),'placed item selection');
    await key('Enter');await frame('d.querySelector("[data-housing-action=reclaim]").click();return true');
    await until(()=>frame('return !w.__housingQ.mounted'),'glass reclaimed');
    assert.equal(await frame('return JSON.parse(w.localStorage.getItem("WITH.world.housing-placement.v1")).items.length'),0);
-   console.log('Official integrated world: purchased glass, placement, live window render, reload and reclaim');
+   await openShop();
+   await until(()=>frame('return !d.querySelector("#housingWindowSell").hidden'),'reclaimed shop resale');
+   await frame('d.querySelector("#housingWindowSell").click();return true');await confirmInWorld();
+   await until(()=>frame('return d.querySelector("#housingShopBalance").textContent.includes("500")&&!d.querySelector("#housingWindowBuy").disabled'),'fully refunded and purchasable again');
+   assert.equal(await frame('return d.querySelector("#housingWindowSell").hidden'),true);
+   console.log('Official integrated world: purchase, place, restore, block placed resale, reclaim and refundable shop resale.');
   }else{
    const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
    assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
@@ -132,7 +150,7 @@ try{
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cmd('Page.navigate',{url:origin+'/housing-test?outside'});
  await until(()=>frame(ready),'official outside');
- assert.deepEqual((await frame('return w.__housingQ.roofIcon')).map(v=>Math.round(v*100)/100),[-73,6.82,-13.07]);
+ assert.deepEqual((await frame('return w.__housingQ.roofIcon')).map(v=>Math.round(v*100)/100),[-63.6,6.82,-42.3]);
  try{await until(()=>frame('const b=d.querySelector("#houseAction");return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'icon entrance',18000);}catch(e){console.log(await frame('return {title:d.title,url:w.location.href,button:d.querySelector("#houseAction")?.outerHTML,checkpoint:w.localStorage.getItem("WITH.world.checkpoint.v1"),loading:d.querySelector("#loading")?.textContent}'));throw e;}
  await frame('d.querySelector("#houseAction").click();return true');
  await until(()=>frame('return w.location.search.includes("house=east-south")&&d.querySelector("#loading")?.hidden&&!!d.querySelector("#housingManagerDialog")'),'enter house from outside');
@@ -149,7 +167,7 @@ try{
   await frame('d.querySelector("#christmasGiftDialog button").click();return true');
  }
  console.log('Christmas welcome gift: split item labels, owned suffix, no duplicate/free boilerplate');
- assert.deepEqual(errors,[]);
+ assert.deepEqual(errors,[]);assert.deepEqual(nativePrompts,[]);
 }finally{
  ws?.close();chrome.kill();server.closeAllConnections();server.close();
  // Browser lives in an isolated, OS-managed temporary directory.

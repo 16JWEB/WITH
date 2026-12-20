@@ -1,0 +1,11 @@
+# Draft: housing interior entitlements
+
+The default catalog has no sale prices. Previewing or rendering an item does not grant ownership. This wallet change does not itself modify any UI, public store, room or legacy receipt.
+
+- Pass approved, source-controlled offers to `createAdminWallet/createWorldWallet` only once prices are approved, otherwise use the default catalog (all `price:null`).
+- `wallet.readHousingInterior(id)` returns a read-only snapshot, with `owned`, `cycle`, `paid`, wallet balance/revision and whether placement was verified. This read does not obtain the Web Lock and is safe to call inside an editor's lock.
+- `wallet.purchaseHousingInterior(id, expectedPrice)` and `wallet.sellHousingInterior(id, expectedPaid, expectedCycle)` use the existing room-wide Web Lock and one wallet/receipts IndexedDB transaction. A duplicate purchase cannot debit twice; one ownership entitlement per SKU is supported. Sale requires a synchronous placement callback and will fail closed if no trusted placement information is available. `paid` is the immutable amount from the current owning cycle, not the current asking price.
+- Use `withHousingInteriorLock(admin, fn)` (also `withHousingItemLock`) to serialize furniture and finish writes with sales. Within the same lock, read current wallet ownership/cycle before editing a saved room. Do not call purchase/sell inside that lock; those methods acquire it themselves.
+- The host supplies `housingInteriorOccupancy({storage,admin,id,category,cycle})`, routing `furniture` IDs to the furniture placement store and the three finish categories to the finish store. Return `{ok:true,placed:boolean}` only after safely reading the matching storage; corrupt or unavailable data must not allow resale. No callback can be asynchronous. Both floors must be checked before reporting an item reclaimable.
+- Furniture uses the renderer's bare IDs; finishes use `finish:<floor|wall|ceiling>:<style>`. Existing home/floor entitlements, all three glass windows and their placement keys remain separate, unchanged.
+- Draft tests: `node tools/test-housing-interior-ledger.mjs`. Setting `PLAYWRIGHT_PATH` to an existing Playwright package additionally exercises actual Chrome IndexedDB and Web Locks with test-only prices and a disposable profile.

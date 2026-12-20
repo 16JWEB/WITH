@@ -61,25 +61,15 @@ const messages={stale:'보유 물품이 바뀌었어요. 배치하기를 다시 
 };
 function make(doc,tag,text){const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function btn(doc,text,act){const b=make(doc,'button',text);b.type='button';b.addEventListener('click',act);return b;}
-export function mountHousingPlacement({doc=document,storage=()=>globalThis.localStorage,admin=false,room,wallet,world,onClose}){
- const d=make(doc,'dialog');d.id='housingPlacementDialog';d.setAttribute('aria-labelledby','housingPlacementTitle');
- d.style.cssText='width:min(410px,calc(100vw - 28px));max-height:calc(100dvh - 28px);margin:auto;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
- const title=make(doc,'h2','보유 하우징 물품');title.id='housingPlacementTitle';title.style.cssText='font-size:21px;margin:0 0 10px;color:#fff1d9';
- const body=make(doc,'div'),status=make(doc,'p'),actions=make(doc,'div');
+export function mountHousingInventory({host,storage=()=>globalThis.localStorage,admin=false,room,wallet,world,closeInventory=()=>{},isShown=()=>true}){
+ const doc=host.ownerDocument,body=make(doc,'div'),status=make(doc,'p');
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const close=btn(doc,'닫기',()=>d.close());close.style.cssText='min-height:40px;width:100%;margin-top:8px';actions.append(close);
- d.append(title,body,status,actions);doc.body.append(d);
- for(const e of ['keydown','keyup'])d.addEventListener(e,x=>x.stopPropagation());
- let sequence=0,openWorld=null;
- d.addEventListener('close',()=>{sequence++;const launch=openWorld;openWorld=null;if(launch)launch();else onClose?.();});
- function go(fn){openWorld=fn;d.close();}
- return {dialog:d,async open(){
-  if(d.open)return false;
+ host.append(body,status);let sequence=0;
+ return {async refresh(){
   const ticket=++sequence;body.replaceChildren();status.textContent='물품을 확인 중이에요…';
-  d.showModal();
   let result;
   try{result=await wallet?.readHousingWindow?.();}catch{}
-  if(ticket!==sequence||!d.open)return false;
+  if(ticket!==sequence||!isShown())return false;
   if(!result?.ok){status.textContent=messages.inventory;return false;}
   const current=readPlacementState(storage,admin,room,result.cycle);
   if(!current.ok){status.textContent=messages[current.reason]??messages.storage;return false;}
@@ -87,17 +77,29 @@ export function mountHousingPlacement({doc=document,storage=()=>globalThis.local
    const el=make(doc,'section'),h=make(doc,'h3',heading);h.style.cssText='margin:12px 0 6px;font-size:16px';
    el.append(h,button??make(doc,'p',empty));return el;
   };
-  const item=(isPlaced)=>{
-   const pick=btn(doc,isPlaced?'전망 유리창 · 편집 / 회수':'전망 유리창 ×1',()=>go(()=>isPlaced?world.select(current.placement,result.cycle):world.start(null,result.cycle)));
-   pick.dataset.housingOwnedItem=WINDOW_PLACEMENT_ID;pick.style.cssText='min-height:46px;width:100%;font-weight:750';
+  const item=isPlaced=>{
+   const label=isPlaced?'통유리창 (소형) · 편집 / 회수':'통유리창 (소형) ×1';
+   if(!world)return make(doc,'p',isPlaced?'통유리창 (소형) · 배치됨':label);
+   const pick=btn(doc,label,()=>{closeInventory();if(isPlaced)world.select(current.placement,result.cycle);else world.start(null,result.cycle);});
+   pick.dataset.housingOwnedItem=WINDOW_PLACEMENT_ID;pick.style.cssText='min-height:44px;width:100%;font-weight:750';
    return pick;
   };
   const placed=result.owned&&!!current.placement;
   body.replaceChildren(
    section('보유 물품','배치할 수 있는 물품이 없어요. 하우징 상점에서 구매할 수 있어요.',result.owned&&!placed?item(false):null),
    section('배치된 물품','아직 배치된 물품이 없어요.',placed?item(true):null));
-  status.textContent='';return true;
+  status.textContent=world?'':'별빛운하 주택 안에서 배치하거나 회수할 수 있어요.';return true;
  }};
+}
+// Standalone harness for placement tests. Live world uses the shared inventory tab.
+export function mountHousingPlacement({doc=document,storage=()=>globalThis.localStorage,admin=false,room,wallet,world,onClose}){
+ const d=make(doc,'dialog');d.id='housingPlacementDialog';d.setAttribute('aria-label','보유 하우징 물품');
+ const host=make(doc,'div'),c=btn(doc,'닫기',()=>d.close());
+ d.append(host,c);doc.body.append(d);
+ for(const e of ['keydown','keyup'])d.addEventListener(e,x=>x.stopPropagation());
+ d.addEventListener('close',()=>onClose?.());
+ const view=mountHousingInventory({host,room,wallet,world,admin,storage,isShown:()=>d.open,closeInventory:()=>d.close()});
+ return {dialog:d,async open(){if(d.open)return false;d.showModal();return view.refresh();}};
 }
 
 /** World editor injected into the existing cabin scene and canvas; no new renderer. */
@@ -221,9 +223,9 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  }};
 }
 
-export function installHousingPlacement(T,{stage,canvas,camera,room,admin=false,storage=()=>globalThis.localStorage,wallet,onChange,getPlacedMesh,onModeChange,canInteract}){
+export function installHousingPlacement(T,{stage,canvas,camera,room,admin=false,storage=()=>globalThis.localStorage,wallet,onChange,getPlacedMesh,onModeChange,canInteract,openInventory}){
  let ui;
- const world=createHousingPlacementWorld(T,{stage,canvas,camera,room,admin,storage,wallet,onChange,getPlacedMesh,onModeChange,canInteract,onExit:()=>canvas.focus({preventScroll:true}),onReopen:()=>ui.open()});
- ui=mountHousingPlacement({doc:stage.ownerDocument,storage,admin,room,wallet,world,onClose:()=>canvas.focus({preventScroll:true})});
- return {open:ui.open,get active(){return world.active;},cancel:world.cancel};
+ const world=createHousingPlacementWorld(T,{stage,canvas,camera,room,admin,storage,wallet,onChange,getPlacedMesh,onModeChange,canInteract,onExit:()=>canvas.focus({preventScroll:true}),onReopen:()=>openInventory?openInventory():ui.open()});
+ if(!openInventory)ui=mountHousingPlacement({doc:stage.ownerDocument,storage,admin,room,wallet,world,onClose:()=>canvas.focus({preventScroll:true})});
+ return {open:()=>openInventory?openInventory():ui.open(),attachInventory:opts=>mountHousingInventory({...opts,storage,admin,room,wallet,world}),get active(){return world.active;},cancel:world.cancel};
 }

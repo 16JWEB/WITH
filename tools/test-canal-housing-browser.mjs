@@ -103,8 +103,9 @@ try{
     await frame('w.__housingQ.nearBot();return true');
     await until(()=>frame('const b=d.querySelector("#housingManagerAction");return b&&!b.hidden;'),'expanded bot action');
     await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingPlace").click();return true');
-    await until(()=>frame('return d.querySelector("#housingPlacementDialog")?.open&&!!d.querySelector("[data-housing-owned-item]")'),'owned item selection');
-    await frame('d.querySelector("[data-housing-owned-item]").click();return true');
+    await until(()=>frame('return d.querySelector("#avatarInventory")?.open&&d.querySelector("#avatarInventory").dataset.inventoryTab==="housing"&&!!d.querySelector("#housingInventoryPanel [data-housing-owned-item]")'),'owned item selection');
+    assert.equal(await frame('return Boolean(d.querySelector("#housingPlacementDialog"))'),false,'separate placement popup absent');
+   await frame('d.querySelector("#housingInventoryPanel [data-housing-owned-item]").click();return true');
    }
    async function key(k,count=1){return frame('for(let i=0;i<'+count+';i++)d.querySelector("canvas").dispatchEvent(new w.KeyboardEvent("keydown",{key:'+JSON.stringify(k)+',bubbles:true}));return true');}
    assert.equal(await frame('return w.__housingQ.mounted'),false,'buying is not placing');

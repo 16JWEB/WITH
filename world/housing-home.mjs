@@ -1,8 +1,9 @@
+import {HOUSING_UPGRADES,HOUSING_WINDOW_PRICE} from './housing-expansion.mjs?v=1';
 export const HOUSING_HOME_NAME='별빛운하 주택';
 export const isCanalHome=(id,winter)=>winter&&id==='east-south';
-export const HOME_TIERS=Object.freeze([100,150,200,300]);
+export {HOUSING_TIERS as HOME_TIERS} from './housing-expansion.mjs?v=1';
 export const DEFAULT_HOME_LAYOUT=Object.freeze({
- schemaVersion:1, tier:100, manager:Object.freeze({x:-2.35,z:8.1}), interiorDoor:Object.freeze({wall:'south',offset:0})
+ schemaVersion:1, tier:100, manager:Object.freeze({x:-10.25,z:10,yaw:3*Math.PI/4}), interiorDoor:Object.freeze({wall:'south',offset:0})
 });
 
 export function buildHousingEntranceIcon(T,door){
@@ -13,10 +14,10 @@ export function buildHousingEntranceIcon(T,door){
  c.strokeStyle='#fff2c9';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.stroke();
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
  const icon=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false,fog:false}));
- icon.name='Canal Housing Entrance';icon.position.set(door.x,3.18,door.z+door.side*.28);icon.scale.set(.78,.78,1);return icon;
+ icon.name='Canal Housing Entrance';icon.position.set(door.x,6.82,door.z-door.side*2.78);icon.scale.set(.92,.92,1);return icon;
 }
 export function buildHousingManager(T,room,layout=DEFAULT_HOME_LAYOUT){
- const {x,z}=layout.manager,root=new T.Group();root.name='Housing Manager';root.position.set(x,0,z);room.root.add(root);
+ const {x,z,yaw=0}=layout.manager,root=new T.Group();root.name='Housing Manager';root.position.set(x,0,z);root.rotation.y=yaw;room.root.add(root);
  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,...extra});
  const brass=material(0xcf9b55,{metalness:.42}),blue=material(0x25445c),trim=material(0x23303c),lamp=material(0xffd990,{emissive:0xe5a448,emissiveIntensity:.75});
  const add=(geometry,mat,x,y,z)=>{const mesh=new T.Mesh(geometry,mat);mesh.position.set(x,y,z);root.add(mesh);return mesh;};
@@ -32,15 +33,86 @@ export function buildHousingManager(T,room,layout=DEFAULT_HOME_LAYOUT){
  room.obstacles.push({x,z,r:.49});
  return {root,x,z,near:p=>(p.x-x)**2+(p.z-z)**2<=2.2**2};
 }
-export function mountHousingManager({stage,canvas,onOpen}){
+export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAccess=()=>true,onExpand,onPlace}){
  const doc=stage.ownerDocument,button=doc.createElement('button'),dialog=doc.createElement('dialog');
  button.id='housingManagerAction';button.type='button';button.hidden=true;button.textContent='집안 관리';button.title='하우징 관리봇 [F]';button.setAttribute('aria-keyshortcuts','F');button.setAttribute('aria-haspopup','dialog');
  button.style.cssText='position:absolute;z-index:3;transform:translate(-50%,-100%);padding:8px 12px;white-space:nowrap;background:#263c34;color:#fff;border:1px solid #d5b06e;border-radius:9px;font-weight:800';
  dialog.id='housingManagerDialog';dialog.setAttribute('aria-labelledby','housingManagerTitle');
- dialog.style.cssText='width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
- dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p style="margin:0 0 14px">별빛운하 주택 · 기본 100%</p><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li><li>집 확장 · 준비 중</li></ul><button type="button" style="width:100%;min-height:42px">닫기</button>';
- dialog.querySelector('button').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
+ dialog.style.cssText='width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
+ dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">하우징 상점</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><p id="housingShopBalance" style="margin:0 0 8px"></p><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px"><span>전망 유리창 · 500 위드코인</span><button type="button" id="housingWindowBuy">구매</button></div><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
+ const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus'),windowBuy=find('housingWindowBuy');
+ const fmt=n=>n.toLocaleString('ko-KR');
+ const message={insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
+ let data=null,shopData=null,busy=false,request=0,shopRequest=0,reloadSent=false;
+ const rows=HOUSING_UPGRADES.map(offer=>{
+  const li=doc.createElement('li'),caption=doc.createElement('div'),action=doc.createElement('button');
+  li.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px';caption.style.cssText='font-size:14px;line-height:1.35';caption.textContent=offer.from+'% → '+offer.to+'% · '+fmt(offer.price)+' 위드코인';action.type='button';action.dataset.housingTier=String(offer.to);action.style.cssText='min-height:38px;white-space:nowrap';
+  action.onclick=()=>purchase(offer);
+  li.append(caption,action);find('housingUpgradeOffers').append(li);
+  return {offer,action};
+ });
+ function render(){
+  const current=data?.ok?data.tier:tier;
+  find('housingManagerTier').textContent='별빛운하 주택 · '+current+'%';
+  walletLine.textContent=data?.ok?'보유 '+fmt(data.balance)+' 위드코인':'보유 코인 · 확인 중';
+  for(const {offer,action} of rows){const paid=offer.to<=current,next=offer.from===current;action.textContent=paid?'구매 완료':next?'구매':'잠김';action.disabled=busy||!data?.ok||paid||!next;action.setAttribute('aria-label',offer.to+'% 확장 '+action.textContent);}
+  apply.hidden=current<=tier;apply.disabled=busy;
+  find('housingClose').disabled=busy;
+  shopBalance.textContent=shopData?.ok?'보유 '+fmt(shopData.balance)+' 위드코인':'보유 코인 · 확인 중';
+  windowBuy.textContent=shopData?.owned?'구매 완료':'구매';windowBuy.disabled=busy||!shopData?.ok||shopData.owned;
+  find('housingPlace').disabled=!onPlace||busy;
+ }
+ function select(tab){
+  for(const [key,node,panel] of [['manage',manage,managePanel],['expand',expand,expandPanel],['shop',shop,shopPanel]]){const selected=key===tab;node.setAttribute('aria-selected',String(selected));node.tabIndex=selected?0:-1;panel.hidden=!selected;}
+  if(tab==='expand')void refresh();if(tab==='shop')void refreshShop();
+ }
+ async function refresh(){
+  if(busy)return;
+  const version=++request;let result;
+  try{result=await wallet?.readHousingExpansion?.();}catch{}
+  if(version!==request||!dialog.open||!canAccess())return;
+  data=result??{ok:false,code:'storage'};
+  if(!data.ok)status.textContent=message[data.code]??message.storage;
+  render();
+ }
+ async function purchase(offer){
+  if(busy||!dialog.open||!data?.ok||data.tier!==offer.from||!canAccess())return;
+  if(!doc.defaultView.confirm(offer.to+'%로 확장할까요? '+fmt(offer.price)+' 위드코인을 사용합니다.'))return;
+  busy=true;++request;render();status.textContent='구매 처리 중…';
+  try{
+   const result=await wallet?.purchaseHousingExpansion?.(offer.to,offer.price);
+   if(result?.ok){data=result;status.textContent=result.duplicate?'이미 구매한 확장입니다.':'구매 완료 · 확장된 집을 볼 수 있어요.';}
+   else status.textContent=message[result?.code]??message.storage;
+  }catch{status.textContent=message.storage;}
+  finally{busy=false;render();}
+ }
+ async function refreshShop(){
+  if(busy)return;
+  const version=++shopRequest;let result;
+  try{result=await wallet?.readHousingWindow?.();}catch{}
+  if(version!==shopRequest||!dialog.open||!canAccess())return;
+  shopData=result??{ok:false,code:'storage'};
+  if(!shopData.ok)shopStatus.textContent=message[shopData.code]??message.storage;
+  render();
+ }
+ windowBuy.onclick=async()=>{
+  if(busy||!dialog.open||!shopData?.ok||shopData.owned||!canAccess())return;
+  if(!doc.defaultView.confirm('전망 유리창을 '+fmt(HOUSING_WINDOW_PRICE)+' 위드코인에 구매할까요?'))return;
+  busy=true;++shopRequest;++request;render();shopStatus.textContent='구매 처리 중…';
+  try{
+   const result=await wallet?.purchaseHousingWindow?.(HOUSING_WINDOW_PRICE);
+   if(result?.ok){shopData=result;if(data?.ok)data={...data,balance:result.balance};shopStatus.textContent=result.duplicate?'이미 구매했어요.':'구매 완료 · 배치하기에서 선택할 수 있어요.';}
+   else shopStatus.textContent=message[result?.code]??message.storage;
+  }catch{shopStatus.textContent=message.storage;}
+  finally{busy=false;render();}
+ };
+ find('housingPlace').onclick=()=>{if(busy||!onPlace)return;dialog.close();onPlace();};
+ function requestReload(){if(reloadSent||!(data?.tier>tier))return false;reloadSent=true;onExpand?.();return true;}
+ manage.onclick=()=>select('manage');expand.onclick=()=>select('expand');shop.onclick=()=>select('shop');apply.onclick=requestReload;
+ const tabs=[manage,expand,shop];tabs.forEach((tab,i)=>tab.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const next=tabs[(i+(e.key==='ArrowLeft'?2:1))%3];next.click();next.focus();}}));
+ find('housingClose').onclick=()=>{if(!busy)dialog.close();};
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{++request;++shopRequest;if(!requestReload())canvas.focus({preventScroll:true});});
  stage.append(button);doc.body.append(dialog);
- return {button,open(){if(dialog.open)return false;onOpen?.();dialog.showModal();button.hidden=true;return true;}};
+ return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';dialog.showModal();select('manage');render();button.hidden=true;return true;}};
 }

@@ -53,18 +53,18 @@ try{
   if(legacy){
    // Independent synthetic wallet; seed a genuinely dated unlock and a purchased-only second book.
    const dates=await f.locator('#stage').evaluate(async()=>{const m=await import('/world/with-coin.js?v=footsteps-256');const w=m.createWorldWallet({canAccess:()=>true,canUseCloneLessons:()=>true});try{
-    const fund=await w.earn({source:'event',id:'footsteps-fixture',amount:5500});
-    const a=await w.purchaseCloneLesson(1,2000),u=await w.useCloneBook(1),p=await w.purchaseCloneLesson(2,3000),hist=await w.readCloneLessonDates();
+    const fund=await w.earn({source:'event',id:'footsteps-fixture',amount:8500});
+    const a=await w.purchaseCloneLesson(1,2000),u=await w.useCloneBook(1),p=await w.purchaseCloneLesson(2,3000),hist=await w.readCloneLessonDates(),dance=await w.purchaseDance('neon-ab',3000);
     const scores=[];for(let i=1;i<=7;i++)scores.push((await w.settleGamePlay('word-catch','footstep-test-'+i,'normal',{correct:i,attempted:10})).ok);
     scores.push((await w.settleGamePlay('word-matching','footstep-matching-1','normal',{correct:3,attempted:4})).ok);
-    return {ok:fund.ok&&a.ok&&u.ok&&p.ok&&scores.every(Boolean),dates:hist.learnedDates,states:hist.states};
+    return {ok:fund.ok&&a.ok&&u.ok&&p.ok&&dance.ok&&scores.every(Boolean),dates:hist.learnedDates,states:hist.states};
    }finally{w.dispose();}});
    assert.equal(dates.ok,true);assert.equal(dates.dates.length,1);assert(Number.isSafeInteger(dates.dates[0]));assert.deepEqual(dates.states.slice(0,2),['learned','owned']);
   }
   const use=e=>touch?e.tap():e.click();
   await use(f.locator('#worldMenuToggle'));await use(f.locator('#worldSettingsToggle'));await use(f.locator('[data-footsteps]'));
   const d=f.locator('#withFootsteps');await d.getByRole('heading',{name:'위드 발자국',exact:true}).waitFor();await d.getByText('처음 WITH에 도착했다').waitFor();
-  assert.equal(await d.locator('[data-kind=portal]').count(),legacy?1:0);assert.equal(await d.locator('[data-kind=clone]').count(),legacy?1:0);if(legacy)assert.equal(await d.locator('[data-kind=clone]').textContent().then(t=>t.includes('분신술 1단계')),true);
+  assert.equal(await d.locator('[data-kind=portal]').count(),legacy?1:0);assert.equal(await d.locator('[data-kind=dance-learn]').count(),legacy?1:0);if(legacy)assert.match(await d.locator('[data-kind=dance-learn]').textContent(),/첫 춤으로 ‘NEON’을 배웠다/);assert.equal(await d.locator('[data-kind=clone]').count(),legacy?1:0);if(legacy)assert.equal(await d.locator('[data-kind=clone]').textContent().then(t=>t.includes('분신술 1단계')),true);
   assert.equal(await d.getByRole('heading',{name:'날짜 미기록'}).count(),legacy?1:0);
   const fits=await d.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert.equal(fits,true);
   if(legacy){await use(d.getByRole('button',{name:'미니게임 기록'}));const wc=d.locator('details').filter({hasText:'워드 캐치'}),wm=d.locator('details').filter({hasText:'워드 매칭'});await use(wc.locator('summary'));await use(wm.locator('summary'));assert.equal(await wc.locator('ol li').count(),5);assert.match(await wc.locator('ol li').first().textContent(),/1위 · 7회/);assert.equal(await wm.locator('ol li').count(),1);assert.match(await wc.locator('time').first().textContent(),/\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}/);}

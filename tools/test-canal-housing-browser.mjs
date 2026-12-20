@@ -11,7 +11,7 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),rel=decodeURIComponent(u.pathname);
  if(rel==='/housing-test'){
   const admin=u.searchParams.has('admin'),outside=u.searchParams.has('outside'),academy=u.searchParams.has('academy');
-  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-2.35,z:9.55,heading:Math.PI};
+  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-9.1,z:9.35,heading:Math.PI};
   const house=outside?null:academy?'motion-academy':'east-south';
   const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:Math.PI,pitch:.28,distance:6}:null};
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'');
@@ -21,7 +21,21 @@ const server=createServer(async(req,res)=>{
  }
  const file=path.resolve(repo,'.'+rel+(rel.endsWith('/')?'index.html':''));
  assert(file.startsWith(repo+path.sep));
- res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));
+ res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+ let bytes=await fs.readFile(file);
+ if(file===path.join(repo,'world','index.html')){
+  const needle=' function tryBenchTap(e){'.trimStart();
+  const hook=`window.__housingQ={
+   get mounted(){return Boolean(housingGlass);},get renders(){return housingView?.renders??0;},
+   get roofIcon(){return scene.getObjectByName('Canal Housing Entrance')?.position.toArray();},
+   get guide(){return scene.getObjectByName('Housing district 4 · visual guide only')?.children.map(c=>c.type);},
+   gift(state){localStorage.setItem(christmasGiftStore.key,state);christmasGiftStore.read();player.position.set(christmasGift.label.x,groundHeightAt(christmasGift.label.x,christmasGift.label.z),christmasGift.label.z);return requestChristmasGift();},
+   nearBot(){const x=housingManager.x+1.15,z=housingManager.z-.7;player.position.set(x,0,z);yaw=viewYaw=0;distance=viewDistance=5;pitch=viewPitch=.24;followCamera(0,true);},
+   faceWindow(){const w=housingGlass.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
+  };`;
+  const html=bytes.toString('utf8');assert(html.includes(needle));bytes=html.replace(needle,hook+needle);
+ }
+ res.end(bytes);
  }catch{res.statusCode=404;res.end();}
 });
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -36,10 +50,10 @@ try{
  const tab=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page');
  ws=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- let id=0;const pending=new Map(),errors=[];
- ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
+ let id=0;const pending=new Map(),errors=[],confirmations=[];
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Page.javascriptDialogOpening'){confirmations.push(x.params.message);void cmd('Page.handleJavaScriptDialog',{accept:true});}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const call=++id;const timer=setTimeout(()=>{pending.delete(call);reject(Error("Chrome timed out: "+method));},45000);pending.set(call,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({method,params,id:call}));});
- const evaljs=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
+ const evaljs=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
  const frame=code=>evaljs('(()=>{const f=document.querySelector("iframe"),d=f?.contentDocument,w=f?.contentWindow;if(!d||!w)return false;'+code+'})()');
  const ready='return d.querySelector("#loading")?.hidden&&d.querySelector("canvas")';
  await cmd('Page.enable');await cmd('Runtime.enable');
@@ -55,18 +69,86 @@ try{
   await frame('d.querySelector('+JSON.stringify(action)+').click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").matches(":modal")'),true);
   assert.match(await frame('return d.querySelector("#housingManagerDialog").textContent'),/실내 출입문 위치 변경 · 준비 중/);
-  await frame('d.querySelector("#housingManagerDialog button").click();return true');
+  await frame('d.querySelector("#housingClose").click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").open'),false);
   console.log(run.label+': shared interior, open/close housing manager');
+  if(!run.touch){
+   assert.equal(await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{const result=await w.earn({id:'housing-fixture',source:'event',amount:6500});return result.ok;}finally{w.dispose();}})()"),true);
+   await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
+   await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
+   assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
+   for(const tier of [150,200,300]){
+    const selector=JSON.stringify('[data-housing-tier="'+tier+'"]');
+    await until(()=>frame('return !d.querySelector('+selector+').disabled'),tier+' available');
+    await frame('d.querySelector('+selector+').click();return true');
+    await until(()=>frame('return d.querySelector('+selector+').textContent==="구매 완료"'),tier+' paid');
+    assert.equal(await frame('return d.querySelector('+selector+').disabled'),true);
+   }
+   await frame('d.querySelector("#housingTabShop").click();return true');
+   await until(()=>frame('return !d.querySelector("#housingWindowBuy").disabled'),'window available');
+   await frame('d.querySelector("#housingWindowBuy").click();return true');
+   await until(()=>frame('return d.querySelector("#housingWindowBuy").textContent==="구매 완료"'),'window paid');
+   assert.equal(await frame('return d.querySelector("#housingWindowBuy").disabled'),true);
+   const results=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
+   assert.equal(results[0].tier,300);assert.equal(results[0].balance,0);assert.equal(results[0].revision,5);assert.equal(results[1].owned,true);
+   assert.deepEqual(confirmations.map(s=>s.match(/[\d,]+ 위드코인/)[0]),['1,000 위드코인','2,000 위드코인','3,000 위드코인','500 위드코인']);
+   const before=await frame('return w.performance.timeOrigin');
+   await frame('d.querySelector("#housingClose").click();return true');
+   await until(()=>frame('return w.performance.timeOrigin!=='+before+'&&d.querySelector("#loading")?.hidden'),'reload expanded house');
+   console.log('official purchases: sequential 150/200/300%, purchased-only buttons, 500 coin window, zero balance');
+   async function openPlacement(){
+    await frame('w.__housingQ.nearBot();return true');
+    await until(()=>frame('const b=d.querySelector("#housingManagerAction");return b&&!b.hidden;'),'expanded bot action');
+    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingPlace").click();return true');
+    await until(()=>frame('return d.querySelector("#housingPlacementDialog")?.open&&!!d.querySelector("[data-housing-owned-item]")'),'owned item selection');
+    await frame('d.querySelector("[data-housing-owned-item]").click();return true');
+   }
+   async function key(k,count=1){return frame('for(let i=0;i<'+count+';i++)d.querySelector("canvas").dispatchEvent(new w.KeyboardEvent("keydown",{key:'+JSON.stringify(k)+',bubbles:true}));return true');}
+   assert.equal(await frame('return w.__housingQ.mounted'),false,'buying is not placing');
+   await openPlacement();
+   await until(()=>frame('return d.querySelector("#housingPlacementHud")?.dataset.mode==="position"'),'position editor');
+   await key('ArrowRight',20);await key('Enter');
+   await until(()=>frame('return w.__housingQ.mounted'),'real glass mounted');
+   const saved=await frame('return JSON.parse(w.localStorage.getItem("WITH.world.housing-placement.v1")).items[0]');
+   assert.equal(saved.offset,5);assert.equal(saved.wall,'south');
+   await frame('w.__housingQ.faceWindow();return true');
+   await until(()=>frame('return w.__housingQ.renders>0'),'live exterior target rendered');
+   if(process.env.WITH_HOUSING_PNG){const png=await cmd('Page.captureScreenshot',{format:'png'});await fs.writeFile(process.env.WITH_HOUSING_PNG,Buffer.from(png.data,'base64'));}
+   const beforeWindowReload=await frame('return w.performance.timeOrigin');
+   await frame('w.location.reload();return true').catch(()=>{});
+   await until(()=>frame('return w.performance.timeOrigin!=='+beforeWindowReload+'&&d.querySelector("#loading")?.hidden&&w.__housingQ?.mounted'),'placed glass restored after new world load');
+   await openPlacement();
+   await until(()=>frame('return d.querySelector("#housingPlacementHud")?.dataset.mode==="select"'),'placed item selection');
+   await key('Enter');await frame('d.querySelector("[data-housing-action=reclaim]").click();return true');
+   await until(()=>frame('return !w.__housingQ.mounted'),'glass reclaimed');
+   assert.equal(await frame('return JSON.parse(w.localStorage.getItem("WITH.world.housing-placement.v1")).items.length'),0);
+   console.log('Official integrated world: purchased glass, placement, live window render, reload and reclaim');
+  }else{
+   const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
+   assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
+  }
  }
  await cmd('Emulation.setDeviceMetricsOverride',{width:1180,height:800,deviceScaleFactor:1,mobile:false});
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cmd('Page.navigate',{url:origin+'/housing-test?outside'});
  await until(()=>frame(ready),'official outside');
+ assert.deepEqual((await frame('return w.__housingQ.roofIcon')).map(v=>Math.round(v*100)/100),[-73,6.82,-13.07]);
  try{await until(()=>frame('const b=d.querySelector("#houseAction");return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'icon entrance',18000);}catch(e){console.log(await frame('return {title:d.title,url:w.location.href,button:d.querySelector("#houseAction")?.outerHTML,checkpoint:w.localStorage.getItem("WITH.world.checkpoint.v1"),loading:d.querySelector("#loading")?.textContent}'));throw e;}
  await frame('d.querySelector("#houseAction").click();return true');
  await until(()=>frame('return w.location.search.includes("house=east-south")&&d.querySelector("#loading")?.hidden&&!!d.querySelector("#housingManagerDialog")'),'enter house from outside');
  console.log('official entrance button icon and door traversal');
+ await cmd('Page.navigate',{url:origin+'/housing-test?outside&admin'});await until(()=>frame(ready),'test world outside');
+ assert.deepEqual(await frame('return w.__housingQ.guide'),['Mesh','Mesh','Mesh','Mesh']);
+ console.log('test outdoor: housing road lines retained, billboard removed');
+ for(const status of ['legacy','pending']){
+  assert.equal(await frame('return w.__housingQ.gift('+JSON.stringify(status)+')'),true);
+  const modal=await frame('const m=d.querySelector("#christmasGiftDialog");return {text:m.textContent,rows:[...m.querySelectorAll("[data-gift-items]>div")].map(e=>e.textContent)};');
+  assert.equal(modal.rows.length,5);assert.match(modal.rows[0],/산타 모자/);assert.match(modal.rows[1],/크리스마스 목도리/);
+  assert.doesNotMatch(modal.text,/이미 보유한 크리스마스 세트|무료 선물|차감 없음|습득했습니다/);
+  assert.equal(modal.rows.filter(v=>v.includes('(습득완료)')).length,status==='legacy'?5:0);
+  await frame('d.querySelector("#christmasGiftDialog button").click();return true');
+ }
+ console.log('Christmas welcome gift: split item labels, owned suffix, no duplicate/free boilerplate');
  assert.deepEqual(errors,[]);
 }finally{
  ws?.close();chrome.kill();server.closeAllConnections();server.close();

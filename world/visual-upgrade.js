@@ -105,7 +105,12 @@ function cottageDetails(T,scene,layout,existing,compact,winter=true,replaceCotta
   // Cover the rectangular footprint with overlapping circles, allowing a closer door approach.
   for(const dx of [-2.65,-1.325,0,1.325,2.65])for(const dz of [-2.1,-.7,.7,2.1]){
    const cameraSpheres=dx===0&&dz===.7?[{x:p.x,y:1.7,z:p.z,r:4.15},{x:p.x,y:4.1,z:p.z,r:3.6}]:[];
-   obstacles.push({x:p.x+face*dx,z:p.z+face*dz,r:1.12,h:p.h,cameraSpheres});
+   // The canal home had a sphere that extended about 1.5 m ahead of its actual facade.
+   // Use a camera-only wall profile here; preserve the existing walking footprint.
+   const cameraProxy=winter&&p.id==='east-south'&&dx===0&&dz===.7
+    ?{cameraRadius:4.8,cameraBoxes:[{x:p.x,z:p.z,w:6.65,d:5.65,bottom:0,top:3.65},{x:p.x,z:p.z,w:3.6,d:6.25,bottom:3.65,top:5.45}]}
+    :{cameraSpheres};
+   obstacles.push({x:p.x+face*dx,z:p.z+face*dz,r:1.12,h:p.h,...cameraProxy});
   }
  }
  // Road lanterns are now built exclusively by christmas.js.

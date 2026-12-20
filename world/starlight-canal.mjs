@@ -13,7 +13,7 @@ export const BRIDGE_WIDTH=4.8;
  });
 export function canalBlockers(s) {
  const result=[], r=.66;
- const add=(u,v)=>result.push({...xy(s,u,v),r,h:.85,canal:s.id});
+ const add=(u,v)=>result.push({...xy(s,u,v),r,h:.85,canal:s.id,cameraSpheres:[]});
  // Banks have a continuous player-radius capsule chain. The central gap is the walkable bridge.
  const bank=(from,to,v)=>{const n=Math.ceil((to-from)/1.42);for(let i=0;i<=n;i++)add(from+(to-from)*i/n,v)};
  for(const v of [-s.w/2,s.w/2]){bank(-s.a/2,-BRIDGE_WIDTH/2,v);bank(BRIDGE_WIDTH/2,s.a/2,v)}
@@ -252,7 +252,11 @@ export function buildStarlightCanals(T,{compact=false}={}) {
       sideBox('mullion',z,yy-.61,.94,.104,.22);
      }
     }
-    const o=xy(s,u,v);obstacles.push({...o,r:2.2,h:h+1.3,canal:s.id});
+    const o=xy(s,u,v);
+    // The gameplay footprint stays unchanged; a box follows the visible wall and window trim.
+    const dims=s.alongX?{w:7.48,d:4.16}:{w:4.16,d:7.48};
+    obstacles.push({...o,r:2.2,h:h+1.3,canal:s.id,cameraRadius:4.4,
+     cameraBoxes:[{...o,...dims,bottom:0,top:h},{...o,w:Math.min(dims.w,3.2),d:Math.min(dims.d,3.2),bottom:h,top:h+rise*.78}]});
    }
    for(const u of [-3.0,3.0])for(const w of [k*(hh+.7)]){
     b('stone',u,.20,w,.61,.4,.61);cylinderBetween([u,.29,w],[u,1.87,w],'iron',1.23);
@@ -321,12 +325,13 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    const halo=new T.Points(geometry,new T.PointsMaterial({map:tex,color:0xffa134,size:.64,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.19}));
    halo.name='Gold fairy light halo';halo.renderOrder=2;g.add(halo);
   }
-  // Left bank only: one depth-tested point batch, with the original tight pin mask.
-  // Match the right bank's warm additive emission without growing the sprites.
+  // Left bank only: one batched warm string-light sprite per wrapped bulb.
   if(leftPins.length){
    const bead=document.createElement('canvas');bead.width=bead.height=32;
    const c=bead.getContext('2d'),r=c.createRadialGradient(16,16,0,16,16,16);
-   for(const [t,a] of [[0,1],[.39,.99],[.57,.91],[.69,.29],[.83,.045],[1,0]])r.addColorStop(t,'rgba(255,255,255,'+a+')');
+   // Keep a compact bright core; the surrounding soft gold falloff is baked into
+   // the same depth-tested point sprite. No extra passes or scene lights.
+   for(const [t,g,b,a] of [[0,255,255,1],[.17,255,255,.99],[.244,250,240,.93],[.294,235,193,.42],[.355,218,149,.25],[.43,195,101,.18],[.58,182,80,.095],[.76,170,60,.030],[1,160,55,0]])r.addColorStop(t,'rgba(255,'+g+','+b+','+a+')');
    c.fillStyle=r;c.fillRect(0,0,32,32);
    const map=new T.CanvasTexture(bead),geo=new T.BufferGeometry(),xyz=[],rgb=[];
    const amberGold=new T.Color(0xffa735),lightGold=new T.Color(0xffc36b);
@@ -337,23 +342,24 @@ export function buildStarlightCanals(T,{compact=false}={}) {
    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
    const pinMaterial=new T.PointsMaterial({map,vertexColors:true,size:compact?.135:.145,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:.84});
-   // Retain subpixel-size geometry but keep a readable core from the bridge approach.
    pinMaterial.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = max(gl_PointSize, 3.0);\n#include <logdepthbuf_vertex>');
-   };
-   // Add emissive radiance inside the existing alpha mask. The brightest
-   // part is a tiny gold core, not a new halo or light on the tree bark.
-   const preservePinFootprint=pinMaterial.onBeforeCompile;
-   pinMaterial.onBeforeCompile=shader=>{
-    preservePinFootprint(shader);
+    const extent=compact?'2.16':'2.34';
+    shader.vertexShader='varying float treeBulbDistance;\n'+shader.vertexShader.replace('#include <logdepthbuf_vertex>',`
+     treeBulbDistance = length(mvPosition.xyz);
+     gl_PointSize = max(gl_PointSize, 3.0) * ${extent};
+     #include <logdepthbuf_vertex>`);
     const emit='outgoingLight = diffuseColor.rgb;';
-    shader.fragmentShader=shader.fragmentShader.replace(emit,emit+`
+    shader.fragmentShader='varying float treeBulbDistance;\n'+shader.fragmentShader.replace(emit,emit+`
+     float bulbRadius = length(gl_PointCoord - vec2(.5)) * 2.;
+     float halo = smoothstep(.26,.45,bulbRadius);
+     float fade = 1. - smoothstep(${compact?'18.,38.':'24.,55.'},treeBulbDistance);
+     diffuseColor.a *= mix(1.,fade,halo);
      float wrappedGoldCore=smoothstep(.36,.80,diffuseColor.a);
      vec3 wrappedGoldEmission=mix(vec3(1.33,1.31,.93),vec3(1.76,1.63,1.00),wrappedGoldCore);
      outgoingLight *= wrappedGoldEmission;
     `);
    };
-   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v3-emissive-core';
+   pinMaterial.customProgramCacheKey=()=> 'wrapped-tree-pinpoints-v4-halo-'+(compact?'compact':'full');
    const points=new T.Points(geo,pinMaterial);
    points.name='District 4 left bank tiny wrapped tree lights';g.add(points);
   }

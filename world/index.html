@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=gray-santa-v2-402');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=santa-moving-403');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1375,7 +1375,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  const normalFormStore=createNormalFormStore({key:santaQuest.key+'.normal-form.v1',storage:()=>localStorage,canAccess:worldAccess});
  // The test selector may choose characters without buying a production reagent.
  // Do not read/write its separate key in the public world.
- const testFormStore=createNormalFormStore({key:'WITH.admin.world.test-character.v1',storage:()=>localStorage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),forms:['usagi','leni','felix','apprentice'],fallback:null});
+ const testFormStore=createNormalFormStore({key:'WITH.admin.world.test-character.v1',storage:()=>localStorage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),forms:['usagi','leni','felix','apprentice','santa'],fallback:null});
  for(const [id,p] of Object.entries(reagentProducts)){const b=document.createElement('button');b.type='button';b.textContent=id==='leni'?'레니':'펠릭스';b.className='poly-option';b.hidden=true;b.onclick=()=>void transformPolymorph(id);polyChoices.append(b);reagentChoices.set(id,b);}
  async function refreshReagents(){if(!worldAccess()||!santaQuest.learned)return false;const p=await withCoinWallet?.readPolymorphReagents();if(p?.ok){reagentStates=p.states;reagentReady=true;}else reagentReady=false;syncPoly();return reagentReady;}
  async function transformPolymorph(id){if(!santaQuest.learned||polyTransformBusy||!worldAccess()||!canUseDoor(true)||seat||arcadeUI?.isOpen){if(santaQuest.learned&&worldAccess())setSkillHint('안전한 바닥에서 이동을 멈춘 후 변신해 주세요.');return;}if(id!=='usagi'&&(!reagentReady||reagentStates[id]!=='learned'||!originalPmxTest))return;polyTransformBusy=true;syncPoly();try{clear();if(rockActive)setRock(false);const ok=id==='usagi'?(originalPmxTest?.selected?originalPmxTest.restore():true):await originalPmxTest.select(id);if(ok){normalFormStore.write(id);if(testFormStore.write(id)){cloneResumeCharacterReady=true;resumeStoredClones();}menu(false);canvas.focus({preventScroll:true});}else{if(originalPmxTest?.selected===id)originalPmxTest.restore();setSkillHint('변신 실패 · 다시 시도해 주세요.');}}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}
@@ -6276,7 +6276,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=gray-santa-v2-402');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=santa-moving-403');
   let restoringTestForm=false;
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),onTestCharacterSelected:id=>{if(!testFormStore.write(id))setSkillHint('테스트 캐릭터를 이 기기에 저장하지 못했습니다.');cloneResumeCharacterReady=true;resumeStoredClones();syncPoly();refreshPolyInventory();},canSwitch:()=>restoringTestForm&&adminWorld&&hasAdminAccess()||canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();
   const savedTest=testFormStore.read(),savedNormal=normalFormStore.read();

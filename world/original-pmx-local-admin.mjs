@@ -1,4 +1,4 @@
-import {createSantaLocomotion} from './santa-locomotion-admin.mjs?v=santa-fresh-review-405';
+import {createSantaLocomotion} from './santa-locomotion-admin.mjs?v=santa-fresh-review-406';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 import {createMojiriHumanoid} from './mojiri-humanoid-admin.mjs?v=native1';
 import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head80-review1';

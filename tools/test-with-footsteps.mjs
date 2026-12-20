@@ -15,6 +15,17 @@ assert.deepEqual(await store.read({portalLearned:true,wallet:{readCloneLessonDat
  {kind:'clone',title:'분신술 1단계를 배웠다',at:old},{kind:'visit',title:'처음 WITH에 도착했다',at:null},{kind:'portal',title:'순간이동을 배웠다',at:null}
 ]);
 assert.equal(footprintDay(old),'2026.12.18');
+const homeRecord=(owned,at)=>({readHousingHomeMilestone:async()=>({ok:true,owned,at})});
+const journalBefore=data.get(store.key);
+for(const [owned,at] of [[false,old],[true,old],[true,null],[true,now+1000]]){
+ for(let i=0;i<2;i++){
+  const row=(await store.read({wallet:homeRecord(owned,at)})).filter(r=>r.kind==='home');
+  assert.equal(row.length,owned?1:0);
+  if(owned)assert.deepEqual(row[0],{kind:'home',title:'위드하우스를 얻었다',at:at===old?old:null});
+ }
+}
+assert.equal(data.get(store.key),journalBefore);
+
 const admin=createFootstepsStore({admin:true,storage,clock:()=>now});admin.noteFirstWorld();admin.notePortal();
 assert.equal((await admin.read({portalLearned:true})).every(r=>r.at===now),true);
 let finishes=0,active=true;
@@ -62,6 +73,13 @@ try{
    assert.equal(dates.ok,true);assert.equal(dates.dates.length,1);assert(Number.isSafeInteger(dates.dates[0]));assert.deepEqual(dates.states.slice(0,2),['learned','owned']);
   }
   const use=e=>touch?e.tap():e.click();
+  const beforeAcquisition=await f.locator('#stage').evaluate(async()=>{
+   const m=await import('/world/with-coin.js'),w=m.createWorldWallet({canAccess:()=>true}),admin=m.createAdminWallet({canAccess:()=>true});
+   try{return {public:await w.readHousingHomeMilestone(),admin:await admin.readHousingHomeMilestone()};}
+   finally{w.dispose();admin.dispose();}
+  });
+  assert.equal(beforeAcquisition.public.owned,false);assert.equal(beforeAcquisition.admin.owned,false);
+
   await use(f.locator('#worldMenuToggle'));await use(f.locator('#worldSettingsToggle'));await use(f.locator('[data-footsteps]'));
   const d=f.locator('#withFootsteps');await d.getByRole('heading',{name:'위드 발자국',exact:true}).waitFor();await d.getByText('처음 WITH에 도착했다').waitFor();
   assert.equal(await d.locator('[data-kind=portal]').count(),legacy?1:0);assert.equal(await d.locator('[data-kind=dance-learn]').count(),legacy?1:0);if(legacy)assert.match(await d.locator('[data-kind=dance-learn]').textContent(),/첫 춤으로 ‘NEON’을 배웠다/);assert.equal(await d.locator('[data-kind=clone]').count(),legacy?1:0);if(legacy)assert.equal(await d.locator('[data-kind=clone]').textContent().then(t=>t.includes('분신술 1단계')),true);
@@ -69,6 +87,28 @@ try{
   const fits=await d.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert.equal(fits,true);
   if(legacy){await use(d.getByRole('button',{name:'미니게임 기록'}));const wc=d.locator('details').filter({hasText:'워드 캐치'}),wm=d.locator('details').filter({hasText:'워드 매칭'});await use(wc.locator('summary'));await use(wm.locator('summary'));assert.equal(await wc.locator('ol li').count(),5);assert.match(await wc.locator('ol li').first().textContent(),/1위 · 7회/);assert.equal(await wm.locator('ol li').count(),1);assert.match(await wc.locator('time').first().textContent(),/\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}/);}
   await use(d.getByRole('button',{name:'닫기'}));assert.equal(await d.isVisible(),false);assert.equal(await f.locator('#playerSettings').isVisible(),true);
+  const acquisition=await f.locator('#stage').evaluate(async(_stage,{legacy})=>{
+   const m=await import('/world/with-coin.js'),mem=new Map();
+   const w=m.createWorldWallet({canAccess:()=>true,housingStorage:()=>({getItem:k=>mem.get(k)??null})});
+   const admin=m.createAdminWallet({canAccess:()=>true});
+   try{
+    await w.earn({source:'event',id:'home-footstep-fixture',amount:1000});
+    if(legacy)mem.set('WITH.world.checkpoint.v1',JSON.stringify({version:1,map:'christmas',house:'east-south',position:{x:1,z:1,heading:0}}));
+    const purchase=legacy?await w.readHousingHome():await w.purchaseHousingHome(1000);
+    const duplicate=await w.purchaseHousingHome(1000);
+    return {purchase,duplicate,read:await w.readHousingHomeMilestone(),admin:await admin.readHousingHomeMilestone()};
+   }finally{w.dispose();admin.dispose();}
+  },{legacy});
+  assert.equal(acquisition.purchase.owned,true);assert.equal(acquisition.duplicate.duplicate,true);
+  assert.equal(acquisition.read.owned,true);assert.equal(acquisition.admin.owned,false);
+  assert.equal(acquisition.read.at,legacy?null:acquisition.purchase.receipt.createdAt);
+  for(let repeat=0;repeat<2;repeat++){
+   await use(f.locator('[data-footsteps]'));await d.getByText('위드하우스를 얻었다',{exact:true}).waitFor();
+   const row=d.locator('[data-kind=home]');assert.equal(await row.count(),1);
+   assert.equal(await row.locator('xpath=ancestor::section/h3').textContent(),footprintDay(acquisition.read.at));
+   await use(d.getByRole('button',{name:'닫기'}));
+  }
+
   assert.deepEqual(errs,[]);await c.close();console.log((legacy?'PC historical record':'Mobile new visitor')+' passed');
  }
 }finally{await b.close();}

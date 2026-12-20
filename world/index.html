@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=test-stage-equipment-421');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=home-footsteps-263-422');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -458,7 +458,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {ferrisStairsIntercept}=await import('./ferris-stair-route.mjs?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
- const {createFootstepsStore,detectPriorWorld,createFootstepsDialog,watchDanceFinish,rankPersonalGames}=await import('./with-footsteps.mjs?v=3');
+ const {createFootstepsStore,detectPriorWorld,createFootstepsDialog,watchDanceFinish,rankPersonalGames}=await import('./with-footsteps.mjs?v=4-home');
  const footsteps=createFootstepsStore({admin:adminWorld,canAccess:worldAccess});
  const priorFootsteps=!!savedCheckpoint||detectPriorWorld(()=>localStorage,adminWorld);
  const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=3');
@@ -521,7 +521,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const [{createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS},ceilingOccupancy]=await Promise.all([import('./with-coin.js?v=housing-ceiling-commerce1'),import('./housing-ceiling-runtime.mjs?v=1')]);cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const [{createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS},ceilingOccupancy]=await Promise.all([import('./with-coin.js?v=world-home-footsteps'),import('./housing-ceiling-runtime.mjs?v=1')]);cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned,housingInteriorOccupancy:ceilingOccupancy.readCeilingOccupancy});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});

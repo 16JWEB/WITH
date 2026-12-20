@@ -326,18 +326,27 @@ try{
    assert.equal((await tx("return await account.earn({source:'event',id:'home-fixture',amount:1000});")).ok,true);
   }
   const before=await tx('return await account.readHousingHome();');assert.equal(before.owned,false);
+  const milestone=()=>tx('return await account.readHousingHomeMilestone();');
+  assert.deepEqual(await milestone(),{ok:true,owned:false,at:null});
+
   assert.equal(await frame('return w.__housingQ.faceEntrance()'),true,JSON.stringify(await frame('return {uid:w.location.href,scene:w.__housingQ.route,parent:location.href}')));
   try{await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="집 구매하기"'),'new player sees purchase '+kind,10000);}catch(e){console.log(await frame('return {url:w.location.href,button:d.querySelector('+selector+')?.outerHTML,other:d.querySelector("#houseAction")?.outerHTML}'));throw e;}
   await frame('d.querySelector('+selector+').click();return true');await confirmInWorld(false);
   assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance);
+  assert.deepEqual(await milestone(),{ok:true,owned:false,at:null});
+  const paidAfter=Date.now();
+
   await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();
   await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'purchase changes entry label');
   assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+  const earnedMilestone=await milestone();
+  assert.ok(earnedMilestone.ok&&earnedMilestone.owned&&Number.isSafeInteger(earnedMilestone.at)&&earnedMilestone.at>=paidAfter&&earnedMilestone.at<=Date.now());
   const duplicates=await Promise.all([tx('return await account.purchaseHousingHome(1000);'),tx('return await account.purchaseHousingHome(1000);')]);
   assert.ok(duplicates.every(x=>x.duplicate&&x.balance===before.balance-1000));
   await frame('d.querySelector('+selector+').click();return true');
   await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level===1'),'owned player enters purchased home');
   assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+  assert.deepEqual(await milestone(),earnedMilestone);
  }
  await firstHouse({mobile:false,admin:false});await firstHouse({mobile:true,admin:true});
  console.log('Basic ownership: fresh direct URL blocked, 1,000 charge once, themed cancellation, desktop/mobile exterior purchase then entry; legacy fixtures retained.');

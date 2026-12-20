@@ -8,6 +8,28 @@ const FELIX_AERIAL_SOURCE={
  flight:[[0,35,-63,13,7,14,43,-55,11,76,34,2,16],[.15,69,-99,11,18,20,30,-52,0,80,35,3,18],[.36,130,-89,11,54,17,17,-35,-12,69,51,8,12],[.53,185,-66,12,87,15,10,-32,-5,60,57,8,10],[.69,232,-40,16,70,21,12,-18,2,57,52,5,7],[.85,278,1,15,31,34,20,-5,13,54,45,4,4],[1,312,24,17,-36,56,30,13,24,46,52,0,15]],
  land:[[0,-48,24,17,-36,56,30,13,24,46,52,0,15],[.34,-31,19,34,-23,55,34,10,21,38,42,0,11],[.72,-7,0,23,15,39,17,-8,20,33,30,0,9],[1,0,-12,13,21,22,8,-15,20,24,26,4,8]]
 };
+
+const clock={prep:[0,.12],flight:[.12,1.2],land:[1.32,.26]};
+const keys=Object.entries(FELIX_AERIAL_SOURCE).flatMap(([stage,frames],i)=>{
+ const [start,span]=clock[stage];
+ return frames.slice(i?1:0).map(([t,pitch,...pose])=>[start+t*span,pitch+(stage==='land'?360:0),...pose]);
+});
+const secants=keys.slice(1).map((b,i)=>{const a=keys[i];return b.slice(1).map((v,j)=>(v-a[j+1])/(b[0]-a[0]));});
+const tangents=keys.map((k,i)=>k.slice(1).map((_,j)=>{
+ if(i===0||i===keys.length-1)return 0;
+ const a=secants[i-1][j],b=secants[i][j];
+ if(a*b<=0)return 0;
+ const h0=k[0]-keys[i-1][0],h1=keys[i+1][0]-k[0],w0=2*h1+h0,w1=h1+2*h0;
+ return (w0+w1)/(w0/a+w1/b);
+}));
+export function sampleFelixSmoothAerial(stage,progress){
+ const window=clock[stage];if(!window)return null;
+ const [start,span]=window,t=start+span*Math.max(0,Math.min(1,Number(progress)||0));
+ let j=1;while(j<keys.length-1&&t>keys[j][0])j++;
+ const a=keys[j-1],b=keys[j],h=b[0]-a[0],u=(t-a[0])/h,u2=u*u,u3=u2*u;
+ return a.slice(1).map((v,k)=>(2*u3-3*u2+1)*v+(u3-2*u2+u)*h*tangents[j-1][k]+(-2*u3+3*u2)*b[k+1]+(u3-u2)*h*tangents[j][k]);
+}
+
 function sourceAerialAllowed(){
  if(typeof window==='undefined')return true; // native local QA entry
  try{return window.parent!==window&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent.withWorldAccess?.(window)===true;}
@@ -108,7 +130,7 @@ export function createFelixLocomotion(T,{mesh,group,boneAliases={},dashAerial=so
  function update(dt,{speed=0,dash=false,air=false,jumpHeight=0,jumpCount=0,verticalSpeed=0,airDash=false,dashJump=null,blocked=false,gaitPhase=null}={}){
   dt=clamp(Number(dt)||0,0,.05);speed=Math.max(0,Number(speed)||0);
   const next=blocked?'ground':dashJump?'skill-'+dashJump.stage:air?(airDash?'rush':jumpCount>=2?'double':'jump'):'ground';
-  if(next!==mode){from=capture();age=0;dashRecoveryAge=dashAerial!=='stock'&&mode==='skill-land'&&next==='ground'&&!blocked?0:Infinity;if(next==='skill-prep')lead=Math.cos(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.cos(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
+  if(next!==mode){const continuous=dashAerial==='source'&&(mode==='skill-prep'&&next==='skill-flight'||mode==='skill-flight'&&next==='skill-land');from=continuous?null:capture();age=0;dashRecoveryAge=dashAerial!=='stock'&&mode==='skill-land'&&next==='ground'&&!blocked?0:Infinity;if(next==='skill-prep')lead=Math.cos(phase*Math.PI*2)>=0?1:-1;else if(next==='skill-flight'&&!mode.startsWith('skill-'))lead=Math.cos(phase*Math.PI*2)>=0?1:-1;if(next==='ground'&&lastAir)landing=0;mode=next;}
   age+=dt;landing+=dt;dashRecoveryAge+=dt;lastAir=air;
   const moving=mode==='ground'&&!blocked&&speed>.09;
   const mix=(v,target)=>v+(target-v)*(1-Math.exp(-12*dt));
@@ -135,7 +157,7 @@ export function createFelixLocomotion(T,{mesh,group,boneAliases={},dashAerial=so
     [0,26,16,-32,55,23,18,32],[.30,20,36,-20,50,35,9,24],
     [.65,4,21,14,32,16,-12,18],[1,-12,8,22,18,6,-15,20]
    ],p);
-   const source=dashAerial!=='stock'&&Object.hasOwn(FELIX_AERIAL_SOURCE,kind)?samplePose(FELIX_AERIAL_SOURCE[kind],p):null;
+   const source=dashAerial==='source'?sampleFelixSmoothAerial(kind,p):null;
    const [kickHip,kickKnee,pushHip,pushKnee,lean,kickArm,pushArm]=source?source.slice(1,8):pose;
    aerialRoll=source?front*source[0]*rad:flight?front*Math.PI*2*smooth((p-.025)/.94):0;
    // Keep shoulder, pelvis and face forward; the only whole-body rotation is pitch.
@@ -188,6 +210,16 @@ export function createFelixLocomotion(T,{mesh,group,boneAliases={},dashAerial=so
    const p=clamp(Number(dashJump.progress)||0,0,1),min=bodyFloorY(),margin=.015*Math.sin(Math.PI*p);
    const needed=Number.isFinite(min)?Math.max(0,soleFloor+margin-min):0;
    aerialClearance=Math.max(needed,aerialClearance*Math.exp(-18*dt));
+
+   // Blend the visual shoe support height over takeoff/landing instead of
+   // immediately exchanging floor guards. Motion authority stays in the world.
+   const edge=dashAerial==='source'?Math.max(1-smooth(p/.10),smooth((p-.82)/.18)):0;
+   if(edge>0){
+    const gap=skillSoleOffset();
+    const jumpY=Math.max(0,Number(jumpHeight)||0)/Math.max(.001,parentScale);
+    if(Number.isFinite(gap))aerialClearance+=(jumpY-gap-aerialClearance)*edge;
+   }
+
    group.position.y+=aerialClearance;landingContact=null;
   }else if((mode==='skill-land'||mode==='skill-prep')&&!air&&Number.isFinite(soleFloor)){
    aerialClearance=0;

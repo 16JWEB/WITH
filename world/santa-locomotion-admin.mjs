@@ -1,5 +1,5 @@
 // Santa V4: distance-based ground gait, with mesh-sole contact in bind space.
-import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=felix-aerial-tested-392';
+import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=santa-skeleton-alias-406';
 import {humanGroundDashCycle,humanGroundDashFoot,solveHumanLeg} from './human-ground-dash.mjs';
 export function createSantaLocomotion(T,{mesh,group,freshRig=false}){
  const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),X=V().set(1,0,0);

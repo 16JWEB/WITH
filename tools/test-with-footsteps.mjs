@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {createFootstepsStore,detectPriorWorld,footprintDay} from '../world/with-footsteps.mjs';
+import {createFootstepsStore,detectPriorWorld,footprintDay,watchDanceFinish} from '../world/with-footsteps.mjs';
 const data=new Map(),storage=()=>({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});
 const old=Date.UTC(2026,11,17,16),now=Date.UTC(2026,11,20,12);
 const store=createFootstepsStore({storage,clock:()=>now});
@@ -17,6 +17,15 @@ assert.deepEqual(await store.read({portalLearned:true,wallet:{readCloneLessonDat
 assert.equal(footprintDay(old),'2026.12.18');
 const admin=createFootstepsStore({admin:true,storage,clock:()=>now});admin.noteFirstWorld();admin.notePortal();
 assert.equal((await admin.read({portalLearned:true})).every(r=>r.at===now),true);
+let finishes=0,active=true;
+const audio=new EventTarget();Object.assign(audio,{duration:25,currentTime:0,seeking:false,played:{length:1,start:()=>0,end:()=>25}});
+watchDanceFinish(audio,{canPlay:()=>active,loop:true,finished:()=>finishes++});
+audio.currentTime=24;audio.dispatchEvent(new Event('timeupdate'));audio.currentTime=.1;audio.dispatchEvent(new Event('timeupdate'));audio.dispatchEvent(new Event('ended'));
+assert.equal(finishes,1);
+audio.played={length:1,start:()=>22,end:()=>25};watchDanceFinish(audio,{canPlay:()=>active,loop:true,finished:()=>finishes++});
+audio.currentTime=24;audio.dispatchEvent(new Event('timeupdate'));audio.currentTime=.1;audio.dispatchEvent(new Event('timeupdate'));audio.dispatchEvent(new Event('ended'));assert.equal(finishes,1);
+audio.played={length:1,start:()=>0,end:()=>25};active=false;audio.dispatchEvent(new Event('ended'));assert.equal(finishes,1);
+store.noteDance({duet:true});store.noteDance();assert.equal((await store.read()).filter(r=>r.kind==='dance'||r.kind==='duet').length,2);
 data.set(store.key,'bad');assert.equal(store.noteFirstWorld(),false);assert.equal(data.get(store.key),'bad');
 if(!process.env.WITH_TEST_DEPS){console.log('Footstep storage model passed');process.exit(0);}
 const deps=process.env.WITH_TEST_DEPS,root=process.cwd(),origin='http://with-footsteps.local';
@@ -46,7 +55,9 @@ try{
    const dates=await f.locator('#stage').evaluate(async()=>{const m=await import('/world/with-coin.js?v=footsteps-256');const w=m.createWorldWallet({canAccess:()=>true,canUseCloneLessons:()=>true});try{
     const fund=await w.earn({source:'event',id:'footsteps-fixture',amount:5500});
     const a=await w.purchaseCloneLesson(1,2000),u=await w.useCloneBook(1),p=await w.purchaseCloneLesson(2,3000),hist=await w.readCloneLessonDates();
-    return {ok:fund.ok&&a.ok&&u.ok&&p.ok,dates:hist.learnedDates,states:hist.states};
+    const scores=[];for(let i=1;i<=7;i++)scores.push((await w.settleGamePlay('word-catch','footstep-test-'+i,'normal',{correct:i,attempted:10})).ok);
+    scores.push((await w.settleGamePlay('word-matching','footstep-matching-1','normal',{correct:3,attempted:4})).ok);
+    return {ok:fund.ok&&a.ok&&u.ok&&p.ok&&scores.every(Boolean),dates:hist.learnedDates,states:hist.states};
    }finally{w.dispose();}});
    assert.equal(dates.ok,true);assert.equal(dates.dates.length,1);assert(Number.isSafeInteger(dates.dates[0]));assert.deepEqual(dates.states.slice(0,2),['learned','owned']);
   }
@@ -56,6 +67,7 @@ try{
   assert.equal(await d.locator('[data-kind=portal]').count(),legacy?1:0);assert.equal(await d.locator('[data-kind=clone]').count(),legacy?1:0);if(legacy)assert.equal(await d.locator('[data-kind=clone]').textContent().then(t=>t.includes('분신술 1단계')),true);
   assert.equal(await d.getByRole('heading',{name:'날짜 미기록'}).count(),legacy?1:0);
   const fits=await d.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert.equal(fits,true);
+  if(legacy){await use(d.getByRole('button',{name:'미니게임 기록'}));const wc=d.locator('details').filter({hasText:'워드 캐치'}),wm=d.locator('details').filter({hasText:'워드 매칭'});await use(wc.locator('summary'));await use(wm.locator('summary'));assert.equal(await wc.locator('ol li').count(),5);assert.match(await wc.locator('ol li').first().textContent(),/1위 · 7회/);assert.equal(await wm.locator('ol li').count(),1);assert.match(await wc.locator('time').first().textContent(),/\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}/);}
   await use(d.getByRole('button',{name:'닫기'}));assert.equal(await d.isVisible(),false);assert.equal(await f.locator('#playerSettings').isVisible(),true);
   assert.deepEqual(errs,[]);await c.close();console.log((legacy?'PC historical record':'Mobile new visitor')+' passed');
  }

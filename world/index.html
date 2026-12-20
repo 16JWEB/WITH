@@ -458,7 +458,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {ferrisStairsIntercept}=await import('./ferris-stair-route.mjs?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
- const {createFootstepsStore,detectPriorWorld,createFootstepsDialog}=await import('./with-footsteps.mjs?v=1');
+ const {createFootstepsStore,detectPriorWorld,createFootstepsDialog,watchDanceFinish,rankPersonalGames}=await import('./with-footsteps.mjs?v=2');
  const footsteps=createFootstepsStore({admin:adminWorld,canAccess:worldAccess});
  const priorFootsteps=!!savedCheckpoint||detectPriorWorld(()=>localStorage,adminWorld);
  const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=3');
@@ -1743,6 +1743,7 @@ async function startArrest2Test(){
   if(!canPlay()||!await prepareSharedFormation('arrest2',canPlay))throw Error('분신 안무 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
+  watchDanceFinish(primedAudio,{canPlay,finished:()=>footsteps.noteDance()});
   arrest2TestDance=session;state.arrest2HeadBeatRevision=session.headBeatRevision??'none';state.arrest2UpperBodyRevision=session.upperBodyRevision??'none';state.arrest2CoreRevision=session.coreRevision??'none';state.arrest2PelvisRevision=session.pelvisRevision??'none';state.arrest2OverheadRevision=session.overheadRevision??'none';state.arrest2MeshTargetRevision=session.meshTargetRevision??'none';arrest2Notice('');state.arrest2State='playing';status.textContent='체포 춤';oldStatus=status.textContent;
  }catch(e){session?.stop();if(primedAudio){primedAudio.pause();primedAudio.removeAttribute('src');primedAudio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();fail('체포 재생 실패: '+e.message);}}
  finally{if(token===arrest2TestToken)arrest2Loading=false;}
@@ -1763,6 +1764,7 @@ async function startDuetTest(id,duetPlan=null,{neonPolish=true}={}){
   if(!canPlay()||!await prepareSharedFormation(id,canPlay,duetPlan,{neonPolish}))throw Error('분신 안무 준비 중 취소');
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,stageYaw:duetPlan?neonMidStageYaw(danceFormationLock):undefined,canPlay,primedAudio:audio,primedPlay,neonPolish,loop:true,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
+  watchDanceFinish(audio,{canPlay,loop:true,finished:()=>footsteps.noteDance({duet:!!duetPlan})});
   arrest2TestDance=session;state.duetState='playing';state.neonOpeningPalms=neonPolish?'candidate':'stock';status.textContent=duetPlan?'NEON 듀엣':track.name+' 춤';oldStatus=status.textContent;
  }catch(error){session?.stop();if(audio){audio.pause();audio.removeAttribute('src');audio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();syncDanceHeldItems?.(false);fail(error);}}
  finally{if(token===arrest2TestToken){arrest2Loading=false;pendingDuetId=null;}}
@@ -6254,7 +6256,9 @@ async function mountMojiriDance(){
    if(!firestarterPreparation)firestarterPreparation=(async()=>{
     const mod=await import('./firestarter-motion.mjs?v=neon-planted-389'),clip=await mod.loadFirestarterMotion();
     if(!worldAccess())throw Error('월드 연결이 종료됐습니다.');
+    const onMotionFinished=()=>footsteps.noteDance();
     firestarter=mod.createFirestarterWorldController(T,{rig,limbs:articulatedRig.limbs,clip,body:bodyMesh,moveRoot:moveFirestarterRoot,heightAt:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');}});
+    const motionTick=firestarter.tick;firestarter.tick=(...args)=>{const active=motionTick(...args);if(!active&&firestarter.sampleTime>=mod.FIRESTARTER_DURATION)onMotionFinished();return active;};
     return firestarter;
    })().finally(()=>{firestarterPreparation=null;});
    return firestarterPreparation;
@@ -6429,7 +6433,7 @@ try{
   form.addEventListener('submit',e=>{e.preventDefault();if(save.disabled)return;try{const p=store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint(p);refreshProfileHud(p);message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   const journalButton=dialog.querySelector('[data-footsteps]');
-  const journal=createFootstepsDialog({doc:document,read:()=>footsteps.read({portalLearned:portalBook.unlocked,wallet:withCoinWallet}),onClose:()=>journalButton.focus({preventScroll:true})});
+  const journal=createFootstepsDialog({doc:document,read:()=>footsteps.read({portalLearned:portalBook.unlocked,wallet:withCoinWallet}),readRanks:async()=>{const r=await withCoinWallet?.readGameResults();if(!r?.ok)throw Error('game history unavailable');return rankPersonalGames(r.results);},onClose:()=>journalButton.focus({preventScroll:true})});
   journalButton.addEventListener('click',()=>{if(worldAccess()&&dialog.open)void journal.open();});
   for(const event of ['keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
   dialog.addEventListener('close',()=>{refreshProfileHud();canvas.focus({preventScroll:true});});

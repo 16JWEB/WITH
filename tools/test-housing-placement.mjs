@@ -10,7 +10,7 @@ const other={...sample,offset:-4};
 const store=new Map(),storage=()=>({setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)??null});
 let has=false;const wallet={readHousingWindow:async()=>({ok:true,owned:has})};
 assert.equal(validateWindowPlacement(room,sample).ok,true);
-assert.equal(validateWindowPlacement(room,{...sample,wall:'west'}).ok,false);
+assert.equal(validateWindowPlacement(room,{...sample,wall:'west'}).ok,true);
 assert.equal(validateWindowPlacement(room,{...sample,offset:2.5}).reason,'entrance');
 assert.equal(validateWindowPlacement(room,{...sample,offset:10.5}).reason,'wall-edge');
 assert.equal(validateWindowPlacement(room,{...sample,offset:4.1}).reason,'invalid');

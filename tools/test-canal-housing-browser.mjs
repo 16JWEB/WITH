@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'')+(u.searchParams.has('floor2')?'&housingFloor=2':'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
-  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(prefix+'portal-spellbook.v1')+',"learned");localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
+  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(admin?'WITH.admin.portal-spellbook.v1':'WITH.world.portal-spellbook.v1')+',"learned");'+(u.searchParams.has('fresh')?'':'localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');')+'window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
  }
  const file=path.resolve(repo,'.'+rel+(rel.endsWith('/')?'index.html':''));
  assert(file.startsWith(repo+path.sep));
@@ -26,14 +26,16 @@ const server=createServer(async(req,res)=>{
  if(file===path.join(repo,'world','index.html')){
   const needle=' function tryBenchTap(e){'.trimStart();
   const hook=`window.__housingQ={
-   get mounted(){return Boolean(housingGlass);},get renders(){return housingView?.renders??0;},
+   get mounted(){return housingGlass.size>0;},get renders(){return [...housingGlass.values()].reduce((n,v)=>n+v.view.renders,0);},
    get roofIcon(){return scene.getObjectByName('Canal Housing Entrance')?.position.toArray();},
    get guide(){return scene.getObjectByName('Housing district 4 · visual guide only')?.children.map(c=>c.type);},
    gift(state){localStorage.setItem(christmasGiftStore.key,state);christmasGiftStore.read();player.position.set(christmasGift.label.x,groundHeightAt(christmasGift.label.x,christmasGift.label.z),christmasGift.label.z);return requestChristmasGift();},
    get floor(){return housingRoom?{level:housingFloor,elevator:!!housingLift,limit:housingRoom.limit,y:player.position.y,doors:doors.map(x=>x.id)}:null;},
    faceLift(){player.position.set(housingLift.front.x,0,housingLift.front.z+.80);yaw=viewYaw=0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);},
+   get route(){return {activeMap,houseId,doorIds:doors.map(x=>x.id),hasPortal:portalBook.unlocked,loading:loading.hidden};},
+   faceEntrance(){const d=doors.find(q=>q.id==='east-south');if(!d)return false;player.position.set(d.front.x,groundHeightAt(d.front.x,d.front.z),d.front.z);yaw=viewYaw=d.side===-1?Math.PI:0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);return true;},
    nearBot(){const x=housingManager.x+1.15,z=housingManager.z-.7;player.position.set(x,0,z);yaw=viewYaw=0;distance=viewDistance=5;pitch=viewPitch=.24;followCamera(0,true);},
-   faceWindow(){const w=housingGlass.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
+   faceWindow(){const w=housingGlass.get('glass-window').model.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
   };`;
   const html=bytes.toString('utf8');assert(html.includes(needle));bytes=html.replace(needle,hook+needle);
  }
@@ -74,7 +76,7 @@ try{
   await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level==='+target),'arrived '+target+'F');
  }
 
- for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
+ if(!process.env.WITH_ONLY_HOME_NEW)for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
   await cmd('Emulation.setDeviceMetricsOverride',{width:run.touch?820:1180,height:run.touch?440:800,deviceScaleFactor:1,mobile:run.touch});
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:run.touch,maxTouchPoints:run.touch?2:1});
   await cmd('Page.navigate',{url:origin+'/housing-test'+run.query});
@@ -181,6 +183,43 @@ try{
   }else{
    const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
    assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
+    const select=(id,act)=>JSON.stringify('[data-window-sku="'+id+'"][data-window-action="'+act+'"]');
+    await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingTabShop").click();return true');
+    assert.equal(await frame('return [...d.querySelectorAll("[data-housing-interior]")].map(x=>x.textContent).join(",")'),'창문,바닥재,벽재,천장재');
+    const pixels='((c)=>{if(!c||c.hidden)return 0;const a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<a.length;i+=16)h=(Math.imul(h,31)+a[i]+a[i+1]*257+a[i+2]*65535)>>>0;return h; })';
+    for(const [category,a,b] of [['floors','oak-herringbone','slate-tile'],['walls','sage-panels','ivory-plaster'],['ceilings','light-oak-beams','blue-coffer']]){
+     await frame('d.querySelector("[data-housing-interior='+category+']").click();return true');
+     const renders=[];
+     for(const id of ['default',a,b]){
+      renders.push(await frame('d.querySelector("[data-finish-id='+id+']").click();return '+pixels+'(d.querySelector("#housingFinishPreview"))'));
+     }
+     assert.ok(renders.every(Boolean)&&new Set(renders).size===3,'Distinct finish previews: '+category);
+    }
+    await frame('d.querySelector("#housingTabFurniture").click();return true');
+    const furnitureHashes=[];
+    for(const id of ['fireplace','lit-tree','sage-sofa','brass-mirror','oval-rug']){
+     furnitureHashes.push(await frame('d.querySelector("[data-furniture-preview='+id+']").click();return '+pixels+'(d.querySelector("#housingFurnitureFigure canvas"))'));
+    }
+    assert.ok(furnitureHashes.every(Boolean)&&new Set(furnitureHashes).size===5,'Distinct in-game furniture previews');
+    await frame('d.querySelector("#housingTabShop").click();return true');
+    const skus=[['glass-window',500],['glass-window-medium',1000],['glass-window-large',1500]];
+    let total=0,lastCoverage=0;
+    for(const [id,price] of skus){
+     const preview=select(id,'preview'),buy=select(id,'buy');
+     await until(()=>frame('return !d.querySelector('+buy+').disabled'),'sized SKU active '+id);
+     await frame('d.querySelector('+preview+').click();return true');
+     const painted=await frame('const p=d.querySelector("#housingWindowPreview"),c=p.querySelector("canvas"),a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let changed=0;for(let i=0;i<a.length;i+=4)if(a[i]!==a[0]||a[i+1]!==a[1]||a[i+2]!==a[2])changed++;return !p.hidden&&!c.hidden&&changed');
+     assert.ok(painted>1000&&painted>lastCoverage,'real scaled model preview '+id);lastCoverage=painted;
+     await frame('d.querySelector('+buy+').click();return true');await confirmInWorld();total+=price;
+     await until(()=>frame('return d.querySelector('+buy+').textContent==="구매 완료"'),'sized SKU owned '+id);
+    }
+    assert.equal(total,3000);
+    assert.match(await frame('return d.querySelector("#housingShopBalance").textContent'),/17,000/);
+    const sell=select('glass-window-large','sell');await frame('d.querySelector('+sell+').click();return true');await confirmInWorld();
+    await until(()=>frame('return d.querySelector("#housingShopBalance").textContent.includes("18,500")'),'L exact refund');
+    assert.equal(await frame('return d.querySelector('+select('glass-window-medium','buy')+').textContent'),"구매 완료");
+    await frame('d.querySelector("#housingClose").click();return true');
+    console.log('Test mobile-emulated manager: S/M/L rendered previews, separate purchases and exact large refund.');
    const purchases=await frame("return (async()=>{const m=await import('/world/with-coin.js');const a=m.createAdminWallet({canAccess:()=>true}),b=m.createAdminWallet({canAccess:()=>true});try{let before=(await a.readHousingFloor()).balance;if(before<5000){await a.earn({source:'event',id:'floor-fixture',amount:5000});before=(await a.readHousingFloor()).balance;}return {before,results:await Promise.all([a.purchaseHousingFloor(5000),b.purchaseHousingFloor(5000)])};}finally{a.dispose();b.dispose();}})()");
    assert.equal(purchases.results.filter(x=>x.ok&&!x.duplicate).length,1);
    assert.equal(purchases.results.filter(x=>x.ok&&x.duplicate).length,1);
@@ -193,6 +232,7 @@ try{
 
   }
  }
+ if(!process.env.WITH_ONLY_HOME_NEW){
  await cmd('Emulation.setDeviceMetricsOverride',{width:1180,height:800,deviceScaleFactor:1,mobile:false});
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cmd('Page.navigate',{url:origin+'/housing-test?outside'});
@@ -214,6 +254,40 @@ try{
   await frame('d.querySelector("#christmasGiftDialog button").click();return true');
  }
  console.log('Christmas welcome gift: split item labels, owned suffix, no duplicate/free boilerplate');
+ }
+ // Fresh host alias has a separate storage origin, leaving the legacy fixtures intact.
+ const freshOrigin=origin.replace('127.0.0.1','localhost');
+ await cmd('Page.navigate',{url:freshOrigin+'/housing-test?floor2&fresh'});
+ await until(()=>frame(ready),'fresh direct URL guards basic house even if 2F requested');
+ assert.equal(await frame('return w.__housingQ.floor'),null);
+ assert.equal(await frame('return new URL(w.location.href).searchParams.has("house")'),false);
+ async function firstHouse({mobile,admin}){
+  await cmd('Emulation.setDeviceMetricsOverride',{width:mobile?820:1180,height:mobile?440:800,deviceScaleFactor:1,mobile});
+  await cmd('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?2:1});
+  await cmd('Page.navigate',{url:freshOrigin+'/housing-test?outside'+(admin?'&admin':'')});
+  await until(()=>frame(ready),'fresh exterior');
+  const button=mobile?'#touchInteract':'#houseAction',selector=JSON.stringify(button),kind=admin?'createAdminWallet':'createWorldWallet';
+  const tx=body=>frame("return (async()=>{const m=await import('/world/with-coin.js');const account=m."+kind+"({canAccess:()=>true});try{"+body+"}finally{account.dispose();}})()");
+  if(!admin){
+   assert.equal((await tx('return await account.purchaseHousingHome(1000);')).code,'insufficient');
+   assert.equal((await tx("return await account.earn({source:'event',id:'home-fixture',amount:1000});")).ok,true);
+  }
+  const before=await tx('return await account.readHousingHome();');assert.equal(before.owned,false);
+  assert.equal(await frame('return w.__housingQ.faceEntrance()'),true,JSON.stringify(await frame('return {uid:w.location.href,scene:w.__housingQ.route,parent:location.href}')));
+  try{await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="집 구매하기"'),'new player sees purchase '+kind,10000);}catch(e){console.log(await frame('return {url:w.location.href,button:d.querySelector('+selector+')?.outerHTML,other:d.querySelector("#houseAction")?.outerHTML}'));throw e;}
+  await frame('d.querySelector('+selector+').click();return true');await confirmInWorld(false);
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance);
+  await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();
+  await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'purchase changes entry label');
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+  const duplicates=await Promise.all([tx('return await account.purchaseHousingHome(1000);'),tx('return await account.purchaseHousingHome(1000);')]);
+  assert.ok(duplicates.every(x=>x.duplicate&&x.balance===before.balance-1000));
+  await frame('d.querySelector('+selector+').click();return true');
+  await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level===1'),'owned player enters purchased home');
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+ }
+ await firstHouse({mobile:false,admin:false});await firstHouse({mobile:true,admin:true});
+ console.log('Basic ownership: fresh direct URL blocked, 1,000 charge once, themed cancellation, desktop/mobile exterior purchase then entry; legacy fixtures retained.');
  assert.deepEqual(errors,[]);assert.deepEqual(nativePrompts,[]);
 }finally{
  ws?.close();chrome.kill();server.closeAllConnections();server.close();

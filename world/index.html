@@ -449,7 +449,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=retarget-410');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=housing-starter-411');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -486,6 +486,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
  const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=4-canal-door');
+ const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=1');
  const validHouse=(id,winter=true)=>['with-fashion','motion-academy'].includes(id)?(worldAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
@@ -500,10 +501,10 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  try{const u=new URL(location.href);u.search=mapParams.toString();if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch{}
  const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
  const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
- // The plaza-side cottage is the game house on both maps; the southeast winter cottage is Motion Academy.
- const isGameHouse=indoors&&houseId==='east-north',isFashion=indoors&&houseId==='with-fashion',isAcademy=indoors&&(houseId==='motion-academy'||(winter&&!adminWorld&&houseId==='east-south'));
+ // The canal house uses the shared cottage shell on both worlds. The academy keeps its own entrance.
+ const isGameHouse=indoors&&houseId==='east-north',isFashion=indoors&&houseId==='with-fashion',isAcademy=indoors&&houseId==='motion-academy',isHousingHome=indoors&&isCanalHome(houseId,winter);
  const restoreCheckpoint=!arrivalRequested&&!mapParams.has('fromHouse')&&savedCheckpoint?.map===activeMap&&savedCheckpoint?.house===(houseId||null)?savedCheckpoint:null;
- if(indoors||winter){const title=indoors?(isGameHouse?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):isFashion?(winter?'위드패션 · 크리스마스점':'위드패션 · 초원점'):isAcademy?'모션 아카데미':'목조 주택 내부'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}else{document.title='WITH · '+findMap(activeMap).name;}
+ if(indoors||winter){const title=indoors?(isGameHouse?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):isFashion?(winter?'위드패션 · 크리스마스점':'위드패션 · 초원점'):isAcademy?'모션 아카데미':isHousingHome?HOUSING_HOME_NAME:'목조 주택 내부'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}else{document.title='WITH · '+findMap(activeMap).name;}
  let withCoinWallet=null,adminCoinCounter=null,cloneLessonPrices=[],reagentProducts={};
  if(adminWorld&&hasAdminAccess())try{({createBalanceCounter:adminCoinCounter}=await import('./with-coin-effects.js?v=2'));}catch(e){console.warn('Coin counter unavailable',e);}
  // Read-only HUD uses the same administrator wallet as the inventory; no new grants or storage.
@@ -593,7 +594,7 @@ const {createWalkableGround,questPresentation,paintQuestMarker}=await import('./
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null;
+let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null,housingManager=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -656,7 +657,7 @@ if(indoors){
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=hall60-2':'./game-house-room-release.js?v=hall60-2');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
- const premiumRoom=!!room;room??=buildCottageRoom(T);const roomGround=createWalkableGround(room.heightAt??(()=>0));groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}roomGround.add(room.walkableSurfaces);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
+ const premiumRoom=!!room;room??=buildCottageRoom(T);if(isHousingHome)housingManager=buildHousingManager(T,room);const roomGround=createWalkableGround(room.heightAt??(()=>0));groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}roomGround.add(room.walkableSurfaces);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
  else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf,room.shellCeiling);
@@ -777,7 +778,7 @@ if(winter&&worldAccess()){
  try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}
 }
 fieldSpawn={...spawn};
-doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=4-outdoor-support'),import('./with-fashion-room-admin.js?v=area200-1')]);doors.push(fashionDoor(squareSpec(winter).shop));}if(academyEntrance)doors.push(academyEntrance);const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:adminWorld&&winter&&exit.id==='east-south'&&exit.side===-1?Math.PI:0};
+doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=4-outdoor-support'),import('./with-fashion-room-admin.js?v=area200-1')]);doors.push(fashionDoor(squareSpec(winter).shop));}if(academyEntrance)doors.push(academyEntrance);const housingEntrance=doors.find(d=>isCanalHome(d.id,winter));if(housingEntrance)scene.add(buildHousingEntranceIcon(T,housingEntrance));const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:isCanalHome(exit.id,winter)&&exit.side===-1?Math.PI:0};
 }
 if(!indoors){
  startupStep='시간과 날씨';
@@ -1875,8 +1876,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const sitCopy=b=>interactionCopy('앉기',seatLabel(b)+'에 앉기');
  const moveCancelCopy=interactionCopy('이동 취소');
  function doorCopy(d){
-  const name=(d.id==='motion-academy'||winter&&!adminWorld&&d.id==='east-south')?'모션 아카데미':d.id==='with-fashion'?'위드패션':d.id==='east-north'?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):'주택';
-  return indoors?interactionCopy('나가기',name+'에서 나가기'):interactionCopy('들어가기',name+'에 들어가기');
+  const name=d.id==='motion-academy'?'모션 아카데미':isCanalHome(d.id,winter)?HOUSING_HOME_NAME:d.id==='with-fashion'?'위드패션':d.id==='east-north'?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):'주택';
+  return indoors?interactionCopy('나가기',name+'에서 나가기'):interactionCopy(isCanalHome(d.id,winter)?'⌂ 들어가기':'들어가기',name+'에 들어가기');
  }
  function gameCopy(c){const name=c===matchingArcade?'워드 매칭':c===alchemyArcade?'워드 연금술사':c===catchArcade?(adminWorld?'캐치캐치':'워드 캐치'):'Drop the Beat';return interactionCopy('게임하기',name+' 게임하기');}
  function paintInteraction(button,copy,shortcut=false){
@@ -1887,6 +1888,21 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(shortcut&&!button.hasAttribute('aria-keyshortcuts'))button.setAttribute('aria-keyshortcuts','F');
  }
 
+ const housingCopy=interactionCopy('집안 관리','하우징 관리봇: 집안 관리 열기');
+ const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs}):null;
+ function nearHousingManager(){return Boolean(housingUI&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingBench&&!pendingDoor&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&housingManager.near(player.position));}
+ function requestHousingManager(){return nearHousingManager()&&housingUI.open();}
+ const housingPoint=new T.Vector3();
+ function refreshHousingAction(){
+  if(!housingUI)return;
+  const show=!touchInteractionMedia.matches&&nearHousingManager();
+  housingUI.button.hidden=!show;if(!show)return;
+  housingPoint.set(housingManager.x,2.36,housingManager.z).project(camera);
+  const visible=Math.abs(housingPoint.x)<=.86&&Math.abs(housingPoint.y)<=.86&&Math.abs(housingPoint.z)<=1;
+  housingUI.button.style.left=visible?((housingPoint.x*.5+.5)*100)+'%':'50%';
+  housingUI.button.style.top=visible?((.5-housingPoint.y*.5)*100)+'%':'75%';
+ }
+ if(housingUI)housingUI.button.onclick=requestHousingManager;
  const giftAction=christmasGift?document.createElement('button'):null,giftPoint=new T.Vector3();
  let giftDialog=null;
  if(giftAction){
@@ -2631,6 +2647,7 @@ function refreshBenchAction(){
   if(!canUseDoor())return null;
   let best=null,bestDistance=Infinity;
   function consider(copy,point,run){const d=dist2(player.position,point);if(d<bestDistance){bestDistance=d;best={...copy,run};}}
+  if(nearHousingManager())consider(housingCopy,housingManager,requestHousingManager);
   if(nearWelcomeGift())consider(giftCopy,christmasGift,requestChristmasGift);
   if(nearMeadowWizard())consider(wizardCopy,meadowWizard,requestWizard);
   if(nearFashion())consider(fashionCopy,fashionClerk,requestFashion);
@@ -2664,7 +2681,7 @@ function tryBenchTap(e){
  requestBench(b,hit.point);
 }
 benchAction.addEventListener('click',()=>{if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(closestBench());refreshBenchAction();canvas.focus({preventScroll:true});});
-window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearWelcomeGift()){e.preventDefault();requestChristmasGift();return;}if(nearMeadowWizard()){e.preventDefault();requestWizard();return;}if(nearFashion()){e.preventDefault();requestFashion();return;}if(nearApprentice()){e.preventDefault();requestApprentice();return;}if(nearAcademy()){e.preventDefault();requestAcademy();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}if(!seat&&!document.querySelector('dialog[open]')&&(pendingDoor||nearDoor())){e.preventDefault();if(pendingDoor)cancelRoute();else requestDoor(nearDoor());return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
+window.addEventListener('keydown',e=>{if(worldShortcut(e)==='f'&&!e.repeat&&shortcutAllowed(e)){const ride=parkRideAction();if(ride){e.preventDefault();ride.run();return;}if(rideState)return;const lift=towerAction();if(lift){e.preventDefault();lift.run();return;}if(towerMode!=='ground')return;if(nearHousingManager()){e.preventDefault();requestHousingManager();return;}if(nearWelcomeGift()){e.preventDefault();requestChristmasGift();return;}if(nearMeadowWizard()){e.preventDefault();requestWizard();return;}if(nearFashion()){e.preventDefault();requestFashion();return;}if(nearApprentice()){e.preventDefault();requestApprentice();return;}if(nearAcademy()){e.preventDefault();requestAcademy();return;}if(allArcades.some(Boolean)&&(pendingArcade||nearArcade())&&!document.querySelector('dialog[open]')){e.preventDefault();if(pendingArcade)cancelRoute();else requestArcade();return;}if(!seat&&!document.querySelector('dialog[open]')&&(pendingDoor||nearDoor())){e.preventDefault();if(pendingDoor)cancelRoute();else requestDoor(nearDoor());return;}const b=closestBench();if(seat||pendingBench||b){e.preventDefault();if(seat)standUp();else if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();else requestBench(b);refreshBenchAction();}}});
 
 function key(e){return inputMap[e.key.toLowerCase()]||e.key}function press(k){if(rideState||rockActive&&(k==='Space'||k==='Shift'))return;interruptInventoryDance();standUp();cancelMagic();if(pendingRide||pendingBench||pendingDoor||pendingArcade)cancelRoute();if(!keys.has(k)){if(k==='Space')queuedJump=true;if(k==='Shift')queuedDash=true}keys.add(k)}function release(k){keys.delete(k);if(k==='Shift'&&!groundDashHeld()&&axelLanding)axelLanding.nextJump=false;}
 window.addEventListener('keydown',e=>{const k=key(e);if(!allowed.has(k)||e.target instanceof HTMLButtonElement&&k==='Space')return;if(e.ctrlKey||e.metaKey||e.altKey||e.target?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)||e.target?.closest?.('dialog[open]'))return;e.preventDefault();if(!e.repeat)press(k)});window.addEventListener('keyup',e=>release(key(e)));window.addEventListener('keydown',e=>{if(e.key==='Escape')cancelRoute()});function clear(stopDance=true){if(stopDance)interruptInventoryDance();cancelMagic();if(appearanceMode>=6)resetMochiElastic(mochiElastic);dashTrail.clear();windFX?.clear();skateWindFX?.clear();groundDash=null;resumeGroundDashSpeed=null;keys.clear();cancelRoute();endCamera();resetStick();resetJumpTouch();resetDashTouch();queuedJump=queuedDash=false}// UI focus changes may reset movement without cancelling an active dance.
@@ -3539,7 +3556,7 @@ function followCamera(dt,instant=false){
   focus.copy(goal);
  }else{
   camera.position.set(focus.x+dx*actualCameraDistance,Math.max(towerCameraActive?orbitFloor:CAMERA_GROUND_Y,focus.y+dy*actualCameraDistance),focus.z+dz*actualCameraDistance);if(terrainMesh)camera.position.y=Math.max(camera.position.y,groundHeightAt(camera.position.x,camera.position.z)+CAMERA_GROUND_Y);camera.lookAt(focus);
- }updateWorldViewVisibility();if(mapParams.has('cameraVerify')&&stage.dataset.zoomHeight){const crown=new T.Vector3(player.position.x,player.position.y+Number(stage.dataset.zoomHeight),player.position.z).project(camera);stage.dataset.zoomCrownScreenY=String(crown.y);stage.dataset.zoomActual=String(actualCameraDistance);}updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
+ }updateWorldViewVisibility();if(mapParams.has('cameraVerify')&&stage.dataset.zoomHeight){const crown=new T.Vector3(player.position.x,player.position.y+Number(stage.dataset.zoomHeight),player.position.z).project(camera);stage.dataset.zoomCrownScreenY=String(crown.y);stage.dataset.zoomActual=String(actualCameraDistance);}updateLocalShadows();fashionUpdate?.(t,player.position);expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);refreshGiftAction();refreshWizardAction();refreshFashionAction();refreshAcademyAction();refreshApprenticeAction();if(touchInteractionMedia.matches)refreshTouchInteraction();else{refreshHouseAction();refreshHousingAction();refreshArcadeAction();if(!touchInteract.hidden)touchInteract.hidden=true;}refreshTowerButton();refreshParkRideButton();
 }
 
 

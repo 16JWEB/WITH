@@ -9,7 +9,7 @@ let html=await fs.readFile(path.join(root,'world/index.html'),'utf8');
 html=html.replace(" touchInteract.addEventListener('click',()=>{", `
  window.motionFixture={
   setup(){refreshCloneLearned=async()=>true;danceOwned.add('firestarter');danceOwned.add('arrest2');},
-  async summon(ids){applyCloneLearned(4);cloneSettings.count=ids.length;selectCloneGroup(1);const members=cloneSettings.layouts[cloneSettings.formation-1].members;ids.forEach((id,i)=>members[i].character=id);setCloneFormation(ids.length);},
+  async summon(ids){applyCloneLearned(4);cloneSettings.count=ids.length;selectCloneGroup(1);const members=cloneSettings.members??cloneSettings.layouts[cloneSettings.formation-1].members;ids.forEach((id,i)=>members[i].character=id);setCloneFormation(ids.length);},
   play(id){playWorldDance(id);},stop(){stopMojiriDance(true);},shop(){openMotion(true);},
   state(){return {active:!!arrest2TestDance?.active||!!mojiriDance?.active,id:arrest2TestDance?.danceId??(arrest2TestDance?.active?'arrest2':danceMode),time:arrest2TestDance?.time??mojiriDance?.sampleTime,cloneFormation,cloneLearnedTier,fire:document.documentElement.dataset.firestarterState,arrest:document.documentElement.dataset.arrest2State,duet:document.documentElement.dataset.duetState,error:document.documentElement.dataset.arrest2Error||document.documentElement.dataset.duetError,hint:document.querySelector('#skillHint')?.textContent,clones:formationClones.map(c=>({id:c.id,ready:!!c.model||!!c.native,pose:!!c.sharedPose,visible:c.root.visible,error:c.error})),frame:formationDanceFrame};}
  };

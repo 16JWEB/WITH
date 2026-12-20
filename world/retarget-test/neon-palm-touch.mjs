@@ -1,7 +1,7 @@
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-410';
-import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-410';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
-import {bindNeonPalmMeet} from './neon-palm-meet.mjs?v=retarget-410';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
+import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {bindNeonPalmMeet} from './neon-palm-meet.mjs?v=retarget-421';
 
 const ease=(t,a,b)=>{
     const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*u*(u*(u*6-15)+10);

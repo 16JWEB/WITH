@@ -1,5 +1,5 @@
-import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-410';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
+import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 
 // Run after every authored layer. Move the visual carrier only if a measured
 // sole would penetrate the terrain. Never pull a swing foot or a jump down.

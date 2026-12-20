@@ -1,12 +1,12 @@
 import {createStageFootContactPlan} from '../common-stage-foot-contact.mjs';
-import {canonicalSides,createCanonicalRetargetTimeline,frameTiming,anatomicalBasis,solveAxisRotation} from './retarget-pose-core.mjs?v=retarget-410';
-import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=retarget-410';
-import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=retarget-410';
+import {canonicalSides,createCanonicalRetargetTimeline,frameTiming,anatomicalBasis,solveAxisRotation} from './retarget-pose-core.mjs?v=retarget-421';
+import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=retarget-421';
+import {bindArrest2Head,loadArrest2Head} from './arrest2-head-track.mjs?v=retarget-421';
 // Direct source-to-PMX adapter: no Leni model, animation, or proportions.
 // All source points and manual teaching cues are shared; target bind dimensions stay native.
-import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs?v=retarget-410';
+import {createArrestV006Native,arrestV006FootPitch,arrestV006Enabled} from './arrest2-v006-review.mjs?v=retarget-421';
 import {ARREST2_SOURCE,inIntervals} from '../arrest2-source-metadata.mjs?v=arrest-support-v004';
-import {bindArrestHandCues,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-410';
+import {bindArrestHandCues,aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
 export async function bindPmxArrest2Source(T,rig,canPlay=()=>true,{mapping={},reviewClearance=true}={}){
  const [clip,headTrack]=await Promise.all([loadArrestLandmarkMotion(T),loadArrest2Head()]);
  if(clip.fps!==60||clip.count!==2472||!canPlay())throw Error('Invalid or cancelled Arrest2 source');

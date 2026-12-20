@@ -1,10 +1,12 @@
-import {bindDanceFloor} from './dance-surface-constraints.mjs?v=retarget-410';
+import {bindDanceAttachments} from './dance-attachments.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {bindDanceFloor} from './dance-surface-constraints.mjs?v=retarget-421';
 // One runtime entry point. World, inventory, shop, preview and formation supply
 // the selected character's rig and a time from their existing audio clock.
 import {SHARED_DANCE_MASTERS} from '../shared-dance-masters.mjs?v=neon-planted-389';
 import {assertMeasuredDanceRigBinding} from '../dance-rig-calibration.mjs?v=common-dance-369';
-import {ensureDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-410';
-import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-410';
+import {ensureDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-421';
 import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 
 export async function createDancePose(T,options){
@@ -14,9 +16,11 @@ export async function createDancePose(T,options){
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);
  assertMeasuredDanceRigBinding(profile,original);
+ const attachments=profile.family==='compact'?null:bindDanceAttachments(T,original,resolveDanceSkeleton(original,profile.mapping).mapping);
  let pose;
+ try{
  if(master.rules==='arrest2'){
-  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=retarget-410');
+  const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=retarget-421');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
  }else if(master.rules==='firestarter'){
   const clip=options.clip??await loadFirestarterMotion();
@@ -24,10 +28,16 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=retarget-410');
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=retarget-421');
   pose=await createDuetPose(T,{...options,canPlay,neonPolish:options.neonPolish===true});
  }
- if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}
+ }catch(error){attachments?.dispose();throw error;}
+ if(!canPlay()){pose.dispose();attachments?.dispose();throw Error('안무 재생 준비 중 취소');}
+ if(attachments){
+  const apply=pose.apply.bind(pose),dispose=pose.dispose.bind(pose);
+  pose.apply=t=>{attachments.sync();apply(t);attachments.deform();};
+  pose.dispose=()=>{try{dispose();}finally{attachments.dispose();}};
+ }
  try{return bindDanceFloor(T,pose,options,profile);}
  catch(error){pose.dispose();throw error;}
 }

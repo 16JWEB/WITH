@@ -5,7 +5,7 @@ export const GAMST_ITEMS=Object.freeze([
 ]);
 const tau=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createGamstItem(T,id,model,sample,compact=false,refined=true){
- const root=new T.Group();root.name='Avatar · '+id;
+ const root=new T.Group();root.name='Avatar · '+id;root.userData.danceAttachment=id==='gamst-goggles'?'face':'hands';
  const mat=(color,roughness=.64)=>new T.MeshStandardMaterial({color,roughness,metalness:0});
  const blue=mat(0x299fc2,.76),edge=mat(0x2188a9,.8),yellow=mat(0xffdc83,.7),red=mat(0xe95339),orange=mat(0xf68b39);
  const mesh=(geo,material,parent=root)=>{const m=new T.Mesh(geo,material);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;};

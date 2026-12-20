@@ -1,9 +1,9 @@
 // 023 B: restrained shoe-grounded settle while lowering the raised arm.
 // The reference actually lifts the free shoe. Correct only excess clearance
 // of the lower sampled sole; shoulder motion, knee pose and cadence stay intact.
-import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-410';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
-import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-410';
+import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-421';
 
 const ease=(t,a,b)=>{
     const x=Math.max(0,Math.min(1,(t-a)/(b-a)));

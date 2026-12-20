@@ -136,7 +136,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:36px;padding:4px 7px;background:#654e85;color:#fff;border:1px solid #ac95cf;border-radius:6px';row.append(b);
  }
  if(showTestControls){
-  const santa=document.createElement('button');santa.type='button';santa.textContent='산타 이동 테스트';
+  const santa=document.createElement('button');santa.type='button';santa.textContent='산타';
   santa.style.cssText='grid-column:1/-1;min-height:40px;padding:6px 9px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';row.append(santa);
   santa.onclick=()=>void selectTestCharacter('santa');
  }

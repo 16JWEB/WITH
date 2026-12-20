@@ -16,7 +16,7 @@ import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-planted-38
 
 import {withNeonOpeningAndPalms} from './neon-opening-palm-review.mjs?v=2';
 import {bridgeNeonWalkoff} from './neon-walkoff-bridge.mjs';
-import {bindNeonWalkoffPlant} from './neon-walkoff-plant.mjs';
+import {bindNeonWalkoffPlant} from './neon-walkoff-plant.mjs?v=heel-transfer-400';
 const cache=new Map(), previewCache=new Map();
 export function loadDuetMotion(id){
     const track=DUET_TRACKS[id];
@@ -65,7 +65,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-release-398');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=public-clones-neon-step-400');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,neonPolish});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

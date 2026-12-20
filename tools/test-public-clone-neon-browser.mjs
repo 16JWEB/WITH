@@ -34,6 +34,11 @@ try{
    const f=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));if(!f.startsWith(root+path.sep))return r.abort();return await send(f);
   }catch(e){return r.fulfill({status:404,body:e.message});}
  });
+ await ctx.addInitScript(()=>{
+  const OriginalAudio=window.Audio;
+  window.Audio=function(src){const a=new OriginalAudio(src);if(String(src).includes('NEON-upload-audio'))window.__cloneNeonAudio=a;return a;};
+  window.Audio.prototype=OriginalAudio.prototype;
+ });
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/host');
  const w=page.frameLocator('#world');
@@ -110,6 +115,10 @@ try{
  await w.locator('html[data-duet-state="playing"],html[data-duet-state="error"]').waitFor({state:'attached',timeout:50000});
  assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing',await w.locator('html').getAttribute('data-duet-error')??'');
  assert.equal((await frame.evaluate(()=>window.__cloneState())).duet,true);
+ await frame.evaluate(()=>{const a=window.__cloneNeonAudio; if(!a||a.duration<24)throw Error('Live NEON media unavailable');a.currentTime=22.20;});
+ await frame.waitForFunction(()=>window.__cloneNeonAudio?.currentTime>=24, null, {timeout:15000});
+ assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing');
+ assert.equal((await frame.evaluate(()=>window.__cloneState())).duet,true);
  await frame.evaluate(()=>window.__stopNeon());
  await frame.evaluate(()=>location.reload()).catch(()=>{});
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
@@ -123,5 +132,5 @@ try{
  await inv.getByText('듀엣을 추려면 분신이 필요해요.').waitFor();
  assert.equal((await wallet()).balance,3500);
  assert.deepEqual(errors,[]);
- console.log('Official clone browser passed: quest requirement, exact tiers, receipt, learning, cap, non-admin appearance, paid duet, reload and dismiss');
+ console.log('Official clone browser passed: quest requirement, exact tiers, receipt, learning, cap, non-admin appearance, paid duet through walk-off, reload and dismiss');
 }finally{await browser.close();}

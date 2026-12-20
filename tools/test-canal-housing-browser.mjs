@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'')+(u.searchParams.has('floor2')?'&housingFloor=2':'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
-  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(prefix+'portal-spellbook.v1')+',"learned");localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
+  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(prefix+'portal-spellbook.v1')+',"learned");'+(u.searchParams.has('fresh')?'':'localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');')+'window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
  }
  const file=path.resolve(repo,'.'+rel+(rel.endsWith('/')?'index.html':''));
  assert(file.startsWith(repo+path.sep));
@@ -235,6 +235,38 @@ try{
   await frame('d.querySelector("#christmasGiftDialog button").click();return true');
  }
  console.log('Christmas welcome gift: split item labels, owned suffix, no duplicate/free boilerplate');
+ // Fresh host alias has a separate storage origin, leaving the legacy fixtures intact.
+ const freshOrigin=origin.replace('127.0.0.1','localhost');
+ await cmd('Page.navigate',{url:freshOrigin+'/housing-test?floor2&fresh'});
+ await until(()=>frame(ready),'fresh direct URL guards basic house even if 2F requested');
+ assert.equal(await frame('return w.__housingQ.floor'),null);
+ assert.equal(await frame('return new URL(w.location.href).searchParams.has("house")'),false);
+ async function firstHouse({mobile,admin}){
+  await cmd('Emulation.setDeviceMetricsOverride',{width:mobile?820:1180,height:mobile?440:800,deviceScaleFactor:1,mobile});
+  await cmd('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:mobile?2:1});
+  await cmd('Page.navigate',{url:freshOrigin+'/housing-test?outside'+(admin?'&admin':'')});
+  await until(()=>frame(ready),'fresh exterior');
+  const button=mobile?'#touchInteract':'#houseAction',selector=JSON.stringify(button),kind=admin?'createAdminWallet':'createWorldWallet';
+  const tx=body=>frame("return (async()=>{const m=await import('/world/with-coin.js');const account=m."+kind+"({canAccess:()=>true});try{"+body+"}finally{account.dispose();}})()");
+  if(!admin){
+   assert.equal((await tx('return await account.purchaseHousingHome(1000);')).code,'insufficient');
+   assert.equal((await tx("return await account.earn({source:'event',id:'home-fixture',amount:1000});")).ok,true);
+  }
+  const before=await tx('return await account.readHousingHome();');assert.equal(before.owned,false);
+  await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="집 구매하기"'),'new player sees purchase');
+  await frame('d.querySelector('+selector+').click();return true');await confirmInWorld(false);
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance);
+  await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();
+  await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'purchase changes entry label');
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+  const duplicates=await Promise.all([tx('return await account.purchaseHousingHome(1000);'),tx('return await account.purchaseHousingHome(1000);')]);
+  assert.ok(duplicates.every(x=>x.duplicate&&x.balance===before.balance-1000));
+  await frame('d.querySelector('+selector+').click();return true');
+  await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level===1'),'owned player enters purchased home');
+  assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance-1000);
+ }
+ await firstHouse({mobile:false,admin:false});await firstHouse({mobile:true,admin:true});
+ console.log('Basic ownership: fresh direct URL blocked, 1,000 charge once, themed cancellation, desktop/mobile exterior purchase then entry; legacy fixtures retained.');
  assert.deepEqual(errors,[]);assert.deepEqual(nativePrompts,[]);
 }finally{
  ws?.close();chrome.kill();server.closeAllConnections();server.close();

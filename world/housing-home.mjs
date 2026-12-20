@@ -2,7 +2,7 @@ export const HOUSING_HOME_NAME='별빛운하 주택';
 export const isCanalHome=(id,winter)=>winter&&id==='east-south';
 export const HOME_TIERS=Object.freeze([100,150,200,300]);
 export const DEFAULT_HOME_LAYOUT=Object.freeze({
- schemaVersion:1, tier:100, manager:Object.freeze({x:-2.35,z:8.1}), interiorDoor:Object.freeze({wall:'south',offset:0})
+ schemaVersion:1, tier:100, manager:Object.freeze({x:-10.25,z:10,yaw:3*Math.PI/4}), interiorDoor:Object.freeze({wall:'south',offset:0})
 });
 
 export function buildHousingEntranceIcon(T,door){
@@ -16,7 +16,7 @@ export function buildHousingEntranceIcon(T,door){
  icon.name='Canal Housing Entrance';icon.position.set(door.x,3.18,door.z+door.side*.28);icon.scale.set(.78,.78,1);return icon;
 }
 export function buildHousingManager(T,room,layout=DEFAULT_HOME_LAYOUT){
- const {x,z}=layout.manager,root=new T.Group();root.name='Housing Manager';root.position.set(x,0,z);room.root.add(root);
+ const {x,z,yaw=0}=layout.manager,root=new T.Group();root.name='Housing Manager';root.position.set(x,0,z);root.rotation.y=yaw;room.root.add(root);
  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.55,...extra});
  const brass=material(0xcf9b55,{metalness:.42}),blue=material(0x25445c),trim=material(0x23303c),lamp=material(0xffd990,{emissive:0xe5a448,emissiveIntensity:.75});
  const add=(geometry,mat,x,y,z)=>{const mesh=new T.Mesh(geometry,mat);mesh.position.set(x,y,z);root.add(mesh);return mesh;};

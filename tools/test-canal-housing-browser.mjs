@@ -11,7 +11,7 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),rel=decodeURIComponent(u.pathname);
  if(rel==='/housing-test'){
   const admin=u.searchParams.has('admin'),outside=u.searchParams.has('outside'),academy=u.searchParams.has('academy');
-  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-2.35,z:9.55,heading:Math.PI};
+  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-9.1,z:9.35,heading:Math.PI};
   const house=outside?null:academy?'motion-academy':'east-south';
   const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:Math.PI,pitch:.28,distance:6}:null};
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'');

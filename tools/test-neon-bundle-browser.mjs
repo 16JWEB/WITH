@@ -60,6 +60,7 @@ try{
  await inv.evaluate(el=>el.close());
  let shop=await openAcademy();
  let buy=shop.locator('[data-dance-product="neon-ab"] button');
+ await shop.locator('[data-dance-product="neon-ab"] button:enabled').waitFor();
  assert.equal(await shop.locator('button.dance-buy:enabled').count(),1);
  await buy.waitFor();
  assert.match(await buy.textContent(),/3,000/);
@@ -96,7 +97,7 @@ try{
  await frame.evaluate(()=>location.reload()).catch(()=>{});
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  inv=await openDance();
- assert.equal(await inv.getByRole('button',{name:'NEON B',exact:true}).isEnabled(),true);
+ await inv.locator('button[aria-label="NEON B"]:enabled').waitFor();
  assert.equal((await wallet()).balance,500);
  assert.deepEqual(errors,[]);
  console.log('Official world browser passed: non-admin lock, real academy catalog, insufficient/cancel/payment, one receipt, A/B animation playback, no-clone guidance, reload persistence');

@@ -5,7 +5,7 @@ import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=2';
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=15-royal-public';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
-const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching']);
+const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching','sled']);
 const validInt=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=code=>({ok:false,code});
 const blank=()=>({id:'wallet',balance:0,revision:0});
@@ -195,7 +195,7 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
   });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});try{channel?.postMessage({type:'changed'});}catch{}}return r;}catch(e){return fail('storage');}
  }
  async function mutate(kind,input){
-  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test')return fail('invalid');
+  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test'||input.source==='sled'&&(database!==ADMIN_WALLET_DB||kind!=='earn'||input.amount>15))return fail('invalid');
   const op={source:input.source,id:input.id,amount:input.amount};
   if(op.source==='shop'&&(op.id.startsWith('fashion-v1:')||op.id.startsWith('dance-v1:')||op.id.startsWith('polymorph-v1:')||op.id.startsWith('housing-expansion-v1:')||op.id.startsWith('housing-window-v1:')))return fail('invalid');
   try{const d=await getDB();if(disposed||!access())return fail('denied');

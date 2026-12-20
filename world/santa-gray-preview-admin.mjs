@@ -72,7 +72,7 @@ export async function openSantaGrayPreview(T, {canAccess, anchor}) {
   renderer.domElement.style.cssText='display:block;width:100%;height:100%';view.append(renderer.domElement);
   scene=new T.Scene();scene.background=new T.Color(0x697482);camera=new T.PerspectiveCamera(34,1,size*.001,size*12);
   scene.add(mesh,new T.HemisphereLight(0xf5f7ff,0xb6a69b,2.0));
-  const key=new T.DirectionalLight(0xfff1de,2.6);key.position.copy(center).addScaledVector(new T.Vector3(1,1,2),size);key.target.position.copy(center);scene.add(key,key.target);
+  const keyLight=new T.DirectionalLight(0xfff1de,2.6);keyLight.position.copy(center).addScaledVector(new T.Vector3(1,1,2),size);keyLight.target.position.copy(center);scene.add(keyLight,keyLight.target);
   const rim=new T.DirectionalLight(0xbcdcff,1.7);rim.position.copy(center).addScaledVector(new T.Vector3(-1,.4,-2),size);rim.target.position.copy(center);scene.add(rim,rim.target);
   for(const [b] of buttons)b.disabled=false;
   try{sessionStorage.setItem('WITH.admin.santa-gray-review.v2',key);}catch{}code.value='';form.hidden=true;form.style.display='none';

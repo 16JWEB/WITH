@@ -775,18 +775,7 @@ export function buildExpansion(T,winter){
   const rim=new T.MeshBasicMaterial({color:0xffcf70,side:T.DoubleSide,toneMapped:false});
   const line=(w,d,x,z)=>{const m=new T.Mesh(new T.PlaneGeometry(w,d),rim);m.rotation.x=-Math.PI/2;m.position.set(x,.085,z);m.renderOrder=2;guide.add(m);};
   for(const s of [-1,1]){line(2*h,.38,cx,cz+s*h);line(.38,2*h,cx+s*h,cz);}
-  // A lightweight, camera-facing sign at the eastern approach, no collision or light source.
-  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  if(ctx){
-   ctx.fillStyle='#332b43';ctx.fillRect(12,12,1000,232);
-   ctx.strokeStyle='#ffcf70';ctx.lineWidth=10;ctx.strokeRect(17,17,990,222);
-   ctx.textAlign='center';ctx.fillStyle='#fff0cd';ctx.font='bold 72px sans-serif';ctx.fillText('하우징 예정 구역',512,112);
-   ctx.fillStyle='#e7d7b7';ctx.font='36px sans-serif';ctx.fillText('04  ·  72 × 72',512,185);
-   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-   const sign=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false}));
-   sign.position.set(-43,3.5,-3);sign.scale.set(9,2.25,1);guide.add(sign);
-  }
+
  }
  // Each section owns its batches, so Three.js can frustum-cull them individually.
  const cells=new Map(),size=24;

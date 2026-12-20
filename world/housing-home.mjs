@@ -14,7 +14,7 @@ export function buildHousingEntranceIcon(T,door){
  c.strokeStyle='#fff2c9';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.stroke();
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
  const icon=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,toneMapped:false,fog:false}));
- icon.name='Canal Housing Entrance';icon.position.set(door.x,3.18,door.z+door.side*.28);icon.scale.set(.78,.78,1);return icon;
+ icon.name='Canal Housing Entrance';icon.position.set(door.x,6.82,door.z-door.side*2.78);icon.scale.set(.92,.92,1);return icon;
 }
 export function buildHousingManager(T,room,layout=DEFAULT_HOME_LAYOUT){
  const {x,z,yaw=0}=layout.manager,root=new T.Group();root.name='Housing Manager';root.position.set(x,0,z);root.rotation.y=yaw;room.root.add(root);

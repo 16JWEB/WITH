@@ -1,20 +1,29 @@
 import {buildStarlightCanals} from './starlight-canal.mjs?v=13-string-halo-camera';
-import {ADMIN_WINTER_DISTRICTS} from './christmas-layout-release.js?v=17-shared-canal';
+import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT} from './christmas-layout-release.js?v=17-shared-canal';
 const HOUSE=ADMIN_WINTER_DISTRICTS.find(p=>p.id==='east-south');
-const FRAME_DEPTH=.18,FRAME_BORDER=.115,EXTERIOR_HALF_WIDTH=3.35,EXTERIOR_FACADE_OFFSET=2.8;
+const FRAME_DEPTH=.18,FRAME_BORDER=.115;
 const finite=x=>Number.isFinite(x);
-export function exteriorWindowAnchor({wall,offset,roomHalf,centerY}){
- if(wall!=='south'||![offset,roomHalf,centerY].every(finite)||roomHalf<4||Math.abs(offset)>roomHalf||!HOUSE)return null;
- const face=HOUSE.facingZ??1;
- return {x:HOUSE.x+face*offset/roomHalf*EXTERIOR_HALF_WIDTH,y:centerY,z:HOUSE.z+face*EXTERIOR_FACADE_OFFSET,face};
+// House local +Z is its front. The existing south entry/window therefore
+// faces world -Z at this cottage; offset is never silently mirrored in storage.
+const WALLS=new Map([
+ ['south',{x:0,z:1,yaw:Math.PI,span:3.35,facade:2.8}],
+ ['north',{x:0,z:-1,yaw:0,span:3.35,facade:2.8}],
+ ['east',{x:1,z:0,yaw:-Math.PI/2,span:2.8,facade:3.38}],
+ ['west',{x:-1,z:0,yaw:Math.PI/2,span:2.8,facade:3.38}],
+]);
+export function exteriorWindowAnchor({wall='south',offset,roomHalf,centerY}){
+ const side=WALLS.get(wall);
+ if(!side||![offset,roomHalf,centerY].every(finite)||roomHalf<4||Math.abs(offset)>roomHalf||!HOUSE)return null;
+ const face=HOUSE.facingZ??1,dx=side.x*face,dz=side.z*face,along=face*offset/roomHalf*side.span;
+ return {x:HOUSE.x+dx*side.facade+(side.z?along:0),y:centerY,z:HOUSE.z+dz*side.facade+(side.x?along:0),face,dx,dz};
 }
-export function buildHousingViewWindow(T,{offset,roomHalf,width=2.4,height=1.8,centerY=2.45}){
- const wall='south';
+export function buildHousingViewWindow(T,{wall='south',offset,roomHalf,width=2.4,height=1.8,centerY=2.45}){
  if(!exteriorWindowAnchor({wall,offset,roomHalf,centerY})||![width,height].every(v=>finite(v)&&v>0))return null;
- const root=new T.Group();
- root.name='Placed canal-view glass window';root.position.set(offset,centerY,roomHalf-.117);root.rotation.y=Math.PI;
+ const root=new T.Group(),side=WALLS.get(wall),depth=roomHalf-.117;
+ root.name='Placed exterior-view glass window';
+ root.position.set(side.x?side.x*depth:offset,centerY,side.z?side.z*depth:offset);root.rotation.y=side.yaw;
  const pane=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({color:0x597d9b}));
- pane.name='Canal exterior live glass';pane.position.z=.005;root.add(pane);
+ pane.name='Live exterior glass';pane.position.z=.005;root.add(pane);
  const shade=new T.MeshStandardMaterial({color:0x624833,roughness:.68});
  const cream=new T.MeshStandardMaterial({color:0xbda57e,roughness:.48});
  const box=new T.BoxGeometry(1,1,1);
@@ -44,9 +53,41 @@ export function disposeHousingViewWindow(spec){
 function exteriorScene(T,compact){
  const scene=new T.Scene();
  scene.background=new T.Color(0x172c4c);scene.fog=new T.FogExp2(0x213a5d,.022);
- const winterSnow=new T.Mesh(new T.PlaneGeometry(156,108),new T.MeshStandardMaterial({color:0xe3eef5,roughness:.94}));
- winterSnow.rotation.x=-Math.PI/2;winterSnow.position.set(HOUSE.x,-.022,HOUSE.z-18);
- scene.add(winterSnow);
+ // Deliberately omit the owning cottage: its wall would cover this aperture.
+ // Keep actual neighboring canal meshes and winter-layout geometry; no skybox
+ // photo, imaginary buildings, avatars, or second full-world simulation.
+ const layout=expansionLayout(true);
+ const standard=color=>new T.MeshStandardMaterial({color,roughness:.94});
+ const snow=standard(0xe3eef5),road=standard(0xaeb5bf),border=standard(0x858d9d);
+ function ground(w,d,mat,x,z,y){
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,d),mat);
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);scene.add(mesh);return mesh;
+ }
+ ground(layout.limit*2,layout.limit*2,snow,0,0,-.022);
+ for(const p of layout.roads){
+  const distance=Math.hypot(Math.max(0,Math.abs(p.x-HOUSE.x)-p.w/2),Math.max(0,Math.abs(p.z-HOUSE.z)-p.d/2));
+  if(distance>70)continue;
+  ground(p.w+(p.axis==='z'?.6:.35),p.d+(p.axis==='x'?.6:.35),border,p.x,p.z,.005+(p.axis==='x'?.0008:0));
+  ground(p.w,p.d,road,p.x,p.z,.016+(p.axis==='x'?.001:0));
+ }
+ const terrain=new T.SphereGeometry(1,9,6),stone=standard(0xa4b0bf),drift=standard(0xf3f8ff);
+ for(const [features,mat,base] of [[layout.rocks,stone,.055],[layout.banks,drift,-.015]]){
+  const nearby=features.filter(p=>Math.hypot(p.x-HOUSE.x,p.z-HOUSE.z)<60);
+  if(!nearby.length)continue;
+  const mesh=new T.InstancedMesh(terrain,mat,nearby.length),dummy=new T.Object3D();
+  nearby.forEach((p,i)=>{
+   dummy.position.set(p.x,base,p.z);dummy.scale.set(p.r,p.h,p.r*.81);dummy.rotation.y=i*.55;
+   dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+  });
+  scene.add(mesh);
+ }
+ // Winter's actual roadside orb locations, represented by low-poly emissive
+ // shells here (no additional shadowed lights in the window pass).
+ const glow=new T.MeshBasicMaterial({color:0xffd497,toneMapped:false});
+ for(const p of winterLayout().lamps.filter(p=>Math.hypot(p.x-HOUSE.x,p.z-HOUSE.z)<64)){
+  const orb=new T.Mesh(terrain,glow);
+  orb.position.set(p.x,STREET_ORB_HEIGHT,p.z);orb.scale.setScalar(.15);scene.add(orb);
+ }
  const canal=buildStarlightCanals(T,{compact:true});scene.add(canal.root);
  const sky=new T.HemisphereLight(0xb5d1ff,0x67738f,1.4);
  const light=new T.DirectionalLight(0xbcd7ff,1.15);
@@ -108,8 +149,8 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
   // true off-axis parallax through the matching window aperture.
   const squeeze=Math.min(1,4.25/dist),depth=dist*squeeze,x=eyeDelta.dot(vRight)*squeeze,y=eyeDelta.y*squeeze;
   const near=Math.max(.055,depth-.025),m=near/depth;
-  view.position.set(anchor.x-anchor.face*x,anchor.y+y,anchor.z-anchor.face*depth);
-  targetPoint.copy(view.position);targetPoint.z+=anchor.face;
+  view.position.set(anchor.x-anchor.dz*x-anchor.dx*depth,anchor.y+y,anchor.z+anchor.dx*x-anchor.dz*depth);
+  targetPoint.copy(view.position);targetPoint.x+=anchor.dx;targetPoint.z+=anchor.dz;
   view.lookAt(targetPoint);
   view.projectionMatrix.makePerspective((-spec.width/2-x)*m,(spec.width/2-x)*m,(spec.height/2-y)*m,(-spec.height/2-y)*m,near,76);
   view.projectionMatrixInverse.copy(view.projectionMatrix).invert();

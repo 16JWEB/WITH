@@ -489,8 +489,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess,!!savedCheckpoint||priorAvatar);
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
- const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=4-canal-door');
- const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=1');
+ const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=5-housing-expansion');
+ const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=2');
  const validHouse=(id,winter=true)=>['with-fashion','motion-academy'].includes(id)?(worldAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
@@ -598,7 +598,7 @@ const {createWalkableGround,questPresentation,paintQuestMarker}=await import('./
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
-let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null,housingManager=null;
+let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null,housingManager=null,housingTier=100;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
   ctx.fillStyle='#e8def5';ctx.fillRect(0,0,768,160);ctx.strokeStyle='#9d83be';ctx.lineWidth=7;ctx.strokeRect(8,8,752,144);ctx.fillStyle='#4f386f';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,384,80,720);
@@ -650,6 +650,7 @@ function rectangularRoomShell(o,dx,dy,dz,wanted,half,ceiling){
 }
 if(indoors){
  let room=null;
+ if(isHousingHome){const result=await withCoinWallet?.readHousingExpansion?.();housingTier=result?.ok?result.tier:100;}
  if(isAcademy)try{({buildApprenticeVisual:academyApprenticeBuilder}=await import('./academy-apprentice-visual.mjs?v=grounded-mages1'));}catch(e){console.warn('Human apprentice visual unavailable',e);}
  if(isAcademy)try{const {buildMotionAcademyRoom}=await import('./motion-academy-room.js?v=clearmirror2');let Reflector=null;try{({Reflector}=await import('three/addons/objects/Reflector.js'));}catch(e){console.warn('Academy mirror module unavailable',e);}room=buildMotionAcademyRoom(T,{winter,houseId,compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4,Reflector});}catch(e){console.warn('Motion Academy interior unavailable; using original room',e);}
  if(isFashion){const {buildFashionRoom}=await import('./with-fashion-room-admin.js?v=area200-1');if(!worldAccess())throw new Error('Fashion room access denied');room=buildFashionRoom(T,{compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});fashionClerk={...room.npc,near:room.nearNPC};fashionUpdate=room.update;}
@@ -661,12 +662,12 @@ if(indoors){
   const {buildGameHall}=await import(adminWorld?'./game-house-room-admin.js?v=hall60-2':'./game-house-room-release.js?v=hall60-2');
   if(worldAccess())room=buildGameHall(T,matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4);
  }catch(e){console.warn('Premium game hall unavailable; using original room',e);}
- const premiumRoom=!!room;room??=buildCottageRoom(T);if(isHousingHome)housingManager=buildHousingManager(T,room);const roomGround=createWalkableGround(room.heightAt??(()=>0));groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}roomGround.add(room.walkableSurfaces);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
+ const premiumRoom=!!room;room??=buildCottageRoom(T,isHousingHome?{tier:housingTier,houseId}:undefined);if(isHousingHome)housingManager=buildHousingManager(T,room);const roomGround=createWalkableGround(room.heightAt??(()=>0));groundHeightAt=roomGround.heightAt;if(isAcademy){academyCoach=decorateAcademy(room);academyApprentice=decorateApprentice(room);}roomGround.add(room.walkableSurfaces);scene.add(room.root);mapLimit=room.limit;spawn=room.spawn;obstacles.push(...(room.obstacles||[]));if(room.benches)benches.push(...room.benches);if(room.benchTargets)benchTargets.push(...room.benchTargets);
  interiorCameraLimit=room.cameraLimit||roomCameraLimit;academyWallBoundary=room.wallBoundary||null;
  if(room.academyInterior&&academyWallBoundary){interiorShellLimit=(o,dx,dy,dz,w)=>Math.min(academyWallBoundary.camera(o,dx,dz,w),dy>1e-6?Math.max(.05,(7.15-o.y)/dy):w);}
  else if(isFashion&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf,room.shellCeiling);
  else if(isGameHouse&&premiumRoom)interiorShellLimit=(o,dx,dy,dz,w)=>rectangularRoomShell(o,dx,dy,dz,w,room.shellHalf??14.57,room.shellCeiling??13.74);
- else interiorShellLimit=roomCameraLimit;
+ else interiorShellLimit=room.cameraLimit||roomCameraLimit;
  // Released games use the premium cabinets; unfinished games remain admin-only.
  let premiumArcades=null;
  if(isGameHouse&&worldAccess())try{
@@ -1895,7 +1896,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
 
  const housingCopy=interactionCopy('집안 관리','하우징 관리봇: 집안 관리 열기');
- const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs}):null;
+ const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,canAccess:worldAccess,onExpand:()=>{saveCheckpoint();location.reload();}}):null;
  function nearHousingManager(){return Boolean(housingUI&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingBench&&!pendingDoor&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&housingManager.near(player.position));}
  function requestHousingManager(){return nearHousingManager()&&housingUI.open();}
  const housingPoint=new T.Vector3();

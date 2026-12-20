@@ -36,10 +36,10 @@ try{
  const tab=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page');
  ws=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- let id=0;const pending=new Map(),errors=[];
- ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
+ let id=0;const pending=new Map(),errors=[],confirmations=[];
+ ws.onmessage=e=>{const x=JSON.parse(e.data);if(x.id){const p=pending.get(x.id);pending.delete(x.id);if(x.error)p.reject(Error(JSON.stringify(x.error)));else p.resolve(x.result);}else if(x.method==='Page.javascriptDialogOpening'){confirmations.push(x.params.message);void cmd('Page.handleJavaScriptDialog',{accept:true});}else if(x.method==='Runtime.exceptionThrown')errors.push(x.params.exceptionDetails.exception?.description||x.params.exceptionDetails.text);};
  const cmd=(method,params={})=>new Promise((resolve,reject)=>{const call=++id;const timer=setTimeout(()=>{pending.delete(call);reject(Error("Chrome timed out: "+method));},45000);pending.set(call,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({method,params,id:call}));});
- const evaljs=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
+ const evaljs=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
  const frame=code=>evaljs('(()=>{const f=document.querySelector("iframe"),d=f?.contentDocument,w=f?.contentWindow;if(!d||!w)return false;'+code+'})()');
  const ready='return d.querySelector("#loading")?.hidden&&d.querySelector("canvas")';
  await cmd('Page.enable');await cmd('Runtime.enable');
@@ -55,9 +55,37 @@ try{
   await frame('d.querySelector('+JSON.stringify(action)+').click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").matches(":modal")'),true);
   assert.match(await frame('return d.querySelector("#housingManagerDialog").textContent'),/실내 출입문 위치 변경 · 준비 중/);
-  await frame('d.querySelector("#housingManagerDialog button").click();return true');
+  await frame('d.querySelector("#housingClose").click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").open'),false);
   console.log(run.label+': shared interior, open/close housing manager');
+  if(!run.touch){
+   assert.equal(await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{const result=await w.earn({id:'housing-fixture',source:'event',amount:6500});return result.ok;}finally{w.dispose();}})()"),true);
+   await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
+   await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
+   assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
+   for(const tier of [150,200,300]){
+    const selector=JSON.stringify('[data-housing-tier="'+tier+'"]');
+    await until(()=>frame('return !d.querySelector('+selector+').disabled'),tier+' available');
+    await frame('d.querySelector('+selector+').click();return true');
+    await until(()=>frame('return d.querySelector('+selector+').textContent==="구매 완료"'),tier+' paid');
+    assert.equal(await frame('return d.querySelector('+selector+').disabled'),true);
+   }
+   await frame('d.querySelector("#housingTabShop").click();return true');
+   await until(()=>frame('return !d.querySelector("#housingWindowBuy").disabled'),'window available');
+   await frame('d.querySelector("#housingWindowBuy").click();return true');
+   await until(()=>frame('return d.querySelector("#housingWindowBuy").textContent==="구매 완료"'),'window paid');
+   assert.equal(await frame('return d.querySelector("#housingWindowBuy").disabled'),true);
+   const results=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
+   assert.equal(results[0].tier,300);assert.equal(results[0].balance,0);assert.equal(results[0].revision,5);assert.equal(results[1].owned,true);
+   assert.deepEqual(confirmations.map(s=>s.match(/[\d,]+ 위드코인/)[0]),['1,000 위드코인','2,000 위드코인','3,000 위드코인','500 위드코인']);
+   const before=await frame('return w.performance.timeOrigin');
+   await frame('d.querySelector("#housingClose").click();return true');
+   await until(()=>frame('return w.performance.timeOrigin!=='+before+'&&d.querySelector("#loading")?.hidden'),'reload expanded house');
+   console.log('official purchases: sequential 150/200/300%, purchased-only buttons, 500 coin window, zero balance');
+  }else{
+   const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
+   assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
+  }
  }
  await cmd('Emulation.setDeviceMetricsOverride',{width:1180,height:800,deviceScaleFactor:1,mobile:false});
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});

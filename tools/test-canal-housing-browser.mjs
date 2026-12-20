@@ -88,6 +88,12 @@ try{
   await frame('d.querySelector('+JSON.stringify(action)+').click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").matches(":modal")'),true);
   assert.equal(await frame('return d.querySelector("#housingManagerTitle").textContent'),'주택 - 확장단계: 기본 - 1층');
+  const frameRect='const q=d.querySelector("#housingManagerDialog").getBoundingClientRect();return [q.x,q.y,q.width,q.height]';
+  const baseRect=await frame(frameRect);assert.equal(Math.round(baseRect[1]),18,'dialog initial viewport top');
+  for(const tab of ['housingTabShop','housingTabExpand','housingTabFurniture','housingTabManage']){
+   await frame('d.querySelector("#'+tab+'").click();return true');
+   assert.deepEqual(await frame(frameRect),baseRect,'fixed dialog dimensions and top on '+tab);
+  }
   const hdr=await frame('const r=d.querySelector("#housingManagerDrag").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}');
   const beforeDrag=await frame('const r=d.querySelector("#housingManagerDialog").getBoundingClientRect();return {x:r.x,y:r.y}');
   const dx=run.touch?8:54,dy=35;

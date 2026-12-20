@@ -26,6 +26,7 @@ const server=createServer(async(req,res)=>{
  if(file===path.join(repo,'world','index.html')){
   const needle=' function tryBenchTap(e){'.trimStart();
   const hook=`window.__housingQ={
+   get ceilingRender(){return housingRoom?.root.children.some(x=>x.userData.housingCeilingLight==='amber-dome-pendant'&&x.children.some(c=>c.isPointLight));},
    get mounted(){return housingGlass.size>0;},get renders(){return [...housingGlass.values()].reduce((n,v)=>n+v.view.renders,0);},
    get roofIcon(){return scene.getObjectByName('Canal Housing Entrance')?.position.toArray();},
    get guide(){return scene.getObjectByName('Housing district 4 · visual guide only')?.children.map(c=>c.type);},
@@ -207,7 +208,7 @@ try{
    assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
     const select=(id,act)=>JSON.stringify('[data-window-sku="'+id+'"][data-window-action="'+act+'"]');
     await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingTabShop").click();return true');
-    assert.equal(await frame('return [...d.querySelectorAll("[data-housing-interior]")].map(x=>x.textContent).join(",")'),'창문,바닥재,벽재,천장재');
+    assert.equal(await frame('return [...d.querySelectorAll("[data-housing-interior]")].map(x=>x.textContent).join(",")'),'창문,바닥재,벽재,천장재,조명');
     const pixels='((c)=>{if(!c||c.hidden)return 0;const a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<a.length;i+=16)h=(Math.imul(h,31)+a[i]+a[i+1]*257+a[i+2]*65535)>>>0;return h; })';
     for(const [category,a,b] of [['floors','oak-herringbone','slate-tile'],['walls','sage-panels','ivory-plaster'],['ceilings','light-oak-beams','blue-coffer']]){
      await frame('d.querySelector("[data-housing-interior='+category+']").click();return true');
@@ -251,6 +252,36 @@ try{
    await until(()=>frame('return w.performance.timeOrigin!=='+beforeMobile+'&&d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.elevator'),'independent admin ownership loads');
    await pressLift(2,true);assert.equal((await snapshotFloor()).limit,11);await pressLift(1,true);
    console.log('Test mobile: independent 100% house, duplicate concurrent debit prevented, elevator operating both ways with touch.');
+   await frame('w.__housingQ.nearBot();return true');
+   await until(()=>frame('const b=d.querySelector("#touchInteract");return b&&!b.hidden&&b.textContent.includes("집안 관리");'),'near bot for lighting');
+   await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingTabShop").click();d.querySelector("[data-housing-interior=lights]").click();return true');
+   const readLightBalance='return (async()=>{const m=await import("/world/with-coin.js");const t=m.createAdminWallet({canAccess:()=>true});try{return (await t.readHousingInterior("amber-dome-pendant")).balance;}finally{t.dispose();}})()';
+   const initialLightBalance=await frame(readLightBalance);
+   for(const [id,price] of [['amber-dome-pendant',300],['moon-white-flush',500],['brass-starlight-chandelier',1000]]){
+    const base='[data-housing-interior-sku='+id+']',selector=JSON.stringify(base+' [data-housing-interior-action=buy]');
+    await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.disabled'),'light shop '+id);
+    await frame('d.querySelector("[data-ceiling-preview='+id+']").click();return true');
+    assert.ok(await frame('return '+pixels+'(d.querySelector("#housingLightPreview"))'),'actual model preview '+id);
+    await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();
+    await until(()=>frame('return d.querySelector('+JSON.stringify(base+' [data-housing-interior-action=sell]')+')'),'light purchased '+id);
+   }
+   assert.equal(await frame(readLightBalance),initialLightBalance-1800);
+   await frame('d.querySelector("#housingTabManage").click();d.querySelector("#housingPlace").click();return true');
+   await until(()=>frame('return d.querySelector("#avatarInventory")?.open&&d.querySelector("[data-ceiling-inventory=starter-ceiling-light]")'),'starter in inventory');
+   await frame('d.querySelector("[data-ceiling-inventory=starter-ceiling-light]").click();return true');
+   await until(()=>frame('return d.querySelector("[data-housing-ceiling-editor]")?.open'),'starter editor');
+   await frame('d.querySelector("[data-ceiling-action=reclaim]").click();return true');
+   await until(()=>frame('return JSON.parse(w.localStorage.getItem("WITH.admin.world.housing-starter-light.v1"))?.floors?.["1"]===null'),'starter reclaimed');
+   await frame('w.__housingQ.nearBot();return true');
+   await until(()=>frame('return !d.querySelector("#touchInteract")?.hidden'),'reopen inventory for premium');
+   await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingPlace").click();return true');
+   await until(()=>frame('return d.querySelector("[data-ceiling-inventory=amber-dome-pendant]")'),'pendant in inventory');
+   await frame('d.querySelector("[data-ceiling-inventory=amber-dome-pendant]").click();return true');
+   await until(()=>frame('return d.querySelector("[data-housing-ceiling-editor]")?.open'),'pendant editor');
+   await frame('d.querySelector("[data-ceiling-action=center]").click();d.querySelector("[data-ceiling-action=place]").click();return true');
+   await until(()=>frame('return JSON.parse(w.localStorage.getItem("WITH.admin.world.ceiling-lights.v1"))?.items?.some(p=>p.id==="amber-dome-pendant"&&p.x===0&&p.z===0)'),'pendant stored on ceiling');
+   assert.equal(await frame('return w.__housingQ.ceilingRender'),true,'paid ceiling object is rendered with light');
+   console.log('Lighting: 300/500/1000 and three previews, starter reclaim, explicit premium placement and real light.');
 
   }
  }
@@ -311,7 +342,7 @@ try{
  await firstHouse({mobile:false,admin:false});await firstHouse({mobile:true,admin:true});
  console.log('Basic ownership: fresh direct URL blocked, 1,000 charge once, themed cancellation, desktop/mobile exterior purchase then entry; legacy fixtures retained.');
  assert.deepEqual(errors,[]);assert.deepEqual(nativePrompts,[]);
-}finally{
+}catch(error){console.error("WORLD EXCEPTIONS",errors);throw error;}finally{
  ws?.close();chrome.kill();server.closeAllConnections();server.close();
  // Browser lives in an isolated, OS-managed temporary directory.
 }

@@ -1,7 +1,7 @@
 import {buildStarlightCanals} from './starlight-canal.mjs?v=14-house-swap';
-import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT} from './christmas-layout-release.js?v=18-canal-house-swap';
+import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT,buildWinterWindowLandmarks} from './christmas-layout-release.js?v=19-window-landmarks';
 const HOUSE=ADMIN_WINTER_DISTRICTS.find(p=>p.id==='east-south');
-const FRAME_DEPTH=.18,FRAME_BORDER=.115;
+const FRAME_DEPTH=.18,FRAME_BORDER=.115,EXTERIOR_FAR=104;
 const finite=x=>Number.isFinite(x);
 // House local +Z is its front. The exterior lot determines its world direction;
 // moving the home does not change stored interior wall or offset.
@@ -52,7 +52,7 @@ export function disposeHousingViewWindow(spec){
 }
 function exteriorScene(T,compact){
  const scene=new T.Scene();
- scene.background=new T.Color(0x172c4c);scene.fog=new T.FogExp2(0x213a5d,.022);
+ scene.background=new T.Color(0x172c4c);scene.fog=new T.Fog(0x213a5d,52,110);
  // Deliberately omit the owning cottage: its wall would cover this aperture.
  // Keep actual neighboring canal meshes and winter-layout geometry; no skybox
  // photo, imaginary buildings, avatars, or second full-world simulation.
@@ -88,7 +88,7 @@ function exteriorScene(T,compact){
   const orb=new T.Mesh(terrain,glow);
   orb.position.set(p.x,STREET_ORB_HEIGHT,p.z);orb.scale.setScalar(.15);scene.add(orb);
  }
- const canal=buildStarlightCanals(T,{compact:true});scene.add(canal.root);
+ const canal=buildStarlightCanals(T,{compact:true});scene.add(canal.root,buildWinterWindowLandmarks(T));
  const sky=new T.HemisphereLight(0xb5d1ff,0x67738f,1.4);
  const light=new T.DirectionalLight(0xbcd7ff,1.15);
  light.position.set(HOUSE.x-10,25,HOUSE.z-38);
@@ -123,7 +123,7 @@ function acquireExterior(T,renderer,compact){
 
 export function createHousingExteriorView(T,{renderer,camera,compact=false,isVisible=()=>true}){
  let spec=null,target=null,outside=null,last=-Infinity,dead=false,renders=0;
- const view=new T.PerspectiveCamera(55,1,.05,72),frustum=new T.Frustum();
+ const view=new T.PerspectiveCamera(55,1,.05,EXTERIOR_FAR),frustum=new T.Frustum();
  const center=new T.Vector3(),eyeDelta=new T.Vector3(),vRight=new T.Vector3(),vInside=new T.Vector3();
  const proj=new T.Matrix4(),targetPoint=new T.Vector3(),viewport=new T.Vector4(),scissor=new T.Vector4();
  function clearTexture(){
@@ -164,7 +164,7 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
   view.position.set(anchor.x-anchor.dz*x-anchor.dx*depth,anchor.y+y,anchor.z+anchor.dx*x-anchor.dz*depth);
   targetPoint.copy(view.position);targetPoint.x+=anchor.dx;targetPoint.z+=anchor.dz;
   view.lookAt(targetPoint);
-  view.projectionMatrix.makePerspective((-spec.width/2-x)*m,(spec.width/2-x)*m,(spec.height/2-y)*m,(-spec.height/2-y)*m,near,76);
+  view.projectionMatrix.makePerspective((-spec.width/2-x)*m,(spec.width/2-x)*m,(spec.height/2-y)*m,(-spec.height/2-y)*m,near,EXTERIOR_FAR);
   view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
   ready(spec);
   outside.data.canal.update(now/1000,view.position);

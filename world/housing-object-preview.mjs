@@ -1,3 +1,4 @@
+import {buildHousingCeilingLight} from './housing-ceiling-light-assets.mjs?v=1';
 import {buildHousingFurniture} from './housing-furniture.mjs?v=1';
 import {buildCottageRoom} from './cottage-room.js?v=8-finish-surfaces';
 import {createHousingFinishController} from './housing-finishes.mjs?v=1';
@@ -35,4 +36,12 @@ export function paintHousingFurniturePreview(T,renderer,id,canvas){
  const focus=Math.max(.16,item.height*.5),distance=Math.max(4.1,item.width*1.8,item.height*1.8);
  cam.position.set(distance*.55,focus+(id==='oval-rug'?distance*.85:distance*.27),distance);cam.lookAt(0,focus,0);
  try{return paintHousingObjectScene(T,renderer,scene,cam,canvas);}finally{asset.dispose();floorG.dispose();floorM.dispose();}
+}
+export function paintHousingCeilingPreview(T,renderer,id,canvas){
+ const asset=buildHousingCeilingLight(T,id,{preview:true,compact:true});if(!asset)return false;
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(36,canvas.width/canvas.height,.05,18);
+ scene.background=new T.Color(0x2b303b);cam.position.set(1.49,-1.22,2.24);cam.lookAt(0,-.50,0);
+ const key=new T.DirectionalLight(0xffe4b4,2.4);key.position.set(1,1.5,3);
+ scene.add(asset.root,key,new T.HemisphereLight(0xffedc9,0xc1c9d8,2.0));
+ try{return paintHousingObjectScene(T,renderer,scene,cam,canvas);}finally{asset.dispose();}
 }

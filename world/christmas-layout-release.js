@@ -54,6 +54,8 @@ export function winterLayout(){
 }
 const TAU=Math.PI*2;
 export const HERO_TREE_SCALE=3;
+const HERO_TREE_TIERS=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
+const HERO_TREE_GREENS=[0x284f49,0x356459,0x417363,0x2d5e52];
 const HERO_PLAZA_SCALE=2;
 const PROFILE=[[0,.75],[.055,.97],[.15,1],[.30,.91],[.47,.73],[.68,.48],[.84,.24],[1,.022]];
 function profile(y){for(let i=1;i<PROFILE.length;i++)if(y<=PROFILE[i][0]){const [a,r]=PROFILE[i-1],[b,s]=PROFILE[i];return r+(s-r)*((y-a)/(b-a));}return .022;}
@@ -354,7 +356,7 @@ export function buildChristmas(T){
  const clearBanks=banks.filter(([x,z,sx,sy,sz])=>Math.hypot(x,z)-Math.max(sx,sz)>9.05*HERO_PLAZA_SCALE&&!overlapsRink({x,z},Math.max(sx,sz))&&!(x<0&&Math.abs(z-(RINK.minZ-7))<2.4+sz)&&!lamps.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(sx,sz)+.4));const bankMesh=batch(sphere,snowCap,clearBanks.length);
  clearBanks.forEach(([x,z,sx,sy,sz,a],i)=>put(bankMesh,i,x,-.04,z,sx,sy,sz,a));
  // Same sculpted tier mesh is reused for every evergreen and the central hero tree.
- const heroTiers=[{y:1.18,r:3.58,h:3.23},{y:2.65,r:3.14,h:3.08},{y:4.12,r:2.70,h:2.92},{y:5.61,r:2.23,h:2.67},{y:7.02,r:1.80,h:2.48},{y:8.35,r:1.35,h:2.32},{y:9.65,r:.90,h:2.15}];
+ const heroTiers=HERO_TREE_TIERS;
  const layers=[],trunk=batch(new T.CylinderGeometry(.16,.28,1,12),wood,trees.length+1,true);
  trees.forEach(({x,z,h},i)=>{put(trunk,i,x,.72,z,1,1.44,1);const spheres=[];
   for(let j=0;j<4;j++){const y=h*(.15+j*.19),r=h*(.257-j*.047),height=h*.43,a=i*.71+j*.42;layers.push({x,y,z,r,h:height,a,hero:false});spheres.push({x,y:y+height*.43,z,r:Math.hypot(r*1.10,height*.42)});}
@@ -367,7 +369,7 @@ export function buildChristmas(T){
  for(let j=0;j<=6;j++){const y=trunkHeight*j/6,r=(.28-.12*j/6)*2.3*HERO_TREE_SCALE;heroSpheres.push({x:0,y,z:0,r});}
  heroTiers.forEach((l,i)=>{const a=i*.39;layers.push({...l,x:0,z:0,a,hero:true});heroEllipsoids.push({x:0,y:(l.y+l.h*.50)*HERO_TREE_SCALE,z:0,rx:l.r*1.12*HERO_TREE_SCALE,ry:l.h*.53*HERO_TREE_SCALE});});
  obstacles.push({x:0,z:0,r:trunkRadius,h:trunkHeight,cameraRadius:tree.r,cameraSpheres:heroSpheres,cameraEllipsoids:heroEllipsoids});
- const greens=[0x284f49,0x356459,0x417363,0x2d5e52].map(c=>new T.Color(c));
+ const greens=HERO_TREE_GREENS.map(c=>new T.Color(c));
  for(const hero of [false,true]){const ls=layers.filter(l=>l.hero===hero),N=hero?48:24,M=hero?16:10;if(!ls.length)continue;const foliage=batch(boughGeometry(T,false,N,M),pine,ls.length,true),caps=batch(boughGeometry(T,true,N,M),pineSnow,ls.length,true);ls.forEach((l,i)=>{put(foliage,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);foliage.setColorAt(i,greens[i%4]);put(caps,i,l.x,l.y,l.z,l.r,l.h,l.r,l.a);});if(hero){foliage.scale.setScalar(HERO_TREE_SCALE);caps.scale.setScalar(HERO_TREE_SCALE);}}
  // Lower branches stay full; white pillowed snow clumps add irregular soft edges to the hero tree.
  // Keep the detailed ornaments and tinsel in original local coordinates.
@@ -794,6 +796,33 @@ export function buildExpansion(T,winter){
 
 
  // Layout preview only: flat-world movement retained. Slope is a solid visual structure, not a playable ride.
+function buildWinterSledSlope(T,snow){
+  const verts=[],idx=[],nx=18,nz=24;
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-72+(u-.5)*31,z=-90+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;hill.name='Northwest winter sled slope';return hill;
+}
+// Exact visible slope and a low-cost version of the real central tree.
+// No full map, dawn clock, character, collision, ride, or light is created.
+export function buildWinterWindowLandmarks(T){
+ const root=new T.Group();
+ root.name='Winter window landscape landmarks';
+ root.add(buildWinterSledSlope(T,new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.82})));
+ const crown=new T.Group();crown.name='Central Christmas tree (window distance LOD)';
+ crown.scale.setScalar(HERO_TREE_SCALE);root.add(crown);
+ const stem=new T.Mesh(new T.CylinderGeometry(.16,.28,1,9),new T.MeshStandardMaterial({color:0x795744,roughness:.88}));
+ stem.position.y=1;stem.scale.set(2.3,2,2.3);crown.add(stem);
+ const dummy=new T.Object3D(),treeColors=HERO_TREE_GREENS.map(c=>new T.Color(c));
+ for(const snow of [false,true]){
+  const batch=new T.InstancedMesh(boughGeometry(T,snow,24,8),new T.MeshStandardMaterial({color:snow?0xe7f3ff:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:.88}),HERO_TREE_TIERS.length);
+  for(const [i,l] of HERO_TREE_TIERS.entries()){
+   dummy.position.set(0,l.y,0);dummy.scale.set(l.r,l.h,l.r);dummy.rotation.y=i*.39;dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);
+   if(!snow)batch.setColorAt(i,treeColors[i%treeColors.length]);
+  }
+  batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();crown.add(batch);
+ }
+ return root;
+}
  export function buildNorthPreview(T){
   const root=new T.Group(),obstacles=[];root.name='Winter northern districts';
   const snow=new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.82}),wood=new T.MeshStandardMaterial({color:0x946448,roughness:.85}),rail=new T.MeshStandardMaterial({color:0x75503a}),gold=new T.MeshStandardMaterial({color:0xffc06e,emissive:0xa85e16,emissiveIntensity:.4});
@@ -802,10 +831,7 @@ export function buildExpansion(T,winter){
   function solid(x,z,r,h){obstacles.push({x,z,r,h,cameraSpheres:[{x,y:h*.5,z,r:Math.max(r,h*.4)}]});}
   function label(x,z,title,sub){const c=document.createElement('canvas');c.width=512;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#684730';ctx.fillRect(0,0,512,160);ctx.strokeStyle='#e5bb78';ctx.lineWidth=10;ctx.strokeRect(8,8,496,144);ctx.textAlign='center';ctx.fillStyle='#fff3d5';ctx.font='bold 43px sans-serif';ctx.fillText(title,256,68);ctx.font='26px sans-serif';ctx.fillText(sub,256,120);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(5.8,1.8),new T.MeshBasicMaterial({map,side:T.DoubleSide}));m.position.set(x,2.4,z);root.add(m);for(const dx of [-2.3,2.3]){block(x+dx,.9,z,.18,1.8,.18,wood);solid(x+dx,z,.23,1.8);}}
   // Northwest: sculpted slope, descent faces south. Solid hill prevents walking into raised snow.
-  const verts=[],idx=[],nx=18,nz=24;
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-72+(u-.5)*31,z=-90+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
-  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;root.add(hill);
+  root.add(buildWinterSledSlope(T,snow));
   for(let x=-85;x<=-59;x+=3.3)for(let z=-87;z<=-63;z+=3.3)solid(x,z,2.45,8.5);
   for(const x of [-88,-56])for(let z=-89;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);

@@ -746,13 +746,13 @@ if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-ad
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 startupStep='게임 하우스 및 배경';
-const {upgradeScenery}=await import('./visual-upgrade.js?v=18-canal-cottage');
+const {upgradeScenery}=await import('./visual-upgrade.js?v=19-canal-camera');
 const gameHouseModule=winter&&adminWorld?await import('./game-house-admin.js?v=7'):await import('./game-house-release.js?v=2');
 sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,compactGraphics,gameHouseModule?p=>p.id==='east-north'?gameHouseModule.buildGameHouse(T,p,compactGraphics,{winter}):null:null);obstacles.push(...sceneryDetail.obstacles);
 // District 4 canal is shared by both Christmas routes; no other support surfaces are promoted.
 if(winter){
  try{
-  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=12-string-halo');
+  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=13-string-halo-camera');
   const canals=buildStarlightCanals(T,{compact:compactGraphics});scene.add(canals.root);
   obstacles.push(...canals.obstacles);outdoorGround.add(canals.walkableSurfaces);if(!adminWorld)groundHeightAt=outdoorGround.heightAt;
   const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);canals.update(time,pos);};
@@ -1908,7 +1908,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   housingView.setWindow(housingGlass);
  }
  if(housingRoom)try{
-  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=1'),import('./housing-window-view.mjs?v=1')]);
+  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=1'),import('./housing-window-view.mjs?v=2')]);
   housingView=housingWindowModule.createHousingExteriorView(T,{renderer,camera,compact:touchInteractionMedia.matches||(navigator.deviceMemory||8)<=4,isVisible:()=>!document.hidden});
   windowPlacementUI=windowPlacementModule.installHousingPlacement(T,{stage,canvas,camera,room:housingRoom,admin:adminWorld,wallet:withCoinWallet,onChange:setHousingGlass,getPlacedMesh:()=>housingGlass,canInteract:()=>worldAccess()&&loading.hidden&&!doorTransition&&!document.querySelector('dialog[open]'),onModeChange:mode=>{const active=['position','select','menu'].includes(mode);if(active&&!stage.classList.contains('housing-placement-active'))clearUiInputs();stage.classList.toggle('housing-placement-active',active);}});
   const saved=windowPlacementModule.readWindowPlacement({room:housingRoom,admin:adminWorld});
@@ -3447,6 +3447,18 @@ function rayCanopy(origin,dx,dy,dz,b){
  if(len<1e-9)return Infinity;
  return raySphere((origin.x-b.x)/rx,(origin.y-b.y)/ry,(origin.z-b.z)/rx,vx/len,vy/len,vz/len,0,0,0,1)/len;
 }
+// Explicit outdoor camera boxes describe only the visible solid, not the navigation radius.
+function rayCameraBox(origin,dx,dy,dz,box,wanted){
+ const pad=.08;
+ let lo=0,hi=wanted;
+ for(const [v,d,min,max] of [[origin.x,dx,box.x-box.w*.5-pad,box.x+box.w*.5+pad],[origin.y,dy,box.bottom-pad,box.top+pad],[origin.z,dz,box.z-box.d*.5-pad,box.z+box.d*.5+pad]]){
+  if(Math.abs(d)<1e-8){if(v<min||v>max)return Infinity;continue;}
+  const a=(min-v)/d,b=(max-v)/d;
+  lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+  if(lo>hi)return Infinity;
+ }
+ return lo>0?lo:Infinity;
+}
 function cameraClearance(origin,dx,dy,dz,wanted,obs){
  const hill=!!terrainMesh&&(Math.hypot(origin.x+57,origin.z+57)<54||(Math.hypot(origin.x+96,origin.z-51)<30||(origin.x>-90&&origin.x<-9&&Math.abs(origin.z-78)<12)));
  let nearest=wanted,willowInside=false;
@@ -3454,6 +3466,7 @@ function cameraClearance(origin,dx,dy,dz,wanted,obs){
   if(rideState&&rideState.phase!=='waiting'&&o.parkRideId===rideState.id)continue;
   if(Math.hypot(o.x-origin.x,o.z-origin.z)>wanted+(o.cameraRadius??o.r)+4)continue;
   if(o.cameraEllipsoids){for(const b of o.cameraEllipsoids){const t=rayCanopy(origin,dx,dy,dz,b);if(t<nearest)nearest=t-.18;}}
+  if(o.cameraBoxes){for(const b of o.cameraBoxes){const t=rayCameraBox(origin,dx,dy,dz,b,nearest);if(t<nearest)nearest=t-.18;}continue;}
   if(o.cameraSpheres){for(const b of o.cameraSpheres){const protect=hill||o.cameraProtectInside===true,t=raySphere(origin.x,origin.y,origin.z,dx,dy,dz,b.x,b.y,b.z,b.r+.12,protect);if(t<nearest){nearest=t-.18;if(o.cameraProtectInside===true&&t<=.18)willowInside=true;}}continue;}
   // Match the three existing tree crowns; trunk is approximated by short overlapping spheres.
   for(const [x,y,z,r] of [[o.x,o.h,o.z,1.43],[o.x-.65,o.h-.3,o.z+.12,.94],[o.x+.6,o.h+.05,o.z-.12,1.0]]){

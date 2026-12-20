@@ -1,4 +1,4 @@
-import {buildStarlightCanals} from './starlight-canal.mjs?v=11-canal-gold-houses';
+import {buildStarlightCanals} from './starlight-canal.mjs?v=13-string-halo-camera';
 import {ADMIN_WINTER_DISTRICTS} from './christmas-layout-release.js?v=17-shared-canal';
 const HOUSE=ADMIN_WINTER_DISTRICTS.find(p=>p.id==='east-south');
 const FRAME_DEPTH=.18,FRAME_BORDER=.115,EXTERIOR_HALF_WIDTH=3.35,EXTERIOR_FACADE_OFFSET=2.8;

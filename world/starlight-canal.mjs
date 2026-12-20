@@ -13,7 +13,7 @@ export const BRIDGE_WIDTH=4.8;
  });
 export function canalBlockers(s) {
  const result=[], r=.66;
- const add=(u,v)=>result.push({...xy(s,u,v),r,h:.85,canal:s.id});
+ const add=(u,v)=>result.push({...xy(s,u,v),r,h:.85,canal:s.id,cameraSpheres:[]});
  // Banks have a continuous player-radius capsule chain. The central gap is the walkable bridge.
  const bank=(from,to,v)=>{const n=Math.ceil((to-from)/1.42);for(let i=0;i<=n;i++)add(from+(to-from)*i/n,v)};
  for(const v of [-s.w/2,s.w/2]){bank(-s.a/2,-BRIDGE_WIDTH/2,v);bank(BRIDGE_WIDTH/2,s.a/2,v)}
@@ -252,7 +252,11 @@ export function buildStarlightCanals(T,{compact=false}={}) {
       sideBox('mullion',z,yy-.61,.94,.104,.22);
      }
     }
-    const o=xy(s,u,v);obstacles.push({...o,r:2.2,h:h+1.3,canal:s.id});
+    const o=xy(s,u,v);
+    // The gameplay footprint stays unchanged; a box follows the visible wall and window trim.
+    const dims=s.alongX?{w:7.48,d:4.16}:{w:4.16,d:7.48};
+    obstacles.push({...o,r:2.2,h:h+1.3,canal:s.id,cameraRadius:4.4,
+     cameraBoxes:[{...o,...dims,bottom:0,top:h},{...o,w:Math.min(dims.w,3.2),d:Math.min(dims.d,3.2),bottom:h,top:h+rise*.78}]});
    }
    for(const u of [-3.0,3.0])for(const w of [k*(hh+.7)]){
     b('stone',u,.20,w,.61,.4,.61);cylinderBetween([u,.29,w],[u,1.87,w],'iron',1.23);

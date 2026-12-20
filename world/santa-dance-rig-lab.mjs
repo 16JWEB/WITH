@@ -1,7 +1,7 @@
-// Admin review only, with separate measured profiles for V4 and fresh Santa.
+// Admin review only, with the measured V4 profile.
 import {hasDanceRigProfile,registerMeasuredDanceRigProfile,requireDanceRigProfile} from './dance-rig-profiles.mjs';
 export function prepareSantaMeasuredRig(T,scene,mesh,id){
- if(id!=='santa'&&id!=='santa-fresh')throw Error('Invalid Santa review variant');
+ if(id!=='santa')throw Error('Invalid Santa review variant');
  const b=mesh.skeleton.bones;
  const keys=['pelvis','chest','neck','head','upperArmL','lowerArmL','handL','thighL','shinL','footL','toeL','upperArmR','lowerArmR','handR','thighR','shinR','footR','toeR'];
  const indices=[1,4,5,6,8,9,10,11,12,13,14,16,17,18,19,20,21,22];

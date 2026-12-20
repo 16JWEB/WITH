@@ -1,4 +1,4 @@
-const v4Asset=new URL('./assets/character-test/santa-playable-rig-v1.bin',import.meta.url);
+const v4Asset=new URL('./assets/character-test/santa-v4-improved-review-407.bin',import.meta.url);
 const freshAsset=new URL('./assets/character-test/santa-fresh-preview-405.bin',import.meta.url);
 const storageKey='WITH.admin.santa-playable-rig.v1',reviewKey='WITH.admin.santa-gray-review.v2';
 let ignoreReviewCode=false;
@@ -19,7 +19,7 @@ export async function loadSantaPlayable(T,{code,canAccess,freshPreview=false}){
  const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),s=>s.charCodeAt(0));
  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);raw.fill(0);
  let glb;
- try{glb=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(freshPreview?'WITH-SANTA-FRESH-PREVIEW-405':'WITH-SANTA-PLAYABLE-RIG-V1')},key,bytes.slice(12));}
+ try{glb=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(freshPreview?'WITH-SANTA-FRESH-PREVIEW-405':'WITH-SANTA-V4-IMPROVED-407')},key,bytes.slice(12));}
  catch{const e=Error('산타 이동 테스트 코드가 맞지 않아요.');e.name='SantaCodeError';throw e;}
  check();
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');check();

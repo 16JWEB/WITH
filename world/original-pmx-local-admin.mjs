@@ -254,7 +254,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   const group=new T.Group();group.name='Santa test player';group.visible=false;
   let model,locomotion,santa;
   try{
-   santa=await import('./santa-playable-test-admin.mjs?v=santa-fresh-review-405');
+   santa=await import('./santa-playable-test-admin.mjs?v=santa-v4-review-407');
    if(!opening())return false;
    let code=santa.savedSantaCode();
    if(!santa.validSantaCode(code))code=await promptSantaCode(opening);
@@ -262,15 +262,15 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
    report('산타 이동 모델 불러오는 중');
    model=await santa.loadSantaPlayable(T,{code,canAccess:opening,freshPreview:requestedFresh});
    if(!opening())return false;
-   group.scale.setScalar((requestedFresh?LENI_STANDING_HEIGHT:1.72)/(model.modelHeight*Math.max(.001,player.getWorldScale(new T.Vector3()).y)));
+   group.scale.setScalar(LENI_STANDING_HEIGHT/(model.modelHeight*Math.max(.001,player.getWorldScale(new T.Vector3()).y)));
    group.add(model.scene);player.add(group);group.updateMatrixWorld(true);
-   locomotion=requestedFresh?createSantaLocomotion(T,{mesh:model.mesh,group,freshRig:true}):createFelixLocomotion(T,{mesh:model.mesh,group,dashAerial:'stock'});
+   locomotion=createSantaLocomotion(T,{mesh:model.mesh,group,freshRig:requestedFresh});
    let santaDanceRig=null;
-   if(requestedFresh){
-    if(model.mesh.skeleton.bones.length<55)throw Error('Santa preview rig is incomplete');
-    const {prepareSantaMeasuredRig}=await import('./santa-dance-rig-lab.mjs');
+   {
+    if(model.mesh.skeleton.bones.length<(requestedFresh?55:53))throw Error('Santa preview rig is incomplete');
+    const {prepareSantaMeasuredRig}=await import('./santa-dance-rig-lab.mjs?v=santa-v4-review-407');
     if(!opening())return false;
-    prepareSantaMeasuredRig(T,model.scene,model.mesh);santaDanceRig=model.scene;
+    prepareSantaMeasuredRig(T,model.scene,model.mesh,id);santaDanceRig=model.scene;
    }
    if(!opening())return false;
    closeReviewEntry();remove();previous=rig.visible;rig.visible=false;

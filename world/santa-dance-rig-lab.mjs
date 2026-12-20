@@ -1,6 +1,7 @@
-// Admin review only; the existing V4 model is never registered by this path.
+// Admin review only, with separate measured profiles for V4 and fresh Santa.
 import {hasDanceRigProfile,registerMeasuredDanceRigProfile,requireDanceRigProfile} from './dance-rig-profiles.mjs';
-export function prepareSantaMeasuredRig(T,scene,mesh){
+export function prepareSantaMeasuredRig(T,scene,mesh,id){
+ if(id!=='santa'&&id!=='santa-fresh')throw Error('Invalid Santa review variant');
  const b=mesh.skeleton.bones;
  const keys=['pelvis','chest','neck','head','upperArmL','lowerArmL','handL','thighL','shinL','footL','toeL','upperArmR','lowerArmR','handR','thighR','shinR','footR','toeR'];
  const indices=[1,4,5,6,8,9,10,11,12,13,14,16,17,18,19,20,21,22];
@@ -12,8 +13,8 @@ export function prepareSantaMeasuredRig(T,scene,mesh){
  const visible=scene.parent.visible;
  try {
   scene.parent.visible=true;
-  if(!hasDanceRigProfile('santa-fresh'))return registerMeasuredDanceRigProfile(T,'santa-fresh',scene,{mapping}).profile;
-  const previous=requireDanceRigProfile('santa-fresh');
+  if(!hasDanceRigProfile(id))return registerMeasuredDanceRigProfile(T,id,scene,{mapping}).profile;
+  const previous=requireDanceRigProfile(id);
   if(Object.entries(mapping).some(([k,v])=>previous.mapping[k]!==v))throw Error('Santa lab rig revision must match first registration');
   return previous;
  } finally{scene.parent.visible=visible;}

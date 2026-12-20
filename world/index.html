@@ -489,8 +489,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess,!!savedCheckpoint||priorAvatar);
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
- const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=7-size-preview');
- const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=8-interior-sizes-floor');
+ const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=8-finish-surfaces');
+ const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=9-interior-finishes');
  const validHouse=(id,winter=true)=>['with-fashion','motion-academy'].includes(id)?(worldAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
@@ -1937,7 +1937,8 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   });
   window.addEventListener('pagehide',e=>{if(!e.persisted){windowPlacementUI?.cancel();for(const id of housingGlass.keys())setHousingGlass(null,id);}});
  }catch(e){console.warn('Housing window setup unavailable',e);}
- const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target)}):null;
+ const housingRoomPreview=housingManager?await import('./housing-object-preview.mjs?v=1'):null;
+ const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target),renderFinishPreview:(category,id,target)=>housingRoomPreview?.paintHousingFinishPreview(T,renderer,category,id,target)}):null;
  function nearHousingManager(){return Boolean(housingUI&&!windowPlacementUI?.active&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingBench&&!pendingDoor&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&housingManager.near(player.position));}
  function requestHousingManager(){return nearHousingManager()&&housingUI.open();}
  const housingPoint=new T.Vector3();

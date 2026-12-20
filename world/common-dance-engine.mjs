@@ -27,7 +27,7 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=public-clones-neon-step-400');
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-step-rollback-401');
   pose=await createDuetPose(T,{...options,canPlay,neonPolish:options.neonPolish===true});
  }
  if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}

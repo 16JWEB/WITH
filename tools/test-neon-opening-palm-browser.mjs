@@ -42,7 +42,7 @@ try{
   await page.goto(origin+'/host');
   const w=page.frameLocator('#world');
   await w.locator('#loading').waitFor({state:'attached'});if(mode!=='unauth')await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
-  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?'4.00':'2.52');
+  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?'4.01':'2.53');
   if(mode==='unauth'){assert.equal(await w.locator('[data-tab="dance-review"]').count(),0);await ctx.close();console.log(mode+' passed');continue;}
   const open=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const inv=w.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();return inv;};
   let inv=await open();

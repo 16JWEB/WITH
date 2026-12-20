@@ -26,26 +26,6 @@ for(const [avatar,file] of [['felix','Summer Fest_Felix.zip'],['leni','Leni.zip'
    const sole=createStandingSoleSampler(T,rig,feet.map(ankle=>({ankle})),{syncAttachedBind:true});
    const pose=await createDuetPose(T,{id,original:rig,characterId:avatar,neonPolish:true,walkoffPlant,groundHeightAt:()=>0,floorRoot:carrier});
    const gl=[];
-   if(walkoffPlant&&id==='duet-b'){
-    // Test the full release, not just the visually static loaded ankle.
-    // A strong anchor alone improved slide but caused a large knee snap.
-    const scan=[];
-    function sample(f){
-     pose.apply(f/60);world.updateMatrixWorld(true);
-     const shin=m.shinR.getWorldQuaternion(new T.Quaternion());
-     return {shin,feet:feet.flatMap((foot,i)=>[...foot.getWorldPosition(new T.Vector3()),sole(i)])};
-    }
-    for(let f=1320;f<=1420;f++)scan.push(sample(f));
-    let maxKneeDegrees=0;
-    for(let i=1;i<scan.length;i++)maxKneeDegrees=Math.max(maxKneeDegrees,scan[i].shin.angleTo(scan[i-1].shin)*180/Math.PI);
-    assert(maxKneeDegrees<=6.2,'B knee snaps between stance and swing');
-    for(const f of [1376,1346,1394,1364,1340,1401]){
-     const poseAt=sample(f),linear=scan[f-1320];
-     assert(poseAt.shin.angleTo(linear.shin)<1e-6,'B knee differs when seeking');
-     assert(poseAt.feet.every((x,i)=>Math.abs(x-linear.feet[i])<1e-7),'B feet differ when seeking');
-    }
-    console.log(JSON.stringify({avatar,id,maxKneeDegrees,seekStable:true}));
-   }
    for(const [i,a,b] of samples){
     const data=[];
     for(let f=Math.ceil(a*60);f<=Math.floor(b*60);f++){
@@ -57,7 +37,7 @@ for(const [avatar,file] of [['felix','Summer Fest_Felix.zip'],['leni','Leni.zip'
    }
    pose.dispose();rig.geometry.dispose();rig.skeleton.dispose();out.push(gl);
   }
-  for(let k=0;k<out[0].length;k++){const a=out[0][k],b=out[1][k];assert(b.p95<5,'Planted sole leaves floor');assert(b.penetration>=-2,'Sole under floor');assert(b.step<a.step,'Ankle slide did not improve');if(id==='duet-b'&&k===0)assert(b.step<5,'First B stance still slides');}
+  for(let k=0;k<out[0].length;k++){const a=out[0][k],b=out[1][k];assert(b.p95<5,'Planted sole leaves floor');assert(b.penetration>=-2,'Sole under floor');assert(b.step<a.step,'Ankle slide did not improve');}
   console.log(JSON.stringify({id,avatar,before:out[0],after:out[1]}));
  }
 }

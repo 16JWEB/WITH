@@ -4,8 +4,8 @@ import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=sole
 
 // The captured endpoint samples are floor-relative source markers, not the heel
 // or outsole of a retargeted rig. Limit skin-based grounding to the final step.
-export function createNeonExitGrounding(T,{selectedRigProfile,id,original,characterId,limbs,floorRoot,groundHeightAt}){
-    const profile=(selectedRigProfile??requireDanceRigProfile(characterId)),compact=profile.family==='compact';
+export function createNeonExitGrounding(T,{id,original,characterId,limbs,floorRoot,groundHeightAt}){
+    const profile=requireDanceRigProfile(characterId),compact=profile.family==='compact';
     const root=compact?original:floorRoot;
     if(!root?.parent)return null;
     const voxel=new T.Vector3(),world=new T.Vector3();

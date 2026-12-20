@@ -241,7 +241,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{rootTravel=tru
     const limbClearance=enableClearance?createPmxLimbClearance(T,rig,{sides:nativeSides,aimArm:aimArrest2Arm,protectFinger:()=>true,allowLegCorrection:false}):null;
     const footHeight=items=>Math.min(...items.flatMap(f=>[position(f.ankle).y,f.toe?position(f.toe).y:Infinity]));
     const groundOffset=footHeight(feet)-(floorRoot.parent?.getWorldPosition(new T.Vector3()).y??0);
-    const sample=readFrame(T,clip),first=sample(0),origin=hip(first);
+    const sample=readFrame(T,clip),first=sample(0),origin=hip(clip.neonUneditedOpening?readFrame(T,{...clip,count:1,positions:clip.neonUneditedOpening})(0):first);
     const length=feet.reduce((n,f)=>n+position(m['thigh'+f.s.side]).distanceTo(position(f.ankle)),0)/2;
     const sourceLength=sides.reduce((n,s)=>n+first[s.leg[0]].distanceTo(first[s.leg[1]])+
         first[s.leg[1]].distanceTo(first[s.leg[2]]),0)/2;
@@ -439,6 +439,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  const rootP=rig.position.clone(),rootQ=rig.quaternion.clone(),V=()=>new T.Vector3(),Q=()=>new T.Quaternion();
  const parent=rig.parent,baseFloor=parent?.getWorldPosition(V()).y??0;
  const sample=readFrame(T,clip),first=sample(0),origin=hip(first),baseBasis=frameBasis(T,delta(origin,shoulders(first)),delta(first[10],first[9])).invert();
+ const oldOpening=clip.neonUneditedOpening?readFrame(T,{...clip,count:1,positions:clip.neonUneditedOpening})(0):null;
+ const oldBasis=oldOpening?frameBasis(T,delta(hip(oldOpening),shoulders(oldOpening)),delta(oldOpening[10],oldOpening[9])).invert():null,activeBasis=Q();
  const facing=Q(),travel=V(),levelQ=Q(),levelInverse=Q(),levelAxis=V().set(1,0,0),motion={speed:0,turn:0,yaw:0,vy:0,floor:0,air:false,landing:false,recovering:false,reset:true};
  const nodes=limbs.flatMap(l=>[l.arm,l.leg]).flatMap(p=>[p.group,...p.bones]).map(n=>({n,p:n.position.clone(),q:n.quaternion.clone()}));
  const uprightUp=V(),uprightAxis=V(),uprightDelta=Q(),preserveLegs=Q(),originalRelative=Q();
@@ -470,7 +472,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  let lastTime=0,disposed=false;
  return {duration:Number.isFinite(clip.rootTravelDepth)?clip.count/clip.fps:FIRESTARTER_DURATION,motion,apply(seconds){
   if(disposed)return;restorePose();
-  const p=sample(seconds),centre=hip(p),d=delta(origin,centre);
+  const p=sample(seconds),centre=hip(p),d=delta(oldOpening?hip(oldOpening):origin,centre);
   const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*rootDepth(clip)];
   const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
@@ -479,7 +481,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   rig.position.y+=d.y*.42;
     // Usagi already subtracts the opening basis; change coordinates on both
   // sides of that relative rotation, keeping the neutral opening untouched.
-  const relative=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(baseBasis);
+  const reference=oldBasis?activeBasis.copy(oldBasis).slerp(baseBasis,clip.neonSameOpeningWeight(seconds)):baseBasis;
+  const relative=frameBasis(T,delta(centre,shoulders(p)),delta(p[10],p[9])).multiply(reference);
   const pitch=firestarterTorsoPitch(clip,seconds);
   if(pitch){levelQ.setFromAxisAngle(levelAxis,pitch);relative.premultiply(levelQ).multiply(levelInverse.copy(levelQ).invert());}
   const straighten=clip.firestarterUprightTest===true?uprightAngle(clip,seconds,

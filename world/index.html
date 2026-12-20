@@ -161,7 +161,43 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
 #stage #skillPanel>small,#stage .destination-heading{cursor:grab;touch-action:none;user-select:none}
 #stage #skillPanel>small::before,#stage .destination-heading strong::before{content:"⠿ ";color:#776394}
 @media(any-pointer:coarse) and (orientation:landscape){#stage #worldMenuButtons.world-unified>button{min-height:30px!important}}
-</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><link rel="stylesheet" href="../with-theme.css?v=5-early-world-hud"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
+</style><script>
+// Build one import map before any modules resolve. The release keeps its
+// original URLs. Test playback and preview share one registry and one engine.
+(()=>{
+ const map={"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}};
+ let test=false;
+ try{test=new URLSearchParams(location.search).get('admin')==='1'&&parent!==window&&parent.withWorldAccess?.(window)===true;}catch{}
+ if(test){
+  const routes={
+    "arrest2-floor-guard.mjs":["?v=felix-ground5"],
+    "arrest2-head-track.mjs":["?v=pmx-head1"],
+    "arrest2-knee-v005-admin.mjs":["?v=1"],
+    "arrest2-motion-polish.mjs":["?v=1"],
+    "arrest2-overhead-face-accent.mjs":["?v=1"],
+    "arrest2-quick-fix.mjs":["", "?v=arrest-v008-admin305", "?v=hands1821-roll2", "?v=pmx-head1"],
+    "arrest2-rebound-accent.mjs":["?v=1"],
+    "arrest2-shared-motion.mjs":["?v=neon-planted-389"],
+    "arrest2-v006-review.mjs":[""],
+    "arrest2-world-admin.js":["?v=neon-planted-389"],
+    "common-dance-engine.mjs":["?v=neon-planted-389", "?v=neon-step-rollback-401", "?v=playable-dance-review-395"],
+    "dance-rig-profiles.mjs":[""],
+    "duet-motion-admin.mjs":["?v=neon-step-rollback-401"],
+    "firestarter-motion.mjs":["?v=neon-planted-389"],
+    "firestarter-standing-soles.mjs":["", "?v=sole-history-test1"],
+    "leni-firestarter-retarget-admin.mjs":["?v=neon-planted-389"],
+    "neon-palm-reach.mjs":["?v=neon-axis-389"],
+    "shared-dance-retarget.mjs":["", "?v=common-dance-369"],
+  };
+  for(const [file,versions] of Object.entries(routes)){
+   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v=retarget-410';
+  }
+ }
+ const element=document.createElement('script');
+ element.type='importmap';element.textContent=JSON.stringify(map);
+ document.head.append(element);
+})();
+</script><link rel="stylesheet" href="../with-theme.css?v=5-early-world-hud"><style id="admin-world-viewport-fit">html.admin-world-fit,html.admin-world-fit body{height:100%;min-height:0;width:100%;overflow:hidden;overscroll-behavior:none}html.admin-world-fit body>main{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden}html.admin-world-fit main>header,html.admin-world-fit main>#atmospherePanel{flex:0 0 auto}html.admin-world-fit main>#stage{flex:1 1 0;min-height:0;height:auto;max-height:none}html.admin-world-fit main>.bar{flex:0 1 auto;min-height:0;max-height:28%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}html.admin-world-fit main>#atmospherePanel{max-height:30%;overflow:auto;overscroll-behavior:contain}@media(any-pointer:coarse) and (orientation:landscape){html.admin-world-fit main>.bar .mobile-help{display:none}html.admin-world-fit main>.bar{max-height:20%;margin-top:4px}}</style><script defer src="./with-ingame-select.js?v=2"></script>
 <style id="world-compact-hud">/* Shared compact HUD and safe viewport fit for touch devices. */
 #worldHelpRow{display:flex;align-items:center;gap:4px;position:relative;max-width:100%;pointer-events:none;margin-left:auto;flex:none;z-index:16}html body #worldHelpRow+#worldOrientation{margin-left:0}
 :is(#worldHelpToggle,#worldPageRefresh){pointer-events:auto}
@@ -413,7 +449,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=felix-aerial-continuity-409');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=retarget-410');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1925,7 +1961,16 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
  const {DANCE_PRODUCTS,NEON_BUNDLE_ID,NEON_BUNDLE_PRICE}=await import('./with-dance-products.mjs?v=neon-ab-paid1');
- const {hasDanceRigProfile}=worldAccess()?await import('./dance-rig-profiles.mjs'):{hasDanceRigProfile:()=>false};
+ const danceProfiles=worldAccess()?await import('./dance-rig-profiles.mjs'):null;
+ function hasDanceRigProfile(id){
+  if(!danceProfiles)return false;
+  if(danceProfiles.hasDanceRigProfile(id))return true;
+  if(!adminWorld||!hasAdminAccess()||!danceProfiles.ensureDanceRigProfile)return false;
+  const model=originalPmxTest?.motionRig;
+  if(!model||originalPmxTest.selected!==id)return false;
+  try{return !!danceProfiles.ensureDanceRigProfile(T,id,model);}
+  catch(error){console.warn(error.message);return false;}
+ }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
  let shopPreviewId=null,shopPreviewPhase='idle';

@@ -94,6 +94,11 @@ try{
    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
    assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
+   await frame('d.querySelector("#housingSizePreview summary").click();return true');
+   for(const value of [150,200,300]){
+    const comparison=await frame('d.querySelector("[data-compare-housing-tier=\\"'+value+'\\"]").click();return [...d.querySelectorAll("[data-housing-preview-size]")].map(o=>Number(o.getAttribute("data-housing-preview-size")));');
+    assert.ok(Math.abs(comparison[1]/comparison[0]-Math.sqrt(value/100))<1e-12);
+   }
    assert.equal((await snapshotFloor()).limit,11,'2F buy starts at base 100%');
    await until(()=>frame('return !d.querySelector("#housingSecondFloorBuy").disabled'),'2F offered at 100%');
    await frame('d.querySelector("#housingSecondFloorBuy").click();return true');await confirmInWorld();

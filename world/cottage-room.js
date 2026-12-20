@@ -1,10 +1,10 @@
-import {housingRatio} from './housing-expansion.mjs?v=1';
+import {housingRatio,housingShellHalf,HOUSING_BASE_SHELL_HALF} from './housing-expansion.mjs?v=2';
 // Independent cottage room. Only the room, common character and lights are rendered.
 export const HOUSE_IDS=Object.freeze(['east-north','east-south']);
 export function validHouse(id,winter=true){return HOUSE_IDS.includes(id)&&(winter||id==='east-north')?id:null;}
 // Double the physical width, depth and ceiling height; preserve character/door scale.
 export const ROOM_LIMIT=11;
-export const ROOM_HALF=12,ROOM_HEIGHT=12;
+export const ROOM_HALF=HOUSING_BASE_SHELL_HALF,ROOM_HEIGHT=12;
 const CAMERA_WALL=11.72,CAMERA_CEILING=11.72;
 export function cottageDoors(plots,winter=true){return plots.filter(p=>validHouse(p.id,winter)).map(p=>{const side=p.facingZ===-1?-1:1;return {id:p.id,x:p.x,z:p.z+2.78*side,front:{x:p.x,z:p.z+4.2*side},heading:side===1?Math.PI:0,side};});}
 export function roomDoor(id,half=ROOM_HALF){return {id,x:0,z:half-.01,front:{x:0,z:half-1.15},heading:0,side:-1};}
@@ -17,7 +17,7 @@ export function buildDoorTargets(T,scene,doors){
  return doors.map(d=>{const mesh=new T.Mesh(geo,material);mesh.position.set(d.x,1.30,d.z);mesh.userData.houseId=d.id;scene.add(mesh);mesh.updateMatrixWorld(true);return mesh;});
 }
 export function buildCottageRoom(T,{tier=100,houseId=null,floorLevel=1}={}){
- const ratio=housingRatio(tier),half=ROOM_HALF*ratio,width=half*2,boardsN=Math.ceil(width*2),boardStep=width/boardsN;
+ const ratio=housingRatio(tier),half=housingShellHalf(tier),width=half*2,boardsN=Math.ceil(width*2),boardStep=width/boardsN;
  const root=new T.Group();root.name='Timber cottage interior';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.85,...extra});
  const wall=mat(0xb98557),beam=mat(0x765038),floor=mat(0xc49667),floorAlt=mat(0xb8895d),ceiling=mat(0xb58b66),door=mat(0x76483a),gold=mat(0xd7ad68,{metalness:.4,roughness:.45}),window=mat(0xffd99b,{emissive:0xffbd75,emissiveIntensity:.8}),trim=mat(0x694632);

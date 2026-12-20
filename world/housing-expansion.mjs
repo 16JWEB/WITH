@@ -4,4 +4,6 @@ export const HOUSING_UPGRADES=Object.freeze([
 ]);
 export const HOUSING_TIERS=Object.freeze([100,...HOUSING_UPGRADES.map(s=>s.to)]);
 export const housingRatio=tier=>HOUSING_TIERS.includes(tier)?Math.sqrt(tier/100):1;
+export const HOUSING_BASE_SHELL_HALF=12;
+export const housingShellHalf=tier=>HOUSING_BASE_SHELL_HALF*housingRatio(tier);
 export const HOUSING_WINDOW_PRICE=500;

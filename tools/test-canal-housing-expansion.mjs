@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {housingExpansionPlan,housingWindowPlan} from '../world/with-coin.js';
 import {buildCottageRoom,roomDoor} from '../world/cottage-room.js';
+import {housingComparisonDimensions} from '../world/housing-expansion-preview.mjs';
 import {buildHousingManager} from '../world/housing-home.mjs';
 const deps=process.env.WITH_TEST_DEPS;
 const T=deps?createRequire(deps+'/fixture.cjs')('three'):null;
@@ -30,6 +31,8 @@ if(T){
  for(const tier of [100,150,200,300]){
   const room=buildCottageRoom(T,{tier,houseId:'east-south'}),bot=buildHousingManager(T,room);
   const area=(2*(room.limit+1))**2;
+  assert.equal(housingComparisonDimensions(tier).width,2*(room.limit+1));
+  assert.equal(housingComparisonDimensions(tier).area,area);
   if(base===undefined)base=area;
   assert(Math.abs(area/base-tier/100)<1e-10);
   assert.equal(room.door.z,roomDoor('east-south',room.limit+1).z);

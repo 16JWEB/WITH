@@ -87,6 +87,28 @@ try{
   assert.equal(await frame('return w.location.search.includes("house=east-south")'),true);
   await frame('d.querySelector('+JSON.stringify(action)+').click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").matches(":modal")'),true);
+  assert.equal(await frame('return d.querySelector("#housingManagerTitle").textContent'),'주택 - 확장단계: 기본 - 1층');
+  const frameRect='const q=d.querySelector("#housingManagerDialog").getBoundingClientRect();return [q.x,q.y,q.width,q.height]';
+  const baseRect=await frame(frameRect);assert.equal(Math.round(baseRect[1]),18,'dialog initial viewport top');
+  for(const tab of ['housingTabShop','housingTabExpand','housingTabFurniture','housingTabManage']){
+   await frame('d.querySelector("#'+tab+'").click();return true');
+   assert.deepEqual(await frame(frameRect),baseRect,'fixed dialog dimensions and top on '+tab);
+  }
+  const hdr=await frame('const r=d.querySelector("#housingManagerDrag").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}');
+  const beforeDrag=await frame('const r=d.querySelector("#housingManagerDialog").getBoundingClientRect();return {x:r.x,y:r.y}');
+  const dx=run.touch?8:54,dy=35;
+  if(run.touch){
+   await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(hdr.x),y:Math.round(hdr.y)}]});
+   await cmd('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(hdr.x+dx),y:Math.round(hdr.y+dy)}]});
+   await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{
+   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:hdr.x,y:hdr.y,button:'left',buttons:1,clickCount:1});
+   await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:hdr.x+dx,y:hdr.y+dy,button:'left',buttons:1});
+   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:hdr.x+dx,y:hdr.y+dy,button:'left',buttons:0,clickCount:1});
+  }
+  const afterDrag=await frame('const r=d.querySelector("#housingManagerDialog").getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:w.innerWidth,height:w.innerHeight}');
+  assert.ok(Math.abs(afterDrag.x-beforeDrag.x)>4||Math.abs(afterDrag.y-beforeDrag.y)>12,'drag moved modal '+run.label);
+  assert.ok(afterDrag.x>=6&&afterDrag.y>=6&&afterDrag.right<=afterDrag.width-6&&afterDrag.bottom<=afterDrag.height-6,'dialog stays in viewport');
   assert.match(await frame('return d.querySelector("#housingManagerDialog").textContent'),/실내 출입문 위치 변경 · 준비 중/);
   await frame('d.querySelector("#housingClose").click();return true');
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").open'),false);

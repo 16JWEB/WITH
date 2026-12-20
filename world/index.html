@@ -3941,7 +3941,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   let pikachuElectric=null;
   if(adminWorld&&hasAdminAccess())try{pikachuElectric=await import('./pikachu-electric-idle.mjs?v=6');pikachuElectric.armPikachuCheekAudio();}catch(error){console.warn('Pikachu electric idle unavailable',error);}
   if(worldAccess()){
-   try{pikachuCostume=await import(adminWorld?'./pikachu-costume.js?v=retarget-421':'./pikachu-costume.js?v=18');if(adminWorld)pikachuCostume.enablePikachuRestCoordinates();
+   try{pikachuCostume=await import('./pikachu-costume.js?v=rest-coordinates-264');pikachuCostume.enablePikachuRestCoordinates();
     slots.unshift(['costume','전신']);items.push({id:'pikachu-outfit',slot:'costume',name:'피카츄 옷',shortName:'피카츄 옷',icon:'👕',description:'관리자 테스트 · 원본 체형 유지, 노란 옷·후드·귀·등 무늬. 꼬리 별도 장착.'},{id:'pikachu-tail',slot:'back',name:'피카츄 꼬리',shortName:'피카츄 꼬리',icon:'⚡',description:'관리자 테스트 · 번개 모양 꼬리, 갈색 뿌리와 움직임. 옷과 독립 장착.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }

@@ -18,7 +18,7 @@ try{
    if(u.pathname==='/world/'){
     const src=body.toString('utf8'),start=" touchInteract.addEventListener('click',()=>{";
     assert(src.includes(start));
-    const near="window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
+    const near="window.__pikaRest=()=>{const body=rig.getObjectByName(\"Sculpted seamless head and body\"),rest=body.geometry.getAttribute(\"withRestPosition\"),position=body.geometry.getAttribute(\"position\"),shader={vertexShader:\"#include <begin_vertex>\",fragmentShader:\"#include <tonemapping_fragment>\",uniforms:{}};body.material.onBeforeCompile(shader,renderer);return {wear:body.material.customProgramCacheKey().includes(\"with-pikachu-original-shape\")&&shader.vertexShader.includes(\"vPikaRest = withRestPosition;\"),separate:!!rest&&rest!==position&&rest.array!==position.array,count:rest?.count??null,positionCount:position.count};};window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
     const marker='   startAcademyMotionPreview=()=>';
     assert(src.includes(marker));
     const probe="window.__shopActors=()=>({time:inlineDance?.position??0,worldClones:formationClones.length,active:inlineDance?.active===true,actors:(inlineDance?.renderedActors??[]).map(a=>{const items=[];let first=null;a.group.traverse(n=>{if(n.visible&&n.userData?.danceAttachment)items.push(n.userData.danceAttachment);if(!first&&n.isBone)first=n;});return {id:a.id,role:a.role,items,skinned:!!first};})});";
@@ -55,6 +55,24 @@ try{
   await frame.evaluate(()=>window.__nearCoach());
   await w.locator('#academyNpcAction').click();
   const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();return shop;
+ };
+ const verifyPikachu=async(f,view,admin)=>{
+  assert.equal((await f.evaluate(()=>window.__pikaRest())).wear,false,'not equipped before test');
+  const purchased=await f.evaluate(async admin=>{
+   const m=await import('/world/with-coin.js'),wallet=(admin?m.createAdminWallet:m.createWorldWallet)({canAccess:()=>true});
+   try{
+    await wallet.earn({id:'rest-coordinates-fixture',source:'event',amount:1600});
+    const result=await wallet.purchaseFashion('pikachu-outfit',1000);
+    if(result.ok)localStorage.setItem(admin?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1',JSON.stringify({costume:'pikachu-outfit'}));
+    return result.ok;
+   }finally{wallet.dispose();}
+  },admin);
+  assert.ok(purchased,'retains existing paid equipment policy');
+  await f.evaluate(()=>location.reload()).catch(()=>{});
+  await view.locator('#loading').waitFor({state:'hidden',timeout:90000});
+  await f.waitForFunction(()=>window.__pikaRest?.().wear===true,null,{timeout:45000});
+  const rest=await f.evaluate(()=>window.__pikaRest());assert.equal(rest.separate,true);assert.equal(rest.count,rest.positionCount);
+  assert.ok(rest.count>100);console.log((admin?'Admin':'Official')+' real equipment: paid Pikachu body uses independent rest coordinates ('+rest.count+' vertices).');
  };
  const wallet=()=>frame.evaluate(async()=>{const {createWorldWallet}=await import('/world/with-coin.js?v=neon-ab-paid1');const w=createWorldWallet({canAccess:()=>true});try{return await w.readDanceOwnership();}finally{w.dispose();}});
  let inv=await openDance();
@@ -119,6 +137,7 @@ try{
  inv=await openDance();
  await inv.locator('button[aria-label="NEON B"]:enabled').waitFor();
  assert.equal((await wallet()).balance,500);
+ await verifyPikachu(frame,w,false);
  assert.deepEqual(errors,[]);
  const mobile=await browser.newContext({viewport:{width:920,height:510},isMobile:true,hasTouch:true});
  await mobile.route('**/*',route);
@@ -147,6 +166,7 @@ try{
  await mf.waitForFunction(()=>window.__shopActors().actors[0]?.role==='firestarter'&&window.__shopActors().time>.12,null,{timeout:45000});
  await ms.getByRole('button',{name:'닫기',exact:true}).tap();
  await mf.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
+ await verifyPikachu(mf,mw,true);
  assert.deepEqual(mErrors,[]);
  console.log('Mobile test shop: grouped NEON, same equipped hat on independent A/B rigs, shared clock, cleanup and owned FIRESTARTER preview.');
  await mobile.close();

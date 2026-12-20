@@ -15,6 +15,7 @@ import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=commo
 import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-planted-389';
 
 import {withNeonOpeningAndPalms} from './neon-opening-palm-review.mjs?v=2';
+import {bridgeNeonWalkoff} from './neon-walkoff-bridge.mjs';
 const cache=new Map(), previewCache=new Map();
 export function loadDuetMotion(id){
     const track=DUET_TRACKS[id];
@@ -28,10 +29,11 @@ export function loadDuetMotion(id){
     return cache.get(id);
 }
 
-export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,stageYaw,canPlay=()=>true,neonPolish=false}){
+export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,stageYaw,canPlay=()=>true,neonPolish=false,walkoffBridge=neonPolish}){
     if(!canPlay())throw Error('듀엣 테스트 권한이 없습니다.');
     if(neonPolish&&!previewCache.has(id))previewCache.set(id,Promise.all([loadDuetMotion(id),id==='duet-b'?loadDuetMotion('duet-a'):null]).then(([stock,a])=>withNeonOpeningAndPalms(id,stock,a)).catch(e=>{previewCache.delete(id);throw e;}));
-    const clip=await(neonPolish?previewCache.get(id):loadDuetMotion(id));
+    const baseClip=await(neonPolish?previewCache.get(id):loadDuetMotion(id));
+    const clip=walkoffBridge?bridgeNeonWalkoff(id,baseClip):baseClip;
     if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');
     const {bindNeonFaceCompanion}=await import('./neon-face-companion.mjs?v=023-face1').catch(()=>({bindNeonFaceCompanion:null}));
     if(!canPlay())throw Error('NEON playback was cancelled');

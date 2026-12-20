@@ -24,7 +24,8 @@ export function createFootstepsStore({admin=false,storage=()=>globalThis.localSt
   if(portalLearned)rows.push({kind:'portal',title:'순간이동을 배웠다',at:knownTime(r.portal,now)});
   if(Object.hasOwn(r,'dance'))rows.push({kind:'dance',title:'첫 춤을 끝까지 췄다',at:knownTime(r.dance,now)});
   if(Object.hasOwn(r,'duet'))rows.push({kind:'duet',title:'처음 분신과 NEON 듀엣을 완주했다',at:knownTime(r.duet,now)});
-  const [result,firstDance]=await Promise.all([wallet?.readCloneLessonDates?.(),wallet?.readFirstDanceLesson?.()]);
+  const [result,firstDance,home]=await Promise.all([wallet?.readCloneLessonDates?.(),wallet?.readFirstDanceLesson?.(),wallet?.readHousingHomeMilestone?.()]);
+  if(home?.ok&&home.owned===true)rows.push({kind:'home',title:'위드하우스를 얻었다',at:knownTime(home.at,now)});
   const song=firstDance?.ok?({ 'neon-ab':'NEON',firestarter:'FIRESTARTER',arrest2:'체포',arrest:'You’re Under Arrest'})[firstDance.first?.id]:null;
   if(song)rows.push({kind:'dance-learn',title:'첫 춤으로 ‘'+song+'’'+(firstDance.first.id==='neon-ab'?'을':'를')+' 배웠다',at:knownTime(firstDance.first.at,now)});
   if(result?.ok)for(let i=0;i<result.learnedDates.length;i++)rows.push({kind:'clone',title:'분신술 '+(i+1)+'단계를 배웠다',at:knownTime(result.learnedDates[i],now)});
@@ -56,7 +57,7 @@ export function createFootstepsDialog({doc,read,readRanks,onClose}){
   for(const [day,entries] of groups){
    const section=doc.createElement('section'),heading=doc.createElement('h3'),ul=doc.createElement('ul');
    heading.textContent=day;section.append(heading,ul);
-   for(const e of entries){const li=doc.createElement('li'),icon=doc.createElement('span'),label=doc.createElement('span');li.dataset.kind=e.kind;icon.className='footstep-icon';icon.setAttribute('aria-hidden','true');icon.textContent=({visit:'✦',portal:'◉',clone:'♧','dance-learn':'♪',dance:'♫',duet:'♬'})[e.kind];label.textContent=e.title;li.append(icon,label);ul.append(li);}
+   for(const e of entries){const li=doc.createElement('li'),icon=doc.createElement('span'),label=doc.createElement('span');li.dataset.kind=e.kind;icon.className='footstep-icon';icon.setAttribute('aria-hidden','true');icon.textContent=({visit:'✦',portal:'◉',clone:'♧','dance-learn':'♪',dance:'♫',duet:'♬',home:'⌂'})[e.kind];label.textContent=e.title;li.append(icon,label);ul.append(li);}
    list.append(section);
   }
  }catch{if(request===revision)list.textContent='저장된 기록을 읽지 못했어요. 기존 데이터는 바꾸지 않았어요.';}}

@@ -462,6 +462,28 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
   }catch{return fail('storage');}
  }
  // Existing residents are adopted atomically, before any charge or outdoor checkpoint can replace their old one.
+ // Journal lookup never adopts an unowned home or derives acquisition from a route/checkpoint.
+ async function readHousingHomeMilestone(){
+  if(disposed||!access())return fail('denied');
+  try{
+   const d=await getDB();
+   if(disposed||!access())return fail('denied');
+   const result=await transaction(d,'readonly',(tx,run,done)=>{
+    const receipts=tx.objectStore('receipts'),w=tx.objectStore('wallet').get('wallet');
+    const proof=receipts.get(HOUSING_HOME_RECEIPT),adoption=receipts.get(HOUSING_HOME_ADOPTION);let pending=3;
+    const read=run(()=>{
+     if(--pending)return;
+     if(disposed||!access()){done(fail('denied'));return;}
+     const plan=housingHomePlan(w.result,{proof:proof.result,adoption:adoption.result});
+     if(!plan.ok){done(plan);return;}
+     const stamp=proof.result?.createdAt;
+     done({ok:true,owned:plan.owned,at:Number.isSafeInteger(stamp)&&stamp>0?stamp:null});
+    });
+    w.onsuccess=proof.onsuccess=adoption.onsuccess=read;
+   });
+   return !disposed&&access()?result:fail('denied');
+  }catch{return fail('storage');}
+ }
  async function housingHomeTransaction(buy=false,expected=null){
   const allowed=()=>!disposed&&access(),admin=database===ADMIN_WALLET_DB;
   if(!allowed())return fail('denied');
@@ -584,5 +606,5 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
  function subscribe(fn){listeners.add(fn);fn(snapshot);return ()=>listeners.delete(fn);}
  if(access())try{channel=(channelFactory??(n=>typeof BroadcastChannel==='function'?new BroadcastChannel(n):null))(database);if(channel)channel.onmessage=e=>{if(e.data?.type==='changed')void refresh();};}catch{}
  function dispose(){disposed=true;listeners.clear();try{channel?.close();db?.close();}catch{}channel=db=null;}
- return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,provisionAdminTestCoins,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readGameResults,readDailyQuestCoins,readFashionOwnership,purchaseFashion,readDanceOwnership:()=>readDanceOwnership(),readFirstDanceLesson:()=>readDanceOwnership(true),purchaseDance,readHousingInterior:id=>housingInteriorTransaction(id),purchaseHousingInterior:(id,expected)=>housingInteriorTransaction(id,'buy',expected),sellHousingInterior:(id,expected,cycle)=>housingInteriorTransaction(id,'sell',expected,cycle),readHousingHome:()=>housingHomeTransaction(),purchaseHousingHome:expected=>housingHomeTransaction(true,expected),readHousingFloor:()=>housingFloorTransaction(),purchaseHousingFloor:expected=>housingFloorTransaction(true,expected),readHousingWindow:id=>housingWindowTransaction(null,null,null,id),purchaseHousingWindow:(expected,id)=>housingWindowTransaction('buy',expected,null,id),sellHousingWindow:(expected,cycle,id)=>housingWindowTransaction('sell',expected,cycle,id),readHousingExpansion:()=>housingTransaction(),purchaseHousingExpansion:(tier,expected)=>housingTransaction(tier,expected),readCloneLesson:()=>cloneLessonTransaction(),readCloneLessonDates:()=>cloneLessonTransaction(null,null,'buy',true),purchaseCloneLesson:(tier,expected)=>cloneLessonTransaction(tier,expected,'buy'),useCloneBook:tier=>cloneLessonTransaction(tier,null,'use'),readPolymorphOwnership,purchasePolymorph,readPolymorphReagents:()=>reagentTransaction(),purchasePolymorphReagent:(id,expected)=>reagentTransaction(id,'buy',expected),usePolymorphReagent:id=>reagentTransaction(id,'use'),dispose});
+ return Object.freeze({name:COIN_NAME,code:COIN_CODE,get snapshot(){return access()&&!disposed?snapshot:Object.freeze({available:false,balance:null,revision:null,code:'denied'});},refresh,subscribe,provisionAdminTestCoins,earn:op=>mutate('earn',op),spend:op=>mutate('spend',op),readFieldReceipts,settleAbc,readAbcStats,settleGamePlay,readGamePlay,readGameResults,readDailyQuestCoins,readFashionOwnership,purchaseFashion,readDanceOwnership:()=>readDanceOwnership(),readFirstDanceLesson:()=>readDanceOwnership(true),purchaseDance,readHousingInterior:id=>housingInteriorTransaction(id),purchaseHousingInterior:(id,expected)=>housingInteriorTransaction(id,'buy',expected),sellHousingInterior:(id,expected,cycle)=>housingInteriorTransaction(id,'sell',expected,cycle),readHousingHome:()=>housingHomeTransaction(),readHousingHomeMilestone,purchaseHousingHome:expected=>housingHomeTransaction(true,expected),readHousingFloor:()=>housingFloorTransaction(),purchaseHousingFloor:expected=>housingFloorTransaction(true,expected),readHousingWindow:id=>housingWindowTransaction(null,null,null,id),purchaseHousingWindow:(expected,id)=>housingWindowTransaction('buy',expected,null,id),sellHousingWindow:(expected,cycle,id)=>housingWindowTransaction('sell',expected,cycle,id),readHousingExpansion:()=>housingTransaction(),purchaseHousingExpansion:(tier,expected)=>housingTransaction(tier,expected),readCloneLesson:()=>cloneLessonTransaction(),readCloneLessonDates:()=>cloneLessonTransaction(null,null,'buy',true),purchaseCloneLesson:(tier,expected)=>cloneLessonTransaction(tier,expected,'buy'),useCloneBook:tier=>cloneLessonTransaction(tier,null,'use'),readPolymorphOwnership,purchasePolymorph,readPolymorphReagents:()=>reagentTransaction(),purchasePolymorphReagent:(id,expected)=>reagentTransaction(id,'buy',expected),usePolymorphReagent:id=>reagentTransaction(id,'use'),dispose});
 }

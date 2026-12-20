@@ -1,3 +1,4 @@
+import {buildHousingFurniture} from './housing-furniture.mjs?v=1';
 import {buildCottageRoom} from './cottage-room.js?v=8-finish-surfaces';
 import {createHousingFinishController} from './housing-finishes.mjs?v=1';
 export function paintHousingObjectScene(T,renderer,scene,camera,canvas){
@@ -22,4 +23,16 @@ export function paintHousingFinishPreview(T,renderer,category,id,canvas){
  try{finish.apply({[category]:id});return paintHousingObjectScene(T,renderer,scene,cam,canvas);}
  finally{finish.dispose();const geo=new Set(),mat=new Set();room.root.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material)mat.add(o.material);if(o.isInstancedMesh)o.dispose();});geo.forEach(o=>o.dispose());mat.forEach(o=>o.dispose());}
 }
-
+export function paintHousingFurniturePreview(T,renderer,id,canvas){
+ const asset=buildHousingFurniture(T,id,{preview:true,compact:true});if(!asset)return false;
+ const scene=new T.Scene();scene.background=new T.Color(0x2e3c47);
+ const item=asset.item;if(item.mount==='wall')asset.root.position.y=item.mountHeight;
+ const floorG=new T.PlaneGeometry(12,12),floorM=new T.MeshStandardMaterial({color:0x9d775b}),floor=new T.Mesh(floorG,floorM);
+ floor.rotation.x=-Math.PI/2;floor.position.y=-.02;
+ scene.add(floor,asset.root,new T.HemisphereLight(0xfff0d1,0xa4b7c9,2.25));
+ const light=new T.DirectionalLight(0xffe0bc,2.4);light.position.set(3,7,5);scene.add(light);
+ const cam=new T.PerspectiveCamera(39,canvas.width/canvas.height,.1,30);
+ const focus=Math.max(.16,item.height*.5),distance=Math.max(4.1,item.width*1.8,item.height*1.8);
+ cam.position.set(distance*.55,focus+(id==='oval-rug'?distance*.85:distance*.27),distance);cam.lookAt(0,focus,0);
+ try{return paintHousingObjectScene(T,renderer,scene,cam,canvas);}finally{asset.dispose();floorG.dispose();floorM.dispose();}
+}

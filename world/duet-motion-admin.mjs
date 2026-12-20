@@ -16,6 +16,7 @@ import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-planted-38
 
 import {withNeonOpeningAndPalms} from './neon-opening-palm-review.mjs?v=2';
 import {bridgeNeonWalkoff} from './neon-walkoff-bridge.mjs';
+import {bindNeonWalkoffPlant} from './neon-walkoff-plant.mjs';
 const cache=new Map(), previewCache=new Map();
 export function loadDuetMotion(id){
     const track=DUET_TRACKS[id];
@@ -29,7 +30,7 @@ export function loadDuetMotion(id){
     return cache.get(id);
 }
 
-export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,stageYaw,canPlay=()=>true,neonPolish=false,walkoffBridge=neonPolish}){
+export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,rootTravel=true,stageYaw,canPlay=()=>true,neonPolish=false,walkoffBridge=neonPolish,walkoffPlant=walkoffBridge}){
     if(!canPlay())throw Error('듀엣 테스트 권한이 없습니다.');
     if(neonPolish&&!previewCache.has(id))previewCache.set(id,Promise.all([loadDuetMotion(id),id==='duet-b'?loadDuetMotion('duet-a'):null]).then(([stock,a])=>withNeonOpeningAndPalms(id,stock,a)).catch(e=>{previewCache.delete(id);throw e;}));
     const baseClip=await(neonPolish?previewCache.get(id):loadDuetMotion(id));
@@ -38,6 +39,7 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const {bindNeonFaceCompanion}=await import('./neon-face-companion.mjs?v=023-face1').catch(()=>({bindNeonFaceCompanion:null}));
     if(!canPlay())throw Error('NEON playback was cancelled');
     const pose=bindSharedLandmarkPose(T,{characterId,original,limbs,clip,floorRoot,groundHeightAt,rootTravel});
+    const land=walkoffPlant?bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,pose}):null;
     const face=bindNeonFaceCompanion?.(original,id);
     const groundB=bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot:floorRoot??original.parent,groundHeightAt});
     const swing=bindNeonReturnSway(T,{id,original,characterId,stageYaw});
@@ -51,7 +53,7 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const retreat=id==='duet-b'?createNeonRetreatContact(T,{original,characterId,limbs,floorRoot:floorRoot??original.parent,groundHeightAt,clip}):null;
     return {duration:DUET_TRACKS[id].duration,apply(seconds){
         const t=Math.max(0,Math.min(seconds,DUET_TRACKS[id].duration));
-        swing?.restore();plantedReveal?.restore();openingUpright?.restore();openingLegs?.restore();pose.apply(t);openingLegs?.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);groundB?.(t);plantedReveal?.(t);swing?.(t);face?.apply(t);
+        swing?.restore();plantedReveal?.restore();openingUpright?.restore();openingLegs?.restore();pose.apply(t);openingLegs?.apply(t);openingUpright?.apply(t);mid?.(t);jump?.(t);retreat?.(t);exitGrounding?.(t);kneeAccent?.(t);groundB?.(t);plantedReveal?.(t);swing?.(t);land?.(t);face?.apply(t);
     },dispose(){try{face?.dispose();}finally{swing?.restore();plantedReveal?.restore();openingUpright?.restore();openingLegs?.restore();pose.dispose();}}};
 }
 
@@ -63,7 +65,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-opening-beat-397');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-release-398');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,neonPolish});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

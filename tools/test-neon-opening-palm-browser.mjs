@@ -42,7 +42,7 @@ try{
   await page.goto(origin+'/host');
   const w=page.frameLocator('#world');
   await w.locator('#loading').waitFor({state:'attached'});if(mode!=='unauth')await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
-  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?'3.98':'2.50');
+  if(mode!=='unauth')assert.equal((await w.locator('#worldVersionNumber').textContent()).trim(),admin?'3.99':'2.51');
   if(mode==='unauth'){assert.equal(await w.locator('[data-tab="dance-review"]').count(),0);await ctx.close();console.log(mode+' passed');continue;}
   const open=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const inv=w.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();return inv;};
   let inv=await open();
@@ -51,13 +51,11 @@ try{
    await inv.locator('[data-tab="dance"]').click();
    assert.equal(await inv.locator('[data-dance-id]').count(),1);
    assert.equal(await inv.locator('[data-dance-id="neon"]').count(),1);
-   assert.equal(await inv.getByRole('button',{name:'듀엣',exact:true}).count(),0);
-   await inv.getByRole('button',{name:'NEON B',exact:true}).click();
-   await w.locator('html[data-duet-state="playing"],html[data-duet-state="error"]').waitFor({state:'attached',timeout:50000});
-   assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing',await w.locator('html').getAttribute('data-duet-error')??'');
-   assert.equal(await w.locator('html').getAttribute('data-neon-opening-palms'),'candidate');
-   assert.equal(await w.locator('html').getAttribute('data-duet-character'),'usagi');
-   await ctx.close();console.log(mode+' passed actual NEON-only playback');continue;
+   assert(await inv.getByRole('button',{name:'NEON B',exact:true}).isDisabled());
+   await inv.getByRole('button',{name:'듀엣',exact:true}).click();
+   await inv.getByText('듀엣을 추려면 분신이 필요해요.').waitFor();
+   assert.equal(await w.locator('html').getAttribute('data-duet-state'),null);
+   await ctx.close();console.log(mode+' passed locked NEON and no-clone guidance');continue;
   }
   await inv.locator('[data-tab="dance"]').click();
   assert.equal(await inv.locator('[data-dance-id="neon"]').count(),1);

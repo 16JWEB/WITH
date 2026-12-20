@@ -45,7 +45,7 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  button.style.cssText='position:absolute;z-index:3;transform:translate(-50%,-100%);padding:8px 12px;white-space:nowrap;background:#263c34;color:#fff;border:1px solid #d5b06e;border-radius:9px;font-weight:800';
  dialog.id='housingManagerDialog';dialog.setAttribute('aria-labelledby','housingManagerTitle');
  dialog.style.cssText='width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
- dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">인테리어</button><button type="button" id="housingTabFurniture" role="tab" aria-controls="housingPanelFurniture">가구</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><div id="housingSecondFloorOffer" style="padding:8px;margin-top:10px;border:1px solid #64758d;border-radius:8px"><span id="housingSecondFloorLabel"></span> <button type="button" id="housingSecondFloorBuy">구매</button></div><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><div id="housingInteriorCategories" role="tablist" aria-label="인테리어 종류" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><section id="housingInteriorPending" hidden><p style="margin:8px 0">방 적용 미리보기 · 저장되지 않아요.</p><div id="housingFinishChoices"></div><canvas id="housingFinishPreview" width="360" height="192" style="width:100%;border-radius:9px;margin-top:10px" hidden></canvas></section><div id="housingWindowSection"><p id="housingShopBalance" style="margin:0 0 8px"></p><div id="housingWindowOffers" style="display:grid;gap:8px"></div><figure id="housingWindowPreview" hidden style="margin:12px 0 0"><canvas width="360" height="192" style="display:block;width:100%;border-radius:8px"></canvas><figcaption style="font-size:13px;margin:4px 0"></figcaption></figure><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></div></section><section id="housingPanelFurniture" role="tabpanel" aria-labelledby="housingTabFurniture" hidden><p>판매 전 미리보기</p><div id="housingFurnitureOffers" style="display:grid;gap:6px"></div><figure id="housingFurnitureFigure" style="margin:12px 0" hidden><canvas width="360" height="192" style="width:100%;border-radius:9px"></canvas><figcaption></figcaption></figure></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
+ dialog.innerHTML='<header id="housingManagerDrag" title="끌어서 창 이동" style="cursor:grab;touch-action:none;user-select:none;margin:0 0 14px;padding:1px 0 8px;border-bottom:1px solid #64758d"><h2 id="housingManagerTitle" style="margin:0;font-size:1.12rem;line-height:1.4;overflow-wrap:anywhere">주택</h2></header><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">인테리어</button><button type="button" id="housingTabFurniture" role="tab" aria-controls="housingPanelFurniture">가구</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><div id="housingSecondFloorOffer" style="padding:8px;margin-top:10px;border:1px solid #64758d;border-radius:8px"><span id="housingSecondFloorLabel"></span> <button type="button" id="housingSecondFloorBuy">구매</button></div><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><div id="housingInteriorCategories" role="tablist" aria-label="인테리어 종류" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><section id="housingInteriorPending" hidden><p style="margin:8px 0">방 적용 미리보기 · 저장되지 않아요.</p><div id="housingFinishChoices"></div><canvas id="housingFinishPreview" width="360" height="192" style="width:100%;border-radius:9px;margin-top:10px" hidden></canvas></section><div id="housingWindowSection"><p id="housingShopBalance" style="margin:0 0 8px"></p><div id="housingWindowOffers" style="display:grid;gap:8px"></div><figure id="housingWindowPreview" hidden style="margin:12px 0 0"><canvas width="360" height="192" style="display:block;width:100%;border-radius:8px"></canvas><figcaption style="font-size:13px;margin:4px 0"></figcaption></figure><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></div></section><section id="housingPanelFurniture" role="tabpanel" aria-labelledby="housingTabFurniture" hidden><p>판매 전 미리보기</p><div id="housingFurnitureOffers" style="display:grid;gap:6px"></div><figure id="housingFurnitureFigure" style="margin:12px 0" hidden><canvas width="360" height="192" style="width:100%;border-radius:9px"></canvas><figcaption></figcaption></figure></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
  const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus');
  const fmt=n=>n.toLocaleString('ko-KR');
  const message={placed:'배치하기에서 유리창을 회수한 뒤 판매할 수 있어요.','not-owned':'판매할 유리창이 없어요.',stale:'보유 기록이 바뀌었어요. 다시 확인해 주세요.',lock:'이 브라우저에서는 안전하게 판매할 수 없어요.',insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
@@ -114,7 +114,8 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  });
  function render(){
   const current=data?.ok?data.tier:tier;
-  find('housingManagerTier').textContent='별빛운하 주택 · '+current+'%'+(floorOwned?' · '+housingFloor+'층':'');
+  const step=({100:'기본',150:'1단계',200:'2단계',300:'3단계'})[current]??'기본';
+  find('housingManagerTitle').textContent='주택 - 확장단계: '+step+' - '+housingFloor+'층';
   const floorPaid=floorOwned||floorData?.owned===true,needsFloorReload=floorPaid&&!floorOwned;
   find('housingSecondFloorLabel').textContent='2층 + 엘리베이터 · '+fmt(HOUSING_SECOND_FLOOR_PRICE)+' 위드코인';
   floorBuy.textContent=floorPaid?'구매 완료':'구매';
@@ -202,10 +203,42 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  find('housingPlace').onclick=()=>{if(busy||!onPlace)return;dialog.close();onPlace();};
  function requestReload(){if(reloadSent||!(data?.tier>tier||floorData?.owned&&!floorOwned))return false;reloadSent=true;onExpand?.();return true;}
  manage.onclick=()=>select('manage');expand.onclick=()=>select('expand');shop.onclick=()=>select('shop');apply.onclick=requestReload;
- const tabs=[manage,expand,shop];tabs.forEach((tab,i)=>tab.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const next=tabs[(i+(e.key==='ArrowLeft'?2:1))%3];next.click();next.focus();}}));
+ const tabs=[manage,expand,shop,furniture];tabs.forEach((tab,i)=>tab.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const next=tabs[(i+(e.key==='ArrowLeft'?tabs.length-1:1))%tabs.length];next.click();next.focus();}}));
  find('housingClose').onclick=()=>{if(!busy)dialog.close();};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{++request;++shopRequest;if(!requestReload())canvas.focus({preventScroll:true});});
+ bindHousingDialogDrag(dialog,find('housingManagerDrag'));
  stage.append(button);doc.body.append(dialog);
  return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';preview.hidden=true;dialog.showModal();select('manage');render();button.hidden=true;return true;}};
+}
+
+// Modal stays modal when moved; only the title catches pointer movement.
+function bindHousingDialogDrag(dialog,handle){
+ const win=dialog.ownerDocument.defaultView;let grab=null,x=0,y=0;
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ function move(nextX,nextY){
+  if(!dialog.open)return;
+  const rect=dialog.getBoundingClientRect(),viewport=win.visualViewport;
+  const left=(viewport?.offsetLeft??0)+7,top=(viewport?.offsetTop??0)+7;
+  const right=(viewport?.offsetLeft??0)+(viewport?.width??win.innerWidth)-7,bottom=(viewport?.offsetTop??0)+(viewport?.height??win.innerHeight)-7;
+  const baseX=rect.left-x,baseY=rect.top-y;
+  x=clamp(nextX,left-baseX,Math.max(left-baseX,right-rect.width-baseX));
+  y=clamp(nextY,top-baseY,Math.max(top-baseY,bottom-rect.height-baseY));
+  dialog.style.transform='translate('+x+'px,'+y+'px)';
+ }
+ handle.addEventListener('pointerdown',e=>{
+  if(grab||e.button!==0||!e.isPrimary)return;
+  e.preventDefault();e.stopPropagation();grab={id:e.pointerId,startX:e.clientX,startY:e.clientY,x,y};
+  handle.setPointerCapture(e.pointerId);handle.style.cursor='grabbing';
+ });
+ handle.addEventListener('pointermove',e=>{
+  if(grab?.id!==e.pointerId)return;
+  e.preventDefault();e.stopPropagation();move(grab.x+e.clientX-grab.startX,grab.y+e.clientY-grab.startY);
+ });
+ function stop(e){
+  if(!grab||e?.pointerId!==undefined&&e.pointerId!==grab.id)return;
+  const {id}=grab;grab=null;handle.style.cursor='grab';if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop);
+ dialog.addEventListener('close',()=>stop());win.addEventListener('resize',()=>move(x,y));
 }

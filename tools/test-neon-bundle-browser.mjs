@@ -11,14 +11,18 @@ const root=process.cwd(),origin='http://127.0.0.1:18788';
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.m4a':'audio/mp4','.svg':'image/svg+xml'};
 try{
  const ctx=await browser.newContext({viewport:{width:1100,height:800}});
- await ctx.route('**/*',async r=>{
+ const route=async r=>{
   const u=new URL(r.request().url());
   const send=async (f)=>{
    let body=await fs.readFile(f);
    if(u.pathname==='/world/'){
     const src=body.toString('utf8'),start=" touchInteract.addEventListener('click',()=>{";
     assert(src.includes(start));
-    body=src.replace(start,"window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');"+start);
+    const near="window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
+    const marker='   startAcademyMotionPreview=()=>';
+    assert(src.includes(marker));
+    const probe="window.__shopActors=()=>({time:inlineDance?.position??0,worldClones:formationClones.length,active:inlineDance?.active===true,actors:(inlineDance?.renderedActors??[]).map(a=>{const items=[];let first=null;a.group.traverse(n=>{if(n.visible&&n.userData?.danceAttachment)items.push(n.userData.danceAttachment);if(!first&&n.isBone)first=n;});return {id:a.id,role:a.role,items,skinned:!!first};})});";
+    body=src.replace(start,near+start).replace(marker,probe+marker);
    }
    const range=r.request().headers().range;
    if(range&&f.endsWith('.m4a')){
@@ -30,11 +34,13 @@ try{
   try {
    if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.startsWith('/npm/three@0.170.0/'))return await send(path.join(three,'three',u.pathname.split('three@0.170.0/')[1]));
    if(u.origin!==origin)return r.abort();
-   if(u.pathname==='/host')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe id="world" src="/world/?map=meadow&house=motion-academy"></iframe><script>window.withWorldAccess=w=>false</script>'});
+   if(u.pathname==='/host')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe id="world"></iframe><script>const f=document.querySelector("#world"),admin=location.search.includes("admin");window.withWorldAccess=w=>admin&&w===f.contentWindow;localStorage.setItem(admin?"WITH.admin.world.avatar.v1":"WITH.world.avatar.v1",JSON.stringify({head:"santa-hat"}));f.src="/world/?map=meadow&house=motion-academy"+(admin?"&admin=1":"");</script>'});
    const f=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));if(!f.startsWith(root+path.sep))return r.abort();return await send(f);
   }catch(e){return r.fulfill({status:404,body:e.message});}
- });
+ };
+ await ctx.route('**/*',route);
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.text());});
  await page.goto(origin+'/host');
  const w=page.frameLocator('#world');
  await w.locator('#worldVersionNumber').waitFor({state:'attached'});
@@ -59,8 +65,19 @@ try{
  assert.notEqual(await w.locator('html').getAttribute('data-duet-state'),'playing');
  await inv.evaluate(el=>el.close());
  let shop=await openAcademy();
- let buy=shop.locator('[data-dance-product="neon-ab"] button');
- await shop.locator('[data-dance-product="neon-ab"] button:enabled').waitFor();
+ const shopRow=shop.locator('[data-dance-product="neon-ab"]');
+ assert.equal(await shopRow.count(),1);
+ assert.deepEqual(await shopRow.locator('[data-dance-preview]').allTextContents(),['A','B','듀엣']);
+ for(const [label,roles] of [['A',['duet-a']],['B',['duet-b']],['듀엣',['duet-a','duet-b']]]){
+  await shopRow.getByRole('button',{name:'NEON '+label+' 미리보기'}).click();
+  try{await frame.waitForFunction(n=>window.__shopActors().actors.length===n&&window.__shopActors().time>.15,roles.length,{timeout:18000});}catch(e){console.log(label,await frame.evaluate(()=>({transport:window.__shopActors(),status:document.querySelector('.preview-status')?.textContent})));throw e;}
+  const preview=await frame.evaluate(()=>window.__shopActors());
+  assert.deepEqual(preview.actors.map(a=>a.role),roles);
+  assert.ok(preview.actors.every(a=>a.id==='usagi'&&a.skinned&&a.items.includes('head')),JSON.stringify(preview));
+  assert.equal(preview.worldClones,0);
+ }
+ let buy=shopRow.locator('button.dance-buy');
+ await shopRow.locator('button.dance-buy:enabled').waitFor();
  assert.equal(await shop.locator('button.dance-buy:enabled').count(),1);
  await buy.waitFor();
  assert.match(await buy.textContent(),/3,000/);
@@ -78,9 +95,12 @@ try{
  page.once('dialog',async d=>{assert.match(d.message(),/3,000/);await d.accept();});
  await buy.click();
  await shop.getByText(/구매 완료.*500/).waitFor();
- assert(await buy.isDisabled());
+ assert.equal(await buy.count(),0);
+ await shopRow.getByText('보유 중',{exact:true}).waitFor();
+ assert.equal(await shopRow.locator('[data-dance-preview]').count(),3);
  assert.deepEqual(await wallet(),{ok:true,ids:['neon-ab'],balance:500,revision:2});
  await shop.getByRole('button',{name:'닫기',exact:true}).click();
+ await frame.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
  inv=await openDance();
  await inv.getByRole('button',{name:'듀엣',exact:true}).click();
  await inv.getByText('듀엣을 추려면 분신이 필요해요.').waitFor();
@@ -100,6 +120,36 @@ try{
  await inv.locator('button[aria-label="NEON B"]:enabled').waitFor();
  assert.equal((await wallet()).balance,500);
  assert.deepEqual(errors,[]);
+ const mobile=await browser.newContext({viewport:{width:920,height:510},isMobile:true,hasTouch:true});
+ await mobile.route('**/*',route);
+ const mPage=await mobile.newPage(),mErrors=[];mPage.on('pageerror',e=>mErrors.push(e.message));await mPage.goto(origin+'/host?admin');
+ const mw=mPage.frameLocator('#world');await mw.locator('#loading').waitFor({state:'hidden',timeout:90000});
+ const mf=mPage.frames().find(f=>f.url().includes('/world/'));
+ await mf.evaluate(async()=>{window.__nearCoach();const m=await import('/world/with-coin.js');const account=m.createAdminWallet({canAccess:()=>true});try{await account.earn({source:'event',id:'neon-mobile-fixture',amount:6000});for(const [id,price] of [['firestarter',2000],['neon-ab',3000]]){const r=await account.purchaseDance(id,price);if(!r.ok)throw Error(r.code);}}finally{account.dispose();}});
+ await mw.locator('#touchInteract').tap();
+ const ms=mw.locator('#motionAcademyDialog');
+ await ms.locator('[data-tab="dance"]').tap();
+ const neon=ms.locator('[data-dance-product="neon-ab"]');
+ await neon.getByText('보유 중',{exact:true}).waitFor();
+ assert.equal(await neon.locator('button.dance-buy').count(),0);
+ const fire=ms.locator('.dance-product-row').filter({hasText:'FIRESTARTER'});
+ await fire.getByText('보유 중',{exact:true}).waitFor();
+ assert.equal(await fire.locator('button.dance-buy').count(),0);
+ for(const [label,role] of [['A','duet-a'],['B','duet-b'],['듀엣',null]]){
+  await neon.getByRole('button',{name:'NEON '+label+' 미리보기'}).tap();
+  await mf.waitForFunction(role=>window.__shopActors().actors.length===(role?1:2)&&window.__shopActors().time>.12,role,{timeout:45000});
+  const review=await mf.evaluate(()=>window.__shopActors());
+  assert.deepEqual(review.actors.map(a=>a.role),role?[role]:['duet-a','duet-b']);
+  assert.ok(review.actors.every(a=>a.id==='usagi'&&a.items.includes('head')));
+  assert.equal(review.worldClones,0);
+ }
+ await fire.locator('[data-dance-preview="firestarter"]').tap();
+ await mf.waitForFunction(()=>window.__shopActors().actors[0]?.role==='firestarter'&&window.__shopActors().time>.12,null,{timeout:45000});
+ await ms.getByRole('button',{name:'닫기',exact:true}).tap();
+ await mf.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
+ assert.deepEqual(mErrors,[]);
+ console.log('Mobile test shop: grouped NEON, same equipped hat on independent A/B rigs, shared clock, cleanup and owned FIRESTARTER preview.');
+ await mobile.close();
  console.log('Official world browser passed: non-admin lock, real academy catalog, insufficient/cancel/payment, one receipt, A/B animation playback, no-clone guidance, reload persistence');
 }finally{await browser.close();}
 

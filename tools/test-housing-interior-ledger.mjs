@@ -7,7 +7,7 @@ import {HOUSING_INTERIOR_CATALOG,housingInteriorOffer,housingInteriorPlan} from 
 import {applyOperation} from '../world/with-coin.js';
 
 const sofa='sage-sofa',oak='finish:floor:oak-herringbone',unpriced='fireplace';
-assert.ok(HOUSING_INTERIOR_CATALOG.every(p=>p.price===null));
+assert.ok(HOUSING_INTERIOR_CATALOG.filter(p=>p.category!=='lighting').every(p=>p.price===null));
 assert.equal(housingInteriorOffer([{id:oak,category:'wall',price:700}],oak),null);
 const positive={id:oak,category:'floor',price:700};
 const b={id:'wallet',balance:1000,revision:1};

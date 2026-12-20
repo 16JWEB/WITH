@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {HOUSING_INTERIOR_CATALOG} from '../world/housing-interior-ledger.mjs';
 
 assert.ok(HOUSING_INTERIOR_CATALOG.length>=5);
-assert.ok(HOUSING_INTERIOR_CATALOG.every(offer=>offer.price===null));
+assert.ok(HOUSING_INTERIOR_CATALOG.filter(offer=>offer.category!=='lighting').every(offer=>offer.price===null));
 if(!process.env.WITH_TEST_DEPS)throw Error('Set WITH_TEST_DEPS to the existing Playwright installation.');
 const base=process.cwd(),deps=process.env.WITH_TEST_DEPS,origin='http://localhost:43417';
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);
@@ -31,7 +31,7 @@ try{
  page.on('dialog',dialog=>{native.push(dialog.message());void dialog.dismiss();});
  await page.goto(origin);await page.waitForFunction(()=>window.ready);
  await page.evaluate(async()=>{const a=walletFor(undefined);await render(a,undefined);a.dispose();});
- assert.equal(await page.locator('button:not([disabled])').count(),0,'default: nothing can be purchased');
+ assert.equal(await page.locator('button:not([disabled])').count(),3,'default: only the three approved lights can be purchased');
  assert.ok(await page.locator('[data-housing-interior-shelf]').getByText('판매 준비 중').count()>4);
  await page.evaluate(async()=>{await wallet.earn({source:'event',id:'interior-shelf-fixture',amount:5000});await render(wallet,priceCatalog);});
  const fireplace=page.locator('[data-housing-interior-sku="fireplace"]'),panel=page.locator('[data-housing-interior-sku="finish:wall:sage-panels"]');

@@ -1,17 +1,19 @@
+import {HOUSING_CEILING_LIGHT_ASSETS} from './housing-ceiling-light-assets.mjs?v=1';
 export {withHousingItemLock as withHousingInteriorLock} from './housing-item-lock.mjs?v=1';
 import {HOUSING_FINISH_CATALOG} from './housing-finishes.mjs';
 import {HOUSING_FURNITURE} from './housing-furniture.mjs';
 const products=[
+ ...Object.values(HOUSING_CEILING_LIGHT_ASSETS).map(({id,label,price})=>({id,name:label,category:'lighting',price})),
  ...Object.values(HOUSING_FURNITURE).map(({id})=>({id,category:'furniture',price:null})),
  ...Object.entries(HOUSING_FINISH_CATALOG).flatMap(([category,items])=>items.map(({id})=>({id:'finish:'+category+':'+id,category,price:null}))),
 ];
 export const HOUSING_INTERIOR_CATALOG=Object.freeze(products.map(Object.freeze));
 export const INTERIOR_RECEIPT_PREFIX='housing-interior-v1:east-south:';
-const categorySet=new Set(['furniture','floor','wall','ceiling']);
+const categorySet=new Set(['furniture','floor','wall','ceiling','lighting']);
 const validInt=n=>Number.isSafeInteger(n)&&n>=0;
 const validMoney=n=>validInt(n)&&n>0;
 const validSku=id=>typeof id==='string'&&/^(?:finish:(?:floor|wall|ceiling):)?[a-z][a-z0-9-]{0,60}$/.test(id);
-const skuMatches=(id,category)=>category==='furniture'?!id.startsWith('finish:'):id.startsWith('finish:'+category+':');
+const skuMatches=(id,category)=>(category==='furniture'||category==='lighting')?!id.startsWith('finish:'):id.startsWith('finish:'+category+':');
 const fail=code=>({ok:false,code});
 export const interiorJournalPrefix=id=>'shop:'+INTERIOR_RECEIPT_PREFIX+id+':';
 const receiptId=(id,cycle,action)=>interiorJournalPrefix(id)+cycle+':'+action;

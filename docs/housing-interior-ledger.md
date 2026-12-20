@@ -1,8 +1,8 @@
 # Draft: housing interior entitlements
 
-The default catalog has no sale prices. Previewing or rendering an item does not grant ownership. This wallet change does not itself modify any UI, public store, room or legacy receipt.
+The catalog opens only the three approved ceiling-light offers; furniture and finishes remain preview-only. Previewing or rendering an item does not grant ownership. This wallet change does not itself modify any UI, public store, room or legacy receipt.
 
-- Pass approved, source-controlled offers to `createAdminWallet/createWorldWallet` only once prices are approved, otherwise use the default catalog (all `price:null`).
+- Pass approved, source-controlled offers to `createAdminWallet/createWorldWallet` only once prices are approved, otherwise use the default catalog; offers without approved prices remain `price:null`.
 - `wallet.readHousingInterior(id)` returns a read-only snapshot, with `owned`, `cycle`, `paid`, wallet balance/revision and whether placement was verified. This read does not obtain the Web Lock and is safe to call inside an editor's lock.
 - `wallet.purchaseHousingInterior(id, expectedPrice)` and `wallet.sellHousingInterior(id, expectedPaid, expectedCycle)` use the existing room-wide Web Lock and one wallet/receipts IndexedDB transaction. A duplicate purchase cannot debit twice; one ownership entitlement per SKU is supported. Sale requires a synchronous placement callback and will fail closed if no trusted placement information is available. `paid` is the immutable amount from the current owning cycle, not the current asking price.
 - Use `withHousingInteriorLock(admin, fn)` (also `withHousingItemLock`) to serialize furniture and finish writes with sales. Within the same lock, read current wallet ownership/cycle before editing a saved room. Do not call purchase/sell inside that lock; those methods acquire it themselves.

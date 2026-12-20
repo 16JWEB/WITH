@@ -489,8 +489,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess,!!savedCheckpoint||priorAvatar);
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
- const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=8-finish-surfaces');
- const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=12-fixed-top');
+ const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await import('./cottage-room.js?v=9-starter-ceiling');
+ const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await import('./housing-home.mjs?v=13-ceiling-lights');
  const validHouse=(id,winter=true)=>['with-fashion','motion-academy'].includes(id)?(worldAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
@@ -521,8 +521,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=housing-owned-window-size2');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
-  if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
+  const [{createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS},ceilingOccupancy]=await Promise.all([import('./with-coin.js?v=housing-ceiling-commerce1'),import('./housing-ceiling-runtime.mjs?v=1')]);cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned,housingInteriorOccupancy:ceilingOccupancy.readCeilingOccupancy});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
   }
@@ -611,6 +611,7 @@ const {createWalkableGround,questPresentation,paintQuestMarker}=await import('./
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
 let expansion,sceneryDetail,doors=[],skyAtmosphere=null,festivalControl=null,atmosphere=null,arcade=null,wordCabinets=null,tower=null,towerMode='ground',towerAge=0,parkRides=null,parkAudio=null,lakeAudio=null,lakeAudioUI=null,rideState=null,pendingRide=null;
+let housingCeiling=null,housingCeilingEditor=null;
 let academyWallBoundary=null,interiorShellLimit=roomCameraLimit,interiorCameraLimit=roomCameraLimit,fashionClerk=null,fashionOpen=null,fashionUpdate=null,meadowWizard=null,academyCoach=null,academyApprentice=null,academyEntrance=null,housingManager=null,housingTier=100,housingFloor=1,housingFloorOwned=false,housingLift=null,housingRoom=null,windowPlacementUI=null,housingGlass=new Map(),windowPlacementModule=null,housingWindowModule=null,openHousingInventory=null;
  function academySign(parent,label,x,y,z,w=4,h=.85){
   const c=document.createElement('canvas');c.width=768;c.height=160;const ctx=c.getContext('2d');if(!ctx)return;
@@ -1965,8 +1966,21 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   });
   window.addEventListener('pagehide',e=>{if(!e.persisted){windowPlacementUI?.cancel();for(const id of housingGlass.keys())setHousingGlass(null,id);}});
  }catch(e){console.warn('Housing window setup unavailable',e);}
- const housingRoomPreview=housingManager?await import('./housing-object-preview.mjs?v=2'):null;
- const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target),renderFinishPreview:(category,id,target)=>housingRoomPreview?.paintHousingFinishPreview(T,renderer,category,id,target),renderFurniturePreview:(id,target)=>housingRoomPreview?.paintHousingFurniturePreview(T,renderer,id,target)}):null;
+ if(housingRoom&&withCoinWallet)try{
+  const [{createHousingCeilingRuntime},{createHousingCeilingEditor}]=await Promise.all([import('./housing-ceiling-runtime.mjs?v=1'),import('./housing-ceiling-editor.mjs?v=1')]);
+  housingCeiling=createHousingCeilingRuntime(T,{room:housingRoom,wallet:withCoinWallet,admin:adminWorld,compact:touchInteractionMedia.matches,canUse:worldAccess});
+  const applyCeiling=async(id,position)=>{
+   const item=housingCeiling.rows().find(p=>p.id===id);
+   if(!item)return {ok:false};
+   const result=item.starter?await (position?housingCeiling.starter.place(position):housingCeiling.starter.reclaim()):await housingCeiling.commit(id,position,item.cycle);
+   return result.code==='overlap'?{ok:false,message:'다른 조명과 겹치지 않는 곳을 골라 주세요.'}:result;
+  };
+  housingCeilingEditor=createHousingCeilingEditor({stage,room:housingRoom,canInteract:worldAccess,onModeChange:active=>{if(active)clearUiInputs();},
+   onPlace:(point,id)=>applyCeiling(id,point),onReclaim:id=>applyCeiling(id,null)});
+  window.addEventListener('pagehide',e=>{if(!e.persisted){housingCeilingEditor?.dispose();housingCeiling?.dispose();}});
+ }catch(e){console.warn('Housing ceiling setup unavailable',e);}
+ const housingRoomPreview=housingManager?await import('./housing-object-preview.mjs?v=3-ceiling'):null;
+ const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target),renderFinishPreview:(category,id,target)=>housingRoomPreview?.paintHousingFinishPreview(T,renderer,category,id,target),renderFurniturePreview:(id,target)=>housingRoomPreview?.paintHousingFurniturePreview(T,renderer,id,target),renderCeilingPreview:(id,target)=>housingRoomPreview?.paintHousingCeilingPreview(T,renderer,id,target),onCeilingTrade:()=>void housingCeiling?.refresh()}):null;
  function nearHousingManager(){return Boolean(housingUI&&!windowPlacementUI?.active&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingBench&&!pendingDoor&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&housingManager.near(player.position));}
  function requestHousingManager(){return nearHousingManager()&&housingUI.open();}
  const housingPoint=new T.Vector3();
@@ -5572,6 +5586,25 @@ function makeScarf(){
    if(clonePreviewEnabled)for(let tier=1;tier<=4;tier++){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='📖 분신술 : '+cloneTierNames[tier-1]+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 분신술 '+cloneTierNames[tier-1]+' 등급을 영구 습득합니다. 최대 분신 '+tier+'명.';const b=document.createElement('button');b.type='button';b.textContent='스킬북 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||!cloneLessonReady||cloneLessonBusy||cloneBookStates[tier-1]!=='owned'||tier!==cloneLearnedTier+1)return;cloneLessonBusy=true;b.disabled=true;try{const p=await withCoinWallet?.useCloneBook(tier);if(p?.ok){cloneBookStates=p.states;applyCloneLearned(p.tier);refreshSpellbook();desc.textContent='✦ 분신술 '+cloneTierNames[p.tier-1]+' 습득 완료! K 스킬 메뉴에서 발동하세요.';}else desc.textContent='스킬북 사용 실패 · '+(p?.code||'지갑 연결 실패');}finally{cloneLessonBusy=false;b.disabled=false;}};c.append(title,detail,b);spell.append(c);cloneBookCards.set(tier,c);}
    spell.append(desc);layout.before(tabs,motionTabsHost,spell,housingPanel);let active='avatar';
    const housingModule=windowPlacementModule??await import('./housing-placement.mjs?v=5-four-walls-floor');
+   const housingLighting=document.createElement('section');housingLighting.id='housingLightingInventory';
+   housingPanel.append(housingLighting);
+   function paintHousingLighting(){
+    housingLighting.replaceChildren();
+    if(!housingCeiling||!housingCeilingEditor)return;
+    const items=housingCeiling.rows(),heading=document.createElement('h3');heading.textContent='천장 조명';housingLighting.append(heading);
+    for(const row of items){
+     const label=document.createElement('p');label.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0';
+     const noSale=row.starter?' · 판매 불가':'',state=row.placement?' · '+row.floor+'층 설치 중':' · 보유';
+     label.textContent=(row.label||row.name)+state+noSale;
+     if(row.floor===housingCeiling.floor){
+      const b=document.createElement('button');b.type='button';b.dataset.ceilingInventory=row.id;b.textContent=row.placement?'이동 / 회수':'배치하기';
+      b.onclick=()=>{dialog.close();housingCeilingEditor.open({id:row.id,label:row.label||row.name,placement:row.placement,others:items.filter(x=>x.id!==row.id&&x.floor===housingCeiling.floor&&x.placement).map(x=>({...x.placement,label:x.label||x.name}))});};
+      label.append(b);
+     }
+     housingLighting.append(label);
+    }
+   }
+   housingCeiling?.subscribe(paintHousingLighting);
    const housingOptions={host:housingPanel,isShown:()=>dialog.open&&active==='housing',closeInventory:()=>dialog.close()};
    const housingInventory=windowPlacementUI?windowPlacementUI.attachInventory(housingOptions):housingModule.mountHousingInventory({...housingOptions,wallet:withCoinWallet,admin:adminWorld,room:{limit:21,door:{x:0}}});
    const learnedDialog=document.createElement('dialog');learnedDialog.id='portalLearnedDialog';learnedDialog.setAttribute('aria-labelledby','portalLearnedTitle');learnedDialog.setAttribute('aria-describedby','portalLearnedDescription');
@@ -5584,7 +5617,7 @@ function makeScarf(){
    learnedDialog.addEventListener('close',()=>canvas.focus({preventScroll:true}));
    function showLearned(){clearUiInputs();menu(false);if(dialog.open)dialog.close();if(!learnedDialog.open)learnedDialog.showModal();}
 
-   function selectTab(tab){active=['general','motion','housing'].includes(tab)?tab:'avatar';dialog.dataset.inventoryTab=active;if(active!=='motion'){dialog.dataset.motionDance='false';delete dialog.dataset.motionTab;}layout.hidden=active==='general'||active==='housing';spell.hidden=active!=='general';housingPanel.hidden=active!=='housing';housingTab.setAttribute('aria-pressed',String(active==='housing'));if(active==='housing'){housingPanel.scrollTop=0;void housingInventory.refresh();}motionInventoryPanel.hidden=active!=='motion';motionTabsHost.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active!=='avatar')setBagSelection(null);if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
+   function selectTab(tab){active=['general','motion','housing'].includes(tab)?tab:'avatar';dialog.dataset.inventoryTab=active;if(active!=='motion'){dialog.dataset.motionDance='false';delete dialog.dataset.motionTab;}layout.hidden=active==='general'||active==='housing';spell.hidden=active!=='general';housingPanel.hidden=active!=='housing';housingTab.setAttribute('aria-pressed',String(active==='housing'));if(active==='housing'){housingPanel.scrollTop=0;void housingInventory.refresh();paintHousingLighting();}motionInventoryPanel.hidden=active!=='motion';motionTabsHost.hidden=active!=='motion';avatarTab.setAttribute('aria-pressed',String(active==='avatar'));motionTabButton.setAttribute('aria-pressed',String(active==='motion'));generalTab.setAttribute('aria-pressed',String(active==='general'));refreshSpellbook();if(active==='motion'){academyMode=false;motionTab='move';chooseMotionPreview('dash');renderMotion();}if(active!=='avatar')setBagSelection(null);if(active==='general'){spell.scrollTop=0;void refreshReagents().then(()=>{if(dialog.open&&active==='general')refreshSpellbook();});if(clonePreviewEnabled)void refreshCloneLearned();}else{layout.querySelector('.avatar-scroll').scrollTop=0;if(dialog.open)previewDirty=true;}if(dialog.open)fitWindow();}
    refreshSpellbook=()=>{const state=portalBook.state,poly=santaQuest.state==='received',n=Number(state==='received')+Number(poly)+[...reagentCards.keys()].filter(id=>reagentReady&&reagentStates[id]==='owned').length+[...cloneBookCards.keys()].filter(t=>cloneLessonReady&&cloneBookStates[t-1]==='owned').length;for(const [tier,c] of cloneBookCards)c.hidden=!cloneLessonReady||cloneBookStates[tier-1]!=='owned';for(const [id,c] of reagentCards)c.hidden=!reagentReady||reagentStates[id]!=='owned';card.hidden=state!=='received';polyCard.hidden=!poly;generalTab.textContent='일반 아이템 ('+n+')';generalTab.classList.toggle('has-book',n>0);desc.textContent='';};
    polyRead.onclick=()=>{if(!dialog.open||!avatarAccess()||santaQuest.state!=='received')return;if(!polyRevealed){polyRevealed=true;polyTitle.textContent='📖 폴리모프 마법서';polyDesc.textContent='잊혀진 변신 마법이 기록된 책이다. 다른 모습으로 변신할 수 있다.';polyRead.textContent='마법 배우기';return;}if(santaQuest.learn()){refreshSpellbook();syncPortalSkill();desc.textContent='';}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    avatarTab.onclick=()=>selectTab('avatar');motionTabButton.onclick=()=>selectTab('motion');generalTab.onclick=()=>selectTab('general');housingTab.onclick=()=>selectTab('housing');showHousingInventory=()=>selectTab('housing');

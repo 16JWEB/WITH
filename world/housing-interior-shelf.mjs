@@ -3,13 +3,13 @@ import {HOUSING_FURNITURE} from './housing-furniture.mjs';
 import {getHousingFinish} from './housing-finishes.mjs';
 import {confirmInGame} from './world-confirmation.mjs?v=1';
 
-const categories=Object.freeze({furniture:'가구',floor:'바닥 마감재',wall:'벽 마감재',ceiling:'천장 마감재'});
+const categories=Object.freeze({lighting:'천장 조명',furniture:'가구',floor:'바닥 마감재',wall:'벽 마감재',ceiling:'천장 마감재'});
 const money=n=>Number.isSafeInteger(n)&&n>0;
 const format=n=>n.toLocaleString('ko-KR');
-const itemCode=offer=>offer.category==='furniture'?offer.id:offer.id.split(':').at(-1);
+const itemCode=offer=>(offer.category==='furniture'||offer.category==='lighting')?offer.id:offer.id.split(':').at(-1);
 function description(offer){
  const id=itemCode(offer);
- const design=offer.category==='furniture'?HOUSING_FURNITURE[id]:getHousingFinish(offer.category,id);
+ const design=(offer.category==='furniture'||offer.category==='lighting')?HOUSING_FURNITURE[id]:getHousingFinish(offer.category,id);
  return {name:offer.name??design?.name??design?.label??offer.id,description:offer.description??design?.description??''};
 }
 const failures=Object.freeze({
@@ -23,7 +23,7 @@ const failures=Object.freeze({
  corrupt:'저장된 보유 기록을 확인하지 못했어요.',
  storage:'저장 내용을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'
 });
-const reclaimHint=category=>category==='furniture'?'배치한 가구를 회수한 뒤 판매할 수 있어요.':'적용 중인 마감재를 해제한 뒤 판매할 수 있어요.';
+const reclaimHint=category=>(category==='furniture'||category==='lighting')?'배치한 가구를 회수한 뒤 판매할 수 있어요.':'적용 중인 마감재를 해제한 뒤 판매할 수 있어요.';
 const text=(doc,tag,value)=>{const n=doc.createElement(tag);if(value!==undefined)n.textContent=value;return n;};
 
 /**
@@ -31,7 +31,7 @@ const text=(doc,tag,value)=>{const n=doc.createElement(tag);if(value!==undefined
  * No price is inferred. The default shared catalog exposes preview-only items.
  * Call refresh when its tab opens or when furnishings/finishes are changed.
  */
-export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_CATALOG,includeCategories=Object.keys(categories),canAccess=()=>true,isShown=()=>true,onChanged}={}){
+export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_CATALOG,includeCategories=Object.keys(categories),canAccess=()=>true,isShown=()=>true,onChanged,onPreview}={}){
  if(!host?.ownerDocument)throw new TypeError('Housing interior shelf host is required');
  const doc=host.ownerDocument,root=text(doc,'section'),notice=text(doc,'p'),balance=text(doc,'p');
  root.dataset.housingInteriorShelf='true';
@@ -49,7 +49,7 @@ export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_
   const group=offers.filter(o=>o.category===category);
   if(!group.length)continue;
   const body=text(doc,'details'),summary=text(doc,'summary',heading),list=text(doc,'ul');
-  body.open=category==='furniture';body.style.cssText='margin:8px 0;padding:8px;border:1px solid #64758d;border-radius:8px';
+  body.open=category==='furniture'||category==='lighting';body.style.cssText='margin:8px 0;padding:8px;border:1px solid #64758d;border-radius:8px';
   summary.style.cssText='cursor:pointer;min-height:25px;font-weight:700';
   list.style.cssText='display:grid;gap:7px;padding:0;margin:6px 0 0;list-style:none';
   for(const offer of group){
@@ -61,7 +61,11 @@ export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_
    if(detail){const sub=text(doc,'small',detail);sub.style.cssText='display:block;margin-top:2px;color:#d6ddeb';caption.append(sub);}
    action.type='button';action.style.cssText='min-height:40px;max-width:150px;padding:5px 8px';
    props.style.cssText='font-size:12px;color:#f7dfae';hint.style.cssText='grid-column:1/-1;color:#d6ddeb';
-   row.append(caption,action,props,hint);
+   if(onPreview){
+    const controls=text(doc,'div'),preview=text(doc,'button','미리보기');controls.style.cssText='display:flex;gap:4px;flex-wrap:wrap';
+    preview.type='button';preview.style.minHeight='40px';preview.dataset.ceilingPreview=offer.id;preview.onclick=()=>{if(shown())onPreview(offer);};
+    controls.append(preview,action);row.append(caption,controls,props,hint);
+   }else row.append(caption,action,props,hint);
    const entry={offer,name,row,props,hint,action,state:null};
    action.addEventListener('click',()=>void run(entry));
    rows.set(offer.id,entry);list.append(row);

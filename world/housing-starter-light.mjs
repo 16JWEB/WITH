@@ -19,7 +19,7 @@ function load(storage,key){
 }
 function within(p,limit){return validPosition(p)&&Math.abs(p.x)<=limit&&Math.abs(p.z)<=limit;}
 // Session controller for a real, unlocked cottage floor. The regular fixture stays as built until mounted.
-export function createHousingStarterLight({room,admin=false,storage=()=>globalThis.localStorage,locks,eventTarget=globalThis.window,canUse=()=>true}={}){
+export function createHousingStarterLight({room,admin=false,storage=()=>globalThis.localStorage,locks,eventTarget=globalThis.window,canUse=()=>true,canPlace=()=>({ok:true})}={}){
  const floor=room?.housingFloor,fixture=room?.starterCeilingLight,limit=room?.shellHalf-.75;
  if(!floorOk(floor)||!fixture||!Number.isFinite(limit)||limit<=0)throw new TypeError('Housing starter light needs a real cottage floor and fixture');
  const key=housingStarterLightKey(admin),listeners=new Set();
@@ -51,6 +51,8 @@ export function createHousingStarterLight({room,admin=false,storage=()=>globalTh
   const result=await withHousingItemLock(admin,async()=>{
    if(disposed||!canUse()||!isCurrent())return {ok:false,code:'stale'};
    const row=load(storage,key);if(!row.ok)return row;
+   if(placement!==null){const allowed=await canPlace(placement);if(allowed?.ok!==true)return allowed??{ok:false,code:"invalid"};}
+   if(disposed||!canUse()||!isCurrent())return {ok:false,code:"stale"};
    const old=Object.hasOwn(row.floors,floor)?row.floors[floor]:center();
    if(placement===null?old===null:old!=null&&placement.x===old.x&&placement.z===old.z)return {ok:true,changed:false};
    if(placement?.x===0&&placement?.z===0)delete row.floors[floor];

@@ -117,6 +117,9 @@ try{
  assert.equal((await frame.evaluate(()=>window.__cloneState())).duet,true);
  await frame.evaluate(()=>{const a=window.__cloneNeonAudio; if(!a||a.duration<24)throw Error('Live NEON media unavailable');a.currentTime=22.20;});
  await frame.waitForFunction(()=>window.__cloneNeonAudio?.currentTime>=24, null, {timeout:15000});
+ assert.equal(await frame.evaluate(()=>Boolean(JSON.parse(localStorage.getItem('WITH.world.footsteps.v1')).duet)),false,'Seek and partial playback must not record a completed duet.');
+ await frame.waitForFunction(()=>Boolean(JSON.parse(localStorage.getItem('WITH.world.footsteps.v1')).duet), null, {timeout:35000});
+ assert.equal(await frame.evaluate(()=>Boolean(JSON.parse(localStorage.getItem('WITH.world.footsteps.v1')).dance)),true);
  assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing');
  assert.equal((await frame.evaluate(()=>window.__cloneState())).duet,true);
  await frame.evaluate(()=>window.__stopNeon());

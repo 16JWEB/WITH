@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=retarget-release-255');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=footsteps-256');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -458,6 +458,9 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const {ferrisStairsIntercept}=await import('./ferris-stair-route.mjs?v=1');
  const checkpoint=createCheckpointStore({storage:()=>localStorage,key:checkpointKey(adminWorld),canAccess:worldAccess});
  const savedCheckpoint=checkpoint.read();
+ const {createFootstepsStore,detectPriorWorld,createFootstepsDialog,watchDanceFinish,rankPersonalGames}=await import('./with-footsteps.mjs?v=2');
+ const footsteps=createFootstepsStore({admin:adminWorld,canAccess:worldAccess});
+ const priorFootsteps=!!savedCheckpoint||detectPriorWorld(()=>localStorage,adminWorld);
  const {createChristmasGiftStore,buildChristmasGift,CHRISTMAS_GIFT_PARTS}=await import('./christmas-welcome-gift.js?v=3');
  let priorAvatar=false;try{const prefix=adminWorld?'WITH.admin.world.avatar.':'WITH.world.avatar.';priorAvatar=localStorage.getItem(prefix+'v1')!==null||localStorage.getItem(prefix+'presets.v1')!==null;}catch{}
  // Legacy public players already had the portal ability. Preserve it on migration.
@@ -525,7 +528,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=public-clones1');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=footsteps-256');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
@@ -1740,6 +1743,7 @@ async function startArrest2Test(){
   if(!canPlay()||!await prepareSharedFormation('arrest2',canPlay))throw Error('분신 안무 준비 중 취소');
   session=await startArrest2(T,{parent:player,original,characterId,canPlay,limbs:articulatedRig.limbs,groundHeightAt,primedAudio,primedPlay,onError:error=>{if(token===arrest2TestToken){clearArrest2Test();fail('체포 재생 실패: '+(error?.message||error));}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
+  watchDanceFinish(primedAudio,{canPlay,finished:()=>footsteps.noteDance()});
   arrest2TestDance=session;state.arrest2HeadBeatRevision=session.headBeatRevision??'none';state.arrest2UpperBodyRevision=session.upperBodyRevision??'none';state.arrest2CoreRevision=session.coreRevision??'none';state.arrest2PelvisRevision=session.pelvisRevision??'none';state.arrest2OverheadRevision=session.overheadRevision??'none';state.arrest2MeshTargetRevision=session.meshTargetRevision??'none';arrest2Notice('');state.arrest2State='playing';status.textContent='체포 춤';oldStatus=status.textContent;
  }catch(e){session?.stop();if(primedAudio){primedAudio.pause();primedAudio.removeAttribute('src');primedAudio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();fail('체포 재생 실패: '+e.message);}}
  finally{if(token===arrest2TestToken)arrest2Loading=false;}
@@ -1760,6 +1764,7 @@ async function startDuetTest(id,duetPlan=null,{neonPolish=true}={}){
   if(!canPlay()||!await prepareSharedFormation(id,canPlay,duetPlan,{neonPolish}))throw Error('분신 안무 준비 중 취소');
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,stageYaw:duetPlan?neonMidStageYaw(danceFormationLock):undefined,canPlay,primedAudio:audio,primedPlay,neonPolish,loop:true,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
+  watchDanceFinish(audio,{canPlay,loop:true,finished:()=>footsteps.noteDance({duet:!!duetPlan})});
   arrest2TestDance=session;state.duetState='playing';state.neonOpeningPalms=neonPolish?'candidate':'stock';status.textContent=duetPlan?'NEON 듀엣':track.name+' 춤';oldStatus=status.textContent;
  }catch(error){session?.stop();if(audio){audio.pause();audio.removeAttribute('src');audio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();syncDanceHeldItems?.(false);fail(error);}}
  finally{if(token===arrest2TestToken){arrest2Loading=false;pendingDuetId=null;}}
@@ -5489,7 +5494,7 @@ function makeScarf(){
    refreshSpellbook=()=>{const state=portalBook.state,poly=santaQuest.state==='received',n=Number(state==='received')+Number(poly)+[...reagentCards.keys()].filter(id=>reagentReady&&reagentStates[id]==='owned').length+[...cloneBookCards.keys()].filter(t=>cloneLessonReady&&cloneBookStates[t-1]==='owned').length;for(const [tier,c] of cloneBookCards)c.hidden=!cloneLessonReady||cloneBookStates[tier-1]!=='owned';for(const [id,c] of reagentCards)c.hidden=!reagentReady||reagentStates[id]!=='owned';card.hidden=state!=='received';polyCard.hidden=!poly;generalTab.textContent='일반 아이템 ('+n+')';generalTab.classList.toggle('has-book',n>0);desc.textContent='';};
    polyRead.onclick=()=>{if(!dialog.open||!avatarAccess()||santaQuest.state!=='received')return;if(!polyRevealed){polyRevealed=true;polyTitle.textContent='📖 폴리모프 마법서';polyDesc.textContent='잊혀진 변신 마법이 기록된 책이다. 다른 모습으로 변신할 수 있다.';polyRead.textContent='마법 배우기';return;}if(santaQuest.learn()){refreshSpellbook();syncPortalSkill();desc.textContent='';}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    avatarTab.onclick=()=>selectTab('avatar');motionTabButton.onclick=()=>selectTab('motion');generalTab.onclick=()=>selectTab('general');
-   read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
+   read.onclick=()=>{if(!dialog.open||!avatarAccess()||portalBook.state!=='received')return;if(portalBook.read()){footsteps.notePortal();refreshSpellbook();syncPortalSkill();showLearned();}else desc.textContent='마법서 저장 실패 · 다시 시도해 주세요.';};
    refreshCloneBookInventory=()=>{refreshSpellbook();if(dialog.open&&active==='motion'&&motionTab==='clone')renderMotion();};showSpellInventory=()=>selectTab('general');notifySpellInventory=()=>{refreshSpellbook();if(dialog.open)selectTab('general');};selectTab('avatar');
    window.addEventListener('storage',e=>{if(e.key===portalBook.key||e.key===santaQuest.key){refreshSpellbook();syncPortalSkill();}});
   }
@@ -6251,7 +6256,9 @@ async function mountMojiriDance(){
    if(!firestarterPreparation)firestarterPreparation=(async()=>{
     const mod=await import('./firestarter-motion.mjs?v=neon-planted-389'),clip=await mod.loadFirestarterMotion();
     if(!worldAccess())throw Error('월드 연결이 종료됐습니다.');
+    const onMotionFinished=()=>footsteps.noteDance();
     firestarter=mod.createFirestarterWorldController(T,{rig,limbs:articulatedRig.limbs,clip,body:bodyMesh,moveRoot:moveFirestarterRoot,heightAt:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),canFloor:firestarterFloorSpace,onFloorBlocked:()=>{cancelInventoryDanceRepeat();firestarterAudio?.stop();setSkillHint('바닥 안무에 필요한 공간이 부족합니다. 넓은 곳에서 다시 시도해 주세요.');}});
+    const motionTick=firestarter.tick;firestarter.tick=(...args)=>{const active=motionTick(...args);if(!active&&firestarter.sampleTime>=mod.FIRESTARTER_DURATION)onMotionFinished();return active;};
     return firestarter;
    })().finally(()=>{firestarterPreparation=null;});
    return firestarterPreparation;
@@ -6410,7 +6417,7 @@ try{
   const store=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
   const dialog=document.createElement('dialog');dialog.id='playerSettings';dialog.setAttribute('aria-labelledby','playerSettingsTitle');
   dialog.style.cssText='position:fixed;inset:auto;margin:0;width:min(270px,calc(100vw - 16px));max-height:calc(100dvh - 20px);overflow:auto;touch-action:pan-y;padding:7px;border:1px solid #aa96c7;border-radius:10px;background:#f3edf9;color:#382b50;box-sizing:border-box';
-  dialog.innerHTML='<h2 id="playerSettingsTitle" style="margin:0 0 4px;font-size:15px;cursor:grab;touch-action:none;user-select:none">⠿ 설정</h2><p data-profile-level style="margin:3px 0;font-size:12px"></p><form style="display:grid;gap:5px;font-size:13px"><div><label for="playerNickname">닉네임</label><div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span data-nickname-value style="flex:1;min-width:0;overflow-wrap:anywhere;padding:10px;background:#fff;border:1px solid #aa96c7;border-radius:7px;color:#382b50">없음</span><input id="playerNickname" name="nickname" maxlength="48" autocomplete="off" placeholder="닉네임 입력" hidden style="flex:1;min-width:0;width:100%;box-sizing:border-box;padding:10px;font-size:16px"><button type="button" data-nickname-change aria-expanded="false" aria-controls="playerNickname" style="flex:none">변경</button></div></div><label><input type="checkbox" name="showLevel"> 레벨 표시</label><label><input type="checkbox" name="showNickname"> 닉네임 표시</label><p role="status" style="margin:0"></p><button type="submit">저장</button><button type="button" data-close>닫기</button></form>';
+  dialog.innerHTML='<h2 id="playerSettingsTitle" style="margin:0 0 4px;font-size:15px;cursor:grab;touch-action:none;user-select:none">⠿ 설정</h2><p data-profile-level style="margin:3px 0;font-size:12px"></p><form style="display:grid;gap:5px;font-size:13px"><div><label for="playerNickname">닉네임</label><div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span data-nickname-value style="flex:1;min-width:0;overflow-wrap:anywhere;padding:10px;background:#fff;border:1px solid #aa96c7;border-radius:7px;color:#382b50">없음</span><input id="playerNickname" name="nickname" maxlength="48" autocomplete="off" placeholder="닉네임 입력" hidden style="flex:1;min-width:0;width:100%;box-sizing:border-box;padding:10px;font-size:16px"><button type="button" data-nickname-change aria-expanded="false" aria-controls="playerNickname" style="flex:none">변경</button></div></div><label><input type="checkbox" name="showLevel"> 레벨 표시</label><label><input type="checkbox" name="showNickname"> 닉네임 표시</label><button type="button" data-footsteps aria-haspopup="dialog">✧ 발자국</button><p role="status" style="margin:0"></p><button type="submit">저장</button><button type="button" data-close>닫기</button></form>';
   const form=dialog.querySelector('form'),nickname=form.elements.namedItem('nickname'),showLevel=form.elements.namedItem('showLevel'),showNickname=form.elements.namedItem('showNickname'),message=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
   for(const b of form.querySelectorAll('button'))b.style.cssText='min-height:32px;padding:3px 6px;border:1px solid #aa96c7;border-radius:7px;background:#655487;color:#fff;font-weight:700';
   const nicknameValue=form.querySelector('[data-nickname-value]'),nicknameChange=form.querySelector('[data-nickname-change]');
@@ -6425,6 +6432,9 @@ try{
   settings.addEventListener('click',()=>{if(!worldAccess()||!loading.hidden||doorTransition||arcadeUI?.isOpen||document.querySelector('dialog[open]'))return;menu(false);clearUiInputs();try{paint();}catch(e){save.disabled=true;nicknameChange.disabled=true;editNickname(false);message.textContent='기존 저장 데이터를 읽을 수 없습니다. 데이터는 변경하지 않습니다.';}dialog.showModal();settingsWindow.fitWindow();refreshProfileHud();});
   form.addEventListener('submit',e=>{e.preventDefault();if(save.disabled)return;try{const p=store.settings({nickname:nickname.value,showLevel:showLevel.checked,showNickname:showNickname.checked});paint(p);refreshProfileHud(p);message.textContent='저장했습니다.';}catch(e){message.textContent='저장 실패 · 기존 데이터를 확인해 주세요.';}});
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+  const journalButton=dialog.querySelector('[data-footsteps]');
+  const journal=createFootstepsDialog({doc:document,read:()=>footsteps.read({portalLearned:portalBook.unlocked,wallet:withCoinWallet}),readRanks:async()=>{const r=await withCoinWallet?.readGameResults();if(!r?.ok)throw Error('game history unavailable');return rankPersonalGames(r.results);},onClose:()=>journalButton.focus({preventScroll:true})});
+  journalButton.addEventListener('click',()=>{if(worldAccess()&&dialog.open)void journal.open();});
   for(const event of ['keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
   dialog.addEventListener('close',()=>{refreshProfileHud();canvas.focus({preventScroll:true});});
   document.body.append(dialog);const settingsWindow=attachMovableWorldWindow(dialog,dialog.querySelector('#playerSettingsTitle'),{center:true});settings.disabled=false;
@@ -6492,6 +6502,7 @@ async function prepareWorldGpu(){
  return !gl.isContextLost();
 }
 if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요.');return;}
+footsteps.noteFirstWorld({prior:priorFootsteps});
 last=performance.now();requestAnimationFrame(frame);
 }catch(e){showWorldRecovery('월드를 열지 못했어요.');console.error('WITH startup: '+startupStep,e)}})();
 </script></body></html>

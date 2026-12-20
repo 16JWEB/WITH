@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 const root=new URL('../world/',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const html=await read('index.html');
-const setup=html.match(/<script>\s*(\/\/ Build one import map[\s\S]*?)<\/script>/)?.[1];
+const setup=html.match(/<script>\s*(\/\/ Published playback and authenticated test preview[\s\S]*?)<\/script>/)?.[1];
 assert(setup,'Missing test routing');
 function routes(admin,allowed,standalone=false) {
  let map;
@@ -16,10 +16,13 @@ function routes(admin,allowed,standalone=false) {
  });
  return map.imports;
 }
-for(const mode of [[false,false],[false,true],[true,false],[true,true,true]]){
+for(const mode of [[true,false],[true,false,true],[true,true,true]]){
  assert.deepEqual(Object.keys(routes(...mode)),['three','three/addons/']);
 }
 const test=routes(true,true);
+for(const mode of [[false,false],[false,true],[false,false,true]]){
+ assert.deepEqual(routes(...mode),test,'Public and authorized test worlds must load the same engine graph.');
+}
 const resolve=url=>test[url]??url;
 const urls=s=>Array.from(s.matchAll(/['"](\.\/[\w.-]+\.(?:js|mjs)(?:\?[^'"]*)?)['"]/g),m=>m[1]);
 const files=await readdir(new URL('retarget-test/',root));
@@ -44,4 +47,4 @@ for(const source of candidate){
  }
 }
 assert.equal(masters.size,1);
-console.log('Test engine routing verified for authorized admin, release, denied and standalone worlds.');
+console.log('Shared engine routing verified for public and authorized admin; denied admin remains isolated.');

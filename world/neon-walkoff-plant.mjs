@@ -20,9 +20,9 @@ const schedule={
 const ease=(v)=>{const u=Math.max(0,Math.min(1,v));return u*u*u*(10+u*(-15+6*u));};
 const weight=(t,r)=>ease((t-r.in)/(r.load-r.in))*(1-ease((t-r.release)/(r.out-r.release)));
 
-export function bindNeonWalkoffPlant(T,{selectedRigProfile,id,original,characterId,limbs,floorRoot,groundHeightAt,pose}){
+export function bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,groundHeightAt,pose}){
  const events=schedule[id];if(!events||typeof groundHeightAt!=='function')return null;
- const profile=(selectedRigProfile??requireDanceRigProfile(characterId)),compact=profile.family==='compact';
+ const profile=requireDanceRigProfile(characterId),compact=profile.family==='compact';
  const m=resolveDanceSkeleton(original,profile.mapping).mapping;
  const carrier=compact?original:floorRoot??original.parent;
  const holder=carrier?.parent;

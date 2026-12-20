@@ -413,7 +413,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-opening-palms-396');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=neon-opening-beat-397');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1493,7 +1493,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!cloneFormation)return true;
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id,false,duetPlan?.offsets)){if(duetPlan)throw Error(skillHint.textContent);return false;}
-  const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-opening-palms-396');
+  const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-opening-beat-397');
   const [shoulder,palmReach]=duetPlan?await Promise.all([
    import('./neon-shoulder-reach.mjs?v=neon-planted-389'),
    import('./neon-palm-reach.mjs?v=neon-axis-389'),
@@ -1718,7 +1718,7 @@ async function startDuetTest(id,duetPlan=null,{neonPolish=false}={}){
  const fail=error=>{state.duetState='error';state.duetError=error?.message||String(error);setSkillHint('듀엣 재생 실패: '+state.duetError);arrest2Notice('듀엣 재생 실패: '+state.duetError);};
  try{
   audio=new Audio(new URL(track.audio,location.href));audio.preload='auto';audio.volume=0;const primedPlay=audio.play().then(()=>null,e=>e);
-  const {startDuet}=await import('./duet-motion-admin.mjs?v=neon-opening-palms-396');
+  const {startDuet}=await import('./duet-motion-admin.mjs?v=neon-opening-beat-397');
   if(!canPlay()||!await prepareSharedFormation(id,canPlay,duetPlan,{neonPolish}))throw Error('분신 안무 준비 중 취소');
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,stageYaw:duetPlan?neonMidStageYaw(danceFormationLock):undefined,canPlay,primedAudio:audio,primedPlay,neonPolish,loop:true,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');

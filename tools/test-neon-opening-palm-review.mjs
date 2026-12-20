@@ -2,18 +2,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {T, make} from './neon-palm-meet-fixture.mjs';
 import {createDuetPose,loadDuetMotion} from '../world/duet-motion-admin.mjs';
-import {withNeonOpeningAndPalms,neonOpenReachWeight,neonSameOpeningWeight} from '../world/neon-opening-palm-review.mjs';
+import {withNeonOpeningAndPalms,neonOpenReachWeight,neonPlantedOpeningWeight,NEON_FIRST_LEAN_SECONDS} from '../world/neon-opening-palm-review.mjs';
 const deg=r=>r*180/Math.PI;
 globalThis.fetch=async path=>{const u=new URL(path);u.search='';try{return new Response(await fs.readFile(u));}catch{return new Response(null,{status:404});}};
 const originals=await Promise.all(['duet-a','duet-b'].map(loadDuetMotion));
 for(const [i,id] of ['duet-a','duet-b'].entries()){
  const o=originals[i],nr=withNeonOpeningAndPalms(id,o,originals[0]);let changed=0;
  for(let f=0;f<o.count;f++){
-  if((i&&neonSameOpeningWeight(f/60)>0)||neonOpenReachWeight(f/60)>0){changed++;continue;}
+  if((i&&neonPlantedOpeningWeight(f/60)>0)||neonOpenReachWeight(f/60)>0){changed++;continue;}
   assert.deepEqual(nr.positions.subarray(f*210,f*210+210),o.positions.subarray(f*210,f*210+210),id+' side effect at frame '+f);
  }
- assert.deepEqual(nr.support.slice(90*3),o.support.slice(90*3));assert(changed>0);
+ assert.deepEqual(nr.support.slice(117*3),o.support.slice(117*3));assert(changed>0);
 }
+const sourceA=originals[0],sourceB=originals[1],draftB=withNeonOpeningAndPalms('duet-b',sourceB,sourceA);
+const roll=(clip,i)=>{
+ const d=(j,k)=>clip.positions[i*210+j*3+k];
+ const p=k=>d(5,k)+d(6,k)-d(9,k)-d(10,k);
+ return deg(Math.atan2(p(0),p(1)));
+};
+const stand0=roll(draftB,0);
+const hold=Math.round(NEON_FIRST_LEAN_SECONDS*60);
+for(let f=0;f<=hold;f++)assert(Math.abs(roll(draftB,f)-stand0)<.03,'B leaned early at '+f);
+const first=(v)=>Array.from({length:30},(_,i)=>i+90).find(i=>Math.abs(roll(v,i)-roll(v,0))>=3);
+const aBeat=first(sourceA),bBeat=first(draftB);
+assert(aBeat===bBeat,'Sustained accent misaligned '+aBeat+' vs '+bBeat);
+assert(roll(draftB,bBeat)<stand0,'B must lean left');
+console.log(JSON.stringify({aBeat,bBeat,before:hold/60,deltaMs:Math.abs(aBeat-bBeat)*1000/60}));
 async function pose(id,characterId,neonPolish){
  const r=await make(id,characterId);
  const p=await createDuetPose(T,{id,original:r.original,characterId,neonPolish,groundHeightAt:()=>0});

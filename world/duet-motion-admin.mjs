@@ -1,7 +1,7 @@
 import {smoothNeonWalkoffSwing} from './neon-walkoff-swing.mjs?v=neon-walkoff-swing-1';
 import {createNeonBOpeningLegs} from './neon-b-opening-legs.mjs?v=neon-b-legs-1';
 import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=neon-arm-return-ground-1';
-import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=neon-reveal-389';
+import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=neon-opening-beat-397';
 import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=neon-b-upright-1';
 import {createNeonKneeAccent} from './neon-knee-accent.mjs?v=knee-1900-1';
 import {createNeonBJumpContact} from './neon-b-jump-contact.mjs?v=neon-planted-389';
@@ -14,7 +14,7 @@ import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=commo
 
 import {createNeonMidFormation} from './neon-mid-formation.mjs?v=neon-planted-389';
 
-import {withNeonOpeningAndPalms} from './neon-opening-palm-review.mjs?v=1';
+import {withNeonOpeningAndPalms} from './neon-opening-palm-review.mjs?v=2';
 const cache=new Map(), previewCache=new Map();
 export function loadDuetMotion(id){
     const track=DUET_TRACKS[id];
@@ -39,7 +39,7 @@ export async function createDuetPose(T,{id,original,characterId,limbs,floorRoot,
     const face=bindNeonFaceCompanion?.(original,id);
     const groundB=bindNeonBArmReturnGround(T,{id,original,characterId,floorRoot:floorRoot??original.parent,groundHeightAt});
     const swing=bindNeonReturnSway(T,{id,original,characterId,stageYaw});
-    const plantedReveal=bindNeonBPlantedReveal(T,{id,original,characterId,stageYaw});
+    const plantedReveal=bindNeonBPlantedReveal(T,{id,original,characterId,stageYaw,synchronizedIntro:neonPolish});
     const openingLegs=id==='duet-b'&&!neonPolish?createNeonBOpeningLegs(T,{original,characterId}):null;
     const openingUpright=id==='duet-b'&&!neonPolish?createNeonBOpeningUpright(T,{original,characterId}):null;
     const kneeAccent=createNeonKneeAccent(T,{id,original,characterId,limbs});
@@ -61,7 +61,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-opening-palms-396');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-opening-beat-397');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,neonPolish});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

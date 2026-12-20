@@ -191,7 +191,7 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
     "shared-dance-retarget.mjs":["", "?v=common-dance-369"],
   };
   for(const [file,versions] of Object.entries(routes)){
-   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v=retarget-420';
+   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v=retarget-421';
   }
  }
  const element=document.createElement('script');
@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=test-stage-equipment-420');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=test-stage-equipment-421');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1454,7 +1454,14 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  const normalFormStore=createNormalFormStore({key:santaQuest.key+'.normal-form.v1',storage:()=>localStorage,canAccess:worldAccess});
  // The test selector may choose characters without buying a production reagent.
  // Do not read/write its separate key in the public world.
- const testFormStore=createNormalFormStore({key:'WITH.admin.world.test-character.v1',storage:()=>localStorage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),forms:['usagi','leni','felix','apprentice','santa'],fallback:null});
+ const testFormStore=createNormalFormStore({key:'WITH.admin.world.test-character.v1',storage:()=>localStorage,canAccess:()=>adminWorld&&hasAdminAccess()&&worldAccess(),forms:['usagi','leni','felix','apprentice'],fallback:null});
+ if(adminWorld&&hasAdminAccess()&&worldAccess()){
+  try{
+   const key='WITH.admin.world.test-character.v1';
+   if(localStorage.getItem(key)==='santa')localStorage.setItem(key,'usagi');
+  }catch{}
+  try{for(const key of ['WITH.admin.santa-playable-rig.v1','WITH.admin.santa-gray-review.v2'])sessionStorage.removeItem(key);}catch{}
+ }
  for(const [id,p] of Object.entries(reagentProducts)){const b=document.createElement('button');b.type='button';b.textContent=id==='leni'?'레니':'펠릭스';b.className='poly-option';b.hidden=true;b.onclick=()=>void transformPolymorph(id);polyChoices.append(b);reagentChoices.set(id,b);}
  async function refreshReagents(){if(!worldAccess()||!santaQuest.learned)return false;const p=await withCoinWallet?.readPolymorphReagents();if(p?.ok){reagentStates=p.states;reagentReady=true;}else reagentReady=false;syncPoly();return reagentReady;}
  async function transformPolymorph(id){if(!santaQuest.learned||polyTransformBusy||!worldAccess()||!canUseDoor(true)||seat||arcadeUI?.isOpen){if(santaQuest.learned&&worldAccess())setSkillHint('안전한 바닥에서 이동을 멈춘 후 변신해 주세요.');return;}if(id!=='usagi'&&(!reagentReady||reagentStates[id]!=='learned'||!originalPmxTest))return;polyTransformBusy=true;syncPoly();try{clear();if(rockActive)setRock(false);const ok=id==='usagi'?(originalPmxTest?.selected?originalPmxTest.restore():true):await originalPmxTest.select(id);if(ok){normalFormStore.write(id);if(testFormStore.write(id)){cloneResumeCharacterReady=true;resumeStoredClones();}menu(false);canvas.focus({preventScroll:true});}else{if(originalPmxTest?.selected===id)originalPmxTest.restore();setSkillHint('변신 실패 · 다시 시도해 주세요.');}}finally{polyTransformBusy=false;syncPoly();refreshPolyInventory();}}
@@ -3920,7 +3927,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   let pikachuElectric=null;
   if(adminWorld&&hasAdminAccess())try{pikachuElectric=await import('./pikachu-electric-idle.mjs?v=6');pikachuElectric.armPikachuCheekAudio();}catch(error){console.warn('Pikachu electric idle unavailable',error);}
   if(worldAccess()){
-   try{pikachuCostume=await import(adminWorld?'./pikachu-costume.js?v=retarget-420':'./pikachu-costume.js?v=18');if(adminWorld)pikachuCostume.enablePikachuRestCoordinates();
+   try{pikachuCostume=await import(adminWorld?'./pikachu-costume.js?v=retarget-421':'./pikachu-costume.js?v=18');if(adminWorld)pikachuCostume.enablePikachuRestCoordinates();
     slots.unshift(['costume','전신']);items.push({id:'pikachu-outfit',slot:'costume',name:'피카츄 옷',shortName:'피카츄 옷',icon:'👕',description:'관리자 테스트 · 원본 체형 유지, 노란 옷·후드·귀·등 무늬. 꼬리 별도 장착.'},{id:'pikachu-tail',slot:'back',name:'피카츄 꼬리',shortName:'피카츄 꼬리',icon:'⚡',description:'관리자 테스트 · 번개 모양 꼬리, 갈색 뿌리와 움직임. 옷과 독립 장착.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
@@ -3952,7 +3959,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   }
   // Gamst goggles and watergun are paid public cosmetics, with free admin fitting.
   let gamstCostume=null;
-  if(worldAccess())try{gamstCostume=await import(adminWorld?'./gamst-costume-admin.js?v=retarget-420':'./gamst-costume-admin.js?v=25');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
+  if(worldAccess())try{gamstCostume=await import(adminWorld?'./gamst-costume-admin.js?v=retarget-421':'./gamst-costume-admin.js?v=25');items.push(...gamstCostume.GAMST_ITEMS);}catch(error){console.warn('Gamst costume unavailable',error);}
   let moonCostume=null;
   if(worldAccess())try{moonCostume=await import('./moon-costume-admin.js?v=24');items.push(...moonCostume.MOON_ITEMS);}catch(error){console.warn('Moon costume unavailable',error);}
   let royalCostume=null;
@@ -6464,7 +6471,7 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=usagi-v2-test-418');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=usagi-v2-no-old-santa');
   let restoringTestForm=false;
   originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,onUsagiVersion:version=>{if(!adminWorld||!hasAdminAccess())return false;const target=version===2?11:9;return appearanceMode===target||setCharacterAppearance(target);},showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),onTestCharacterSelected:id=>{if(!testFormStore.write(id))setSkillHint('테스트 캐릭터를 이 기기에 저장하지 못했습니다.');cloneResumeCharacterReady=true;resumeStoredClones();syncPoly();refreshPolyInventory();},canSwitch:()=>restoringTestForm&&adminWorld&&hasAdminAccess()||canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();
   const savedTest=testFormStore.read(),savedNormal=normalFormStore.read();

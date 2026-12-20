@@ -1,9 +1,9 @@
 // Common Arrest landmark preparation and support intervals.
 import {loadDanceMaster} from '../shared-dance-masters.mjs?v=neon-planted-389';
-import {decodeSharedDance} from './shared-dance-retarget.mjs?v=retarget-420';
-import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=retarget-420';
+import {decodeSharedDance} from './shared-dance-retarget.mjs?v=retarget-421';
+import {polishMasterPositions} from './arrest2-motion-polish.mjs?v=retarget-421';
 import {ARREST2_SOURCE} from '../arrest2-source-metadata.mjs?v=arrest-support-v004';
-import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=retarget-420';
+import {adminArrestV005Buffer} from './arrest2-knee-v005-admin.mjs?v=retarget-421';
 
 let arrestSource;
 export async function loadArrestLandmarkMotion(T){

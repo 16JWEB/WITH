@@ -1,5 +1,5 @@
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 
 export function neonBOpeningUprightWeight(seconds){
     const u=Math.max(0,Math.min(1,(seconds-1.14)/.28));

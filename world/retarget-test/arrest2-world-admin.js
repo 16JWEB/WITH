@@ -1,12 +1,12 @@
-import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=retarget-420';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-420';
-import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=retarget-420';
+import {createArrest2FloorGuard,createUsagiArrest2FloorGuard} from './arrest2-floor-guard.mjs?v=retarget-421';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-421';
+import {loadArrestLandmarkMotion} from './arrest2-shared-motion.mjs?v=retarget-421';
 import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
-import {bindArrestHandCues} from './arrest2-quick-fix.mjs?v=retarget-420';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
-import {loadArrest2Head,bindArrest2Head} from './arrest2-head-track.mjs?v=retarget-420';
-import {accentKnee,arrestV006KneeGain,arrestV006Enabled} from './arrest2-v006-review.mjs?v=retarget-420';
+import {bindArrestHandCues} from './arrest2-quick-fix.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {loadArrest2Head,bindArrest2Head} from './arrest2-head-track.mjs?v=retarget-421';
+import {accentKnee,arrestV006KneeGain,arrestV006Enabled} from './arrest2-v006-review.mjs?v=retarget-421';
 
 import {bindArrestCoreReview} from '../arrest2-core-review.mjs';
 import {bindArrestPelvisReview} from '../arrest2-pelvis-review.mjs?v=neon-planted-389';
@@ -14,9 +14,9 @@ import {loadOverheadReference,bindOverheadReview} from '../arrest2-overhead-revi
 
 import {bindArrestMeshTargets} from '../arrest2-mesh-target-review.mjs?v=neon-planted-389';
 
-import {bindArrestOverheadFaceAccent} from './arrest2-overhead-face-accent.mjs?v=retarget-420';
+import {bindArrestOverheadFaceAccent} from './arrest2-overhead-face-accent.mjs?v=retarget-421';
 
-import {bindArrestRebound} from './arrest2-rebound-accent.mjs?v=retarget-420';
+import {bindArrestRebound} from './arrest2-rebound-accent.mjs?v=retarget-421';
 
 import {bindArrestHeadBeat} from '../arrest2-head-beat-test.mjs?v=1';
 
@@ -30,7 +30,7 @@ export async function createArrest2Pose(T,{parent,original,canPlay=()=>true,char
     if(!canPlay())throw Error('Playback was cancelled');
     let motion;
     if(nativeRig){
-        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=retarget-420');
+        const {bindPmxArrest2Source}=await import('./pmx-arrest2-source.mjs?v=retarget-421');
         motion=await bindPmxArrest2Source(T,original,canPlay,{mapping:profile.mapping});
     }else{
         const [clip,headTrack]=await Promise.all([loadArrestLandmarkMotion(T),loadArrest2Head()]);
@@ -90,7 +90,7 @@ export async function startArrest2(T,{parent,original,canPlay,characterId='usagi
     audio.preload='auto';
     // Owner visual review: V007/V008 overhead arm candidates cause shoulder/arm jitter.
     // Restore the pre-overhead V006 playback; keep the candidate layers available for offline review and preserve the pinky cue.
-    const {createDancePose}=await import('./common-dance-engine.mjs?v=retarget-420');
+    const {createDancePose}=await import('./common-dance-engine.mjs?v=retarget-421');
     const motion=await createDancePose(T,{id:'arrest2',parent,original,canPlay,characterId,limbs,groundHeightAt,headBeatTest});
     const applyPose=seconds=>motion.apply(seconds);
     const carrier=new T.Group();

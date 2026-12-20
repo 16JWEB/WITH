@@ -1,18 +1,18 @@
 import {smoothNeonWalkoffSwing} from '../neon-walkoff-swing.mjs?v=neon-walkoff-swing-1';
-import {createNeonBOpeningLegs} from './neon-b-opening-legs.mjs?v=retarget-420';
-import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=retarget-420';
-import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=retarget-420';
-import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=retarget-420';
+import {createNeonBOpeningLegs} from './neon-b-opening-legs.mjs?v=retarget-421';
+import {bindNeonBArmReturnGround} from './neon-b-arm-return-ground.mjs?v=retarget-421';
+import {bindNeonReturnSway,bindNeonBPlantedReveal} from './neon-return-sway.mjs?v=retarget-421';
+import {createNeonBOpeningUpright} from './neon-b-opening-upright.mjs?v=retarget-421';
 import {createNeonKneeAccent} from '../neon-knee-accent.mjs?v=knee-1900-1';
 import {createNeonBJumpContact} from '../neon-b-jump-contact.mjs?v=neon-planted-389';
 import {createNeonExitGrounding} from '../neon-exit-grounding.mjs?v=neon-last-step1';
 import {DUET_TRACKS} from '../duet-motion-catalog.mjs?v=neon-planted-389';
 import {loadDanceMaster} from '../shared-dance-masters.mjs?v=neon-planted-389';
-import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-420';
+import {bindSharedLandmarkPose} from './firestarter-motion.mjs?v=retarget-421';
 
-import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=retarget-420';
+import {createNeonRetreatContact} from './neon-retreat-contact-admin.mjs?v=retarget-421';
 
-import {createNeonMidFormation} from './neon-mid-formation.mjs?v=retarget-420';
+import {createNeonMidFormation} from './neon-mid-formation.mjs?v=retarget-421';
 
 import {withNeonOpeningAndPalms} from '../neon-opening-palm-review.mjs?v=2';
 import {bridgeNeonWalkoff} from '../neon-walkoff-bridge.mjs';
@@ -68,7 +68,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=retarget-420');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=retarget-421');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,neonPolish});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

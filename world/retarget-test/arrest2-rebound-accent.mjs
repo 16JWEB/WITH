@@ -1,5 +1,5 @@
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-420';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
 // Synced source: wide landing/compression 17.33–17.55; hips initiate recovery,
 // shoulders and head snap through the opposite diagonal at 17.87–18.13.
 // Fraction of hip-to-shoulder length, degrees, and lateral knee-pole fraction.

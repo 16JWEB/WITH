@@ -1,7 +1,7 @@
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
-import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-420';
-import {createCanonicalRetargetTimeline,solveTwoLinkIK} from './retarget-pose-core.mjs?v=retarget-420';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
+import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-421';
+import {createCanonicalRetargetTimeline,solveTwoLinkIK} from './retarget-pose-core.mjs?v=retarget-421';
 
 const smooth=(x,a,b)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 

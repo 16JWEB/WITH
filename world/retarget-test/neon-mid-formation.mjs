@@ -29,9 +29,9 @@ export function neonMidFormationOffsets(id,t){
     return [shift(t,p.body),shift(t,p.left),right].map(k=>p.amount*k);
 }
 
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-420';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 
 export function createNeonMidFormation(T,{id,original,characterId,stageYaw}){
     if(!Object.hasOwn(GUIDE,id)||!Number.isFinite(stageYaw))return null;

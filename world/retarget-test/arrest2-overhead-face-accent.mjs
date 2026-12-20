@@ -1,8 +1,8 @@
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 // Exact frame matches from original ARREST_A_02 at 30fps, offset +11.666625 s.
 // Timing is observed; depth separations are conservative retarget targets in shoulder widths.
 // Narrow follow-up to the five approved reference frames, not the old global overhead candidate.
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-420';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
 export const ARREST_OVERHEAD_MATCHES=Object.freeze([26.8,27.6,28,30,31.2]);
 const sections=[
  [[26.67,0,0,0],[26.8,.16,0,.78],[27.22,.12,0,.78],[27.58,.085,0,.68],[27.78,-.07,1.0,.66],[28,-.105,3.7,.82],[28.13,-.08,.2,.64],[28.23,0,0,0]],

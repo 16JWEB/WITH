@@ -1,21 +1,21 @@
-import {bindArticulatedSkeleton} from './articulated-dance-binding.mjs?v=retarget-420';
-import {createCanonicalRetargetTimeline,canonicalPose,anatomicalBasis,solveAxisRotation,sampleCanonicalSupport} from './retarget-pose-core.mjs?v=retarget-420';
+import {bindArticulatedSkeleton} from './articulated-dance-binding.mjs?v=retarget-421';
+import {createCanonicalRetargetTimeline,canonicalPose,anatomicalBasis,solveAxisRotation,sampleCanonicalSupport} from './retarget-pose-core.mjs?v=retarget-421';
 import {loadDanceMaster} from '../shared-dance-masters.mjs?v=neon-planted-389';
-import {ensureDanceRigProfile,explicitDanceAxes} from './dance-rig-profiles.mjs?v=retarget-420';
+import {ensureDanceRigProfile,explicitDanceAxes} from './dance-rig-profiles.mjs?v=retarget-421';
 import {createPmxBodyClearance} from '../pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from '../pmx-limb-clearance.mjs?v=3';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK} from '../dance-motion-catalog.mjs';
 import {makeLimb} from '../rig-v3.js?v=3';
 import {createDynamicHand,attachLiveUsagiHand} from '../arrest2-dynamic-hand.js?v=usagi-hand-rounded-v2';
 import {createUsagiReferenceShell} from '../arrest2-reference-shell.js';
-import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-420';
+import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-421';
 import {repairFirestarterSource,firestarterRootTravel} from '../firestarter-source-repair.mjs?v=r2-admin1';
 
 import {reduceFirestarterJitter} from '../firestarter-microjitter.mjs?v=2';
 import {smoothFirestarterLateKick} from '../firestarter-late-kick.mjs?v=1';
 import {firestarterTorsoPitch,firestarterUprightPitch} from '../firestarter-torso-level.mjs?v=upright-test1';
-import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=retarget-420';
+import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=retarget-421';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;

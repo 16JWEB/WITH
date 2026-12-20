@@ -1,6 +1,6 @@
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-420';
-import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-421';
+import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 
 // Front reference 023: A-left / B-right open palms turn inward on this beat.
 // The observed wrists remain apart. No body-root, shoulder-anchor, leg, or

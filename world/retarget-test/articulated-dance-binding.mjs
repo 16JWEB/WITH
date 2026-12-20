@@ -1,5 +1,5 @@
-import {bindDanceAttachments} from './dance-attachments.mjs?v=retarget-420';
-import {bindShellClearance} from './dance-surface-constraints.mjs?v=retarget-420';
+import {bindDanceAttachments} from './dance-attachments.mjs?v=retarget-421';
+import {bindShellClearance} from './dance-surface-constraints.mjs?v=retarget-421';
 // A rigid shell with articulated limbs has no spine in the source scene.
 // Add temporary joints at the actual attachment points and drive its surface
 // from those joints. No time, character, or motion data belongs here.

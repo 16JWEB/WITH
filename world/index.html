@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=santa-r2-removed-425':'./with-world-version.mjs?v=neon-shop-264-423');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=admin-entry-coins-426':'./with-world-version.mjs?v=neon-shop-264-423');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -521,7 +521,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=world-home-footsteps');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-entry-coins-426':'./with-coin.js?v=world-home-footsteps');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -2043,18 +2043,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    const testComplete=document.createElement('button');testComplete.id='santaQuestCompleteTest';testComplete.type='button';testComplete.textContent='퀘스트 완료하기';testComplete.hidden=true;testComplete.style.cssText='width:100%;min-height:44px;margin-top:8px;background:#654b82;color:white;border:1px solid #c7b5e2;border-radius:8px';
    const testCompleteStatus=document.createElement('p');testCompleteStatus.id='santaQuestCompleteTestStatus';testCompleteStatus.setAttribute('role','status');testCompleteStatus.hidden=true;
    if(adminWorld&&hasAdminAccess())wizardButton.after(testComplete,testCompleteStatus);
-   const canCompleteSantaTest=()=>adminWorld&&hasAdminAccess()&&worldAccess()&&!!withCoinWallet&&santaQuest.state!==null&&!santaQuest.learned;
+   const canCompleteSantaTest=()=>adminWorld&&hasAdminAccess()&&worldAccess()&&santaQuest.state!==null&&!santaQuest.learned;
    testComplete.onclick=async()=>{
     if(!canCompleteSantaTest()||!nearWizardAccess()||testComplete.disabled)return;
     testComplete.disabled=true;wizardButton.disabled=true;testCompleteStatus.hidden=false;testCompleteStatus.textContent='테스트 퀘스트를 완료하는 중…';
     try{
-     // A fixed receipt is unique in the admin wallet, including concurrent tabs and retries.
-     const reward=await withCoinWallet.earn({source:'test',id:'santa-quest-complete-v1',amount:1000000});
-     if(!adminWorld||!hasAdminAccess()||!worldAccess())return;
-     if(!reward.ok){testCompleteStatus.textContent='코인을 지급하지 못했어요. 잠시 후 다시 눌러 주세요.';return;}
-     if(!santaQuest.finishForTest()){testCompleteStatus.textContent='퀘스트를 저장하지 못했어요. 다시 누르면 코인을 중복 지급하지 않고 완료를 재시도해요.';return;}
+     if(!santaQuest.finishForTest()){testCompleteStatus.textContent='퀘스트를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
      syncPortalSkill();notifySpellInventory?.();paintSantaQuest();
-     testCompleteStatus.textContent=reward.duplicate?'퀘스트 완료! 테스트 코인은 이미 지급됐어요.':'퀘스트 완료! 테스트 코인 1,000,000개를 받았어요.';
+     testCompleteStatus.textContent='테스트 퀘스트를 완료했어요.';
     }finally{testComplete.disabled=false;wizardButton.disabled=false;}
    };
    const questProgress=document.createElement('p');questProgress.style.cssText='white-space:pre-line;line-height:1.65;font-size:15px;font-weight:700;color:#594075';questProgress.className='wizard-quest-progress';rewardStyle.textContent+='#wizardDialog .wizard-quest-progress:empty{display:none}';wizardButton.before(questProgress);

@@ -1946,13 +1946,13 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(previous){previous.view.dispose();housingWindowModule.disposeHousingViewWindow(previous.model);housingGlass.delete(id);}
   const product=windowPlacementModule?.housingWindow(id);
   if(!product||!placement||!housingRoom||!housingWindowModule)return;
-  const model=housingWindowModule.buildHousingViewWindow(T,{wall:placement.wall,offset:placement.offset,roomHalf:housingRoom.shellHalf??housingRoom.limit+1,...product});
+  const model=housingWindowModule.buildHousingViewWindow(T,{wall:placement.wall,offset:placement.offset,roomHalf:housingRoom.shellHalf??housingRoom.limit+1,floorLevel:housingFloor,...product});
   if(!model)return;
   const view=housingWindowModule.createHousingExteriorView(T,{renderer,camera,compact:touchInteractionMedia.matches||(navigator.deviceMemory||8)<=4,isVisible:()=>!document.hidden});
   housingRoom.root.add(model.root);view.setWindow(model);housingGlass.set(id,{model,view});
  }
  if(housingRoom)try{
-  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=6-window-sizes-floor'),import('./housing-window-view.mjs?v=5-window-preview-swap')]);
+  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=6-window-sizes-floor'),import('./housing-window-view.mjs?v=6-window-preview-floor')]);
   windowPlacementUI=windowPlacementModule.installHousingPlacement(T,{stage,canvas,camera,room:housingRoom,admin:adminWorld,wallet:withCoinWallet,openInventory:()=>openHousingInventory?.(),onChange:setHousingGlass,getPlacedMesh:id=>housingGlass.get(id)?.model,canInteract:()=>worldAccess()&&loading.hidden&&!doorTransition&&!document.querySelector('dialog[open]'),onModeChange:mode=>{const active=['position','select','menu'].includes(mode);if(active&&!stage.classList.contains('housing-placement-active'))clearUiInputs();stage.classList.toggle('housing-placement-active',active);}});
   const loadWindow=async id=>{
    const owned=await withCoinWallet?.readHousingWindow?.(id);

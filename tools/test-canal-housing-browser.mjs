@@ -186,6 +186,22 @@ try{
     const select=(id,act)=>JSON.stringify('[data-window-sku="'+id+'"][data-window-action="'+act+'"]');
     await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingTabShop").click();return true');
     assert.equal(await frame('return [...d.querySelectorAll("[data-housing-interior]")].map(x=>x.textContent).join(",")'),'창문,바닥재,벽재,천장재');
+    const pixels='((c)=>{if(!c||c.hidden)return 0;const a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<a.length;i+=16)h=(Math.imul(h,31)+a[i]+a[i+1]*257+a[i+2]*65535)>>>0;return h; })';
+    for(const [category,a,b] of [['floors','oak-herringbone','slate-tile'],['walls','sage-panels','ivory-plaster'],['ceilings','light-oak-beams','blue-coffer']]){
+     await frame('d.querySelector("[data-housing-interior='+category+']").click();return true');
+     const renders=[];
+     for(const id of ['default',a,b]){
+      renders.push(await frame('d.querySelector("[data-finish-id='+id+']").click();return '+pixels+'(d.querySelector("#housingFinishPreview"))'));
+     }
+     assert.ok(renders.every(Boolean)&&new Set(renders).size===3,'Distinct finish previews: '+category);
+    }
+    await frame('d.querySelector("#housingTabFurniture").click();return true');
+    const furnitureHashes=[];
+    for(const id of ['fireplace','lit-tree','sage-sofa','brass-mirror','oval-rug']){
+     furnitureHashes.push(await frame('d.querySelector("[data-furniture-preview='+id+']").click();return '+pixels+'(d.querySelector("#housingFurnitureFigure canvas"))'));
+    }
+    assert.ok(furnitureHashes.every(Boolean)&&new Set(furnitureHashes).size===5,'Distinct in-game furniture previews');
+    await frame('d.querySelector("#housingTabShop").click();return true');
     const skus=[['glass-window',500],['glass-window-medium',1000],['glass-window-large',1500]];
     let total=0,lastCoverage=0;
     for(const [id,price] of skus){

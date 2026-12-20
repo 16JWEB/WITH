@@ -26,14 +26,14 @@ const server=createServer(async(req,res)=>{
  if(file===path.join(repo,'world','index.html')){
   const needle=' function tryBenchTap(e){'.trimStart();
   const hook=`window.__housingQ={
-   get mounted(){return Boolean(housingGlass);},get renders(){return housingView?.renders??0;},
+   get mounted(){return housingGlass.size>0;},get renders(){return [...housingGlass.values()].reduce((n,v)=>n+v.view.renders,0);},
    get roofIcon(){return scene.getObjectByName('Canal Housing Entrance')?.position.toArray();},
    get guide(){return scene.getObjectByName('Housing district 4 · visual guide only')?.children.map(c=>c.type);},
    gift(state){localStorage.setItem(christmasGiftStore.key,state);christmasGiftStore.read();player.position.set(christmasGift.label.x,groundHeightAt(christmasGift.label.x,christmasGift.label.z),christmasGift.label.z);return requestChristmasGift();},
    get floor(){return housingRoom?{level:housingFloor,elevator:!!housingLift,limit:housingRoom.limit,y:player.position.y,doors:doors.map(x=>x.id)}:null;},
    faceLift(){player.position.set(housingLift.front.x,0,housingLift.front.z+.80);yaw=viewYaw=0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);},
    nearBot(){const x=housingManager.x+1.15,z=housingManager.z-.7;player.position.set(x,0,z);yaw=viewYaw=0;distance=viewDistance=5;pitch=viewPitch=.24;followCamera(0,true);},
-   faceWindow(){const w=housingGlass.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
+   faceWindow(){const w=housingGlass.get('glass-window').model.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
   };`;
   const html=bytes.toString('utf8');assert(html.includes(needle));bytes=html.replace(needle,hook+needle);
  }
@@ -181,6 +181,27 @@ try{
   }else{
    const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
    assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
+    const select=(id,act)=>JSON.stringify('[data-window-sku="'+id+'"][data-window-action="'+act+'"]');
+    await frame('d.querySelector("#touchInteract").click();d.querySelector("#housingTabShop").click();return true');
+    assert.equal(await frame('return [...d.querySelectorAll("[data-housing-interior]")].map(x=>x.textContent).join(",")'),'창문,바닥재,벽재,천장재');
+    const skus=[['glass-window',500],['glass-window-medium',1000],['glass-window-large',1500]];
+    let total=0,lastCoverage=0;
+    for(const [id,price] of skus){
+     const preview=select(id,'preview'),buy=select(id,'buy');
+     await until(()=>frame('return !d.querySelector('+buy+').disabled'),'sized SKU active '+id);
+     await frame('d.querySelector('+preview+').click();return true');
+     const painted=await frame('const p=d.querySelector("#housingWindowPreview"),c=p.querySelector("canvas"),a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let changed=0;for(let i=0;i<a.length;i+=4)if(a[i]!==a[0]||a[i+1]!==a[1]||a[i+2]!==a[2])changed++;return !p.hidden&&!c.hidden&&changed');
+     assert.ok(painted>1000&&painted>lastCoverage,'real scaled model preview '+id);lastCoverage=painted;
+     await frame('d.querySelector('+buy+').click();return true');await confirmInWorld();total+=price;
+     await until(()=>frame('return d.querySelector('+buy+').textContent==="구매 완료"'),'sized SKU owned '+id);
+    }
+    assert.equal(total,3000);
+    assert.match(await frame('return d.querySelector("#housingShopBalance").textContent'),/17,000/);
+    const sell=select('glass-window-large','sell');await frame('d.querySelector('+sell+').click();return true');await confirmInWorld();
+    await until(()=>frame('return d.querySelector("#housingShopBalance").textContent.includes("18,500")'),'L exact refund');
+    assert.equal(await frame('return d.querySelector('+select('glass-window-medium','buy')+').textContent'),"구매 완료");
+    await frame('d.querySelector("#housingClose").click();return true');
+    console.log('Test mobile-emulated manager: S/M/L rendered previews, separate purchases and exact large refund.');
    const purchases=await frame("return (async()=>{const m=await import('/world/with-coin.js');const a=m.createAdminWallet({canAccess:()=>true}),b=m.createAdminWallet({canAccess:()=>true});try{let before=(await a.readHousingFloor()).balance;if(before<5000){await a.earn({source:'event',id:'floor-fixture',amount:5000});before=(await a.readHousingFloor()).balance;}return {before,results:await Promise.all([a.purchaseHousingFloor(5000),b.purchaseHousingFloor(5000)])};}finally{a.dispose();b.dispose();}})()");
    assert.equal(purchases.results.filter(x=>x.ok&&!x.duplicate).length,1);
    assert.equal(purchases.results.filter(x=>x.ok&&x.duplicate).length,1);

@@ -180,3 +180,31 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
  }
  return {setWindow,update,dispose,get renders(){return renders;}};
 }
+
+// Paint the actual installable model with the world's existing renderer and no second context.
+export function paintHousingWindowPreview(T,renderer,product,canvas){
+ const {width,height,centerY}=product,w=canvas.width,h=canvas.height;
+ if(w<=0||h<=0||renderer.getContext()?.isContextLost?.())return false;
+ const spec=buildHousingViewWindow(T,{wall:'south',offset:0,roomHalf:12,width,height,centerY});
+ if(!spec)return false;
+ spec.root.position.set(0,0,0);spec.root.rotation.set(0,-.19,0);
+ const scene=new T.Scene();scene.background=new T.Color(0x21364d);scene.add(spec.root,new T.HemisphereLight(0xf1f7ff,0xb2b2a5,2.1));
+ const lamp=new T.DirectionalLight(0xffdfb2,2.1);lamp.position.set(-3,4,5);scene.add(lamp);
+ // Fix the camera span for every SKU so the preview communicates relative sizes.
+ const span=3.75,cam=new T.OrthographicCamera(-span*w/h/2,span*w/h/2,span/2,-span/2,.05,30);
+ cam.position.set(0,.10,8);cam.lookAt(0,0,0);
+ const rt=new T.WebGLRenderTarget(w,h,{generateMipmaps:false});
+ const viewport=renderer.getViewport(new T.Vector4()),scissor=renderer.getScissor(new T.Vector4()),scissorTest=renderer.getScissorTest(),oldTarget=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel(),xr=renderer.xr.enabled,shadow=renderer.shadowMap.enabled,clear=renderer.autoClear;
+ try{
+  renderer.xr.enabled=false;renderer.shadowMap.enabled=false;renderer.autoClear=true;renderer.setRenderTarget(rt);renderer.setScissorTest(false);
+  renderer.render(scene,cam);
+  const bytes=new Uint8Array(w*h*4),ctx=canvas.getContext('2d'),frame=ctx.createImageData(w,h);
+  renderer.readRenderTargetPixels(rt,0,0,w,h,bytes);
+  for(let y=0;y<h;y++)frame.data.set(bytes.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);
+  ctx.putImageData(frame,0,0);return true;
+ }finally{
+  renderer.setRenderTarget(oldTarget,face,level);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);
+  renderer.autoClear=clear;renderer.shadowMap.enabled=shadow;renderer.xr.enabled=xr;
+  rt.dispose();disposeHousingViewWindow(spec);
+ }
+}

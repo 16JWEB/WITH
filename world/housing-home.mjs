@@ -1,7 +1,8 @@
 import {mountHousingExpansionPreview} from './housing-expansion-preview.mjs?v=1';
 import {HOUSING_SECOND_FLOOR_PRICE} from './housing-floor.mjs?v=1';
 import {confirmInGame} from './world-confirmation.mjs?v=1';
-import {HOUSING_UPGRADES,HOUSING_WINDOW_PRICE} from './housing-expansion.mjs?v=1';
+import {HOUSING_WINDOWS} from './housing-window-products.mjs';
+import {HOUSING_UPGRADES} from './housing-expansion.mjs?v=1';
 export const HOUSING_HOME_NAME='별빛운하 주택';
 export const isCanalHome=(id,winter)=>winter&&id==='east-south';
 export {HOUSING_TIERS as HOME_TIERS} from './housing-expansion.mjs?v=1';
@@ -36,25 +37,60 @@ export function buildHousingManager(T,room,layout=DEFAULT_HOME_LAYOUT){
  room.obstacles.push({x,z,r:.49});
  return {root,x,z,near:p=>(p.x-x)**2+(p.z-z)**2<=2.2**2};
 }
-export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housingFloor=1,floorOwned=false,canAccess=()=>true,onExpand,onPlace}){
+export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housingFloor=1,floorOwned=false,canAccess=()=>true,onExpand,onPlace,renderWindowPreview}){
  const doc=stage.ownerDocument,button=doc.createElement('button'),dialog=doc.createElement('dialog');
  button.id='housingManagerAction';button.type='button';button.hidden=true;button.textContent='집안 관리';button.title='하우징 관리봇 [F]';button.setAttribute('aria-keyshortcuts','F');button.setAttribute('aria-haspopup','dialog');
  button.style.cssText='position:absolute;z-index:3;transform:translate(-50%,-100%);padding:8px 12px;white-space:nowrap;background:#263c34;color:#fff;border:1px solid #d5b06e;border-radius:9px;font-weight:800';
  dialog.id='housingManagerDialog';dialog.setAttribute('aria-labelledby','housingManagerTitle');
  dialog.style.cssText='width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
- dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">하우징 상점</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><div id="housingSecondFloorOffer" style="padding:8px;margin-top:10px;border:1px solid #64758d;border-radius:8px"><span id="housingSecondFloorLabel"></span> <button type="button" id="housingSecondFloorBuy">구매</button></div><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><p id="housingShopBalance" style="margin:0 0 8px"></p><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px"><span>통유리창 (소형) · 500 위드코인</span><button type="button" id="housingWindowBuy">구매</button><button type="button" id="housingWindowSell" hidden>판매</button></div><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
- const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus'),windowBuy=find('housingWindowBuy'),windowSell=find('housingWindowSell');
- mountHousingExpansionPreview(expandPanel);
+ dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">인테리어</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><div id="housingSecondFloorOffer" style="padding:8px;margin-top:10px;border:1px solid #64758d;border-radius:8px"><span id="housingSecondFloorLabel"></span> <button type="button" id="housingSecondFloorBuy">구매</button></div><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><div id="housingInteriorCategories" role="tablist" aria-label="인테리어 종류" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><p id="housingInteriorPending" hidden role="status"></p><div id="housingWindowSection"><p id="housingShopBalance" style="margin:0 0 8px"></p><div id="housingWindowOffers" style="display:grid;gap:8px"></div><figure id="housingWindowPreview" hidden style="margin:12px 0 0"><canvas width="360" height="192" style="display:block;width:100%;border-radius:8px"></canvas><figcaption style="font-size:13px;margin:4px 0"></figcaption></figure><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></div></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
+ const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus');
  const fmt=n=>n.toLocaleString('ko-KR');
  const message={placed:'배치하기에서 유리창을 회수한 뒤 판매할 수 있어요.','not-owned':'판매할 유리창이 없어요.',stale:'보유 기록이 바뀌었어요. 다시 확인해 주세요.',lock:'이 브라우저에서는 안전하게 판매할 수 없어요.',insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
- const floorBuy=find('housingSecondFloorBuy');
- let floorData=null,data=null,shopData=null,busy=false,request=0,shopRequest=0,reloadSent=false;
+ mountHousingExpansionPreview(expandPanel);
+ const floorBuy=find("housingSecondFloorBuy");
+ let floorData=null,data=null,shopData=new Map(),busy=false,request=0,shopRequest=0,reloadSent=false;
  const rows=HOUSING_UPGRADES.map(offer=>{
   const li=doc.createElement('li'),caption=doc.createElement('div'),action=doc.createElement('button');
   li.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px';caption.style.cssText='font-size:14px;line-height:1.35';caption.textContent=offer.from+'% → '+offer.to+'% · '+fmt(offer.price)+' 위드코인';action.type='button';action.dataset.housingTier=String(offer.to);action.style.cssText='min-height:38px;white-space:nowrap';
   action.onclick=()=>purchase(offer);
   li.append(caption,action);find('housingUpgradeOffers').append(li);
   return {offer,action};
+ });
+ const interiorCategories=[['windows','창문'],['floors','바닥재'],['walls','벽재'],['ceilings','천장재']];
+ const categoryButtons=interiorCategories.map(([key,title])=>{
+  const b=doc.createElement('button');b.type='button';b.textContent=title;b.dataset.housingInterior=key;b.style.minHeight='40px';b.setAttribute('role','tab');
+  b.setAttribute('aria-controls',key==='windows'?'housingWindowSection':'housingInteriorPending');b.onclick=()=>selectInterior(key);find('housingInteriorCategories').append(b);return b;
+ });
+ function selectInterior(key){
+  const selected=interiorCategories.find(x=>x[0]===key);if(!selected)return;
+  const isWindow=key==='windows';find('housingWindowSection').hidden=!isWindow;
+  const pending=find('housingInteriorPending');pending.hidden=isWindow;pending.textContent=isWindow?'':selected[1]+' 제품은 준비 중이에요.';
+  for(const b of categoryButtons){const active=b.dataset.housingInterior===key;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;}
+  if(isWindow&&dialog.open&&!shopPanel.hidden)void refreshShop();
+ }
+ categoryButtons.forEach((b,i)=>b.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();e.stopPropagation();const next=categoryButtons[(i+(e.key==='ArrowLeft'?3:1))%4];next.click();next.focus();
+ }));
+ const preview=find('housingWindowPreview'),previewCanvas=preview.querySelector('canvas'),figcaption=preview.querySelector('figcaption');
+ const windowRows=HOUSING_WINDOWS.map(product=>{
+  const item=doc.createElement('div'),caption=doc.createElement('div'),buttons=doc.createElement('div');
+  item.style.cssText='padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px';
+  buttons.style.cssText='display:flex;flex-wrap:wrap;gap:7px;margin-top:6px';
+  caption.textContent=product.label+' · '+(product.price===null?'가격 준비 중':fmt(product.price)+' 위드코인')+' · '+product.width+' × '+product.height;
+  const action=(text,type)=>{
+   const b=doc.createElement('button');b.type='button';b.textContent=text;b.dataset.windowSku=product.id;b.dataset.windowAction=type;b.style.cssText='min-height:40px';buttons.append(b);return b;
+  };
+  const view=action('미리보기','preview'),buy=action('구매','buy'),sell=action('판매','sell');
+  if(product===HOUSING_WINDOWS[0]){buy.id='housingWindowBuy';sell.id='housingWindowSell';}
+  view.onclick=()=>{
+   preview.hidden=false;preview.scrollIntoView({block:'nearest'});figcaption.textContent=product.label+' · 실제 설치 모델';
+   try{if(!renderWindowPreview?.(product,previewCanvas)){previewCanvas.hidden=true;figcaption.textContent='미리보기를 불러오지 못했어요.';}else previewCanvas.hidden=false;}
+   catch(error){console.warn('Housing preview unavailable',error);previewCanvas.hidden=true;figcaption.textContent='미리보기를 불러오지 못했어요.';}
+  };
+  buy.onclick=()=>tradeWindow(product,'buy');sell.onclick=()=>tradeWindow(product,'sell');
+  item.append(caption,buttons);find('housingWindowOffers').append(item);return {product,buy,sell};
  });
  function render(){
   const current=data?.ok?data.tier:tier;
@@ -67,16 +103,20 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
   for(const {offer,action} of rows){const paid=offer.to<=current,next=offer.from===current;action.textContent=paid?'구매 완료':next?'구매':'잠김';action.disabled=busy||!data?.ok||paid||!next;action.setAttribute('aria-label',offer.to+'% 확장 '+action.textContent);}
   apply.hidden=current<=tier&&!needsFloorReload;apply.disabled=busy;
   find('housingClose').disabled=busy;
-  shopBalance.textContent=shopData?.ok?'보유 '+fmt(shopData.balance)+' 위드코인':'보유 코인 · 확인 중';
-  windowBuy.textContent=shopData?.owned?'구매 완료':'구매';windowBuy.disabled=busy||!shopData?.ok||shopData.owned;
-  windowSell.hidden=!(shopData?.owned&&shopData.placementKnown&&!shopData.placed);
-  windowSell.disabled=busy||windowSell.hidden;
-  if(!windowSell.hidden)windowSell.textContent='판매 · '+fmt(shopData.paid)+' 코인 반환';
+  const account=[...shopData.values()].find(x=>x?.ok);
+  shopBalance.textContent=account?'보유 '+fmt(account.balance)+' 위드코인':'보유 코인 · 확인 중';
+  for(const {product,buy,sell} of windowRows){
+   const model=shopData.get(product.id);
+   buy.textContent=model?.owned?'구매 완료':product.price===null?'준비 중':'구매';
+   buy.disabled=busy||!model?.ok||model.owned||product.price===null;
+   sell.hidden=!(model?.owned&&model.placementKnown&&!model.placed);sell.disabled=busy||sell.hidden;
+   if(!sell.hidden)sell.textContent='판매 · '+fmt(model.paid)+' 코인 반환';
+  }
   find('housingPlace').disabled=!onPlace||busy;
  }
  function select(tab){
   for(const [key,node,panel] of [['manage',manage,managePanel],['expand',expand,expandPanel],['shop',shop,shopPanel]]){const selected=key===tab;node.setAttribute('aria-selected',String(selected));node.tabIndex=selected?0:-1;panel.hidden=!selected;}
-  if(tab==='expand')void refresh();if(tab==='shop')void refreshShop();
+  if(tab==='expand')void refresh();if(tab==='shop')selectInterior('windows');
  }
  async function refresh(){
   if(busy)return;
@@ -111,40 +151,33 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  };
  async function refreshShop(){
   if(busy)return;
-  const version=++shopRequest;let result;
-  try{result=await wallet?.readHousingWindow?.();}catch{}
+  const version=++shopRequest;
+  const results=await Promise.all(HOUSING_WINDOWS.map(async ({id})=>{
+   try{return [id,await wallet?.readHousingWindow?.(id)??{ok:false,code:'storage'}];}
+   catch{return [id,{ok:false,code:'storage'}];}
+  }));
   if(version!==shopRequest||!dialog.open||!canAccess())return;
-  shopData=result??{ok:false,code:'storage'};
-  if(!shopData.ok)shopStatus.textContent=message[shopData.code]??message.storage;
-  else if(shopData.owned&&shopData.placed)shopStatus.textContent=(shopData.floor?shopData.floor+'층에 설치되어 있어요. ':'')+message.placed;
-  else if(shopData.owned&&!shopData.placementKnown)shopStatus.textContent=message.storage;
+  shopData=new Map(results);
+  const bad=results.find(([,r])=>!r.ok||r.owned&&!r.placementKnown);
+  if(bad)shopStatus.textContent=message[bad[1].code]??message.storage;
+  else if(!shopStatus.textContent&&results.some(([,r])=>r.placed))shopStatus.textContent=message.placed;
   render();
  }
- windowBuy.onclick=async()=>{
-  if(busy||!dialog.open||!shopData?.ok||shopData.owned||!canAccess())return;
-  if(!await confirmInGame({doc,title:'통유리창 (소형)을 구매할까요?',message:fmt(HOUSING_WINDOW_PRICE)+' 위드코인을 사용해요.',confirmLabel:'구매하기'})||!canAccess()||!dialog.open)return;
-  busy=true;++shopRequest;++request;render();shopStatus.textContent='구매 처리 중…';
+ async function tradeWindow(product,mode){
+  const item=shopData.get(product.id),sell=mode==='sell';
+  if(busy||!dialog.open||!item?.ok||!canAccess()||(sell?(!item.owned||!item.placementKnown||item.placed):(item.owned||product.price===null)))return;
+  const {paid,cycle}=item,amount=sell?paid:product.price;
+  if(!await confirmInGame({doc,title:product.label+'을 '+(sell?'판매':'구매')+'할까요?',message:fmt(amount)+' 위드코인을 '+(sell?'전액 돌려받아요.':'사용해요.'),confirmLabel:sell?'판매하기':'구매하기'})||busy||!canAccess()||!dialog.open)return;
+  busy=true;++shopRequest;++request;render();shopStatus.textContent=(sell?'판매':'구매')+' 처리 중…';
   try{
-   const result=await wallet?.purchaseHousingWindow?.(HOUSING_WINDOW_PRICE);
-   if(result?.ok){shopData=result;if(data?.ok)data={...data,balance:result.balance};shopStatus.textContent=result.duplicate?'이미 구매했어요.':'구매 완료 · 배치하기에서 선택할 수 있어요.';}
+   const result=sell?await wallet?.sellHousingWindow?.(paid,cycle,product.id):await wallet?.purchaseHousingWindow?.(amount,product.id);
+   if(result?.ok){if(data?.ok)data={...data,balance:result.balance};shopStatus.textContent=sell?'판매 완료 · '+fmt(paid)+' 위드코인을 돌려받았어요.':result.duplicate?'이미 구매했어요.':'구매 완료 · 배치하기에서 선택할 수 있어요.';}
    else shopStatus.textContent=message[result?.code]??message.storage;
   }catch{shopStatus.textContent=message.storage;}
-  finally{busy=false;render();}
- };
- windowSell.onclick=async()=>{
-  if(busy||!dialog.open||!shopData?.ok||!shopData.owned||!shopData.placementKnown||shopData.placed||!canAccess())return;
-  const {paid,cycle}=shopData;
-  if(!await confirmInGame({doc,title:'통유리창 (소형)을 판매할까요?',message:fmt(paid)+' 위드코인을 전액 돌려받아요.',confirmLabel:'판매하기'})||!canAccess()||!dialog.open)return;
-  busy=true;++shopRequest;++request;render();shopStatus.textContent='판매 처리 중…';
-  try{
-   const result=await wallet?.sellHousingWindow?.(paid,cycle);
-   if(result?.ok){shopData=result;if(data?.ok)data={...data,balance:result.balance};shopStatus.textContent='판매 완료 · '+fmt(paid)+' 위드코인을 돌려받았어요.';}
-   else{shopStatus.textContent=message[result?.code]??message.storage;}
-  }catch{shopStatus.textContent=message.storage;}
   finally{busy=false;render();void refreshShop();}
- };
+ }
  doc.defaultView.addEventListener('storage',e=>{
-  if(e.key?.endsWith('housing-placement.v1')&&dialog.open&&!shopPanel.hidden)void refreshShop();
+  if(e.key?.includes('housing-placement.v1')&&dialog.open&&!shopPanel.hidden)void refreshShop();
  });
  find('housingPlace').onclick=()=>{if(busy||!onPlace)return;dialog.close();onPlace();};
  function requestReload(){if(reloadSent||!(data?.tier>tier||floorData?.owned&&!floorOwned))return false;reloadSent=true;onExpand?.();return true;}
@@ -154,5 +187,5 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{++request;++shopRequest;if(!requestReload())canvas.focus({preventScroll:true});});
  stage.append(button);doc.body.append(dialog);
- return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';dialog.showModal();select('manage');render();button.hidden=true;return true;}};
+ return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';preview.hidden=true;dialog.showModal();select('manage');render();button.hidden=true;return true;}};
 }

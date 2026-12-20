@@ -119,7 +119,7 @@ export function reagentPlan(w,id,bought,used,action,expected=null,now=Date.now()
 }
 export function createAdminWallet(options={}){return createWallet(ADMIN_WALLET_DB,options);}
 export function createWorldWallet(options={}){return createWallet(PUBLIC_WALLET_DB,options);}
-function createWallet(database,{canAccess,idb,channelFactory}={}){
+function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,channelFactory}={}){
  if(typeof canAccess!=='function')throw Error('Access guard required');
  const access=()=>{try{return canAccess()===true;}catch{return false;}};
  let db=null,opening=null,channel=null,disposed=false,snapshot=Object.freeze({available:false,balance:null,revision:null,code:'loading'});
@@ -325,11 +325,12 @@ function createWallet(database,{canAccess,idb,channelFactory}={}){
   }catch(e){return fail(e.message==='corrupt'?'corrupt':'storage');}
  }
  async function cloneLessonTransaction(tier=null,expected=null,action='buy'){
-  if(database!==ADMIN_WALLET_DB||disposed||!access())return fail('denied');
-  try{const d=await getDB();if(disposed||!access())return fail('denied');
+  const eligible=()=>!disposed&&access()&&(database===ADMIN_WALLET_DB||database===PUBLIC_WALLET_DB&&canUseCloneLessons()===true);
+  if(!eligible())return fail('denied');
+  try{const d=await getDB();if(!eligible())return fail('denied');
    const r=await transaction(d,tier===null?'readonly':'readwrite',(tx,run,done)=>{
     const wallets=tx.objectStore('wallet'),receipts=tx.objectStore('receipts'),w=wallets.get('wallet'),ns=[1,2,3,4],qs=[...ns.map(t=>receipts.get(cloneReceiptId(t))),...ns.map(t=>receipts.get('shop:clone-book-v1:'+t)),...ns.map(t=>receipts.get('clone-book-use-v1:'+t))];let n=0;
-    const proceed=run(()=>{if(++n!==qs.length+1)return;if(disposed||!access()){done(fail('denied'));return;}const old=qs.map(q=>q.result),legacy=old.slice(0,4),bought=old.slice(4,8),used=old.slice(8);
+    const proceed=run(()=>{if(++n!==qs.length+1)return;if(!eligible()){done(fail('denied'));return;}const old=qs.map(q=>q.result),legacy=old.slice(0,4),bought=old.slice(4,8),used=old.slice(8);
      if(tier===null){const state=cloneBookState(legacy,bought,used);if(!validWallet(w.result)||!state){done(fail('corrupt'));return;}done({ok:true,...state,balance:w.result.balance,revision:w.result.revision});return;}
      const p=cloneBookPlan(w.result,legacy,bought,used,tier,action,expected);if(p.ok&&!p.duplicate){if(p.next){wallets.put(p.next);delete p.next;}receipts.add(p.receipt);}done(p);
     });w.onsuccess=proceed;for(const q of qs)q.onsuccess=proceed;

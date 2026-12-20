@@ -54,7 +54,7 @@ try{
  let inv=await openDance();
  assert(await inv.getByRole('button',{name:'NEON A',exact:true}).isDisabled());
  assert(await inv.getByRole('button',{name:'NEON B',exact:true}).isDisabled());
- assert.equal(await inv.locator('[data-tab="clone"]').count(),0);
+ assert.equal(await inv.locator('[data-tab="clone"]').count(),1);
  await frame.evaluate(()=>window.__directNeon());
  assert.notEqual(await w.locator('html').getAttribute('data-duet-state'),'playing');
  await inv.evaluate(el=>el.close());

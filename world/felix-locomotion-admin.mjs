@@ -13,8 +13,8 @@ function sourceAerialAllowed(){
  try{return window.parent!==window&&new URLSearchParams(window.location.search).get('admin')==='1'&&window.parent.withWorldAccess?.(window)===true;}
  catch{return false;}
 }
-export function createFelixLocomotion(T,{mesh,group,dashAerial=sourceAerialAllowed()?'source':'stock'}){
- const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),native={'腰':4,'上半身':11,'上半身2':12,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':53,'左ひじ':58,'左手首':63,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32},get=n=>{const b=all[native[n]]?.name===n?all[native[n]]:byName.get(n);if(!b)throw Error('Felix bone missing: '+n);return b;};
+export function createFelixLocomotion(T,{mesh,group,boneAliases={},dashAerial=sourceAerialAllowed()?'source':'stock'}){
+ const all=mesh.skeleton.bones,byName=new Map(all.map(b=>[b.name,b])),native={'腰':4,'上半身':11,'上半身2':12,'下半身':14,'頭':34,'右腕':38,'右ひじ':43,'右手首':48,'左腕':53,'左ひじ':58,'左手首':63,'右足D':25,'右ひざD':26,'右足首D':27,'右足先EX':28,'左足D':29,'左ひざD':30,'左足首D':31,'左足先EX':32},get=n=>{const b=all[native[n]]?.name===n?all[native[n]]:byName.get(boneAliases[n]??n);if(!b)throw Error('Felix bone missing: '+n);return b;};
  const waist=get('腰'),spine=get('上半身'),chest=get('上半身2'),head=get('頭'),hips=get('下半身');
  const sides=['左','右'].map((s,i)=>({d:i===0?1:-1,arm:get(s+'腕'),elbow:get(s+'ひじ'),wrist:get(s+'手首'),thigh:get(s+'足D'),shin:get(s+'ひざD'),foot:get(s+'足首D'),toe:get(s+'足先EX')}));
  const controlled=[waist,spine,chest,head,hips,...sides.flatMap(s=>[s.arm,s.elbow,s.wrist,s.thigh,s.shin,s.foot,s.toe])];
@@ -39,7 +39,7 @@ export function createFelixLocomotion(T,{mesh,group,dashAerial=sourceAerialAllow
  const lowest=()=>Math.min(...sides.flatMap(s=>[point(s.foot).y,point(s.toe).y]));
  const floor=lowest();
  // Correct the native sagittal torso axis, not a guessed PMX Euler sign.
- const neck=byName.get('首')||head;
+ const neck=byName.get(boneAliases['首']??'首')||head;
  function torsoPitch(){const d=point(neck).sub(point(spine));return Math.atan2(d.z,Math.max(.001,d.y));}
  const restPitch=torsoPitch(),uprightPitch=clamp(restPitch,-2*rad,2*rad);
  // Rotate the visual body about the pelvis, not the feet or the world travel root.

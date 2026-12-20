@@ -13,7 +13,7 @@ const schedule={
   {side:1,in:22.79,load:22.99,ref:23.08,release:23.16,out:23.28},
  ],
  'duet-b':[
-  {side:1,in:22.25,load:22.43,ref:22.48,release:22.85,out:23.06,anchor:.65,transfer:true},
+  {side:1,in:22.25,load:22.43,ref:22.61,release:22.85,out:23.06,anchor:.65},
   {side:0,in:22.82,load:22.98,ref:23.10,release:23.24,out:23.37,anchor:.7},
  ],
 };
@@ -59,23 +59,9 @@ export function bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,
   anchors.push(holder.worldToLocal(ankle.getWorldPosition(v())));
  }
  pose.apply(0);
- const current=v(),target=v(),world=v(),shift=v(),knee=v(),fore=v(),hip=v(),rawQ=quat(),normal=quat(),local=quat();
- // Plant B on its first outsole contact and let the hips travel over it. The
- // look-ahead curve spreads the small reach correction into the loading phase.
+ const current=v(),target=v(),world=v(),shift=v(),knee=v(),fore=v(),hip=v(),rawQ=quat(),normal=quat(),local=quat(),toe=v();
  const heelGap=.003;
- const correctionFor=(plans,lower)=>{
-  const push=v();
-  for(const {e,w,target} of plans){if(!e.transfer)continue;
-   const [a,b,c]=legs[e.side].chain;
-   a.getWorldPosition(hip);b.getWorldPosition(knee);c.getWorldPosition(current);
-   const radius=hip.distanceTo(knee)+knee.distanceTo(current)-.075;
-   const r=Math.hypot(target.x-hip.x,target.z-hip.z),dy=Math.max(0,hip.y-lower-target.y);
-   const fit=Math.sqrt(Math.max(0,radius*radius-dy*dy));
-   if(r>fit&&r>1e-6){const amount=Math.min(.28, (r-fit)*2)*w;push.set((target.x-hip.x)*amount/r,0,(target.z-hip.z)*amount/r);}
-  }
-  push.y=-lower;return push;
- };
- const solve=(t,collect=false)=>{
+ return t=>{
   if(t<22.25||t>23.37)return;
   original.updateWorldMatrix(true,true);
   const plans=[];
@@ -85,8 +71,8 @@ export function bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,
    const l=legs[e.side],[a,b,c]=l.chain;
    c.getWorldPosition(current);b.getWorldPosition(knee);a.getWorldPosition(hip);
    target.copy(anchors[j]);holder.localToWorld(target);
-   const maxShift=e.transfer ? .27 : .105;shift.copy(target).sub(current);shift.y=0;shift.clampLength(0,maxShift);
-   target.copy(current).addScaledVector(shift,w*(e.transfer?.9:e.anchor??1));
+   shift.copy(target).sub(current);shift.y=0;shift.clampLength(0,.105);
+   target.copy(current).addScaledVector(shift,w*(e.anchor??1));
    rawQ.copy(c.quaternion);
    if(l.toe){
     fore.copy(l.toe.getWorldPosition(world)).sub(current);
@@ -104,16 +90,7 @@ export function bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,
    if(e.anchor!==undefined)lower=Math.max(lower,w*Math.min(.062,Math.max(0,hip.y-target.y-rise)));
    plans.push({e,w,target:target.clone(),rotation});
   }
-  if(collect)return correctionFor(plans,lower);
-  const idx=t*60-start,lo=Math.floor(idx),mix=idx-lo;
-  if(corrections.length&&idx>=0&&lo+1<corrections.length){
-   shift.copy(corrections[lo]).lerp(corrections[lo+1],mix);
-   lower=Math.max(0,-shift.y);
-   if(shift.lengthSq()>1e-10){
-    carrier.getWorldPosition(world);world.add(shift);
-    carrier.position.copy(holder.worldToLocal(world));carrier.updateWorldMatrix(false,true);
-   }
-  } else if(lower>.00005){
+  if(lower>.00005){
    carrier.getWorldPosition(world);world.y-=lower;
    carrier.position.copy(holder.worldToLocal(world));carrier.updateWorldMatrix(false,true);
   }
@@ -143,48 +120,4 @@ export function bindNeonWalkoffPlant(T,{id,original,characterId,limbs,floorRoot,
   }
   original.skeleton?.update();
  };
- const start=1324,end=1408,corrections=[];
- if(events.some(e=>e.transfer)){
-  const raw=[];
-  for(let f=start;f<=end;f++){
-   pose.apply(f/60);raw.push(solve(f/60,true)||v());
-  }
-  for(let i=0;i<raw.length;i++){
-    const average=v();let sum=0;const R=8;
-    for(let j=-R;j<=R;j++){const w=.5+.5*Math.cos(Math.PI*j/(R+1));average.addScaledVector(raw[i+j]??v(),w);sum+=w;}
-    corrections.push(average.divideScalar(sum));
-  }
-  // At the observed toe-off, carry the current correction into the swing and let
-  // it fade through the next step. Switching back to the raw knee here would snap.
-  pose.apply(1371/60);solve(1371/60);
-  const planted=legs[1].chain.map(b=>b.quaternion.clone());
-  pose.apply(1371/60);
-  const from=legs[1].chain.map((b,i)=>b.quaternion.clone().invert().multiply(planted[i]));
-  pose.apply(0);
-  return t=>{
-   const raw=legs[1].chain.map(b=>b.quaternion.clone());
-   solve(t);
-   const frame=t*60;
-   if(frame<1371 || frame>1400)return;
-   const fade=1-ease((frame-1371)/18);
-   const strength=ease((frame-1371)/3)*ease((1400-frame)/7);
-   if(strength<1e-5)return;
-   const [a,b,c]=legs[1].chain;
-   for(const [j,bone] of [a,b,c].entries()){
-    const q=raw[j].multiply(quat().slerp(from[j],fade));
-    bone.quaternion.slerp(q,strength);
-   }
-   a.updateWorldMatrix(false,true);
-   c.getWorldPosition(current);
-   const gap=groundHeightAt(current.x,current.z)+heelGap-sole(1);
-   if(Number.isFinite(gap)&&gap>0){
-    b.getWorldPosition(knee);c.getWorldQuaternion(normal);target.copy(current);target.y+=gap;
-    aimArrest2Arm(T,a,b,c,target,1,knee);
-    c.quaternion.copy(c.parent.getWorldQuaternion(local).invert().multiply(normal));
-    c.updateWorldMatrix(false,true);
-   }
-   original.skeleton?.update();
-  };
- }
- return solve;
 }

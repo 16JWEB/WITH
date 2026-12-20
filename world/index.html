@@ -521,8 +521,14 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const [{createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS},ceilingOccupancy]=await Promise.all([import('./with-coin.js?v=world-home-footsteps'),import('./housing-ceiling-runtime.mjs?v=1')]);cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
-  if(worldAccess()){withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned,housingInteriorOccupancy:ceilingOccupancy.readCeilingOccupancy});if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import('./with-coin.js?v=world-home-footsteps');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  if(worldAccess()){
+   // A ceiling-placement module load failure must not take down the wallet.
+   // Ceiling resales still fail closed if occupancy cannot be verified.
+   let readCeilingOccupancy;
+   void import('./housing-ceiling-runtime.mjs?v=1').then(m=>{readCeilingOccupancy=m.readCeilingOccupancy;}).catch(error=>console.warn('Housing ceiling occupancy unavailable',error));
+   withCoinWallet=(adminWorld?createAdminWallet:createWorldWallet)({canAccess:worldAccess,canUseCloneLessons:()=>santaQuest.learned,housingInteriorOccupancy:opts=>readCeilingOccupancy?.(opts)});
+   if(adminWorld)void withCoinWallet.provisionAdminTestCoins().then(()=>withCoinWallet.refresh());else void withCoinWallet.refresh();
    window.addEventListener('focus',()=>{if(worldAccess())void withCoinWallet.refresh();});
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&worldAccess())void withCoinWallet.refresh();});
   }
@@ -2407,8 +2413,15 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    if(ownsDance(id)){
     const owned=document.createElement('span');owned.className='dance-shop-owned';owned.textContent='보유 중';controls.append(owned);
    }else if(!neon||publicSale){
-    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=product.price.toLocaleString('ko-KR')+'코인';buy.setAttribute('aria-label',product.name+' '+buy.textContent+' 구매하기');buy.disabled=!academyMode||!canBuy()||publicSale&&!danceOwnershipReady||dancePurchaseBusy;
-    buy.onclick=async()=>{if(!academyMode||!canBuy()||!worldAccess()||publicSale&&!danceOwnershipReady||dancePurchaseBusy||ownsDance(id))return;if(!confirm(product.name+' · '+product.price.toLocaleString('ko-KR')+' 위드코인으로 '+(allowed?'테스트 구매':'구매')+'할까요?'))return;dancePurchaseBusy=true;buy.disabled=true;
+    const buy=document.createElement('button');buy.type='button';buy.className='dance-buy';buy.textContent=product.price.toLocaleString('ko-KR')+'코인';buy.setAttribute('aria-label',product.name+' '+buy.textContent+' 구매하기');buy.disabled=!academyMode||!canBuy()||!withCoinWallet||!danceOwnershipReady||dancePurchaseBusy;
+    if(!withCoinWallet||danceOwnershipError)buy.title='보유 내역을 확인할 수 없습니다. 페이지를 새로고침해 주세요.';
+    else if(!danceOwnershipReady)buy.title='보유 내역 확인 중';
+    buy.onclick=async()=>{
+     const mayPurchase=()=>academyMode&&canBuy()&&worldAccess()&&!!withCoinWallet&&danceOwnershipReady&&!dancePurchaseBusy&&!ownsDance(id);
+     if(!mayPurchase())return;
+     const purchaseQuestion=product.name+' · '+product.price.toLocaleString('ko-KR')+' 위드코인으로 '+(allowed?'테스트 구매':'구매')+'할까요?';
+     const confirmed=allowed?await confirmHousingPurchase({title:'춤 테스트 구매',message:purchaseQuestion,confirmLabel:'구매하기'}):confirm(purchaseQuestion);
+     if(!confirmed||!mayPurchase())return;dancePurchaseBusy=true;buy.disabled=true;
      let message='구매 실패';try{const r=await withCoinWallet.purchaseDance(id,product.price);if(r.ok){danceOwnershipVersion++;danceOwned.add(id);danceOwnershipReady=true;danceOwnershipError=false;message='구매 완료 · '+r.balance.toLocaleString('ko-KR')+' 위드코인 남음';}else message=r.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패: '+r.code;}catch(e){message='구매 실패: '+e.message;}finally{dancePurchaseBusy=false;renderMotion();panel.querySelector('[data-error]').textContent=message;}};
     controls.append(buy);
    }

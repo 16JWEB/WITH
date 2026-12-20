@@ -1,10 +1,10 @@
-import {housingRatio} from './housing-expansion.mjs?v=1';
+import {housingRatio,housingShellHalf,HOUSING_BASE_SHELL_HALF} from './housing-expansion.mjs?v=2';
 // Independent cottage room. Only the room, common character and lights are rendered.
 export const HOUSE_IDS=Object.freeze(['east-north','east-south']);
 export function validHouse(id,winter=true){return HOUSE_IDS.includes(id)&&(winter||id==='east-north')?id:null;}
 // Double the physical width, depth and ceiling height; preserve character/door scale.
 export const ROOM_LIMIT=11;
-export const ROOM_HALF=12,ROOM_HEIGHT=12;
+export const ROOM_HALF=HOUSING_BASE_SHELL_HALF,ROOM_HEIGHT=12;
 const CAMERA_WALL=11.72,CAMERA_CEILING=11.72;
 export function cottageDoors(plots,winter=true){return plots.filter(p=>validHouse(p.id,winter)).map(p=>{const side=p.facingZ===-1?-1:1;return {id:p.id,x:p.x,z:p.z+2.78*side,front:{x:p.x,z:p.z+4.2*side},heading:side===1?Math.PI:0,side};});}
 export function roomDoor(id,half=ROOM_HALF){return {id,x:0,z:half-.01,front:{x:0,z:half-1.15},heading:0,side:-1};}
@@ -16,8 +16,8 @@ export function buildDoorTargets(T,scene,doors){
  const material=new T.MeshBasicMaterial({visible:false}),geo=new T.BoxGeometry(1.75,2.45,.28);
  return doors.map(d=>{const mesh=new T.Mesh(geo,material);mesh.position.set(d.x,1.30,d.z);mesh.userData.houseId=d.id;scene.add(mesh);mesh.updateMatrixWorld(true);return mesh;});
 }
-export function buildCottageRoom(T,{tier=100,houseId=null}={}){
- const ratio=housingRatio(tier),half=ROOM_HALF*ratio,width=half*2,boardsN=Math.ceil(width*2),boardStep=width/boardsN;
+export function buildCottageRoom(T,{tier=100,houseId=null,floorLevel=1}={}){
+ const ratio=housingRatio(tier),half=housingShellHalf(tier),width=half*2,boardsN=Math.ceil(width*2),boardStep=width/boardsN;
  const root=new T.Group();root.name='Timber cottage interior';
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.85,...extra});
  const wall=mat(0xb98557),beam=mat(0x765038),floor=mat(0xc49667),floorAlt=mat(0xb8895d),ceiling=mat(0xb58b66),door=mat(0x76483a),gold=mat(0xd7ad68,{metalness:.4,roughness:.45}),window=mat(0xffd99b,{emissive:0xffbd75,emissiveIntensity:.8}),trim=mat(0x694632);
@@ -47,10 +47,10 @@ export function buildCottageRoom(T,{tier=100,houseId=null}={}){
  }
  for(let z=-10*ratio;z<=10*ratio+.01;z+=2.5*ratio)part(beam,0,11.78,z,width-.15,.36,.22);
  // Keep the original door/window dimensions and relocate them to the larger walls.
- part(door,0,1.32,half-.11,1.56,2.64,.12);for(const x of [-.88,.88])part(trim,x,1.43,half-.20,.18,2.86,.16);part(trim,0,2.86,half-.20,1.94,.18,.16);part(gold,.55,1.23,half-.23,.13,.13,.12);
+ if(floorLevel!==2){part(door,0,1.32,half-.11,1.56,2.64,.12);for(const x of [-.88,.88])part(trim,x,1.43,half-.20,.18,2.86,.16);part(trim,0,2.86,half-.20,1.94,.18,.16);part(gold,.55,1.23,half-.23,.13,.13,.12);}
  if(houseId!=='east-south')for(const offset of [-8,-3.45,3.45,8]){const x=offset*ratio;part(window,x,2.55,.09-half,1.62,1.65,.08);for(const dx of [-.87,0,.87])part(trim,x+dx,2.55,(.18-half),.12,1.84,.14);for(const dy of [-.90,0,.90])part(trim,x,2.55+dy,(.18-half),1.88,.12,.14);}
  // Higher ceiling, suspended warm lamp and one non-shadow-casting light.
  part(beam,0,9.96,0,.09,3.60,.09);part(gold,0,8.15,0,.63,.13,.63);part(window,0,7.93,0,.43,.33,.43);part(gold,0,7.72,0,.58,.12,.58);
  const light=new T.PointLight(0xffcd91,75,30,2);light.position.set(0,7.5,0);root.add(light);
- return {root,obstacles:[],benches:[],benchTargets:[],limit:half-1,spawn:{x:0,z:half-2.4,heading:Math.PI},door:houseId?roomDoor(houseId,half):null,cameraLimit:(o,dx,dy,dz,w)=>roomCameraLimit(o,dx,dy,dz,w,half-.28),update(){}};
+ return {root,shellHalf:half,housingFloor:floorLevel,obstacles:[],benches:[],benchTargets:[],limit:half-1,spawn:{x:0,z:half-2.4,heading:Math.PI},door:houseId&&floorLevel!==2?roomDoor(houseId,half):null,cameraLimit:(o,dx,dy,dz,w)=>roomCameraLimit(o,dx,dy,dz,w,half-.28),update(){}};
 }

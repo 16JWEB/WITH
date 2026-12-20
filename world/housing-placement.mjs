@@ -1,4 +1,4 @@
-import {housingPlacementKey,withHousingItemLock} from './housing-item-lock.mjs?v=1';
+import {housingPlacementKey,withHousingItemLock} from './housing-item-lock.mjs?v=2';
 export {housingPlacementKey};
 // Local, house-scoped player placements. The wallet remains the authority for ownership.
 export const WINDOW_PLACEMENT_ID='glass-window';
@@ -18,7 +18,7 @@ export function validateWindowPlacement(room,p){
  if(!p||p.id!==WINDOW_PLACEMENT_ID||!WINDOW_WALLS.includes(p.wall)||!Number.isFinite(p.offset)||Math.abs(p.offset*4-Math.round(p.offset*4))>1e-6)return {ok:false,reason:'invalid'};
  const limit=windowOffsetLimit(room);
  if(!limit||Math.abs(p.offset)>limit)return {ok:false,reason:'wall-edge'};
- if(p.wall==='south'&&Math.abs(p.offset-(room.door?.x??0))<1.75/2+WINDOW_WIDTH/2+DOOR_CLEARANCE)return {ok:false,reason:'entrance'};
+ if(p.wall==='south'&&room.housingFloor!==2&&Math.abs(p.offset-(room.door?.x??0))<1.75/2+WINDOW_WIDTH/2+DOOR_CLEARANCE)return {ok:false,reason:'entrance'};
  return {ok:true,placement:{id:WINDOW_PLACEMENT_ID,wall:p.wall,offset:p.offset}};
 }
 // The closest visible wall hit wins. Offsets are in global +X / +Z, not camera-relative.
@@ -47,7 +47,10 @@ function readPlacementState(storage,admin,room,cycle){
   const placementCycle=saved.cycle??1;
   if(!Number.isSafeInteger(placementCycle)||placementCycle<1||cycle!==undefined&&placementCycle>Math.max(1,cycle))return {ok:false,reason:'storage'};
   if(!saved.items.length||cycle!==undefined&&placementCycle!==cycle)return {ok:true,placement:null};
-  return validateWindowPlacement(room,saved.items[0]);
+  const item=saved.items[0],floor=item?.floor??1;
+  if(![1,2].includes(floor)||item?.id!==WINDOW_PLACEMENT_ID)return {ok:false,reason:'storage'};
+  if(room&&(room.housingFloor??1)!==floor)return {ok:true,placement:null,elsewhere:floor};
+  return {...validateWindowPlacement(room??{limit:24,housingFloor:floor},item),floor};
  }catch{return {ok:false,reason:'storage'};}
 }
 export function readWindowPlacement({storage=()=>globalThis.localStorage,admin=false,room,cycle}={}){
@@ -65,13 +68,14 @@ export async function commitHousingWindowPlacement({storage=()=>globalThis.local
  if(cycle!==undefined&&owns.cycle!==cycle)return {ok:false,reason:'stale'};
  const current=readPlacementState(storage,admin,room,owns.cycle);
  if(!current.ok)return current;
- try{storage().setItem(housingPlacementKey(admin),JSON.stringify({version:1,cycle:owns.cycle??1,items:valid.placement?[valid.placement]:[]}));}
+ if(current.elsewhere)return {ok:false,reason:'other-floor'};
+ try{storage().setItem(housingPlacementKey(admin),JSON.stringify({version:1,cycle:owns.cycle??1,items:valid.placement?[{...valid.placement,...(room.housingFloor===2?{floor:2}:{})}]:[]}));}
  catch{return {ok:false,reason:'storage'};}
  return valid;
  },locks);
  return result.code?{ok:false,reason:result.code}:result;
 }
-const messages={stale:'보유 물품이 바뀌었어요. 배치하기를 다시 열어 주세요.',lock:'이 브라우저에서는 안전하게 배치할 수 없어요.',
+const messages={'other-floor':'다른 층에 배치된 물품은 그 층에서 회수해 주세요.',stale:'보유 물품이 바뀌었어요. 배치하기를 다시 열어 주세요.',lock:'이 브라우저에서는 안전하게 배치할 수 없어요.',
  'invalid':'선택한 위치를 다시 확인해 주세요.','wall-edge':'모서리에서 조금 더 떨어진 곳을 골라 주세요.',
  entrance:'출입문에 걸리지 않는 곳을 골라 주세요.',inventory:'보유 물품을 불러오지 못했어요.',
  unowned:'보유한 통유리창이 없어요.',storage:'배치 기록을 읽거나 저장하지 못했어요.'
@@ -101,10 +105,11 @@ export function mountHousingInventory({host,storage=()=>globalThis.localStorage,
    pick.dataset.housingOwnedItem=WINDOW_PLACEMENT_ID;pick.style.cssText='min-height:44px;width:100%;font-weight:750';
    return pick;
   };
-  const placed=result.owned&&!!current.placement;
+  const placed=result.owned&&(!!current.placement||!!current.elsewhere);
+  const placedLabel=current.elsewhere?make(doc,'p','통유리창 (소형) · '+current.elsewhere+'층에 배치됨'):item(true);
   body.replaceChildren(
    section('보유 물품','배치할 수 있는 물품이 없어요. 하우징 상점에서 구매할 수 있어요.',result.owned&&!placed?item(false):null),
-   section('배치된 물품','아직 배치된 물품이 없어요.',placed?item(true):null));
+   section('배치된 물품','아직 배치된 물품이 없어요.',placed?placedLabel:null));
   status.textContent=world?'':'별빛운하 주택 안에서 배치하거나 회수할 수 있어요.';return true;
  }};
 }

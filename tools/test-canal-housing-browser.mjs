@@ -14,7 +14,7 @@ const server=createServer(async(req,res)=>{
   const position=outside?{x:-63.6,z:-38.1,heading:Math.PI}:{x:-9.1,z:9.35,heading:Math.PI};
   const house=outside?null:academy?'motion-academy':'east-south';
   const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:0,pitch:.28,distance:6}:null};
-  const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'');
+  const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'')+(u.searchParams.has('floor2')?'&housingFloor=2':'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
   return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(prefix+'portal-spellbook.v1')+',"learned");localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
@@ -30,6 +30,8 @@ const server=createServer(async(req,res)=>{
    get roofIcon(){return scene.getObjectByName('Canal Housing Entrance')?.position.toArray();},
    get guide(){return scene.getObjectByName('Housing district 4 · visual guide only')?.children.map(c=>c.type);},
    gift(state){localStorage.setItem(christmasGiftStore.key,state);christmasGiftStore.read();player.position.set(christmasGift.label.x,groundHeightAt(christmasGift.label.x,christmasGift.label.z),christmasGift.label.z);return requestChristmasGift();},
+   get floor(){return housingRoom?{level:housingFloor,elevator:!!housingLift,limit:housingRoom.limit,y:player.position.y,doors:doors.map(x=>x.id)}:null;},
+   faceLift(){player.position.set(housingLift.front.x,0,housingLift.front.z+.80);yaw=viewYaw=0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);},
    nearBot(){const x=housingManager.x+1.15,z=housingManager.z-.7;player.position.set(x,0,z);yaw=viewYaw=0;distance=viewDistance=5;pitch=viewPitch=.24;followCamera(0,true);},
    faceWindow(){const w=housingGlass.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
   };`;
@@ -58,6 +60,20 @@ try{
  const ready='return d.querySelector("#loading")?.hidden&&d.querySelector("canvas")';
  async function confirmInWorld(accept=true){await until(()=>frame('return d.querySelector("#withGameConfirm")?.open'),'themed in-game confirmation');const msg=await frame('return d.querySelector("#withGameConfirmMessage").textContent');if(accept)confirmations.push(msg);await frame('d.querySelector('+(accept?'"#withGameConfirmAccept"':'"#withGameConfirmCancel"')+').click();return true');}
  await cmd('Page.enable');await cmd('Runtime.enable');
+ await cmd('Page.navigate',{url:origin+'/housing-test?floor2'});
+ await until(()=>frame(ready),'unauthorized 2F deep link fallback');
+ assert.equal(await frame('return w.__housingQ.floor.level'),1);
+ assert.equal(await frame('return w.__housingQ.floor.elevator'),false);
+ assert.equal(await frame('return new URL(w.location.href).searchParams.has("housingFloor")'),false);
+ const snapshotFloor=()=>frame('return w.__housingQ.floor');
+ async function pressLift(target,touch){
+  const selector=touch?'#touchInteract':'#houseAction';
+  await frame('w.__housingQ.faceLift();return true');
+  await until(()=>frame('const b=d.querySelector('+JSON.stringify(selector)+');return b&&!b.hidden&&b.textContent==="엘리베이터 · '+target+'층"'),'visible lift '+target+'F');
+  await frame('d.querySelector('+JSON.stringify(selector)+').click();return true').catch(()=>{});
+  await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level==='+target),'arrived '+target+'F');
+ }
+
  for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
   await cmd('Emulation.setDeviceMetricsOverride',{width:run.touch?820:1180,height:run.touch?440:800,deviceScaleFactor:1,mobile:run.touch});
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:run.touch,maxTouchPoints:run.touch?2:1});
@@ -74,10 +90,19 @@ try{
   assert.equal(await frame('return d.querySelector("#housingManagerDialog").open'),false);
   console.log(run.label+': shared interior, open/close housing manager');
   if(!run.touch){
-   assert.equal(await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{const result=await w.earn({id:'housing-fixture',source:'event',amount:6500});return result.ok;}finally{w.dispose();}})()"),true);
+   assert.equal(await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{const result=await w.earn({id:'housing-fixture',source:'event',amount:11500});return result.ok;}finally{w.dispose();}})()"),true);
    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
    assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
+   await frame('d.querySelector("#housingSizePreview summary").click();return true');
+   for(const value of [150,200,300]){
+    const comparison=await frame('d.querySelector("[data-compare-housing-tier=\\"'+value+'\\"]").click();return [...d.querySelectorAll("[data-housing-preview-size]")].map(o=>Number(o.getAttribute("data-housing-preview-size")));');
+    assert.ok(Math.abs(comparison[1]/comparison[0]-Math.sqrt(value/100))<1e-12);
+   }
+   assert.equal((await snapshotFloor()).limit,11,'2F buy starts at base 100%');
+   await until(()=>frame('return !d.querySelector("#housingSecondFloorBuy").disabled'),'2F offered at 100%');
+   await frame('d.querySelector("#housingSecondFloorBuy").click();return true');await confirmInWorld();
+   await until(()=>frame('return d.querySelector("#housingSecondFloorBuy").disabled&&d.querySelector("#housingSecondFloorBuy").textContent==="구매 완료"'),'2F purchased at 100%');
    await frame('d.querySelectorAll("#housingUpgradeOffers button")[0].click();return true');await confirmInWorld(false);
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'purchase cancellable');
    for(const tier of [150,200,300]){
@@ -93,8 +118,8 @@ try{
    await until(()=>frame('return d.querySelector("#housingWindowBuy").textContent==="구매 완료"'),'window paid');
    assert.equal(await frame('return d.querySelector("#housingWindowBuy").disabled'),true);
    const results=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
-   assert.equal(results[0].tier,300);assert.equal(results[0].balance,0);assert.equal(results[0].revision,5);assert.equal(results[1].owned,true);
-   assert.deepEqual(confirmations.map(s=>s.match(/[\d,]+ 위드코인/)[0]),['1,000 위드코인','2,000 위드코인','3,000 위드코인','500 위드코인']);
+   assert.equal(results[0].tier,300);assert.equal(results[0].balance,0);assert.equal(results[0].revision,6);assert.equal(results[1].owned,true);
+   assert.deepEqual(confirmations.map(s=>s.match(/[\d,]+ 위드코인/)[0]),['5,000 위드코인','1,000 위드코인','2,000 위드코인','3,000 위드코인','500 위드코인']);
    const before=await frame('return w.performance.timeOrigin');
    await frame('d.querySelector("#housingClose").click();return true');
    await until(()=>frame('return w.performance.timeOrigin!=='+before+'&&d.querySelector("#loading")?.hidden'),'reload expanded house');
@@ -141,9 +166,31 @@ try{
    await until(()=>frame('return d.querySelector("#housingShopBalance").textContent.includes("500")&&!d.querySelector("#housingWindowBuy").disabled'),'fully refunded and purchasable again');
    assert.equal(await frame('return d.querySelector("#housingWindowSell").hidden'),true);
    console.log('Official integrated world: purchase, place, restore, block placed resale, reclaim and refundable shop resale.');
+   await frame('d.querySelector("#housingClose").click();return true');
+   const first=await snapshotFloor();assert.equal(first.elevator,true);assert.equal(first.level,1);
+   await pressLift(2,false);
+   const second=await snapshotFloor();
+   assert.equal(second.limit,first.limit);assert.equal(second.y,0);assert.deepEqual(second.doors,['east-south-lift']);
+   const before2=await frame('return w.performance.timeOrigin');
+   await frame('w.location.reload();return true').catch(()=>{});
+   await until(()=>frame('return w.performance.timeOrigin!=='+before2+'&&d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level===2'),'reload retains 2F');
+   await pressLift(1,false);
+   assert.ok((await snapshotFloor()).doors.includes('east-south'));
+   console.log('Official 2F: 5,000 purchase at base 100%, shared 300% expansion, elevator both ways, zero-height safe landing, reload restores 2F.');
+
   }else{
    const isolated=await frame("return (async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return [await w.readHousingExpansion(),await w.readHousingWindow()];}finally{w.dispose();}})()");
    assert.equal(isolated[0].tier,100);assert.equal(isolated[1].owned,false);
+   const purchases=await frame("return (async()=>{const m=await import('/world/with-coin.js');const a=m.createAdminWallet({canAccess:()=>true}),b=m.createAdminWallet({canAccess:()=>true});try{let before=(await a.readHousingFloor()).balance;if(before<5000){await a.earn({source:'event',id:'floor-fixture',amount:5000});before=(await a.readHousingFloor()).balance;}return {before,results:await Promise.all([a.purchaseHousingFloor(5000),b.purchaseHousingFloor(5000)])};}finally{a.dispose();b.dispose();}})()");
+   assert.equal(purchases.results.filter(x=>x.ok&&!x.duplicate).length,1);
+   assert.equal(purchases.results.filter(x=>x.ok&&x.duplicate).length,1);
+   assert.equal(purchases.results[0].balance,purchases.before-5000);assert.equal(purchases.results[1].balance,purchases.before-5000);
+   const beforeMobile=await frame('return w.performance.timeOrigin');
+   await frame('w.location.reload();return true').catch(()=>{});
+   await until(()=>frame('return w.performance.timeOrigin!=='+beforeMobile+'&&d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.elevator'),'independent admin ownership loads');
+   await pressLift(2,true);assert.equal((await snapshotFloor()).limit,11);await pressLift(1,true);
+   console.log('Test mobile: independent 100% house, duplicate concurrent debit prevented, elevator operating both ways with touch.');
+
   }
  }
  await cmd('Emulation.setDeviceMetricsOverride',{width:1180,height:800,deviceScaleFactor:1,mobile:false});

@@ -9,7 +9,7 @@ export function normalizeCheckpoint(v){
  const position=v.position===null?null:v.position&&number(v.position.x,10000)&&number(v.position.z,10000)&&number(v.position.heading,10000)?{x:round(v.position.x),z:round(v.position.z),heading:round(Math.atan2(Math.sin(v.position.heading),Math.cos(v.position.heading)))}:undefined;
  if(position===undefined)return null;
  const c=v.camera,camera=c&&number(c.yaw,10000)&&number(c.pitch,Math.PI)&&number(c.distance,1000)&&c.distance>0?{yaw:round(Math.atan2(Math.sin(c.yaw),Math.cos(c.yaw))),pitch:round(c.pitch),distance:round(c.distance)}:null;
- return {version:1,map:v.map,house,position,camera};
+ return {version:1,map:v.map,house,position,camera,...(v.map==='christmas'&&house==='east-south'&&v.housingFloor===2?{housingFloor:2}:{})};
 }
 export function createCheckpointStore({storage,key,canAccess=()=>true}){
  let last=null;

@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'')+(u.searchParams.has('floor2')?'&housingFloor=2':'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
-  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(prefix+'portal-spellbook.v1')+',"learned");'+(u.searchParams.has('fresh')?'':'localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');')+'window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
+  return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><iframe id="world"></iframe><script>localStorage.setItem('+JSON.stringify(admin?'WITH.admin.portal-spellbook.v1':'WITH.world.portal-spellbook.v1')+',"learned");'+(u.searchParams.has('fresh')?'':'localStorage.setItem('+JSON.stringify(prefix+'world.checkpoint.v1')+','+JSON.stringify(JSON.stringify(ck))+');')+'window.withWorldAccess=w=>w===document.querySelector("iframe").contentWindow;document.querySelector("iframe").src='+JSON.stringify(query)+';</script>');
  }
  const file=path.resolve(repo,'.'+rel+(rel.endsWith('/')?'index.html':''));
  assert(file.startsWith(repo+path.sep));
@@ -32,6 +32,8 @@ const server=createServer(async(req,res)=>{
    gift(state){localStorage.setItem(christmasGiftStore.key,state);christmasGiftStore.read();player.position.set(christmasGift.label.x,groundHeightAt(christmasGift.label.x,christmasGift.label.z),christmasGift.label.z);return requestChristmasGift();},
    get floor(){return housingRoom?{level:housingFloor,elevator:!!housingLift,limit:housingRoom.limit,y:player.position.y,doors:doors.map(x=>x.id)}:null;},
    faceLift(){player.position.set(housingLift.front.x,0,housingLift.front.z+.80);yaw=viewYaw=0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);},
+   get route(){return {activeMap,houseId,doorIds:doors.map(x=>x.id),hasPortal:portalBook.unlocked,loading:loading.hidden};},
+   faceEntrance(){const d=doors.find(q=>q.id==='east-south');if(!d)return false;player.position.set(d.front.x,groundHeightAt(d.front.x,d.front.z),d.front.z);yaw=viewYaw=d.side===-1?Math.PI:0;distance=viewDistance=4;pitch=viewPitch=.15;followCamera(0,true);return true;},
    nearBot(){const x=housingManager.x+1.15,z=housingManager.z-.7;player.position.set(x,0,z);yaw=viewYaw=0;distance=viewDistance=5;pitch=viewPitch=.24;followCamera(0,true);},
    faceWindow(){const w=housingGlass.get('glass-window').model.root.position;player.position.set(w.x+2.8,0,housingRoom.door.z-4);yaw=viewYaw=Math.PI;distance=viewDistance=4;pitch=viewPitch=.12;followCamera(0,true);}
   };`;
@@ -74,7 +76,7 @@ try{
   await until(()=>frame('return d.querySelector("#loading")?.hidden&&w.__housingQ?.floor?.level==='+target),'arrived '+target+'F');
  }
 
- for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
+ if(!process.env.WITH_ONLY_HOME_NEW)for(const run of [{label:'official desktop',query:'',touch:false},{label:'test mobile',query:'?admin',touch:true}]){
   await cmd('Emulation.setDeviceMetricsOverride',{width:run.touch?820:1180,height:run.touch?440:800,deviceScaleFactor:1,mobile:run.touch});
   await cmd('Emulation.setTouchEmulationEnabled',{enabled:run.touch,maxTouchPoints:run.touch?2:1});
   await cmd('Page.navigate',{url:origin+'/housing-test'+run.query});
@@ -214,6 +216,7 @@ try{
 
   }
  }
+ if(!process.env.WITH_ONLY_HOME_NEW){
  await cmd('Emulation.setDeviceMetricsOverride',{width:1180,height:800,deviceScaleFactor:1,mobile:false});
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cmd('Page.navigate',{url:origin+'/housing-test?outside'});
@@ -235,6 +238,7 @@ try{
   await frame('d.querySelector("#christmasGiftDialog button").click();return true');
  }
  console.log('Christmas welcome gift: split item labels, owned suffix, no duplicate/free boilerplate');
+ }
  // Fresh host alias has a separate storage origin, leaving the legacy fixtures intact.
  const freshOrigin=origin.replace('127.0.0.1','localhost');
  await cmd('Page.navigate',{url:freshOrigin+'/housing-test?floor2&fresh'});
@@ -253,7 +257,8 @@ try{
    assert.equal((await tx("return await account.earn({source:'event',id:'home-fixture',amount:1000});")).ok,true);
   }
   const before=await tx('return await account.readHousingHome();');assert.equal(before.owned,false);
-  await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="집 구매하기"'),'new player sees purchase');
+  assert.equal(await frame('return w.__housingQ.faceEntrance()'),true,JSON.stringify(await frame('return {uid:w.location.href,scene:w.__housingQ.route,parent:location.href}')));
+  try{await until(()=>frame('const b=d.querySelector('+selector+');return b&&!b.hidden&&b.textContent==="집 구매하기"'),'new player sees purchase '+kind,10000);}catch(e){console.log(await frame('return {url:w.location.href,button:d.querySelector('+selector+')?.outerHTML,other:d.querySelector("#houseAction")?.outerHTML}'));throw e;}
   await frame('d.querySelector('+selector+').click();return true');await confirmInWorld(false);
   assert.equal((await tx('return await account.readHousingHome();')).balance,before.balance);
   await frame('d.querySelector('+selector+').click();return true');await confirmInWorld();

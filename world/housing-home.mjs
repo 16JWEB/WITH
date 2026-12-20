@@ -1,3 +1,4 @@
+import {confirmInGame} from './world-confirmation.mjs?v=1';
 import {HOUSING_UPGRADES,HOUSING_WINDOW_PRICE} from './housing-expansion.mjs?v=1';
 export const HOUSING_HOME_NAME='별빛운하 주택';
 export const isCanalHome=(id,winter)=>winter&&id==='east-south';
@@ -39,10 +40,10 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAcce
  button.style.cssText='position:absolute;z-index:3;transform:translate(-50%,-100%);padding:8px 12px;white-space:nowrap;background:#263c34;color:#fff;border:1px solid #d5b06e;border-radius:9px;font-weight:800';
  dialog.id='housingManagerDialog';dialog.setAttribute('aria-labelledby','housingManagerTitle');
  dialog.style.cssText='width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e5bd78;border-radius:16px;background:#243447;color:#fff1d9';
- dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">하우징 상점</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><p id="housingShopBalance" style="margin:0 0 8px"></p><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px"><span>전망 유리창 · 500 위드코인</span><button type="button" id="housingWindowBuy">구매</button></div><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
- const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus'),windowBuy=find('housingWindowBuy');
+ dialog.innerHTML='<h2 id="housingManagerTitle" style="margin:0 0 8px">집안 관리</h2><p id="housingManagerTier" style="margin:0 0 14px"></p><div role="tablist" aria-label="집안 관리 메뉴" style="display:flex;gap:8px;margin-bottom:12px"><button type="button" id="housingTabManage" role="tab" aria-controls="housingPanelManage">기본 관리</button><button type="button" id="housingTabExpand" role="tab" aria-controls="housingPanelExpand">확장</button><button type="button" id="housingTabShop" role="tab" aria-controls="housingPanelShop">하우징 상점</button></div><section id="housingPanelManage" role="tabpanel" aria-labelledby="housingTabManage"><ul style="padding-left:20px;line-height:1.7"><li>관리봇 위치 변경 · 준비 중</li><li>실내 출입문 위치 변경 · 준비 중</li></ul><button type="button" id="housingPlace">배치하기</button></section><section id="housingPanelExpand" role="tabpanel" aria-labelledby="housingTabExpand" hidden><p style="margin:0 0 10px;color:#f7d6a2">확장하면 실내 바닥 면적이 넓어집니다.</p><p id="housingWalletBalance" style="margin:0 0 8px"></p><ul id="housingUpgradeOffers" style="display:grid;gap:8px;list-style:none;margin:0;padding:0"></ul><p id="housingExpansionStatus" role="status" style="margin:10px 0;min-height:1.2em"></p><button type="button" id="housingApplyExpansion" hidden>확장된 집 보기</button></section><section id="housingPanelShop" role="tabpanel" aria-labelledby="housingTabShop" hidden><p id="housingShopBalance" style="margin:0 0 8px"></p><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px"><span>전망 유리창 · 500 위드코인</span><button type="button" id="housingWindowBuy">구매</button><button type="button" id="housingWindowSell" hidden>판매</button></div><p id="housingShopStatus" role="status" style="margin:10px 0;min-height:1.2em"></p></section><button type="button" id="housingClose" style="width:100%;min-height:42px;margin-top:8px">닫기</button>';
+ const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus'),windowBuy=find('housingWindowBuy'),windowSell=find('housingWindowSell');
  const fmt=n=>n.toLocaleString('ko-KR');
- const message={insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
+ const message={placed:'배치하기에서 유리창을 회수한 뒤 판매할 수 있어요.','not-owned':'판매할 유리창이 없어요.',stale:'보유 기록이 바뀌었어요. 다시 확인해 주세요.',lock:'이 브라우저에서는 안전하게 판매할 수 없어요.',insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
  let data=null,shopData=null,busy=false,request=0,shopRequest=0,reloadSent=false;
  const rows=HOUSING_UPGRADES.map(offer=>{
   const li=doc.createElement('li'),caption=doc.createElement('div'),action=doc.createElement('button');
@@ -60,6 +61,9 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAcce
   find('housingClose').disabled=busy;
   shopBalance.textContent=shopData?.ok?'보유 '+fmt(shopData.balance)+' 위드코인':'보유 코인 · 확인 중';
   windowBuy.textContent=shopData?.owned?'구매 완료':'구매';windowBuy.disabled=busy||!shopData?.ok||shopData.owned;
+  windowSell.hidden=!(shopData?.owned&&shopData.placementKnown&&!shopData.placed);
+  windowSell.disabled=busy||windowSell.hidden;
+  if(!windowSell.hidden)windowSell.textContent='판매 · '+fmt(shopData.paid)+' 코인 반환';
   find('housingPlace').disabled=!onPlace||busy;
  }
  function select(tab){
@@ -77,7 +81,7 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAcce
  }
  async function purchase(offer){
   if(busy||!dialog.open||!data?.ok||data.tier!==offer.from||!canAccess())return;
-  if(!doc.defaultView.confirm(offer.to+'%로 확장할까요? '+fmt(offer.price)+' 위드코인을 사용합니다.'))return;
+  if(!await confirmInGame({doc,title:'집을 '+offer.to+'%로 확장할까요?',message:fmt(offer.price)+' 위드코인을 사용해요.',confirmLabel:'확장 구매'})||!canAccess()||!dialog.open)return;
   busy=true;++request;render();status.textContent='구매 처리 중…';
   try{
    const result=await wallet?.purchaseHousingExpansion?.(offer.to,offer.price);
@@ -93,11 +97,13 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAcce
   if(version!==shopRequest||!dialog.open||!canAccess())return;
   shopData=result??{ok:false,code:'storage'};
   if(!shopData.ok)shopStatus.textContent=message[shopData.code]??message.storage;
+  else if(shopData.owned&&shopData.placed)shopStatus.textContent=message.placed;
+  else if(shopData.owned&&!shopData.placementKnown)shopStatus.textContent=message.storage;
   render();
  }
  windowBuy.onclick=async()=>{
   if(busy||!dialog.open||!shopData?.ok||shopData.owned||!canAccess())return;
-  if(!doc.defaultView.confirm('전망 유리창을 '+fmt(HOUSING_WINDOW_PRICE)+' 위드코인에 구매할까요?'))return;
+  if(!await confirmInGame({doc,title:'전망 유리창을 구매할까요?',message:fmt(HOUSING_WINDOW_PRICE)+' 위드코인을 사용해요.',confirmLabel:'구매하기'})||!canAccess()||!dialog.open)return;
   busy=true;++shopRequest;++request;render();shopStatus.textContent='구매 처리 중…';
   try{
    const result=await wallet?.purchaseHousingWindow?.(HOUSING_WINDOW_PRICE);
@@ -106,6 +112,21 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,canAcce
   }catch{shopStatus.textContent=message.storage;}
   finally{busy=false;render();}
  };
+ windowSell.onclick=async()=>{
+  if(busy||!dialog.open||!shopData?.ok||!shopData.owned||!shopData.placementKnown||shopData.placed||!canAccess())return;
+  const {paid,cycle}=shopData;
+  if(!await confirmInGame({doc,title:'전망 유리창을 판매할까요?',message:fmt(paid)+' 위드코인을 전액 돌려받아요.',confirmLabel:'판매하기'})||!canAccess()||!dialog.open)return;
+  busy=true;++shopRequest;++request;render();shopStatus.textContent='판매 처리 중…';
+  try{
+   const result=await wallet?.sellHousingWindow?.(paid,cycle);
+   if(result?.ok){shopData=result;if(data?.ok)data={...data,balance:result.balance};shopStatus.textContent='판매 완료 · '+fmt(paid)+' 위드코인을 돌려받았어요.';}
+   else{shopStatus.textContent=message[result?.code]??message.storage;}
+  }catch{shopStatus.textContent=message.storage;}
+  finally{busy=false;render();void refreshShop();}
+ };
+ doc.defaultView.addEventListener('storage',e=>{
+  if(e.key?.endsWith('housing-placement.v1')&&dialog.open&&!shopPanel.hidden)void refreshShop();
+ });
  find('housingPlace').onclick=()=>{if(busy||!onPlace)return;dialog.close();onPlace();};
  function requestReload(){if(reloadSent||!(data?.tier>tier))return false;reloadSent=true;onExpand?.();return true;}
  manage.onclick=()=>select('manage');expand.onclick=()=>select('expand');shop.onclick=()=>select('shop');apply.onclick=requestReload;

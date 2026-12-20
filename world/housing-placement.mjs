@@ -1,3 +1,5 @@
+import {housingPlacementKey,withHousingItemLock} from './housing-item-lock.mjs?v=1';
+export {housingPlacementKey};
 // Local, house-scoped player placements. The wallet remains the authority for ownership.
 export const WINDOW_PLACEMENT_ID='glass-window';
 export const WINDOW_WIDTH=2.4;
@@ -6,8 +8,6 @@ export const WINDOW_CENTER_Y=2.45;
 export const WINDOW_WALLS=Object.freeze(['north','east','west','south']);
 const label=Object.freeze({north:'정면 벽',east:'오른쪽 벽',west:'왼쪽 벽',south:'입구 벽'});
 const LOCALES={'north':'정면','east':'오른쪽','west':'왼쪽','south':'입구'};
-const KEY_SUFFIX='housing-placement.v1';
-export const housingPlacementKey=(admin=false)=>(admin?'WITH.admin.world.':'WITH.world.')+KEY_SUFFIX;
 const halfOf=room=>Number.isFinite(room?.shellHalf)?room.shellHalf:room?.limit+1;
 const DOOR_CLEARANCE=.55, WALL_EDGE_PADDING=.45;
 export function windowOffsetLimit(room){
@@ -21,34 +21,40 @@ export function validateWindowPlacement(room,p){
  if(p.wall==='south'&&Math.abs(p.offset-(room.door?.x??0))<1.75/2+WINDOW_WIDTH/2+DOOR_CLEARANCE)return {ok:false,reason:'entrance'};
  return {ok:true,placement:{id:WINDOW_PLACEMENT_ID,wall:p.wall,offset:p.offset}};
 }
-function readPlacementState(storage,admin,room){
+function readPlacementState(storage,admin,room,cycle){
  try{
   const raw=storage().getItem(housingPlacementKey(admin));
   if(raw===null)return {ok:true,placement:null};
   const saved=JSON.parse(raw);
   if(saved?.version!==1||!Array.isArray(saved.items)||saved.items.length>1)return {ok:false,reason:'storage'};
-  if(!saved.items.length)return {ok:true,placement:null};
+  const placementCycle=saved.cycle??1;
+  if(!Number.isSafeInteger(placementCycle)||placementCycle<1||cycle!==undefined&&placementCycle>Math.max(1,cycle))return {ok:false,reason:'storage'};
+  if(!saved.items.length||cycle!==undefined&&placementCycle!==cycle)return {ok:true,placement:null};
   return validateWindowPlacement(room,saved.items[0]);
  }catch{return {ok:false,reason:'storage'};}
 }
-export function readWindowPlacement({storage=()=>globalThis.localStorage,admin=false,room}={}){
- return readPlacementState(storage,admin,room).placement??null;
+export function readWindowPlacement({storage=()=>globalThis.localStorage,admin=false,room,cycle}={}){
+ return readPlacementState(storage,admin,room,cycle).placement??null;
 }
-export async function commitHousingWindowPlacement({storage=()=>globalThis.localStorage,admin=false,room,wallet,placement,isCurrent=()=>true}={}){
+export async function commitHousingWindowPlacement({storage=()=>globalThis.localStorage,admin=false,room,wallet,placement,locks,cycle,isCurrent=()=>true}={}){
  const valid=placement===null?{ok:true,placement:null}:validateWindowPlacement(room,placement);
  if(!valid.ok)return valid;
- const current=readPlacementState(storage,admin,room);
- if(!current.ok)return current;
+ const result=await withHousingItemLock(admin,async()=>{
  let owns;
  try{owns=await wallet?.readHousingWindow?.();}catch{return {ok:false,reason:'inventory'};}
  if(!isCurrent())return {ok:false,reason:'cancelled'};
  if(!owns?.ok)return {ok:false,reason:'inventory'};
  if(!owns.owned)return {ok:false,reason:'unowned'};
- try{storage().setItem(housingPlacementKey(admin),JSON.stringify({version:1,items:valid.placement?[valid.placement]:[]}));}
+ if(cycle!==undefined&&owns.cycle!==cycle)return {ok:false,reason:'stale'};
+ const current=readPlacementState(storage,admin,room,owns.cycle);
+ if(!current.ok)return current;
+ try{storage().setItem(housingPlacementKey(admin),JSON.stringify({version:1,cycle:owns.cycle??1,items:valid.placement?[valid.placement]:[]}));}
  catch{return {ok:false,reason:'storage'};}
  return valid;
+ },locks);
+ return result.code?{ok:false,reason:result.code}:result;
 }
-const messages={
+const messages={stale:'보유 물품이 바뀌었어요. 배치하기를 다시 열어 주세요.',lock:'이 브라우저에서는 안전하게 배치할 수 없어요.',
  'invalid':'선택한 위치를 다시 확인해 주세요.','wall-edge':'모서리에서 조금 더 떨어진 곳을 골라 주세요.',
  entrance:'출입문에 걸리지 않는 곳을 골라 주세요.',inventory:'보유 물품을 불러오지 못했어요.',
  unowned:'보유한 통유리창이 없어요.',storage:'배치 기록을 읽거나 저장하지 못했어요.'
@@ -75,13 +81,22 @@ export function mountHousingPlacement({doc=document,storage=()=>globalThis.local
   try{result=await wallet?.readHousingWindow?.();}catch{}
   if(ticket!==sequence||!d.open)return false;
   if(!result?.ok){status.textContent=messages.inventory;return false;}
-  if(!result.owned){status.textContent='보유한 하우징 물품이 없어요. 관리봇의 상점에서 구입할 수 있어요.';return true;}
-  const current=readPlacementState(storage,admin,room);
+  const current=readPlacementState(storage,admin,room,result.cycle);
   if(!current.ok){status.textContent=messages[current.reason]??messages.storage;return false;}
-  const pick=btn(doc,current.placement?'통유리창 · 배치됨':'통유리창 ×1',()=>go(()=>current.placement?world.select(current.placement):world.start()));
-  pick.dataset.housingOwnedItem=WINDOW_PLACEMENT_ID;pick.style.cssText='min-height:46px;width:100%;font-weight:750';
-  const p=make(doc,'p',current.placement?'배치한 물품을 직접 누르면 옮기거나 회수할 수 있어요.':'물품을 고른 뒤 집 안의 운하 쪽 벽을 눌러 위치를 정해요.');
-  body.replaceChildren(p,pick);status.textContent='';return true;
+  const section=(heading,empty,button)=>{
+   const el=make(doc,'section'),h=make(doc,'h3',heading);h.style.cssText='margin:12px 0 6px;font-size:16px';
+   el.append(h,button??make(doc,'p',empty));return el;
+  };
+  const item=(isPlaced)=>{
+   const pick=btn(doc,isPlaced?'전망 유리창 · 편집 / 회수':'전망 유리창 ×1',()=>go(()=>isPlaced?world.select(current.placement,result.cycle):world.start(null,result.cycle)));
+   pick.dataset.housingOwnedItem=WINDOW_PLACEMENT_ID;pick.style.cssText='min-height:46px;width:100%;font-weight:750';
+   return pick;
+  };
+  const placed=result.owned&&!!current.placement;
+  body.replaceChildren(
+   section('보유 물품','배치할 수 있는 물품이 없어요. 하우징 상점에서 구매할 수 있어요.',result.owned&&!placed?item(false):null),
+   section('배치된 물품','아직 배치된 물품이 없어요.',placed?item(true):null));
+  status.textContent='';return true;
  }};
 }
 
@@ -94,7 +109,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  status.setAttribute('aria-live','polite');status.style.cssText='display:block;line-height:1.4;font-size:13px';actions.style.cssText='display:flex;flex-wrap:wrap;margin-top:7px;gap:6px';
  const uiButton=(name,fn)=>{const b=btn(doc,name,fn);b.style.cssText='min-height:40px;padding:7px 12px;background:#3c536b;color:#fff1d9;border:1px solid #e5bd787d;border-radius:7px;font-weight:700';return b;};
  const cancel=uiButton('취소',()=>finish(''));
- const place=uiButton('배치하기',()=>start(selection));place.dataset.housingAction='move';
+ const place=uiButton('배치하기',()=>start(selection,selectedCycle));place.dataset.housingAction='move';
  const reclaim=uiButton('회수하기',()=>void confirm(null));reclaim.dataset.housingAction='reclaim';
  const accept=uiButton('여기에 놓기',()=>{if(draft)void confirm(draft);});accept.dataset.housingAction='confirm';
  const change=uiButton('계속 배치하기',()=>{finish('');onReopen?.();});
@@ -105,7 +120,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  const ghost=new T.Mesh(new T.PlaneGeometry(WINDOW_WIDTH,WINDOW_HEIGHT),ghostMaterial);ghost.name='Housing window placement preview';
  ghost.position.set(0,WINDOW_CENTER_Y,wallZ);ghost.visible=false;room.root.add(ghost);
  const hoverMaterial=new T.MeshBasicMaterial({color:0xfcc574,opacity:.31,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
- const hoverMeshes=[];let hoverRoot=null,mode='idle',generation=0,draft=null,selection=null,down=null,saving=false;
+ const hoverMeshes=[];let hoverRoot=null,mode='idle',generation=0,draft=null,selection=null,selectedCycle=undefined,down=null,saving=false;
  function setMode(m){mode=m;panel.dataset.mode=m;panel.hidden=m==='idle';onModeChange?.(m);}
  function show(text,...buttons){status.textContent=text;actions.replaceChildren(...buttons);}
  function setHover(root){
@@ -121,15 +136,15 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   if(text){setMode('notice');show(text,reopen?change:cancel);onExit?.();return;}
   setMode('idle');onExit?.();
  }
- function start(old=null){
+ function start(old=null,cycle){
   if(!canInteract()||saving)return false;
-  generation++;selection=old;draft={id:WINDOW_PLACEMENT_ID,wall:'south',offset:old?.offset??0};setHover(null);setMode('position');
+  generation++;selection=old;selectedCycle=cycle;draft={id:WINDOW_PLACEMENT_ID,wall:'south',offset:old?.offset??0};setHover(null);setMode('position');
   update(draft);
   return true;
  }
- function select(old){
+ function select(old,cycle){
   if(!canInteract()||!old||saving)return false;
-  generation++;selection=old;draft=null;ghost.visible=false;setMode('select');
+  generation++;selection=old;selectedCycle=cycle;draft=null;ghost.visible=false;setMode('select');
   setHover(null);show('배치된 통유리창에 마우스를 대거나, 화면에서 눌러 편집하세요.',cancel);return true;
  }
  function menu(){
@@ -148,7 +163,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   if(saving||!canInteract()||(mode!=='position'&&mode!=='menu'))return;
   const t=generation;
   saving=true;show('저장 중이에요…',cancel);cancel.disabled=true;
-  const res=await commitHousingWindowPlacement({storage,admin,room,wallet,placement:candidate,isCurrent:()=>t===generation&&canInteract()});
+  const res=await commitHousingWindowPlacement({storage,admin,room,wallet,placement:candidate,cycle:selectedCycle,isCurrent:()=>t===generation&&canInteract()});
   saving=false;cancel.disabled=false;
   if(t!==generation)return;
   if(!res.ok){if(mode==='position')update(candidate);else menu();status.textContent=messages[res.reason]??'아직 배치할 수 없어요.';return;}

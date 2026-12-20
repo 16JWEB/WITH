@@ -3,7 +3,7 @@
 import {SHARED_DANCE_MASTERS} from './shared-dance-masters.mjs?v=neon-planted-389';
 import {assertMeasuredDanceRigBinding} from './dance-rig-calibration.mjs?v=common-dance-369';
 import {requireDanceRigProfile} from './dance-rig-profiles.mjs';
-import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-planted-389';
+import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=neon-opening-palms-396';
 import {withApprenticeGroundBind} from './apprentice-ground-bind.mjs?v=1';
 
 export async function createDancePose(T,options){
@@ -27,8 +27,8 @@ export async function createDancePose(T,options){
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
  }else{
-  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-planted-389');
-  pose=await createDuetPose(T,{...options,canPlay});
+  const {createDuetPose}=await import('./duet-motion-admin.mjs?v=neon-opening-palms-396');
+  pose=await createDuetPose(T,{...options,canPlay,neonPolish:options.neonPolish===true});
  }
  if(!canPlay()){pose.dispose();throw Error('안무 재생 준비 중 취소');}
  return pose;

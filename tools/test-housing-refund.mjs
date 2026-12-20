@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {housingWindowPlan,housingWindowCyclePlan} from '../world/with-coin.js';
+import {housingWindowPlan,housingWindowCyclePlan,housingFloorPlan} from '../world/with-coin.js';
 const w={id:'wallet',balance:500,revision:0};
 const old=housingWindowPlan(w,undefined,true,500,100);
 assert.equal(housingWindowCyclePlan(w,undefined,[],'sell',500,0).code,'not-owned');
@@ -17,6 +17,13 @@ assert.equal(bought.balance,0);assert.equal(bought.cycle,2);assert.equal(bought.
 assert.equal(housingWindowCyclePlan(bought.next,old.receipt,records,'sell',500,1).code,'stale');
 assert.equal(housingWindowCyclePlan(bought.next,old.receipt,records,'sell',500,2).receipt.amount,500);
 assert.equal(housingWindowCyclePlan(bought.next,old.receipt,[{...sold.receipt,amount:501},bought.receipt]).code,'corrupt');
+const floorWallet={...w,balance:5000};
+assert.equal(housingFloorPlan(w,undefined,true,5000).code,'insufficient');
+assert.equal(housingFloorPlan(floorWallet,undefined,true,4999).code,'price-changed');
+const floorBought=housingFloorPlan(floorWallet,undefined,true,5000);
+assert.equal(floorBought.balance,0);
+assert.equal(housingFloorPlan(floorBought.next,floorBought.receipt,true,5000).duplicate,true);
+assert.equal(housingFloorPlan(floorBought.next,{...floorBought.receipt,amount:1}).code,'corrupt');
 console.log('Legacy receipt, exact original price, insufficient, duplicate, rebuy, stale cycle, and corruption pass.');
 if(!process.env.WITH_TEST_DEPS)process.exit(0);
 const deps=process.env.WITH_TEST_DEPS,base=process.cwd(),origin='http://localhost:43100';
@@ -57,5 +64,13 @@ try{
  assert.notEqual(resale.ok,placement.ok);
  const ownership=await a.evaluate(()=>wallet.readHousingWindow());
  assert.equal(ownership.owned,placement.ok);assert.equal(ownership.placed,placement.ok);assert.equal(ownership.balance,placement.ok?0:500);
+ if(placement.ok)await a.evaluate(()=>p.commitHousingWindowPlacement({room,wallet,placement:null}));
+ else await a.evaluate(()=>wallet.purchaseHousingWindow(500));
+ assert.equal((await b.evaluate(()=>p.commitHousingWindowPlacement({room:{...room,housingFloor:2},wallet,placement:{id:'glass-window',wall:'south',offset:3}}))).ok,true);
+ assert.equal(await a.evaluate(()=>p.readWindowPlacement({room})),null);
+ assert.equal(await b.evaluate(()=>p.readWindowPlacement({room:{...room,housingFloor:2}})?.offset),3);
+ assert.equal((await a.evaluate(()=>p.commitHousingWindowPlacement({room,wallet,placement:null}))).reason,'other-floor');
+ assert.equal((await a.evaluate(async()=>{const own=await wallet.readHousingWindow();return wallet.sellHousingWindow(own.paid,own.cycle);})).code,'placed');
+ assert.equal((await b.evaluate(()=>p.commitHousingWindowPlacement({room:{...room,housingFloor:2},wallet,placement:null}))).ok,true);
  console.log('Chrome two tabs: real IndexedDB/Web Locks, exact-once parallel resale, placement-vs-sale exclusion, rebuy, reload, admin/public isolation.');
 }finally{await browser.close();}

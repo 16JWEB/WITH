@@ -78,7 +78,7 @@ try{
    await frame('d.querySelector("#housingManagerAction").click();d.querySelector("#housingTabExpand").click();return true');
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'initial next expansion');
    assert.equal(await frame('return d.querySelectorAll("#housingUpgradeOffers button")[1].disabled'),true);
-   await frame('d.querySelector('[data-housing-tier="150"]').click();return true');await confirmInWorld(false);
+   await frame('d.querySelectorAll("#housingUpgradeOffers button")[0].click();return true');await confirmInWorld(false);
    await until(()=>frame('return !d.querySelectorAll("#housingUpgradeOffers button")[0].disabled'),'purchase cancellable');
    for(const tier of [150,200,300]){
     const selector=JSON.stringify('[data-housing-tier="'+tier+'"]');

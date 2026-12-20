@@ -2,7 +2,7 @@ import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head80-review1
 import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 // Independent PMX member adapter. Each member owns its skeleton and pose drivers.
 // ZIP bytes may be shared within a formation, but mutable meshes and bones never are.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=neon-planted-389';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=pmx-soft-tone-1';
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=10';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=felix-aerial-continuity-409';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';
@@ -63,7 +63,6 @@ export async function createIndependentPmxMember(T,{id,root,playerScale,assets,c
   if(adminArrestV005Enabled())applyPmxHeadProportion(T,mesh,.8);
   group=new T.Group();group.name='Independent '+id;group.scale.setScalar((id==='leni'?2.5:2.7)/(size.y*Math.max(.001,playerScale)));
   mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=false;
-  for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){m.color?.multiplyScalar(.88);if(Number.isFinite(m.emissiveIntensity))m.emissiveIntensity*=.82;}
   group.add(mesh);root.add(group);root.updateMatrixWorld(true);
   bindPose=mesh.skeleton.bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));groupPose={p:group.position.clone(),q:group.quaternion.clone(),mp:mesh.position.clone(),mq:mesh.quaternion.clone()};
   locomotion=(id==='leni'?createLeniLocomotion:createFelixLocomotion)(T,{mesh,group});

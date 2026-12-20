@@ -30,7 +30,7 @@ export function createReagentPreview(T,{host,canAccess}){
   if(!canAccess()||!['leni','felix'].includes(next))return;if(id===next&&motion)return;stop();const ticket=serial;id=next;kind='idle';clock=0;yaw=.3;zoom=1;panel.hidden=false;title.textContent=next==='leni'?'레니 · 변신 미리보기':'펠릭스 · 변신 미리보기';status.textContent='원본 캐릭터 불러오는 중…';for(const b of buttons.values()){b.setAttribute('aria-pressed','false');b.style.background='#eee4f6';b.style.color='#4c3567';}
   let mesh=null;
   try{
-   const [{loadOriginalPmx},mod]=await Promise.all([import('./original-pmx-local-admin.mjs?v=neon-planted-389'),next==='leni'?import('./leni-locomotion-admin.mjs'):import('./felix-locomotion-admin.mjs')]);
+   const [{loadOriginalPmx},mod]=await Promise.all([import('./original-pmx-local-admin.mjs?v=pmx-soft-tone-1'),next==='leni'?import('./leni-locomotion-admin.mjs'):import('./felix-locomotion-admin.mjs')]);
    const name=next==='leni'?'Leni.zip':'Summer Fest_Felix.zip',res=await fetch(new URL('./assets/character-test/'+encodeURIComponent(name),import.meta.url));if(!res.ok)throw Error('원본 ZIP 로딩 실패');
    mesh=await loadOriginalPmx(T,await res.blob());if(ticket!==serial||!canAccess()){release(mesh);return;}
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.4));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.domElement.style.cssText='width:100%;height:100%;display:block';view.append(renderer.domElement);
@@ -38,7 +38,6 @@ export function createReagentPreview(T,{host,canAccess}){
    const disc=new T.Mesh(new T.CylinderGeometry(1.55,1.58,.07,48),new T.MeshStandardMaterial({color:0xcbb7dc,roughness:.9}));disc.position.y=-.04;scene.add(disc);
    root=new T.Group();scene.add(root);const group=new T.Group();root.add(group);mesh.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(mesh,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('모델 크기 오류');
    group.scale.setScalar((next==='leni'?2.5:2.7)/size.y);mesh.position.set(-center.x,-bounds.min.y,-center.z);mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;group.add(mesh);model=mesh;mesh=null;
-   for(const mat of Array.isArray(model.material)?model.material:[model.material]){mat.color?.multiplyScalar(.88);if(Number.isFinite(mat.emissiveIntensity))mat.emissiveIntensity*=.82;}
    root.updateMatrixWorld(true);const bones=model.skeleton.bones,foot=bones.find(b=>b.name==='左足首D'),toe=bones.find(b=>b.name==='左足先EX');if(foot&&toe&&model.worldToLocal(toe.getWorldPosition(new T.Vector3())).z<model.worldToLocal(foot.getWorldPosition(new T.Vector3())).z)group.rotation.y=Math.PI;
    root.updateMatrixWorld(true);motion=(next==='leni'?mod.createLeniLocomotion:mod.createFelixLocomotion)(T,{mesh:model,group});resize();for(const b of buttons.values())b.disabled=false;status.textContent='모션 선택 · 드래그로 회전';last=performance.now();raf=requestAnimationFrame(tick);
   }catch(e){release(mesh);if(ticket===serial){stop();panel.hidden=false;title.textContent='변신 미리보기';status.textContent='미리보기 실패: '+e.message;console.warn(e);}}

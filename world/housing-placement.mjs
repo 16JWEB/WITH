@@ -7,7 +7,7 @@ export const WINDOW_HEIGHT=1.8;
 export const WINDOW_CENTER_Y=2.45;
 export const WINDOW_WALLS=Object.freeze(['north','east','west','south']);
 const label=Object.freeze({north:'정면 벽',east:'오른쪽 벽',west:'왼쪽 벽',south:'입구 벽'});
-const LOCALES={'north':'정면','east':'오른쪽','west':'왼쪽','south':'입구'};
+const wallAxes=Object.freeze({south:['z',1,'x'],north:['z',-1,'x'],east:['x',1,'z'],west:['x',-1,'z']});
 const halfOf=room=>Number.isFinite(room?.shellHalf)?room.shellHalf:room?.limit+1;
 const DOOR_CLEARANCE=.55, WALL_EDGE_PADDING=.45;
 export function windowOffsetLimit(room){
@@ -15,11 +15,28 @@ export function windowOffsetLimit(room){
  return Number.isFinite(half)&&half>WINDOW_WIDTH/2+WALL_EDGE_PADDING?Math.floor((half-WINDOW_WIDTH/2-WALL_EDGE_PADDING)*4)/4:0;
 }
 export function validateWindowPlacement(room,p){
- if(!p||p.id!==WINDOW_PLACEMENT_ID||p.wall!=='south'||!Number.isFinite(p.offset)||Math.abs(p.offset*4-Math.round(p.offset*4))>1e-6)return {ok:false,reason:'invalid'};
+ if(!p||p.id!==WINDOW_PLACEMENT_ID||!WINDOW_WALLS.includes(p.wall)||!Number.isFinite(p.offset)||Math.abs(p.offset*4-Math.round(p.offset*4))>1e-6)return {ok:false,reason:'invalid'};
  const limit=windowOffsetLimit(room);
  if(!limit||Math.abs(p.offset)>limit)return {ok:false,reason:'wall-edge'};
  if(p.wall==='south'&&Math.abs(p.offset-(room.door?.x??0))<1.75/2+WINDOW_WIDTH/2+DOOR_CLEARANCE)return {ok:false,reason:'entrance'};
  return {ok:true,placement:{id:WINDOW_PLACEMENT_ID,wall:p.wall,offset:p.offset}};
+}
+// The closest visible wall hit wins. Offsets are in global +X / +Z, not camera-relative.
+export function pickHousingWindowWall(room,line){
+ const half=halfOf(room),dist=half-.19;
+ if(!Number.isFinite(dist)||dist<=0||!line?.origin||!line.direction||
+    Math.abs(line.origin.x)>half+.03||Math.abs(line.origin.z)>half+.03)return null;
+ let nearest=null,range=Infinity;
+ for(const wall of WINDOW_WALLS){
+  const [axis,sign,tangent]=wallAxes[wall],speed=line.direction[axis];
+  if(speed*sign<=1e-5)continue;
+  const t=(dist*sign-line.origin[axis])/speed;
+  if(t<=0||t>=range)continue;
+  const y=line.origin.y+t*line.direction.y,along=line.origin[tangent]+t*line.direction[tangent];
+  if(y<.12||y>(room.shellHeight??12)-.15||Math.abs(along)>dist+.001)continue;
+  nearest={id:WINDOW_PLACEMENT_ID,wall,offset:Math.round(along*4)/4};range=t;
+ }
+ return nearest;
 }
 function readPlacementState(storage,admin,room,cycle){
  try{
@@ -114,17 +131,18 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  const place=uiButton('배치하기',()=>start(selection,selectedCycle));place.dataset.housingAction='move';
  const reclaim=uiButton('회수하기',()=>void confirm(null));reclaim.dataset.housingAction='reclaim';
  const accept=uiButton('여기에 놓기',()=>{if(draft)void confirm(draft);});accept.dataset.housingAction='confirm';
+ const wallControls=WINDOW_WALLS.map(wall=>{const b=uiButton(label[wall],()=>chooseWall(wall));b.dataset.housingWall=wall;return b;});
  const change=uiButton('계속 배치하기',()=>{finish('');onReopen?.();});
  panel.replaceChildren(status,actions);panel.hidden=true;stage.append(panel);
  const ray=new T.Raycaster(),coords=new T.Vector2();
- const wallZ=halfOf(room)-.19;
+ const wallDistance=halfOf(room)-.19;
  const ghostMaterial=new T.MeshBasicMaterial({color:0x7ceafa,opacity:.44,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
  const ghost=new T.Mesh(new T.PlaneGeometry(WINDOW_WIDTH,WINDOW_HEIGHT),ghostMaterial);ghost.name='Housing window placement preview';
- ghost.position.set(0,WINDOW_CENTER_Y,wallZ);ghost.visible=false;room.root.add(ghost);
+ ghost.position.set(0,WINDOW_CENTER_Y,wallDistance);ghost.visible=false;room.root.add(ghost);
  const hoverMaterial=new T.MeshBasicMaterial({color:0xfcc574,opacity:.31,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
  const hoverMeshes=[];let hoverRoot=null,mode='idle',generation=0,draft=null,selection=null,selectedCycle=undefined,down=null,saving=false;
  function setMode(m){mode=m;panel.dataset.mode=m;panel.hidden=m==='idle';onModeChange?.(m);}
- function show(text,...buttons){status.textContent=text;actions.replaceChildren(...buttons);}
+ function show(text,...buttons){if(status.textContent!==text)status.textContent=text;if(actions.children.length!==buttons.length||buttons.some((b,i)=>actions.children[i]!==b))actions.replaceChildren(...buttons);}
  function setHover(root){
   if(hoverRoot===root)return;
   while(hoverMeshes.length){const clone=hoverMeshes.pop();clone.parent?.remove(clone);}
@@ -140,7 +158,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  }
  function start(old=null,cycle){
   if(!canInteract()||saving)return false;
-  generation++;selection=old;selectedCycle=cycle;draft={id:WINDOW_PLACEMENT_ID,wall:'south',offset:old?.offset??0};setHover(null);setMode('position');
+  generation++;selection=old;selectedCycle=cycle;draft={id:WINDOW_PLACEMENT_ID,wall:old?.wall??'south',offset:old?.offset??(windowOffsetLimit(room)>3?-3:0)};setHover(null);setMode('position');
   update(draft);
   return true;
  }
@@ -152,14 +170,29 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  function menu(){
   setMode('menu');setHover(meshRoot());show('통유리창 · 원하는 작업을 선택하세요.',place,reclaim,cancel);
  }
+ let preferredWall='south';
+ function chooseWall(wall){
+  let offset=draft?.offset??0;
+  const limit=windowOffsetLimit(room);
+  if(wall==='south'&&!validateWindowPlacement(room,{id:WINDOW_PLACEMENT_ID,wall,offset}).ok){
+   offset=Math.min(limit,Math.ceil(((room.door?.x??0)+2.625)*4)/4);
+   if(!validateWindowPlacement(room,{id:WINDOW_PLACEMENT_ID,wall,offset}).ok)offset=-limit;
+  }
+  update({id:WINDOW_PLACEMENT_ID,wall,offset});
+ }
  function update(candidate){
-  if(!candidate){draft=null;ghost.visible=false;accept.disabled=true;show('운하 쪽 벽을 바라보고 원하는 곳을 선택하세요.',accept,cancel);return;}
-  draft=candidate;
+  const buttons=[...wallControls,accept,cancel];
+  if(!candidate){draft=null;ghost.visible=false;accept.disabled=true;show('벽을 가리키거나 아래에서 벽을 선택하세요.',...buttons);return;}
+  draft=candidate;preferredWall=candidate.wall;
   const valid=validateWindowPlacement(room,candidate);
-  ghost.position.x=Math.max(-halfOf(room)+.1,Math.min(halfOf(room)-.1,candidate.offset));
+  const offset=Math.max(-wallDistance,Math.min(wallDistance,candidate.offset));
+  const [axis,sign,tangent]=wallAxes[candidate.wall];
+  ghost.position[axis]=sign*wallDistance;ghost.position[tangent]=offset;
+  ghost.rotation.y=axis==='z'?0:Math.PI/2;
   ghost.visible=true;ghostMaterial.color.setHex(valid.ok?0x7ceafa:0xff876a);
+  for(const b of wallControls){const selected=b.dataset.housingWall===candidate.wall;b.setAttribute('aria-pressed',String(selected));b.style.borderColor=selected?'#ffe0a6':'#e5bd787d';}
   accept.disabled=!valid.ok||saving;
-  show(valid.ok?'운하 쪽 벽 · 원하는 곳을 누르거나 ‘여기에 놓기’를 선택하세요.':messages[valid.reason],accept,cancel);
+  show(label[candidate.wall]+' · '+(valid.ok?'원하는 곳을 클릭하거나 ‘여기에 놓기’를 누르세요.':messages[valid.reason]),...buttons);
  }
  async function confirm(candidate){
   if(saving||!canInteract()||(mode!=='position'&&mode!=='menu'))return;
@@ -175,14 +208,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  }
  function setRay(e){const r=canvas.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;
   coords.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(coords,camera);return true;}
- function pickWall(e){
-  if(!setRay(e))return null;
-  const line=ray.ray;if(line.direction.z<=1e-5)return null;
-  const t=(wallZ-line.origin.z)/line.direction.z;if(t<=0)return null;
-  const y=line.origin.y+t*line.direction.y,x=line.origin.x+t*line.direction.x;
-  if(y<.12||y>(room.shellHeight??12)-.15||Math.abs(x)>halfOf(room)+.01)return null;
-  return {id:WINDOW_PLACEMENT_ID,wall:'south',offset:Math.round(x*4)/4};
- }
+ function pickWall(e){return setRay(e)?pickHousingWindowWall(room,ray.ray):null;}
  function pickPlaced(e){
   const root=meshRoot();if(!root||!setRay(e))return null;
   const hit=ray.intersectObject(root,true).find(h=>!h.object.userData.housingSilhouette);
@@ -209,8 +235,12 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   if(mode==='select'&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();menu();return;}
   if(mode!=='position')return;
   if(e.key==='Enter'&&e.target?.tagName!=='BUTTON'){e.preventDefault();e.stopImmediatePropagation();if(draft)void confirm(draft);return;}
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();e.stopImmediatePropagation();
+   const i=WINDOW_WALLS.indexOf(draft?.wall??preferredWall),dir=e.key==='ArrowUp'?-1:1;
+   chooseWall(WINDOW_WALLS[(i+dir+4)%4]);return;
+  }
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();const delta=e.key==='ArrowLeft'?-.25:.25;
-   update({id:WINDOW_PLACEMENT_ID,wall:'south',offset:Math.max(-windowOffsetLimit(room),Math.min(windowOffsetLimit(room),(draft?.offset??0)+delta))});
+   update({id:WINDOW_PLACEMENT_ID,wall:draft?.wall??preferredWall,offset:Math.max(-windowOffsetLimit(room),Math.min(windowOffsetLimit(room),(draft?.offset??0)+delta))});
   }
  }
  canvas.addEventListener('pointerdown',downPointer,true);

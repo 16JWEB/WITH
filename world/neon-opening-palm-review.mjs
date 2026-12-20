@@ -7,7 +7,10 @@ const scale=(v,k)=>v.map(x=>x*k),mix=(a,b,k)=>add(scale(a,1-k),scale(b,k));
 const len=v=>Math.hypot(...v),unit=v=>scale(v,1/Math.max(1e-8,len(v)));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const ease=(t,a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*x*(10+x*(-15+6*x));};
-export const neonSameOpeningWeight=t=>1-ease(t,1.16,1.46);
+// A's first sustained tilt starts just after 1.60 s on the common audio clock.
+export const NEON_FIRST_LEAN_SECONDS=1.60;
+export const neonSameOpeningWeight=t=>1-ease(t,NEON_FIRST_LEAN_SECONDS,1.75);
+export const neonPlantedOpeningWeight=t=>1-ease(t,1.71,1.94);
 export const neonOpenReachWeight=t=>ease(t,15.76,15.885)*(1-ease(t,15.955,16.11));
 export function withNeonOpeningAndPalms(id,clip,aClip){
  const b=id==='duet-b';
@@ -22,12 +25,14 @@ export function withNeonOpeningAndPalms(id,clip,aClip){
  const set=(i,j,v)=>out.set(v.map(Math.round),i*xyz+j*3);
  for(let f=0;f<clip.count;f++){
   const t=f/clip.fps;
-  if(b&&t<1.46){
-   // Keep B's original pelvis midpoint and world placement; borrow pose only.
-   const gain=neonSameOpeningWeight(t);
-   const off=sub(mix(get(src,f,9),get(src,f,10),.5),mix(get(aClip.positions,f,9),get(aClip.positions,f,10),.5));
-   for(let j=0;j<70;j++)set(f,j,mix(get(src,f,j),add(get(aClip.positions,f,j),off),gain));
-   for(let j=0;j<3;j++)support[f*3+j]=Math.round(clip.support[f*3+j]+(aClip.support[f*3+j]-clip.support[f*3+j])*gain);
+  if(b&&t<1.94){
+   // Hold the actual first pose, not A's frame-by-frame waiting motion.
+   // Upper body moves on A's first accent. The legs wait for B's own step;
+   // B's authored pelvis centre and A/B stage slots are never replaced.
+   const gain=neonSameOpeningWeight(t),legs=neonPlantedOpeningWeight(t);
+   const off=sub(mix(get(src,f,9),get(src,f,10),.5),mix(get(aClip.positions,0,9),get(aClip.positions,0,10),.5));
+   for(let j=0;j<70;j++)set(f,j,mix(get(src,f,j),add(get(aClip.positions,0,j),off),j>=9&&j<=20?legs:gain));
+   for(let j=0;j<3;j++)support[f*3+j]=Math.round(clip.support[f*3+j]+(aClip.support[j]-clip.support[f*3+j])*legs);
   }
   const k=neonOpenReachWeight(t);
   if(!k)continue;

@@ -22,7 +22,7 @@ function belongsTo(node,ancestor){
 }
 export function bindNeonBPlantedReveal(T,options){
     return options.id==='duet-b'?bindNeonReturnSway(T,{
-        ...options,lowerPivot:true,curve:(_,t)=>Number.isFinite(t)?9.0*bell(t,1.40,1.63,1.75,2.06)+2.8*bell(t,1.70,1.90,2.78,3.08):0
+        ...options,lowerPivot:true,curve:(_,t)=>Number.isFinite(t)?(options.synchronizedIntro?0:9.0*bell(t,1.40,1.63,1.75,2.06))+2.8*bell(t,1.70,1.90,2.78,3.08):0
     }):null;
 }
 export function bindNeonReturnSway(T,{id,original,characterId,stageYaw,lowerPivot=false,curve=neonReturnSwayDegrees}){

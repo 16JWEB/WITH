@@ -162,13 +162,14 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
 #stage #skillPanel>small::before,#stage .destination-heading strong::before{content:"⠿ ";color:#776394}
 @media(any-pointer:coarse) and (orientation:landscape){#stage #worldMenuButtons.world-unified>button{min-height:30px!important}}
 </style><script>
-// Build one import map before any modules resolve. The release keeps its
-// original URLs. Test playback and preview share one registry and one engine.
+// Published playback and authenticated test preview use the same measured-rig engine.
+// The import map is not an authorization gate for purchases or admin features.
 (()=>{
  const map={"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}};
- let test=false;
- try{test=new URLSearchParams(location.search).get('admin')==='1'&&parent!==window&&parent.withWorldAccess?.(window)===true;}catch{}
- if(test){
+ const adminRequested=new URLSearchParams(location.search).get('admin')==='1';
+ let authorizedAdmin=false;
+ try{authorizedAdmin=adminRequested&&parent!==window&&parent.withWorldAccess?.(window)===true;}catch{}
+ if(!adminRequested||authorizedAdmin){
   const routes={
     "arrest2-floor-guard.mjs":["?v=felix-ground5"],
     "arrest2-head-track.mjs":["?v=pmx-head1"],
@@ -449,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=housing-starter-411');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=retarget-release-255');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';

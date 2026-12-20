@@ -17,7 +17,7 @@ let html=await fs.readFile(path.join(root,'world/index.html'),'utf8');assert(htm
 html=html.replace(marker, String.raw`
  window.motionFixture={
   async setup(){refreshCloneLearned=async()=>true;danceOwned.add('firestarter');danceOwned.add('arrest2');
-    applyCloneLearned(4);cloneSettings.count=4;selectCloneGroup(1);const members=cloneSettings.layouts[cloneSettings.formation-1].members;
+    applyCloneLearned(4);cloneSettings.count=4;selectCloneGroup(1);const members=cloneSettings.members??cloneSettings.layouts[cloneSettings.formation-1].members;
     ['leni','felix','apprentice','usagi'].forEach((id,i)=>members[i].character=id);setCloneFormation(4);},
   ready(){return formationClones.length===4&&formationClones.every(c=>!!c.model||!!c.native);},
   play(id){playWorldDance(id);},stop(){stopMojiriDance(true);},

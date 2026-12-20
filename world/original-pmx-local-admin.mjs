@@ -135,6 +135,18 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
  for(const [b,label] of [[leni,'레니 테스트'],[felix,'Felix 테스트'],[apprentice,'수제자 테스트'],[reset,'우사기 복원'],[turn,'방향 180°']]){
   b.type='button';b.textContent=label;b.style.cssText='flex:1;min-height:36px;padding:4px 7px;background:#654e85;color:#fff;border:1px solid #ac95cf;border-radius:6px';row.append(b);
  }
+ if(showTestControls){
+  const santa=document.createElement('button');santa.type='button';santa.textContent='산타 초판 보기';
+  santa.style.cssText='grid-column:1/-1;min-height:40px;padding:6px 9px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';row.append(santa);
+  santa.onclick=async()=>{
+   const allowed=()=>showTestControls&&canAccess();
+   if(!allowed()||santa.disabled||document.querySelector('dialog[open]'))return;
+   santa.disabled=true;
+   try{const {openSantaGrayPreview}=await import('./santa-gray-preview-admin.mjs?v=gray-santa-secured-v2-402');if(allowed())await openSantaGrayPreview(T,{canAccess:allowed,anchor:santa});}
+   catch(e){if(allowed())report('산타 초판 미리보기를 열지 못했습니다.');console.warn('Santa draft entry',e);}
+   finally{santa.disabled=false;}
+  };
+ }
  const shadowToggle=document.createElement('button');shadowToggle.type='button';shadowToggle.textContent='몸체 그림자: 끔';shadowToggle.style.cssText='grid-column:1/-1;min-height:36px;padding:4px 7px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';shadowToggle.disabled=true;row.append(shadowToggle);
  reset.disabled=turn.disabled=true;
  let current=null,previous=true,busy=false;

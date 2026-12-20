@@ -3,7 +3,7 @@ import {createArrestClearance} from './usagi-arrest-clearance.js';
 import {adminArrestV005Buffer,adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 import {polishUsagiClip} from './arrest2-motion-polish.mjs?v=1';
 import {makeLimb} from './rig-v3.js?v=3';
-import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-lifecycle1-paw2';
+import {createDynamicHand,attachLiveUsagiHand} from './arrest2-dynamic-hand.js?v=usagi-hand-rounded-v2';
 import {createUsagiReferenceShell} from './arrest2-reference-shell.js';
 import {createPreviewNeck} from './usagi-neck-motion.js';
 import {ARREST_MOTION,ARREST2_MOTION} from './motion-academy-products.js?v=arrest-support-v004';

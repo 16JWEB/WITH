@@ -1,3 +1,4 @@
+import {CANAL_HOUSING_LOT} from './starlight-canal.mjs?v=14-house-swap';
 import {ferrisStairRoute} from './ferris-stair-route.mjs?v=1';
 import { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView } from './christmas-ferris-full.mjs?v=1';
 export { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView };
@@ -696,7 +697,7 @@ export const ADMIN_WINTER_DISTRICTS=Object.freeze([
  Object.freeze({number:2,id:'aurora',name:'오로라 전망대',x:0,z:-95,half:12}),
  Object.freeze({number:3,id:'east-north',name:'학습게임집',x:72,z:-72,half:12}),
  // Retain the legacy room ID for existing interior checkpoints.
- Object.freeze({number:4,id:'east-south',name:'빈집터',x:-73,z:-13.07,half:15,facingZ:-1}),
+ Object.freeze({number:4,id:'east-south',name:'빈집터',...CANAL_HOUSING_LOT,half:15}),
  Object.freeze({number:5,id:'plaza',name:'중앙광장',x:0,z:0,half:19}),
  Object.freeze({number:6,id:'winter-land',name:'겨울 놀이공원',x:72,z:-18,half:15,reserved:true}),
  Object.freeze({number:7,id:'winter-walk',name:'산책로',x:-72,z:72,half:22.5,reserved:true}),

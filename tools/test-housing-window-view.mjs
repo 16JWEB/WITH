@@ -6,15 +6,15 @@ import {exteriorWindowAnchor} from '../world/housing-window-view.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),origin='http://with-window-test.local';
 const deps=process.env.WITH_TEST_DEPS;
 assert(deps,'set WITH_TEST_DEPS to installed dependencies');
-const middle=exteriorWindowAnchor({wall:'south',offset:0,roomHalf:12,centerY:2.45});assert.equal(middle.x,-73);assert.equal(middle.face,-1);assert(Math.abs(middle.z+15.87)<1e-8);
-assert(exteriorWindowAnchor({wall:'south',offset:5,roomHalf:20,centerY:2.45}).x< -73);
-for(const [wall,dx,dz] of [['south',0,-1],['north',0,1],['east',-1,0],['west',1,0]]){
+const middle=exteriorWindowAnchor({wall:'south',offset:0,roomHalf:12,centerY:2.45});assert.equal(middle.x,-63.6);assert.equal(middle.face,1);assert(Math.abs(middle.z+39.5)<1e-8);
+assert(exteriorWindowAnchor({wall:'south',offset:5,roomHalf:20,centerY:2.45}).x> -63.6);
+for(const [wall,dx,dz] of [['south',0,1],['north',0,-1],['east',1,0],['west',-1,0]]){
  const mid=exteriorWindowAnchor({wall,offset:0,roomHalf:12,centerY:2.45});
  assert(mid.dx===dx&&mid.dz===dz);
- assert((mid.x+73)*dx+(mid.z+13.07)*dz>2.7);
+ assert((mid.x+63.6)*dx+(mid.z+42.3)*dz>2.7);
  const shifted=exteriorWindowAnchor({wall,offset:4,roomHalf:12,centerY:2.45});
- if(dx)assert(shifted.x===mid.x&&shifted.z<mid.z);
- else assert(shifted.z===mid.z&&shifted.x<mid.x);
+ if(dx)assert(shifted.x===mid.x&&shifted.z>mid.z);
+ else assert(shifted.z===mid.z&&shifted.x>mid.x);
 }
 assert.equal(exteriorWindowAnchor({wall:'diagonal',offset:0,roomHalf:12,centerY:2.45}),null);
 const {chromium}=await import(pathToFileURL(path.join(deps,'playwright','index.mjs')).href);

@@ -1,10 +1,10 @@
-import {buildStarlightCanals} from './starlight-canal.mjs?v=13-string-halo-camera';
-import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT} from './christmas-layout-release.js?v=17-shared-canal';
+import {buildStarlightCanals} from './starlight-canal.mjs?v=14-house-swap';
+import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT} from './christmas-layout-release.js?v=18-canal-house-swap';
 const HOUSE=ADMIN_WINTER_DISTRICTS.find(p=>p.id==='east-south');
 const FRAME_DEPTH=.18,FRAME_BORDER=.115;
 const finite=x=>Number.isFinite(x);
-// House local +Z is its front. The existing south entry/window therefore
-// faces world -Z at this cottage; offset is never silently mirrored in storage.
+// House local +Z is its front. The exterior lot determines its world direction;
+// moving the home does not change stored interior wall or offset.
 const WALLS=new Map([
  ['south',{x:0,z:1,yaw:Math.PI,span:3.35,facade:2.8}],
  ['north',{x:0,z:-1,yaw:0,span:3.35,facade:2.8}],

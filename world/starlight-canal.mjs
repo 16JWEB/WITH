@@ -5,6 +5,8 @@ export const CANALS = Object.freeze([
 const C=Object.freeze({snow:0xe3eef5,stone:0x5b626e,grout:0x303744,gold:0xad8144,wood:0x694330,iron:0x273343,bark:0x343038,warm:0xffd19a,navy:0x102947});
 const xy=(s,u,v)=>s.alongX?{x:s.x+u,z:s.z+v}:{x:s.x+v,z:s.z+u};
 export const BRIDGE_WIDTH=4.8;
+// Far-left house when viewed from the canal photo point.
+export const CANAL_HOUSING_LOT=Object.freeze({x:-63.6,z:-42.3,facingZ:1});
  // Seen from the west, looking east at the Christmas tree:
  // north: house ? lit tree ? walk ? canal; south: canal ? lit tree ? walk ? house.
  export const CANAL_WALKS=Object.freeze({
@@ -178,13 +180,14 @@ export function buildStarlightCanals(T,{compact=false}={}) {
     const o=xy(s,u,v);obstacles.push({...o,r:.26,h:3.1,canal:s.id});
    }
    if(s.id==='four')for(let j=0;j<4;j++){
-    const u=-18.8+j*9.4,v=k*(hh+bank.house);
-    // Keep the old cottage and its doorway clear on the south bank.
-    if(k===1&&Math.abs(u)<9)continue;
+    const swap=k===-1&&j===3,houseSide=swap?1:k;
+    const u=swap?0:-18.8+j*9.4,v=swap?13.93:k*(hh+bank.house);
+    // Move the facade to the former housing lot, facing the canal.
+    if(!swap&&k===1&&Math.abs(u)<9)continue;
     // Alpine street frontage: retained walls, setback and collision size.
-    const h=4.7+j%3*.72,type=(j+(k>0?1:0))%4;
+    const h=4.7+j%3*.72,type=(j+(houseSide>0?1:0))%4;
     const stucco=['lime','cream','sage','ocher'][type],trim=['spruce','wood','spruce','cream'][type];
-    const tile=['roof','copper','slate','roof'][type],rise=[2.35,2.9,2.65,2.25][type],f=v-k*1.91;
+    const tile=['roof','copper','slate','roof'][type],rise=[2.35,2.9,2.65,2.25][type],f=v-houseSide*1.91;
     b(stucco,u,h/2,v,7.1,h,3.8);
     b('stone',u,.18,v,7.1,.36,3.8);
     shape(stucco,gableWall,u,h,v,7.1,rise,3.8);
@@ -194,29 +197,29 @@ export function buildStarlightCanals(T,{compact=false}={}) {
      const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-side*angle);
      shape(tile,box,u+side*half*.5,h+rise*.5+.03,v,sloped+.06,.17,4.05,0,q);
      shape('snow',box,u+side*half*.48,h+rise*.52+.12,v,sloped*.96,.084,3.99,0,q);
-     shape(trim,box,u+side*half*.5,h+rise*.5+.015,f-k*.12,sloped+.06,.155,.12,0,q);
+     shape(trim,box,u+side*half*.5,h+rise*.5+.015,f-houseSide*.12,sloped+.06,.155,.12,0,q);
     }
     b('snow',u,h+rise+.16,v,.19,.13,4.04);
-    b('stone',u+1.85,h+rise*.52,v+k*.65,.46,1.18,.46);
-    b('snow',u+1.85,h+rise*.52+.60,v+k*.65,.54,.11,.54);
+    b('stone',u+1.85,h+rise*.52,v+houseSide*.65,.46,1.18,.46);
+    b('snow',u+1.85,h+rise*.52+.60,v+houseSide*.65,.54,.11,.54);
     // Divided windows, inset glowing glass, shutters, dressed surrounds and sills.
     function windowAt(x,y,w,d,shutters=true){
-     b(trim,x,y,f,w+.18,d+.20,.105); b('amber',x,y,f-k*.065,w,d,.03);
-     windowReflections.push([x,y,f-k*.082,w*.96,d*.97,k>0?Math.PI:0,1]);
-     b('mullion',x,y,f-k*.085,.055,d,.04);b('mullion',x,y,f-k*.085,w,.055,.04);
-     b('mullion',x,y-d*.5-.10,f-k*.09,w+.31,.12,.19);
+     b(trim,x,y,f,w+.18,d+.20,.105); b('amber',x,y,f-houseSide*.065,w,d,.03);
+     windowReflections.push([x,y,f-houseSide*.082,w*.96,d*.97,houseSide>0?Math.PI:0,1]);
+     b('mullion',x,y,f-houseSide*.085,.055,d,.04);b('mullion',x,y,f-houseSide*.085,w,.055,.04);
+     b('mullion',x,y-d*.5-.10,f-houseSide*.09,w+.31,.12,.19);
      if(shutters)for(const side of [-1,1]){
-      const xx=x+side*(w*.5+.23);b(type===2?'spruce':'sage',xx,y,f-k*.028,.30,d+.11,.09);
-      if(!compact)for(const yy of [-.29,.18])b(trim,xx,y+yy,f-k*.075,.30,.044,.031);
+      const xx=x+side*(w*.5+.23);b(type===2?'spruce':'sage',xx,y,f-houseSide*.028,.30,d+.11,.09);
+      if(!compact)for(const yy of [-.29,.18])b(trim,xx,y+yy,f-houseSide*.075,.30,.044,.031);
      }
     }
     for(const x of [-2.12,2.12])windowAt(u+x,1.37,1.01,1.26);
     for(const x of [-2.12,0,2.12])windowAt(u+x,h-.98,1.02,1.19);
     windowAt(u,h+rise*.38,.62,.76,false);
-    b(trim,u,1.06,f,1.16,2.01,.15);b('wood',u,1.02,f-k*.084,.91,1.79,.08);
-    b('amber',u,1.37,f-k*.135,.38,.51,.035);
-    b('mullion',u+.31,.94,f-k*.14,.08,.10,.06);
-    b('stone',u,.10,f-k*.13,1.46,.18,.33);
+    b(trim,u,1.06,f,1.16,2.01,.15);b('wood',u,1.02,f-houseSide*.084,.91,1.79,.08);
+    b('amber',u,1.37,f-houseSide*.135,.38,.51,.035);
+    b('mullion',u+.31,.94,f-houseSide*.14,.08,.10,.06);
+    b('stone',u,.10,f-houseSide*.13,1.46,.18,.33);
     for(const x of [-3.42,3.42])b(trim,u+x,h/2,f,.15,h,.085);
     b(trim,u,h-.12,f,7.0,.16,.105);
     b(trim,u,2.32,f,7.0,.14,.105);
@@ -228,12 +231,12 @@ export function buildStarlightCanals(T,{compact=false}={}) {
      }
     }
     // On the backs, low warm panes are visible when returning from the district paths.
-    const rear=v+k*1.91;
+    const rear=v+houseSide*1.91;
     for(const x of [u-1.63,u+1.63]){
      b(trim,x,1.64,rear,1.12,1.24,.11);
-     b('amber',x,1.64,rear+k*.067,.92,1.04,.031);
-     windowReflections.push([x,1.64,rear+k*.085,.88,1.0,k>0?0:Math.PI,.58]);
-     b('mullion',x,1.64,rear+k*.089,.051,1.08,.04);b('mullion',x,1.64,rear+k*.089,.96,.052,.04);
+     b('amber',x,1.64,rear+houseSide*.067,.92,1.04,.031);
+     windowReflections.push([x,1.64,rear+houseSide*.085,.88,1.0,houseSide>0?0:Math.PI,.58]);
+     b('mullion',x,1.64,rear+houseSide*.089,.051,1.08,.04);b('mullion',x,1.64,rear+houseSide*.089,.96,.052,.04);
     }
     // Turn corners into inhabited facades too: the west walls dominate
     // the approved canal camera, so keep them lit instead of blank boxes.

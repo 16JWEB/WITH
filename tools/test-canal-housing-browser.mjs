@@ -11,9 +11,9 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost'),rel=decodeURIComponent(u.pathname);
  if(rel==='/housing-test'){
   const admin=u.searchParams.has('admin'),outside=u.searchParams.has('outside'),academy=u.searchParams.has('academy');
-  const position=outside?{x:-73,z:-17.27,heading:0}:{x:-9.1,z:9.35,heading:Math.PI};
+  const position=outside?{x:-63.6,z:-38.1,heading:Math.PI}:{x:-9.1,z:9.35,heading:Math.PI};
   const house=outside?null:academy?'motion-academy':'east-south';
-  const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:Math.PI,pitch:.28,distance:6}:null};
+  const ck={version:1,map:'christmas',house,position,camera:outside?{yaw:0,pitch:.28,distance:6}:null};
   const query='/world/?engine=1&map=christmas'+(admin?'&admin=1':'')+(house?'&house='+house:'');
   const prefix=admin?'WITH.admin.':'WITH.';
   res.setHeader('Content-Type',types['.html']);
@@ -150,7 +150,7 @@ try{
  await cmd('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cmd('Page.navigate',{url:origin+'/housing-test?outside'});
  await until(()=>frame(ready),'official outside');
- assert.deepEqual((await frame('return w.__housingQ.roofIcon')).map(v=>Math.round(v*100)/100),[-73,6.82,-13.07]);
+ assert.deepEqual((await frame('return w.__housingQ.roofIcon')).map(v=>Math.round(v*100)/100),[-63.6,6.82,-42.3]);
  try{await until(()=>frame('const b=d.querySelector("#houseAction");return b&&!b.hidden&&b.textContent==="⌂ 들어가기"'),'icon entrance',18000);}catch(e){console.log(await frame('return {title:d.title,url:w.location.href,button:d.querySelector("#houseAction")?.outerHTML,checkpoint:w.localStorage.getItem("WITH.world.checkpoint.v1"),loading:d.querySelector("#loading")?.textContent}'));throw e;}
  await frame('d.querySelector("#houseAction").click();return true');
  await until(()=>frame('return w.location.search.includes("house=east-south")&&d.querySelector("#loading")?.hidden&&!!d.querySelector("#housingManagerDialog")'),'enter house from outside');

@@ -1,6 +1,6 @@
 // 023: controlled upper-body return after the overhead pose, not a root/hip sway.
-import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-410';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
+import {danceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
 
 const ease=(t,a,b)=>{
     const u=Math.max(0,Math.min(1,(t-a)/(b-a)));

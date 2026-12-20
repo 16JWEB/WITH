@@ -1,21 +1,21 @@
-import {bindArticulatedSkeleton} from './articulated-dance-binding.mjs?v=retarget-410';
-import {createCanonicalRetargetTimeline,canonicalPose,anatomicalBasis,solveAxisRotation,sampleCanonicalSupport} from './retarget-pose-core.mjs?v=retarget-410';
+import {bindArticulatedSkeleton} from './articulated-dance-binding.mjs?v=retarget-420';
+import {createCanonicalRetargetTimeline,canonicalPose,anatomicalBasis,solveAxisRotation,sampleCanonicalSupport} from './retarget-pose-core.mjs?v=retarget-420';
 import {loadDanceMaster} from '../shared-dance-masters.mjs?v=neon-planted-389';
-import {ensureDanceRigProfile,explicitDanceAxes} from './dance-rig-profiles.mjs?v=retarget-410';
+import {ensureDanceRigProfile,explicitDanceAxes} from './dance-rig-profiles.mjs?v=retarget-420';
 import {createPmxBodyClearance} from '../pmx-body-clearance.mjs?v=3';
 import {createPmxLimbClearance} from '../pmx-limb-clearance.mjs?v=3';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
 import {FIRESTARTER_RELEASE,FIRESTARTER_TRACK} from '../dance-motion-catalog.mjs';
 import {makeLimb} from '../rig-v3.js?v=3';
 import {createDynamicHand,attachLiveUsagiHand} from '../arrest2-dynamic-hand.js?v=usagi-hand-rounded-v2';
 import {createUsagiReferenceShell} from '../arrest2-reference-shell.js';
-import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-410';
+import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-420';
 import {repairFirestarterSource,firestarterRootTravel} from '../firestarter-source-repair.mjs?v=r2-admin1';
 
 import {reduceFirestarterJitter} from '../firestarter-microjitter.mjs?v=2';
 import {smoothFirestarterLateKick} from '../firestarter-late-kick.mjs?v=1';
 import {firestarterTorsoPitch,firestarterUprightPitch} from '../firestarter-torso-level.mjs?v=upright-test1';
-import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=retarget-410';
+import {firestarterSoleContact,createStandingSoleSampler,createNeutralSoleDriver} from './firestarter-standing-soles.mjs?v=retarget-420';
 
 export const FIRESTARTER_AUDIO=FIRESTARTER_TRACK.audio;
 export const FIRESTARTER_DURATION=FIRESTARTER_RELEASE.duration;
@@ -73,6 +73,51 @@ function softenNeonWalkoffReach(T,upper,knee,foot,target,seconds){
     const softMargin=(margin+width)**2/(4*width);
     const hardMargin=Math.max(0,margin);
     target.copy(h.addScaledVector(ray,(max-hardMargin-blend*(softMargin-hardMargin))/distance));
+}
+// Lock each support foot against its source contact onset. The root uses one
+// stage distance; IK accommodates the resulting stride within native reach.
+function stageSupportDelta(T,clip,sample,seconds,side,nativeScale){
+    if(!Number.isFinite(clip.stageTravelScale)||!clip.support)return null;
+    const frame=Math.min(clip.count-1,Math.floor(seconds*clip.fps));
+    if(clip.support[frame*3+side]<170)return null;
+    let start=frame;
+    while(start>0&&clip.support[(start-1)*3+side]>=170&&!clip.cuts?.includes(start))start--;
+    let end=frame;
+    while(end+1<clip.count&&clip.support[(end+1)*3+side]>=170&&!clip.cuts?.includes(end+1))end++;
+    const fade=Math.min(T.MathUtils.smoothstep(seconds-start/clip.fps,0,.08),T.MathUtils.smoothstep((end+1)/clip.fps-seconds,0,.10));
+    const now=canonicalPose(sample(seconds)),anchor=canonicalPose(sample(start/clip.fps));
+    const root=now.pelvis.clone().sub(anchor.pelvis).multiplyScalar(clip.stageTravelScale);
+    const joint=now.limbs[side].leg[2].clone().sub(now.pelvis)
+        .sub(anchor.limbs[side].leg[2].clone().sub(anchor.pelvis)).multiplyScalar(nativeScale);
+    const delta=root.add(joint);delta.y=0;
+    return delta.multiplyScalar(fade);
+}
+// Preserve the requested sole height when an authored stride is longer
+// than the remaining reach. Contact may slide rather than lift the shoe.
+function stageReachDrop(T,upper,knee,foot,target,support){
+    const hip=upper.getWorldPosition(new T.Vector3()),mid=knee.getWorldPosition(new T.Vector3());
+    const end=foot.getWorldPosition(new T.Vector3());
+    const reach=hip.distanceTo(mid)+mid.distanceTo(end);
+    const horizontal=Math.hypot(target.x-hip.x,target.z-hip.z);
+    const vertical=Math.max(0,hip.y-target.y);
+    const permitted=Math.sqrt(Math.max(0,(reach*.985)**2-horizontal**2));
+    const need=Math.max(0,vertical-permitted);
+    return Math.min(need,reach*.18)*T.MathUtils.smoothstep(support,.60,.90);
+}
+function fitPlantedStride(T,upper,knee,foot,target){
+    const hip=upper.getWorldPosition(new T.Vector3());
+    const bend=knee.getWorldPosition(new T.Vector3());
+    const ankle=foot.getWorldPosition(new T.Vector3());
+    const reach=hip.distanceTo(bend)+bend.distanceTo(ankle);
+    const vertical=target.y-hip.y;
+    const horizontal=target.clone().sub(hip).setY(0);
+    const limit=Math.sqrt(Math.max(0,(reach-1e-5)**2-vertical**2));
+    if(horizontal.length()>limit){
+        horizontal.setLength(limit);
+        target.x=hip.x+horizontal.x;
+        target.z=hip.z+horizontal.z;
+    }
+    return target;
 }
 function plantFoot(T,upper,knee,foot,target,weight){
     const orientation=foot.getWorldQuaternion(new T.Quaternion());
@@ -252,7 +297,9 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             levelQ.setFromAxisAngle(levelAxis.set(1,0,0).applyQuaternion(working),pitch);
             upward.applyQuaternion(levelQ);ha.applyQuaternion(levelQ);sa.applyQuaternion(levelQ);
         }
-        const rootMove=delta(origin,centre).applyQuaternion(axisCorrection).multiplyScalar(scale/rootParentScale);
+        const rootMove=delta(origin,centre).applyQuaternion(axisCorrection);
+        const stageScale=clip.stageTravelScale??scale;
+        rootMove.multiply(new T.Vector3(stageScale/rootParentScale,scale/rootParentScale,stageScale/rootParentScale));
         // Shared world travel is already collision-tested by the leader. Do not apply it a second time inside each PMX skeleton.
         if(!rootTravel){rootMove.x=0;rootMove.z=0;}
         m.pelvis.position.copy(pelvisRest).add(rootMove);
@@ -307,12 +354,26 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
         const shift=contactCorrection(T,ground,heights,support,bodyHeight);
         floorRoot.position.y+=shift/parentScale;
         rig.updateWorldMatrix(true,true);
+        if(Number.isFinite(clip.stageTravelScale)&&support[2]<.05){
+            let drop=0;
+            for(const [i,f] of feet.entries()){
+                if(support[i]<.60)continue;
+                const stride=stageSupportDelta(T,clip,sample,seconds,i,scale);
+                if(!stride)continue;
+                const tip=position(f.ankle);tip.y+=ground-lowest(f,i);tip.sub(stride.applyQuaternion(working));
+                drop=Math.max(drop,stageReachDrop(T,f.hip,f.knee,f.ankle,tip,support[i]));
+            }
+            floorRoot.position.y-=drop/parentScale;
+            rig.updateWorldMatrix(true,true);
+        }
         for(let i=0;i<feet.length;i++){
             const f=feet[i],strength=support[i];
             if(strength<.05)continue;
             const tip=position(f.ankle);
             tip.y+=ground-lowest(f,i);
-            if(clip.softWalkoffReach)softenNeonWalkoffReach(T,f.hip,f.knee,f.ankle,tip,seconds);
+            const stride=stageSupportDelta(T,clip,sample,seconds,i,scale);
+            if(stride){tip.sub(stride.applyQuaternion(working));fitPlantedStride(T,f.hip,f.knee,f.ankle,tip);}
+            if(clip.softWalkoffReach&&!stride)softenNeonWalkoffReach(T,f.hip,f.knee,f.ankle,tip,seconds);
             plantFoot(T,f.hip,f.knee,f.ankle,tip,strength);
         }
         rig.updateWorldMatrix(true,true);
@@ -488,7 +549,8 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
  return {duration:Number.isFinite(clip.rootTravelDepth)?clip.count/clip.fps:FIRESTARTER_DURATION,motion,syncSurface:skeleton.sync,apply(seconds){
   if(disposed)return;restorePose();
   const intent=canonicalPose(sample(seconds)),p=intent.points,centre=intent.pelvis,d=delta(oldOpening?hip(oldOpening):origin,centre);
-  const [travelX,travelZ]=clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*rootDepth(clip)];
+  const stageScale=clip.stageTravelScale/Math.max(.0001,Math.abs(parent?.getWorldScale(V()).y??1));
+  const [travelX,travelZ]=Number.isFinite(stageScale)?[d.x*stageScale,d.z*stageScale]:clip.adminR2===true?firestarterRootTravel(d.x,d.z):[d.x*.63,d.z*rootDepth(clip)];
   const desired=V().set(travelX,0,travelZ);
   if(moveRoot){if(seconds>=lastTime){const diff=desired.clone().sub(travel);moveRoot(diff.x,diff.z);}travel.copy(desired);}
   else if(rootTravel){rig.position.x+=desired.x;rig.position.z+=desired.z;}
@@ -548,10 +610,27 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   const correction=contactCorrection(T,0,heights,support,low);
   if(Number.isFinite(correction))rig.position.y+=correction/scale;
   rig.updateMatrixWorld(true);
+  if(Number.isFinite(clip.stageTravelScale)&&support[2]<.05){
+   let drop=0;
+   for(const [i,{leg}] of parts.entries()){
+    if(support[i]<.60)continue;
+    const stride=stageSupportDelta(T,clip,sample,seconds,i,legLength/sourceLength);
+    if(!stride)continue;
+    const tip=leg.bones[2].getWorldPosition(V()),offset=minFoot(parts[i]);
+    if(!Number.isFinite(offset))continue;
+    tip.y-=offset;tip.sub(stride.applyQuaternion(facing));
+    drop=Math.max(drop,stageReachDrop(T,...leg.bones,tip,support[i]));
+   }
+   rig.position.y-=drop/scale;
+   rig.updateMatrixWorld(true);
+  }
   for(let i=0;i<parts.length;i++){
    const part=parts[i];if(support[i]<.05)continue;
    const tip=part.leg.bones[2].getWorldPosition(V()),offset=minFoot(part);
-   if(Number.isFinite(offset)){tip.y-=offset;plantFoot(T,...part.leg.bones,tip,support[i]);}
+   if(Number.isFinite(offset)){tip.y-=offset;
+    const stride=stageSupportDelta(T,clip,sample,seconds,i,legLength/sourceLength);
+    if(stride){tip.sub(stride.applyQuaternion(facing));fitPlantedStride(T,...part.leg.bones,tip);}
+    plantFoot(T,...part.leg.bones,tip,support[i]);}
   }
   rig.updateMatrixWorld(true);
   if(!deferSurface)skeleton.sync();

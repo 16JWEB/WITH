@@ -1,7 +1,7 @@
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
-import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-410';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
+import {solveTwoLinkIK as aimArrest2Arm} from './retarget-pose-core.mjs?v=retarget-420';
 export {aimArrest2Arm};
-import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=retarget-410';
+import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=retarget-420';
 const waistSections=[[0,6.18],[9.95,13.25]];
 const threeFingerSections=[[7.06,9.55],[26.55,39.50]];
 const pinky=[13.67,17.05];

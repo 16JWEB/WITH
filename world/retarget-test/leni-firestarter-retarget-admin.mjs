@@ -1,4 +1,4 @@
-import {loadFirestarterMotion,bindSharedLandmarkPose,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=retarget-410';
+import {loadFirestarterMotion,bindSharedLandmarkPose,FIRESTARTER_DURATION,FIRESTARTER_AUDIO} from './firestarter-motion.mjs?v=retarget-420';
 import {repeatDeadline,repeatDue} from '../formation-dance-clock-admin.mjs?v=2';
 
 export const preloadLeniFirestarter=()=>loadFirestarterMotion();

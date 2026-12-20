@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {bindDanceAttachments} from '../world/retarget-test/dance-attachments.mjs';
+const rig=new T.Group(),head=new T.Bone(),hand=new T.Bone();
+rig.add(head,hand);head.position.y=1.5;hand.position.set(.6,.8,0);
+const item=new T.Group();item.userData.danceAttachment='face';item.position.set(.25,1.5,.4);rig.add(item);
+const initial=item.position.clone(),binding=bindDanceAttachments(T,rig,{head,handR:hand});
+assert.equal(item.parent,head);
+head.rotation.y=Math.PI/2;rig.updateMatrixWorld(true);
+const expected=new T.Vector3(.4,1.5,-.25);
+assert(item.getWorldPosition(new T.Vector3()).distanceTo(expected)<1e-8);
+const late=new T.Group();late.position.copy(initial);late.userData.danceAttachment='face';rig.add(late);
+binding.sync();assert(late.getWorldPosition(new T.Vector3()).distanceTo(expected)<1e-8);
+const right=new T.Group();right.position.set(.6,.8,.1);right.userData={danceAttachment:'hands',danceSide:'R'};rig.add(right);
+binding.sync();assert.equal(right.parent,hand);
+item.removeFromParent();binding.dispose();assert.equal(item.parent,null);
+assert.equal(late.parent,rig);assert(late.position.distanceTo(initial)<1e-8);
+console.log('PASS: semantic head and hand, rest fit, late equip, removal and restore');
+
+const figure=new T.Group(),pelvis=new T.Bone(),chest=new T.Bone(),neck=new T.Bone(),skull=new T.Bone();
+figure.add(pelvis);pelvis.add(chest);chest.add(neck);neck.add(skull);
+chest.position.y=1;neck.position.y=.5;skull.position.y=.5;
+const costume=new T.Group();costume.userData.danceAttachment='costume';figure.add(costume);
+const geo=new T.BufferGeometry();
+geo.setAttribute('position',new T.Float32BufferAttribute([.2,1.95,.1,.3,1.95,.1,.2,2.1,.1],3));geo.computeVertexNormals();
+const cloth=new T.Mesh(geo,new T.MeshBasicMaterial());costume.add(cloth);
+const garment=bindDanceAttachments(T,figure,{pelvis,chest,neck,head:skull});
+assert.notEqual(cloth.geometry,geo);
+garment.deform();
+const base=new T.Vector3().fromBufferAttribute(cloth.geometry.attributes.position,0);
+assert(base.distanceTo(new T.Vector3(.2,1.95,.1))<1e-6);
+skull.rotation.y=Math.PI/2;garment.deform();
+const changed=new T.Vector3().fromBufferAttribute(cloth.geometry.attributes.position,0);
+assert(changed.distanceTo(base)>.05);
+assert(changed.toArray().every(Number.isFinite));
+garment.dispose();assert.equal(cloth.geometry,geo);
+console.log('PASS: unskinned fitted full garment rest-space weights and deformation');
+
+for(const test of [false,true]){
+ const pikachu=await import('../world/pikachu-costume.js?test='+test);
+ if(test)pikachu.enablePikachuRestCoordinates();
+ const model=new T.Group(),skin=new T.Mesh(new T.SphereGeometry(),new T.MeshStandardMaterial());
+ skin.name='Sculpted seamless head and body';model.add(skin);
+ pikachu.syncPikachuSuit(T,model,null,true,false);
+ assert.equal(!!skin.geometry.getAttribute('withRestPosition'),test);
+ const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <tonemapping_fragment>',uniforms:{}};
+ skin.material.onBeforeCompile(shader,{});
+ assert.equal(shader.vertexShader.includes('vPikaRest = withRestPosition'),test);
+ assert.equal(shader.vertexShader.includes('vPikaRest = position'),!test);
+}
+console.log('PASS: test-only Pikachu bind-space shader; release shader remains original');

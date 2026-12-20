@@ -1,6 +1,6 @@
-import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-410';
-import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-410';
-import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-410';
+import {aimArrest2Arm} from './arrest2-quick-fix.mjs?v=retarget-420';
+import {requireDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-420';
+import {resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-420';
 
 export function neonBOpeningLegWeight(seconds){
     if(!Number.isFinite(seconds)||seconds<0)return 0;

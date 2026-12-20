@@ -2,6 +2,8 @@
 // scaled, moved, or hidden. A fitted fabric surface is painted on its existing meshes.
 // Only the lightning tail is a separate accessory; the original white tail is hidden while equipped.
 const states=new WeakMap();
+let useRestCoordinates=false;
+export function enablePikachuRestCoordinates(){useRestCoordinates=true;}
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
 const GOLD=0xffdb00;
@@ -16,6 +18,7 @@ export function setPikachuLighting(ambient,key){
 function installCostumeShader(material,kind,source=null){
  const marker='#include <tonemapping_fragment>',vertexMarker='#include <begin_vertex>';
  const positioned=kind==='body'||kind==='ear'||kind==='tail';
+ const restCoordinates=kind==='body'&&useRestCoordinates;
  const previous=source?.onBeforeCompile;
  const sourceKey=source?.customProgramCacheKey;
  material.onBeforeCompile=function(shader,renderer){
@@ -24,8 +27,8 @@ function installCostumeShader(material,kind,source=null){
   shader.uniforms.withPikaNight=pikachuLight;
   if(kind==='body')shader.uniforms.withPikaFaceWidth=pikachuFaceWidth;
   if(positioned){
-   shader.vertexShader='varying vec3 vPikaRest;\n'+shader.vertexShader;
-   shader.vertexShader=shader.vertexShader.replace(vertexMarker,vertexMarker+'\nvPikaRest = position;\n');
+   shader.vertexShader=(restCoordinates?'attribute vec3 withRestPosition;\n':'')+'varying vec3 vPikaRest;\n'+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace(vertexMarker,vertexMarker+(restCoordinates?'\nvPikaRest = withRestPosition;\n':'\nvPikaRest = position;\n'));
   }
   shader.fragmentShader='uniform float withPikaNight;\n'+(positioned?'varying vec3 vPikaRest;\n':'')+
    (kind==='body'?`
@@ -187,6 +190,10 @@ export function syncPikachuSuit(T,model,suit,on,tailOn=on){
   state.active=on;
  }
  if(!on)return;
+ const bodyGeometry=state.body?.geometry;
+ if(useRestCoordinates&&bodyGeometry?.attributes.position&&!bodyGeometry.getAttribute('withRestPosition')){
+  bodyGeometry.setAttribute('withRestPosition',bodyGeometry.attributes.position.clone());
+ }
  // The source material continues to receive Usagi's blink/expression and appearance updates.
  const source=state.source,mat=state.bodyWear;
  if(source&&mat){

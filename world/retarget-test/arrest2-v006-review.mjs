@@ -1,9 +1,9 @@
 // V006 review candidate, isolated from production. A01 repeated heel accents only.
 // Time and accent heights are sampled from the existing 60Hz shared master.
 // A01 V005 teaching: add 20% of the existing forward knee accent without moving the ankle.
-import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=retarget-410';
+import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=retarget-420';
 import {createPmxBodyClearance} from '../pmx-body-clearance.mjs?v=arrest-v006-admin303';
-import {aimArrest2Arm,arrest2HandCue} from './arrest2-quick-fix.mjs?v=retarget-410';
+import {aimArrest2Arm,arrest2HandCue} from './arrest2-quick-fix.mjs?v=retarget-420';
 
 export const ARREST_V006_REVISION='v006-runtime-review1';
 export const arrestV006Enabled=adminArrestV005Enabled;

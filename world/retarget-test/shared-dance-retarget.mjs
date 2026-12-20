@@ -1,4 +1,4 @@
-import {articulatedMapping} from './articulated-dance-binding.mjs?v=retarget-410';
+import {articulatedMapping} from './articulated-dance-binding.mjs?v=retarget-420';
 /* Shared humanoid adapter. New rigs can supply canonical names in userData.motionBones. */
 const aliases=Object.freeze({
     pelvis:['hips','pelvis','腰','下半身'],

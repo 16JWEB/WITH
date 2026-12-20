@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=world-258');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=release-262-admin-419');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -850,7 +850,7 @@ const appearancePalettes=[
 let appearanceMode=9,vividAppearance=true; // layered mochi is the released default; plush is admin-only
 const appearancePalette=(vivid=vividAppearance)=>appearancePalettes[vivid?1:0];
 let appearanceRevision=0;
-const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45},usagiFinal:{value:appearanceMode>=8?1:0},usagiPlush:{value:0}};
+const appearanceUniforms={usagiVivid:{value:vividAppearance?1:0},usagiAmbientLift:{value:.24},usagiMochi:{value:appearanceMode>=5?1:0},usagiMochiLift:{value:.16},usagiMochiWarmth:{value:.45},usagiFinal:{value:appearanceMode>=8?1:0},usagiPlush:{value:0},usagiDefinition:{value:0}};
 function appearanceLift(ambient,key){
  return Math.max(.15,Math.min(.39,.16+(2.1-ambient)*.17+(2.4-key)*.065));
 }
@@ -1041,9 +1041,9 @@ function finishNormals(geo,rows,segs,offset=1){
  for(let i=0;i<rows;i++){const a=offset+i*(segs+1),b=a+segs;const x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=Math.hypot(x,y,z)||1;n.setXYZ(a,x/l,y/l,z/l);n.setXYZ(b,x/l,y/l,z/l)}
  n.needsUpdate=true;geo.computeBoundingSphere();return geo;
 }
-function buildBody(mochi=false,rounded=false,unified=false,layered=false){
+function buildBody(mochi=false,rounded=false,unified=false,layered=false,defined=false){
  const p=[0,low,0],uv=[.5,0],idx=[],stride=SEGS+1;
- for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=layered?layeredR(y):unified?unifiedR(y):shapedRadius(y,mochi),rz=layered?layeredD(y):unified?unifiedD(y):shapedDepth(y,mochi),v=(y-low)/(high-low);
+ for(let i=1;i<RINGS;i++){const y=ringHeights[i],rx=(layered?layeredR(y):unified?unifiedR(y):shapedRadius(y,mochi))*(defined?1-.075*sculptBand(y,.57,.67,.73,.86):1),rz=(layered?layeredD(y):unified?unifiedD(y):shapedDepth(y,mochi))*(defined?1-.065*sculptBand(y,.57,.67,.73,.86):1),v=(y-low)/(high-low);
   for(let j=0;j<=SEGS;j++){const a=(j/SEGS-.5)*Math.PI*2;p.push(...bodySurface(y,a,rx,rz,mochi,rounded));uv.push(j/SEGS,v)}
  }
  const top=p.length/3;p.push(0,high,0);uv.push(.5,1);
@@ -1053,9 +1053,9 @@ function buildBody(mochi=false,rounded=false,unified=false,layered=false){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);return finishNormals(geo,RINGS-1,SEGS);
 }
 const bodyMesh=mesh(buildBody(appearanceMode>=2,appearanceMode>=4&&appearanceMode<7,appearanceMode>=7,appearanceMode>=9),fur,rig);bodyMesh.name='Sculpted seamless head and body';
-const bodyShapeKey=mode=>mode>=9?4:mode>=7?3:mode>=4?2:mode>=2?1:0;
+const bodyShapeKey=mode=>mode===11?5:mode>=9?4:mode>=7?3:mode>=4?2:mode>=2?1:0;
 const bodyGeometryCache=new Map([[bodyShapeKey(appearanceMode),bodyMesh.geometry]]);
-function bodyGeometry(mode){const k=bodyShapeKey(mode);if(!bodyGeometryCache.has(k))bodyGeometryCache.set(k,buildBody(k>=1,k===2,k===3,k===4));return bodyGeometryCache.get(k);}
+function bodyGeometry(mode){const k=bodyShapeKey(mode);if(!bodyGeometryCache.has(k))bodyGeometryCache.set(k,buildBody(k>=1,k===2,k===3,k>=4,k===5));return bodyGeometryCache.get(k);}
 function syncBodyShape(model,geometry){const body=model?.getObjectByName('Sculpted seamless head and body');if(body)body.geometry=geometry;}
 // Long softly tapered ears, rounded cross-section and inset pink front surface as vertex color.
 const earProfile=[[0,0,0],[.06,.105,.080],[.15,.148,.105],[.32,.162,.115],[.54,.181,.126],[.74,.19,.132],[.85,.18,.124],[.94,.126,.09],[1,0,0]];
@@ -1152,7 +1152,9 @@ function syncArmRoots(model){
  // The three-bone lengths, weights, rest channels and leg contacts remain unchanged.
  for(const [name,side] of [['L arm',-1],['R arm',1]]){const arm=model.getObjectByName(name);if(arm)arm.position.x=side*(appearanceMode>=9?.55:appearanceMode>=7?.605:.54);}
 }
-function syncCharacterShape(model){syncBodyShape(model,firestarterHeadRig?.active&&model!==rig?bodyGeometry(appearanceMode):bodyMesh.geometry);syncPartShape(model,activeParts);syncArmRoots(model);}
+function syncCharacterShape(model){syncBodyShape(model,firestarterHeadRig?.active&&model!==rig?bodyGeometry(appearanceMode):bodyMesh.geometry);syncPartShape(model,activeParts);syncArmRoots(model);
+ if(model)for(const name of ['L arm skin','R arm skin']){const skin=model.getObjectByName(name);if(skin)skin.userData.roundedDigitTopology=adminWorld&&appearanceMode===11;}
+}
 syncPartShape(rig,activeParts);syncArmRoots(rig);
 articulatedRig.sync();
 // Clone the skeleton as well as the mesh, so neutral GLB exports never use live bones.
@@ -1209,8 +1211,14 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
    if(shader.fragmentShader.includes(marker)){
     if(adminWorld||appearanceMode>=8){
      Object.assign(shader.uniforms,appearanceUniforms);
-     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\nuniform float usagiFinal;\nuniform float usagiPlush;\n'+shader.fragmentShader;
-     shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced);
+     shader.fragmentShader='uniform float usagiVivid;\nuniform float usagiAmbientLift;\nuniform float usagiMochi;\nuniform float usagiMochiLift;\nuniform float usagiMochiWarmth;\nuniform float usagiFinal;\nuniform float usagiPlush;\nuniform float usagiDefinition;\n'+shader.fragmentShader;
+     shader.fragmentShader=shader.fragmentShader.replace(marker,enhanced+(adminWorld?`
+      if(usagiDefinition > 0.5){
+       float pale = smoothstep(0.30,0.70,dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722)));
+       float form = clamp(dot(normal,normalize(vec3(-0.40,0.72,0.57))),0.0,1.0);
+       reflectedLight.indirectDiffuse *= 1.0 - pale * (0.30 - 0.20*form);
+      }
+     `:''));
      // Tint pale cream only, before the PBR material consumes diffuseColor. Pink and ink are excluded.
      if(material!==tailMat){const colorMarker='#include <color_fragment>';shader.fragmentShader=shader.fragmentShader.replace(colorMarker,colorMarker+'\nif (usagiFinal > 0.5) { float creamLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); float creamMask = smoothstep(0.25, 0.65, creamLum) * smoothstep(0.66, 0.84, diffuseColor.g / max(0.001, diffuseColor.r)); diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.965, 0.86), creamMask); }\n');}
      // Admin-only plush: rest-space microfibres, filtered at distance; no added meshes or texture fetches.
@@ -1401,7 +1409,7 @@ function setCastExpression(i,force=false){
 }
 function setCharacterAppearance(mode){
  stopMojiriDance();
- if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8,9,10].includes(mode)||mode===appearanceMode)return false;
+ if(!adminWorld||!hasAdminAccess()||![0,1,2,3,4,5,6,7,8,9,10,11].includes(mode)||mode===appearanceMode)return false;
  const vivid=mode!==0,mochi=mode>=2,refined=mode>=3,assetKey=Math.min(mode,3);
  let assets=appearanceCache.get(assetKey);
  // Build all needed assets before committing the state; failures leave the old appearance intact.
@@ -1417,7 +1425,7 @@ function setCharacterAppearance(mode){
  earMesh.setAttribute('color',assets.ear);for(const [name,g] of activeParts)if(name.startsWith('Ear '))g.setAttribute('color',assets.ear);assets.ear.needsUpdate=true;
  if(neutralFur){neutralFur.map=assets.faces[0];neutralFur.roughnessMap=assets.roughness;neutralFur.roughness=1;neutralFur.needsUpdate=true;}
  setCastExpression(castEyeIndex,true);releaseInactiveExpressions(appearanceAssets);
- appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;appearanceUniforms.usagiPlush.value=mode===10?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
+ appearanceUniforms.usagiVivid.value=vivid?1:0;appearanceUniforms.usagiMochi.value=mode>=5?1:0;appearanceUniforms.usagiFinal.value=mode>=8?1:0;appearanceUniforms.usagiPlush.value=mode===10?1:0;appearanceUniforms.usagiDefinition.value=mode===11&&adminWorld?1:0;updateAppearanceLight();appearanceRevision++;refreshAvatarFit?.();return true;
 }
 const meditationController=createMeditationController({rig,arms,feet,ears,setEyes(w){setCastExpression(w<.18?0:w<.68?1:2);}});
 const chargeController=createChargeController({rig,arms,feet,ears,articulatedRig,setEyes(w){setCastExpression(w<.18?0:w<.88?1:2);}});
@@ -6456,9 +6464,9 @@ await mountMojiriDance();
  // Legacy master-motion diagnostics remain in their dedicated modules, not the skill menu.
 
 if(worldAccess())try{
-  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=felix-aerial-continuity-409');
+  const {installOriginalPmx}=await import('./original-pmx-local-admin.mjs?v=usagi-v2-test-418');
   let restoringTestForm=false;
-  originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),onTestCharacterSelected:id=>{if(!testFormStore.write(id))setSkillHint('테스트 캐릭터를 이 기기에 저장하지 못했습니다.');cloneResumeCharacterReady=true;resumeStoredClones();syncPoly();refreshPolyInventory();},canSwitch:()=>restoringTestForm&&adminWorld&&hasAdminAccess()||canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();
+  originalPmxTest=installOriginalPmx(T,{player,rig,stage,sourceLimbs:articulatedRig.limbs,onUsagiVersion:version=>{if(!adminWorld||!hasAdminAccess())return false;const target=version===2?11:9;return appearanceMode===target||setCharacterAppearance(target);},showTestControls:adminWorld&&hasAdminAccess(),getLeniReviewKey:()=>hasAdminAccess()?window.parent.withLeniReviewKey?.(window):'',rememberLeniReviewKey:key=>hasAdminAccess()&&window.parent.withRememberLeniReviewKey?.(window,key),onTestCharacterSelected:id=>{if(!testFormStore.write(id))setSkillHint('테스트 캐릭터를 이 기기에 저장하지 못했습니다.');cloneResumeCharacterReady=true;resumeStoredClones();syncPoly();refreshPolyInventory();},canSwitch:()=>restoringTestForm&&adminWorld&&hasAdminAccess()||canUseDoor(true)&&!seat&&!arcadeUI?.isOpen&&!formationDanceLocked()&&!polyTransformBusy,canAccess:()=>!rockActive&&worldAccess()&&(adminWorld?hasAdminAccess():santaQuest.learned),canSelect:id=>adminWorld&&hasAdminAccess()||santaQuest.learned&&reagentReady&&reagentStates[id]==='learned',canDance:()=>adminWorld&&hasAdminAccess()&&canMojiriDance(),notify:setSkillHint});await refreshReagents();
   const savedTest=testFormStore.read(),savedNormal=normalFormStore.read();
   if(savedTest&&savedTest!=='usagi'){
    restoringTestForm=true;

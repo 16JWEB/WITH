@@ -124,7 +124,7 @@ export async function readOriginalPmxZip(id,canAccess=()=>true){
 // Shared standing-height target for LENI and the Santa test model.
 const LENI_STANDING_HEIGHT=2.5;
 
-export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,onTestCharacterSelected=()=>{},sourceLimbs=null}){
+export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance=canAccess,showTestControls=true,canSelect=()=>true,canSwitch=canAccess,getLeniReviewKey=()=>'',rememberLeniReviewKey=()=>false,onTestCharacterSelected=()=>{},onUsagiVersion=()=>false,sourceLimbs=null}){
  const holder=document.createElement('div');holder.id='localPmxPanel';holder.style.cssText='position:absolute;z-index:14;top:76px;left:8px;max-width:min(310px,calc(100% - 16px));pointer-events:auto';
  const launcher=document.createElement('button');launcher.type='button';launcher.textContent='캐릭터 테스트';launcher.style.cssText='min-height:36px;padding:6px 12px;background:#654e85;color:white;border:1px solid #c7b5e2;border-radius:8px';launcher.setAttribute('aria-expanded','false');
  const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin-top:4px;padding:8px;background:#f4edf9;color:#392650;border:1px solid #bca7d3;border-radius:9px';
@@ -144,6 +144,14 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   santa.style.cssText='grid-column:1/-1;min-height:40px;padding:6px 9px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';row.append(santa);
   santa.textContent='산타 V4';
   santa.onclick=()=>void selectTestCharacter('santa');
+ }
+ if(showTestControls){
+  for(const version of [1,2]){
+   const button=document.createElement('button');button.type='button';button.textContent='우사기 V'+version;
+   button.dataset.usagiVersion=String(version);button.style.cssText='min-height:36px;padding:5px 7px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';row.append(button);
+   button.onclick=()=>{if(!canAccess()||busy||!canSwitch()){report('춤을 멈추고 안전한 바닥에서 선택해 주세요.');return;}remove();if(!onUsagiVersion(version)){report('우사기 버전 변경 실패');return;}onTestCharacterSelected('usagi');holder.dataset.usagiVersion=String(version);for(const b of row.querySelectorAll('[data-usagi-version]'))b.setAttribute('aria-pressed',String(b===button));report('우사기 V'+version+' · 비교 테스트');};
+   button.setAttribute('aria-pressed',String(version===1));
+  }
  }
  const shadowToggle=document.createElement('button');shadowToggle.type='button';shadowToggle.textContent='몸체 그림자: 끔';shadowToggle.style.cssText='grid-column:1/-1;min-height:36px;padding:4px 7px;background:#654e85;color:white;border:1px solid #ac95cf;border-radius:6px';shadowToggle.disabled=true;row.append(shadowToggle);
  reset.disabled=turn.disabled=true;
@@ -346,7 +354,7 @@ export function installOriginalPmx(T,{player,rig,stage,canAccess,notify,canDance
   }catch(e){if(e?.code==='LENI_REVIEW_KEY')reviewEntry(variant,e.message);else report('모델을 불러오지 못했어요: '+(e?.message||e));}
   finally{setBusy(false);}
  }
- reset.onclick=()=>{if(showTestControls&&canAccess()&&!busy){remove();onTestCharacterSelected('usagi');report('기존 우사기 복원');}};
+ reset.onclick=()=>{if(showTestControls&&canAccess()&&!busy){remove();onUsagiVersion(1);holder.dataset.usagiVersion='1';for(const b of row.querySelectorAll('[data-usagi-version]'))b.setAttribute('aria-pressed',String(b.dataset.usagiVersion==='1'));onTestCharacterSelected('usagi');report('기존 우사기 복원');}};
  turn.onclick=()=>{if(current&&canAccess())current.group.rotation.y+=Math.PI;};
  shadowToggle.onclick=()=>{if(!current||!canAccess())return;current.mesh.receiveShadow=!current.mesh.receiveShadow;current.tone.apply(current.mesh.receiveShadow);shadowToggle.textContent='몸체 그림자: '+(current.mesh.receiveShadow?'켬':'끔');};
  async function showModel(id,file,persist,variant='original',variantModule=null,preserve=false){

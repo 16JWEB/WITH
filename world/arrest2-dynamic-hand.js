@@ -7,6 +7,8 @@ const smooth=v=>{v=sat(v);return v*v*(3-2*v);};
 export function createDynamicHand(T,arm,side,{continuous=false}={}){
  if(![-1,1].includes(side)||arm.bones.length!==3||arm.skin.skeleton.bones.length!==3)throw Error('V3 arm / side required');
  const skin=arm.skin,original=skin.geometry,baseBones=arm.bones,wrist=baseBones[2];
+ const rounded=skin.userData.roundedDigitTopology===true;
+ if(rounded)continuous=false;
  const xyz=Array.from(original.attributes.position.array),target=xyz.slice(),indices=Array.from(original.index.array),si=Array.from(original.attributes.skinIndex.array),sw=Array.from(original.attributes.skinWeight.array);
  // Match rig-v3's fixed ring topology. Refuse incompatible geometry rather than corrupt it.
  if(original.attributes.position.count!==777||indices.length!==4464)throw Error('Unexpected V3 arm topology: '+original.attributes.position.count+'/'+indices.length);
@@ -14,7 +16,11 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
  const remove=new Set(),extra=[],digits=[],patchVertices=[],inflationDeltas=[],down=new T.Vector3(0,-1,0),wristY=-.388;
  const mirrorStart=j=>side===1?j:12-j-2;
  const patches=[{name:'thumb',r:23,j:1,len:.071,rad:.035},{name:'index',r:27,j:1,len:.075,rad:.034},{name:'middle',r:27,j:4,len:.080,rad:.035},{name:'ring',r:27,j:7,len:.075,rad:.033},{name:'pinky',r:27,j:10,len:.061,rad:.030}];
- if(continuous){
+ if(rounded){
+  // Short rounded fingers with real ring topology and a broad connected base.
+  const lengths=[.075,.090,.090,.079,.067];
+  patches.forEach((patch,i)=>{patch.len=lengths[i];patch.rad*=.93;});
+ }else if(continuous){
   const lengths=[.080,.105,.105,.073,.084];
   patches.forEach((patch,i)=>{patch.len=lengths[i];});
  }
@@ -76,11 +82,11 @@ export function createDynamicHand(T,arm,side,{continuous=false}={}){
    const ring=[],radius=p.rad*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,(f-.22)/.78),2)))*(.88+.12*Math.sin(Math.PI*f)),q=f*3,lo=Math.min(2,Math.max(0,Math.floor(q-.5))),hi=Math.min(2,lo+1),w=hi===lo?0:smooth(q-lo-.5);
    for(let k=0;k<8;k++){
     const a=start+k*Math.PI/4,open=center.clone().add(new T.Vector3(Math.cos(a)*radius,-p.len*f,Math.sin(a)*radius));
-    const closed=vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,f===.16?.28:0));
+    const closed=rounded?vec(boundary[k]).lerp(center,f).lerp(open,.36):vec(boundary[k]).lerp(center,f);ring.push(addVertex(closed,open,bidx+lo,bidx+hi,w,rounded?(f<.25?.46*(1-f/.25):0):f===.16?.28:0));
    }
    for(let k=0;k<8;k++){const n=(k+1)%8;extra.push(prev[k],prev[n],ring[k],prev[n],ring[n],ring[k]);}prev=ring;
   }
-  const tip=addVertex(center,center.clone().addScaledVector(down,p.len),bidx+2,bidx+2,0);
+  const tip=addVertex(rounded?center.clone().addScaledVector(down,p.len*.36):center,center.clone().addScaledVector(down,p.len),bidx+2,bidx+2,0);
   for(let k=0;k<8;k++)extra.push(prev[k],prev[(k+1)%8],tip);
   digits.push({name:p.name,root,bones,length:p.len,tipIndex:tip});
  }
@@ -254,10 +260,11 @@ const liveHands=new WeakMap();
 export function attachLiveUsagiHand(T,arm,side){
  const {skin}=arm;
  let saved=liveHands.get(skin);
- if(saved?.original!==skin.geometry){
+ const rounded=skin.userData.roundedDigitTopology===true;
+ if(saved?.original!==skin.geometry||saved?.rounded!==rounded){
   saved?.hand.dispose();
   const original=skin.geometry;
-  saved={original,hand:createDynamicHand(T,arm,side,{continuous:true})};
+  saved={original,rounded,hand:createDynamicHand(T,arm,side,{continuous:true})};
   liveHands.set(skin,saved);
  }else saved.hand.attach();
  return saved.hand;

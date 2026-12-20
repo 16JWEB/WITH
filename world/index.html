@@ -752,7 +752,7 @@ sceneryDetail=await upgradeScenery(T,scene,expansion.layout,obstacles,winter,com
 // District 4 canal is shared by both Christmas routes; no other support surfaces are promoted.
 if(winter){
  try{
-  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=11-canal-gold-houses');
+  const {buildStarlightCanals}=await import('./starlight-canal.mjs?v=12-string-halo');
   const canals=buildStarlightCanals(T,{compact:compactGraphics});scene.add(canals.root);
   obstacles.push(...canals.obstacles);outdoorGround.add(canals.walkableSurfaces);if(!adminWorld)groundHeightAt=outdoorGround.heightAt;
   const prior=updateWorldLights;updateWorldLights=(time,pos)=>{prior?.(time,pos);canals.update(time,pos);};

@@ -1977,7 +1977,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   housingRoom.root.add(model.root);view.setWindow(model);housingGlass.set(id,{model,view});
  }
  if(housingRoom)try{
-  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=6-window-sizes-floor'),import('./housing-window-view.mjs?v=7-real-window-landmarks')]);
+  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=7-inventory-slots'),import('./housing-window-view.mjs?v=7-real-window-landmarks')]);
   windowPlacementUI=windowPlacementModule.installHousingPlacement(T,{stage,canvas,camera,room:housingRoom,admin:adminWorld,wallet:withCoinWallet,openInventory:()=>openHousingInventory?.(),onChange:setHousingGlass,getPlacedMesh:id=>housingGlass.get(id)?.model,canInteract:()=>worldAccess()&&loading.hidden&&!doorTransition&&!document.querySelector('dialog[open]'),onModeChange:mode=>{const active=['position','select','menu'].includes(mode);if(active&&!stage.classList.contains('housing-placement-active'))clearUiInputs();stage.classList.toggle('housing-placement-active',active);}});
   const loadWindow=async id=>{
    const owned=await withCoinWallet?.readHousingWindow?.(id);
@@ -5672,24 +5672,17 @@ function makeScarf(){
    const polyCard=document.createElement('div');polyCard.className='spellbook-card';polyCard.hidden=true;const polyTitle=document.createElement('strong');polyTitle.textContent='📖 알 수 없는 책 ×1';const polyDesc=document.createElement('p');polyDesc.textContent='알 수 없는 마력이 느껴지는 오래된 책이다.';let polyRevealed=false;const polyRead=document.createElement('button');polyRead.type='button';polyRead.textContent='책 읽기';polyCard.append(polyTitle,polyDesc,polyRead);spell.append(heading,card,polyCard);const reagentCards=new Map();for(const [id,p] of Object.entries(reagentProducts)){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='🧪 '+p.name+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 해당 캐릭터로 변신하는 마법을 영구 습득합니다.';const b=document.createElement('button');b.type='button';b.textContent='시약 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||reagentStates[id]!=='owned'||reagentBusy)return;reagentBusy=true;b.disabled=true;try{const q=await withCoinWallet?.usePolymorphReagent(id);if(q?.ok){reagentStates[id]=q.state;refreshSpellbook();syncPoly();showLearned(p.name.replace(/ 시약$/,''),'시약을 사용해 변신 마법을 배웠어요.','K 스킬 → 폴리모프에서 선택할 수 있어요.');}else desc.textContent='시약 사용 실패';}finally{reagentBusy=false;b.disabled=false;if(apprenticeDialog?.open)paintReagentShop();}};c.append(title,detail,b);spell.append(c);reagentCards.set(id,c);}const cloneBookCards=new Map();
    if(clonePreviewEnabled)for(let tier=1;tier<=4;tier++){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='📖 분신술 : '+cloneTierNames[tier-1]+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 분신술 '+cloneTierNames[tier-1]+' 등급을 영구 습득합니다. 최대 분신 '+tier+'명.';const b=document.createElement('button');b.type='button';b.textContent='스킬북 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||!cloneLessonReady||cloneLessonBusy||cloneBookStates[tier-1]!=='owned'||tier!==cloneLearnedTier+1)return;cloneLessonBusy=true;b.disabled=true;try{const p=await withCoinWallet?.useCloneBook(tier);if(p?.ok){cloneBookStates=p.states;applyCloneLearned(p.tier);refreshSpellbook();showLearned('분신술 '+cloneTierNames[p.tier-1],'이제 분신을 최대 '+p.tier+'명까지 소환할 수 있어요.');}else desc.textContent='스킬북 사용 실패 · '+(p?.code||'지갑 연결 실패');}finally{cloneLessonBusy=false;b.disabled=false;if(apprenticeDialog?.open)paintCloneLessons();}};c.append(title,detail,b);spell.append(c);cloneBookCards.set(tier,c);}
    spell.append(desc);layout.before(tabs,motionTabsHost,spell,housingPanel);let active='avatar';
-   const housingModule=windowPlacementModule??await import('./housing-placement.mjs?v=5-four-walls-floor');
+   const housingModule=windowPlacementModule??await import('./housing-placement.mjs?v=7-inventory-slots');
    const housingLighting=document.createElement('section');housingLighting.id='housingLightingInventory';
    housingPanel.append(housingLighting);
    function paintHousingLighting(){
     housingLighting.replaceChildren();
     if(!housingCeiling||!housingCeilingEditor)return;
-    const items=housingCeiling.rows(),heading=document.createElement('h3');heading.textContent='천장 조명';housingLighting.append(heading);
-    for(const row of items){
-     const label=document.createElement('p');label.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0';
-     const noSale=row.starter?' · 판매 불가':'',state=row.placement?' · '+row.floor+'층 설치 중':' · 보유';
-     label.textContent=(row.label||row.name)+state+noSale;
-     if(row.floor===housingCeiling.floor){
-      const b=document.createElement('button');b.type='button';b.dataset.ceilingInventory=row.id;b.textContent=row.placement?'이동 / 회수':'배치하기';
-      b.onclick=()=>{dialog.close();housingCeilingEditor.open({id:row.id,label:row.label||row.name,placement:row.placement,others:items.filter(x=>x.id!==row.id&&x.floor===housingCeiling.floor&&x.placement).map(x=>({...x.placement,label:x.label||x.name}))});};
-      label.append(b);
-     }
-     housingLighting.append(label);
-    }
+    const items=housingCeiling.rows();
+    housingLighting.append(housingModule.renderHousingInventorySlots(document,{heading:'천장 조명',empty:'보유한 천장 조명이 없어요.',items:items.map(row=>{
+     const action=row.floor===housingCeiling.floor?()=>{dialog.close();housingCeilingEditor.open({id:row.id,label:row.label||row.name,placement:row.placement,others:items.filter(x=>x.id!==row.id&&x.floor===housingCeiling.floor&&x.placement).map(x=>({...x.placement,label:x.label||x.name}))});}:null;
+     return {kind:'light',id:row.id,label:row.label||row.name,quantity:1,state:row.placement?row.floor+'층 배치 중':'보관 중',note:[action?(row.placement?'이동 / 회수':'배치하기'):'',row.starter?'판매 불가':''].filter(Boolean).join(' · '),action,marker:'ceilingInventory'};
+    })}));
    }
    housingCeiling?.subscribe(paintHousingLighting);
    const housingOptions={host:housingPanel,isShown:()=>dialog.open&&active==='housing',closeInventory:()=>dialog.close()};

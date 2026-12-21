@@ -4,9 +4,9 @@ import {neonPairPlan,neonEarlyPairOffset} from './neon-pair-plan.mjs?v=neon-reve
 import {FIRESTARTER_TRACK} from './dance-motion-catalog.mjs';
 export const NEON_SHOP_DUET='neon-shop-duet';
 export const tracks={firestarter:FIRESTARTER_TRACK,arrest:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'},arrest2:{duration:41.2,audio:'./assets/motion/arrest-41s.m4a'}};
-export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canDuetAccess=()=>false,duetTracks={},dirty,status,currentCharacter,onPlaybackState=()=>{}}){
- const isPair=id=>id===NEON_SHOP_DUET;
- const isDuetDance=id=>Object.hasOwn(duetTracks,id)||isPair(id);
+export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canDuetAccess=()=>false,duetTracks={},shopPlans={},dirty,status,currentCharacter,onPlaybackState=()=>{}}){
+ const isGroup=id=>id===NEON_SHOP_DUET||Object.hasOwn(shopPlans,id);
+ const isDuetDance=id=>Object.hasOwn(duetTracks,id)||isGroup(id);
  const availableTracks={...tracks,...duetTracks};
  const a=duetTracks['duet-a'],b=duetTracks['duet-b'];
  if(a&&b&&a.audio===b.audio&&a.duration===b.duration)availableTracks[NEON_SHOP_DUET]=a;
@@ -29,9 +29,10 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
  toggle.onclick=()=>playing?pause():play();
  seek.oninput=()=>{if(!selected||loading)return;at=Number(seek.value);try{audio.currentTime=at;}catch{}last=performance.now();apply(at);update();};
  audio.addEventListener('error',()=>{if(selected){silent=true;status('음원 연결 실패 · 무음 미리보기');}});
- async function bindPair(createDancePose,canPlay){
-  const plan=neonPairPlan('A',1);
-  const cast=[],stage=new T.Group();stage.name='NEON shop preview pair';scene.add(stage);
+ async function bindGroup(id,createDancePose,canPlay){
+  const neon=id===NEON_SHOP_DUET;
+  const plan=neon?neonPairPlan('A',1):shopPlans[id];
+  const cast=[],stage=new T.Group();stage.name='Shop-only preview cast';scene.add(stage);
   function dispose(){
    for(const actor of cast.reverse())try{actor.pose?.dispose();}finally{actor.target.dispose();}
    stage.removeFromParent();
@@ -44,12 +45,12 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
     const actor={target,carrier,role,offset:i===0?[0,0]:plan.offsets[i-1],pose:null};cast.push(actor);
     actor.pose=await createDancePose(T,{id:role,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,floorRoot:target.floorRoot??target.original.parent,groundHeightAt:()=>0,canPlay});
    }
-   if(cast[0].target.id!==cast[1].target.id)throw Error('미리보기 중 캐릭터가 변경됐어요.');
+   if(cast.some(actor=>actor.target.id!==cast[0].target.id))throw Error('미리보기 중 캐릭터가 변경됐어요.');
    return {id:cast[0].target.id,label:cast[0].target.label,group:stage,
     get rendering(){return cast.map(({target,role})=>({id:target.id,role,group:target.group}));},
     apply(t){
      for(const {carrier,pose,role,offset} of cast){
-      const [dx,dz]=neonEarlyPairOffset(role,t);carrier.position.set(offset[0]+dx,0,offset[1]+dz);carrier.updateWorldMatrix(true,true);
+      const [dx,dz]=neon?neonEarlyPairOffset(role,t):[0,0];carrier.position.set(offset[0]+dx,0,offset[1]+dz);carrier.updateWorldMatrix(true,true);
       pose.apply(Math.min(t,pose.duration));
      }
     },dispose};
@@ -61,13 +62,13 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
   audio.src=new URL(availableTracks[id].audio,import.meta.url).href;
   const activation=requestAudio(id==='firestarter'||isDuetDance(id));
   try{
-   if(isPair(id)){
+   if(isGroup(id)){
     const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
     const canPlay=()=>token===serial&&allowed();
     if(!canPlay())return;
-    const pair=await bindPair(createDancePose,canPlay);
-    if(!canPlay()){pair.dispose();return;}
-    nativeFirestarter=pair;characterLabel=pair.label+' · 듀엣';
+    const group=await bindGroup(id,createDancePose,canPlay);
+    if(!canPlay()){group.dispose();return;}
+    nativeFirestarter=group;characterLabel=group.label+(group.rendering.length===5?' · 5인 군무':' · 듀엣');
    }else if(id==='firestarter'||id==='arrest2'||isDuetDance(id)){
     const target=currentCharacter?.();if(!target)throw Error('현재 캐릭터 미리보기 연결 실패');
     characterLabel=target.label;let pose;
@@ -89,7 +90,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
    loading=false;toggle.disabled=seek.disabled=false;apply(0);
    const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;target.updateMatrixWorld(true);
    const box=new T.Box3().setFromObject(target),v=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());
-   if(Number.isFinite(v.y)&&v.y>.05)fit={radius:Math.max(.2,v.y*(isPair(id)?1.00:.62),v.x*.68,v.z*.72),y:c.y,dx:c.x-target.position.x,dz:c.z-target.position.z};
+   if(Number.isFinite(v.y)&&v.y>.05)fit={radius:Math.max(.2,v.y*(isGroup(id)?1.00:.62),v.x*(shopPlans[id]?.roles.length===5?.83:.68),v.z*.72),y:c.y,dx:c.x-target.position.x,dz:c.z-target.position.z};
    await activation;if(token!==serial||!canAccess())return;
    at=0;try{audio.currentTime=0;}catch{}last=performance.now();playing=true;
    if(id==='firestarter'||isDuetDance(id)){audio.muted=false;audio.volume=1;if(!silent&&(audio.paused||audio.ended))void requestAudio();}

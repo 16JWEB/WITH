@@ -80,7 +80,7 @@ try{
  let inv=await openDance();
  assert.equal(await hidden(inv).count(),0);
  assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.65');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.66');
  await inv.evaluate(el=>el.close());
  const publicShop=await openAcademy();
  assert.equal(await hidden(publicShop).count(),0);
@@ -89,15 +89,34 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.27');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.29');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  await w.locator('#academyNpcAction').click();
  const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();
- const row=hidden(shop);assert.equal(await row.count(),1);assert.deepEqual(await row.locator('[data-dance-preview]').allTextContents(),['A','B','C','D','E']);
- await row.getByRole('button',{name:'잇츠미 E 미리보기'}).click();
- await af.waitForFunction(()=>window.__shopActors().actors[0]?.role==='itsme-E'&&window.__shopActors().time>.2,null,{timeout:45000});
+ const row=hidden(shop);assert.equal(await row.count(),1);
+ async function expectCast(roles){
+  await af.waitForFunction(expected=>{const s=window.__shopActors();return s.time>.15&&s.actors.length===expected.length&&s.actors.every((a,i)=>a.role===expected[i]&&a.skinned);},roles,{timeout:45000});
+  assert.equal((await af.evaluate(()=>window.__shopActors())).worldClones,0);
+ }
+ for(const role of ['A','B','C','D','E']){
+  await row.locator('[data-dance-preview="itsme-'+role+'"]').click();
+  await expectCast(['itsme-'+role]);
+ }
+ await row.getByRole('button',{name:'듀엣',exact:true}).click();
+ await row.getByRole('combobox',{name:'듀엣 첫 배역'}).selectOption('E');
+ await row.getByRole('combobox',{name:'듀엣 둘째 배역'}).selectOption('E');
+ assert.ok(await row.getByRole('button',{name:'듀엣 재생',exact:true}).isDisabled());
+ await row.getByRole('combobox',{name:'듀엣 둘째 배역'}).selectOption('C');
+ await row.getByRole('button',{name:'듀엣 재생',exact:true}).click();
+ await expectCast(['itsme-E','itsme-C']);
+ await row.getByRole('button',{name:'5인 군무',exact:true}).click();
+ await expectCast(['itsme-A','itsme-B','itsme-C','itsme-D','itsme-E']);
+ await shop.locator('.dance-transport input[type=range]').evaluate(el=>{el.value='138.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await af.waitForFunction(()=>{const s=window.__shopActors();return s.time>=138.7&&s.actors.length===5;},null,{timeout:10000});
+ console.log('Test shop: all solos, selectable duet, 5 unique roles, transport and no world clones.');
  await shop.getByRole('button',{name:'닫기',exact:true}).click();
+ await af.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
  const states=async expected=>{
    await w.locator('html[data-duet-state="playing"],html[data-duet-state="error"]').waitFor({state:'attached',timeout:60000});
    assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing',await w.locator('html').getAttribute('data-duet-error')??'');

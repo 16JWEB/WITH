@@ -76,8 +76,8 @@ try{
  };
  const wallet=()=>frame.evaluate(async()=>{const {createWorldWallet}=await import('/world/with-coin.js?v=neon-ab-paid1');const w=createWorldWallet({canAccess:()=>true});try{return await w.readDanceOwnership();}finally{w.dispose();}});
  let inv=await openDance();
- assert(await inv.getByRole('button',{name:'NEON A',exact:true}).isDisabled());
- assert(await inv.getByRole('button',{name:'NEON B',exact:true}).isDisabled());
+ await inv.getByText('보유한 춤이 없습니다.',{exact:true}).waitFor();
+ assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
  assert.equal(await inv.locator('[data-tab="clone"]').count(),1);
  await frame.evaluate(()=>window.__directNeon());
  assert.notEqual(await w.locator('html').getAttribute('data-duet-state'),'playing');
@@ -120,6 +120,8 @@ try{
  await shop.getByRole('button',{name:'닫기',exact:true}).click();
  await frame.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
  inv=await openDance();
+ await inv.locator('[data-dance-id="neon"]').waitFor();
+ assert.equal(await inv.locator('[data-dance-id="neon"]').count(),1);
  await inv.getByRole('button',{name:'듀엣',exact:true}).click();
  await inv.getByText('듀엣을 추려면 분신이 필요해요.').waitFor();
  assert.equal(await inv.getByRole('button',{name:'내가 A',exact:true}).count(),0);

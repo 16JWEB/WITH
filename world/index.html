@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=admin-entry-coins-426':'./with-world-version.mjs?v=neon-shop-264-423');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=admin-entry-coins-426':'./with-world-version.mjs?v=neon-owned-inventory-265');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -2347,16 +2347,16 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!academyMode&&!worldDanceCharacterAllowed()&&!releasedNeon){const info=document.createElement("div");info.className="motion-pending";info.textContent="현재 캐릭터의 공용 안무 골격 등록이 필요합니다.";list.append(info);return;}
   const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
   const allowedFor=id=>allowed&&!!id;
-  if(releasedNeon&&Object.keys(DUET_TRACKS).length===2){
+  const inventoryNeonOwned=allowed||danceOwnershipReady&&ownsDance(NEON_BUNDLE_ID);
+  if(releasedNeon&&Object.keys(DUET_TRACKS).length===2&&inventoryNeonOwned){
    const row=document.createElement('div');row.className='dance-product-row';row.dataset.danceId='neon';
    const title=document.createElement('strong');title.textContent='NEON';
-   const owned=allowed||danceOwnershipReady&&ownsDance(NEON_BUNDLE_ID);
-   const note=document.createElement('small');note.textContent=owned?(allowed?'':'듀엣은 분신 1명 또는 3명 소환 후 가능'):danceOwnershipError?'보유 여부를 확인하지 못했어요. 춤 탭을 다시 눌러 주세요.':danceOwnershipLoading?'보유 여부 확인 중':'모션 아카데미에서 A/B 묶음 구매 · '+NEON_BUNDLE_PRICE.toLocaleString('ko-KR')+' 위드코인';
+   const note=document.createElement('small');note.textContent=allowed?'':'듀엣은 분신 1명 또는 3명 소환 후 가능';
    const controls=document.createElement('div');controls.className='dance-product-controls';
    const roleControls=document.createElement('div');roleControls.className='dance-product-controls';roleControls.hidden=true;
    roleControls.setAttribute('role','group');roleControls.setAttribute('aria-label','NEON 듀엣 배역');
    for(const seat of ['A','B']){
-    const play=document.createElement('button');play.type='button';play.textContent=seat;play.setAttribute('aria-label','NEON '+seat);play.disabled=!owned;
+    const play=document.createElement('button');play.type='button';play.textContent=seat;play.setAttribute('aria-label','NEON '+seat);
     play.onclick=()=>{const id='duet-'+seat.toLowerCase();if(!neonWorldAccess(id))return;panel.closest('#avatarInventory')?.close();clearUiInputs();playWorldDance?.(id);};
     controls.append(play);
    }
@@ -2372,11 +2372,16 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     };roleControls.append(button);
    }
    roleControls.style.cssText='grid-column:1 / -1;grid-row:2;justify-content:flex-end;display:none;padding-top:3px';
-   toggle.onclick=()=>{const hint=panel.querySelector('[data-error]');if(!allowed&&!cloneFormation){hint.textContent='듀엣을 추려면 분신이 필요해요.';return;}if(!owned){hint.textContent='NEON A/B 묶음을 먼저 구매해 주세요.';return;}if(!neonDuetAccess()){hint.textContent='분신을 1명 또는 3명 소환한 뒤 선택해 주세요.';return;}hint.textContent='';const open=roleControls.hidden;roleControls.style.display=open?'flex':'none';roleControls.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+   toggle.onclick=()=>{const hint=panel.querySelector('[data-error]');if(!allowed&&!cloneFormation){hint.textContent='듀엣을 추려면 분신이 필요해요.';return;}if(!neonDuetAccess()){hint.textContent='분신을 1명 또는 3명 소환한 뒤 선택해 주세요.';return;}hint.textContent='';const open=roleControls.hidden;roleControls.style.display=open?'flex':'none';roleControls.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
    controls.append(toggle);}
    row.append(title,controls,roleControls);if(note.textContent)row.append(note);list.append(row);
   }
-  if(!allowed&&!academyMode)return;
+  if(!allowed&&!academyMode){
+   if(releasedNeon&&!inventoryNeonOwned){
+    const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);
+   }
+   return;
+  }
   if(!academyMode){
    const visibleOwned=Object.entries(DANCE_PRODUCTS).filter(([id])=>id!=='arrest'&&ownsDance(id)); // Same ownership predicate as shop; keep legacy receipts.
    if(!visibleOwned.length){if(allowed)return;const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);return;}

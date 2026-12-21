@@ -10,7 +10,8 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mut
 const root=process.cwd(),origin='http://127.0.0.1:18788';
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.m4a':'audio/mp4','.svg':'image/svg+xml'};
 try{
- const ctx=await browser.newContext({viewport:{width:1100,height:800}});
+ const mobile=process.argv.includes('--mobile');
+ const ctx=await browser.newContext(mobile?{viewport:{width:400,height:785},hasTouch:true,isMobile:true,deviceScaleFactor:1}:{viewport:{width:1100,height:800}});
  const route=async r=>{
   const u=new URL(r.request().url());
   const send=async (f)=>{
@@ -80,7 +81,7 @@ try{
  let inv=await openDance();
  assert.equal(await hidden(inv).count(),0);
  assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.66');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.68');
  await inv.evaluate(el=>el.close());
  const publicShop=await openAcademy();
  assert.equal(await hidden(publicShop).count(),0);
@@ -89,12 +90,24 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.29');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.32');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  await w.locator('#academyNpcAction').click();
  const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();
  const row=hidden(shop);assert.equal(await row.count(),1);
+ async function visibleRole(picker,value){
+   assert.ok(await picker.isVisible());
+   assert.equal(await picker.inputValue(),value);
+   const style=await picker.evaluate(el=>{
+     const c=getComputedStyle(el),arrow=el.nextElementSibling,a=getComputedStyle(arrow),p=el.getBoundingClientRect(),r=arrow.getBoundingClientRect();
+     return {appearance:c.appearance,fg:c.color,bg:c.backgroundColor,contentWidth:el.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight),height:p.height,arrow:a.borderRightStyle,arrowWidth:r.width,aria:arrow.getAttribute('aria-hidden'),arrowTarget:a.pointerEvents,inBounds:r.right<p.right&&r.left>p.left&&p.right<=innerWidth};
+   });
+   assert.equal(style.appearance,'none');assert.notEqual(style.fg,style.bg);
+   assert.ok(style.contentWidth>=18&&style.height>=38,JSON.stringify(style));
+   assert.ok(style.arrow==='solid'&&style.arrowWidth>4&&style.aria==='true'&&style.arrowTarget==='none'&&style.inBounds,JSON.stringify(style));
+ }
+
  async function expectCast(roles){
   await af.waitForFunction(expected=>{const s=window.__shopActors();return s.time>.15&&s.actors.length===expected.length&&s.actors.every((a,i)=>a.role===expected[i]&&a.skinned);},roles,{timeout:45000});
   assert.equal((await af.evaluate(()=>window.__shopActors())).worldClones,0);
@@ -104,6 +117,9 @@ try{
   await expectCast(['itsme-'+role]);
  }
  await row.getByRole('button',{name:'듀엣',exact:true}).click();
+ await visibleRole(row.locator('select').nth(0),'A');
+ await visibleRole(row.locator('select').nth(1),'B');
+
  await row.getByRole('combobox',{name:'듀엣 첫 배역'}).selectOption('E');
  await row.getByRole('combobox',{name:'듀엣 둘째 배역'}).selectOption('E');
  assert.ok(await row.getByRole('button',{name:'듀엣 재생',exact:true}).isDisabled());
@@ -131,9 +147,17 @@ try{
  await states([]);console.log("Solo passed");
  assert.equal(await af.evaluate(()=>window.__itsClones(1)),1);
  inv=await adminDance();await hidden(inv).getByRole('button',{name:'듀엣',exact:true}).click();
+ let roles=hidden(inv).locator('select');
+ await visibleRole(roles.nth(0),'A');await visibleRole(roles.nth(1),'B');
+ if(!mobile){await roles.nth(0).focus();await roles.nth(0).press('ArrowDown');await visibleRole(roles.nth(0),'B');await roles.nth(0).press('ArrowUp');}
+ else{await roles.nth(0).selectOption('C');await visibleRole(roles.nth(0),'C');await roles.nth(0).selectOption('A');}
+ await visibleRole(roles.nth(0),'A');
+
  await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B']);console.log('Duet passed');
  assert.equal(await af.evaluate(()=>window.__itsClones(4)),4);
  inv=await adminDance();await hidden(inv).getByRole('button',{name:'5인 군무',exact:true}).click();
+ roles=hidden(inv).locator('select');await visibleRole(roles.nth(0),'A');assert.ok(await roles.nth(1).isHidden());
+
  await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B','itsme-C','itsme-D','itsme-E']);
  assert.deepEqual(errors,[]);
  console.log('Verified locked public visibility and retained paid NEON shop; admin preview, solo, duet and five unique roles at source tail.');

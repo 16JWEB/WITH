@@ -172,17 +172,21 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   if(academyMode){b.dataset.dancePreview=id;b.dataset.previewLabel=k;}
   b.setAttribute('aria-label','잇츠미 '+k+(academyMode?' 미리보기':' 춤추기'));
  }
+ const setup=document.createElement('div');setup.hidden=true;setup.className='itsme-role-controls';
+ function role(label,index){
+  const field=document.createElement('label');field.className='itsme-role-field';
+  const caption=document.createElement('span');caption.textContent=label;
+  const choice=document.createElement('span');choice.className='itsme-role-choice';
+  const picker=document.createElement('select');picker.className='itsme-role-picker';picker.setAttribute('aria-label',label);
+  for(const name of names)picker.add(new Option(name,name));
+  picker.selectedIndex=index;
+  const chevron=document.createElement('span');chevron.className='itsme-role-chevron';chevron.setAttribute('aria-hidden','true');
+  choice.append(picker,chevron);field.append(caption,choice);setup.append(field);return picker;
+ }
  if(academyMode){
-  const setup=document.createElement('div');setup.hidden=true;setup.style.cssText='flex-wrap:wrap;align-items:center;gap:6px';
-  const roles=[];
-  for(const [label,index] of [['듀엣 첫 배역',0],['듀엣 둘째 배역',1]]){
-   const field=document.createElement('label');field.textContent=label+' ';
-   const picker=document.createElement('select');picker.setAttribute('aria-label',label);
-   for(const k of names)picker.add(new Option(k,k));
-   picker.selectedIndex=index;field.append(picker);setup.append(field);roles.push(picker);
-  }
+  const roles=[['듀엣 첫 배역',0],['듀엣 둘째 배역',1]].map(([label,index])=>role(label,index));
   const [first,second]=roles;
-  const duet=button('듀엣',()=>{setup.hidden=!setup.hidden;setup.style.display=setup.hidden?'none':'flex';duet.setAttribute('aria-expanded',String(!setup.hidden));});
+  const duet=button('듀엣',()=>{setup.hidden=!setup.hidden;duet.setAttribute('aria-expanded',String(!setup.hidden));});
   duet.setAttribute('aria-expanded','false');
   const start=document.createElement('button');start.type='button';start.textContent='듀엣 재생';start.dataset.previewLabel=start.textContent;
   const syncDuet=()=>{start.disabled=first.value===second.value;start.dataset.dancePreview=shopDuetId(first.value,second.value);start.setAttribute('aria-pressed','false');};
@@ -192,17 +196,11 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   const group=button('5인 군무',()=>select(shopGroupId));group.dataset.dancePreview=shopGroupId;group.dataset.previewLabel=group.textContent;
   row.append(setup);
  }else{
-  const setup=document.createElement('div');setup.hidden=true;row.append(setup);
-  function role(label,index){
-   const box=document.createElement('label');box.textContent=label+' ';
-   const select=document.createElement('select');select.setAttribute('aria-label',label);
-   for(const name of names)select.add(new Option(name,name));
-   select.selectedIndex=index;box.append(select);setup.append(box);return select;
-  }
+  row.append(setup);
   const me=role('내 역할',0),other=role('분신',1);
   const begin=document.createElement('button');begin.type='button';begin.textContent='함께 추기';setup.append(begin);
   function mode(count){
-   setup.hidden=false;other.parentElement.hidden=count===4;
+   setup.hidden=false;other.closest('label').hidden=count===4;
    begin.onclick=()=>{
     if(cloneCount()!==count)return notify('먼저 분신 '+count+'명을 소환해 주세요.');
     const p=plan(me.value,other.value,count);

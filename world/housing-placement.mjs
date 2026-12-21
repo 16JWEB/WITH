@@ -91,6 +91,41 @@ const messages={'other-floor':'다른 층에 배치된 물품은 그 층에서 �
 };
 function make(doc,tag,text){const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function btn(doc,text,act){const b=make(doc,'button',text);b.type='button';b.addEventListener('click',act);return b;}
+const slotIcons=Object.freeze({window:'▦',light:'✦'});
+export function renderHousingInventorySlots(doc,{heading,empty,items}){
+ const el=make(doc,'section'),h=make(doc,'h3',heading);
+ el.className='housing-slot-section';el.append(h);
+ if(!doc.getElementById('housingSlotStyles')){
+  const css=make(doc,'style');css.id='housingSlotStyles';
+  css.textContent=`
+   .housing-slot-section{margin:0 0 12px}
+   .housing-slot-section>h3{margin:8px 0;font-size:16px}
+   .housing-slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(92px,100%),1fr));gap:8px}
+   .housing-slot-grid>.housing-slot{box-sizing:border-box;position:relative;display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;min-height:102px;padding:10px 4px 6px;border:1px solid #ae93d3;border-radius:10px;background:#eee5fa;color:#402b58;text-align:center;font:inherit;overflow-wrap:anywhere}
+   .housing-slot-grid>button.housing-slot{cursor:pointer}
+   .housing-slot-grid>button.housing-slot:is(:hover,:focus-visible){border-color:#7452ac;outline:2px solid #ad88ef;outline-offset:-2px;background:#f6efff}
+   .housing-slot-icon{font-size:26px;line-height:1.15;color:#625388}
+   .housing-slot-name{font-size:13px;font-weight:800;line-height:1.25}
+   .housing-slot-meta{font-size:11px;line-height:1.25;color:#56436d}
+   .housing-slot-count{position:absolute;right:4px;top:4px;background:#665188;color:#fff;border-radius:999px;padding:1px 4px;font-size:10px;font-weight:800}
+  `;
+  doc.head.append(css);
+ }
+ if(!items.length){el.append(make(doc,'p',empty));return el;}
+ const grid=make(doc,'div');grid.className='housing-slot-grid';el.append(grid);
+ for(const item of items){
+  const tile=item.action?btn(doc,undefined,item.action):make(doc,'div');
+  tile.className='housing-slot';
+  if(item.action)tile.setAttribute('aria-label',[item.label,item.state,item.note,'×'+item.quantity].filter(Boolean).join(' · '));
+  if(item.marker)tile.dataset[item.marker]=item.id;
+  const icon=make(doc,'span',slotIcons[item.kind]);icon.className='housing-slot-icon';icon.setAttribute('aria-hidden','true');
+  const title=make(doc,'strong',item.label);title.className='housing-slot-name';
+  const quantity=make(doc,'span','×'+item.quantity);quantity.className='housing-slot-count';
+  const meta=make(doc,'span',[item.state,item.note].filter(Boolean).join(' · '));meta.className='housing-slot-meta';
+  tile.append(icon,title,quantity,meta);grid.append(tile);
+ }
+ return el;
+}
 export function mountHousingInventory({host,storage=()=>globalThis.localStorage,admin=false,room,wallet,world,closeInventory=()=>{},isShown=()=>true}){
  const doc=host.ownerDocument,body=make(doc,'div'),status=make(doc,'p');
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
@@ -101,26 +136,20 @@ export function mountHousingInventory({host,storage=()=>globalThis.localStorage,
    try{return {product,result:await wallet?.readHousingWindow?.(product.id)};}catch{return {product,result:null};}
   }));
   if(ticket!==sequence||!isShown())return false;
-  const section=(heading,empty,buttons)=>{
-   const el=make(doc,'section'),h=make(doc,'h3',heading);h.style.cssText='margin:12px 0 6px;font-size:16px';
-   el.append(h,...(buttons.length?buttons:[make(doc,'p',empty)]));return el;
-  };
   const stored=[],placed=[];
   for(const {product,result} of records){
    if(!result?.ok){status.textContent=messages.inventory;return false;}
    const current=readPlacementState(storage,admin,room,result.cycle,product.id);
    if(!current.ok){status.textContent=messages[current.reason]??messages.storage;return false;}
    if(!result.owned)continue;
-   if(current.elsewhere){placed.push(make(doc,'p',product.label+' · '+current.elsewhere+'층에 설치됨'));continue;}
-   const nodeLabel=product.label+(current.placement?' · 이동 / 회수':' ×1');
-   const target=current.placement?placed:stored;
-   if(!world){target.push(make(doc,'p',nodeLabel));continue;}
-   const pick=btn(doc,nodeLabel,()=>{closeInventory();if(current.placement)world.select(current.placement,result.cycle);else world.start(null,result.cycle,product.id);});
-   pick.dataset.housingOwnedItem=product.id;pick.style.cssText='min-height:44px;width:100%;font-weight:750';target.push(pick);
+   const inUse=!!(current.placement||current.elsewhere);
+   const state=current.elsewhere?current.elsewhere+'층에 배치됨':current.placement?(room.housingFloor??1)+'층 배치 중':'보관 중';
+   const action=world&&!current.elsewhere?()=>{closeInventory();if(current.placement)world.select(current.placement,result.cycle);else world.start(null,result.cycle,product.id);}:null;
+   (inUse?placed:stored).push({kind:'window',id:product.id,label:product.label,quantity:1,state,note:action?(inUse?'이동 / 회수':'배치하기'):'',action,marker:'housingOwnedItem'});
   }
   body.replaceChildren(
-   section('보유 물품','배치할 수 있는 물품이 없어요. 하우징 상점에서 구매할 수 있어요.',stored),
-   section('배치된 물품','아직 배치된 물품이 없어요.',placed));
+   renderHousingInventorySlots(doc,{heading:'보유 창문',empty:'배치할 수 있는 물품이 없어요. 하우징 관리봇이 판매하고 있어요.',items:stored}),
+   renderHousingInventorySlots(doc,{heading:'배치된 창문',empty:'아직 배치된 물품이 없어요.',items:placed}));
   status.textContent=world?'':'별빛운하 주택 안에서 배치하거나 회수할 수 있어요.';return true;
  }};
 }

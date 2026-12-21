@@ -74,7 +74,24 @@ try{
  assert.equal(await inv.getByRole('button',{name:'분신 1개',exact:true}).count(),0);
  await inv.evaluate(el=>el.close());
  // Fixture only: stand in for already completing Santa's legitimate lesson in this test profile.
- await frame.evaluate(()=>localStorage.setItem('WITH.world.santa-poly.v1','learned'));
+ await frame.evaluate(()=>{
+   localStorage.setItem('WITH.world.santa-poly.v1','received');
+   localStorage.setItem('WITH.world.portal-spellbook.v1','received');
+  });
+  inv=await openBag();
+  await inv.getByRole('button',{name:/^\uc77c\ubc18 \uc544\uc774\ud15c/}).click();
+  await inv.locator('[data-general-item=polymorph-book]').click();
+  await inv.getByRole('button',{name:'\ucc45 \uc77d\uae30',exact:true}).click();
+  await inv.getByRole('button',{name:'\ub9c8\ubc95 \ubc30\uc6b0\uae30',exact:true}).click();
+  await w.locator('#portalLearnedTitle').getByText(/\ud3f4\ub9ac\ubaa8\ud504/).waitFor();
+  await w.locator('#portalLearnedDialog button').click();
+  assert.equal(await inv.locator('[data-general-item=polymorph-book]').count(),0);
+  await inv.locator('[data-general-item=portal-book]').click();
+  await inv.getByRole('button',{name:/\ub9c8\ubc95\uc11c \uc77d\uace0/}).click();
+  await w.locator('#portalLearnedTitle').getByText(/\uc21c\uac04\uc774\ub3d9/).waitFor();
+  await w.locator('#portalLearnedDialog button').click();
+  assert.equal(await inv.locator('[data-general-item=portal-book]').count(),0);
+  await inv.evaluate(el=>el.close());
  assert((await wallet('credit')).ok);
  await openApprentice();await ap.locator('[data-clone-lessons]').waitFor({state:'visible'});
  const lessons=ap.locator('[data-lesson-list] .apprentice-product');
@@ -95,7 +112,10 @@ try{
  assert.equal((await wallet('skip')).code,'prerequisite');assert(await tier2.isDisabled());
 
  inv=w.locator('#avatarInventory');
- await inv.getByRole('button',{name:'\uC2A4\uD0AC\uBD81 \uC0AC\uC6A9',exact:true}).waitFor();
+ await inv.locator('[data-general-item=clone-1]').waitFor();
+ assert.equal(await inv.locator('.general-item-slot').count(),8);
+ assert.equal(await inv.getByRole('button',{name:'\uC2A4\uD0AC\uBD81 \uC0AC\uC6A9',exact:true}).isVisible(),false);
+ await inv.locator('[data-general-item=clone-1]').click();
  assert.equal(await inv.getAttribute('data-inventory-tab'),'general');
  let a=await ap.boundingBox(),b=await inv.boundingBox();
  assert.ok(a.x+a.width<=b.x+1,JSON.stringify({a,b}));
@@ -103,10 +123,34 @@ try{
  await page.mouse.move(h.x+14,h.y+7);await page.mouse.down();await page.mouse.move(h.x+40,h.y+29,{steps:5});await page.mouse.up();
  assert.ok((await ap.boundingBox()).x>a.x+8);
  await inv.getByRole('button',{name:'\uC2A4\uD0AC\uBD81 \uC0AC\uC6A9',exact:true}).click();
- await inv.getByText(/\uBD84\uC2E0\uC220 \uC785\uBB38 \uC2B5\uB4DD \uC644\uB8CC/).waitFor();
+ await w.locator('#portalLearnedTitle').getByText(/\uBD84\uC2E0\uC220 \uC785\uBB38 \uC2B5\uB4DD \uC644\uB8CC/).waitFor();
+ await w.locator('#portalLearnedDialog button').click();
  assert.equal((await wallet()).tier,1);
  assert.ok(await tier2.isEnabled());
  assert.equal(await ap.isVisible(),true);
+
+  const preview=ap.locator('.reagent-preview-panel');
+  await ap.locator('[data-reagent=leni] button.apprentice-preview').click();
+  try{await preview.locator('canvas').waitFor({state:'visible',timeout:20000});}
+  catch(e){console.log(await preview.textContent(),await ap.locator('[data-reagent-status]').textContent(),errors);throw e;}
+  const view=await preview.locator('.reagent-preview-view').boundingBox();
+  assert.ok(view.height<=156&&view.height>=92,JSON.stringify(view));
+  await page.mouse.move(view.x+view.width*.5,view.y+view.height*.5);
+  await page.mouse.down();await page.mouse.move(view.x+view.width*.5+22,view.y+view.height*.5+8,{steps:4});await page.mouse.up();
+  await preview.locator('button').first().click();
+  await preview.waitFor({state:'hidden'});
+  await ap.locator('[data-reagent=felix] button.apprentice-preview').click();
+  await preview.locator('canvas').waitFor({state:'visible',timeout:20000});
+  await preview.locator('button').first().click();
+  await preview.waitFor({state:'hidden'});
+  const reagent=ap.locator('[data-reagent=leni] button.apprentice-buy');
+  await reagent.click();
+  await w.locator('#withGameConfirmAccept').click();
+  await inv.locator('[data-general-item=reagent-leni]').click();
+  await inv.getByRole('button',{name:'\uc2dc\uc57d \uc0ac\uc6a9',exact:true}).click();
+  await w.locator('#portalLearnedTitle').getByText(/\ub808\ub2c8/).waitFor();
+  await w.locator('#portalLearnedDialog button').click();
+  assert.equal(await inv.locator('[data-general-item=reagent-leni]').count(),0);
  await page.setViewportSize({width:390,height:800});
  await page.waitForTimeout(250);
  a=await ap.boundingBox();b=await inv.boundingBox();

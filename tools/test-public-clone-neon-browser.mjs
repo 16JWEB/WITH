@@ -90,8 +90,10 @@ try{
  let state=await wallet();assert.equal(state.balance,6500);assert.equal(state.tier,0);assert.equal(state.states[0],'owned');assert((await wallet('duplicate')).duplicate);
  assert.equal((await wallet('skip')).code,'prerequisite');assert(await tier2.isDisabled());
  inv=w.locator('#avatarInventory');
+ await inv.locator('[data-general-item=clone-1]').click();
  await inv.getByRole('button',{name:'스킬북 사용',exact:true}).click();
- await inv.getByText(/분신술 입문 습득 완료/).waitFor();
+ await w.locator('#portalLearnedTitle').getByText(/분신술 입문 습득 완료/).waitFor();
+ await w.locator('#portalLearnedDialog button').click();
  state=await wallet();assert.equal(state.balance,6500);assert.equal(state.tier,1);assert.equal(state.states[0],'learned');
  await ap.getByRole('button',{name:'대화 마치기',exact:true}).click();
  inv=await openBag();

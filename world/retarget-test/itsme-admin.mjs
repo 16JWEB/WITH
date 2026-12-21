@@ -180,6 +180,8 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   const picker=document.createElement('select');picker.className='itsme-role-picker';picker.setAttribute('aria-label',label);
   for(const name of names)picker.add(new Option(name,name));
   picker.selectedIndex=index;
+  // The inventory consumes navigation keys for the world; let the select handle its own keys.
+  picker.addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')||['Home','End','PageUp','PageDown',' '].includes(e.key))e.stopPropagation();});
   const chevron=document.createElement('span');chevron.className='itsme-role-chevron';chevron.setAttribute('aria-hidden','true');
   choice.append(picker,chevron);field.append(caption,choice);setup.append(field);return picker;
  }

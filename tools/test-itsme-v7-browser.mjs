@@ -80,7 +80,7 @@ try{
  let inv=await openDance();
  assert.equal(await hidden(inv).count(),0);
  assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.65');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.66');
  await inv.evaluate(el=>el.close());
  const publicShop=await openAcademy();
  assert.equal(await hidden(publicShop).count(),0);
@@ -89,7 +89,7 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.27');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.29');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  await w.locator('#academyNpcAction').click();

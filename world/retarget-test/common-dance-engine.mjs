@@ -12,7 +12,8 @@ import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
- const master=Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id];
+ const itsme=/^itsme-[A-E]$/.test(id)?await import('./itsme-admin.mjs?v=itsme-427'):null;
+ const master=itsme?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);
  assertMeasuredDanceRigBinding(profile,original);
@@ -22,8 +23,8 @@ export async function createDancePose(T,options){
  if(master.rules==='arrest2'){
   const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=retarget-421');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
- }else if(master.rules==='firestarter'){
-  const clip=options.clip??await loadFirestarterMotion();
+ }else if(itsme||master.rules==='firestarter'){
+  const clip=itsme?await itsme.motion(id):options.clip??await loadFirestarterMotion();
   if(!canPlay())throw Error('안무 재생 준비 중 취소');
   const bind=()=>bindSharedLandmarkPose(T,{...options,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
@@ -38,6 +39,9 @@ export async function createDancePose(T,options){
   pose.apply=t=>{attachments.sync();apply(t);attachments.deform();};
   pose.dispose=()=>{try{dispose();}finally{attachments.dispose();}};
  }
- try{return bindDanceFloor(T,pose,options,profile);}
+ try{
+  const bound=bindDanceFloor(T,pose,options,profile);
+  return itsme?itsme.detail(T,bound,await itsme.motion(id),options,profile):bound;
+ }
  catch(error){pose.dispose();throw error;}
 }

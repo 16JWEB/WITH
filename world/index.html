@@ -191,7 +191,7 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
     "shared-dance-retarget.mjs":["", "?v=common-dance-369"],
   };
   for(const [file,versions] of Object.entries(routes)){
-   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v=retarget-421';
+   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v='+(['common-dance-engine.mjs','duet-motion-admin.mjs'].includes(file)?'itsme-427':'retarget-421');
   }
  }
  const element=document.createElement('script');
@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=admin-entry-coins-426':'./with-world-version.mjs?v=neon-owned-inventory-265');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-427':'./with-world-version.mjs?v=neon-owned-inventory-265');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1589,7 +1589,7 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   if(!formationDanceClock)throw Error('공용 군무 시간축이 준비되지 않았습니다.');
   updateFormationClones();if(!prepareDanceFormation(id,false,duetPlan?.offsets)){if(duetPlan)throw Error(skillHint.textContent);return false;}
   const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-step-rollback-401');
-  const [shoulder,palmReach]=duetPlan?await Promise.all([
+  const [shoulder,palmReach]=duetPlan&&!duetPlan.itsme?await Promise.all([
    import('./neon-shoulder-reach.mjs?v=neon-planted-389'),
    import('./neon-palm-reach.mjs?v=neon-axis-389'),
   ]):[null,null];
@@ -1801,11 +1801,14 @@ async function startArrest2Test(){
 }
 function formationDanceLocked(dance=null){return firestarterLoading||arrest2Loading||!!arrest2TestDance?.active||itemIdleBlocked(mojiriDance?.active,inventoryDanceRepeat,originalPmxTest?.dancing,dance);}
 async function startDuetTest(id,duetPlan=null,{neonPolish=true}={}){
- const state=document.documentElement.dataset,track=DUET_TRACKS[id],characterId=originalPmxTest?.selected||'usagi';
- if(!track||!neonWorldAccess(id)||(duetPlan&&!neonDuetAccess())||!canMojiriDance(id)){setSkillHint('듀엣: 지상에서 이동과 분신을 멈추고 다시 눌러 주세요.');return;}
+ const song=itsmeTrack(id);
+ if(song)neonPolish=false;
+ const validPlan=()=>song?!!itsmeTrack(id)&&(!duetPlan||duetPlan.itsme):neonWorldAccess(id)&&(!duetPlan||neonDuetAccess());
+ const state=document.documentElement.dataset,track=song||DUET_TRACKS[id],characterId=originalPmxTest?.selected||'usagi';
+ if(!track||!validPlan()||!canMojiriDance(id)){setSkillHint('듀엣: 지상에서 이동과 분신을 멈추고 다시 눌러 주세요.');return;}
  if(!hasDanceRigProfile(characterId)){setSkillHint('듀엣: 캐릭터 골격 연결 준비 중');return;}
  const token=++arrest2TestToken,original=originalPmxTest?.motionRig??rig;
- const canPlay=()=>token===arrest2TestToken&&canMojiriDance(id)&&(!duetPlan||(neonDuetAccess()&&cloneFormation===duetPlan.roles.length-1))&&(originalPmxTest?.motionRig??rig)===original;
+ const canPlay=()=>token===arrest2TestToken&&canMojiriDance(id)&&validPlan()&&(!duetPlan||cloneFormation===duetPlan.roles.length-1)&&(originalPmxTest?.motionRig??rig)===original;
  arrest2Loading=true;pendingDuetId=id;state.duetState='loading';state.duetId=id;state.duetCharacter=characterId;delete state.duetError;syncDanceHeldItems?.(true);
  let audio=null,session=null;
  const fail=error=>{state.duetState='error';state.duetError=error?.message||String(error);setSkillHint('듀엣 재생 실패: '+state.duetError);arrest2Notice('듀엣 재생 실패: '+state.duetError);};
@@ -1816,7 +1819,7 @@ async function startDuetTest(id,duetPlan=null,{neonPolish=true}={}){
   session=await startDuet(T,{id,original,characterId,limbs:articulatedRig.limbs,groundHeightAt,stageYaw:duetPlan?neonMidStageYaw(danceFormationLock):undefined,canPlay,primedAudio:audio,primedPlay,neonPolish,loop:true,onError:fail,onStop:()=>{if(token===arrest2TestToken){state.duetState='stopped';if(duetPlan){clearSharedFormationPoses();danceFormationLock=null;formationDanceFrame=formationDanceClock?.stop()??null;}syncDanceHeldItems?.(false);}}});
   if(!canPlay())throw Error('재생 준비 중 취소');
   watchDanceFinish(audio,{canPlay,loop:true,finished:()=>footsteps.noteDance({duet:!!duetPlan})});
-  arrest2TestDance=session;state.duetState='playing';state.neonOpeningPalms=neonPolish?'candidate':'stock';status.textContent=duetPlan?'NEON 듀엣':track.name+' 춤';oldStatus=status.textContent;
+  arrest2TestDance=session;state.duetState='playing';state.neonOpeningPalms=neonPolish?'candidate':'stock';status.textContent=song&&duetPlan?'잇츠미 · '+duetPlan.roles.map(k=>k.slice(-1)).join(' + '):duetPlan?'NEON 듀엣':track.name+' 춤';oldStatus=status.textContent;
  }catch(error){session?.stop();if(audio){audio.pause();audio.removeAttribute('src');audio.load();}if(token===arrest2TestToken){clearSharedFormationPoses();syncDanceHeldItems?.(false);fail(error);}}
  finally{if(token===arrest2TestToken){arrest2Loading=false;pendingDuetId=null;}}
 }
@@ -2097,8 +2100,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
+ const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-427').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
+ const itsmeTrack=id=>itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.tracks,id)?itsme.tracks[id]:null;
  const NEON_SHOP_DUET='neon-shop-duet';
- const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id);
+ const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!itsmeTrack(id);
  const canInlineShopPreview=id=>shopNeonPreview(id)?academyDanceAccess()&&neonRigAvailable():worldDanceCharacterAllowed();
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){
@@ -2376,6 +2381,16 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    controls.append(toggle);}
    row.append(title,controls,roleControls);if(note.textContent)row.append(note);list.append(row);
   }
+  if(itsme&&allowed&&worldDanceCharacterAllowed())itsme.addRow(list,{
+   academyMode,cloneCount:()=>cloneFormation,
+   notify:msg=>{panel.querySelector('[data-error]').textContent=msg;},
+   select:id=>{if(itsmeTrack(id))void playInlineDance?.(id);},
+   play:(id,plan=null)=>{
+    if(!itsmeTrack(id)||!worldDanceCharacterAllowed())return;
+    panel.closest('#avatarInventory')?.close();clearUiInputs();stopMojiriDance();
+    void startDuetTest(id,plan,{neonPolish:false});
+   }
+  });
   if(!allowed&&!academyMode){
    if(releasedNeon&&!inventoryNeonOwned){
     const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);
@@ -5975,14 +5990,14 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import('./motion-dance-inline-admin.mjs?v=neon-shop-pair1'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import(adminWorld?'./motion-dance-inline-admin.mjs?v=itsme-427':'./motion-dance-inline-admin.mjs?v=neon-shop-pair1'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!academyPreviewMode||!worldAccess()||!canInlineShopPreview(id)||!(['firestarter','arrest2'].includes(id)||shopNeonPreview(id)))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
      resetPreviewItemIdle();previewIdleAt=previewIdleAge=0;clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:options=>{clearIdleCharacterPreview();return currentArrest2Preview(options);},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess()&&academyDanceAccess(),canDuetAccess:()=>canInlineShopPreview(NEON_SHOP_DUET),duetTracks:DUET_TRACKS,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:options=>{clearIdleCharacterPreview();return currentArrest2Preview(options);},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess()&&academyDanceAccess(),canDuetAccess:()=>canInlineShopPreview(NEON_SHOP_DUET),duetTracks:itsme?{...DUET_TRACKS,...itsme.tracks}:DUET_TRACKS,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}

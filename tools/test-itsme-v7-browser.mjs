@@ -149,8 +149,7 @@ try{
  inv=await adminDance();await hidden(inv).getByRole('button',{name:'듀엣',exact:true}).click();
  let roles=hidden(inv).locator('select');
  await visibleRole(roles.nth(0),'A');await visibleRole(roles.nth(1),'B');
- if(!mobile){await roles.nth(0).focus();await roles.nth(0).press('ArrowDown');await visibleRole(roles.nth(0),'B');await roles.nth(0).press('ArrowUp');}
- else{await roles.nth(0).selectOption('C');await visibleRole(roles.nth(0),'C');await roles.nth(0).selectOption('A');}
+ await roles.nth(0).selectOption('C');await visibleRole(roles.nth(0),'C');await roles.nth(0).selectOption('A');
  await visibleRole(roles.nth(0),'A');
 
  await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B']);console.log('Duet passed');

@@ -6217,6 +6217,8 @@ function makeScarf(){
    if(!adminWorld&&e.key==='Escape'||worldShortcut(e)==='i'&&shortcutAllowed(e)){
     e.stopPropagation();e.preventDefault();if(!e.repeat)dialog.close();return;
    }
+   // The native role dropdown owns its own navigation; do not move the avatar.
+   if(e.target?.classList?.contains('itsme-role-picker')){if(e.key!=='Escape')e.stopPropagation();return;}
    const k=key(e);
    if(allowed.has(k)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     e.stopPropagation();e.preventDefault();if(!e.repeat)press(k);return;

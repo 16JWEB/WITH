@@ -180,18 +180,6 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   const picker=document.createElement('select');picker.className='itsme-role-picker';picker.setAttribute('aria-label',label);
   for(const name of names)picker.add(new Option(name,name));
   picker.selectedIndex=index;
-  // Keep role navigation inside the inventory instead of sending it to the world.
-  picker.addEventListener('keydown',e=>{
-   if(e.altKey||e.ctrlKey||e.metaKey)return;
-   const next={ArrowUp:picker.selectedIndex-1,ArrowDown:picker.selectedIndex+1,Home:0,End:picker.options.length-1}[e.key];
-   if(next===undefined){if(e.key===' ')e.stopPropagation();return;}
-   e.preventDefault();e.stopPropagation();
-   const index=Math.max(0,Math.min(picker.options.length-1,next));
-   if(index===picker.selectedIndex)return;
-   picker.selectedIndex=index;
-   picker.dispatchEvent(new Event('input',{bubbles:true}));
-   picker.dispatchEvent(new Event('change',{bubbles:true}));
-  });
   const chevron=document.createElement('span');chevron.className='itsme-role-chevron';chevron.setAttribute('aria-hidden','true');
   choice.append(picker,chevron);field.append(caption,choice);setup.append(field);return picker;
  }

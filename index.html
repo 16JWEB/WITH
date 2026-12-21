@@ -109,7 +109,7 @@ function captureLeniReviewLink(){
 }
 captureLeniReviewLink();
 const requested=()=>{const hash=location.hash.slice(1);return ['admin-motion','admin-rig'].includes(hash)?'admin-world':Object.hasOwn(views,hash)?hash:'home';};
-const frames={stable:null,test:null};const slots={stable:$('stableGameSlot'),test:$('testGameSlot')};const paths={stable:'games/stable/abc.html?uiTheme=1',test:'games/test/abc.html?uiTheme=1'};
+const frames={stable:null,test:null};const slots={stable:$('stableGameSlot'),test:$('testGameSlot')};const paths={stable:'games/stable/abc.html?uiTheme=1',test:'games/test/abc.html?uiTheme=1&v=ingame-confirm-1'};
 const kindFor=k=>k==='abc'?'stable':k==='admin-abc'?'test':null;
 window.withGameAccess=kind=>kind==='stable'||(kind==='test'&&unlocked&&adminRoutes.has(requested()));
  let adminWorldFrame=null;

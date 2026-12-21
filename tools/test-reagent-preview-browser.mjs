@@ -19,8 +19,8 @@ import {createReagentPreview} from '/world/polymorph-reagent-preview-admin.mjs';
 let frames=0,disposed=0;
 class Renderer extends three.WebGLRenderer {
  constructor(options){super(options);const render=this.render,dispose=this.dispose;this.render=(scene,camera)=>{
-  render(scene,camera);const [x,y,z]=camera.position.toArray();window.sample={x,y,z,d:camera.position.length(),aspect:camera.aspect,offsetX:camera.view.offsetX,offsetY:camera.view.offsetY,count:++frames};};
-  this.dispose=()=>{disposed++;dispose();};
+  render.call(this,scene,camera);const [x,y,z]=camera.position.toArray();window.sample={x,y,z,d:camera.position.length(),aspect:camera.aspect,offsetX:camera.view.offsetX,offsetY:camera.view.offsetY,count:++frames};};
+  this.dispose=()=>{disposed++;dispose.call(this);};
  }
 }
 const preview=createReagentPreview({...three,WebGLRenderer:Renderer},{host:document.querySelector('#preview'),canAccess:()=>true});

@@ -2100,10 +2100,10 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
- const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-427').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
+ const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-shop-groups1').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
  const itsmeTrack=id=>itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.tracks,id)?itsme.tracks[id]:null;
  const NEON_SHOP_DUET='neon-shop-duet';
- const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!itsmeTrack(id);
+ const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!itsmeTrack(id)||!!itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.shopPlans,id);
  const canInlineShopPreview=id=>shopNeonPreview(id)?academyDanceAccess()&&neonRigAvailable():worldDanceCharacterAllowed();
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){
@@ -2384,7 +2384,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(itsme&&allowed&&worldDanceCharacterAllowed())itsme.addRow(list,{
    academyMode,cloneCount:()=>cloneFormation,
    notify:msg=>{panel.querySelector('[data-error]').textContent=msg;},
-   select:id=>{if(itsmeTrack(id))void playInlineDance?.(id);},
+   select:id=>{if(itsmeTrack(id)||danceCatalogAccess()&&Object.hasOwn(itsme.shopPlans,id))void playInlineDance?.(id);},
    play:(id,plan=null)=>{
     if(!itsmeTrack(id)||!worldDanceCharacterAllowed())return;
     panel.closest('#avatarInventory')?.close();clearUiInputs();stopMojiriDance();
@@ -5990,14 +5990,14 @@ function makeScarf(){
    previewStatus.textContent=p.target.label+' · '+({idle:'대기',walk:'걷기',dash:'대시',prep:'도약 준비',air:'대시점프',land:'착지',release:'감속'})[stage];
   }
   let inlineDanceFactory=null;
-   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import(adminWorld?'./motion-dance-inline-admin.mjs?v=itsme-427':'./motion-dance-inline-admin.mjs?v=neon-shop-pair1'));}catch(e){console.warn('Dance preview module unavailable',e);}
+   if(worldAccess())try{({createInlineDance:inlineDanceFactory}=await import(adminWorld?'./motion-dance-inline-admin.mjs?v=itsme-shop-groups1':'./motion-dance-inline-admin.mjs?v=neon-shop-pair1'));}catch(e){console.warn('Dance preview module unavailable',e);}
    stopInlineDance=()=>{inlineDanceRequest++;inlineDance?.clear();if(idleCharacterPreview)previewRig.visible=false;};
    playInlineDance=async id=>{
     const ticket=++inlineDanceRequest;try{
      if(!previewActive||!academyPreviewMode||!worldAccess()||!canInlineShopPreview(id)||!(['firestarter','arrest2'].includes(id)||shopNeonPreview(id)))return;if(rockActive){previewStatus.textContent='현재 변신 상태에서는 안무를 사용할 수 없습니다.';return;}
      resetPreviewItemIdle();previewIdleAt=previewIdleAge=0;clearNativePreview();syncIdleCharacterPreview();
      if(!inlineDance){if(!inlineDanceFactory)throw Error('춤 모듈을 불러오지 못했습니다.');if(ticket!==inlineDanceRequest||!previewActive||motionTab!=='dance')return;
-      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:options=>{clearIdleCharacterPreview();return currentArrest2Preview(options);},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess()&&academyDanceAccess(),canDuetAccess:()=>canInlineShopPreview(NEON_SHOP_DUET),duetTracks:itsme?{...DUET_TRACKS,...itsme.tracks}:DUET_TRACKS,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
+      inlineDance=inlineDanceFactory(T,{scene:previewScene,rig:previewRig,prepare:prepareMotionPreview,reset:resetMotionPose,host:previewSection,currentCharacter:options=>{clearIdleCharacterPreview();return currentArrest2Preview(options);},canAccess:()=>previewActive&&academyPreviewMode&&motionTab==='dance'&&worldAccess()&&academyDanceAccess(),canDuetAccess:()=>canInlineShopPreview(NEON_SHOP_DUET),duetTracks:itsme?{...DUET_TRACKS,...itsme.tracks,...itsme.shopTracks}:DUET_TRACKS,shopPlans:itsme?.shopPlans,dirty:()=>{previewDirty=true;},status:s=>{previewStatus.textContent=s;},onPlaybackState:setShopPreviewState});
      }
      if(ticket===inlineDanceRequest)await inlineDance.select(id);
     }catch(e){previewStatus.textContent='안무 미리보기 오류: '+e.message;}

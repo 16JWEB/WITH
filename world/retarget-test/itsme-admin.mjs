@@ -68,6 +68,13 @@ export function plan(lead,partner,count){
  const [x,z]=entries[lead].slot;
  return {itsme:true,roles:group.map(k=>'itsme-'+k),offsets:group.slice(1).map(k=>[entries[k].slot[0]-x,entries[k].slot[1]-z])};
 }
+const shopDuetId=(lead,partner)=>'itsme-shop-duet-'+lead+'-'+partner;
+const shopGroupId='itsme-shop-group';
+export const shopPlans=Object.freeze(Object.fromEntries([
+ ...names.flatMap(lead=>names.filter(partner=>lead!==partner).map(partner=>[shopDuetId(lead,partner),plan(lead,partner,1)])),
+ [shopGroupId,plan('A','B',4)],
+]));
+export const shopTracks=Object.freeze(Object.fromEntries(Object.entries(shopPlans).map(([id,group])=>[id,tracks[group.roles[0]]])));
 const cache=new Map();
 export async function motion(id){
  if(!Object.hasOwn(tracks,id))throw Error('잇츠미 역할 확인 필요');
@@ -165,7 +172,26 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   if(academyMode){b.dataset.dancePreview=id;b.dataset.previewLabel=k;}
   b.setAttribute('aria-label','잇츠미 '+k+(academyMode?' 미리보기':' 춤추기'));
  }
- if(!academyMode){
+ if(academyMode){
+  const setup=document.createElement('div');setup.hidden=true;setup.style.cssText='flex-wrap:wrap;align-items:center;gap:6px';
+  const roles=[];
+  for(const [label,index] of [['듀엣 첫 배역',0],['듀엣 둘째 배역',1]]){
+   const field=document.createElement('label');field.textContent=label+' ';
+   const picker=document.createElement('select');picker.setAttribute('aria-label',label);
+   for(const k of names)picker.add(new Option(k,k));
+   picker.selectedIndex=index;field.append(picker);setup.append(field);roles.push(picker);
+  }
+  const [first,second]=roles;
+  const duet=button('듀엣',()=>{setup.hidden=!setup.hidden;setup.style.display=setup.hidden?'none':'flex';duet.setAttribute('aria-expanded',String(!setup.hidden));});
+  duet.setAttribute('aria-expanded','false');
+  const start=document.createElement('button');start.type='button';start.textContent='듀엣 재생';start.dataset.previewLabel=start.textContent;
+  const syncDuet=()=>{start.disabled=first.value===second.value;start.dataset.dancePreview=shopDuetId(first.value,second.value);start.setAttribute('aria-pressed','false');};
+  for(const picker of roles)picker.addEventListener('change',syncDuet);
+  start.onclick=()=>{if(!start.disabled)select(start.dataset.dancePreview);};
+  syncDuet();setup.append(start);
+  const group=button('5인 군무',()=>select(shopGroupId));group.dataset.dancePreview=shopGroupId;group.dataset.previewLabel=group.textContent;
+  row.append(setup);
+ }else{
   const setup=document.createElement('div');setup.hidden=true;row.append(setup);
   function role(label,index){
    const box=document.createElement('label');box.textContent=label+' ';

@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=game-dialogs-430':'./with-world-version.mjs?v=game-dialogs-267');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=inventory-slots-431':'./with-world-version.mjs?v=inventory-slots-268');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';

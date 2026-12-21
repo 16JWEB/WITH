@@ -32,7 +32,7 @@ async function context(options){
  await ctx.route('**/*',async route=>{
   const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:fixture});
-  const dir=u.pathname.startsWith('/three/')?vendor:root,f=path.resolve(dir,'.'+decodeURIComponent(u.pathname));
+  const dir=u.pathname.startsWith('/three/')?path.resolve(vendor):root,f=path.resolve(dir,'.'+decodeURIComponent(u.pathname));
   if(!f.startsWith(dir+path.sep))return route.abort();
   try{return await route.fulfill({contentType:/\.(?:mjs|js)$/.test(f)?'application/javascript':'application/octet-stream',body:await fs.readFile(f)});}
   catch(e){return route.fulfill({status:404,body:e.message});}
@@ -47,7 +47,7 @@ const sample=p=>p.evaluate(()=>window.sample);
 const next=(p,last)=>p.waitForFunction(n=>window.sample?.count>n,last.count);
 async function open(p,id){
  const last=await sample(p);
- await p.locator('#'+id).click();await p.locator(canvas).waitFor({timeout:40000});
+ await p.locator('#'+id).click();await p.locator(canvas).waitFor({timeout:40000}).catch(async e=>{console.log(await p.locator(panel).allTextContents());throw e;});
  await p.waitForFunction(n=>window.sample?.count>n,last?.count||0);
  const box=await p.locator(canvas).boundingBox(),camera=await sample(p);
  assert.ok(Math.abs(camera.aspect-box.width/box.height)<.02,'camera aspect matches the canvas');

@@ -40,11 +40,25 @@ if(arcade){
  function viewport(){document.documentElement.style.setProperty('--with-game-viewport-height',innerHeight+'px');document.documentElement.dataset.withLandscape=String(innerWidth>innerHeight);}
  viewport();window.addEventListener('resize',viewport,{passive:true});
  document.querySelector('#gameView .sub').textContent='ABC SONG · '+arcade.name+(continuous?' · '+({'normal':'1.0','hard':'1.5','hell':'2.0'}[arcade.mode])+'× 연속 재생':' · 기존 연습 모드');
- const b=document.createElement('button');b.type='button';b.id='arcadeReturn';b.className='arcade-return';b.textContent='메뉴로 돌아가기';b.hidden=false;b.addEventListener('click',()=>{
+ const b=document.createElement('button');b.type='button';b.id='arcadeReturn';b.className='arcade-return';b.textContent='메뉴로 돌아가기';b.hidden=false;b.addEventListener('click',async()=>{
+  if(rewardBusy||disposed||b.disabled)return;
+  const generation=rewardGeneration,active=state==='falling'||state==='waiting';if(active)$('pause').click();
   if(rewardBusy)return;
-  const active=state==='falling'||state==='waiting';if(active)$('pause').click();
-  if(rewardBusy)return;
-  if(isPlaying()&&!confirm('진행 중인 게임을 종료하고 난이도 선택 메뉴로 돌아갈까요? 이번 게임의 보상은 지급되지 않습니다.')){if(active&&state==='paused')$('pause').click();return;}
+  if(isPlaying()){
+   b.disabled=true;
+   const promptedState=state;
+   let accepted=false;
+   try{
+    const {confirmInGame}=await import('../../world/world-confirmation.mjs?v=1');
+    if(disposed||generation!==rewardGeneration||rewardBusy||state!==promptedState)return;
+    accepted=await confirmInGame({title:'난이도 선택 메뉴로 돌아갈까요?',message:'진행 중인 게임의 보상은 지급되지 않습니다.',confirmLabel:'게임 종료'});
+   }catch(error){console.error('Unable to open the in-game confirmation',error);}
+   finally{
+    b.disabled=false;
+    if(!accepted&&!disposed&&generation===rewardGeneration&&!rewardBusy&&active&&state==='paused')$('pause').click();
+   }
+   if(!accepted||disposed||generation!==rewardGeneration||rewardBusy||state!==promptedState)return;
+  }
   if(!arcCall('withArcadeMenuReturn')&&!isPlaying())arcCall('withArcadeHardwareBack');
  });document.querySelector('#gameView .controls').append(b);
  const reward=document.createElement('div');reward.id='arcadeReward';reward.hidden=true;reward.setAttribute('role','status');reward.setAttribute('aria-live','polite');reward.innerHTML='<img src="../../world/with-coin.svg" alt=""><div><strong id="arcadeRewardSummary"></strong><small id="arcadeRewardDetail"></small></div><button type="button" id="arcadeRewardRetry" hidden>보상 다시 저장</button>';document.querySelector('#gameView .play-panel').after(reward);

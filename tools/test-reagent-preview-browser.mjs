@@ -42,7 +42,7 @@ async function context(options){
 const canvas='.reagent-preview-view canvas';
 const panel='.reagent-preview-panel';
 const view='.reagent-preview-view';
-const close=p=>p.locator(panel+' header button');
+const close=p=>p.locator(panel).getByRole('button',{name:'변신 시약 미리보기 닫기',exact:true});
 const sample=p=>p.evaluate(()=>window.sample);
 const next=(p,last)=>p.waitForFunction(n=>window.sample?.count>n,last.count);
 async function open(p,id){

@@ -128,6 +128,21 @@ try{
  assert.equal((await wallet()).tier,1);
  assert.ok(await tier2.isEnabled());
  assert.equal(await ap.isVisible(),true);
+
+  const preview=ap.locator('.reagent-preview-panel');
+  await ap.locator('[data-reagent=leni] button.apprentice-preview').click();
+  try{await preview.locator('canvas').waitFor({state:'visible',timeout:20000});}
+  catch(e){console.log(await preview.textContent(),await ap.locator('[data-reagent-status]').textContent(),errors);throw e;}
+  const view=await preview.locator('.reagent-preview-view').boundingBox();
+  assert.ok(view.height<=156&&view.height>=92,JSON.stringify(view));
+  await page.mouse.move(view.x+view.width*.5,view.y+view.height*.5);
+  await page.mouse.down();await page.mouse.move(view.x+view.width*.5+22,view.y+view.height*.5+8,{steps:4});await page.mouse.up();
+  await preview.locator('button').first().click();
+  await preview.waitFor({state:'hidden'});
+  await ap.locator('[data-reagent=felix] button.apprentice-preview').click();
+  await preview.locator('canvas').waitFor({state:'visible',timeout:20000});
+  await preview.locator('button').first().click();
+  await preview.waitFor({state:'hidden'});
   const reagent=ap.locator('[data-reagent=leni] button.apprentice-buy');
   await reagent.click();
   await w.locator('#withGameConfirmAccept').click();

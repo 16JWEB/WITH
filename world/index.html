@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=inventory-slots-431':'./with-world-version.mjs?v=inventory-slots-268');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-role-picker-432':'./with-world-version.mjs?v=inventory-slots-268');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -2100,7 +2100,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
- const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-shop-groups1').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
+ const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-role-picker-432').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
  const itsmeTrack=id=>itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.tracks,id)?itsme.tracks[id]:null;
  const NEON_SHOP_DUET='neon-shop-duet';
  const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!itsmeTrack(id)||!!itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.shopPlans,id);
@@ -2557,6 +2557,14 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    .with-motion-panel [data-tabs]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px 0}
    .with-motion-panel .motion-row{display:flex;flex-direction:column;gap:5px;padding:8px 3px;border-bottom:1px solid #dcd0eb;color:#30233f}
    .with-motion-panel .motion-row strong{font-size:13px;font-weight:750}.motion-row-controls{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+   html body .itsme-role-controls{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center}
+   html body .itsme-role-controls[hidden],html body .itsme-role-field[hidden]{display:none}
+   html body .itsme-role-field{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#49345f;font-weight:700}
+   html body .itsme-role-choice{position:relative;display:inline-flex;flex:0 0 56px}
+   html body .with-motion-panel .itsme-role-picker,html body .itsme-role-picker{box-sizing:border-box;appearance:none;-webkit-appearance:none;flex:none;width:56px;min-width:56px;min-height:40px;margin:0;padding:4px 22px 4px 10px;border:1px solid #a18abf;border-radius:8px;background:#fff;color:#34234d;-webkit-text-fill-color:#34234d;line-height:normal;font-size:14px;font-weight:800;cursor:pointer}
+   html body .itsme-role-picker option{background:#fff;color:#34234d}
+   html body .itsme-role-picker:focus-visible{outline:2px solid #705492;outline-offset:2px}
+   html body .itsme-role-chevron{position:absolute;top:50%;right:9px;width:7px;height:7px;border-right:2px solid #594373;border-bottom:2px solid #594373;transform:translateY(-70%) rotate(45deg);pointer-events:none}
    html body .with-motion-panel select{flex:1 1 80px;min-width:0;width:0;min-height:32px;background:#fff;color:#30233f;border:1px solid #bba8d7;border-radius:8px;font-size:12px;font-weight:700;padding:3px}
    .with-motion-panel .motion-preview-play{font-size:11px;white-space:nowrap}.with-motion-panel [data-error]{font-size:12px;color:#94344b}.with-motion-panel [data-error]:empty{display:none}
    .motion-pending{padding:20px 4px;text-align:center;font-size:15px;font-weight:800;color:#49325e}
@@ -6209,6 +6217,8 @@ function makeScarf(){
    if(!adminWorld&&e.key==='Escape'||worldShortcut(e)==='i'&&shortcutAllowed(e)){
     e.stopPropagation();e.preventDefault();if(!e.repeat)dialog.close();return;
    }
+   // The native role dropdown owns its own navigation; do not move the avatar.
+   if(e.target?.classList?.contains('itsme-role-picker')){if(e.key!=='Escape')e.stopPropagation();return;}
    const k=key(e);
    if(allowed.has(k)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     e.stopPropagation();e.preventDefault();if(!e.repeat)press(k);return;

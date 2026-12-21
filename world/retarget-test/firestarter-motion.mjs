@@ -520,6 +520,52 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
         }
         const shoulderWidth=position(m.upperArmL).distanceTo(position(m.upperArmR));
         clearance?.apply(seconds,{protectSide:side=>support[2]>.05||position(side.arm[2]).y<=ground+shoulderWidth*.8});
+        // The outside dancers rise before crossing; the centre keeps the knee accent.
+        // Lift the hip only to what the planted leg can reach and keep shoe positions.
+        const crossWeight=bandWeight(clip.beforeCrossUpright);
+        if(crossWeight>0&&soleHeight){
+            const anchors=feet.map((f,i)=>{
+                const ankle=position(f.ankle),m0=soleHeight(i),g=groundHeightAt?.(ankle.x,ankle.z);
+                return {ankle,gap:m0-(Number.isFinite(g)?g:ground),w:support[i]};
+            });
+            const weights=anchors.map(a=>T.MathUtils.smoothstep(a.w,.12,.58)*(1-T.MathUtils.smoothstep(Math.abs(a.gap),.016,.067)));
+            const locked=anchors.map((_,i)=>weights[i]>.001?i:-1).filter(i=>i>=0);
+            let lift=Infinity;
+            for(const i of locked){
+                const f=feet[i],h=position(f.hip),target=anchors[i].ankle;
+                const L=h.distanceTo(position(f.knee)),S=position(f.knee).distanceTo(target);
+                const dx=h.x-target.x,dz=h.z-target.z,c=Math.cos(T.MathUtils.degToRad(13));
+                const cap=target.y+Math.sqrt(Math.max(0,L*L+S*S+2*L*S*c-dx*dx-dz*dz))-h.y;
+                lift=Math.min(lift,T.MathUtils.lerp(.075,cap,weights[i]));
+            }
+            if(locked.length&&lift>.001){
+                floorRoot.position.y+=Math.min(.075,lift)*crossWeight*Math.max(...weights)/parentScale;
+                rig.updateWorldMatrix(true,true);
+                for(const i of locked){
+                    const f=feet[i];
+                    plantFoot(T,f.hip,f.knee,f.ankle,anchors[i].ankle,weights[i]);
+                }
+                rig.updateWorldMatrix(true,true);
+            }
+        }
+        // The third support byte means body-floor choreography, not flight.
+        // A separately reviewed jump uses both lifted source soles and released foot locks.
+        if(clip.authoredJumpWindow&&soleHeight&&frame>clip.authoredJumpWindow[0]&&frame<clip.authoredJumpWindow[1]){
+            const active=bandWeight([3464,3470,3484,3490]);
+            const release=1-T.MathUtils.smoothstep(Math.max(support[0],support[1]),.02,.25);
+            const ref=Math.max(0,Math.min(.17,authoredLift*.85));
+            if(active*release>0&&ref>.018){
+                const gap=Math.min(...feet.map((f,i)=>{
+                    const at=position(f.ankle),surface=groundHeightAt?.(at.x,at.z);
+                    return soleHeight(i)-(Number.isFinite(surface)?surface:ground);
+                }));
+                if(Number.isFinite(gap)&&gap<ref){
+                    floorRoot.position.y+=Math.min(.10,ref-gap)*active*release/parentScale;
+                    rig.updateWorldMatrix(true,true);
+                }
+            }
+        }
+
         limbClearance?.apply(seconds);
         rig.updateWorldMatrix(true,true);rig.skeleton?.update();
     },dispose(){clearance?.reset();restore();}};

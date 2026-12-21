@@ -68,7 +68,7 @@ export async function startDuet(T,{id,original,characterId,limbs,groundHeightAt,
         active=false;audio.loop=false;audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src');audio.load();pose?.dispose();onStop();
     }
     try{
-        const {createDancePose}=await import('./common-dance-engine.mjs?v=itsme-opening-434');
+        const {createDancePose}=await import('./common-dance-engine.mjs?v=itsme-group-v2-435');
         pose=await createDancePose(T,{id,original,characterId,limbs,groundHeightAt,stageYaw,canPlay,neonPolish});
         const error=await primedPlay;if(error)throw error;
         if(!canPlay())throw Error('듀엣 재생이 취소되었습니다.');

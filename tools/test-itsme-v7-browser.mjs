@@ -1,0 +1,121 @@
+
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const pw=process.env.WITH_BROWSER_DEPS,three=process.env.WITH_TEST_DEPS;
+if(!pw||!three)throw Error('Set WITH_BROWSER_DEPS and WITH_TEST_DEPS to the established dependencies');
+const {chromium}=createRequire(path.join(pw,'fixture.cjs'))('playwright');
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=d3d11','--autoplay-policy=user-gesture-required']});
+const root=process.cwd(),origin='http://127.0.0.1:18788';
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.m4a':'audio/mp4','.svg':'image/svg+xml'};
+try{
+ const ctx=await browser.newContext({viewport:{width:1100,height:800}});
+ const route=async r=>{
+  const u=new URL(r.request().url());
+  const send=async (f)=>{
+   let body=await fs.readFile(f);
+   if(u.pathname==='/world/'){
+    const src=body.toString('utf8'),start=" touchInteract.addEventListener('click',()=>{";
+    assert(src.includes(start));
+    const near="window.__itsQA=()=>({time:arrest2TestDance?.time??0,roles:formationClones.filter(c=>c.sharedPose).map(c=>c.sharedRole)});window.__itsClones=n=>{cloneLessonReady=true;cloneLearnedTier=4;cloneSettings.count=n;selectCloneGroup(cloneGroup(cloneSettings.formation));setCloneFormation(n);return cloneFormation;};window.__itsSeek=t=>{const a=window.__itsAudio;if(!a)return null;a.currentTime=t;return {duration:a.duration};};const ItsTestAudio=window.Audio;window.Audio=new Proxy(ItsTestAudio,{construct(target,args){const a=Reflect.construct(target,args);if(String(args[0]).includes('ITSME_S.m4a'))window.__itsAudio=a;return a;}});"+"window.__pikaRest=()=>{const body=rig.getObjectByName(\"Sculpted seamless head and body\"),rest=body.geometry.getAttribute(\"withRestPosition\"),position=body.geometry.getAttribute(\"position\"),shader={vertexShader:\"#include <begin_vertex>\",fragmentShader:\"#include <tonemapping_fragment>\",uniforms:{}};body.material.onBeforeCompile(shader,renderer);return {wear:body.material.customProgramCacheKey().includes(\"with-pikachu-original-shape\")&&shader.vertexShader.includes(\"vPikaRest = withRestPosition;\"),separate:!!rest&&rest!==position&&rest.array!==position.array,count:rest?.count??null,positionCount:position.count};};window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
+    const marker='   startAcademyMotionPreview=()=>';
+    assert(src.includes(marker));
+    const probe="window.__shopActors=()=>({time:inlineDance?.position??0,worldClones:formationClones.length,active:inlineDance?.active===true,actors:(inlineDance?.renderedActors??[]).map(a=>{const items=[];let first=null;a.group.traverse(n=>{if(n.visible&&n.userData?.danceAttachment)items.push(n.userData.danceAttachment);if(!first&&n.isBone)first=n;});return {id:a.id,role:a.role,items,skinned:!!first};})});";
+    body=src.replace(start,near+start).replace(marker,probe+marker);
+   }
+   const range=r.request().headers().range;
+   if(range&&f.endsWith('.m4a')){
+    const m=range.match(/^bytes=(\d+)-(\d*)$/);if(m){const a=+m[1],b=m[2]?Math.min(+m[2],body.length-1):body.length-1;
+     if(a<=b)return r.fulfill({status:206,contentType:mime['.m4a'],headers:{'Accept-Ranges':'bytes','Content-Range':'bytes '+a+'-'+b+'/'+body.length},body:body.subarray(a,b+1)});}
+   }
+   return r.fulfill({contentType:mime[path.extname(f)]||'application/octet-stream',body});
+  };
+  try {
+   if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.startsWith('/npm/three@0.170.0/'))return await send(path.join(three,'three',u.pathname.split('three@0.170.0/')[1]));
+   if(u.origin!==origin)return r.abort();
+   if(u.pathname==='/host')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style><iframe id="world"></iframe><script>const f=document.querySelector("#world"),admin=location.search.includes("admin");window.withWorldAccess=w=>admin&&w===f.contentWindow;localStorage.setItem(admin?"WITH.admin.world.avatar.v1":"WITH.world.avatar.v1",JSON.stringify({head:"santa-hat"}));f.src="/world/?map=meadow&house=motion-academy"+(admin?"&admin=1":"");</script>'});
+   const f=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));if(!f.startsWith(root+path.sep))return r.abort();return await send(f);
+  }catch(e){return r.fulfill({status:404,body:e.message});}
+ };
+ await ctx.route('**/*',route);
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.text());});
+ await page.goto(origin+'/host');
+ const w=page.frameLocator('#world');
+ await w.locator('#worldVersionNumber').waitFor({state:'attached'});
+ await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
+ const frame=page.frames().find(f=>f.url().includes('/world/'));
+ const openDance=async()=>{
+  await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();
+  const inv=w.locator('#avatarInventory');await inv.getByRole('button',{name:'모션',exact:true}).click();
+  await inv.locator('[data-tab="dance"]').click();return inv;
+ };
+ const openAcademy=async()=>{
+  await frame.evaluate(()=>window.__nearCoach());
+  await w.locator('#academyNpcAction').click();
+  const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();return shop;
+ };
+ const verifyPikachu=async(f,view,admin)=>{
+  assert.equal((await f.evaluate(()=>window.__pikaRest())).wear,false,'not equipped before test');
+  const purchased=await f.evaluate(async admin=>{
+   const m=await import('/world/with-coin.js'),wallet=(admin?m.createAdminWallet:m.createWorldWallet)({canAccess:()=>true});
+   try{
+    await wallet.earn({id:'rest-coordinates-fixture',source:'event',amount:1600});
+    const result=await wallet.purchaseFashion('pikachu-outfit',1000);
+    if(result.ok)localStorage.setItem(admin?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1',JSON.stringify({costume:'pikachu-outfit'}));
+    return result.ok;
+   }finally{wallet.dispose();}
+  },admin);
+  assert.ok(purchased,'retains existing paid equipment policy');
+  await f.evaluate(()=>location.reload()).catch(()=>{});
+  await view.locator('#loading').waitFor({state:'hidden',timeout:90000});
+  await f.waitForFunction(()=>window.__pikaRest?.().wear===true,null,{timeout:45000});
+  const rest=await f.evaluate(()=>window.__pikaRest());assert.equal(rest.separate,true);assert.equal(rest.count,rest.positionCount);
+  assert.ok(rest.count>100);console.log((admin?'Admin':'Official')+' real equipment: paid Pikachu body uses independent rest coordinates ('+rest.count+' vertices).');
+ };
+ const wallet=()=>frame.evaluate(async()=>{const {createWorldWallet}=await import('/world/with-coin.js?v=neon-ab-paid1');const w=createWorldWallet({canAccess:()=>true});try{return await w.readDanceOwnership();}finally{w.dispose();}});
+
+ const hidden=inv=>inv.locator('[data-dance-id="itsme"]');
+ let inv=await openDance();
+ assert.equal(await hidden(inv).count(),0);
+ assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.65');
+ await inv.evaluate(el=>el.close());
+ const publicShop=await openAcademy();
+ assert.equal(await hidden(publicShop).count(),0);
+ assert.equal(await publicShop.locator('[data-dance-product="neon-ab"]').count(),1);
+ assert.deepEqual(errors,[]);
+ await page.goto(origin+'/host?admin');
+ await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
+ const af=page.frames().find(f=>f.url().includes('/world/'));
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.27');
+ const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
+ await af.evaluate(()=>window.__nearCoach());
+ await w.locator('#academyNpcAction').click();
+ const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();
+ const row=hidden(shop);assert.equal(await row.count(),1);assert.deepEqual(await row.locator('[data-dance-preview]').allTextContents(),['A','B','C','D','E']);
+ await row.getByRole('button',{name:'잇츠미 E 미리보기'}).click();
+ await af.waitForFunction(()=>window.__shopActors().actors[0]?.role==='itsme-E'&&window.__shopActors().time>.2,null,{timeout:45000});
+ await shop.getByRole('button',{name:'닫기',exact:true}).click();
+ const states=async expected=>{
+   await w.locator('html[data-duet-state="playing"],html[data-duet-state="error"]').waitFor({state:'attached',timeout:60000});
+   assert.equal(await w.locator('html').getAttribute('data-duet-state'),'playing',await w.locator('html').getAttribute('data-duet-error')??'');
+   const seek=await af.evaluate(()=>window.__itsSeek(138.8));
+   assert.ok(seek&&seek.duration>=138.8);
+   await af.waitForFunction(n=>{const s=window.__itsQA();return s.time>138.5&&s.roles.length===n;},expected.length,{timeout:15000});
+   assert.deepEqual((await af.evaluate(()=>window.__itsQA())).roles,expected);
+   await af.evaluate(()=>window.__stopNeon());
+ };
+ inv=await adminDance();
+ await hidden(inv).getByRole('button',{name:'잇츠미 A 춤추기'}).click();
+ await states([]);console.log("Solo passed");
+ assert.equal(await af.evaluate(()=>window.__itsClones(1)),1);
+ inv=await adminDance();await hidden(inv).getByRole('button',{name:'듀엣',exact:true}).click();
+ await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B']);console.log('Duet passed');
+ assert.equal(await af.evaluate(()=>window.__itsClones(4)),4);
+ inv=await adminDance();await hidden(inv).getByRole('button',{name:'5인 군무',exact:true}).click();
+ await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B','itsme-C','itsme-D','itsme-E']);
+ assert.deepEqual(errors,[]);
+ console.log('Verified locked public visibility and retained paid NEON shop; admin preview, solo, duet and five unique roles at source tail.');
+}finally{await browser.close();}

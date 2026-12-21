@@ -73,7 +73,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
     characterLabel=target.label;let pose;
     try{
      const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
-     pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
+     pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,rootTravel:!id.startsWith('itsme-'),floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
      if(token!==serial||!allowed()){pose.dispose();target.dispose();return;}
      nativeFirestarter={id:target.id,group:target.group,rendering:[{id:target.id,role:id,group:target.group}],apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
     }catch(error){pose?.dispose();target.dispose();throw error;}

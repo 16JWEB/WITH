@@ -54,7 +54,7 @@ try{
  };
  const openAcademy=async()=>{
   await frame.evaluate(()=>window.__nearCoach());
-  await w.locator('#academyNpcAction').click();
+  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
   const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();return shop;
  };
  const verifyPikachu=async(f,view,admin)=>{
@@ -93,7 +93,7 @@ try{
  assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.32');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
- await w.locator('#academyNpcAction').click();
+ if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
  const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();
  const row=hidden(shop);assert.equal(await row.count(),1);
  async function visibleRole(picker,value){

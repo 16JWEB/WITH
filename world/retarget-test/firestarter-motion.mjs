@@ -255,9 +255,9 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
         return {s,ankle,toe:toe[i],hip:m['thigh'+side],knee:m['shin'+side],palm,fingers,upper:make('upperArm','lowerArm'),forearm:make('lowerArm','hand'),
             thigh:make('thigh','shin'),shin:make('shin','foot'),foot:limbDriver(T,ankle,toe[i],jointAxis('foot'+side))};
     });
-    const soleHeight=clip.firestarterStandingSoles?createStandingSoleSampler(T,rig,feet,{syncAttachedBind:true,includeEdges:true}):null;
+    const soleHeight=(clip.firestarterStandingSoles||clip.standing)?createStandingSoleSampler(T,rig,feet,{syncAttachedBind:true,includeEdges:true}):null;
     for(const [i,f] of feet.entries()){
-        f.neutralSole=clip.firestarterStandingSoles?createNeutralSoleDriver(T,f.ankle,f.toe):null;
+        f.neutralSole=(clip.firestarterStandingSoles||clip.standing)?createNeutralSoleDriver(T,f.ankle,f.toe):null;
         f.restSole=soleHeight?.(i);
         f.restMarker=Math.min(position(f.ankle).y,f.toe?position(f.toe).y:Infinity);
     }
@@ -332,7 +332,9 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 // Marker 17/20 is the heel, unlike the ankle-to-toe ray
                 // (which is steep even when an ordinary shoe is planted).
                 const sole=vec(p[heel],p[t]),pitch=Math.atan2(sole.y,Math.hypot(sole.x,sole.z));
-                const fit=firestarterSoleContact(clip,seconds,support,i,pitch);
+                const fit=clip.standing?
+                    {weight:clip.standing[Math.min(clip.count-1,Math.max(0,Math.round(seconds*clip.fps)))*2+i],pitch:0}:
+                    firestarterSoleContact(clip,seconds,support,i,pitch);
                 f.neutralSole(vec(p[n],p[t]),fit.pitch,fit.weight);
                 soleWeight[i]=fit.weight;
             }
@@ -586,7 +588,18 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   for(const [i,{s,hand,drivers,palm}] of parts.entries()){
    const target=intent.limbs[i];
    const aim=(track,v)=>track?.(v.clone().applyQuaternion(facing));
-   aim(drivers[0][0],target.upperArm);aim(drivers[0][1],target.forearm);
+   // For a short limb a crossed overhead reach ends inside the shell.
+   // Route it around the silhouette, retaining link lengths and palm roll.
+   const raise=target.arm[2].y-target.arm[0].y;
+   const reach=target.upperArm.length()+target.forearm.length();
+   const lift=clip.standing?T.MathUtils.smoothstep(raise/reach,.28,.62):0;
+   if(lift>0){
+    const side=s.sign;
+    const out=V().set(side*.92,.40,.22).normalize();
+    const high=V().set(side*.37,.86,.45).normalize();
+    aim(drivers[0][0],target.upperArm.clone().normalize().lerp(out,lift));
+    aim(drivers[0][1],target.forearm.clone().normalize().lerp(high,lift));
+   }else{aim(drivers[0][0],target.upperArm);aim(drivers[0][1],target.forearm);}
    if(palm)palm(frameBasis(T,target.palmUp,target.palmAcross).premultiply(facing));
    else aim(drivers[0][2],target.palmUp);
    aim(drivers[1][0],target.thigh);aim(drivers[1][1],target.shin);aim(drivers[1][2],target.foot);

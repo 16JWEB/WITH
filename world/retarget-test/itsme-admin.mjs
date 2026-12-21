@@ -4,60 +4,94 @@ import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=reta
 const entries={
   "A": {
     "hashes": {
-      "shared.motion": "6d3d837eb9629ccaa9ef999d48087ae6533dd43dfb8fcac13ac1ef1fc9ad7e49",
-      "support.bin": "fa5fab518a9cebb2a14fb7ca654844dac7f4f55d0e6ec9d0961bdd102ab7ead0",
-      "face.f32": "cb11fb8f5a5aab51763480cd2c1edd20711641fac1554b0b9956f245db50f656"
+      "shared.motion": "21031a4263e2143a724feece64c48dbf7452948194934464c8e47eb000b5e608",
+      "support.bin": "831811ba19585a2badbd7a71882984fbac89f8ab7c3ace8a53151382f1b865a6",
+      "face.f32": "d3019efccf0c55c9492a0d93e97ebbc25f61ab7c1d3c71424d51c7901f951a67"
     },
     "slot": [
-      -1.287125,
-      -0.01925
+      -1.28555,
+      0.003413
     ]
   },
   "B": {
     "hashes": {
-      "shared.motion": "5f286c050b700b031f289d5e23a0823e027ec4fe9dde7296e0dd2a3b70c2f78f",
-      "support.bin": "e302087789bcf0dd208aaa5435fc9f20ce9fe3d324d287a4fe8b42cd918ad695",
-      "face.f32": "7f5ca6a78b08dbee1e2aa2c5c9a3c5393ed2a1594b3b37fcffc422807d0a1d78"
+      "shared.motion": "84d414b86cf703a94deae6dfa427c3ffb96352f782d4e0adcb731b7caa0d801e",
+      "support.bin": "3f523b9a0f9e9b6e84808af71c1e3eca397b6894e78216629674210ef1db32c0",
+      "face.f32": "e4c193495b772c544c1d5e0dce00246ebb34bde7427b5269efad556bb5291639"
     },
     "slot": [
-      -0.525,
-      0.11655
+      -0.525525,
+      0.041562
     ]
   },
   "C": {
     "hashes": {
-      "shared.motion": "790b0cf0465abb4aeae2dc2ca80b8cb434d8814575fecdedc524c5fea664c8c6",
-      "support.bin": "9715cac2b20019e6a5166711a86213be178ed12c6d9d202d8e10443947113928",
-      "face.f32": "55177b0bc6184631e90552b9ff3bfa3498b15cb388451d6ce00e3705eccb6f41"
+      "shared.motion": "db26dfe10e5465b3f2bb5ec3893f6517f5b3f50825da95aca1f709a713272190",
+      "support.bin": "7728f11feac4267135d1ad2ab71f9f574c87b935d8d0c08a915211def7b9a6f6",
+      "face.f32": "ae26eb8564585127143880ce93c4f9f994d21a71cac34370f446e9439737011e"
     },
     "slot": [
-      0.15925,
-      -0.21035
+      0.161525,
+      -0.266
     ]
   },
   "D": {
     "hashes": {
-      "shared.motion": "36fe519c087eb51dfe61073b9ce03f62d98d65b1eb3039b4d92487d96dd0848d",
-      "support.bin": "6d58ebb45fc9aa9d685b47146f28fcae0c6ab8f41252afd1367ece7552378563",
-      "face.f32": "f3957fcc5379b108d9efdf30da75194ea3da370cc5408a88d948e950100137f0"
+      "shared.motion": "d9747dbc978a78173bd61f1883b7cb761aaa152999063ca8166377ce0989811d",
+      "support.bin": "1ffd8311f50d3a03b69ec73c1ebdbe0c6564fbaf02bd74b638ef25bea6b0da53",
+      "face.f32": "74f89da56992d0edf99ef0f4b45eae67d152707dc03a35173dc175a978e072cd"
     },
     "slot": [
-      0.8582,
-      0.098525
+      0.857675,
+      0.030625
     ]
   },
   "E": {
     "hashes": {
-      "shared.motion": "860a00b58030c62858c5655e748b32fe66b713f150f7443468356944d75f19cf",
-      "support.bin": "fa9f86fac7374a79ad683464ac858df0aac35a0c553bc3a3474fde0a1edddf7b",
-      "face.f32": "b7602809e3a11a0f1c577f4379beb49fcc68bede995d0b78f39e56a29f8f9c73"
+      "shared.motion": "400fbeedce76046d4c7a962a9c04b19a9919d42781066c1a769d33d844148027",
+      "support.bin": "97567cb437736cafcf21ea847f02de73b4ec8a63c351d6c0e1f3e04cc9c26da9",
+      "face.f32": "faa3e748d8e3b0d2cc0c43442c774ae3060b5ad02c1505ce6046e9cb66a70e0a"
     },
     "slot": [
-      1.581825,
-      -0.10815
+      1.58935,
+      -0.229863
     ]
   }
 };
+// Estimate ordinary shoe pitch separately for each performer and foot.
+// Only stable support qualifies. Keep toe rolls, flicks, jumps and their lead-in.
+export function standingWeights(clip,support){
+ const weights=new Float32Array(clip.count*2),p=clip.positions;
+ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
+ for(let side=0;side<2;side++){
+  const sample=i=>{
+   const j=i*210+3*(15+side*3),y=p[j+1],z=p[j+4],heel=p[j+7];
+   return [heel-(y+z)/2,Math.min(y,z),support[i*3+side]/255];
+  };
+  const values=[];
+  for(let i=0;i<clip.count;i++){
+   const [tilt,low,w]=sample(i);
+   if(w>.85&&low<220)values.push(tilt);
+  }
+  if(!values.length)continue;
+  values.sort((a,b)=>a-b);
+  const ordinary=values[values.length>>1];
+  for(let i=0;i<clip.count;i++){
+   const [tilt,low,w]=sample(i);
+   const roll=1-ease((Math.abs(tilt-ordinary)-245)/260);
+   let strength=roll*ease((w-.12)/.45)*(1-ease((low-185)/300))*(1-ease(support[i*3+2]/20));
+   for(let h=Math.max(0,i-5);h<=Math.min(i+5,clip.count-1);h++){
+    if(support[h*3+side]<30)strength=Math.min(strength,ease(Math.abs(h-i)/5));
+   }
+   // Fast steps may have low lock confidence, even though one foot bears weight.
+   const touch=(1-ease((low-40)/180))*ease((w-.06)/.4);
+   strength=Math.max(strength,touch*roll);
+   weights[2*i+side]=strength;
+  }
+ }
+ return weights;
+}
+
 const dir=new URL('../assets/motion/itsme/',import.meta.url);
 const audio=new URL('ITSME_S.m4a?v=1d7d9923c056',dir).href;
 const names=Object.keys(entries);
@@ -94,7 +128,8 @@ export async function motion(id){
   cache.set(k,Promise.all(['shared.motion','support.bin','face.f32'].map(read)).then(([raw,s,f])=>{
    const clip=decodeSharedDance(raw),h=new DataView(s);
    if(clip.count!==8364||clip.fps!==60||h.getUint32(0)!==0x57465331||h.getUint32(4,true)!==clip.count||s.byteLength!==8+clip.count*3||f.byteLength!==clip.count*32)throw Error('잇츠미 시간축 오류');
-   return {...clip,support:new Uint8Array(s,8),face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true};
+   const support=new Uint8Array(s,8);
+   return {...clip,support,standing:standingWeights(clip,support),face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true};
   }).catch(e=>{cache.delete(k);throw e;}));
  }
  return cache.get(k);
@@ -131,8 +166,8 @@ export function detail(T,pose,clip,options,profile){
   turn.setFromEuler(angle.set(-f[j+7],f[j+6],0));
   for(const [eye,base] of eyes)eye.quaternion.copy(base).multiply(turn);
   if(sole&&pelvis?.parent){
-   const w=Math.max(clip.support[i*3],clip.support[i*3+1])/255;
-   if(w>.15&&clip.support[i*3+2]<13){
+   // Preserve authored air height. Horizontal lock strength is not a vertical offset.
+   if(clip.support[i*3+2]<13){
     root.updateWorldMatrix(true,true);
     let gap=Infinity;
     for(let s=0;s<2;s++){
@@ -141,7 +176,7 @@ export function detail(T,pose,clip,options,profile){
     }
     const source=Math.min(...[15,16,17,18,19,20].map(h=>clip.positions[210*i+h*3+1]))*.000175;
     if(Number.isFinite(gap)&&gap>source+.0001){
-     pelvis.getWorldPosition(point);point.y-=Math.min(gap-source,.18)*Math.min(1,(w-.15)/.5);
+     pelvis.getWorldPosition(point);point.y-=Math.min(gap-source,.24);
      offset.copy(pelvis.parent.worldToLocal(point)).sub(pelvis.position);
      pelvis.position.add(offset);pelvis.updateWorldMatrix(true,true);
     }

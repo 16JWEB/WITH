@@ -126,7 +126,7 @@ export async function motion(id){
    retargetReferenceFrame.set(reference);
    const standing=standingWeights(clip,support,standingReference);
    for(let i=1;i<=194;i++){standing[2*i]=standing[0];standing[2*i+1]=standing[1];}
-   return {...clip,support,standing,retargetReferenceFrame,openingStance:[194,214],plantedPhrase:[286,298,444,464],sidePlant:k==='B'?[[466,477,537,549],[477,493,542,557]]:k==='D'?[[477,493,542,557],[466,477,537,549]]:null,face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true, authoredJumpWindow:[3464,3490], beforeCrossUpright:k!=="C"?[4353,4368,4383,4397]:null};
+   return {...clip,support,standing,retargetReferenceFrame,openingStance:[194,214],plantedPhrase:[286,298,444,464],sidePlant:k==='B'?[[466,477,537,549],[477,493,542,557]]:k==='D'?[[477,493,542,557],[466,477,537,549]]:null,face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true, preserveAuthoredKnees:true,authoredJumpWindow:[3464,3490], beforeCrossUpright:k!=="C"?[4353,4368,4383,4397]:null};
   }).catch(e=>{cache.delete(k);throw e;}));
  }
  return cache.get(k);

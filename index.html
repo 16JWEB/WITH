@@ -109,7 +109,7 @@ function captureLeniReviewLink(){
 }
 captureLeniReviewLink();
 const requested=()=>{const hash=location.hash.slice(1);return ['admin-motion','admin-rig'].includes(hash)?'admin-world':Object.hasOwn(views,hash)?hash:'home';};
-const frames={stable:null,test:null};const slots={stable:$('stableGameSlot'),test:$('testGameSlot')};const paths={stable:'games/stable/abc.html?uiTheme=1',test:'games/test/abc.html?uiTheme=1'};
+const frames={stable:null,test:null};const slots={stable:$('stableGameSlot'),test:$('testGameSlot')};const paths={stable:'games/stable/abc.html?uiTheme=1',test:'games/test/abc.html?uiTheme=1&v=ingame-confirm-1'};
 const kindFor=k=>k==='abc'?'stable':k==='admin-abc'?'test':null;
 window.withGameAccess=kind=>kind==='stable'||(kind==='test'&&unlocked&&adminRoutes.has(requested()));
  let adminWorldFrame=null;
@@ -352,4 +352,4 @@ refreshHome.addEventListener('click',()=>{
 });
 window.addEventListener('pageshow',()=>{refreshHome.disabled=false;});
 
-})();</script><script src="world/with-backup-config.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script type="module" src="world/with-backup-ui.mjs"></script><script type="module">import {WORLD_VERSION} from "./world/with-world-version.mjs?v=itsme-shop-429";document.getElementById("adminWorldVersion").textContent="ADMIN · v"+WORLD_VERSION.admin;</script></body></html>
+})();</script><script src="world/with-backup-config.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script type="module" src="world/with-backup-ui.mjs"></script><script type="module">import {WORLD_VERSION} from "./world/with-world-version.mjs?v=game-dialogs-430";document.getElementById("adminWorldVersion").textContent="ADMIN · v"+WORLD_VERSION.admin;</script></body></html>

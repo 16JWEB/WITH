@@ -39,7 +39,7 @@ try{
   window.Audio=function(src){const a=new OriginalAudio(src);if(String(src).includes('NEON-upload-audio'))window.__cloneNeonAudio=a;return a;};
   window.Audio.prototype=OriginalAudio.prototype;
  });
- const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push('Native modal: '+d.message());void d.dismiss();});
  await page.goto(origin+'/host');
  const w=page.frameLocator('#world');
  await w.locator('#worldVersionNumber').waitFor({state:'attached'});
@@ -82,8 +82,14 @@ try{
  await tier1.waitFor();assert.equal(await lessons.count(),4);
  assert.deepEqual((await lessons.locator('.apprentice-price').allTextContents()).map(x=>x.replace(/[^0-9,]/g,'')),['2,000','3,000','5,000','8,000']);
  assert(await tier2.isDisabled());
- page.once('dialog',async d=>{assert.match(d.message(),/2,000/);await d.accept();});
  await tier1.click();
+ await w.locator("#withGameConfirm").waitFor({state:"visible"});
+ await w.locator("#withGameConfirmCancel").click();
+ assert.equal((await wallet()).balance,8500);
+ await tier1.click();
+ await w.locator("#withGameConfirm").waitFor({state:"visible"});
+ assert.match(await w.locator("#withGameConfirmMessage").textContent(),/2,000/);
+ await w.locator("#withGameConfirmAccept").click();
  await ap.locator('[data-lesson-status]').getByText(/구매 완료/).waitFor();
  let state=await wallet();assert.equal(state.balance,6500);assert.equal(state.tier,0);assert.equal(state.states[0],'owned');assert((await wallet('duplicate')).duplicate);
  assert.equal((await wallet('skip')).code,'prerequisite');assert(await tier2.isDisabled());
@@ -107,6 +113,19 @@ try{
  assert.ok(a.y+a.height<=b.y+1&&b.y+b.height<=800,JSON.stringify({a,b}));
  await ap.locator('[data-apprentice-x]').click();
  await inv.waitFor({state:'hidden'});
+ await page.setViewportSize({width:1100,height:800});
+ inv=await openBag();
+ await inv.getByRole('button',{name:'\uc544\ubc14\ud0c0',exact:true}).click();
+ const outfit=inv.locator('.preset-row').first();
+ await outfit.getByRole('button',{name:/\uc800\uc7a5/}).click();
+ const overwrite=outfit.getByText('\ub36e\uc5b4\uc4f0\uae30',{exact:true});
+ await overwrite.click();
+ await w.locator('#withGameConfirm').waitFor({state:'visible'});
+ await page.keyboard.press('Escape');
+ await w.locator('#withGameConfirm').waitFor({state:'hidden'});
+ await outfit.getByRole('button',{name:/\uc0ad\uc81c/}).click();
+ await w.locator('#withGameConfirmAccept').click();
+ await outfit.getByText('\ube44\uc5b4 \uc788\uc74c',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('Apprentice paired shop passed: purchases immediately appear, direct use unlocks next tier, desktop drag and mobile stacking, close cleanup.');
 }finally{await browser.close();}

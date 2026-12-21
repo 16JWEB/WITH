@@ -1,3 +1,4 @@
+import {confirmInGame} from './world-confirmation.mjs?v=1';
 import {createPlayStats} from './game-play-stats.js?v=7';
 import {rewardText} from './arcade-combo-reward.js?v=1';
 import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery,isFever,maxReward} from './word-catch-engine.js?v=7';
@@ -77,7 +78,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  function reset(){stopSpeech();avatar?.dispose();sceneryCache=null;textCache.clear();layoutOverflow=false;cramped=false;input.disabled=false;cancelAnimationFrame(raf);raf=0;round=null;effects=[];positions.clear();lanePicker.reset();input.value='';previous='';receipt=null;}
  function close(force=false){if(!dialog.open)return true;if(!force&&(phase==='playing'||busy))return false;playStats.stop();if(round&&!round.state.done)round.abort();epoch++;stopSpeech();reviewSession=null;reset();busy=false;dialog.close();onClose();return true;}
  function open(){if(dialog.open||!canAccess())return false;epoch++;reset();$('[data-start]').disabled=false;$('[data-book]').disabled=false;for(const b of dialog.querySelectorAll('[data-level] button,[data-mode] button'))b.disabled=false;manifest=null;cache.clear();note.textContent='';show('menu');choose();onOpen();dialog.showModal();return true;}
- function hardwareBack(){if(!dialog.open)return false;if(busy)return true;if(phase==='playing'){if(round&&!round.state.done&&window.confirm('게임을 중단하고 메뉴로 돌아갈까요? 획득 단어는 저장되고 코인은 지급되지 않습니다.')){round.abort();void finish().then(()=>{if(dialog.open&&phase==='result'&&!busy)show('menu');});}return true;}if(phase==='review'){backToBook();return true;}if(phase!=='menu'){show('menu');return true;}close();return true;}
+ function hardwareBack(){if(!dialog.open)return false;if(busy)return true;if(phase==='playing'){void quit(true);return true;}if(phase==='review'){backToBook();return true;}if(phase!=='menu'){show('menu');return true;}close();return true;}
  $('[data-close]').onclick=()=>close();dialog.addEventListener('cancel',e=>{e.preventDefault();hardwareBack();});dialog.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();hardwareBack();}});dialog.addEventListener('keyup',e=>e.stopPropagation());
  const viewport=()=>{if(phase!=='playing')return;if(touchKeyboard){dialog.style.height=innerHeight+'px';dialog.style.top='0px';return;}const v=window.visualViewport;if(v){dialog.style.height=v.height+'px';dialog.style.top=v.offsetTop+'px';}};
  window.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('resize',viewport);window.visualViewport?.addEventListener('scroll',viewport);
@@ -97,7 +98,15 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  function submitEntry(){if(!round||phase!=='playing'||!canAccess()||round.state.done||awaitingReady||countdown>0||cramped||layoutOverflow||document.hidden)return;inputChanged();round.commitWrong();input.value='';previous='';}
  $('[data-enter]').addEventListener('pointerdown',e=>e.preventDefault());$('[data-enter]').onclick=()=>{submitEntry();gameFocus();};
  input.addEventListener('input',e=>{if(!e.isComposing)inputChanged();});input.addEventListener('compositionend',inputChanged);input.addEventListener('paste',e=>e.preventDefault());input.addEventListener('drop',e=>e.preventDefault());input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submitEntry();}});canvas.addEventListener('pointerdown',gameFocus);
- $('[data-quit]').onclick=()=>{if(phase==='playing'&&round&&!round.state.done&&window.confirm('게임을 중단할까요? 획득 단어는 저장되고 코인은 지급되지 않습니다.')){round.abort();finish();}};
+ $('[data-quit]').onclick=()=>void quit(false);
+ async function quit(returnToMenu){
+  if(!dialog.open||phase!=='playing'||busy||!round||round.state.done)return;
+  const active=round,generation=epoch;
+  const accepted=await confirmInGame({title:returnToMenu?'메뉴로 돌아갈까요?':'게임을 중단할까요?',message:'획득 단어는 저장되고 코인은 지급되지 않습니다.',confirmLabel:'중단하기'});
+  if(!accepted||!dialog.open||phase!=='playing'||busy||epoch!==generation||round!==active||active.state.done)return;
+  active.abort();await finish();
+  if(returnToMenu&&dialog.open&&epoch===generation&&round===active&&phase==='result'&&!busy)show('menu');
+ }
  function size(){const b=canvas.getBoundingClientRect(),w=Math.max(1,b.width),h=Math.max(1,b.height),d=Math.min(window.devicePixelRatio||1,1.75);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}ctx.setTransform(d,0,0,d,0,0);return {w,h};}
  function ellipse(x,y,rx,ry,color,angle=0){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fill();}
  function star(x,y,r,color){ctx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,k=i%2?r*.44:r;ctx.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k);}ctx.closePath();ctx.fillStyle=color;ctx.fill();}

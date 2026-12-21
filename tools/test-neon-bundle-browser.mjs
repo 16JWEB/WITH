@@ -39,7 +39,7 @@ try{
   }catch(e){return r.fulfill({status:404,body:e.message});}
  };
  await ctx.route('**/*',route);
- const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push('Native modal: '+d.message());void d.dismiss();});
  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.text());});
  await page.goto(origin+'/host');
  const w=page.frameLocator('#world');
@@ -99,19 +99,25 @@ try{
  assert.equal(await shop.locator('button.dance-buy:enabled').count(),1);
  await buy.waitFor();
  assert.match(await buy.textContent(),/3,000/);
- page.once('dialog',async d=>{assert.match(d.message(),/3,000/);await d.accept();});
  await buy.click();
+ await w.locator("#withGameConfirm").waitFor({state:"visible"});
+ assert.match(await w.locator("#withGameConfirmMessage").textContent(),/3,000/);
+ await w.locator("#withGameConfirmAccept").click();
  await shop.getByText('위드코인이 부족합니다.').waitFor();
  assert.deepEqual((await wallet()).ids,[]);
  await frame.evaluate(async()=>{
   const {createWorldWallet}=await import('/world/with-coin.js?v=neon-ab-paid1');
   const w=createWorldWallet({canAccess:()=>true});try{const got=await w.earn({id:'neon-bundle-browser-fixture',source:'event',amount:3500});if(!got.ok)throw Error(got.code);}finally{w.dispose();}
  });
- page.once('dialog',async d=>{assert.match(d.message(),/3,000/);await d.dismiss();});
  await buy.click();
+ await w.locator("#withGameConfirm").waitFor({state:"visible"});
+ assert.match(await w.locator("#withGameConfirmMessage").textContent(),/3,000/);
+ await w.locator("#withGameConfirmCancel").click();
  assert.equal((await wallet()).balance,3500);
- page.once('dialog',async d=>{assert.match(d.message(),/3,000/);await d.accept();});
  await buy.click();
+ await w.locator("#withGameConfirm").waitFor({state:"visible"});
+ assert.match(await w.locator("#withGameConfirmMessage").textContent(),/3,000/);
+ await w.locator("#withGameConfirmAccept").click();
  await shop.getByText(/구매 완료.*500/).waitFor();
  assert.equal(await buy.count(),0);
  await shopRow.getByText('보유 중',{exact:true}).waitFor();

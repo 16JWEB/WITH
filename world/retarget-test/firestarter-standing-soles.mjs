@@ -24,7 +24,7 @@ export function firestarterSoleContact(clip,seconds,support,side,heelPitch){
     return {weight,pitch:relative*DEG};
 }
 
-export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,includeEdges=false}={}){
+export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,includeEdges=false,includeSoleSections=false}={}){
     // Capture the lower contour once from the neutral mesh, split in bind
     // space by nearest ankle, and sample skinned vertices at runtime. Works
     // with native PMX and child skinned GLB meshes; no shoe/rig name lists.
@@ -40,6 +40,10 @@ export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,inc
     if(!Number.isFinite(bounds.min.y))return null;
     const f=feet.map(({ankle})=>ankle.getWorldPosition(new T.Vector3()));
     const cutoff=bounds.min.y+bounds.getSize(new T.Vector3()).y*.075;
+    const axes=includeSoleSections?feet.map(({toe},i)=>{
+        const axis=toe?.getWorldPosition(new T.Vector3()).sub(f[i])??new T.Vector3(0,0,1);
+        return axis.setY(0).normalize();
+    }):null;
     rig.traverse(mesh=>{
         const vertices=mesh.geometry?.attributes.position;
         if(!mesh.isSkinnedMesh||!vertices||!mesh.visible)return;
@@ -48,7 +52,9 @@ export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,inc
             mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);
             if(v.y>cutoff)continue;
             const a=(v.x-f[0].x)**2+(v.z-f[0].z)**2,b=(v.x-f[1].x)**2+(v.z-f[1].z)**2;
-            candidates[a<=b?0:1].push({i,y:v.y,x:v.x,z:v.z});
+            const side=a<=b?0:1;
+            const forward=axes?(v.x-f[side].x)*axes[side].x+(v.z-f[side].z)*axes[side].z:0;
+            candidates[side].push({i,y:v.y,x:v.x,z:v.z,forward});
         }
         const samples=candidates.map(rows=>{
             const sorted=rows.slice().sort((a,b)=>a.y-b.y),first=sorted.slice(0,24);
@@ -66,7 +72,15 @@ export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,inc
             const stride=Math.max(1,Math.ceil(rows.length/136));
             return [...new Set([...first,...rows.filter((_,j)=>j%stride===0)].map(row=>row.i))];
         });
-        if(samples.some(a=>a.length))meshes.push({mesh,samples});
+        const edgeSamples=includeSoleSections?candidates.map(rows=>{
+            if(!rows.length)return [[],[]];
+            const lo=Math.min(...rows.map(x=>x.forward)),hi=Math.max(...rows.map(x=>x.forward));
+            if(hi-lo<1e-5)return [[],[]];
+            const compact=section=>section.sort((a,b)=>a.y-b.y).slice(0,28).map(x=>x.i);
+            return [compact(rows.filter(r=>r.forward<lo+(hi-lo)*.30)),
+                    compact(rows.filter(r=>r.forward>hi-(hi-lo)*.30))];
+        }):null;
+        if(samples.some(a=>a.length))meshes.push({mesh,samples,edgeSamples});
     });
     function height(side){
         let low=Infinity;
@@ -80,6 +94,19 @@ export function createStandingSoleSampler(T,rig,feet,{syncAttachedBind=false,inc
         }
         return low;
     }
+    if(includeSoleSections)height.edges=side=>{
+        const lows=[Infinity,Infinity],points=[new T.Vector3(),new T.Vector3()];
+        for(const {mesh,edgeSamples} of meshes){
+            if(!mesh.visible)continue;
+            refresh(mesh);
+            for(let k=0;k<2;k++)for(const i of edgeSamples[side][k]){
+                mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);
+                if(v.y<lows[k]){lows[k]=v.y;points[k].copy(v);}
+            }
+        }
+        const span=Math.hypot(points[1].x-points[0].x,points[1].z-points[0].z);
+        return {heel:lows[0],toe:lows[1],span};
+    };
     return meshes.length?height:null;
 }
 

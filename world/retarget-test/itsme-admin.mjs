@@ -4,9 +4,9 @@ import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=reta
 const entries={
   "A": {
     "hashes": {
-      "shared.motion": "21031a4263e2143a724feece64c48dbf7452948194934464c8e47eb000b5e608",
-      "support.bin": "831811ba19585a2badbd7a71882984fbac89f8ab7c3ace8a53151382f1b865a6",
-      "face.f32": "d3019efccf0c55c9492a0d93e97ebbc25f61ab7c1d3c71424d51c7901f951a67"
+      "shared.motion": "02d006fa07ac552a0e902a43162a4e7e1dbc4360495660684538f368d7871d16",
+      "support.bin": "b0ecb614a640e958154dc12a94213333e6c294c4a123bfe09cc7754f319ce75c",
+      "face.f32": "0b02125f6814b1688b26d032700b724ec1856a18b4cf6d1bd98a3e4a3ec05fd8"
     },
     "slot": [
       -1.28555,
@@ -15,9 +15,9 @@ const entries={
   },
   "B": {
     "hashes": {
-      "shared.motion": "84d414b86cf703a94deae6dfa427c3ffb96352f782d4e0adcb731b7caa0d801e",
-      "support.bin": "3f523b9a0f9e9b6e84808af71c1e3eca397b6894e78216629674210ef1db32c0",
-      "face.f32": "e4c193495b772c544c1d5e0dce00246ebb34bde7427b5269efad556bb5291639"
+      "shared.motion": "5d3adcbc7bd51ba3e3a804ef36687b4f131430d8d64cfc8df48684565ce3b6ae",
+      "support.bin": "030336d3975ba2a0f764030e23c01365ec1430fca0656f3d9908a0e0923e2400",
+      "face.f32": "ee64b4c168e528c6a6128e4ab6c03c7939886a7913c6c17a17a143a37ced26d7"
     },
     "slot": [
       -0.525525,
@@ -26,9 +26,9 @@ const entries={
   },
   "C": {
     "hashes": {
-      "shared.motion": "db26dfe10e5465b3f2bb5ec3893f6517f5b3f50825da95aca1f709a713272190",
-      "support.bin": "7728f11feac4267135d1ad2ab71f9f574c87b935d8d0c08a915211def7b9a6f6",
-      "face.f32": "ae26eb8564585127143880ce93c4f9f994d21a71cac34370f446e9439737011e"
+      "shared.motion": "7ef691790304cc0e4d7642d6c73ef8bf0ef74039f02e1a42a3001c51d756eb69",
+      "support.bin": "81b18c1551af63a788d0e423f2ba4d578bdcc9b24770f07616e13f378408d599",
+      "face.f32": "57fde4b3153ad8425b7a2bd7ffed565984a59a3377f37ae83ba06efede4058bb"
     },
     "slot": [
       0.161525,
@@ -37,9 +37,9 @@ const entries={
   },
   "D": {
     "hashes": {
-      "shared.motion": "d9747dbc978a78173bd61f1883b7cb761aaa152999063ca8166377ce0989811d",
-      "support.bin": "1ffd8311f50d3a03b69ec73c1ebdbe0c6564fbaf02bd74b638ef25bea6b0da53",
-      "face.f32": "74f89da56992d0edf99ef0f4b45eae67d152707dc03a35173dc175a978e072cd"
+      "shared.motion": "f059f4477a7bed2da0f06f52cd02231d0d3a76ce25ce14dd551c65e717d8cbac",
+      "support.bin": "a43c937a99ae2ee0a09db572f46156056b6e42889d3fe50a2a21f9f478b5be2a",
+      "face.f32": "36e0dd625612c90ed36aefe9f820ce040008e12afc678a30c3cd0c465475ae00"
     },
     "slot": [
       0.857675,
@@ -48,9 +48,9 @@ const entries={
   },
   "E": {
     "hashes": {
-      "shared.motion": "400fbeedce76046d4c7a962a9c04b19a9919d42781066c1a769d33d844148027",
-      "support.bin": "97567cb437736cafcf21ea847f02de73b4ec8a63c351d6c0e1f3e04cc9c26da9",
-      "face.f32": "faa3e748d8e3b0d2cc0c43442c774ae3060b5ad02c1505ce6046e9cb66a70e0a"
+      "shared.motion": "92beb62f6b355866c8dc8fb2bffe311e584559e661d0a26e6fd028ce3b438a3b",
+      "support.bin": "8f912040f6e60fd196a4d53af7829f27e918bd681f9981b5da268bbb7a1dba66",
+      "face.f32": "8d6e95739cda9c9b56846f77bbb4e326fb05014a03ed1d33b66417172ceb6d83"
     },
     "slot": [
       1.58935,
@@ -60,7 +60,7 @@ const entries={
 };
 // Estimate ordinary shoe pitch separately for each performer and foot.
 // Only stable support qualifies. Keep toe rolls, flicks, jumps and their lead-in.
-export function standingWeights(clip,support){
+export function standingWeights(clip,support,standingReference){
  const weights=new Float32Array(clip.count*2),p=clip.positions;
  const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
  for(let side=0;side<2;side++){
@@ -75,7 +75,7 @@ export function standingWeights(clip,support){
   }
   if(!values.length)continue;
   values.sort((a,b)=>a-b);
-  const ordinary=values[values.length>>1];
+  const ordinary=standingReference?.[side]??values[values.length>>1];
   for(let i=0;i<clip.count;i++){
    const [tilt,low,w]=sample(i);
    const roll=1-ease((Math.abs(tilt-ordinary)-245)/260);
@@ -92,6 +92,8 @@ export function standingWeights(clip,support){
  return weights;
 }
 
+// Original calibration anchors: opening edits must not alter later travel/limb scale.
+const openingReference={"A":[[-7965,16596,897,-8063,16960,651,-7560,16781,966,-8062,16881,-64,-7008,16505,597,-6100,15036,-301,-9488,14776,-206,-4044,16531,873,-11806,13973,1144,-6454,9788,230,-8238,9476,-191,-5969,5598,-201,-10899,6175,-164,-5833,1576,-1131,-10683,2051,-104,-6199,0,-490,-5767,477,30,-5804,1193,-441,-11841,764,76,-11662,1103,-932,-10084,1551,-221],[924.5,696.0]],"B":[[-2916,16656,1730,-3225,16981,1679,-2608,16965,1619,-3625,16961,1082,-2331,16927,957,-1171,15066,230,-4551,15149,586,772,16623,1511,-6963,14303,1729,-2078,9908,238,-3928,9717,237,-1059,5800,502,-6619,6441,283,-796,1689,210,-6975,2492,-873,-1191,0,80,-626,553,-903,-707,965,-89,-7431,1146,128,-7611,1194,-1558,-6411,2102,-1266],[879.5,756.5]],"C":[[671,16164,194,548,16558,13,1085,16338,231,451,16572,-700,1577,16111,-241,2332,14634,-1559,-983,14669,-805,4021,16588,-477,-3259,13628,451,1840,9554,-1669,6,9469,-1371,2670,5511,-699,-1989,5798,-2095,3148,1436,-225,-2301,2117,-3941,3109,0,-1208,3332,682,-1625,2978,1294,-984,-2899,1538,-2413,-3553,1295,-3377,-2212,1939,-3177],[953.0,747.5]],"D":[[4309,16435,1748,4134,16829,1615,4698,16655,1806,4025,16916,910,5208,16552,1310,6151,14989,69,2771,15081,426,8467,16469,602,535,13834,1560,5812,9919,257,3990,9588,93,6755,5790,59,1772,5975,196,7300,1704,311,2341,2016,-831,7061,0,54,7460,673,-902,7267,1058,-142,1288,1004,115,1135,969,-932,2712,1557,-306],[902.5,713.0]],"E":[[8813,15635,-33,8743,16042,-213,9245,15756,12,8662,16073,-927,9714,15473,-453,10365,14329,-1489,6998,13902,-1301,12429,15755,-244,4730,13026,88,10008,9091,-1368,8156,8964,-1259,10817,4930,-1252,6332,5145,-1511,10931,1467,-3499,6491,1128,-2458,10687,509,-2068,11038,110,-2658,10926,682,-3414,5646,111,-1326,5389,0,-2403,6803,711,-1863],[1018.0,852.0]]};
 const dir=new URL('../assets/motion/itsme/',import.meta.url);
 const audio=new URL('ITSME_S.m4a?v=1d7d9923c056',dir).href;
 const names=Object.keys(entries);
@@ -129,7 +131,12 @@ export async function motion(id){
    const clip=decodeSharedDance(raw),h=new DataView(s);
    if(clip.count!==8364||clip.fps!==60||h.getUint32(0)!==0x57465331||h.getUint32(4,true)!==clip.count||s.byteLength!==8+clip.count*3||f.byteLength!==clip.count*32)throw Error('잇츠미 시간축 오류');
    const support=new Uint8Array(s,8);
-   return {...clip,support,standing:standingWeights(clip,support),face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true};
+   const [reference,standingReference]=openingReference[k];
+   const retargetReferenceFrame=new Int16Array(210);
+   retargetReferenceFrame.set(reference);
+   const standing=standingWeights(clip,support,standingReference);
+   for(let i=1;i<=194;i++){standing[2*i]=standing[0];standing[2*i+1]=standing[1];}
+   return {...clip,support,standing,retargetReferenceFrame,openingStance:[194,214],plantedPhrase:[286,298,444,464],sidePlant:k==='B'?[[466,477,537,549],[477,493,542,557]]:k==='D'?[[477,493,542,557],[466,477,537,549]]:null,face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true};
   }).catch(e=>{cache.delete(k);throw e;}));
  }
  return cache.get(k);
@@ -149,7 +156,7 @@ export function detail(T,pose,clip,options,profile){
  });
  const m=profile.family==='compact'?null:resolveDanceSkeleton(root,profile.mapping).mapping;
  const feet=m?.footL&&m?.footR?[m.footL,m.footR]:null;
- const sole=feet&&options.groundHeightAt?createStandingSoleSampler(T,root,feet.map(ankle=>({ankle})),{syncAttachedBind:true,includeEdges:true}):null;
+ const sole=!clip.standing&&feet&&options.groundHeightAt?createStandingSoleSampler(T,root,feet.map(ankle=>({ankle})),{syncAttachedBind:true,includeEdges:true}):null;
  const angle=new T.Euler(),turn=new T.Quaternion(),point=new T.Vector3(),offset=new T.Vector3();
  const pelvis=m?.pelvis;
  function restore(){
@@ -165,7 +172,7 @@ export function detail(T,pose,clip,options,profile){
   }
   turn.setFromEuler(angle.set(-f[j+7],f[j+6],0));
   for(const [eye,base] of eyes)eye.quaternion.copy(base).multiply(turn);
-  if(sole&&pelvis?.parent){
+  if(!clip.standing&&sole&&pelvis?.parent){
    // Preserve authored air height. Horizontal lock strength is not a vertical offset.
    if(clip.support[i*3+2]<13){
     root.updateWorldMatrix(true,true);

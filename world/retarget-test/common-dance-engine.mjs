@@ -6,13 +6,13 @@ import {bindDanceFloor} from './dance-surface-constraints.mjs?v=retarget-421';
 import {SHARED_DANCE_MASTERS} from '../shared-dance-masters.mjs?v=neon-planted-389';
 import {assertMeasuredDanceRigBinding} from '../dance-rig-calibration.mjs?v=common-dance-369';
 import {ensureDanceRigProfile} from './dance-rig-profiles.mjs?v=retarget-421';
-import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=itsme-contact-437';
+import {loadFirestarterMotion,bindSharedLandmarkPose} from './firestarter-motion.mjs?v=itsme-hold-439';
 import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 
 export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
- const itsme=/^itsme-v2-[A-E]$/.test(id)?await import('./itsme-v2-admin.mjs?v=itsme-contact-437'):/^itsme-[A-E]$/.test(id)?await import('./itsme-admin.mjs?v=itsme-contact-437'):null;
+ const itsme=/^itsme-[A-E]$/.test(id)?await import('./itsme-admin.mjs?v=itsme-hold-439'):null;
  const master=itsme?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);

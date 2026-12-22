@@ -90,7 +90,7 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.38');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.39');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
@@ -131,11 +131,9 @@ try{
  await shop.locator('.dance-transport input[type=range]').evaluate(el=>{el.value='138.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await af.waitForFunction(()=>{const s=window.__shopActors();return s.time>=138.7&&s.actors.length===5;},null,{timeout:10000});
  console.log('Test shop: all solos, selectable duet, 5 unique roles, transport and no world clones.');
- await row.getByRole('button',{name:'5인 v2',exact:true}).click();
- await expectCast(['itsme-v2-A','itsme-v2-B','itsme-v2-C','itsme-v2-D','itsme-v2-E']);
- await shop.locator('.dance-transport input[type=range]').evaluate(el=>{el.value='138.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await af.waitForFunction(()=>{const s=window.__shopActors();return s.time>=138.7&&s.actors.length===5;},null,{timeout:10000});
- console.log('V2 shop: skinned cast A-E at both start and source tail.');
+ assert.equal(await row.getByRole('button',{name:'5인 v2',exact:true}).count(),0);
+ assert.equal(await row.locator('strong').textContent(),'잇츠미(보류)');
+ assert.ok(await shop.locator('[data-dance-id="itsme-new"]').getByRole('button').isDisabled());
  await shop.getByRole('button',{name:'닫기',exact:true}).click();
  await af.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
  const states=async expected=>{
@@ -163,11 +161,9 @@ try{
  roles=hidden(inv).locator('select');await visibleRole(roles.nth(0),'A');assert.ok(await roles.nth(1).isHidden());
 
  await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-B','itsme-C','itsme-D','itsme-E']);
- inv=await adminDance();await hidden(inv).getByRole('button',{name:'5인 v2',exact:true}).click();
- roles=hidden(inv).locator('select');await visibleRole(roles.nth(0),'A');assert.ok(await roles.nth(1).isHidden());
- await hidden(inv).getByRole('button',{name:'함께 추기'}).click();
- await states(['itsme-v2-B','itsme-v2-C','itsme-v2-D','itsme-v2-E']);
- console.log('V2 world: player and four distinct V2 clone roles reached 138.8s.');
+ inv=await adminDance();
+ assert.equal(await hidden(inv).getByRole('button',{name:'5인 v2',exact:true}).count(),0);
+ assert.ok(await inv.locator('[data-dance-id="itsme-new"]').getByRole('button').isDisabled());
  assert.deepEqual(errors,[]);
  console.log('Verified locked public visibility and retained paid NEON shop; admin preview, solo, duet and five unique roles at source tail.');
 }finally{await browser.close();}

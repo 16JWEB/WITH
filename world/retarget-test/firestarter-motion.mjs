@@ -77,14 +77,13 @@ function softenNeonWalkoffReach(T,upper,knee,foot,target,seconds){
 // Lock each support foot against its source contact onset. The root uses one
 // stage distance; IK accommodates the resulting stride within native reach.
 function stageSupportDelta(T,clip,sample,seconds,side,nativeScale){
-    const anchors=clip.stageSupport??clip.support;
-    if(!Number.isFinite(clip.stageTravelScale)||!anchors)return null;
+    if(!Number.isFinite(clip.stageTravelScale)||!clip.support)return null;
     const frame=Math.min(clip.count-1,Math.floor(seconds*clip.fps));
-    if(anchors[frame*3+side]<170)return null;
+    if(clip.support[frame*3+side]<170)return null;
     let start=frame;
-    while(start>0&&anchors[(start-1)*3+side]>=170&&!clip.cuts?.includes(start))start--;
+    while(start>0&&clip.support[(start-1)*3+side]>=170&&!clip.cuts?.includes(start))start--;
     let end=frame;
-    while(end+1<clip.count&&anchors[(end+1)*3+side]>=170&&!clip.cuts?.includes(end+1))end++;
+    while(end+1<clip.count&&clip.support[(end+1)*3+side]>=170&&!clip.cuts?.includes(end+1))end++;
     const fade=Math.min(T.MathUtils.smoothstep(seconds-start/clip.fps,0,.08),T.MathUtils.smoothstep((end+1)/clip.fps-seconds,0,.10));
     const now=canonicalPose(sample(seconds)),anchor=canonicalPose(sample(start/clip.fps));
     const root=now.pelvis.clone().sub(anchor.pelvis).multiplyScalar(clip.stageTravelScale);
@@ -126,37 +125,6 @@ function plantFoot(T,upper,knee,foot,target,weight,pole=null){
     const parent=foot.parent.getWorldQuaternion(new T.Quaternion()).invert();
     foot.quaternion.copy(parent.multiply(orientation));
     foot.updateWorldMatrix(false,true);
-}
-
-function authoredLegReference(T,hipBone,kneeBone,ankleBone,facing,sign){
-    const hip=hipBone.getWorldPosition(new T.Vector3()),knee=kneeBone.getWorldPosition(new T.Vector3()),ankle=ankleBone.getWorldPosition(new T.Vector3());
-    const upper=knee.clone().sub(hip),lower=ankle.clone().sub(knee);
-    const bend=Math.acos(T.MathUtils.clamp(upper.clone().normalize().dot(lower.clone().normalize()),-1,1));
-    const axis=ankle.clone().sub(hip).normalize();
-    const pole=upper.clone().addScaledVector(axis,-upper.dot(axis));
-    const forward=new T.Vector3(sign*.09,0,1).applyQuaternion(facing);
-    forward.addScaledVector(axis,-forward.dot(axis));
-    if(forward.lengthSq()>1e-8)pole.lerp(forward.setLength(Math.max(.025,pole.length())),1-T.MathUtils.smoothstep(bend,.08,.27));
-    return {a:upper.length(),b:lower.length(),bend,axis,pole};
-}
-function plantAuthoredFoot(T,hipBone,kneeBone,ankleBone,target,weight,r,phraseWeight=0,pole=null,swingRelief=0){
-    if(!r||phraseWeight>.995)return plantFoot(T,hipBone,kneeBone,ankleBone,target,weight,pole);
-    if(weight<.001||r.a<1e-5||r.b<1e-5)return;
-    const hip=hipBone.getWorldPosition(new T.Vector3()),axis=target.clone().sub(hip),n=axis.length();
-    if(n<1e-5)return;
-    axis.multiplyScalar(1/n);
-    const turn=axis.angleTo(r.axis);
-    const range=T.MathUtils.lerp(.075,.20,T.MathUtils.smoothstep(r.bend,.16,.62));
-    const limit=T.MathUtils.lerp(range+.15*swingRelief,Math.PI,phraseWeight);
-    if(turn>limit)axis.lerp(r.axis,1-limit/turn).normalize();
-    const extra=T.MathUtils.lerp(.09,.23,T.MathUtils.smoothstep(r.bend,.18,.70))+.36*swingRelief;
-    const maxBend=Math.min(Math.PI-.01,r.bend+T.MathUtils.lerp(extra,1.1,phraseWeight));
-    const minReach=Math.sqrt(Math.max(0,r.a*r.a+r.b*r.b+2*r.a*r.b*Math.cos(maxBend)));
-    const reach=T.MathUtils.clamp(n,minReach,r.a+r.b-1e-5);
-    const fitted=hip.clone().addScaledVector(axis,reach);
-    const authoredPole=hip.clone().add(r.pole);
-    const blendedPole=pole?authoredPole.lerp(pole,phraseWeight):authoredPole;
-    return plantFoot(T,hipBone,kneeBone,ankleBone,fitted,weight,blendedPole);
 }
 
 const sides=[
@@ -341,7 +309,6 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
         const frame=seconds*clip.fps;
         const bandWeight=window=>{if(!window)return 0;const [lo,on,off,hi]=window;return Math.min(T.MathUtils.smootherstep(frame,lo,on),1-T.MathUtils.smootherstep(frame,off,hi));};
         const phraseWeight=bandWeight(clip.plantedPhrase);
-        const contactPhraseWeight=Math.max(phraseWeight,bandWeight(clip.endPlantedPhrase));
         const openWeight=clip.openingStance?1-T.MathUtils.smootherstep(frame,...clip.openingStance):0;
         // Keep the hip frame upright while the chest flexes independently.
         const pelvisUp=upward.clone().lerp(new T.Vector3(0,1,0).applyQuaternion(working),phraseWeight);
@@ -385,7 +352,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 const fit=clip.standing?
                     {weight:clip.standing[Math.min(clip.count-1,Math.max(0,Math.round(seconds*clip.fps)))*2+i],pitch:0}:
                     firestarterSoleContact(clip,seconds,support,i,pitch);
-                const soleLevel=contactPhraseWeight;
+                const soleLevel=phraseWeight;
                 const fitWeight=Math.max(fit.weight,soleLevel);
                 f.neutralSole(vec(p[n],p[t]),fit.pitch*(1-soleLevel),fitWeight);
                 soleWeight[i]=fitWeight;
@@ -424,15 +391,6 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             if(travel.lengthSq()<1e-5)return null;
             return h.clone().add(bend.lerp(travel.setLength(size),openingKneeWeight));
         }
-        // Its Me V2: start each solve from the authored hip/knee/ankle.
-        // Let go of unreachable targets rather than trading a straight leg
-        // for sideways flexion. Constraints are frame-local, so seeks match playback.
-        const legReference=clip.preserveAuthoredKnees
-            ?feet.map(f=>authoredLegReference(T,f.hip,f.knee,f.ankle,working,f.s.sign)):null;
-        function plantItsMeFoot(i,target,weight,pole=null,swingRelief=0){
-            const f=feet[i];
-            return plantAuthoredFoot(T,f.hip,f.knee,f.ankle,target,weight,legReference?.[i],contactPhraseWeight,pole,swingRelief);
-        }
         const heights=feet.map(lowest);
         const bodyHeight=Math.min(position(m.pelvis).y,position(m.chest).y)-length*.14;
         const shift=contactCorrection(T,ground,heights,support,bodyHeight);
@@ -442,7 +400,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             // reach for stance without following frame-by-frame shoe height.
             const sourceClearance=authoredLift;
             const bendRoom=length*.10*(1-T.MathUtils.smoothstep(sourceClearance,.005,.065))*(1-Math.max(openWeight,phraseWeight));
-            if(!legReference)floorRoot.position.y-=bendRoom/parentScale;
+            floorRoot.position.y-=bendRoom/parentScale;
         }
         rig.updateWorldMatrix(true,true);
         if(!clip.standing&&Number.isFinite(clip.stageTravelScale)&&support[2]<.05){
@@ -465,7 +423,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             const stride=stageSupportDelta(T,clip,sample,seconds,i,scale);
             if(stride){tip.sub(stride.applyQuaternion(working));fitPlantedStride(T,f.hip,f.knee,f.ankle,tip);}
             if(clip.softWalkoffReach&&!stride)softenNeonWalkoffReach(T,f.hip,f.knee,f.ankle,tip,seconds);
-            plantItsMeFoot(i,tip,strength,openingKneePole(f,tip));
+            plantFoot(T,f.hip,f.knee,f.ankle,tip,strength,openingKneePole(f,tip));
         }
         rig.updateWorldMatrix(true,true);
         if(soleHeight&&support[2]<1){
@@ -486,27 +444,21 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 rig.updateWorldMatrix(true,true);
                 for(const [i,f] of feet.entries()){
                     const diff=drop+airClearance-gaps[i];
-                    const stance=T.MathUtils.smoothstep(support[i],.12,.72);
                     const amount=clip.standing
-                        ?(legReference&&!(clip.authoredJumpWindow&&frame>=clip.authoredJumpWindow[0]&&frame<=clip.authoredJumpWindow[1])
-                           ?T.MathUtils.lerp(stance,1,1-T.MathUtils.smoothstep(gaps[i]-airClearance,-.018,.018))*(1-support[2])
-                           :(gaps[i]<airClearance?1-support[2]:stance*(1-support[2])))
+                        ?(gaps[i]<airClearance?1-support[2]:T.MathUtils.smoothstep(support[i],.12,.72)*(1-support[2]))
                         :diff>0?Math.max(...weights):weights[i];
-                    const contact=legReference&&diff<0
-                        ?amount*T.MathUtils.smoothstep(support[i],.25,.72)
-                        :amount;
-                    if(contact<.001||Math.abs(diff)<length*1e-5)continue;
+                    if(amount<.001||Math.abs(diff)<length*1e-5)continue;
                     const tip=position(f.ankle);
                     tip.y+=diff;
-                    plantItsMeFoot(i,tip,contact,openingKneePole(f,tip));
+                    plantFoot(T,f.hip,f.knee,f.ankle,tip,amount,openingKneePole(f,tip));
                 }
                 rig.updateWorldMatrix(true,true);
             }
         }
-        if((clip.plantedPhrase||clip.endPlantedPhrase||clip.sidePlant)&&soleHeight){
+        if((clip.plantedPhrase||clip.sidePlant)&&soleHeight){
             const f0=seconds*clip.fps;
             const lockWeight=window=>{if(!window)return 0;const [lo,on,off,hi]=window;return Math.min(T.MathUtils.smootherstep(f0,lo,on),1-T.MathUtils.smootherstep(f0,off,hi));};
-            const sharedW=Math.max(lockWeight(clip.plantedPhrase),lockWeight(clip.endPlantedPhrase));
+            const sharedW=lockWeight(clip.plantedPhrase);
             if(sharedW>0||clip.sidePlant){
                 const markers=sample(seconds);
                 if(sharedW>0){
@@ -561,96 +513,13 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                     const y=ankle.y+(Number.isFinite(surface)?surface:ground)-measured;
                     const target=new T.Vector3(x,y,z);
                     const kneePole=position(f.hip).add(new T.Vector3(0,0,.48).applyQuaternion(working));
-                    plantItsMeFoot(i,target,w,kneePole);
+                    plantFoot(T,f.hip,f.knee,f.ankle,target,w,kneePole);
                 }
                 rig.updateWorldMatrix(true,true);
             }
         }
         const shoulderWidth=position(m.upperArmL).distanceTo(position(m.upperArmR));
         clearance?.apply(seconds,{protectSide:side=>support[2]>.05||position(side.arm[2]).y<=ground+shoulderWidth*.8});
-        // The outside dancers rise before crossing; the centre keeps the knee accent.
-        // Lift the hip only to what the planted leg can reach and keep shoe positions.
-        const crossWeight=bandWeight(clip.beforeCrossUpright);
-        if(crossWeight>0&&soleHeight){
-            const anchors=feet.map((f,i)=>{
-                const ankle=position(f.ankle),m0=soleHeight(i),g=groundHeightAt?.(ankle.x,ankle.z);
-                return {ankle,gap:m0-(Number.isFinite(g)?g:ground),w:support[i]};
-            });
-            const weights=anchors.map(a=>T.MathUtils.smoothstep(a.w,.12,.58)*(1-T.MathUtils.smoothstep(Math.abs(a.gap),.016,.067)));
-            const locked=anchors.map((_,i)=>weights[i]>.001?i:-1).filter(i=>i>=0);
-            let lift=Infinity;
-            for(const i of locked){
-                const f=feet[i],h=position(f.hip),target=anchors[i].ankle;
-                const L=h.distanceTo(position(f.knee)),S=position(f.knee).distanceTo(target);
-                const dx=h.x-target.x,dz=h.z-target.z,c=Math.cos(T.MathUtils.degToRad(13));
-                const cap=target.y+Math.sqrt(Math.max(0,L*L+S*S+2*L*S*c-dx*dx-dz*dz))-h.y;
-                lift=Math.min(lift,T.MathUtils.lerp(.075,cap,weights[i]));
-            }
-            if(locked.length&&lift>.001){
-                floorRoot.position.y+=Math.min(.075,lift)*crossWeight*Math.max(...weights)/parentScale;
-                rig.updateWorldMatrix(true,true);
-                for(const i of locked){
-                    const f=feet[i];
-                    plantItsMeFoot(i,anchors[i].ankle,weights[i]);
-                }
-                rig.updateWorldMatrix(true,true);
-            }
-        }
-        // The third support byte means body-floor choreography, not flight.
-        // A separately reviewed jump uses both lifted source soles and released foot locks.
-        if(clip.authoredJumpWindow&&soleHeight&&frame>clip.authoredJumpWindow[0]&&frame<clip.authoredJumpWindow[1]){
-            const active=bandWeight([3464,3470,3484,3490]);
-            const release=1-T.MathUtils.smoothstep(Math.max(support[0],support[1]),.02,.25);
-            const ref=Math.max(0,Math.min(.17,authoredLift*.85));
-            if(active*release>0&&ref>.018){
-                const gap=Math.min(...feet.map((f,i)=>{
-                    const at=position(f.ankle),surface=groundHeightAt?.(at.x,at.z);
-                    return soleHeight(i)-(Number.isFinite(surface)?surface:ground);
-                }));
-                if(Number.isFinite(gap)&&gap<ref){
-                    floorRoot.position.y+=Math.min(.10,ref-gap)*active*release/parentScale;
-                    rig.updateWorldMatrix(true,true);
-                }
-            }
-        }
-
-        if(legReference&&soleHeight&&support[2]<.10&&contactPhraseWeight<.995){
-            // Move the carrier toward the weight-bearing sole, not toward
-            // an unloaded foot that happens to be lower in the target rig.
-            const sampleSole=(f,i)=>{
-                const at=position(f.ankle),surface=groundHeightAt?.(at.x,at.z);
-                return soleHeight(i)-(Number.isFinite(surface)?surface:ground);
-            };
-            const confidence=feet.map((f,i)=>{
-                const j=15+i*3;
-                const source=Math.min(p[j].y,p[j+1].y,p[j+2].y);
-                return T.MathUtils.smoothstep(support[i],.36,.84)*
-                    (1-T.MathUtils.smoothstep(source,.018,.049));
-            });
-            const strength=Math.max(...confidence)*(1-contactPhraseWeight);
-            const sum=confidence[0]+confidence[1];
-            const gaps=feet.map(sampleSole);
-            if(strength>.001&&sum>.001&&gaps.every(Number.isFinite)){
-                const weighted=(gaps[0]*confidence[0]+gaps[1]*confidence[1])/sum;
-                const shift=T.MathUtils.clamp(weighted,0,.115)*strength;
-                if(shift>.001){
-                    floorRoot.position.y-=shift/parentScale;
-                    rig.updateWorldMatrix(true,true);
-                    for(const [i,f] of feet.entries()){
-                        const gap=sampleSole(f,i);
-                        if(!Number.isFinite(gap)||gap>=-.002)continue;
-                        const ease=T.MathUtils.smoothstep(-gap,.002,.040);
-                        // Clear the swing foot along its authored bend plane
-                        // without giving it weight or pinning it horizontally.
-                        const relief=(1-confidence[i])*ease;
-                        const target=position(f.ankle);target.y-=gap;
-                        plantItsMeFoot(i,target,ease,null,relief);
-                    }
-                    rig.updateWorldMatrix(true,true);
-                }
-            }
-        }
-
         limbClearance?.apply(seconds);
         rig.updateWorldMatrix(true,true);rig.skeleton?.update();
     },dispose(){clearance?.reset();restore();}};
@@ -863,12 +732,10 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
   rig.updateMatrixWorld(true);
   const scale=Math.max(.0001,Math.abs(parent?.getWorldScale(V()).y??1));
   const heights=parts.map(minFoot),low=support[2]>.001?bodyHeight():0;
-  const references=clip.preserveAuthoredKnees
-      ?parts.map(({leg,s})=>authoredLegReference(T,...leg.bones,facing,s.sign)):null;
   const correction=contactCorrection(T,0,heights,support,low);
   if(Number.isFinite(correction))rig.position.y+=correction/scale;
   rig.updateMatrixWorld(true);
-  if(!references&&Number.isFinite(clip.stageTravelScale)&&support[2]<.05){
+  if(Number.isFinite(clip.stageTravelScale)&&support[2]<.05){
    let drop=0;
    for(const [i,{leg}] of parts.entries()){
     if(support[i]<.60)continue;
@@ -888,7 +755,7 @@ export function bindLiveUsagiFirestarter(T,rig,limbs,clip,{heightAt=null,moveRoo
    if(Number.isFinite(offset)){tip.y-=offset;
     const stride=stageSupportDelta(T,clip,sample,seconds,i,legLength/sourceLength);
     if(stride){tip.sub(stride.applyQuaternion(facing));fitPlantedStride(T,...part.leg.bones,tip);}
-    plantAuthoredFoot(T,...part.leg.bones,tip,support[i],references?.[i]);}
+    plantFoot(T,...part.leg.bones,tip,support[i]);}
   }
   rig.updateMatrixWorld(true);
   if(!deferSurface)skeleton.sync();

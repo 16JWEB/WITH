@@ -19,7 +19,7 @@ try{
    if(u.pathname==='/world/'){
     const src=body.toString('utf8'),start=" touchInteract.addEventListener('click',()=>{";
     assert(src.includes(start));
-    const near="window.__itsQA=()=>({time:arrest2TestDance?.time??0,roles:formationClones.filter(c=>c.sharedPose).map(c=>c.sharedRole)});window.__itsClones=n=>{cloneLessonReady=true;cloneLearnedTier=4;cloneSettings.count=n;selectCloneGroup(cloneGroup(cloneSettings.formation));setCloneFormation(n);return cloneFormation;};window.__itsSeek=t=>{const a=window.__itsAudio;if(!a)return null;a.currentTime=t;return {duration:a.duration};};const ItsTestAudio=window.Audio;window.Audio=new Proxy(ItsTestAudio,{construct(target,args){const a=Reflect.construct(target,args);if(String(args[0]).includes('ITSME_S.m4a'))window.__itsAudio=a;return a;}});"+"window.__pikaRest=()=>{const body=rig.getObjectByName(\"Sculpted seamless head and body\"),rest=body.geometry.getAttribute(\"withRestPosition\"),position=body.geometry.getAttribute(\"position\"),shader={vertexShader:\"#include <begin_vertex>\",fragmentShader:\"#include <tonemapping_fragment>\",uniforms:{}};body.material.onBeforeCompile(shader,renderer);return {wear:body.material.customProgramCacheKey().includes(\"with-pikachu-original-shape\")&&shader.vertexShader.includes(\"vPikaRest = withRestPosition;\"),separate:!!rest&&rest!==position&&rest.array!==position.array,count:rest?.count??null,positionCount:position.count};};window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
+    const near="window.__itsQA=()=>({time:arrest2TestDance?.time??0,roles:formationClones.filter(c=>c.sharedPose).map(c=>c.sharedRole)});window.__itsClones=(n,tier=4)=>{cloneLessonReady=true;cloneLearnedTier=tier;cloneSettings.count=n;selectCloneGroup(cloneGroup(cloneSettings.formation));setCloneFormation(n);return cloneFormation;};window.__itsSeek=t=>{const a=window.__itsAudio;if(!a)return null;a.currentTime=t;return {duration:a.duration};};const ItsTestAudio=window.Audio;window.Audio=new Proxy(ItsTestAudio,{construct(target,args){const a=Reflect.construct(target,args);if(String(args[0]).includes('ITSME_S.m4a'))window.__itsAudio=a;return a;}});"+"window.__pikaRest=()=>{const body=rig.getObjectByName(\"Sculpted seamless head and body\"),rest=body.geometry.getAttribute(\"withRestPosition\"),position=body.geometry.getAttribute(\"position\"),shader={vertexShader:\"#include <begin_vertex>\",fragmentShader:\"#include <tonemapping_fragment>\",uniforms:{}};body.material.onBeforeCompile(shader,renderer);return {wear:body.material.customProgramCacheKey().includes(\"with-pikachu-original-shape\")&&shader.vertexShader.includes(\"vPikaRest = withRestPosition;\"),separate:!!rest&&rest!==position&&rest.array!==position.array,count:rest?.count??null,positionCount:position.count};};window.__nearCoach=()=>{ player.position.set(0,groundHeightAt(0,-2.5),-2.5); camera.updateMatrixWorld(true); };window.__stopNeon=()=>stopMojiriDance(true);window.__directNeon=()=>playWorldDance('duet-a');";
     const marker='   startAcademyMotionPreview=()=>';
     assert(src.includes(marker));
     const probe="window.__shopActors=()=>({time:inlineDance?.position??0,worldClones:formationClones.length,active:inlineDance?.active===true,actors:(inlineDance?.renderedActors??[]).map(a=>{const items=[];let first=null;a.group.traverse(n=>{if(n.visible&&n.userData?.danceAttachment)items.push(n.userData.danceAttachment);if(!first&&n.isBone)first=n;});return {id:a.id,role:a.role,items,skinned:!!first};})});";
@@ -91,7 +91,7 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.44');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.45');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
@@ -118,6 +118,8 @@ try{
   await expectCast(['itsme-new-'+role]);
  }
  await row.getByRole('button',{name:'듀엣',exact:true}).click();
+ assert.equal(await row.getByRole('button',{name:'듀엣',exact:true}).getAttribute('data-mode-selected'),'true');
+ assert.ok(['flex-end','flow-end','end'].includes(await row.locator('.dance-product-controls').evaluate(e=>getComputedStyle(e).justifyContent)));
  await visibleRole(row.locator('select').nth(0),'A');
  await visibleRole(row.locator('select').nth(1),'B');
 
@@ -155,19 +157,33 @@ try{
  inv=await adminDance();
  await hidden(inv).getByRole('button',{name:'V2 잇츠미 A 춤추기'}).click();
  await states([]);console.log("Solo passed");
- assert.equal(await af.evaluate(()=>window.__itsClones(1)),1);
- inv=await adminDance();await hidden(inv).getByRole('button',{name:'듀엣',exact:true}).click();
- let roles=hidden(inv).locator('select');
- await visibleRole(roles.nth(0),'A');await visibleRole(roles.nth(1),'B');
- await roles.nth(0).selectOption('C');await visibleRole(roles.nth(0),'C');await roles.nth(0).selectOption('A');
- await visibleRole(roles.nth(0),'A');
-
- await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-new-B']);console.log('Duet passed');
- assert.equal(await af.evaluate(()=>window.__itsClones(4)),4);
- inv=await adminDance();await hidden(inv).getByRole('button',{name:'5인 군무',exact:true}).click();
- roles=hidden(inv).locator('select');await visibleRole(roles.nth(0),'A');assert.ok(await roles.nth(1).isHidden());
-
- await hidden(inv).getByRole('button',{name:'함께 추기'}).click();await states(['itsme-new-B','itsme-new-C','itsme-new-D','itsme-new-E']);
+ // Each learned clone tier exposes its own slots; all summoned members share one audio clock.
+ for(const count of [1,2,3,4]){
+  assert.equal(await af.evaluate(n=>window.__itsClones(n,n),count),count);
+  inv=await adminDance();const r=hidden(inv),duet=r.getByRole('button',{name:'듀엣',exact:true}),group=r.getByRole('button',{name:'5인 군무',exact:true});
+  await duet.click();
+  assert.equal(await duet.getAttribute('data-mode-selected'),'true');
+  assert.equal(await group.getAttribute('data-mode-selected'),'false');
+  assert.ok(['flex-end','flow-end','end'].includes(await r.locator('.itsme-role-controls').evaluate(e=>getComputedStyle(e).justifyContent)));
+  assert.equal(await duet.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(112, 84, 146)');
+  const roles=r.locator('select');
+  for(let i=0;i<=count;i++){await visibleRole(roles.nth(i),'ABCDE'[i]);assert.equal(await roles.nth(i).getAttribute('aria-label'),i?'분신 '+i:'본체');}
+  for(let i=count+1;i<5;i++)assert.ok(await roles.nth(i).isHidden());
+  const begin=r.getByRole('button',{name:'함께 추기'});
+  await roles.nth(0).selectOption('B');assert.ok(await begin.isDisabled());
+  await roles.nth(0).selectOption('A');assert.ok(await begin.isEnabled());
+  await group.click();assert.equal(await group.getAttribute('data-mode-selected'),'true');assert.equal(await duet.getAttribute('data-mode-selected'),'false');
+  if(count<4){assert.ok(await begin.isDisabled());await duet.click();assert.ok(await begin.isEnabled());}
+  // Explicit user order, not alphabetical fallback.
+  if(count===4){
+   await roles.nth(0).selectOption('E');await roles.nth(4).selectOption('A');
+   assert.ok(await begin.isEnabled());
+  }
+  await begin.click();
+  const expected=count===4?['B','C','D','A']:'BCDE'.slice(0,count).split('');
+  await states(expected.map(x=>'itsme-new-'+x));
+  console.log('Clone tier '+count+' role selection and playback passed');
+ }
  inv=await adminDance();
  assert.equal(await hidden(inv).getByRole('button',{name:'5인 v2',exact:true}).count(),0);
  assert.equal(await retired(inv).count(),0);assert.equal(await hidden(inv).count(),1);

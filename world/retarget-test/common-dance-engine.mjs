@@ -14,7 +14,8 @@ export async function createDancePose(T,options){
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
  const newItsme=/^itsme-new-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-stage-444'):null;
  const newFirestarter=id==='firestarter-new'?await import('./firestarter-rotation-admin.mjs?v=firestarter-rotation-443'):null;
- const rotation=newItsme??newFirestarter;
+ const newArrest=id==='arrest-new'?await import('./arrest-rotation-admin.mjs?v=arrest-rotation-447'):null;
+ const rotation=newItsme??newFirestarter??newArrest;
  const master=rotation?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);

@@ -76,7 +76,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
      const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
      pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,rootTravel:!id.startsWith('itsme-'),floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
      if(token!==serial||!allowed()){pose.dispose();target.dispose();return;}
-     nativeFirestarter={id:target.id,group:target.group,motionRoot:id==='firestarter-new'?target.original:null,motionPelvis:id==='firestarter-new'?pose.mapping?.pelvis:null,rendering:[{id:target.id,role:id,group:target.group}],apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
+     nativeFirestarter={id:target.id,group:target.group,motionRoot:['firestarter-new','arrest-new'].includes(id)?target.original:null,motionPelvis:['firestarter-new','arrest-new'].includes(id)?pose.mapping?.pelvis:null,rendering:[{id:target.id,role:id,group:target.group}],apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
     }catch(error){pose?.dispose();target.dispose();throw error;}
    }else{
     const [m,u,res]=await Promise.all([import('./human-arrest-reference-v2-admin.mjs?v=19'),import('./human-arrest-usagi-dual-admin.mjs'),fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url))]);

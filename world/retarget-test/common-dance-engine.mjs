@@ -12,15 +12,21 @@ import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
- const itsme=/^itsme-[A-E]$/.test(id)?await import('./itsme-admin.mjs?v=itsme-hold-439'):null;
- const master=itsme?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
+ const newItsme=/^itsme-new-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-rotation-440'):null;
+ const itsme=/^itsme-[A-E]$/.test(id)?await import('./itsme-admin.mjs?v=itsme-rotation-440'):null;
+ const master=newItsme?.tracks[id]??itsme?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);
  assertMeasuredDanceRigBinding(profile,original);
  const attachments=profile.family==='compact'?null:bindDanceAttachments(T,original,resolveDanceSkeleton(original,profile.mapping).mapping);
  let pose;
  try{
- if(master.rules==='arrest2'){
+ if(newItsme){
+  const [{bindRotationMaster},clip]=await Promise.all([import('./rotation-master.mjs?v=itsme-rotation-440'),newItsme.motion(id)]);
+  if(!canPlay())throw Error('안무 재생이 취소되었습니다.');
+  const bind=()=>bindRotationMaster(T,{...options,profile,clip});
+  pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
+ }else if(master.rules==='arrest2'){
   const {createArrest2Pose}=await import('./arrest2-world-admin.js?v=retarget-421');
   pose=await createArrest2Pose(T,{overheadReview:false,meshReview:false,...options,parent:options.parent??(profile.family==='compact'?original.parent:original.parent?.parent),canPlay});
  }else if(itsme||master.rules==='firestarter'){
@@ -40,7 +46,7 @@ export async function createDancePose(T,options){
   pose.dispose=()=>{try{dispose();}finally{attachments.dispose();}};
  }
  try{
-  const bound=bindDanceFloor(T,pose,options,profile);
+  const bound=newItsme?pose:bindDanceFloor(T,pose,options,profile);
   return itsme?itsme.detail(T,bound,await itsme.motion(id),options,profile):bound;
  }
  catch(error){pose.dispose();throw error;}

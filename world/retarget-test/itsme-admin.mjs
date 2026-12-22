@@ -1,3 +1,4 @@
+import * as fresh from './itsme-rotation-admin.mjs?v=itsme-rotation-440';
 import {decodeSharedDance,resolveDanceSkeleton} from './shared-dance-retarget.mjs?v=retarget-421';
 import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=retarget-421';
 
@@ -97,7 +98,8 @@ const openingReference={"A":[[-7965,16596,897,-8063,16960,651,-7560,16781,966,-8
 const dir=new URL('../assets/motion/itsme/',import.meta.url);
 const audio=new URL('ITSME_S.m4a?v=1d7d9923c056',dir).href;
 const names=Object.keys(entries);
-export const tracks=Object.fromEntries(names.map(k=>['itsme-'+k,{name:'잇츠미 '+k,audio,duration:139.4}]));
+const heldTracks=Object.fromEntries(names.map(k=>['itsme-'+k,{name:'잇츠미 '+k,audio,duration:139.4}]));
+export const tracks=Object.freeze({...heldTracks,...fresh.tracks});
 export function plan(lead,partner,count){
  const group=count===4?[lead,...names.filter(k=>k!==lead)]:[lead,partner];
  if((count!==4&&count!==1)||new Set(group).size!==group.length||group.some(k=>!names.includes(k)))return null;
@@ -106,14 +108,15 @@ export function plan(lead,partner,count){
 }
 const shopDuetId=(lead,partner)=>'itsme-shop-duet-'+lead+'-'+partner;
 const shopGroupId='itsme-shop-group';
-export const shopPlans=Object.freeze(Object.fromEntries([
+const heldShopPlans=Object.freeze(Object.fromEntries([
  ...names.flatMap(lead=>names.filter(partner=>lead!==partner).map(partner=>[shopDuetId(lead,partner),plan(lead,partner,1)])),
  [shopGroupId,plan('A','B',4)],
 ]));
+export const shopPlans=Object.freeze({...heldShopPlans,...fresh.shopPlans});
 export const shopTracks=Object.freeze(Object.fromEntries(Object.entries(shopPlans).map(([id,group])=>[id,tracks[group.roles[0]]])));
 const cache=new Map();
 export async function motion(id){
- if(!Object.hasOwn(tracks,id))throw Error('잇츠미 역할 확인 필요');
+ if(!Object.hasOwn(heldTracks,id))throw Error('잇츠미 역할 확인 필요');
  const k=id.slice(-1);
  if(!cache.has(k)){
   const read=async name=>{
@@ -199,20 +202,22 @@ export function detail(T,pose,clip,options,profile){
  };
  return pose;
 }
-export function addRow(list,{academyMode,select,play,cloneCount,notify}){
+function renderRow(list,{academyMode,select,play,cloneCount,notify},isNew=false){
+ const prefix=isNew?'itsme-new-':'itsme-',makePlan=isNew?fresh.plan:plan,duetId=isNew?fresh.shopDuetId:shopDuetId,groupId=isNew?fresh.shopGroupId:shopGroupId;
+ const titleText=isNew?'V2 잇츠미':'잇츠미(보류)';
  const row=document.createElement('div');
- row.dataset.danceId='itsme';row.className='dance-product-row';
+ row.dataset.danceId=isNew?'itsme-new':'itsme';row.className='dance-product-row';
  row.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:7px';
- const title=document.createElement('strong');title.textContent='잇츠미(보류)';row.append(title);
+ const title=document.createElement('strong');title.textContent=titleText;row.append(title);
  const controls=document.createElement('div');controls.className='dance-product-controls';controls.style.flexWrap='wrap';row.append(controls);
  function button(text,handler){
   const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=handler;controls.append(b);return b;
  }
  for(const k of names){
-  const id='itsme-'+k;
+  const id=prefix+k;
   const b=button(k,()=>academyMode?select(id):play(id));
   if(academyMode){b.dataset.dancePreview=id;b.dataset.previewLabel=k;}
-  b.setAttribute('aria-label','잇츠미 '+k+(academyMode?' 미리보기':' 춤추기'));
+  b.setAttribute('aria-label',(isNew?titleText:'잇츠미')+' '+k+(academyMode?' 미리보기':' 춤추기'));
  }
  const setup=document.createElement('div');setup.hidden=true;setup.className='itsme-role-controls';
  function role(label,index){
@@ -231,11 +236,11 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   const duet=button('듀엣',()=>{setup.hidden=!setup.hidden;duet.setAttribute('aria-expanded',String(!setup.hidden));});
   duet.setAttribute('aria-expanded','false');
   const start=document.createElement('button');start.type='button';start.textContent='듀엣 재생';start.dataset.previewLabel=start.textContent;
-  const syncDuet=()=>{start.disabled=first.value===second.value;start.dataset.dancePreview=shopDuetId(first.value,second.value);start.setAttribute('aria-pressed','false');};
+  const syncDuet=()=>{start.disabled=first.value===second.value;start.dataset.dancePreview=duetId(first.value,second.value);start.setAttribute('aria-pressed','false');};
   for(const picker of roles)picker.addEventListener('change',syncDuet);
   start.onclick=()=>{if(!start.disabled)select(start.dataset.dancePreview);};
   syncDuet();setup.append(start);
-  const group=button('5인 군무',()=>select(shopGroupId));group.dataset.dancePreview=shopGroupId;group.dataset.previewLabel=group.textContent;
+  const group=button('5인 군무',()=>select(groupId));group.dataset.dancePreview=groupId;group.dataset.previewLabel=group.textContent;
   row.append(setup);
  }else{
   row.append(setup);
@@ -245,7 +250,7 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
    setup.hidden=false;other.closest('label').hidden=count===4;
    begin.onclick=()=>{
     if(cloneCount()!==count)return notify('먼저 분신 '+count+'명을 소환해 주세요.');
-    const p=plan(me.value,other.value,count);
+    const p=makePlan(me.value,other.value,count);
     if(!p)return notify('서로 다른 두 역할을 골라 주세요.');
     play(p.roles[0],p);
    };
@@ -253,8 +258,5 @@ export function addRow(list,{academyMode,select,play,cloneCount,notify}){
   button('듀엣',()=>mode(1));button('5인 군무',()=>mode(4));
  }
  list.append(row);
- const fresh=document.createElement('div');fresh.className='dance-product-row';fresh.dataset.danceId='itsme-new';
- const label=document.createElement('strong');label.textContent='V2 잇츠미';
- const state=document.createElement('button');state.type='button';state.textContent='준비 중';state.disabled=true;
- fresh.append(label,state);list.append(fresh);
 }
+export function addRow(list,options){renderRow(list,options,false);renderRow(list,options,true);}

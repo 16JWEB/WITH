@@ -90,7 +90,7 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.39');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.40');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
@@ -133,7 +133,13 @@ try{
  console.log('Test shop: all solos, selectable duet, 5 unique roles, transport and no world clones.');
  assert.equal(await row.getByRole('button',{name:'5인 v2',exact:true}).count(),0);
  assert.equal(await row.locator('strong').textContent(),'잇츠미(보류)');
- assert.ok(await shop.locator('[data-dance-id="itsme-new"]').getByRole('button').isDisabled());
+ const newRow=shop.locator('[data-dance-id="itsme-new"]');
+ assert.equal(await newRow.locator('strong').textContent(),'V2 잇츠미');
+ assert.equal(await newRow.locator('[data-dance-preview="itsme-new-A"]').count(),1);
+ await newRow.locator('[data-dance-preview="itsme-new-A"]').click();
+ await expectCast(['itsme-new-A']);
+ await newRow.getByRole('button',{name:'5인 군무',exact:true}).click();
+ await expectCast(['itsme-new-A','itsme-new-B','itsme-new-C','itsme-new-D','itsme-new-E']);
  await shop.getByRole('button',{name:'닫기',exact:true}).click();
  await af.waitForFunction(()=>!window.__shopActors().active&&window.__shopActors().actors.length===0);
  const states=async expected=>{

@@ -13,7 +13,7 @@ const server=createServer(async (req,res)=>{
    const admin=u.searchParams.has('admin');
    const pos={version:1,map:'christmas',house:null,position:{x:u.searchParams.has('old')?-72:-50.5,z:-54,heading:Math.PI},camera:{yaw:Math.PI,pitch:.28,distance:6}};
    res.setHeader('Content-Type','text/html');
-   res.end('<meta charset="utf-8"><style>'+css+'</style><iframe></iframe><script>const f=document.querySelector("iframe");window.withWorldAccess=w=>w===f.contentWindow;localStorage.setItem("WITH.'+(admin?'admin.':'')+'world.checkpoint.v1",'+JSON.stringify(JSON.stringify(pos))+');f.src="/world/?engine=1&map=christmas&sledVerify=1'+(admin?'&admin=1':'')+'"</script>');return;
+   res.end('<meta charset="utf-8"><style>'+css+'</style><iframe></iframe><script>const f=document.querySelector("iframe");window.withWorldAccess=w=>w===f.contentWindow;localStorage.setItem("WITH.admin.world.test-character.v1",'+JSON.stringify(process.env.SLED_CHARACTER||'usagi')+');localStorage.setItem("WITH.'+(admin?'admin.':'')+'world.checkpoint.v1",'+JSON.stringify(JSON.stringify(pos))+');f.src="/world/?engine=1&map=christmas&sledVerify=1'+(admin?'&admin=1':'')+'"</script>');return;
   }
   const name=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));
   assert.ok(name.startsWith(root+path.sep));
@@ -39,14 +39,32 @@ try{
  await dlg.getByRole('button',{name:'내려가기',exact:true}).waitFor({timeout:24000});
  await frame.locator('#stage[data-sled-disembark="1"]').waitFor({state:'attached',timeout:15000});assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-y'))>7,'Summit rise');assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-disembark'))>.99,'Passenger disembarked');assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-player-z'))+80.8)<.2,'Passenger on summit landing');console.log('Summit passed');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-summit.png':'sled-pc-summit.png')});
  await dlg.locator('[data-action]').click();
- await page.keyboard.down('ArrowLeft');await page.waitForTimeout(300);await page.keyboard.up('ArrowLeft');
+ await frame.locator('#stage[data-sled-run-time]').waitFor({state:'attached'});
+ assert.equal(await dlg.locator('canvas').count(),0,'No fake 2D gameplay canvas');
+ await page.waitForTimeout(1300);
+ const firstY=Number(await frame.locator('#stage').getAttribute('data-sled-run-y')),firstZ=Number(await frame.locator('#stage').getAttribute('data-sled-run-z'));
+ if(mobile){
+  const left=dlg.locator('[data-left]'),b=await left.boundingBox();assert.ok(b.y>500&&b.x<100,'Touch steering button at bottom');
+  const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await page.waitForTimeout(800);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }else{await page.keyboard.down('ArrowLeft');await page.waitForTimeout(800);await page.keyboard.up('ArrowLeft');}
+ await page.waitForTimeout(2500);
+ const laterY=Number(await frame.locator('#stage').getAttribute('data-sled-run-y')),laterZ=Number(await frame.locator('#stage').getAttribute('data-sled-run-z'));
+ const lane=Number(await frame.locator('#stage').getAttribute('data-sled-lane'));
+ assert.ok(laterZ>firstZ+.4&&laterY<firstY+.02,'Rider physically travels downhill');
+ assert.ok(lane<-.25,'Steering actually moves rider');
+ assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-course-length'))>45,'Full course length');assert.equal(await frame.locator('#stage').getAttribute('data-sled-coin-face'),'true','Original WITH COIN face rasterized');if(process.env.SLED_CHARACTER)assert.equal(await frame.locator('#stage').getAttribute('data-sled-rider'),process.env.SLED_CHARACTER);
+ console.log('Actual downhill',firstY,firstZ,laterY,laterZ,lane);
+ if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-run.png':'sled-pc-run.png')});
  await dlg.locator('[data-exit]').click();
  await start.waitFor({state:'visible'});assert.equal(await dlg.isVisible(),false);
  if(!quick){await start.click();await dlg.locator('[data-action]').click();await dlg.getByRole('button',{name:'내려가기',exact:true}).click({timeout:24000});
- await dlg.getByRole('button',{name:'다시 타기',exact:true}).waitFor({timeout:65000});
- await dlg.getByRole('button',{name:'다시 타기',exact:true}).click({timeout:10000});
- assert.match(await dlg.locator('[data-status]').textContent(),/정상으로 올라가는 중/);
- await dlg.locator('[data-exit]').click();}
+ await dlg.getByRole('button',{name:'다시 타기',exact:true}).waitFor({timeout:65000});await page.waitForTimeout(1000);assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-run-y'))<.15,'Finish on the real ground');
+ assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-coin-count'))>=0);
+ await dlg.locator('[data-exit]').click();await dlg.waitFor({state:'hidden'});
+ await page.waitForTimeout(400);
+ const checkpoint=await page.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.checkpoint.v1')));
+ assert.ok(Math.hypot(checkpoint.position.x+94,checkpoint.position.z+44.5)<1.5,'Completed rider exits on the real bottom landing');
+ console.log('Finished checkpoint',checkpoint.position); }
  await page.goto(origin+'/sled-test?admin&old',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'attached'});assert.equal(await start.isVisible(),false);
  await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});assert.equal(await start.count(),0);
  assert.deepEqual(errors,[]);

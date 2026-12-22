@@ -6,7 +6,7 @@ import {captureArrestSource} from './pmx-arrest-retarget-admin.mjs?v=1';
 const D=180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),DURATION=41.2;
 export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
  const motion=createUsagiMotionV2(limbs),audio=new Audio();
- audio.preload='auto';audio.src=new URL('./assets/motion/arrest-41s.m4a',import.meta.url).href;
+ const audioURL=new URL('./assets/motion/arrest-41s.m4a',import.meta.url).href;audio.preload='none';
  let trial=null,pending=null,rest=null,serial=0,ready=false,capture=null,poseFrame=null;
  const Q=()=>new T.Quaternion(),V=()=>new T.Vector3(),down=new T.Vector3(0,-1,0),tmp=V();
  function prepare(){
@@ -36,7 +36,8 @@ export function createArrestWorldDance(T,{rig,limbs,heightAt,onError=()=>{}}){
   rest={p:rig.position.clone(),q:rig.quaternion.clone(),b:bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}))};
   const token=++serial;ready=false;poseFrame=null;
   try{audio.currentTime=0;}catch{}
-  // Called in the user's click handler to preserve audio activation.
+  // Resolve the original soundtrack on the trusted play click, not world entry.
+  if(audio.src!==audioURL){audio.preload='auto';audio.src=audioURL;}
   const activation=audio.play();
   Promise.all([prepare(),activation]).then(()=>{if(token!==serial||!rest)return;audio.currentTime=0;ready=true;}).catch(e=>fail(token,e));
   return true;

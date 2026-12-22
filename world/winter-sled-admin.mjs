@@ -1,10 +1,21 @@
-export const SLED_SECONDS=30,SLED_COIN_CAP=15;
+export const SLED_SECONDS=30,SLED_COIN_CAP=60,SLED_MOUND_COUNT=15;
 export const SLED_STATION=Object.freeze({x:-50.5,z:-58,topX:-65,topZ:-85,topFloor:7.2,landingX:-62.7,landingZ:-80.8,seconds:12});
 const lanes=[-.62,0,.62];
 export function newSledRun(id){
  let seed=[...id].reduce((a,b)=>(Math.imul(a,33)+b.charCodeAt(0))|0,5381);
  const pick=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>16)%3;};
- const objects=Array.from({length:15},(_,i)=>{const lane=pick(),mound=(lane+1+(pick()%2))%3;return [{at:3+i*1.8,x:lanes[lane],coin:true},{at:3+i*1.8,x:lanes[mound],coin:false}];}).flat();
+ // Four staggered coins per segment; alternate lanes instead of stacking coins.
+ const objects=[],rows=[];let previousLane=-1;
+ for(let section=0;section<SLED_MOUND_COUNT;section++){
+  const side=pick()%2===0?0:2,pair=section%5===4?[0,2]:[1,side],first=pair[pick()%2],a=first===previousLane?pair.find(v=>v!==first):first,b=pair.find(v=>v!==a);
+  for(let j=0;j<4;j++){
+   const lane=j%2===0?a:b;rows.push({lane,mound:j===1?3-a-b:null});
+   previousLane=lane;
+  }
+ }
+ // Across-lane jumps get more time, so collecting every coin remains physically possible.
+ const gaps=rows.slice(1).map((r,i)=>Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
+ rows.forEach((r,i)=>{if(i)at+=scale*gaps[i-1];objects.push({at,x:lanes[r.lane],coin:true});if(r.mound!==null)objects.push({at,x:lanes[r.mound],coin:false});});
  return {id,t:0,x:0,coins:0,hits:0,stun:0,done:false,objects};
 }
 export function stepSled(s,dt,steer){
@@ -17,7 +28,7 @@ export function stepSled(s,dt,steer){
  s.done=s.t===SLED_SECONDS;
 }
 export function completedSledReward(s){
- return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(SLED_COIN_CAP,s.coins-s.hits)):0;
+ return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(SLED_COIN_CAP,s.coins)):0;
 }
 
 export function buildSledStation(T,ground){
@@ -63,14 +74,14 @@ export function mountWinterSled({eligible,wallet,onClose=()=>{},onPhase=()=>{}})
  const reset=()=>{held.clear();pointers.clear();};
  function display(){
   coinIcon.hidden=phase!=='run'&&phase!=='result';
-  status.textContent=phase==='run'?'남은 시간 '+Math.ceil(SLED_SECONDS-round.t)+'초 · 코인 '+round.coins+' · 충돌 '+round.hits:caption[phase];
+  status.textContent=phase==='run'?'남은 시간 '+Math.ceil(SLED_SECONDS-round.t)+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+' · 충돌 '+round.hits:caption[phase];
   action.hidden=['run','ascent'].includes(phase);left.hidden=right.hidden=phase!=='run';
   action.disabled=phase==='result'&&payment===null||phase==='summit'&&age<1.55;
   action.textContent=phase==='boarding'?'곤돌라 타기':phase==='summit'?'내려가기':'다시 타기';
   if(phase==='boarding')note.textContent='곤돌라로 정상에 올라 30초간 달려요.';
   if(phase==='ascent')note.textContent='설원을 따라 정상까지 이동 중';
   if(phase==='summit')note.textContent='A / D 또는 ← / →, 휴대폰은 아래 버튼. 눈더미를 피해 코인을 모으세요.';
-  if(phase==='run')note.textContent='완주하면 모은 코인에서 충돌 횟수를 뺀 만큼 지급돼요.';
+  if(phase==='run')note.textContent='완주하면 실제로 모은 코인만큼 지급돼요. 충돌하면 조작이 느려져요.';
   if(phase==='result')note.textContent='코인 '+round.coins+'개 · 충돌 '+round.hits+'회 · '+(payment===null?'정산 중':payment);
  }
  function go(next){phase=next;age=0;reset();d.setAttribute('data-world-view','');d.toggleAttribute('data-sled-run',next==='run');onPhase(next);display();if(!action.hidden&&!action.disabled)action.focus({preventScroll:true});}

@@ -1,7 +1,7 @@
 
 import { COIN_ICON } from './with-coin-effects.js?v=2';
 import {createFieldCoinFaceTexture} from './firestarter-preview-coins.js?v=1';
-import { SLED_SECONDS,SLED_STATION } from './winter-sled-admin.mjs?v=3';
+import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=4';
 export const SLED_HALF_WIDTH=3.25;
 export const SLED_FINISH=Object.freeze({x:-94,z:-44.5,heading:.25});
 function trailPoint(t){
@@ -61,13 +61,14 @@ export function buildSledCourse(T){
  const face=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,toneMapped:false,side:T.FrontSide});
  const disk=new T.CylinderGeometry(.36,.36,.115,32);disk.rotateX(Math.PI/2);const ring=new T.TorusGeometry(.334,.026,8,32),faceGeo=new T.PlaneGeometry(.72,.72);
  const moundGeo=new T.SphereGeometry(1,16,10),items=new T.Group();items.name='Slalom pickups: original WITH COIN faces';root.add(items);items.visible=false;
- const visuals=[],placements=[];
+ const visuals=[],placements=[],coinPool=[],moundPool=[];
  function coin(){
   const g=new T.Group();g.add(new T.Mesh(disk,gold));for(const side of [-1,1]){const r=new T.Mesh(ring,rim);r.position.z=side*.063;g.add(r);const f=new T.Mesh(faceGeo,face);f.position.z=side*.073;if(side<0)f.rotation.y=Math.PI;g.add(f);}g.scale.setScalar(1.4);return g;
  }
- for(let i=0;i<30;i++){const isCoin=i%2===0,g=isCoin?coin():new T.Mesh(moundGeo,snow);if(!isCoin)g.scale.set(.85,.56,.78);items.add(g);visuals.push(g);}
- function begin(round){items.visible=true;sled.visible=true;for(const [i,o] of round.objects.entries()){const g=visuals[i],p=sample(o.at,o.x);placements[i]=p;g.position.set(p.x,p.y+(o.coin?1.05:.20),p.z);g.rotation.y=p.heading+Math.PI;g.visible=true;}}
- function update(round){const p=sample(round.t,round.x);sled.position.set(p.x,p.y+.02,p.z);sled.rotation.y=p.heading;chassis.rotation.x=p.pitch;chassis.rotation.z=round.stun?Math.sin(round.t*31)*.07:0;for(const [i,o] of round.objects.entries()){const g=visuals[i],at=placements[i];g.visible=!o.hit&&o.at>=round.t-.25;if(o.coin&&g.visible){g.position.y=at.y+1.05+.07*Math.sin(round.t*3+i);g.rotation.y=at.heading+Math.PI+.55*Math.sin(round.t*2+i*.3);}}return p;}
+ for(let i=0;i<SLED_COIN_CAP;i++){const g=coin();items.add(g);coinPool.push(g);}
+ for(let i=0;i<SLED_MOUND_COUNT;i++){const g=new T.Mesh(moundGeo,snow);g.scale.set(.85,.56,.78);items.add(g);moundPool.push(g);}
+ function begin(round){items.visible=true;sled.visible=true;let ci=0,mi=0;for(const [i,o] of round.objects.entries()){const g=o.coin?coinPool[ci++]:moundPool[mi++],p=sample(o.at,o.x);visuals[i]=g;placements[i]=p;g.position.set(p.x,p.y+(o.coin?1.05:.20),p.z);g.rotation.y=p.heading+Math.PI;g.visible=o.at<=15;}}
+ function update(round){const p=sample(round.t,round.x);sled.position.set(p.x,p.y+.02,p.z);sled.rotation.y=p.heading;chassis.rotation.x=p.pitch;chassis.rotation.z=round.stun?Math.sin(round.t*31)*.07:0;for(const [i,o] of round.objects.entries()){const g=visuals[i],at=placements[i];g.visible=!o.hit&&o.at>=round.t-.25&&o.at<=round.t+15;if(o.coin&&g.visible){g.position.y=at.y+1.05+.07*Math.sin(round.t*3+i);g.rotation.y=at.heading+Math.PI+.55*Math.sin(round.t*2+i*.3);}}return p;}
  function reset(){items.visible=false;sled.visible=false;}
- return {root,sample,begin,update,reset,sled,length:sampler.length,finish,get coinFaceReady(){return faceAsset.ready;}};
+ return {root,sample,begin,update,reset,sled,length:sampler.length,finish,get coinFaceReady(){return faceAsset.ready;},get coinCount(){return coinPool.length;}};
 }

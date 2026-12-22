@@ -254,7 +254,7 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
   });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});try{channel?.postMessage({type:'changed'});}catch{}}return r;}catch(e){return fail('storage');}
  }
  async function mutate(kind,input){
-  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test'||input.source==='sled'&&(database!==ADMIN_WALLET_DB||kind!=='earn'||input.amount>15))return fail('invalid');
+  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test'||input.source==='sled'&&(database!==ADMIN_WALLET_DB||kind!=='earn'||input.amount>60))return fail('invalid');
   const op={source:input.source,id:input.id,amount:input.amount};
   if(op.source==='shop'&&(op.id.startsWith('fashion-v1:')||op.id.startsWith('dance-v1:')||op.id.startsWith('polymorph-v1:')||op.id.startsWith('housing-expansion-v1:')||op.id.startsWith('housing-window-v1:')||op.id.startsWith('housing-floor-v1:')||op.id.startsWith('housing-home-v1:')||op.id.startsWith(INTERIOR_RECEIPT_PREFIX)))return fail('invalid');
   try{const d=await getDB();if(disposed||!access())return fail('denied');

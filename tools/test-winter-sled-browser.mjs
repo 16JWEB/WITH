@@ -52,7 +52,7 @@ try{
  const lane=Number(await frame.locator('#stage').getAttribute('data-sled-lane'));
  assert.ok(laterZ>firstZ+.4&&laterY<firstY+.02,'Rider physically travels downhill');
  assert.ok(lane<-.25,'Steering actually moves rider');
- assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-course-length'))>45,'Full course length');assert.equal(await frame.locator('#stage').getAttribute('data-sled-coin-face'),'true','Original WITH COIN face rasterized');if(process.env.SLED_CHARACTER)assert.equal(await frame.locator('#stage').getAttribute('data-sled-rider'),process.env.SLED_CHARACTER);
+ assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-course-length'))>45,'Full course length');assert.equal(await frame.locator('#stage').getAttribute('data-sled-coin-face'),'true','Original WITH COIN face rasterized');assert.equal(await frame.locator('#stage').getAttribute('data-sled-coin-total'),'60');if(process.env.SLED_CHARACTER)assert.equal(await frame.locator('#stage').getAttribute('data-sled-rider'),process.env.SLED_CHARACTER);
  console.log('Actual downhill',firstY,firstZ,laterY,laterZ,lane);
  if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-run.png':'sled-pc-run.png')});
  await dlg.locator('[data-exit]').click();
@@ -65,6 +65,8 @@ try{
  const checkpoint=await page.evaluate(()=>JSON.parse(localStorage.getItem('WITH.admin.world.checkpoint.v1')));
  assert.ok(Math.hypot(checkpoint.position.x+94,checkpoint.position.z+44.5)<1.5,'Completed rider exits on the real bottom landing');
  console.log('Finished checkpoint',checkpoint.position); }
+ const walletCheck=await page.frames().find(f=>f.url().includes('/world/')).evaluate(async()=>{const {createAdminWallet,createWorldWallet}=await import('/world/with-coin.js');const a=createAdminWallet({canAccess:()=>true}),p=createWorldWallet({canAccess:()=>true});try{const op={source:'sled',id:'sled-cap-fixture',amount:60};const awarded=await a.earn(op),duplicate=await a.earn(op),tooMany=await a.earn({...op,id:'sled-cap-invalid',amount:61}),guest=await p.earn(op);return {awarded,duplicate,tooMany,guest};}finally{a.dispose();p.dispose();}});
+ assert.ok(walletCheck.awarded.ok);assert.equal(walletCheck.duplicate.duplicate,true);assert.equal(walletCheck.duplicate.balance,walletCheck.awarded.balance);assert.equal(walletCheck.tooMany.ok,false);assert.equal(walletCheck.guest.ok,false);
  await page.goto(origin+'/sled-test?admin&old',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'attached'});assert.equal(await start.isVisible(),false);
  await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});assert.equal(await start.count(),0);
  assert.deepEqual(errors,[]);

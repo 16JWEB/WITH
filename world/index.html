@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-rotation-440':'./with-world-version.mjs?v=jump-footer-269');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=clone-set-441':'./with-world-version.mjs?v=clone-set-270');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -4049,7 +4049,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   const ownedListeners=new Set();
   if(worldAccess())try{const products=await import('./with-fashion-products.js?v=15-royal-public');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-|gamst-)/.test(id)));
-  const {AVATAR_SETS:allAvatarSets,ownedSetParts,toggleOwnedSet}=await import('./avatar-set-shortcuts.js?v=5');
+  const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet,toggleOwnedSet}=await import('./avatar-set-shortcuts.js?v=5');
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);

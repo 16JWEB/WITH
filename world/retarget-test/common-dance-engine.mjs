@@ -13,15 +13,17 @@ export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
  const newItsme=/^itsme-new-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-rotation-440'):null;
- const master=newItsme?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
+ const newFirestarter=id==='firestarter-new'?await import('./firestarter-rotation-admin.mjs?v=firestarter-rotation-443'):null;
+ const rotation=newItsme??newFirestarter;
+ const master=rotation?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);
  if(!master)throw Error('등록되지 않은 공용 안무: '+id);
  const profile=ensureDanceRigProfile(T,characterId,original,options);
  assertMeasuredDanceRigBinding(profile,original);
  const attachments=profile.family==='compact'?null:bindDanceAttachments(T,original,resolveDanceSkeleton(original,profile.mapping).mapping);
  let pose;
  try{
- if(newItsme){
-  const [{bindRotationMaster},clip]=await Promise.all([import('./rotation-master.mjs?v=itsme-rotation-440'),newItsme.motion(id)]);
+ if(rotation){
+  const [{bindRotationMaster},clip]=await Promise.all([import('./rotation-master.mjs?v=firestarter-rotation-443'),rotation.motion(id)]);
   if(!canPlay())throw Error('안무 재생이 취소되었습니다.');
   const bind=()=>bindRotationMaster(T,{...options,profile,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();
@@ -45,7 +47,7 @@ export async function createDancePose(T,options){
   pose.dispose=()=>{try{dispose();}finally{attachments.dispose();}};
  }
  try{
-  const bound=newItsme?pose:bindDanceFloor(T,pose,options,profile);
+  const bound=rotation?pose:bindDanceFloor(T,pose,options,profile);
   return bound;
  }
  catch(error){pose.dispose();throw error;}

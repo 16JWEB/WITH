@@ -76,7 +76,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
      const {createDancePose}=await import('./common-dance-engine.mjs?v=neon-planted-389');
      pose=await createDancePose(T,{id,original:target.original,characterId:target.id,limbs:target.limbs,parent:target.parent,rootTravel:!id.startsWith('itsme-'),floorRoot:target.id==='apprentice'?target.group:target.original.parent,groundHeightAt:()=>0,canPlay:()=>token===serial&&allowed()});
      if(token!==serial||!allowed()){pose.dispose();target.dispose();return;}
-     nativeFirestarter={id:target.id,group:target.group,rendering:[{id:target.id,role:id,group:target.group}],apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
+     nativeFirestarter={id:target.id,group:target.group,motionRoot:id==='firestarter-new'?target.original:null,motionPelvis:id==='firestarter-new'?pose.mapping?.pelvis:null,rendering:[{id:target.id,role:id,group:target.group}],apply:t=>pose.apply(Math.min(t,pose.duration)),dispose(){try{pose.dispose();}finally{target.dispose();}}};
     }catch(error){pose?.dispose();target.dispose();throw error;}
    }else{
     const [m,u,res]=await Promise.all([import('./human-arrest-reference-v2-admin.mjs?v=19'),import('./human-arrest-usagi-dual-admin.mjs'),fetch(new URL('./assets/motion/arrest-reference-10hz-v2.json',import.meta.url))]);
@@ -90,7 +90,7 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
    loading=false;toggle.disabled=seek.disabled=false;apply(0);
    const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;target.updateMatrixWorld(true);
    const box=new T.Box3().setFromObject(target),v=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());
-   if(Number.isFinite(v.y)&&v.y>.05)fit={radius:Math.max(.2,v.y*(isGroup(id)?1.00:.62),v.x*(shopPlans[id]?.roles.length===5?.83:.68),v.z*.72),y:c.y,dx:c.x-target.position.x,dz:c.z-target.position.z};
+   if(Number.isFinite(v.y)&&v.y>.05)fit={center:c.clone(),motionStart:nativeFirestarter?.motionRoot?.getWorldPosition(new T.Vector3()),pelvisStart:nativeFirestarter?.motionPelvis?.getWorldPosition(new T.Vector3()),radius:Math.max(.2,v.y*(isGroup(id)?1.00:.62),v.x*(shopPlans[id]?.roles.length===5?.83:.68),v.z*.72),y:c.y,dx:c.x-target.position.x,dz:c.z-target.position.z};
    await activation;if(token!==serial||!canAccess())return;
    at=0;try{audio.currentTime=0;}catch{}last=performance.now();playing=true;
    if(id==='firestarter'||isDuetDance(id)){audio.muted=false;audio.volume=1;if(!silent&&(audio.paused||audio.ended))void requestAudio();}
@@ -101,5 +101,5 @@ export function createInlineDance(T,{scene,rig,prepare,reset,host,canAccess,canD
  function step(now){if(!selected)return;if(!allowed()){clear();return;}if(!playing||loading)return;
   const end=availableTracks[selected].duration;at=Math.min(end,silent?at+Math.max(0,(now-last)/1000):audio.ended?end:audio.currentTime);last=now;apply(at);if(at>=end-.001)pause('idle');update();
  }
- return {select,clear,step,framing(){if(!fit)return null;const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;return {radius:fit.radius,y:fit.y,x:target.position.x+fit.dx,z:target.position.z+fit.dz};},get renderedCharacter(){return nativeFirestarter?.group.parent===scene?nativeFirestarter.id:arrest2?.group.parent===scene?arrest2.id:arrest?.usagi.group.parent===scene?'usagi':rig.visible?'usagi':null;},get renderedActors(){return nativeFirestarter?.rendering??[];},get position(){return at;},get active(){return !!selected;}};
+ return {select,clear,step,framing(){if(!fit)return null;const target=nativeFirestarter?.group??arrest2?.group??arrest?.usagi.group??rig;if(fit.motionStart&&nativeFirestarter?.motionRoot){const now=nativeFirestarter.motionRoot.getWorldPosition(new T.Vector3()),pelvis=nativeFirestarter.motionPelvis?.getWorldPosition(new T.Vector3());return {radius:fit.radius,y:Math.max(.32,fit.y+(fit.pelvisStart&&pelvis?Math.min(0,pelvis.y-fit.pelvisStart.y)*.7:0)),x:fit.center.x+now.x-fit.motionStart.x,z:fit.center.z+now.z-fit.motionStart.z};}return {radius:fit.radius,y:fit.y,x:target.position.x+fit.dx,z:target.position.z+fit.dz};},get renderedCharacter(){return nativeFirestarter?.group.parent===scene?nativeFirestarter.id:arrest2?.group.parent===scene?arrest2.id:arrest?.usagi.group.parent===scene?'usagi':rig.visible?'usagi':null;},get renderedActors(){return nativeFirestarter?.rendering??[];},get position(){return at;},get active(){return !!selected;}};
 }

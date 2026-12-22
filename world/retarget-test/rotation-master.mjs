@@ -5,9 +5,9 @@ import {attachLiveUsagiHand} from '../arrest2-dynamic-hand.js?v=usagi-hand-round
 
 // A source rotation master: 22 body and 30 articulated finger joints,
 // in canonical Y-up, +Z forward, metres; no landmark IK or prior dance rules.
-export function decodeRotationMaster(buffer){
+export function decodeRotationMaster(buffer,expectedFrames=4182){
  const d=new DataView(buffer),n=d.getUint32(4,true),fps=d.getUint16(8,true),k=d.getUint16(10,true);
- if(d.getUint32(0)!==0x57515233||n!==4182||fps!==30||k!==52)throw Error('Invalid rotation master');
+ if(d.getUint32(0)!==0x57515233||n!==expectedFrames||n<2||n>36000||fps!==30||k!==52)throw Error('Invalid rotation master');
  const header=12+52*3*4+52*4+4,stride=52*4*2+3*4+4+2+8;
  if(buffer.byteLength!==header+n*stride)throw Error('Invalid rotation master length');
  return {n,fps,rest:Array.from({length:52},(_,i)=>[0,1,2].map(j=>d.getFloat32(12+12*i+4*j,true))),
@@ -93,6 +93,29 @@ export function bindRotationMaster(T,{original:rig,floorRoot=rig.parent,rootTrav
  const feet=['L','R'].map(s=>({ankle:m['foot'+s],toe:m['toe'+s]}));
  const sole=compact?i=>{const leg=parts[i].leg;if(typeof leg.minY==='function')return leg.minY();const skin=leg.skin,g=skin.geometry.attributes.position,p=V();skin.updateMatrixWorld(true);let low=Infinity;for(let k=0;k<g.count;k++){skin.getVertexPosition(k,p).applyMatrix4(skin.matrixWorld);low=Math.min(low,p.y);}return low;}:createStandingSoleSampler(T,rig,feet,{syncAttachedBind:true,includeEdges:true,includeSoleSections:true});
  if(!sole)throw Error('Actual skinned soles unavailable');
+ // The floor-work source can support torso, hand or knee rather than shoes.
+ // Sample actual deformed body geometry, not joint estimates or clamped hips.
+ const bodyMeshes=[];
+ if(clip.bodyContact){
+  const shell=body??rig.getObjectByName('Sculpted seamless head and body');
+  rig.traverseVisible(mesh=>{
+   if(!mesh.geometry?.attributes.position||(!mesh.isSkinnedMesh&&mesh!==shell))return;
+   for(let n=mesh;n&&n!==rig;n=n.parent)if(n.userData?.danceAttachment)return;
+   const count=mesh.geometry.attributes.position.count,stride=Math.max(1,Math.floor(count/2400));
+   bodyMeshes.push({mesh,count,stride});
+  });
+ }
+ function bodyFloorHeight(){
+  compact?.updateSkin();rig.updateWorldMatrix(true,true);let low=Infinity;
+  const p=V();
+  for(const {mesh,count,stride} of bodyMeshes){
+   if(!mesh.visible)continue;
+   if(mesh.isSkinnedMesh&&mesh.bindMode===T.AttachedBindMode)mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
+   for(let i=0;i<count;i+=stride){mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);low=Math.min(low,p.y-groundHeightAt(p.x,p.z));}
+   if(count>1){mesh.getVertexPosition(count-1,p).applyMatrix4(mesh.matrixWorld);low=Math.min(low,p.y-groundHeightAt(p.x,p.z));}
+  }
+  return low;
+ }
  const eyes=[],morphs=[];
  const faceKeys=[['jawOpen','mouthOpen','Fcl_MTH_A','あ'],['mouthPucker','Fcl_MTH_U','う'],['mouthSmileLeft','Fcl_MTH_Fun','にやり'],['mouthSmileRight'],['eyeBlinkLeft','Fcl_EYE_Close_L','Fcl_EYE_Close','まばたき'],['eyeBlinkRight','Fcl_EYE_Close_R']];
  rig.traverse(o=>{
@@ -127,7 +150,8 @@ export function bindRotationMaster(T,{original:rig,floorRoot=rig.parent,rootTrav
   }
   let lower=Infinity;
   for(let s=0;s<2;s++){const at=pos(feet[s].ankle);lower=Math.min(lower,sole(s)-groundHeightAt(at.x,at.z));}
-  if(!Number.isFinite(lower))throw Error('Invalid skinned sole height');
+  if(clip.bodyContact)lower=Math.min(lower,bodyFloorHeight());
+  if(!Number.isFinite(lower))throw Error('Invalid skinned contact height');
   const target=(a.air*(1-mix)+b.air*mix)*scale;
   shiftWorld(V().set(0,target-lower,0));
   const face=a.face.map((v,j)=>v*(1-mix)+b.face[j]*mix);

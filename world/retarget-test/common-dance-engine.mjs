@@ -12,7 +12,7 @@ import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
- const newItsme=/^itsme-new-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-rotation-440'):null;
+ const newItsme=/^itsme-new-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-stage-444'):null;
  const newFirestarter=id==='firestarter-new'?await import('./firestarter-rotation-admin.mjs?v=firestarter-rotation-443'):null;
  const rotation=newItsme??newFirestarter;
  const master=rotation?.tracks[id]??(Object.hasOwn(SHARED_DANCE_MASTERS,id)&&SHARED_DANCE_MASTERS[id]);

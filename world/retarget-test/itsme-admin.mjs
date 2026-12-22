@@ -1,4 +1,4 @@
-import * as fresh from './itsme-rotation-admin.mjs?v=itsme-rotation-440';
+import * as fresh from './itsme-rotation-admin.mjs?v=itsme-stage-444';
 export const {tracks,shopPlans,shopTracks}=fresh;
 const names=['A','B','C','D','E'];
 function renderRow(list,{academyMode,select,play,cloneCount,notify}){

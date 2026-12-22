@@ -1,7 +1,7 @@
 import {decodeRotationMaster} from './rotation-master.mjs?v=itsme-rotation-440';
 const dir=new URL('../assets/motion/itsme-new/',import.meta.url);
 const audio=new URL('../itsme/ITSME_S.m4a?v=1d7d9923c056',dir).href;
-const manifest={"A":{"hash":"902378ed7ecf50cf7f3dc5a387b4a1ba5ca1976871e848789969eb45bccb857a","slot":[-1.0490423575985226,0.11484697505310086]},"B":{"hash":"6499891447af080e4d3b97eada6768ba21cf89b74e7f73aa1df61352d282ce12","slot":[-0.4984242556117233,0.44805261066390056]},"C":{"hash":"bd1a8c58ac6e10c1cdeaf7716c1279ba6ba05245eb0d6dcdb5f3b5fe49300c90","slot":[0.03162299951169878,-0.6190490796161673]},"D":{"hash":"07a06313f2c8e02c968ac86291c6fd03d35dd06323eb323ada1b09c56ddd97b0","slot":[0.44405194565846084,0.28221929232952514]},"E":{"hash":"c546370106351e6e45e8153e762960decc711b38622550440001da8c5c8d35a2","slot":[1.071791668040087,-0.22606979843035932]}};
+const manifest={"A":{"hash":"62ccec670ddcac910792b2a4774b8da68117b69c05e3b4bbfee397188a2d3317","slot":[-1.0490423575985226,0.11484697505310086]},"B":{"hash":"33f050b42196962dca5a38306d975e1453925a8b2df34a1406bd3b6ddf2a5f16","slot":[-0.4984242556117233,0.44805261066390056]},"C":{"hash":"e4e2d5a230b3377da025fdf0dfae168eaccd0cb102c0ad99805a6d161d04e0c6","slot":[0.03162299951169878,-0.6190490796161673]},"D":{"hash":"52bd83ee9ad4ca78cf682dfe33bc85f4cc1667db1336276b5d4d0ccf51ccfbe3","slot":[0.44405194565846084,0.28221929232952514]},"E":{"hash":"47804b308c394a7ffb98ec4482780dfc758f19c432ca928913050eb13737a031","slot":[1.071791668040087,-0.22606979843035932]}};
 const names=Object.keys(manifest);
 export const tracks=Object.freeze(Object.fromEntries(names.map(k=>['itsme-new-'+k,{name:'V2 잇츠미 '+k,audio,duration:139.4}])));
 export function plan(lead,partner,count){

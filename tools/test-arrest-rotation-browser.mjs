@@ -59,7 +59,7 @@ try{
  let frame=await open(false);
  assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.70');
  let d=await inv();assert.equal(await row(d).count(),0);await d.evaluate(el=>el.close());
- frame=await open(true);assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.47');
+ frame=await open(true);assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.48');
  await frame.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
  const shop=w.locator('#motionAcademyDialog');await shop.locator('[data-tab="dance"]').click();

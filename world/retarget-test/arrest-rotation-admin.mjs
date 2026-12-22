@@ -1,6 +1,6 @@
 import {decodeRotationMaster} from './rotation-master.mjs?v=firestarter-rotation-443';
 // Test-only 41.2-second source master. Existing arrest2 and public catalog stay untouched.
-const hash='2f4aa4fc3d69b5151c934afb9ff2e7c5b2f0126ac6ed18d7f47feee80b9cec3b';
+const hash='1ce3770cf69a56f6dd56d34151a77d8622b16c2ddc6998c3e6c2177d6b037dfd';
 const url=new URL('../assets/motion/arrest-new/ARREST.rotation?v='+hash.slice(0,12),import.meta.url);
 export const tracks=Object.freeze({'arrest-new':Object.freeze({name:'V2 체포',audio:new URL('../assets/motion/arrest-41s.m4a',import.meta.url).href,duration:1236/30})});
 let cache=null;

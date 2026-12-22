@@ -4,7 +4,7 @@ import {createStandingSoleSampler} from './firestarter-standing-soles.mjs?v=reta
 const entries={
   "A": {
     "hashes": {
-      "shared.motion": "c85da8ee1ba8d9a479fa5aa66e324aa053f74a54baff051903607473530825b5",
+      "shared.motion": "92137d04074bd4ac8699e85b83e6355f1d151d8ddc5790e923241300a9d56652",
       "support.bin": "b0ecb614a640e958154dc12a94213333e6c294c4a123bfe09cc7754f319ce75c",
       "face.f32": "0b02125f6814b1688b26d032700b724ec1856a18b4cf6d1bd98a3e4a3ec05fd8"
     },
@@ -15,7 +15,7 @@ const entries={
   },
   "B": {
     "hashes": {
-      "shared.motion": "a477813c2be2ab56aa0620e5ef2d693ae4732f316ea0e7a2216d51a0de90269a",
+      "shared.motion": "341208275166f3019ad721355984291f61738a681b6946f3783b9682eacc13dd",
       "support.bin": "030336d3975ba2a0f764030e23c01365ec1430fca0656f3d9908a0e0923e2400",
       "face.f32": "ee64b4c168e528c6a6128e4ab6c03c7939886a7913c6c17a17a143a37ced26d7"
     },
@@ -26,7 +26,7 @@ const entries={
   },
   "C": {
     "hashes": {
-      "shared.motion": "06a3f7c6832253e5bcc19cb2180e8f6e59c1f7293fc84b3b512aa7cfdc0a37fc",
+      "shared.motion": "8e76c393cab7aea7b6aaa0048e56c51735734a3be917d7fc624c4c31b2d5ffb7",
       "support.bin": "81b18c1551af63a788d0e423f2ba4d578bdcc9b24770f07616e13f378408d599",
       "face.f32": "57fde4b3153ad8425b7a2bd7ffed565984a59a3377f37ae83ba06efede4058bb"
     },
@@ -37,7 +37,7 @@ const entries={
   },
   "D": {
     "hashes": {
-      "shared.motion": "905ab2be15e975b87ffa368a059edd93cbd9ad6d2d1b3438d484c0af8a8b27e4",
+      "shared.motion": "006957c9041d607a4e6758c00d29a326b79ab731540731c51f31e496bcd48c44",
       "support.bin": "a43c937a99ae2ee0a09db572f46156056b6e42889d3fe50a2a21f9f478b5be2a",
       "face.f32": "36e0dd625612c90ed36aefe9f820ce040008e12afc678a30c3cd0c465475ae00"
     },
@@ -48,7 +48,7 @@ const entries={
   },
   "E": {
     "hashes": {
-      "shared.motion": "021d19b3156cebf61bc307f36c5bec3b5f87116cfce48a7e0720280516ebca47",
+      "shared.motion": "19abb397a27b870d1d2dc676388e0fd28b5e37c00898008c5d43437e89c222e2",
       "support.bin": "8f912040f6e60fd196a4d53af7829f27e918bd681f9981b5da268bbb7a1dba66",
       "face.f32": "8d6e95739cda9c9b56846f77bbb4e326fb05014a03ed1d33b66417172ceb6d83"
     },
@@ -60,6 +60,34 @@ const entries={
 };
 // Estimate ordinary shoe pitch separately for each performer and foot.
 // Only stable support qualifies. Keep toe rolls, flicks, jumps and their lead-in.
+// V2-only temporal contact reliability. A brief isolated zero in a planted
+// run is a measurement dropout, not an airborne step. Keep the body-floor
+// channel and the separately observed jump intact. Centered filtering makes
+// seeking independent of playback history and does not shift musical timing.
+export function stabilizeItsMeSupport(source,count,role){
+ const median=source.slice(),filtered=source.slice();
+ const jump=i=>i>=3464&&i<=3490;
+ for(let i=2;i<count-2;i++)for(let j=0;j<2;j++){
+  if(jump(i))continue;
+  median[3*i+j]=[source[3*(i-2)+j],source[3*(i-1)+j],source[3*i+j],source[3*(i+1)+j],source[3*(i+2)+j]].sort((a,b)=>a-b)[2];
+ }
+ for(let i=2;i<count-2;i++)for(let j=0;j<2;j++){
+  if(jump(i))continue;
+  // Short symmetric 5-frame blend only on corrected support, not motion.
+  let sum=0;for(let h=-2;h<=2;h++)sum+=(3-Math.abs(h))*median[3*(i+h)+j];
+  const stable=source[3*i+j]>216&&median[3*i+j]>=170;
+  filtered[3*i+j]=stable?source[3*i+j]:Math.round(sum/9);
+ }
+ // B's observed deep squat has an unstable contact transition at 41.38 s.
+ // Blend a marginally wider interval here, not across the rest of the dance.
+ if(role==='B')for(let i=2448;i<=2532;i++)for(let j=0;j<2;j++){
+  let sum=0;for(let h=-3;h<=3;h++)sum+=(4-Math.abs(h))*median[3*(i+h)+j];
+  const w=Math.min(1,(i-2448)/8,(2532-i)/8);const smooth=w*w*(3-2*w);
+  filtered[3*i+j]=Math.round(filtered[3*i+j]*(1-smooth)+sum/16*smooth);
+ }
+ return filtered;
+}
+
 export function standingWeights(clip,support,standingReference){
  const weights=new Float32Array(clip.count*2),p=clip.positions;
  const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
@@ -120,13 +148,15 @@ export async function motion(id){
   cache.set(k,Promise.all(['shared.motion','support.bin','face.f32'].map(read)).then(([raw,s,f])=>{
    const clip=decodeSharedDance(raw),h=new DataView(s);
    if(clip.count!==8364||clip.fps!==60||h.getUint32(0)!==0x57465331||h.getUint32(4,true)!==clip.count||s.byteLength!==8+clip.count*3||f.byteLength!==clip.count*32)throw Error('잇츠미 시간축 오류');
-   const support=new Uint8Array(s,8);
+   const stageSupport=new Uint8Array(s,8).slice();
+   const support=stabilizeItsMeSupport(stageSupport,clip.count,k);
+   if(k==='B')for(let i=2448;i<=2532;i++)for(let j=0;j<2;j++)stageSupport[3*i+j]=support[3*i+j];
    const [reference,standingReference]=openingReference[k];
    const retargetReferenceFrame=new Int16Array(210);
    retargetReferenceFrame.set(reference);
    const standing=standingWeights(clip,support,standingReference);
    for(let i=1;i<=194;i++){standing[2*i]=standing[0];standing[2*i+1]=standing[1];}
-   return {...clip,support,standing,retargetReferenceFrame,openingStance:[194,214],plantedPhrase:[286,298,444,464],sidePlant:k==='B'?[[466,477,537,549],[477,493,542,557]]:k==='D'?[[477,493,542,557],[466,477,537,549]]:null,face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true, preserveAuthoredKnees:true,authoredJumpWindow:[3464,3490], beforeCrossUpright:k!=="C"?[4353,4368,4383,4397]:null};
+   return {...clip,support,stageSupport,standing,retargetReferenceFrame,openingStance:[194,214],plantedPhrase:[286,298,444,464],sidePlant:k==='B'?[[466,477,537,549],[477,493,542,557]]:k==='D'?[[477,493,542,557],[466,477,537,549]]:null,face:new Float32Array(f),stageTravelScale:1.75,rootTravelDepth:1.75,headMarkersFromBvh:true, preserveAuthoredKnees:true,authoredJumpWindow:[3464,3490], endPlantedPhrase:k==='D'?[8280,8310,8364,8390]:null,beforeCrossUpright:k!=="C"?[4353,4368,4383,4397]:null};
   }).catch(e=>{cache.delete(k);throw e;}));
  }
  return cache.get(k);

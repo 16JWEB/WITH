@@ -77,13 +77,14 @@ function softenNeonWalkoffReach(T,upper,knee,foot,target,seconds){
 // Lock each support foot against its source contact onset. The root uses one
 // stage distance; IK accommodates the resulting stride within native reach.
 function stageSupportDelta(T,clip,sample,seconds,side,nativeScale){
-    if(!Number.isFinite(clip.stageTravelScale)||!clip.support)return null;
+    const anchors=clip.stageSupport??clip.support;
+    if(!Number.isFinite(clip.stageTravelScale)||!anchors)return null;
     const frame=Math.min(clip.count-1,Math.floor(seconds*clip.fps));
-    if(clip.support[frame*3+side]<170)return null;
+    if(anchors[frame*3+side]<170)return null;
     let start=frame;
-    while(start>0&&clip.support[(start-1)*3+side]>=170&&!clip.cuts?.includes(start))start--;
+    while(start>0&&anchors[(start-1)*3+side]>=170&&!clip.cuts?.includes(start))start--;
     let end=frame;
-    while(end+1<clip.count&&clip.support[(end+1)*3+side]>=170&&!clip.cuts?.includes(end+1))end++;
+    while(end+1<clip.count&&anchors[(end+1)*3+side]>=170&&!clip.cuts?.includes(end+1))end++;
     const fade=Math.min(T.MathUtils.smoothstep(seconds-start/clip.fps,0,.08),T.MathUtils.smoothstep((end+1)/clip.fps-seconds,0,.10));
     const now=canonicalPose(sample(seconds)),anchor=canonicalPose(sample(start/clip.fps));
     const root=now.pelvis.clone().sub(anchor.pelvis).multiplyScalar(clip.stageTravelScale);
@@ -340,6 +341,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
         const frame=seconds*clip.fps;
         const bandWeight=window=>{if(!window)return 0;const [lo,on,off,hi]=window;return Math.min(T.MathUtils.smootherstep(frame,lo,on),1-T.MathUtils.smootherstep(frame,off,hi));};
         const phraseWeight=bandWeight(clip.plantedPhrase);
+        const contactPhraseWeight=Math.max(phraseWeight,bandWeight(clip.endPlantedPhrase));
         const openWeight=clip.openingStance?1-T.MathUtils.smootherstep(frame,...clip.openingStance):0;
         // Keep the hip frame upright while the chest flexes independently.
         const pelvisUp=upward.clone().lerp(new T.Vector3(0,1,0).applyQuaternion(working),phraseWeight);
@@ -383,7 +385,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 const fit=clip.standing?
                     {weight:clip.standing[Math.min(clip.count-1,Math.max(0,Math.round(seconds*clip.fps)))*2+i],pitch:0}:
                     firestarterSoleContact(clip,seconds,support,i,pitch);
-                const soleLevel=phraseWeight;
+                const soleLevel=contactPhraseWeight;
                 const fitWeight=Math.max(fit.weight,soleLevel);
                 f.neutralSole(vec(p[n],p[t]),fit.pitch*(1-soleLevel),fitWeight);
                 soleWeight[i]=fitWeight;
@@ -429,7 +431,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             ?feet.map(f=>authoredLegReference(T,f.hip,f.knee,f.ankle,working,f.s.sign)):null;
         function plantItsMeFoot(i,target,weight,pole=null,swingRelief=0){
             const f=feet[i];
-            return plantAuthoredFoot(T,f.hip,f.knee,f.ankle,target,weight,legReference?.[i],phraseWeight,pole,swingRelief);
+            return plantAuthoredFoot(T,f.hip,f.knee,f.ankle,target,weight,legReference?.[i],contactPhraseWeight,pole,swingRelief);
         }
         const heights=feet.map(lowest);
         const bodyHeight=Math.min(position(m.pelvis).y,position(m.chest).y)-length*.14;
@@ -484,8 +486,11 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 rig.updateWorldMatrix(true,true);
                 for(const [i,f] of feet.entries()){
                     const diff=drop+airClearance-gaps[i];
+                    const stance=T.MathUtils.smoothstep(support[i],.12,.72);
                     const amount=clip.standing
-                        ?(gaps[i]<airClearance?1-support[2]:T.MathUtils.smoothstep(support[i],.12,.72)*(1-support[2]))
+                        ?(legReference&&!(clip.authoredJumpWindow&&frame>=clip.authoredJumpWindow[0]&&frame<=clip.authoredJumpWindow[1])
+                           ?T.MathUtils.lerp(stance,1,1-T.MathUtils.smoothstep(gaps[i]-airClearance,-.018,.018))*(1-support[2])
+                           :(gaps[i]<airClearance?1-support[2]:stance*(1-support[2])))
                         :diff>0?Math.max(...weights):weights[i];
                     const contact=legReference&&diff<0
                         ?amount*T.MathUtils.smoothstep(support[i],.25,.72)
@@ -498,10 +503,10 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 rig.updateWorldMatrix(true,true);
             }
         }
-        if((clip.plantedPhrase||clip.sidePlant)&&soleHeight){
+        if((clip.plantedPhrase||clip.endPlantedPhrase||clip.sidePlant)&&soleHeight){
             const f0=seconds*clip.fps;
             const lockWeight=window=>{if(!window)return 0;const [lo,on,off,hi]=window;return Math.min(T.MathUtils.smootherstep(f0,lo,on),1-T.MathUtils.smootherstep(f0,off,hi));};
-            const sharedW=lockWeight(clip.plantedPhrase);
+            const sharedW=Math.max(lockWeight(clip.plantedPhrase),lockWeight(clip.endPlantedPhrase));
             if(sharedW>0||clip.sidePlant){
                 const markers=sample(seconds);
                 if(sharedW>0){
@@ -609,7 +614,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
             }
         }
 
-        if(legReference&&soleHeight&&support[2]<.10&&phraseWeight<.995){
+        if(legReference&&soleHeight&&support[2]<.10&&contactPhraseWeight<.995){
             // Move the carrier toward the weight-bearing sole, not toward
             // an unloaded foot that happens to be lower in the target rig.
             const sampleSole=(f,i)=>{
@@ -622,7 +627,7 @@ export function bindHumanoidFirestarter(T,rig,clip,floorRoot=rig,{groundHeightAt
                 return T.MathUtils.smoothstep(support[i],.36,.84)*
                     (1-T.MathUtils.smoothstep(source,.018,.049));
             });
-            const strength=Math.max(...confidence)*(1-phraseWeight);
+            const strength=Math.max(...confidence)*(1-contactPhraseWeight);
             const sum=confidence[0]+confidence[1];
             const gaps=feet.map(sampleSole);
             if(strength>.001&&sum>.001&&gaps.every(Number.isFinite)){

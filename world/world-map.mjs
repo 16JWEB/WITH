@@ -11,7 +11,7 @@ export function mapLandmarks(id,layout,square,winterSpecs={}){
  if(id==='meadow')return [point('풍차 언덕','✿',plot('windmill-hill')),point('호수와 폭포','≋',layout.lake),point('중앙정원','❀',plot('plaza-reserve'),0,5),point('게임하우스','▣',plot('east-north'),0,-9),point('피크닉 정원','♧',plot('picnic-reserve'),-12,10),point('꽃밭','✿',plot('flowers-reserve'),15,8),...shared].filter(Boolean);
  const {districts=[],rides={},tower}=winterSpecs;
  const find=id=>districts.find(p=>p.id===id);
- return [point('눈썰매장','◇',find('sled')),point('오로라 전망대','▲',tower||find('aurora'),0,9),point('게임하우스','▣',find('east-north'),0,-8),point('빈집터','⌂',find('east-south')),point('중앙광장','★',find('plaza')),point('시계탑','◷',rides.clock,0,8),point('대관람차','◉',rides.wheel,-10,9),point('회전목마','♞',rides.carousel,-5,-9),point('산책로','♣',find('winter-walk')),point('아이스링크','❄',find('rink')),...shared].filter(Boolean);
+ return [point('눈썰매장','◇',find('sled')&&{x:-50.5,z:-58}),point('오로라 전망대','▲',tower||find('aurora'),0,9),point('게임하우스','▣',find('east-north'),0,-8),point('빈집터','⌂',find('east-south')),point('중앙광장','★',find('plaza')),point('시계탑','◷',rides.clock,0,8),point('대관람차','◉',rides.wheel,-10,9),point('회전목마','♞',rides.carousel,-5,-9),point('산책로','♣',find('winter-walk')),point('아이스링크','❄',find('rink')),...shared].filter(Boolean);
 }
 // Interior coordinates are local to the room. Resolve the building's actual outdoor anchor instead.
 export function indoorMapPosition(id,houseId,{layout,square,winterSpecs={}}){

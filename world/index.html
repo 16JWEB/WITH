@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-coins-453':'./with-world-version.mjs?v=clone-set-270');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-coins-453':'./with-world-version.mjs?v=winter-sled-271');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -528,7 +528,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-coins-453':'./with-coin.js?v=world-home-footsteps');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-coins-453':'./with-coin.js?v=world-sled-271');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -758,7 +758,7 @@ let baseOutdoorHeight=()=>0;
 const outdoorGround=createWalkableGround((x,z)=>baseOutdoorHeight(x,z));
 if(adminWorld)groundHeightAt=outdoorGround.heightAt;
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=19-window-landmarks');const map=buildChristmas(T);if(adminWorld)outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=20-sled-east');const map=buildChristmas(T);if(adminWorld)outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
@@ -782,7 +782,7 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=appearance-lod-tr
  }
 
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=19-window-landmarks');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=20-sled-east');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 startupStep='게임 하우스 및 배경';
@@ -799,7 +799,7 @@ if(winter){
  }catch(error){console.warn('Christmas canal comparison unavailable',error);}
 }
 
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=19-window-landmarks');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);if(adminWorld)outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=20-sled-east');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);if(adminWorld)outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
 if(worldAccess()){
  startupStep='위드스퀘어 광장';
  const {buildWithSquare}=await import('./with-square-admin.js?v=4-outdoor-support');
@@ -1294,7 +1294,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 startupStep='이동 효과';
 const {createDashTrail}=await entryModule('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=19-window-landmarks')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=20-sled-east')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -6695,7 +6695,7 @@ cloneResumeReady=true;resumeStoredClones();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
 // World map uses actual released/admin district layouts and never teleports the player.
 try{
- const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=12');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=13');
  let dailyMapResult=null,dailyMapRewards=null;
  const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
  let dailyWindow=null;
@@ -6718,7 +6718,7 @@ try{
   const isWinter=id==='christmas';
   const {squareSpec}=await import('./with-square-admin.js?v=4-outdoor-support');
   if(isWinter){
-   const m=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=19-window-landmarks');
+   const m=await import(adminWorld?'./christmas-layout-admin.js?v=71-sled-east':'./christmas-layout-release.js?v=20-sled-east');
    return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS.map(d=>d.number===4?{...d,name:'빈집터 · 별빛 운하'}:d),rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
   }
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=appearance-lod-trial1':'./meadow-layout-release.js?v=empty-shop2');
@@ -6856,12 +6856,12 @@ async function prepareWorldGpu(){
 }
 if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요.');return;}
 footsteps.noteFirstWorld({prior:priorFootsteps});
-if(adminWorld&&winter&&!indoors&&hasAdminAccess()){
+if(winter&&!indoors&&worldAccess()){
  try{
   const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=4');
   const {buildSledCourse,SLED_FINISH}=await import('./winter-sled-course.mjs?v=2');
   const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z));scene.add(station);const course=buildSledCourse(T);scene.add(course.root);
-  const ready=()=>hasAdminAccess()&&worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<7);
+  const ready=()=>worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!rockActive&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<7);
   const start=document.createElement('button');start.type='button';start.id='winterSledStart';start.textContent='❄ 눈썰매장 · 곤돌라 타기';start.hidden=true;
   start.style.cssText='position:absolute;z-index:12;bottom:max(92px,15%);left:50%;transform:translateX(-50%);padding:10px 18px;min-height:44px;border-radius:14px;border:1px solid #9acaed;background:#233e66;color:white;font:700 15px system-ui;white-space:nowrap';
   function endSledRide(completed=false){

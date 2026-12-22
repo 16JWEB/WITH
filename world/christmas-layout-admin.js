@@ -737,7 +737,7 @@ export function expansionLayout(winter){
   H(0,-36.5,144);H(0,44,74);H(0,94,74);
   V(0,34.25,19.5);V(0,101,14); // south core approach and spawn
   for(const x of [-37,37])V(x,28.75,130.5);
-  V(72,-52,31.6);V(-72,-46.25,19.5); // game house and sled
+  V(72,-52,31.6);V(-72,-46.25,19.5);H(-61.25,-54.8,21.5); // game house and east sled station
   V(-72,-7,14);V(72,-5.5,11);
   // Bypass the central clock tower on both sides, keeping the south gate and game house connected.
   V(72,-30.75,11.5);H(72,-25,18);H(72,-11,18);V(63,-18,14);V(81,-18,14);H(72,-55,38);

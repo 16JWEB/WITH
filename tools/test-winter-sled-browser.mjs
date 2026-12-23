@@ -32,7 +32,7 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});page.on('console',m=>{if(m.text().includes('Winter sled'))console.error(m.text());});
  await page.goto(origin+'/sled-test'+(publicRun?'':'?admin'),{waitUntil:'domcontentloaded'});
  const frame=page.frameLocator('iframe'),start=frame.locator('#winterSledStart'),dlg=frame.locator('#with-winter-sled');
- await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?'2.71':'4.53');console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
+ await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?'2.72':'4.54');console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
  await dlg.locator('[data-action]').click();await page.waitForTimeout(3000);
  const y=Number(await frame.locator('#stage').getAttribute('data-sled-y')),z=Number(await frame.locator('#stage').getAttribute('data-sled-z'));
  assert.ok(y>.2&&z< -58,'World ride must actually rise and travel north');assert.equal(await dlg.locator('canvas').isVisible(),false,'No 2D screen over the real ascent');console.log('Ascent',y,z);if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-ascent.png':'sled-pc-ascent.png')});
@@ -41,13 +41,13 @@ try{
  await dlg.locator('[data-action]').click();
  await frame.locator('#stage[data-sled-run-time]').waitFor({state:'attached'});
  assert.equal(await dlg.locator('canvas').count(),0,'No fake 2D gameplay canvas');
- await page.waitForTimeout(1300);
+ await page.waitForTimeout(180);
  const firstY=Number(await frame.locator('#stage').getAttribute('data-sled-run-y')),firstZ=Number(await frame.locator('#stage').getAttribute('data-sled-run-z'));
  if(mobile){
   const left=dlg.locator('[data-left]'),b=await left.boundingBox();assert.ok(b.y>500&&b.x<100,'Touch steering button at bottom');
-  const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await page.waitForTimeout(800);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- }else{await page.keyboard.down('ArrowLeft');await page.waitForTimeout(800);await page.keyboard.up('ArrowLeft');}
- await page.waitForTimeout(2500);
+  const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await page.waitForTimeout(280);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }else{await page.keyboard.down('ArrowLeft');await page.waitForTimeout(280);await page.keyboard.up('ArrowLeft');}
+ await page.waitForTimeout(380);
  const laterY=Number(await frame.locator('#stage').getAttribute('data-sled-run-y')),laterZ=Number(await frame.locator('#stage').getAttribute('data-sled-run-z'));
  const lane=Number(await frame.locator('#stage').getAttribute('data-sled-lane'));
  assert.ok(laterZ>firstZ+.4&&laterY<firstY+.02,'Rider physically travels downhill');
@@ -59,7 +59,7 @@ try{
  await start.waitFor({state:'visible'});assert.equal(await dlg.isVisible(),false);
  const readWallet=()=>page.frames().find(f=>f.url().includes('/world/')).evaluate(async pub=>{const m=await import('/world/with-coin.js'),w=(pub?m.createWorldWallet:m.createAdminWallet)({canAccess:()=>true});try{return (await w.refresh()).balance;}finally{w.dispose();}},publicRun);
  if(!quick){const before=await readWallet();await start.click();await dlg.locator('[data-action]').click();await dlg.getByRole('button',{name:'내려가기',exact:true}).click({timeout:24000});
- await dlg.getByRole('button',{name:'다시 타기',exact:true}).waitFor({timeout:65000});await page.waitForTimeout(1000);assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-run-y'))<.15,'Finish on the real ground');
+ const runStarted=Date.now();await dlg.getByRole('button',{name:'다시 타기',exact:true}).waitFor({timeout:65000});console.log('Real elapsed after start button:',(Date.now()-runStarted)/1000);assert.ok(Date.now()-runStarted<6000,'Fast run should finish in about 3 seconds');await page.waitForTimeout(1000);assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-run-y'))<.15,'Finish on the real ground');
  const count=Number(await frame.locator('#stage').getAttribute('data-sled-coin-count'));assert.ok(count>0);await dlg.locator('[data-action]:not(:disabled)').waitFor({state:'visible',timeout:10000});assert.equal(await readWallet(),before+count,'Actual completed ride credits exact collected coins to selected wallet');console.log('Earned',count);
  await dlg.locator('[data-exit]').click();await dlg.waitFor({state:'hidden'});
  await page.waitForTimeout(400);
@@ -69,7 +69,7 @@ try{
  const walletCheck=await page.frames().find(f=>f.url().includes('/world/')).evaluate(async()=>{const {createAdminWallet,createWorldWallet}=await import('/world/with-coin.js');const a=createAdminWallet({canAccess:()=>true}),p=createWorldWallet({canAccess:()=>true});try{const op={source:'sled',id:'sled-cap-fixture',amount:60};const awarded=await a.earn(op),duplicate=await a.earn(op),tooMany=await a.earn({...op,id:'sled-cap-invalid',amount:61}),guest=await p.earn(op),publicTooMany=await p.earn({...op,id:'sled-cap-invalid',amount:61}),publicDuplicate=await p.earn(op),testForbidden=await p.earn({source:'test',id:'must-deny',amount:60});return {awarded,duplicate,tooMany,guest,publicTooMany,publicDuplicate,testForbidden};}finally{a.dispose();p.dispose();}});
  assert.ok(walletCheck.awarded.ok);assert.equal(walletCheck.duplicate.duplicate,true);assert.equal(walletCheck.duplicate.balance,walletCheck.awarded.balance);assert.equal(walletCheck.tooMany.ok,false);assert.equal(walletCheck.guest.ok,true);assert.equal(walletCheck.publicTooMany.ok,false);assert.equal(walletCheck.publicDuplicate.duplicate,true);assert.equal(walletCheck.testForbidden.ok,false);
  await page.goto(origin+'/sled-test?old'+(publicRun?'':'&admin'),{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'attached'});assert.equal(await start.isVisible(),false);
- await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.71');
+ await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.72');
  assert.deepEqual(errors,[]);
  console.log('Local test-world integration: station → gondola → summit → keyboard sled, abort, finish, retry; public and admin world have sled with independent wallet.');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

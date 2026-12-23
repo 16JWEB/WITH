@@ -21,3 +21,14 @@ for(let i=0;i<25;i++){
 const idle=newSledRun('idle');while(!idle.done)stepSled(idle,.05,0);
 assert.ok(idle.hits>0);assert.equal(completedSledReward(idle),idle.coins);assert.equal(completedSledReward({done:true,t:30,coins:60,hits:5}),60);assert.equal(completedSledReward({done:true,t:30,coins:80,hits:0}),60);
 console.log('25 seeded routes, steering/contact, no pre-completion reward, cap and duplicate receipt passed.');
+
+for(let seed=0;seed<25;seed++){
+ const fast=newSledRun('fast-'+seed,{fast:true});
+ assert.equal(fast.objects.length,60);assert.ok(fast.objects.every(o=>o.coin));
+ for(let frame=0;frame<179;frame++)stepSled(fast,1/60,0);
+ assert.equal(fast.done,false);assert.equal(completedSledReward(fast),0);
+ stepSled(fast,1/60,0);stepSled(fast,1e-9,0);
+ assert.equal(fast.done,true);assert.equal(fast.t,30);assert.equal(fast.hits,0);assert.ok(fast.coins>0);assert.equal(completedSledReward(fast),fast.coins);
+}
+const fastSteer=newSledRun('fast-steer',{fast:true});stepSled(fastSteer,.2,-1);assert.equal(fastSteer.t,2);assert.ok(fastSteer.x<-.25);
+console.log('25 fast routes: 3s, 60 coins, zero obstacles, swept pickup, real steering and exact reward.');

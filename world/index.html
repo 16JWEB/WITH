@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-coins-453':'./with-world-version.mjs?v=winter-sled-271');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-speed-454':'./with-world-version.mjs?v=winter-sled-speed-272');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -6858,9 +6858,9 @@ if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요
 footsteps.noteFirstWorld({prior:priorFootsteps});
 if(winter&&!indoors&&worldAccess()){
  try{
-  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=4');
-  const {buildSledCourse,SLED_FINISH}=await import('./winter-sled-course.mjs?v=2');
-  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z));scene.add(station);const course=buildSledCourse(T);scene.add(course.root);
+  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=5');
+  const {buildSledCourse,SLED_FINISH}=await import('./winter-sled-course.mjs?v=3');
+  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z));scene.add(station);const course=buildSledCourse(T,{fast:true});scene.add(course.root);
   const ready=()=>worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!rockActive&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<7);
   const start=document.createElement('button');start.type='button';start.id='winterSledStart';start.textContent='❄ 눈썰매장 · 곤돌라 타기';start.hidden=true;
   start.style.cssText='position:absolute;z-index:12;bottom:max(92px,15%);left:50%;transform:translateX(-50%);padding:10px 18px;min-height:44px;border-radius:14px;border:1px solid #9acaed;background:#233e66;color:white;font:700 15px system-ui;white-space:nowrap';
@@ -6880,7 +6880,7 @@ if(winter&&!indoors&&worldAccess()){
    else if(phase==='result'){if(sledRideState)sledRideState.finished=true;}
    else if(phase!=='summit')endSledRide();
   }
-  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
+  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,fast:true,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
   function renderSledDescent(dt){
    const round=sled.round;if(!round)return;
    const p=course.update(round),prior=sledRideState;
@@ -6895,7 +6895,7 @@ if(winter&&!indoors&&worldAccess()){
    articulatedRig.sync({seat:seated,ground:false});const motion=seated>.01?{blocked:true,seat:{progress:seated,height:.36}}:{blocked:true};updateAdminAvatar?.(dt,0,motion);originalPmxTest?.update(dt,motion);
    const fov=68;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    const desired=new T.Vector3(p.x-p.fx*6.9,p.y+4.1,p.z-p.fz*6.9),look=new T.Vector3(p.x+p.fx*4.4,p.y+1.05,p.z+p.fz*4.4);
-   const k=1-Math.exp(-dt*9);camera.position.lerp(desired,k);focus.lerp(look,k);camera.lookAt(focus);
+   const k=1-Math.exp(-dt*65);camera.position.lerp(desired,k);focus.lerp(look,k);camera.lookAt(focus);
    if(prior.fog&&scene.fog){scene.fog.near=150;scene.fog.far=300;}
    updateWorldViewVisibility();atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);renderWorldScene();playerHudRefresh?.();
    if(mapParams.has('sledVerify')){stage.dataset.sledRunTime=String(round.t);stage.dataset.sledRunY=String(p.y);stage.dataset.sledRunX=String(p.x);stage.dataset.sledRunZ=String(p.z);stage.dataset.sledLane=String(round.x);stage.dataset.sledCoinCount=String(round.coins);stage.dataset.sledCourseLength=String(course.length);stage.dataset.sledCoinFace=String(course.coinFaceReady);stage.dataset.sledCoinTotal=String(course.coinCount);stage.dataset.sledRider=originalPmxTest?.selected||'usagi';}

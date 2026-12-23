@@ -6858,9 +6858,9 @@ if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요
 footsteps.noteFirstWorld({prior:priorFootsteps});
 if(winter&&!indoors&&worldAccess()){
  try{
-  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=7');
+  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=8');
   const {buildSledCourse,SLED_FINISH}=await import('./winter-sled-course.mjs?v=4');
-  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z),{festive:adminWorld});scene.add(station);const course=buildSledCourse(T,{fast:true});scene.add(course.root);
+  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z),{festive:true});scene.add(station);const course=buildSledCourse(T,{fast:true});scene.add(course.root);
   const ready=()=>worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!rockActive&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<11);
   const start=document.createElement('button');start.type='button';start.id='winterSledStart';start.textContent='❄ 눈썰매장 · 곤돌라 타기';start.hidden=true;
   start.style.cssText='position:absolute;z-index:12;bottom:max(92px,15%);left:50%;transform:translateX(-50%);padding:10px 18px;min-height:44px;border-radius:14px;border:1px solid #9acaed;background:#233e66;color:white;font:700 15px system-ui;white-space:nowrap';
@@ -6874,13 +6874,13 @@ if(winter&&!indoors&&worldAccess()){
   }
   function sledPhase(phase){
    if(phase==='ascent'){
-    endSledRide(!!sledRideState?.finished);saveCheckpoint();sledRideState={position:player.position.clone(),heading,camera:camera.position.clone(),focus:focus.clone(),fov:camera.fov,fog:scene.fog?{near:scene.fog.near,far:scene.fog.far}:null,clones:formationClones.filter(c=>c?.root).map(c=>[c.root,c.root.visible])};
+    endSledRide(!!sledRideState?.finished);saveCheckpoint();sledRideState={position:player.position.clone(),heading,camera:camera.position.clone(),focus:focus.clone(),fov:camera.fov,summitX:0,summitZ:0,summitHeading:null,mountX:0,mountZ:0,fog:scene.fog?{near:scene.fog.near,far:scene.fog.far}:null,clones:formationClones.filter(c=>c?.root).map(c=>[c.root,c.root.visible])};
     for(const [root] of sledRideState.clones)root.visible=false;clearUiInputs();
-   }else if(phase==='run'){course.begin(sled.round);}
+   }else if(phase==='mount'){if(sledRideState){sledRideState.mountX=sledRideState.summitX;sledRideState.mountZ=sledRideState.summitZ;}}else if(phase==='run'){course.begin(sled.round);}
    else if(phase==='result'){if(sledRideState)sledRideState.finished=true;}
-   else if(phase!=='summit')endSledRide();
+   else if(phase!=='summit'&&phase!=='mount')endSledRide();
   }
-  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,fast:true,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
+  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,fast:true,mountDuration:()=>Math.hypot(sledRideState?.summitX||0,sledRideState?.summitZ||0)/3.2+.25,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
   function renderSledDescent(dt){
    const round=sled.round;if(!round)return;
    const p=course.update(round),prior=sledRideState;
@@ -6910,14 +6910,31 @@ if(winter&&!indoors&&worldAccess()){
    player.position.lerp(land,e);
    heading=prior.heading+Math.atan2(Math.sin(Math.PI-prior.heading),Math.cos(Math.PI-prior.heading))*b;
    const villageYaw=Math.atan2(-land.x,-land.z);heading+=Math.atan2(Math.sin(villageYaw-heading),Math.cos(villageYaw-heading))*e;
+   let summitSpeed=0;
+   if(e>=.999){
+    if(sled.phase==='summit'){
+     const [sx,sz]=sled.walkVector,mag=Math.hypot(sx,sz),view=villageYaw+sled.lookYaw;
+     if(mag>0){const dx=(sx*Math.cos(view)+sz*Math.sin(view))/mag,dz=(-sx*Math.sin(view)+sz*Math.cos(view))/mag;
+      const nx=T.MathUtils.clamp(prior.summitX+dx*3.2*dt,-7.2,7.2),nz=T.MathUtils.clamp(prior.summitZ+dz*3.2*dt,-4.35,4.35);
+      // Leave clearance around the parked cabin on the northeast corner.
+      const cabinX=SLED_STATION.topX-SLED_STATION.landingX,cabinZ=SLED_STATION.topZ-SLED_STATION.landingZ;
+      if(!(Math.abs(nx-cabinX)<2.0&&Math.abs(nz-cabinZ)<1.7)){summitSpeed=Math.hypot(nx-prior.summitX,nz-prior.summitZ)/Math.max(dt,.001);prior.summitX=nx;prior.summitZ=nz;if(summitSpeed>.01)prior.summitHeading=Math.atan2(dx,dz);}
+     }
+    }else if(sled.phase==='mount'){
+     const v=sled.mountProgress,oldX=prior.summitX,oldZ=prior.summitZ;prior.summitX=prior.mountX*(1-v);prior.summitZ=prior.mountZ*(1-v);
+     summitSpeed=Math.min(3.2,Math.hypot(oldX-prior.summitX,oldZ-prior.summitZ)/Math.max(dt,.001));if(summitSpeed>.01)prior.summitHeading=Math.atan2(-prior.mountX,-prior.mountZ);
+    }
+    player.position.x+=prior.summitX;player.position.z+=prior.summitZ;
+    if(prior.summitHeading!==null)heading=prior.summitHeading;
+   }
    player.rotation.y=heading;marker.visible=false;resize();t+=dt;
-   const moving=board<1?1.8*Math.sin(Math.PI*board):exit>0&&exit<1?2.0*Math.sin(Math.PI*exit):0;
+   const moving=summitSpeed|| (board<1?1.8*Math.sin(Math.PI*board):exit>0&&exit<1?2.0*Math.sin(Math.PI*exit):0);
    poseCharacter(dt,moving);articulatedRig.sync({ground:false});updateAdminAvatar?.(dt,moving,{blocked:!moving,speed:moving});originalPmxTest?.update(dt,{blocked:!moving,speed:moving});
    camera.position.set(pos.x+(camera.aspect<1?12:10),pos.y+5.5,pos.z+4.5).lerp(prior.camera,1-b);
    focus.set(pos.x,pos.y+1.6,pos.z).lerp(prior.focus,1-b);
    // Look southeast from behind the disembarked passenger; keep the village skyline in view.
    const vx=Math.sin(villageYaw),vz=Math.cos(villageYaw),scenicEye=new T.Vector3(land.x-vx*5,land.y+5.8,land.z-vz*5),scenicTarget=new T.Vector3(land.x+vx*6,land.y+2.5,land.z+vz*6);
-   camera.position.lerp(scenicEye,e);focus.lerp(scenicTarget,e);if(Math.abs(sled.lookYaw)+Math.abs(sled.lookPitch)>.001){const pivot=player.position.clone().add(new T.Vector3(0,1.4,0));const offset=camera.position.clone().sub(pivot),target=focus.clone().sub(pivot);offset.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);target.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);offset.y=Math.max(3,offset.y+Math.hypot(offset.x,offset.z)*sled.lookPitch);camera.position.copy(pivot).add(offset);focus.copy(pivot).add(target);}camera.lookAt(focus);const fov=mix(prior.fov,70,e);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+   camera.position.lerp(scenicEye,e);focus.lerp(scenicTarget,e);if(e>=.999){camera.position.x+=prior.summitX;camera.position.z+=prior.summitZ;focus.x+=prior.summitX;focus.z+=prior.summitZ;}if(Math.abs(sled.lookYaw)+Math.abs(sled.lookPitch)>.001){const pivot=player.position.clone().add(new T.Vector3(0,1.4,0));const offset=camera.position.clone().sub(pivot),target=focus.clone().sub(pivot);offset.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);target.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);offset.y=Math.max(3,offset.y+Math.hypot(offset.x,offset.z)*sled.lookPitch);camera.position.copy(pivot).add(offset);focus.copy(pivot).add(target);}camera.lookAt(focus);const fov=mix(prior.fov,70,e);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    if(prior.fog&&scene.fog){scene.fog.near=mix(prior.fog.near,150,e);scene.fog.far=mix(prior.fog.far,300,e);}updateWorldViewVisibility();atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);renderWorldScene();playerHudRefresh?.();
    if(mapParams.has('sledVerify')){stage.dataset.sledY=String(pos.y);stage.dataset.sledZ=String(pos.z);stage.dataset.sledX=String(pos.x);stage.dataset.sledPlayerX=String(player.position.x);stage.dataset.sledPlayerZ=String(player.position.z);stage.dataset.sledDisembark=String(e);stage.dataset.sledLookYaw=String(sled.lookYaw);stage.dataset.sledLookPitch=String(sled.lookPitch);stage.dataset.sledCameraX=String(camera.position.x);}
   }

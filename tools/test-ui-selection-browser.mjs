@@ -17,7 +17,7 @@ try{
  const {HOUSING_WINDOWS}=await import('../world/housing-placement.mjs');
  for(const product of HOUSING_WINDOWS){
   const model=buildHousingViewWindow(T,{...product,wall:'west',offset:0,roomHalf:12});
-  assert.equal(model.root.children.filter(c=>c.name==='Thin central bronze mullion').length,product.id==='glass-window-large'?0:1);
+  assert.equal(model.root.children.filter(c=>c.name==='Thin central bronze mullion').length,product.fullWall||product.id==='glass-window-large'?0:1);
   assert.equal(model.root.children.filter(c=>c.name==='Window frame').length,4);
   assert.equal(model.root.children.filter(c=>c.name==='Live exterior glass').length,1);
  }

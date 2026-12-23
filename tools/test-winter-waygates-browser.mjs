@@ -21,7 +21,7 @@ try{browser=await chromium.launch({channel:'chrome',headless:true,args:['--enabl
  await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('three@0.170.0/')){try{return r.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join(process.env.THREE_PATH,u.pathname.split('three@0.170.0/')[1]))});}catch{}}return r.abort();});
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE',e.message)});page.on('console',m=>{if(/Waygate|Shader Error|World map unavailable|world recovery/i.test(m.text()))console.log('CONSOLE',m.text())});
  await page.goto(origin+'/waygate-test?'+(garden?'garden&':'')+(pub?'public&':'')+(process.argv.includes('--locked')?'locked':''));const f=page.frameLocator('iframe');
- await f.locator('#loading[hidden]').waitFor({state:'attached',timeout:65000});assert.equal(await f.locator('#worldVersionNumber').textContent(),pub?'2.78':'4.62');
+ await f.locator('#loading[hidden]').waitFor({state:'attached',timeout:65000});assert.equal(await f.locator('#worldVersionNumber').textContent(),pub?'2.79':'4.63');
  const sites=JSON.parse(await f.locator('#stage').getAttribute('data-waygate-sites'));console.log('SITES',JSON.stringify(sites));assert.equal(sites.length,5);
  await f.locator('#worldMenuToggle').click();await f.locator('#worldMapToggle').click();const map=f.locator('#withWorldMap');
  await map.locator('[data-waygate]').first().waitFor();assert.equal(await map.locator('[data-waygate]').count(),5);

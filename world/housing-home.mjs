@@ -5,7 +5,7 @@ import {mountHousingFinishChoices} from "./housing-finishes.mjs?v=2-preview-stat
 import {mountHousingExpansionPreview} from './housing-expansion-preview.mjs?v=1';
 import {HOUSING_SECOND_FLOOR_PRICE} from './housing-floor.mjs?v=1';
 import {confirmInGame} from './world-confirmation.mjs?v=1';
-import {HOUSING_WINDOWS} from './housing-window-products.mjs';
+import {HOUSING_WINDOWS} from './housing-window-products.mjs?v=full-wall-1';
 import {HOUSING_UPGRADES} from './housing-expansion.mjs?v=1';
 export const HOUSING_HOME_NAME='별빛운하 주택';
 export const isCanalHome=(id,winter)=>winter&&id==='east-south';
@@ -87,7 +87,7 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  const finishCategory={floors:'floor',walls:'wall',ceilings:'ceiling'};
  function selectInterior(key){
   const selected=interiorCategories.find(x=>x[0]===key);if(!selected)return;
-  if(interiorKey===key&&categoryButtons.some(b=>b.getAttribute('aria-selected')==='true'))return;
+  if(interiorKey===key&&categoryButtons.some(b=>b.getAttribute('aria-selected')==='true')){if(key==='windows'&&dialog.open&&!shopPanel.hidden)void refreshShop();if(key==='lights')void lightShop.refresh();return;}
   if(interiorKey!==key){windowPreview.clear();lightShop.clearPreview();}
   interiorKey=key;
   const isWindow=key==='windows';find('housingWindowSection').hidden=!isWindow;
@@ -112,7 +112,7 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
   const item=doc.createElement('div'),caption=doc.createElement('div'),buttons=doc.createElement('div');
   item.style.cssText='padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px';
   buttons.style.cssText='display:flex;flex-wrap:wrap;gap:7px;margin-top:6px';
-  caption.textContent=product.label+' · '+(product.price===null?'가격 준비 중':fmt(product.price)+' 위드코인')+' · '+product.width+' × '+product.height;
+  caption.textContent=product.label+' · '+(product.price===null?'가격 준비 중':fmt(product.price)+' 위드코인')+' · '+(product.fullWall?'벽 한 면 자동 맞춤':product.width+' × '+product.height);
   const action=(text,type)=>{
    const b=doc.createElement('button');b.type='button';b.textContent=text;b.dataset.windowSku=product.id;b.dataset.windowAction=type;b.style.cssText='min-height:40px';buttons.append(b);return b;
   };

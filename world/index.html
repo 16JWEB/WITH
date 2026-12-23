@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=with-ui-sled-462-278');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=with-glass-wall-463-279');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -459,7 +459,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const priorityEntry=adminWorld;
  const entryModules=new Map();
  const entryModule=url=>{if(!priorityEntry)return import(url);if(!entryModules.has(url))entryModules.set(url,import(url).then(value=>({value}),error=>({error})));return entryModules.get(url).then(result=>{if(result.error)throw result.error;return result.value;});};
- if(priorityEntry)for(const url of ['./world-checkpoint.js?v=2-floor','./ferris-stair-route.mjs?v=1','./with-footsteps.mjs?v=4-home','./christmas-welcome-gift.js?v=3','./portal-spellbook-admin.js?v=2','./santa-polymorph.mjs?v=admin-complete2','./cottage-room.js?v=9-starter-ceiling','./housing-home.mjs?v=14-preview-state','./housing-ownership.mjs?v=1','./world-confirmation.mjs?v=1','./world-global-rules.mjs?v=3-outdoor-support','./world-rig-v3.js?v=seat8-skate-ground1','./dash-trail.js?v=5','./portal.js?v=10-material-slots','./meditation-motion.js?v=2','./charge-motion.js?v=2'])void entryModule(url).catch(()=>{});
+ if(priorityEntry)for(const url of ['./world-checkpoint.js?v=2-floor','./ferris-stair-route.mjs?v=1','./with-footsteps.mjs?v=4-home','./christmas-welcome-gift.js?v=3','./portal-spellbook-admin.js?v=2','./santa-polymorph.mjs?v=admin-complete2','./cottage-room.js?v=10-full-glass-wall','./housing-home.mjs?v=15-full-glass-wall','./housing-ownership.mjs?v=1','./world-confirmation.mjs?v=1','./world-global-rules.mjs?v=3-outdoor-support','./world-rig-v3.js?v=seat8-skate-ground1','./dash-trail.js?v=5','./portal.js?v=10-material-slots','./meditation-motion.js?v=2','./charge-motion.js?v=2'])void entryModule(url).catch(()=>{});
 
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await entryModule('./world-checkpoint.js?v=2-floor');
  const {ferrisStairsIntercept}=await entryModule('./ferris-stair-route.mjs?v=1');
@@ -496,8 +496,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  const motionLoadout=createMotionLoadout({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},motionKey,()=>christmasGiftStore.owned,worldAccess,!!savedCheckpoint||priorAvatar);
  const skateEffect=()=>motionLoadout.value.effect==='skate';
  let christmasGift=null,refreshGiftInventory=null;
- const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await entryModule('./cottage-room.js?v=9-starter-ceiling');
- const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await entryModule('./housing-home.mjs?v=14-preview-state');
+ const {validHouse:validCottageHouse,cottageDoors,roomDoor,roomCameraLimit,buildDoorTargets,buildCottageRoom}=await entryModule('./cottage-room.js?v=10-full-glass-wall');
+ const {isCanalHome,buildHousingManager,buildHousingEntranceIcon,mountHousingManager,HOUSING_HOME_NAME}=await entryModule('./housing-home.mjs?v=15-full-glass-wall');
  const validHouse=(id,winter=true)=>['with-fashion','motion-academy'].includes(id)?(worldAccess()?id:null):validCottageHouse(id,winter);
  // Bare world URLs and app updates resume the latest checkpoint by default.
  // Explicit destinations and portal/door transitions still take precedence.
@@ -528,7 +528,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457':'./with-coin.js?v=world-sled-values-274');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall':'./with-coin.js?v=world-sled-values-274-full-wall');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -1934,7 +1934,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','with-ui-sled-462-278');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','with-glass-wall-463-279');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -1987,16 +1987,16 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  const housingCopy=interactionCopy('집안 관리','하우징 관리봇: 집안 관리 열기');
  function setHousingGlass(placement,id){
   const previous=housingGlass.get(id);
-  if(previous){previous.view.dispose();housingWindowModule.disposeHousingViewWindow(previous.model);housingGlass.delete(id);}
+  if(previous){if(previous.model.fullWall)housingWindowModule.setHousingGlassWallVisible(housingRoom,previous.model.wall,false);previous.view.dispose();housingWindowModule.disposeHousingViewWindow(previous.model);housingGlass.delete(id);}
   const product=windowPlacementModule?.housingWindow(id);
   if(!product||!placement||!housingRoom||!housingWindowModule)return;
-  const model=housingWindowModule.buildHousingViewWindow(T,{wall:placement.wall,offset:placement.offset,roomHalf:housingRoom.shellHalf??housingRoom.limit+1,floorLevel:housingFloor,...product});
+  const model=housingWindowModule.buildHousingViewWindow(T,{wall:placement.wall,offset:placement.offset,roomHalf:housingRoom.shellHalf??housingRoom.limit+1,floorLevel:housingFloor,roomHeight:housingRoom.shellHeight,...product});
   if(!model)return;
   const view=housingWindowModule.createHousingExteriorView(T,{renderer,camera,compact:touchInteractionMedia.matches||(navigator.deviceMemory||8)<=4,isVisible:()=>!document.hidden});
-  housingRoom.root.add(model.root);view.setWindow(model);housingGlass.set(id,{model,view});
+  housingRoom.root.add(model.root);if(model.fullWall)housingWindowModule.setHousingGlassWallVisible(housingRoom,model.wall,true);view.setWindow(model);housingGlass.set(id,{model,view});
  }
  if(housingRoom)try{
-  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=7-inventory-slots'),import('./housing-window-view.mjs?v=8-large-clear-glass')]);
+  [windowPlacementModule,housingWindowModule]=await Promise.all([import('./housing-placement.mjs?v=8-full-glass-wall'),import('./housing-window-view.mjs?v=9-full-glass-wall')]);
   windowPlacementUI=windowPlacementModule.installHousingPlacement(T,{stage,canvas,camera,room:housingRoom,admin:adminWorld,wallet:withCoinWallet,openInventory:()=>openHousingInventory?.(),onChange:setHousingGlass,getPlacedMesh:id=>housingGlass.get(id)?.model,canInteract:()=>worldAccess()&&loading.hidden&&!doorTransition&&!document.querySelector('dialog[open]'),onModeChange:mode=>{const active=['position','select','menu'].includes(mode);if(active&&!stage.classList.contains('housing-placement-active'))clearUiInputs();stage.classList.toggle('housing-placement-active',active);}});
   const loadWindow=async id=>{
    const owned=await withCoinWallet?.readHousingWindow?.(id);
@@ -2023,7 +2023,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   window.addEventListener('pagehide',e=>{if(!e.persisted){housingCeilingEditor?.dispose();housingCeiling?.dispose();}});
  }catch(e){console.warn('Housing ceiling setup unavailable',e);}
  const housingRoomPreview=housingManager?await import('./housing-object-preview.mjs?v=3-ceiling'):null;
- const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target),renderFinishPreview:(category,id,target)=>housingRoomPreview?.paintHousingFinishPreview(T,renderer,category,id,target),renderFurniturePreview:(id,target)=>housingRoomPreview?.paintHousingFurniturePreview(T,renderer,id,target),renderCeilingPreview:(id,target)=>housingRoomPreview?.paintHousingCeilingPreview(T,renderer,id,target),onCeilingTrade:()=>void housingCeiling?.refresh()}):null;
+ const housingUI=housingManager?mountHousingManager({stage,canvas,onOpen:clearUiInputs,wallet:withCoinWallet,tier:housingTier,housingFloor,floorOwned:housingFloorOwned,canAccess:worldAccess,onPlace:windowPlacementUI?()=>void windowPlacementUI.open():null,onExpand:()=>{saveCheckpoint();location.reload();},renderWindowPreview:(product,target)=>housingWindowModule?.paintHousingWindowPreview(T,renderer,product,target,housingRoom),renderFinishPreview:(category,id,target)=>housingRoomPreview?.paintHousingFinishPreview(T,renderer,category,id,target),renderFurniturePreview:(id,target)=>housingRoomPreview?.paintHousingFurniturePreview(T,renderer,id,target),renderCeilingPreview:(id,target)=>housingRoomPreview?.paintHousingCeilingPreview(T,renderer,id,target),onCeilingTrade:()=>void housingCeiling?.refresh()}):null;
  function nearHousingManager(){return Boolean(housingUI&&!windowPlacementUI?.active&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingBench&&!pendingDoor&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&housingManager.near(player.position));}
  function requestHousingManager(){return nearHousingManager()&&housingUI.open();}
  const housingPoint=new T.Vector3();
@@ -5743,7 +5743,7 @@ function makeScarf(){
    const polyCard=document.createElement('div');polyCard.className='spellbook-card';polyCard.hidden=true;const polyTitle=document.createElement('strong');polyTitle.textContent='📖 알 수 없는 책 ×1';const polyDesc=document.createElement('p');polyDesc.textContent='알 수 없는 마력이 느껴지는 오래된 책이다.';let polyRevealed=false;const polyRead=document.createElement('button');polyRead.type='button';polyRead.textContent='책 읽기';polyCard.append(polyTitle,polyDesc,polyRead);spell.append(heading,card,polyCard);const reagentCards=new Map();for(const [id,p] of Object.entries(reagentProducts)){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='🧪 '+p.name+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 해당 캐릭터로 변신하는 마법을 영구 습득합니다.';const b=document.createElement('button');b.type='button';b.textContent='시약 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||reagentStates[id]!=='owned'||reagentBusy)return;reagentBusy=true;b.disabled=true;try{const q=await withCoinWallet?.usePolymorphReagent(id);if(q?.ok){reagentStates[id]=q.state;refreshSpellbook();syncPoly();showLearned(p.name.replace(/ 시약$/,''),'시약을 사용해 변신 마법을 배웠어요.','K 스킬 → 폴리모프에서 선택할 수 있어요.');}else desc.textContent='시약 사용 실패';}finally{reagentBusy=false;b.disabled=false;if(apprenticeDialog?.open)paintReagentShop();}};c.append(title,detail,b);spell.append(c);reagentCards.set(id,c);}const cloneBookCards=new Map();
    if(clonePreviewEnabled)for(let tier=1;tier<=4;tier++){const c=document.createElement('div');c.className='spellbook-card';c.hidden=true;const title=document.createElement('strong');title.textContent='📖 분신술 : '+cloneTierNames[tier-1]+' ×1';const detail=document.createElement('p');detail.textContent='사용하면 분신술 '+cloneTierNames[tier-1]+' 등급을 영구 습득합니다. 최대 분신 '+tier+'명.';const b=document.createElement('button');b.type='button';b.textContent='스킬북 사용';b.onclick=async()=>{if(!dialog.open||!worldAccess()||!santaQuest.learned||!cloneLessonReady||cloneLessonBusy||cloneBookStates[tier-1]!=='owned'||tier!==cloneLearnedTier+1)return;cloneLessonBusy=true;b.disabled=true;try{const p=await withCoinWallet?.useCloneBook(tier);if(p?.ok){cloneBookStates=p.states;applyCloneLearned(p.tier);refreshSpellbook();showLearned('분신술 '+cloneTierNames[p.tier-1],'이제 분신을 최대 '+p.tier+'명까지 소환할 수 있어요.');}else desc.textContent='스킬북 사용 실패 · '+(p?.code||'지갑 연결 실패');}finally{cloneLessonBusy=false;b.disabled=false;if(apprenticeDialog?.open)paintCloneLessons();}};c.append(title,detail,b);spell.append(c);cloneBookCards.set(tier,c);}
    spell.append(desc);layout.before(tabs,motionTabsHost,spell,housingPanel);let active='avatar';
-   const housingModule=windowPlacementModule??await import('./housing-placement.mjs?v=7-inventory-slots');
+   const housingModule=windowPlacementModule??await import('./housing-placement.mjs?v=8-full-glass-wall');
    const housingLighting=document.createElement('section');housingLighting.id='housingLightingInventory';
    housingPanel.append(housingLighting);
    function paintHousingLighting(){

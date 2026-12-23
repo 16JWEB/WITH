@@ -11,3 +11,7 @@
 ## Shared UI selection and preview checks
 - Use semantic aria-selected tabs and aria-pressed options with the common high-contrast selection theme. Verify the selected state against inactive neighbors at desktop and mobile sizes.
 - A preview is an exclusive toggle: the same button stops it, selecting another clears the first, and leaving the category or closing the panel clears it. Buy, sell, save, close and momentary action buttons are not selection toggles.
+
+## Full exterior glass wall
+- Separate 5,000-coin glass-wall SKU, one owned unit per existing SKU lifecycle; reclaim before resale or moving floors.
+- Placement stores only the wall, offset zero and floor. Mesh spans current shell width and height; hide/restore only the selected wall surfaces and beams, retaining door interaction, other walls, floor and ceiling. Reject overlap with any other window on that same wall. Preview and installed mesh share the builder, without a centre mullion.

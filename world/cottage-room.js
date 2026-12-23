@@ -22,7 +22,8 @@ export function buildCottageRoom(T,{tier=100,houseId=null,floorLevel=1}={}){
  const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.85,...extra});
  const wall=mat(0xb98557),beam=mat(0x765038),floor=mat(0xc49667),floorAlt=mat(0xb8895d),ceiling=mat(0xb58b66),door=mat(0x76483a),gold=mat(0xd7ad68,{metalness:.4,roughness:.45}),window=mat(0xffd99b,{emissive:0xffbd75,emissiveIntensity:.8}),trim=mat(0x694632);
  const box=new T.BoxGeometry(1,1,1);
- const floorBoards=[],wallPanels=[],wallGrooves=[],ceilingBeams=[];
+ const floorBoards=[],wallPanels=[],wallGrooves=[],ceilingBeams=[],wallSurfaceParts={north:[],east:[],west:[],south:[]};
+ const wallPart=(side,axis,mesh)=>{wallSurfaceParts[axis==='x'?(side<0?'west':'east'):(side<0?'north':'south')].push(mesh);return mesh;};
  function part(m,x,y,z,sx,sy,sz,shadow=false){const a=new T.Mesh(box,m);a.position.set(x,y,z);a.scale.set(sx,sy,sz);a.castShadow=shadow;a.receiveShadow=true;root.add(a);return a;}
  // The subfloor top is strictly below the plank bottoms. Only the planks touch y=0,
  // so the GPU never has to choose between two coplanar floor faces.
@@ -38,13 +39,13 @@ export function buildCottageRoom(T,{tier=100,houseId=null,floorLevel=1}={}){
  }
  // Side walls stop at the inner edges of the front/back walls to avoid overlapping faces.
  for(const side of [-1,1]){
-  wallPanels.push(part(wall,side*(half+.05),6,0,.20,12,width-.1),part(wall,0,6,side*(half+.05),width+.3,12,.20));
+  wallPanels.push(wallPart(side,'x',part(wall,side*(half+.05),6,0,.20,12,width-.1)),wallPart(side,'z',part(wall,0,6,side*(half+.05),width+.3,12,.20)));
  }
  const ceilingPanel=part(ceiling,0,12.05,0,width+.4,.20,width+.4);
  for(const side of [-1,1]){
-  for(let y=.35;y<12;y+=.42)wallGrooves.push(part(beam,side*(half-.06),y,0,.028,.025,width-.1),part(beam,0,y,side*(half-.06),width-.1,.025,.028));
-  part(beam,side*(half-.16),.15,0,.14,.30,width-.1);part(beam,0,.15,side*(half-.16),width-.1,.30,.14);
-  for(const z of [.22-half,-half/2,0,half/2,half-.22])part(beam,side*(half-.17),6,z,.21,12,.23);
+  for(let y=.35;y<12;y+=.42)wallGrooves.push(wallPart(side,'x',part(beam,side*(half-.06),y,0,.028,.025,width-.1)),wallPart(side,'z',part(beam,0,y,side*(half-.06),width-.1,.025,.028)));
+  wallPart(side,'x',part(beam,side*(half-.16),.15,0,.14,.30,width-.1));wallPart(side,'z',part(beam,0,.15,side*(half-.16),width-.1,.30,.14));
+  for(const z of [.22-half,-half/2,0,half/2,half-.22])wallPart(side,'x',part(beam,side*(half-.17),6,z,.21,12,.23));
  }
  for(let z=-10*ratio;z<=10*ratio+.01;z+=2.5*ratio)ceilingBeams.push(part(beam,0,11.78,z,width-.15,.36,.22));
  // Keep the original door/window dimensions and relocate them to the larger walls.
@@ -54,5 +55,5 @@ export function buildCottageRoom(T,{tier=100,houseId=null,floorLevel=1}={}){
  const hangingFixture=new T.Group();hangingFixture.name='Warm ceiling fixture';root.add(hangingFixture);
  hangingFixture.add(part(beam,0,9.96,0,.09,3.60,.09),part(gold,0,8.15,0,.63,.13,.63),part(window,0,7.93,0,.43,.33,.43),part(gold,0,7.72,0,.58,.12,.58));
  const light=new T.PointLight(0xffcd91,75,30,2);light.position.set(0,7.5,0);hangingFixture.add(light);
- return {root,starterCeilingLight:houseId==='east-south'?hangingFixture:null,finishSurfaces:{floorBoards,wallPanels,wallGrooves,ceilingPanel,ceilingBeams},shellHalf:half,housingFloor:floorLevel,obstacles:[],benches:[],benchTargets:[],limit:half-1,spawn:{x:0,z:half-2.4,heading:Math.PI},door:houseId&&floorLevel!==2?roomDoor(houseId,half):null,cameraLimit:(o,dx,dy,dz,w)=>roomCameraLimit(o,dx,dy,dz,w,half-.28),update(){}};
+ return {root,starterCeilingLight:houseId==='east-south'?hangingFixture:null,finishSurfaces:{floorBoards,wallPanels,wallGrooves,ceilingPanel,ceilingBeams},wallSurfaceParts,shellHalf:half,shellHeight:ROOM_HEIGHT,housingFloor:floorLevel,obstacles:[],benches:[],benchTargets:[],limit:half-1,spawn:{x:0,z:half-2.4,heading:Math.PI},door:houseId&&floorLevel!==2?roomDoor(houseId,half):null,cameraLimit:(o,dx,dy,dz,w)=>roomCameraLimit(o,dx,dy,dz,w,half-.28),update(){}};
 }

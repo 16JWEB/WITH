@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {housingWindow,FULL_HOUSING_GLASS_WALL,housingWindowDimensions} from '../world/housing-window-products.mjs';
+import {buildCottageRoom} from '../world/cottage-room.js';
+import {buildHousingViewWindow,setHousingGlassWallVisible,exteriorWindowAnchor} from '../world/housing-window-view.mjs';
+import {commitHousingWindowPlacement,readWindowPlacement,housingPlacementKey,validateWindowPlacement,pickHousingWindowWall} from '../world/housing-placement.mjs';
+import {housingWindowCyclePlan} from '../world/with-coin.js';
+const T=await import(pathToFileURL(path.join(process.env.WITH_TEST_DEPS,'three','build','three.module.js')).href);
+const id=FULL_HOUSING_GLASS_WALL,product=housingWindow(id);assert.equal(product.price,5000);
+const records=new Map(),storage=()=>({getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)}),locks={request:(_a,_b,fn)=>fn()},wallet={readHousingWindow:async()=>({ok:true,owned:true,cycle:1})};
+const walls=['north','east','west','south'];
+for(const tier of [100,150,200,300])for(const floorLevel of [1,2]){
+ const room=buildCottageRoom(T,{tier,floorLevel,houseId:'east-south'});
+ const dims=housingWindowDimensions(room,product);assert.equal(dims.width,room.shellHalf*2-.23);assert.equal(dims.height,room.shellHeight-.23);
+ const door=room.door,other=room.finishSurfaces.floorBoards.concat(room.finishSurfaces.ceilingBeams);
+ for(const wall of walls){
+  const placement={id,wall,offset:0};
+  assert.equal(validateWindowPlacement(room,placement).ok,true);
+  assert.equal(validateWindowPlacement(room,{...placement,offset:.25}).ok,false);
+  const m=buildHousingViewWindow(T,{...product,...placement,roomHalf:room.shellHalf,roomHeight:room.shellHeight,floorLevel});
+  assert.equal(m.width,dims.width);assert.equal(m.height,dims.height);
+  assert.equal(m.root.children.filter(o=>o.name==='Live exterior glass').length,1);
+  assert.equal(m.root.children.filter(o=>o.name==='Window frame').length,4);
+  assert(!m.root.getObjectByName('Thin central bronze mullion'));
+  assert.equal(exteriorWindowAnchor(m).y,floorLevel===2?4.65:1.55);
+  setHousingGlassWallVisible(room,wall,true);assert(room.wallSurfaceParts[wall].every(x=>!x.visible));
+  assert(walls.filter(x=>x!==wall).every(x=>room.wallSurfaceParts[x].every(o=>o.visible)));
+  assert(other.every(x=>x.visible));assert.equal(room.door,door);
+  setHousingGlassWallVisible(room,wall,false);assert(room.wallSurfaceParts[wall].every(x=>x.visible));
+ }
+ records.clear();
+ const commit=(placement,id2=placement?.id??id)=>commitHousingWindowPlacement({storage,room,wallet,placement,locks,cycle:1,id:id2});
+ assert((await commit({id:'glass-window',wall:'east',offset:0})).ok);
+ assert.equal((await commit({id,wall:'east',offset:0})).reason,'overlap');
+ assert((await commit({id,wall:'west',offset:0})).ok);
+ assert.equal((await commit({id:'glass-window-medium',wall:'west',offset:5})).reason,'overlap');
+ assert.equal((await commit({id,wall:'south',offset:0})).ok,true);
+ assert.deepEqual(readWindowPlacement({storage,room,cycle:1,id}),{id,wall:'south',offset:0});
+ const foreign={...room,housingFloor:floorLevel===1?2:1};
+ assert.equal(readWindowPlacement({storage,room:foreign,cycle:1,id}),null);
+ assert.equal((await commitHousingWindowPlacement({storage,room:foreign,wallet,placement:null,locks,cycle:1,id})).reason,'other-floor');
+ assert((await commit(null)).ok);
+}
+const b={id:'wallet',balance:10000,revision:2};
+const buy=housingWindowCyclePlan(b,undefined,[],'buy',5000,null,0,id);
+assert.equal(buy.balance,5000);
+assert.equal(housingWindowCyclePlan(buy.next,buy.receipt,[],'buy',5000,null,1,id).duplicate,true);
+const refund=housingWindowCyclePlan(buy.next,buy.receipt,[],'sell',5000,1,0,id);
+assert.equal(refund.balance,10000);
+console.log('Full wall: 4 tiers x 2 floors x 4 walls, one pane, no centre mullion, wall visibility restore, reciprocal overlap, floor lifecycle and 5000 refund.');

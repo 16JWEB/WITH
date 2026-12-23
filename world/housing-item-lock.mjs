@@ -1,4 +1,4 @@
-import {SMALL_HOUSING_WINDOW,housingWindow} from './housing-window-products.mjs';
+import {SMALL_HOUSING_WINDOW,housingWindow} from './housing-window-products.mjs?v=full-wall-1';
 // Serialize placement/reclaim and wallet resale across tabs sharing this inventory.
 export const housingPlacementKey=(admin=false,id=SMALL_HOUSING_WINDOW)=>(admin?'WITH.admin.world.':'WITH.world.')+'housing-placement.v1'+(id===SMALL_HOUSING_WINDOW?'':'.'+id);
 export function readHousingItemOccupancy(storage,admin,cycle,id=SMALL_HOUSING_WINDOW){

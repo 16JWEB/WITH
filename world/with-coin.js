@@ -2,8 +2,8 @@ import {HOUSING_INTERIOR_CATALOG,INTERIOR_RECEIPT_PREFIX,housingInteriorOffer,in
 import {HOUSING_HOME_PRICE,HOUSING_HOME_RECEIPT,HOUSING_HOME_ADOPTION,isLegacyHousingResident} from './housing-ownership.mjs?v=1';
 import {checkpointKey} from './world-checkpoint.js?v=2-floor';
 import {HOUSING_FLOOR_RECEIPT,HOUSING_SECOND_FLOOR_PRICE} from './housing-floor.mjs?v=1';
-import {HOUSING_WINDOWS,SMALL_HOUSING_WINDOW,housingWindow,housingWindowReceipt} from './housing-window-products.mjs';
-import {readHousingItemOccupancy,withHousingItemLock} from './housing-item-lock.mjs?v=3-sku-floor';
+import {HOUSING_WINDOWS,SMALL_HOUSING_WINDOW,housingWindow,housingWindowReceipt} from './housing-window-products.mjs?v=full-wall-1';
+import {readHousingItemOccupancy,withHousingItemLock} from './housing-item-lock.mjs?v=4-full-wall';
 import {HOUSING_UPGRADES} from './housing-expansion.mjs?v=1';
 import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-products.mjs?v=neon-ab-paid1';
 import {normalizeGamePerformance,growthGameResult,growthResults} from './arcade-growth-result.mjs?v=1';

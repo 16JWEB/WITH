@@ -1,3 +1,4 @@
+import {housingWindowDimensions} from './housing-window-products.mjs?v=full-wall-1';
 import {buildStarlightCanals} from './starlight-canal.mjs?v=14-house-swap';
 import {ADMIN_WINTER_DISTRICTS,expansionLayout,winterLayout,STREET_ORB_HEIGHT,buildWinterWindowLandmarks} from './christmas-layout-release.js?v=19-window-landmarks';
 const HOUSE=ADMIN_WINTER_DISTRICTS.find(p=>p.id==='east-south');
@@ -11,14 +12,15 @@ const WALLS=new Map([
  ['east',{x:1,z:0,yaw:-Math.PI/2,span:2.8,facade:3.38}],
  ['west',{x:-1,z:0,yaw:Math.PI/2,span:2.8,facade:3.38}],
 ]);
-export function exteriorWindowAnchor({wall='south',offset,roomHalf,centerY,floorLevel=1}){
+export function exteriorWindowAnchor({wall='south',offset,roomHalf,centerY,floorLevel=1,fullWall=false}){
  const side=WALLS.get(wall);
  if(!side||![offset,roomHalf,centerY].every(finite)||roomHalf<4||Math.abs(offset)>roomHalf||!HOUSE)return null;
  const face=HOUSE.facingZ??1,dx=side.x*face,dz=side.z*face,along=face*offset/roomHalf*side.span;
- return {x:HOUSE.x+dx*side.facade+(side.z?along:0),y:centerY+(floorLevel===2?3.1:0),z:HOUSE.z+dz*side.facade+(side.x?along:0),face,dx,dz};
+ return {x:HOUSE.x+dx*side.facade+(side.z?along:0),y:(fullWall?1.55:centerY)+(floorLevel===2?3.1:0),z:HOUSE.z+dz*side.facade+(side.x?along:0),face,dx,dz};
 }
-export function buildHousingViewWindow(T,{wall='south',offset,roomHalf,width=2.4,height=1.8,centerY=2.45,floorLevel=1}){
- if(!exteriorWindowAnchor({wall,offset,roomHalf,centerY,floorLevel})||![width,height].every(v=>finite(v)&&v>0))return null;
+export function buildHousingViewWindow(T,{wall='south',offset,roomHalf,width=2.4,height=1.8,centerY=2.45,floorLevel=1,fullWall=false,roomHeight=12}){
+ if(fullWall){const d=housingWindowDimensions({shellHalf:roomHalf,shellHeight:roomHeight},{fullWall:true});if(!d||offset!==0)return null;({width,height,centerY}=d);}
+ if(!exteriorWindowAnchor({wall,offset,roomHalf,centerY,floorLevel,fullWall})||![width,height].every(v=>finite(v)&&v>0))return null;
  const root=new T.Group(),side=WALLS.get(wall),depth=roomHalf-.117;
  root.name='Placed exterior-view glass window';
  root.position.set(side.x?side.x*depth:offset,centerY,side.z?side.z*depth:offset);root.rotation.y=side.yaw;
@@ -37,12 +39,17 @@ export function buildHousingViewWindow(T,{wall='south',offset,roomHalf,width=2.4
   rail('Window beading',0,side*(height/2+.03),.129,width,.027,.028,cream);
  }
  // The 5.4 x 3 large picture window is one uninterrupted pane. Small and medium retain their mullion.
- if(!(width===5.4&&height===3))rail('Thin central bronze mullion',0,0,.06,.048,height,.068,cream);
- rail('Window sill',0,-height/2-.13,.1,width+.28,.073,.36,cream);
+ if(!fullWall&&!(width===5.4&&height===3))rail('Thin central bronze mullion',0,0,.06,.048,height,.068,cream);
+ if(!fullWall)rail('Window sill',0,-height/2-.13,.1,width+.28,.073,.36,cream);
  // Fine translucent window glint leaves the actual live exterior visible.
  const glint=new T.Mesh(new T.PlaneGeometry(width*.057,height*.87),new T.MeshBasicMaterial({color:0xc1edff,transparent:true,opacity:.115,depthWrite:false,toneMapped:false}));
  glint.position.set(width*.29,0,.016);glint.rotation.z=-.19;root.add(glint);
- return {root,pane,wall,offset,roomHalf,width,height,centerY,floorLevel};
+ return {root,pane,wall,offset,roomHalf,width,height,centerY,floorLevel,fullWall};
+}
+// Keep collision/camera boundaries and exit interaction intact; only the selected
+// wall's opaque interior meshes are hidden. Door and other finishes are untouched.
+export function setHousingGlassWallVisible(room,wall,installed){
+ for(const part of room?.wallSurfaceParts?.[wall]??[])part.visible=!installed;
 }
 export function disposeHousingViewWindow(spec){
  if(!spec?.root)return;
@@ -139,7 +146,7 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
  }
  function ready(s){
   if(!outside)outside=acquireExterior(T,renderer,compact);
-  const w=compact?224:416,h=Math.max(64,Math.round(w*s.height/s.width));
+  const w=s.fullWall?(compact?512:1024):(compact?224:416),h=Math.max(64,Math.round(w*s.height/s.width));
   if(!target)target=new T.WebGLRenderTarget(w,h,{depthBuffer:true,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   else if(target.width!==w||target.height!==h)target.setSize(w,h);
  }
@@ -153,19 +160,21 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
   vInside.setFromMatrixColumn(pane.matrixWorld,2).normalize();
   camera.getWorldPosition(eyeDelta).sub(center);
   const dist=eyeDelta.dot(vInside);
-  if(dist<.09||eyeDelta.lengthSq()>28**2)return false;
+  if(dist<.09||eyeDelta.lengthSq()>(spec.fullWall?Math.max(28,spec.roomHalf*2.1):28)**2)return false;
   proj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(proj);
   if(!frustum.intersectsObject(pane))return false;
   last=now;
   // Compress the oversized interior to its small outdoor shell while retaining
   // true off-axis parallax through the matching window aperture.
-  const squeeze=Math.min(1,4.25/dist),depth=dist*squeeze,x=eyeDelta.dot(vRight)*squeeze,y=eyeDelta.y*squeeze;
+  const apertureWidth=spec.fullWall?WALLS.get(spec.wall).span*2:spec.width,apertureHeight=spec.fullWall?3.1:spec.height;
+  const sx=apertureWidth/spec.width,sy=apertureHeight/spec.height;
+  const squeeze=Math.min(sx,4.25/dist),depth=dist*squeeze,x=eyeDelta.dot(vRight)*squeeze,y=eyeDelta.y*Math.min(sy,squeeze);
   const near=Math.max(.055,depth-.025),m=near/depth;
   view.position.set(anchor.x-anchor.dz*x-anchor.dx*depth,anchor.y+y,anchor.z+anchor.dx*x-anchor.dz*depth);
   targetPoint.copy(view.position);targetPoint.x+=anchor.dx;targetPoint.z+=anchor.dz;
   view.lookAt(targetPoint);
-  view.projectionMatrix.makePerspective((-spec.width/2-x)*m,(spec.width/2-x)*m,(spec.height/2-y)*m,(-spec.height/2-y)*m,near,EXTERIOR_FAR);
+  view.projectionMatrix.makePerspective((-apertureWidth/2-x)*m,(apertureWidth/2-x)*m,(apertureHeight/2-y)*m,(-apertureHeight/2-y)*m,near,EXTERIOR_FAR);
   view.projectionMatrixInverse.copy(view.projectionMatrix).invert();
   ready(spec);
   outside.data.canal.update(now/1000,view.position);
@@ -195,17 +204,17 @@ export function createHousingExteriorView(T,{renderer,camera,compact=false,isVis
 }
 
 // Paint the actual installable model with the world's existing renderer and no second context.
-export function paintHousingWindowPreview(T,renderer,product,canvas){
- const {width,height,centerY}=product,w=canvas.width,h=canvas.height;
+export function paintHousingWindowPreview(T,renderer,product,canvas,room){
+ const d=housingWindowDimensions(room,product);if(!d)return false;const {width,height,centerY}=d,w=canvas.width,h=canvas.height;
  if(w<=0||h<=0||renderer.getContext()?.isContextLost?.())return false;
- const spec=buildHousingViewWindow(T,{wall:'south',offset:0,roomHalf:12,width,height,centerY});
+ const spec=buildHousingViewWindow(T,{wall:'south',offset:0,roomHalf:room?.shellHalf??12,roomHeight:room?.shellHeight??12,width,height,centerY,fullWall:product.fullWall});
  if(!spec)return false;
  spec.root.position.set(0,0,0);spec.root.rotation.set(0,-.19,0);
  const scene=new T.Scene();scene.background=new T.Color(0x21364d);scene.add(spec.root,new T.HemisphereLight(0xf1f7ff,0xb2b2a5,2.1));
  const lamp=new T.DirectionalLight(0xffdfb2,2.1);lamp.position.set(-3,4,5);scene.add(lamp);
  // Fix the camera span for every SKU so the preview communicates relative sizes.
- const span=3.75,cam=new T.OrthographicCamera(-span*w/h/2,span*w/h/2,span/2,-span/2,.05,30);
- cam.position.set(0,.10,8);cam.lookAt(0,0,0);
+ const span=product.fullWall?Math.max(height*1.2,width*h/w*1.2):3.75,cam=new T.OrthographicCamera(-span*w/h/2,span*w/h/2,span/2,-span/2,.05,product.fullWall?100:30);
+ cam.position.set(0,.10,product.fullWall?35:8);cam.lookAt(0,0,0);
  const rt=new T.WebGLRenderTarget(w,h,{generateMipmaps:false});
  const viewport=renderer.getViewport(new T.Vector4()),scissor=renderer.getScissor(new T.Vector4()),scissorTest=renderer.getScissorTest(),oldTarget=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel(),xr=renderer.xr.enabled,shadow=renderer.shadowMap.enabled,clear=renderer.autoClear;
  try{

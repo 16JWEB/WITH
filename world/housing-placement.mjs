@@ -1,5 +1,5 @@
-import {HOUSING_WINDOWS,SMALL_HOUSING_WINDOW,housingWindow} from './housing-window-products.mjs';
-import {housingPlacementKey,withHousingItemLock} from './housing-item-lock.mjs?v=3-sku-floor';
+import {HOUSING_WINDOWS,SMALL_HOUSING_WINDOW,housingWindow,housingWindowDimensions} from './housing-window-products.mjs?v=full-wall-1';
+import {housingPlacementKey,withHousingItemLock} from './housing-item-lock.mjs?v=4-full-wall';
 export {housingPlacementKey,HOUSING_WINDOWS,housingWindow};
 // Local, house-scoped player placements. The wallet remains the authority for ownership.
 export const WINDOW_PLACEMENT_ID=SMALL_HOUSING_WINDOW;
@@ -12,12 +12,14 @@ const wallAxes=Object.freeze({south:['z',1,'x'],north:['z',-1,'x'],east:['x',1,'
 const halfOf=room=>Number.isFinite(room?.shellHalf)?room.shellHalf:room?.limit+1;
 const DOOR_CLEARANCE=.55, WALL_EDGE_PADDING=.45;
 export function windowOffsetLimit(room,id=WINDOW_PLACEMENT_ID){
- const half=halfOf(room),width=housingWindow(id)?.width??Infinity;
+ const product=housingWindow(id);if(product?.fullWall)return 0;
+ const half=halfOf(room),width=product?.width??Infinity;
  return Number.isFinite(half)&&half>width/2+WALL_EDGE_PADDING?Math.floor((half-width/2-WALL_EDGE_PADDING)*4)/4:0;
 }
 export function validateWindowPlacement(room,p){
  if(!p||!housingWindow(p.id)||!WINDOW_WALLS.includes(p.wall)||!Number.isFinite(p.offset)||Math.abs(p.offset*4-Math.round(p.offset*4))>1e-6)return {ok:false,reason:'invalid'};
  const spec=housingWindow(p.id),limit=windowOffsetLimit(room,p.id);
+ if(spec.fullWall){if(p.offset!==0||!housingWindowDimensions(room,spec))return {ok:false,reason:'wall-edge'};return {ok:true,placement:{id:p.id,wall:p.wall,offset:0}};}
  if(!limit||Math.abs(p.offset)>limit)return {ok:false,reason:'wall-edge'};
  if(p.wall==='south'&&room.housingFloor!==2&&Math.abs(p.offset-(room.door?.x??0))<1.75/2+spec.width/2+DOOR_CLEARANCE)return {ok:false,reason:'entrance'};
  return {ok:true,placement:{id:p.id,wall:p.wall,offset:p.offset}};
@@ -35,7 +37,7 @@ export function pickHousingWindowWall(room,line,id=WINDOW_PLACEMENT_ID){
   if(t<=0||t>=range)continue;
   const y=line.origin.y+t*line.direction.y,along=line.origin[tangent]+t*line.direction[tangent];
   if(y<.12||y>(room.shellHeight??12)-.15||Math.abs(along)>dist+.001)continue;
-  nearest={id,wall,offset:Math.round(along*4)/4};range=t;
+  nearest={id,wall,offset:housingWindow(id)?.fullWall?0:Math.round(along*4)/4};range=t;
  }
  return nearest;
 }
@@ -71,12 +73,12 @@ export async function commitHousingWindowPlacement({storage=()=>globalThis.local
  const current=readPlacementState(storage,admin,room,owns.cycle,id);
  if(!current.ok)return current;
  if(current.elsewhere)return {ok:false,reason:"other-floor"};
- if(placement)for(const {id:other,width} of HOUSING_WINDOWS){
+ if(placement)for(const {id:other,width,fullWall} of HOUSING_WINDOWS){
   if(other===id)continue;
   const existing=readPlacementState(storage,admin,room,undefined,other);
   if(!existing.ok)return existing;
   const p=existing.placement;
-  if(p?.wall===placement.wall&&Math.abs(p.offset-placement.offset)<(width+housingWindow(id).width)/2+.3)return {ok:false,reason:'overlap'};
+  if(p?.wall===placement.wall&&(fullWall||housingWindow(id).fullWall||Math.abs(p.offset-placement.offset)<(width+housingWindow(id).width)/2+.3))return {ok:false,reason:'overlap'};
  }
  try{storage().setItem(housingPlacementKey(admin,id),JSON.stringify({version:1,cycle:owns.cycle??1,items:valid.placement?[{...valid.placement,...(room.housingFloor===2?{floor:2}:{})}]:[]}));}
  catch{return {ok:false,reason:'storage'};}
@@ -195,6 +197,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   const sources=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.visible)sources.push(o);});
   for(const item of sources){const twin=new T.Mesh(item.geometry,hoverMaterial);twin.renderOrder=40;twin.userData.housingSilhouette=true;item.add(twin);hoverMeshes.push(twin);}
  }
+ const selectedName=()=>housingWindow(selectedId)?.fullWall?'전면 유리벽':'통유리창';
  function meshRoot(){const model=getPlacedMesh(selectedId);return model?.root??model?.pane??null;}
  function finish(text,reopen=false){
   generation++;draft=null;selection=null;down=null;saving=false;ghost.visible=false;setHover(null);
@@ -203,27 +206,27 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
  }
  function start(old=null,cycle,id=old?.id??WINDOW_PLACEMENT_ID){
   if(!canInteract()||saving||!housingWindow(id))return false;
-  generation++;selection=old;selectedCycle=cycle;selectedId=id;draft={id,wall:old?.wall??'south',offset:old?.offset??Math.max(-windowOffsetLimit(room,id),Math.floor(((room.door?.x??0)-1.6-housingWindow(id).width/2)*4)/4)};setHover(null);setMode('position');
+  generation++;selection=old;selectedCycle=cycle;selectedId=id;draft={id,wall:old?.wall??'south',offset:housingWindow(id).fullWall?0:old?.offset??Math.max(-windowOffsetLimit(room,id),Math.floor(((room.door?.x??0)-1.6-housingWindow(id).width/2)*4)/4)};setHover(null);setMode('position');
   update(draft);
   return true;
  }
  function select(old,cycle){
   if(!canInteract()||!old||saving)return false;
   generation++;selection=old;selectedCycle=cycle;selectedId=old.id;draft=null;ghost.visible=false;setMode('select');
-  setHover(null);show('배치된 통유리창에 마우스를 대거나, 화면에서 눌러 편집하세요.',cancel);return true;
+  setHover(null);show('배치된 '+selectedName()+'에 마우스를 대거나, 화면에서 눌러 편집하세요.',cancel);return true;
  }
  function menu(){
-  setMode('menu');setHover(meshRoot());show('통유리창 · 원하는 작업을 선택하세요.',place,reclaim,cancel);
+  setMode('menu');setHover(meshRoot());show(selectedName()+' · 원하는 작업을 선택하세요.',place,reclaim,cancel);
  }
  let preferredWall='south';
  function chooseWall(wall){
-  let offset=draft?.offset??0;
+  let offset=housingWindow(selectedId).fullWall?0:draft?.offset??0;
   const limit=windowOffsetLimit(room,selectedId);
   if(wall==='south'&&!validateWindowPlacement(room,{id:selectedId,wall,offset}).ok){
    offset=Math.min(limit,Math.ceil(((room.door?.x??0)+1.425+housingWindow(selectedId).width/2)*4)/4);
    if(!validateWindowPlacement(room,{id:selectedId,wall,offset}).ok)offset=-limit;
   }
-  update({id:WINDOW_PLACEMENT_ID,wall,offset});
+  update({id:selectedId,wall,offset});
  }
  function update(candidate){
   const buttons=[...wallControls,accept,cancel];
@@ -233,7 +236,7 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   const offset=Math.max(-wallDistance,Math.min(wallDistance,candidate.offset));
   const [axis,sign,tangent]=wallAxes[candidate.wall];
   ghost.position[axis]=sign*wallDistance;ghost.position[tangent]=offset;
-  const dimensions=housingWindow(candidate.id);ghost.position.y=dimensions.centerY;ghost.scale.set(dimensions.width,dimensions.height,1);
+  const dimensions=housingWindowDimensions(room,housingWindow(candidate.id));ghost.position.y=dimensions.centerY;ghost.scale.set(dimensions.width,dimensions.height,1);
   ghost.rotation.y=axis==='z'?0:Math.PI/2;
   ghost.visible=true;ghostMaterial.color.setHex(valid.ok?0x7ceafa:0xff876a);
   for(const b of wallControls){const selected=b.dataset.housingWall===candidate.wall;b.setAttribute('aria-pressed',String(selected));b.style.borderColor=selected?'#ffe0a6':'#e5bd787d';}
@@ -247,10 +250,10 @@ export function createHousingPlacementWorld(T,{stage,canvas,camera,room,admin=fa
   const res=await commitHousingWindowPlacement({storage,admin,room,wallet,placement:candidate,id:selectedId,cycle:selectedCycle,isCurrent:()=>t===generation&&canInteract()});
   saving=false;cancel.disabled=false;
   if(t!==generation)return;
-  if(!res.ok){if(mode==='position')update(candidate);else menu();status.textContent=messages[res.reason]??'아직 배치할 수 없어요.';return;}
+  if(!res.ok){if(mode==='position')update(candidate);else menu();status.textContent=(res.reason==='overlap'&&housingWindow(selectedId)?.fullWall?'다른 창문이 설치된 벽에는 전면 유리벽을 배치할 수 없어요.':messages[res.reason])??'아직 배치할 수 없어요.';return;}
   try{await onChange?.(res.placement,selectedId);}catch{if(t===generation)finish('기록은 저장했어요. 집에 다시 들어오면 적용돼요.');return;}
   if(t!==generation)return;
-  finish(candidate?'통유리창을 놓았어요.':'통유리창을 보유 물품으로 돌려놓았어요.',true);
+  finish(selectedName()+(candidate?'을 놓았어요.':'을 보유 물품으로 돌려놓았어요.'),true);
  }
  function setRay(e){const r=canvas.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;
   coords.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(coords,camera);return true;}

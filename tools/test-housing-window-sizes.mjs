@@ -20,16 +20,16 @@ assert.equal((await commit(M,null)).ok,true);
 assert.deepEqual(readWindowPlacement({storage,room,cycle:1,id:L.id}),p(L,'west',4));
 assert.deepEqual(readWindowPlacement({storage,room,cycle:1,id:S.id}),p(S,'south',3));
 for(const product of HOUSING_WINDOWS){
- const b={id:'wallet',balance:3000,revision:2};
+ const b={id:'wallet',balance:6000,revision:2};
  const wrong=housingWindowCyclePlan(b,undefined,[],'buy',product.price+1,null,0,product.id);
  assert.equal(wrong.code,'price-changed');
  const buy=housingWindowCyclePlan(b,undefined,[],'buy',product.price,null,0,product.id);
- assert.equal(buy.balance,3000-product.price);
+ assert.equal(buy.balance,6000-product.price);
  const refund=housingWindowCyclePlan(buy.next,buy.receipt,[],'sell',product.price,1,0,product.id,product.price+100);
- assert.equal(refund.balance,3000);assert.equal(refund.receipt.productId,product.id);
+ assert.equal(refund.balance,6000);assert.equal(refund.receipt.productId,product.id);
  const rebuy=housingWindowCyclePlan(refund.next,buy.receipt,[refund.receipt],'buy',product.price+100,null,0,product.id,product.price+100);
  assert.equal(rebuy.cycle,2);
  const stale=housingWindowCyclePlan(rebuy.next,buy.receipt,[refund.receipt,rebuy.receipt],'sell',product.price,1,0,product.id);
  assert.equal(stale.code,'stale');
 }
-console.log('Three sizes: legacy-S storage, independent cycles, size-specific intersections, original paid price refunds and newer prices.');
+console.log('Three sizes and full glass wall: legacy-S storage, independent cycles, size-specific intersections, original paid price refunds and newer prices.');

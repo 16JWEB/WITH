@@ -136,11 +136,11 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
  }
  for(const r of labels){const p=r.mark;add('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:2,fill:'#fffefa',stroke:w?'#697ba8':'#68874f','stroke-width':.8});add('text',{x:p.x,y:p.z+.25,'font-size':font,'font-weight':850,'text-anchor':'middle','dominant-baseline':'middle',fill:w?'#202d54':'#203e27'},p.label);}
 
- if(id==='christmas'&&Array.isArray(data.waygates)){
+ if(Array.isArray(data.waygates)){
   for(const p of data.waygates){
    const available=!!canTravel?.(),g=make('g',{transform:'translate('+p.x+' '+p.z+')',role:'button',tabindex:'0','aria-label':p.label+' \uD3EC\uD0C8','aria-disabled':String(!available),'data-waygate':p.id,style:'cursor:'+(available?'pointer':'not-allowed')});
-   g.append(make('circle',{r:6.6,fill:'#172750',stroke:p.style===4?'#77edff':'#ffdc8a','stroke-width':1.1,opacity:.96}),make('circle',{r:4.6,fill:'none',stroke:'#e2b7ff','stroke-width':.65}),make('path',{d:'M0 -3.8 L1.1 -1.1 L3.8 0 L1.1 1.1 L0 3.8 L-1.1 1.1 L-3.8 0 L-1.1 -1.1 Z',fill:p.style===4?'#97faff':'#ffe6a4'}),make('title',{},p.label+(available?' \uD3EC\uD0C8\uB85C \uC21C\uAC04\uC774\uB3D9':' \u00B7 \uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC \uD544\uC694')));
-   const activate=e=>{e.preventDefault();e.stopPropagation();if(!canTravel?.()){note.textContent='\uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC\uC744 \uC2B5\uB4DD\uD558\uACE0 \uC774\uB3D9 \uC911\uC774\uBA74 \uBA48\uCD98 \uB4A4 \uC0AC\uC6A9\uD574 \uC8FC\uC138\uC694.';return;}dialog.close();onWaygate?.(p.id);};
+   g.append(make('circle',{r:6.6,fill:'#172750',stroke:([4,13,14].includes(p.style)?'#77edff':p.style===15?'#ffb9ed':'#ffdc8a'),'stroke-width':1.1,opacity:.96}),make('circle',{r:4.6,fill:'none',stroke:'#e2b7ff','stroke-width':.65}),make('path',{d:'M0 -3.8 L1.1 -1.1 L3.8 0 L1.1 1.1 L0 3.8 L-1.1 1.1 L-3.8 0 L-1.1 -1.1 Z',fill:([4,13,14].includes(p.style)?'#97faff':p.style===15?'#ffc8ed':'#ffe6a4')}),make('title',{},p.label+(available?' \uD3EC\uD0C8\uB85C \uC21C\uAC04\uC774\uB3D9':' \u00B7 \uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC \uD544\uC694')));
+   const activate=e=>{e.preventDefault();e.stopPropagation();if(!canTravel?.()){note.textContent='\uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC\uC744 \uC2B5\uB4DD\uD558\uACE0 \uC774\uB3D9 \uC911\uC774\uBA74 \uBA48\uCD98 \uB4A4 \uC0AC\uC6A9\uD574 \uC8FC\uC138\uC694.';return;}dialog.close();onWaygate?.(p.id,id);};
    g.addEventListener('click',activate);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')activate(e);});svg.append(g);
   }
  }
@@ -149,7 +149,7 @@ export function mountWorldMap({stage,canvas,activeMap,indoors,houseId,getPositio
   if(!indoors||p){pin=make('g',{'aria-label':indoors?'현재 위치 (실내)':'현재 위치'});const pulse=make('g',{class:'wm-player-pulse'});pulse.append(make('circle',{r:4.1,fill:'#fff',opacity:.9}),make('circle',{r:2.9,fill:'#ef5d75',stroke:'#fff','stroke-width':.75}));pin.append(pulse);svg.append(pin);
    if(p)pin.setAttribute('transform','translate('+p.x+' '+p.z+')');else updatePin();}
  }
- note.textContent=id==='christmas'&&data.waygates?.length?'\u2727 \uD3EC\uD0C8 \uC120\uD0DD: \uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC':id!==activeMap?'다른 월드 미리보기 · 북 ↑':indoors?'실내 · 현재 건물 위치 · 북 ↑':'북 ↑ · 점선: 구역 경계';}
+ note.textContent=data.waygates?.length?'\u2727 \uD3EC\uD0C8 \uC120\uD0DD: \uC21C\uAC04\uC774\uB3D9 \uC2A4\uD0AC':id!==activeMap?'다른 월드 미리보기 · 북 ↑':indoors?'실내 · 현재 건물 위치 · 북 ↑':'북 ↑ · 점선: 구역 경계';}
  async function select(id){selected=id;const version=++revision;pin=null;tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.map===id)));board.textContent='지도를 불러오는 중';try{if(!cache.has(id))cache.set(id,await loadMap(id));if(version!==revision||!dialog.open)return;render(cache.get(id),id);}catch(error){if(version===revision){board.textContent='지도를 불러오지 못했습니다. 탭을 다시 눌러 주세요.';console.warn('WITH map',error);}}}
  function open(){if(dialog.open){dialog.close();return;}if(!canOpen()||document.querySelector('dialog[open]'))return;onOpen?.();dialog.showModal();movable?.fitWindow();toggle.setAttribute('aria-expanded','true');void select(activeMap);timer=window.setInterval(updatePin,150);}
  toggle.addEventListener('click',open);tabs.forEach(b=>b.addEventListener('click',()=>{closeQuests();void select(b.dataset.map);}));dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{closeQuests();revision++;pin=null;clearInterval(timer);toggle.setAttribute('aria-expanded','false');canvas.focus({preventScroll:true});});

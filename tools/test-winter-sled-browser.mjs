@@ -11,7 +11,7 @@ const server=createServer(async (req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1');
   if(u.pathname==='/sled-test'){
    const admin=u.searchParams.has('admin');
-   const pos={version:1,map:'christmas',house:null,position:{x:u.searchParams.has('old')?-72:-50.5,z:-54,heading:Math.PI},camera:{yaw:Math.PI,pitch:.28,distance:6}};
+   const pos={version:1,map:'christmas',house:null,position:{x:u.searchParams.has('old')?-72:-50.5,z:-54,heading:Math.PI},camera:process.env.SLED_STATION_PHOTO?{yaw:.40,pitch:.32,distance:13}:{yaw:Math.PI,pitch:.28,distance:6}};
    res.setHeader('Content-Type','text/html');
    res.end('<meta charset="utf-8"><style>'+css+'</style><iframe></iframe><script>const f=document.querySelector("iframe");window.withWorldAccess=w=>w===f.contentWindow;localStorage.setItem("WITH.admin.world.test-character.v1",'+JSON.stringify(process.env.SLED_CHARACTER||'usagi')+');localStorage.setItem("WITH.'+(admin?'admin.':'')+'world.checkpoint.v1",'+JSON.stringify(JSON.stringify(pos))+');f.src="/world/?engine=1&map=christmas&sledVerify=1'+(admin?'&admin=1':'')+'"</script>');return;
   }
@@ -32,7 +32,7 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});page.on('console',m=>{if(m.text().includes('Winter sled'))console.error(m.text());});
  await page.goto(origin+'/sled-test'+(publicRun?'':'?admin'),{waitUntil:'domcontentloaded'});
  const frame=page.frameLocator('iframe'),start=frame.locator('#winterSledStart'),dlg=frame.locator('#with-winter-sled');
- await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?'2.72':'4.54');console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
+ await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?'2.72':'4.55');console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
  await dlg.locator('[data-action]').click();await page.waitForTimeout(3000);
  const y=Number(await frame.locator('#stage').getAttribute('data-sled-y')),z=Number(await frame.locator('#stage').getAttribute('data-sled-z'));
  assert.ok(y>.2&&z< -58,'World ride must actually rise and travel north');assert.equal(await dlg.locator('canvas').isVisible(),false,'No 2D screen over the real ascent');console.log('Ascent',y,z);if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-ascent.png':'sled-pc-ascent.png')});

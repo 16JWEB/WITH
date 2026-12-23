@@ -31,12 +31,79 @@ export function completedSledReward(s){
  return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(SLED_COIN_CAP,s.coins)):0;
 }
 
-export function buildSledStation(T,ground){
+export function buildSledStation(T,ground,{festive=false}={}){
  const spec=SLED_STATION,root=new T.Group();root.position.set(spec.x,ground,spec.z);root.name='East sled gondola station';
  const red=new T.MeshStandardMaterial({color:0x994344}),wood=new T.MeshStandardMaterial({color:0x553233}),ice=new T.MeshStandardMaterial({color:0xcee6fa}),glass=new T.MeshStandardMaterial({color:0x8edfff,transparent:true,opacity:.24,depthWrite:false,roughness:.18});
  function box(parent,w,h,d,x,y,z,m){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);return o;}
  for(const x of [-3,3])box(root,.2,3.8,.24,x,1.9,0,wood);
  box(root,6.6,.27,3.2,0,3.8,0,red);box(root,6.5,.1,3.3,0,3.96,0,ice);
+ if(festive){
+  // The decorative facade faces the approach (+Z); the rear and northwest cable path stay open.
+  const green=new T.MeshStandardMaterial({color:0x155344,roughness:.65}),scarlet=new T.MeshStandardMaterial({color:0xa52d36,roughness:.58}),gold=new T.MeshStandardMaterial({color:0xdcb350,metalness:.38,roughness:.42}),cream=new T.MeshStandardMaterial({color:0xffe4ad,roughness:.72}),snow=new T.MeshStandardMaterial({color:0xf0f8ff,roughness:.9}),leaf=new T.MeshStandardMaterial({color:0x215d3b,roughness:.85}),bulb=new T.MeshStandardMaterial({color:0xffdf87,emissive:0xffb13b,emissiveIntensity:1.5}),glow=new T.MeshStandardMaterial({color:0xffd58b,emissive:0xffb13b,emissiveIntensity:.85});
+  const deco=new T.Group();deco.name='Christmas festival boarding station';root.add(deco);
+  const B=(w,h,d,x,y,z,m)=>box(deco,w,h,d,x,y,z,m);
+  const sphere=new T.SphereGeometry(1,12,8);
+  function ball(x,y,z,sx,sy,sz,m){const a=new T.Mesh(sphere,m);a.scale.set(sx,sy,sz);a.position.set(x,y,z);deco.add(a);return a;}
+  const deck=B(8.7,.15,3.6,0,.025,.45,wood);B(8.7,.04,3.6,0,.115,.45,cream);
+  // Two low steps keep the open boarding entrance easy to approach.
+  B(5.5,.08,.55,0,.038,2.25,wood);B(5.5,.04,.55,0,.092,2.25,snow);
+  for(const side of [-1,1]){
+   const x=side*3.35;
+   B(.46,3.05,.46,x,1.55,1.5,scarlet);B(.62,.18,.62,x,.14,1.5,gold);
+   B(.58,.18,.58,x,3.08,1.5,gold);B(.16,2.8,.17,x,1.55,1.78,green);
+   // Festive kiosk wings only, with a completely open center and departure corridor.
+   B(1.56,2.54,1.65,side*4.05,1.32,-.08,green);
+   B(1.66,.14,1.77,side*4.05,.09,-.08,wood);
+   B(1.66,.13,1.77,side*4.05,2.64,-.08,gold);
+   for(const hz of [-.87,.71])for(const ox of [-.77,.77])B(.12,2.48,.12,side*4.05+ox,1.35,hz,scarlet);
+   B(1.55,1.12,.20,side*4.05,.65,.90,green);B(1.75,.10,.32,side*4.05,1.23,.90,gold);
+   B(1.48,1.15,.06,side*4.05,1.9,.89,glow);
+   B(.09,1.15,.12,side*4.05,1.9,.98,wood);B(1.52,.08,.12,side*4.05,1.91,.98,wood);
+   B(1.58,.12,.12,side*4.05,2.48,.98,gold);
+   for(let i=0;i<7;i++){
+    const sx=side*(2.97+i*.32),stripe=B(.34,.13,2.14,sx,3.22,.68,i%2?green:scarlet);
+    stripe.rotation.x=.19;B(.33,.16,.17,sx,3.02,1.75,i%2?green:scarlet);
+    ball(sx,2.91,1.86,.065,.065,.065,bulb);
+   }
+   B(2.3,.09,.45,side*3.95,3.38,.0,snow);
+   // Flower boxes and soft red ribbon / evergreen wreath trim.
+   B(1.33,.36,.40,side*4.0,.31,1.35,wood);
+   for(let i=0;i<6;i++){const xx=side*4.0-.52+i*.21;ball(xx,.62,1.39,.18,.16,.15,leaf);ball(xx,.70,1.43,.10,.09,.10,scarlet);}
+  }
+  function archBand(width,rise,thickness,z,mat){
+   const shape=new T.Shape();shape.moveTo(-width/2,2.8);
+   shape.quadraticCurveTo(-width/2,4.18,0,4.18+rise);
+   shape.quadraticCurveTo(width/2,4.18,width/2,2.8);
+   shape.lineTo(width/2-thickness,2.8);
+   shape.quadraticCurveTo(width/2-thickness,4.0,0,4.18+rise-thickness);
+   shape.quadraticCurveTo(-width/2+thickness,4.0,-width/2+thickness,2.8);
+   shape.closePath();const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false,curveSegments:18}),mat);
+   mesh.position.z=z;mesh.castShadow=true;deco.add(mesh);
+  }
+  archBand(6.95,.78,.52,1.52,scarlet);archBand(6.75,.69,.37,1.68,green);archBand(6.42,.55,.12,1.83,gold);
+  for(let i=0;i<=22;i++){
+   const u=i/22,xx=-3.10+6.20*u,yy=2.98+1.72*Math.sin(Math.PI*u);
+   ball(xx,yy,1.86,.075,.075,.075,bulb);
+   if(i%2===0){ball(xx,yy+.20,1.82,.16,.11,.11,leaf);ball(xx,yy+.20,1.94,.045,.045,.045,scarlet);}
+  }
+  // Shallow striped canopy behind the facade, clear of the elevated cable and cabin path.
+  for(let i=0;i<22;i++){
+   const x=-3.45+(i+.5)*6.90/22,y=3.20+1.55*Math.cos(x/3.45*Math.PI/2);
+   const slope=-1.55*Math.PI/(2*3.45)*Math.sin(x/3.45*Math.PI/2);
+   const panel=B(6.90/22*Math.sqrt(1+slope*slope)+.025,.14,1.05,x,y,.91,i%2?green:scarlet);panel.rotation.z=Math.atan(slope);
+   const cap=B(6.90/22*Math.sqrt(1+slope*slope)+.035,.075,.28,x,y+.115,.59,snow);cap.rotation.z=panel.rotation.z;
+  }
+  // Oversize clock and golden star at the crown; visible from the path rather than inside cabin.
+  function disk(rad,depth,x,y,z,mat){const m=new T.Mesh(new T.CylinderGeometry(rad,rad,depth,36),mat);m.rotation.x=Math.PI/2;m.position.set(x,y,z);deco.add(m);return m;}
+  disk(.63,.16,0,4.76,1.85,gold);disk(.54,.13,0,4.76,1.97,cream);
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;const k=B(.045,.11,.04,.43*Math.sin(a),4.76+.43*Math.cos(a),2.06,wood);k.rotation.z=-a;}
+  const hand=B(.045,.38,.04,-.125,4.90,2.10,wood);hand.rotation.z=.60;
+  const minute=B(.04,.48,.04,.14,4.96,2.11,wood);minute.rotation.z=-.56;ball(0,4.76,2.15,.06,.06,.03,gold);
+  for(const side of [-1,1]){const bow=ball(side*.24,4.00,2.00,.26,.15,.09,scarlet);bow.rotation.z=side*.25;
+   const tail=B(.15,.36,.07,side*.14,3.80,2.03,scarlet);tail.rotation.z=side*.25;}
+  ball(0,4.00,2.10,.13,.13,.09,scarlet);
+  const star=new T.Mesh(new T.OctahedronGeometry(.25),gold);star.scale.set(.8,1.35,.42);star.position.set(0,5.55,1.91);deco.add(star);
+ }
  const cabin=new T.Group();cabin.name='Moving winter gondola';root.add(cabin);
  box(cabin,3.25,.18,2.75,0,-.09,0,red);box(cabin,3.3,.20,2.8,0,3.22,0,red);
  for(const x of [-1.52,1.52])for(const z of [-1.24,1.24])box(cabin,.15,3.05,.15,x,1.57,z,wood);

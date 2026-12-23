@@ -1,7 +1,7 @@
 
 import { COIN_ICON } from './with-coin-effects.js?v=2';
 import {createFieldCoinFaceTexture} from './firestarter-preview-coins.js?v=1';
-import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=5';
+import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=6';
 export const SLED_HALF_WIDTH=3.25;
 export const SLED_FINISH=Object.freeze({x:-94,z:-44.5,heading:.25});
 function trailPoint(t){

@@ -38,7 +38,7 @@ export function createReagentPreview(T,{host,canAccess}){
   if(!canAccess()||!['leni','felix'].includes(next))return;if(id===next&&!panel.hidden){trigger=opener;return;}stop();const ticket=serial;id=next;trigger=opener;kind='idle';clock=0;resetCamera();panel.hidden=false;title.textContent=next==='leni'?'레니 · 변신 미리보기':'펠릭스 · 변신 미리보기';status.textContent='원본 캐릭터 불러오는 중…';for(const b of buttons.values()){b.setAttribute('aria-pressed','false');b.style.background='#eee4f6';b.style.color='#4c3567';}
   let mesh=null;
   try{
-   const [{loadOriginalPmx},mod]=await Promise.all([import('./original-pmx-local-admin.mjs?v=pmx-soft-tone-1'),next==='leni'?import('./leni-locomotion-admin.mjs'):import('./felix-locomotion-admin.mjs')]);
+   const [{loadOriginalPmx},mod]=await Promise.all([import('./original-pmx-local-admin.mjs?v=pmx-native-materials-1'),next==='leni'?import('./leni-locomotion-admin.mjs'):import('./felix-locomotion-admin.mjs')]);
    const name=next==='leni'?'Leni.zip':'Summer Fest_Felix.zip',res=await fetch(new URL('./assets/character-test/'+encodeURIComponent(name),import.meta.url));if(!res.ok)throw Error('원본 ZIP 로딩 실패');
    mesh=await loadOriginalPmx(T,await res.blob());if(ticket!==serial||!canAccess()){release(mesh);return;}
    renderer=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.4));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.domElement.style.cssText='width:100%;height:100%;display:block';view.append(renderer.domElement);

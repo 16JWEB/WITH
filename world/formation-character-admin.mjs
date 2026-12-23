@@ -2,7 +2,7 @@ import {applyPmxHeadProportion} from './pmx-head-proportion.mjs?v=head80-review1
 import {adminArrestV005Enabled} from './arrest2-knee-v005-admin.mjs?v=1';
 // Independent PMX member adapter. Each member owns its skeleton and pose drivers.
 // ZIP bytes may be shared within a formation, but mutable meshes and bones never are.
-import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=pmx-soft-tone-1';
+import {loadOriginalPmx,readOriginalPmxZip} from './original-pmx-local-admin.mjs?v=pmx-native-materials-1';
 import {createLeniLocomotion} from './leni-locomotion-admin.mjs?v=10';
 import {createFelixLocomotion} from './felix-locomotion-admin.mjs?v=felix-aerial-continuity-409';
 import {createPmxSeat} from './pmx-seat-admin.mjs?v=3';

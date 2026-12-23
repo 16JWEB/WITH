@@ -9,6 +9,7 @@ import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-product
 import {normalizeGamePerformance,growthGameResult,growthResults} from './arcade-growth-result.mjs?v=1';
 import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=2';
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=15-royal-public';
+import {SLED_REWARD_CAP} from './winter-sled-values.mjs?v=1';
 // WITH COIN: separate device-local public and administrator wallets.
 export const COIN_NAME='위드코인', COIN_CODE='WITH COIN', ADMIN_WALLET_DB='WITH.admin.currency.v1', PUBLIC_WALLET_DB='WITH.world.currency.v1';
 const sources=new Set(['abc','field','quest','event','shop','test','word-catch','word-alchemist','word-matching','sled']);
@@ -16,7 +17,7 @@ const validInt=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=code=>({ok:false,code});
 const blank=()=>({id:'wallet',balance:0,revision:0});
 const validWallet=w=>w?.id==='wallet'&&validInt(w.balance)&&validInt(w.revision);
-export function validOperation(kind,op){return ['earn','spend'].includes(kind)&&!!op&&sources.has(op.source)&&typeof op.id==='string'&&/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(op.id)&&Number.isSafeInteger(op.amount)&&op.amount>0;}
+export function validOperation(kind,op){return ['earn','spend'].includes(kind)&&!!op&&sources.has(op.source)&&typeof op.id==='string'&&/^[A-Za-z0-9][A-Za-z0-9:._-]{0,159}$/.test(op.id)&&Number.isSafeInteger(op.amount)&&op.amount>0&&(op.source!=='sled'||kind==='earn'&&op.amount<=SLED_REWARD_CAP);}
 export function applyOperation(w,existing,kind,op,now=Date.now()){
  if(!validWallet(w))return fail('corrupt');if(!validOperation(kind,op))return fail('invalid');
  const id=op.source+':'+op.id;
@@ -254,7 +255,7 @@ function createWallet(database,{canAccess,canUseCloneLessons=()=>false,idb,chann
   });if(r.ok&&access()){publish({available:true,balance:r.balance,revision:r.revision,code:null});try{channel?.postMessage({type:'changed'});}catch{}}return r;}catch(e){return fail('storage');}
  }
  async function mutate(kind,input){
-  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test'||input.source==='sled'&&(kind!=='earn'||input.amount>60))return fail('invalid');
+  if(disposed||!access())return fail('denied');if(!validOperation(kind,input)||database===PUBLIC_WALLET_DB&&input.source==='test'||input.source==='sled'&&(kind!=='earn'||input.amount>SLED_REWARD_CAP))return fail('invalid');
   const op={source:input.source,id:input.id,amount:input.amount};
   if(op.source==='shop'&&(op.id.startsWith('fashion-v1:')||op.id.startsWith('dance-v1:')||op.id.startsWith('polymorph-v1:')||op.id.startsWith('housing-expansion-v1:')||op.id.startsWith('housing-window-v1:')||op.id.startsWith('housing-floor-v1:')||op.id.startsWith('housing-home-v1:')||op.id.startsWith(INTERIOR_RECEIPT_PREFIX)))return fail('invalid');
   try{const d=await getDB();if(disposed||!access())return fail('denied');

@@ -1,4 +1,5 @@
 import {CANAL_HOUSING_LOT} from './starlight-canal.mjs?v=14-house-swap';
+import {sledWalkGuards} from './winter-sled-layout.mjs?v=1';
 import {ferrisStairRoute} from './ferris-stair-route.mjs?v=1';
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
 // Christmas-only southwest rink: Three.js +Z is south.
@@ -935,6 +936,7 @@ export function buildNorthPreview(T){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;root.add(hill);
   for(let x=-87;x<=-60;x+=3.3)for(let z=-103;z<=-62;z+=3.3)solid(x,z,2.45,8.5);
   for(const x of [-90])for(let z=-104;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
+  obstacles.push(...sledWalkGuards());
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.

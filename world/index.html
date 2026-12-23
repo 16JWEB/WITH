@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-loop-456':'./with-world-version.mjs?v=winter-sled-loop-273');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=sled-random-values-457':'./with-world-version.mjs?v=winter-sled-values-274');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -528,7 +528,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-coins-453':'./with-coin.js?v=world-sled-271');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457':'./with-coin.js?v=world-sled-values-274');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -619,7 +619,7 @@ function updateMeadowPerformance(now){
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.82});
 const yellow=mat(0xffe9ab),pink=mat(0xf6b5b2),cream=mat(0xfff8e9),grass=mat(0xb9d49b),bark=mat(0x9a7655),leaf=mat(0x79ad72),leaf2=mat(0x96bf7a),stone=mat(0xc9c9b4);
 function mesh(geo,material,parent,x=0,y=0,z=0){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-const obstacles=[];let mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
+const obstacles=[];let sledRecoveryExit=null,mapLimit=19,spawn={x:0,z:0,heading:0},fieldSpawn=null,benches=[],benchTargets=[],updateWorldLights=null;
 const {createWalkableGround,questPresentation,paintQuestMarker}=await entryModule('./world-global-rules.mjs?v=3-outdoor-support');
 let groundHeightAt=()=>0,terrainMesh=null,terrainSurfaces=null,terrainCameraLimit=null,terrainAirOffset=null,lakeBoundary=null;
 let benchSupport=null,benchExit=null;
@@ -758,7 +758,7 @@ let baseOutdoorHeight=()=>0;
 const outdoorGround=createWalkableGround((x,z)=>baseOutdoorHeight(x,z));
 if(adminWorld)groundHeightAt=outdoorGround.heightAt;
 if(winter){
- const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=72-sled-loop':'./christmas-layout-release.js?v=21-sled-loop');const map=buildChristmas(T);if(adminWorld)outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
+ const {buildChristmas}=await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard');const map=buildChristmas(T);if(adminWorld)outdoorGround.add(map.walkableSurfaces);updateWorldLights=map.update;skyAtmosphere=map.atmosphere;festivalControl=map.setFestival;benches=map.benches;benchTargets=map.benchTargets;scene.add(map.root);obstacles.push(...map.obstacles);mapLimit=map.limit;spawn=map.spawn;
  scene.background.setHex(0xc5d7e8);scene.fog=new T.Fog(0xc5d7e8,52,154);camera.far=420;camera.fov=54;camera.updateProjectionMatrix();
  hemisphere.color.setHex(0xe4efff);hemisphere.groundColor.setHex(0xe2e3e7);hemisphere.intensity=2.1;
  sun.color.setHex(0xffecd6);sun.intensity=2.2;sun.position.set(-12,22,9);Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29,far:65});sun.shadow.camera.updateProjectionMatrix();
@@ -782,7 +782,7 @@ const map=adminWorld?(await import('./meadow-layout-admin.js?v=appearance-lod-tr
  }
 
 }
-if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=72-sled-loop':'./christmas-layout-release.js?v=21-sled-loop');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
+if(winter){const {buildExpansion}=await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard');expansion=buildExpansion(T,winter);}scene.add(expansion.root);obstacles.push(...expansion.obstacles);mapLimit=expansion.layout.limit;if(!winter){camera.far=480;camera.updateProjectionMatrix();scene.fog=new T.Fog(0xc2e4fa,245,340);}
 // Visual-only scene upgrade; new solid scenery enters the navigation index below.
 const compactGraphics=matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4;
 startupStep='게임 하우스 및 배경';
@@ -799,7 +799,7 @@ if(winter){
  }catch(error){console.warn('Christmas canal comparison unavailable',error);}
 }
 
-if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=72-sled-loop':'./christmas-layout-release.js?v=21-sled-loop');const north=buildNorthPreview(T);tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);if(adminWorld)outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
+if(winter){const {buildNorthPreview}=await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard');const north=buildNorthPreview(T);sledRecoveryExit=(await import('./winter-sled-layout.mjs?v=1')).SLED_WALK_EXIT;tower=north.tower;parkRides=north.rides||null;parkAudio=north.audio||null;scene.add(north.root);obstacles.push(...north.obstacles);if(adminWorld)outdoorGround.add(north.walkableSurfaces);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);north.update(time,atmosphere?.settings?.time==='night',pos,atmosphere?.settings?.time||'day',adminWorld?{hemisphere,sun,sky:skyAtmosphere}:null);};}
 if(worldAccess()){
  startupStep='위드스퀘어 광장';
  const {buildWithSquare}=await import('./with-square-admin.js?v=4-outdoor-support');
@@ -1294,7 +1294,7 @@ let neutralFur=null;restRig?.traverse(o=>{if(o.isMesh&&o.material===fur){neutral
  enableCharacterFill([plush,tailMat,fur,earMat,...(neutralFur?[neutralFur]:[])]);
 startupStep='이동 효과';
 const {createDashTrail}=await entryModule('./dash-trail.js?v=5');
-const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=72-sled-loop':'./christmas-layout-release.js?v=21-sled-loop')).overlapsRink:null;
+const rinkContact=winter&&!indoors?(await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard')).overlapsRink:null;
 const dashTrail=createDashTrail(T,scene,{winter,enhanced:true,surfaceHeight:(x,z)=>!adminWorld&&rinkContact?.({x,z}) ? .056 : groundHeightAt(x,z),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});
 
  // Jump and dash wind VFX: four small reusable instanced batches, no lights, textures or extra render pass.
@@ -3056,7 +3056,7 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function cancelCheckpointTransition(){cloneHandoff?.cancel();checkpointTransition=false;saveCheckpoint();}
  function initCheckpoint(){
   if(!worldAccess())return;
-  if(restoreCheckpoint?.position){const p=recoverPosition(restoreCheckpoint.position,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
+  if(restoreCheckpoint?.position){const saved=restoreCheckpoint.position,withinSled=sledRecoveryExit&&obstacles.some(o=>o.sledBoundary&&Math.hypot(saved.x-o.x,saved.z-o.z)<o.r+PLAYER_RADIUS+.015);const p=recoverPosition(withinSled?sledRecoveryExit:saved,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
   if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,2.0,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
@@ -6718,7 +6718,7 @@ try{
   const isWinter=id==='christmas';
   const {squareSpec}=await import('./with-square-admin.js?v=4-outdoor-support');
   if(isWinter){
-   const m=await import(adminWorld?'./christmas-layout-admin.js?v=72-sled-loop':'./christmas-layout-release.js?v=21-sled-loop');
+   const m=await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard');
    return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS.map(d=>d.number===4?{...d,name:'빈집터 · 별빛 운하'}:d),rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
   }
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=appearance-lod-trial1':'./meadow-layout-release.js?v=empty-shop2');
@@ -6858,9 +6858,9 @@ if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요
 footsteps.noteFirstWorld({prior:priorFootsteps});
 if(winter&&!indoors&&worldAccess()){
  try{
-  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=8');
-  const {buildSledCourse,SLED_FINISH}=await import('./winter-sled-course.mjs?v=4');
-  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z),{festive:true});scene.add(station);const course=buildSledCourse(T,{fast:true});scene.add(course.root);
+  const {SLED_STATION,buildSledStation,mountWinterSled}=await import('./winter-sled-admin.mjs?v=11');
+  const {buildSledCourse,SLED_FINISH,SLED_WALK_EXIT}=await import('./winter-sled-course.mjs?v=6');
+  const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z),{festive:true});scene.add(station);const course=buildSledCourse(T,{fast:true,values:true});scene.add(course.root);
   const ready=()=>worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!rockActive&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<11);
   const start=document.createElement('button');start.type='button';start.id='winterSledStart';start.textContent='❄ 눈썰매장 · 곤돌라 타기';start.hidden=true;
   start.style.cssText='position:absolute;z-index:12;bottom:max(92px,15%);left:50%;transform:translateX(-50%);padding:10px 18px;min-height:44px;border-radius:14px;border:1px solid #9acaed;background:#233e66;color:white;font:700 15px system-ui;white-space:nowrap';
@@ -6868,7 +6868,7 @@ if(winter&&!indoors&&worldAccess()){
    const prior=sledRideState;if(!prior)return;
    if(prior.fog&&scene.fog){scene.fog.near=prior.fog.near;scene.fog.far=prior.fog.far;}
    camera.fov=prior.fov;camera.updateProjectionMatrix();sledRideState=null;station.userData.setProgress(0);course.reset();player.position.copy(prior.position);heading=prior.heading;
-   if(completed){const safe=recoverPosition({x:SLED_FINISH.x+2,z:SLED_FINISH.z+1,heading:SLED_FINISH.heading},spawn,WORLD_LIMIT,checkpointClear);player.position.set(safe.x,groundHeightAt(safe.x,safe.z),safe.z);heading=safe.heading;}player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();originalPmxTest?.update(0,{blocked:true});
+   if(completed){const safe=recoverPosition(SLED_WALK_EXIT,spawn,WORLD_LIMIT,checkpointClear);player.position.set(safe.x,groundHeightAt(safe.x,safe.z),safe.z);heading=safe.heading;}player.rotation.y=heading;poseCharacter(0,0);articulatedRig.sync();originalPmxTest?.update(0,{blocked:true});
    for(const [root,visible] of prior.clones)root.visible=visible;
    focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);renderWorldScene();saveCheckpoint();
   }
@@ -6880,7 +6880,7 @@ if(winter&&!indoors&&worldAccess()){
    else if(phase==='result'){if(sledRideState)sledRideState.finished=true;}
    else if(phase!=='summit'&&phase!=='mount')endSledRide();
   }
-  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,fast:true,mountDuration:()=>Math.hypot(sledRideState?.summitX||0,sledRideState?.summitZ||0)/3.2+.25,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
+  const sled=mountWinterSled({eligible:ready,wallet:withCoinWallet,fast:true,values:true,mountDuration:()=>Math.hypot(sledRideState?.summitX||0,sledRideState?.summitZ||0)/3.2+.25,onPhase:sledPhase,onClose:()=>{endSledRide(!!sledRideState?.finished);clearUiInputs();start.focus({preventScroll:true});}});
   function renderSledDescent(dt){
    const round=sled.round;if(!round)return;
    const p=course.update(round),prior=sledRideState;
@@ -6898,7 +6898,7 @@ if(winter&&!indoors&&worldAccess()){
    const k=1-Math.exp(-dt*20);camera.position.lerp(desired,k);focus.lerp(look,k);camera.lookAt(focus);
    if(prior.fog&&scene.fog){scene.fog.near=150;scene.fog.far=300;}
    updateWorldViewVisibility();atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);renderWorldScene();playerHudRefresh?.();
-   if(mapParams.has('sledVerify')){stage.dataset.sledRunTime=String(round.t);stage.dataset.sledRunY=String(p.y);stage.dataset.sledRunX=String(p.x);stage.dataset.sledRunZ=String(p.z);stage.dataset.sledLane=String(round.x);stage.dataset.sledCoinCount=String(round.coins);stage.dataset.sledCourseLength=String(course.length);stage.dataset.sledCoinFace=String(course.coinFaceReady);stage.dataset.sledCoinTotal=String(course.coinCount);stage.dataset.sledRider=originalPmxTest?.selected||'usagi';}
+   if(mapParams.has('sledVerify')){stage.dataset.sledRunTime=String(round.t);stage.dataset.sledRunY=String(p.y);stage.dataset.sledRunX=String(p.x);stage.dataset.sledRunZ=String(p.z);stage.dataset.sledLane=String(round.x);stage.dataset.sledCoinCount=String(round.coins);stage.dataset.sledReward=String(round.reward);stage.dataset.sledValues=round.objects.filter(o=>o.coin).map(o=>o.value??1).join(',');stage.dataset.sledCourseLength=String(course.length);stage.dataset.sledCoinFace=String(course.coinFaceReady);stage.dataset.sledCoinTotal=String(course.coinCount);stage.dataset.sledRider=originalPmxTest?.selected||'usagi';}
   }
   function renderSledRide(dt){
    if(!sledRideState)return;
@@ -6915,7 +6915,7 @@ if(winter&&!indoors&&worldAccess()){
     if(sled.phase==='summit'){
      const [sx,sz]=sled.walkVector,mag=Math.hypot(sx,sz),view=villageYaw+sled.lookYaw;
      if(mag>0){const dx=(sx*Math.cos(view)+sz*Math.sin(view))/mag,dz=(-sx*Math.sin(view)+sz*Math.cos(view))/mag;
-      const nx=T.MathUtils.clamp(prior.summitX+dx*3.2*dt,-7.2,7.2),nz=T.MathUtils.clamp(prior.summitZ+dz*3.2*dt,-4.35,4.35);
+      const nx=T.MathUtils.clamp(prior.summitX+dx*3.2*dt*Math.min(1,mag),-7.2,7.2),nz=T.MathUtils.clamp(prior.summitZ+dz*3.2*dt*Math.min(1,mag),-4.35,4.35);
       // Leave clearance around the parked cabin on the northeast corner.
       const cabinX=SLED_STATION.topX-SLED_STATION.landingX,cabinZ=SLED_STATION.topZ-SLED_STATION.landingZ;
       if(!(Math.abs(nx-cabinX)<2.0&&Math.abs(nz-cabinZ)<1.7)){summitSpeed=Math.hypot(nx-prior.summitX,nz-prior.summitZ)/Math.max(dt,.001);prior.summitX=nx;prior.summitZ=nz;if(summitSpeed>.01)prior.summitHeading=Math.atan2(dx,dz);}

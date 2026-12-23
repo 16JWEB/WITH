@@ -17,3 +17,9 @@ for(let i=1;i<300;i++){
 assert.ok(c.length>65);assert.ok(minRadius>SLED_HALF_WIDTH*1.75,'No folding or overlap at the outside bank');
 assert.ok(c.sample(0).y>12&&c.sample(30).y<.10);assert.ok(Math.hypot(c.sample(30).x-SLED_FINISH.x,c.sample(30).z-SLED_FINISH.z)<.01);
 console.log(JSON.stringify({length:c.length,minRadius,minClearance,finish:c.sample(30)}));
+
+const {sledWalkGuards,SLED_WALK_EXIT,SLED_STATION}=await import('../world/winter-sled-layout.mjs');
+const guards=sledWalkGuards(),blocked=(x,z)=>guards.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.43);
+for(let i=0;i<=360;i++)for(const lane of [-1.75,-1,0,1,1.75]){const p=c.sample(i/12,lane);assert.ok(blocked(p.x,p.z),'All slope / skirt coordinates reject normal walking');}
+assert.ok(!blocked(SLED_WALK_EXIT.x,SLED_WALK_EXIT.z));assert.ok(!blocked(SLED_STATION.x,SLED_STATION.z));assert.ok(guards.every(o=>o.vaultable===false));
+console.log('Slope footprint and summit underside blocked, gondola/exit clear, no jumping through.');

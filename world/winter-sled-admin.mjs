@@ -1,7 +1,9 @@
-export const SLED_SECONDS=30,SLED_COIN_CAP=60,SLED_MOUND_COUNT=15;
-export const SLED_STATION=Object.freeze({x:-48.5,z:-58.5,topX:-58.2,topZ:-103.3,topFloor:13.2,landingX:-61.5,landingZ:-100.5,seconds:3});
+import {SLED_COIN_COUNT,SLED_REWARD_CAP,assignSledValues} from './winter-sled-values.mjs?v=1';
+export const SLED_SECONDS=30,SLED_COIN_CAP=SLED_COIN_COUNT,SLED_MOUND_COUNT=15;
+import {SLED_STATION} from './winter-sled-layout.mjs?v=1';
+export {SLED_STATION};
 const lanes=[-.62,0,.62];
-export function newSledRun(id,{fast=false}={}){
+export function newSledRun(id,{fast=false,values=false}={}){
  let seed=[...id].reduce((a,b)=>(Math.imul(a,33)+b.charCodeAt(0))|0,5381);
  const pick=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>16)%3;};
  // Four staggered coins per segment; alternate lanes instead of stacking coins.
@@ -15,20 +17,21 @@ export function newSledRun(id,{fast=false}={}){
  }
  // Across-lane jumps get more time, so collecting every coin remains physically possible.
  const gaps=rows.slice(1).map((r,i)=>Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
- rows.forEach((r,i)=>{if(i)at+=scale*gaps[i-1];objects.push({at,x:lanes[r.lane],coin:true});if(!fast&&r.mound!==null)objects.push({at,x:lanes[r.mound],coin:false});});
- return {id,t:0,x:0,coins:0,hits:0,stun:0,done:false,objects,fast};
+ rows.forEach((r,i)=>{if(i)at+=scale*gaps[i-1];objects.push({at,x:lanes[r.lane],coin:true,value:1});if(!fast&&r.mound!==null)objects.push({at,x:lanes[r.mound],coin:false});});
+ if(values)assignSledValues(objects.filter(o=>o.coin),()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;});
+ return {id,t:0,x:0,coins:0,reward:0,hits:0,stun:0,done:false,objects,fast,values};
 }
 export function stepSled(s,dt,steer){
  if(s.done||!Number.isFinite(dt)||dt<=0)return;
  const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?3:1));s.stun=Math.max(0,s.stun-dt);
  s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?2.4:s.stun?.65:1.55)*(s.fast?(s.t-prior)/3:s.t-prior)));
  for(const o of s.objects)if(prior<o.at&&s.t>=o.at&&Math.abs((s.fast?priorX+(s.x-priorX)*(o.at-prior)/(s.t-prior):s.x)-o.x)<(o.coin?.23:.28)){
-  o.hit=true;if(o.coin)s.coins++;else{s.hits++;s.stun=.65;}
+  o.hit=true;if(o.coin){s.coins++;s.reward+=(o.value??1);}else{s.hits++;s.stun=.65;}
  }
  s.done=s.t===SLED_SECONDS;
 }
 export function completedSledReward(s){
- return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(SLED_COIN_CAP,s.coins)):0;
+ return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(s.values?SLED_REWARD_CAP:SLED_COIN_CAP,s.reward??s.coins)):0;
 }
 
 export function buildSledStation(T,ground,{festive=false}={}){
@@ -128,30 +131,30 @@ export function buildSledStation(T,ground,{festive=false}={}){
  return root;
 }
 const caption={boarding:'곤돌라 탑승',ascent:'정상으로 올라가는 중',summit:'정상 전망 공간',mount:'썰매 출발 지점으로 이동 중',run:'눈썰매 하강',result:'하강 완료'};
-export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPhase=()=>{},mountDuration=()=>.25}){
+export function mountWinterSled({eligible,wallet,fast=false,values=false,onClose=()=>{},onPhase=()=>{},mountDuration=()=>.25}){
  const d=document.createElement('dialog');
  d.id='with-winter-sled';d.setAttribute('aria-label','별빛 눈썰매');
  d.style.cssText='box-sizing:border-box;width:min(850px,96vw);max-height:94dvh;overflow:auto;color:#eef8ff;background:#14233e;border:1px solid #87aacf;border-radius:17px;padding:12px;font:600 15px system-ui';
- const style=document.createElement('style');style.textContent='#with-winter-sled::backdrop{background:#070b20bd}#with-winter-sled button{font:700 15px system-ui;color:#fff;background:#305782;border:1px solid #7ca7cf;padding:10px 16px;border-radius:10px;min-height:44px;touch-action:none}#with-winter-sled button:disabled{opacity:.6}#with-winter-sled button[hidden]{display:none}#with-winter-sled[data-world-view]{position:fixed;top:12px;bottom:auto;margin:0 auto;background:#14233edb;width:min(380px,88vw)!important;padding:8px 12px!important}#with-winter-sled[data-world-view]::backdrop{background:transparent;touch-action:none}#with-winter-sled[data-world-view]{touch-action:none}#with-winter-sled[data-world-view] canvas{display:none!important}#with-winter-sled[data-sled-run],#with-winter-sled[data-sled-summit]{overflow:visible}#with-winter-sled [data-walk-pad]{position:fixed;left:5vw;bottom:clamp(32px,9vh,84px);display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:3px}#with-winter-sled [data-walk-pad][hidden]{display:none}#with-winter-sled [data-walk-pad] button{padding:0;font-size:23px;background:#233e66e8}#with-winter-sled [data-walk-up]{grid-area:1/2}#with-winter-sled [data-walk-left]{grid-area:2/1}#with-winter-sled [data-walk-right]{grid-area:2/3}#with-winter-sled [data-walk-down]{grid-area:3/2}#with-winter-sled[data-sled-run] [data-left],#with-winter-sled[data-sled-run] [data-right]{position:fixed;bottom:clamp(26px,10vh,90px);width:clamp(92px,25vw,145px);height:62px;background:#233e66e8;font-size:17px;box-shadow:0 3px 12px #091b3c66}#with-winter-sled[data-sled-run] [data-left]{left:5vw}#with-winter-sled[data-sled-run] [data-right]{right:5vw}body:has(#with-winter-sled[open][data-world-view]) #touchControls{visibility:hidden}';
- d.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>❄ 별빛 눈썰매</strong><button type="button" data-exit>나가기</button></header><div style="display:flex;align-items:center;gap:6px;padding:7px 0"><img data-coin-icon src="./with-coin-admin.svg?v=1" alt="WITH COIN" width="24" height="24" hidden><div data-status></div></div><p data-note role="status" style="margin:8px 0"></p><footer style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><button type="button" data-left aria-label="왼쪽">◀ 왼쪽</button><button type="button" data-action></button><button type="button" data-right aria-label="오른쪽">오른쪽 ▶</button></footer><div data-walk-pad hidden aria-label="전망대 이동"><button type="button" data-walk-up aria-label="앞으로">↑</button><button type="button" data-walk-left aria-label="왼쪽으로">←</button><button type="button" data-walk-right aria-label="오른쪽으로">→</button><button type="button" data-walk-down aria-label="뒤로">↓</button></div>';
+ const style=document.createElement('style');style.textContent='#with-winter-sled::backdrop{background:#070b20bd}#with-winter-sled button{font:700 15px system-ui;color:#fff;background:#305782;border:1px solid #7ca7cf;padding:10px 16px;border-radius:10px;min-height:44px;touch-action:none}#with-winter-sled button:disabled{opacity:.6}#with-winter-sled button[hidden]{display:none}#with-winter-sled[data-world-view]{position:fixed;top:12px;bottom:auto;margin:0 auto;background:#14233edb;width:min(380px,88vw)!important;padding:8px 12px!important}#with-winter-sled[data-world-view]::backdrop{background:transparent;touch-action:none}#with-winter-sled[data-world-view]{touch-action:none}#with-winter-sled[data-world-view] canvas{display:none!important}#with-winter-sled[data-sled-run],#with-winter-sled[data-sled-summit]{overflow:visible}#with-winter-sled [data-walk-pad]{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));width:clamp(100px,26vw,136px);height:clamp(100px,26vw,136px);border:2px solid #ffffff8c;border-radius:50%;background:#142b4052;box-shadow:0 3px 15px #0003;padding:0;display:grid;place-items:center;touch-action:none}#with-winter-sled [data-walk-pad][hidden]{display:none}#with-winter-sled [data-walk-knob]{position:absolute;left:50%;top:50%;width:45%;height:45%;border:2px solid #ffffffe0;border-radius:50%;background:#d8fff4ad;box-shadow:0 2px 10px #0005;transform:translate(-50%,-50%);pointer-events:none}@media(any-pointer:coarse) and (orientation:landscape){#with-winter-sled [data-walk-pad]{width:102px;height:102px;bottom:12px}}#with-winter-sled[data-sled-run] [data-left],#with-winter-sled[data-sled-run] [data-right]{position:fixed;bottom:clamp(26px,10vh,90px);width:clamp(92px,25vw,145px);height:62px;background:#233e66e8;font-size:17px;box-shadow:0 3px 12px #091b3c66}#with-winter-sled[data-sled-run] [data-left]{left:5vw}#with-winter-sled[data-sled-run] [data-right]{right:5vw}body:has(#with-winter-sled[open][data-world-view]) #touchControls{visibility:hidden}';
+ d.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>❄ 별빛 눈썰매</strong><button type="button" data-exit>나가기</button></header><div style="display:flex;align-items:center;gap:6px;padding:7px 0"><img data-coin-icon src="./with-coin-admin.svg?v=1" alt="WITH COIN" width="24" height="24" hidden><div data-status></div></div><p data-note role="status" style="margin:8px 0"></p><footer style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><button type="button" data-left aria-label="왼쪽">◀ 왼쪽</button><button type="button" data-action></button><button type="button" data-right aria-label="오른쪽">오른쪽 ▶</button></footer><button type="button" data-walk-pad hidden aria-label="이동 조이스틱"><span data-walk-knob aria-hidden="true"></span></button>';
  d.append(style);document.body.append(d);
  const q=s=>d.querySelector(s),coinIcon=q('[data-coin-icon]'),status=q('[data-status]'),note=q('[data-note]'),action=q('[data-action]'),left=q('[data-left]'),right=q('[data-right]');
- let phase='boarding',raf=0,previous=0,age=0,round=null,payment=null,lookYaw=0,lookPitch=0,lookDrag=null,mountSeconds=.25;
+ let phase='boarding',raf=0,previous=0,age=0,round=null,payment=null,lookYaw=0,lookPitch=0,lookDrag=null,mountSeconds=.25,walkStickId=null;
  const held=new Set(),keys=new Map([['a',-1],['ArrowLeft',-1],['d',1],['ArrowRight',1]]),pointers=new Map();
- const walkPad=q('[data-walk-pad]'),walkHeld=new Set(),walkPointers=new Map(),walkKeys=new Map([['w',[0,1]],['ArrowUp',[0,1]],['s',[0,-1]],['ArrowDown',[0,-1]],['a',[-1,0]],['ArrowLeft',[-1,0]],['d',[1,0]],['ArrowRight',[1,0]]]);
- const reset=()=>{held.clear();pointers.clear();walkHeld.clear();walkPointers.clear();lookDrag=null;};
+ const walkPad=q('[data-walk-pad]'),walkKnob=q('[data-walk-knob]'),walkHeld=new Set(),walkPointers=new Map(),walkKeys=new Map([['w',[0,1]],['ArrowUp',[0,1]],['s',[0,-1]],['ArrowDown',[0,-1]],['a',[-1,0]],['ArrowLeft',[-1,0]],['d',[1,0]],['ArrowRight',[1,0]]]);
+ const reset=()=>{held.clear();pointers.clear();walkHeld.clear();walkPointers.clear();walkStickId=null;walkKnob.style.transform='translate(-50%,-50%)';lookDrag=null;};
  function display(){
   coinIcon.hidden=phase!=='run'&&phase!=='result';
-  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?3:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+(fast?'':' · 충돌 '+round.hits):caption[phase];
+  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?3:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+(values?' · 획득 '+round.reward+' / '+SLED_REWARD_CAP:'')+(fast?'':' · 충돌 '+round.hits):caption[phase];
   action.hidden=['run','ascent','mount'].includes(phase);walkPad.hidden=phase!=='summit'||age<.60||!matchMedia('(any-pointer:coarse)').matches;left.hidden=right.hidden=phase!=='run';
   action.disabled=phase==='result'&&payment===null||phase==='summit'&&age<.60;
   action.textContent=phase==='boarding'?'곤돌라 타기':phase==='summit'?'썰매 타기':'다시 타기';
   if(phase==='boarding')note.textContent=fast?'곤돌라 3초 상승 후 썰매로 10초간 달려요.':'곤돌라로 정상에 올라 30초간 달려요.';
   if(phase==='ascent')note.textContent='설원을 따라 정상까지 이동 중 · 화면을 드래그해 둘러보기';
-  if(phase==='summit')note.textContent='WASD / 방향키 또는 화면 이동 버튼으로 둘러보고, 썰매 타기를 눌러 시작하세요.';
+  if(phase==='summit')note.textContent='WASD / 방향키 또는 조이스틱으로 둘러보고, 썰매 타기를 눌러 시작하세요.';
   if(phase==='mount')note.textContent='썰매 출발 지점으로 이동 중';
   if(phase==='run')note.textContent=fast?'완주하면 실제로 모은 코인만큼 지급돼요.':'완주하면 실제로 모은 코인만큼 지급돼요. 충돌하면 조작이 느려져요.';
-  if(phase==='result')note.textContent='코인 '+round.coins+'개'+(fast?' · ':' · 충돌 '+round.hits+'회 · ')+(payment===null?'정산 중':payment);
+  if(phase==='result')note.textContent='코인 '+round.coins+'개'+(values?' · 획득 '+round.reward+' 위드코인':'')+(fast?' · ':' · 충돌 '+round.hits+'회 · ')+(payment===null?'정산 중':payment);
  }
  function go(next){phase=next;age=0;reset();if(next==='ascent'){lookYaw=0;lookPitch=0;}d.setAttribute('data-world-view','');d.toggleAttribute('data-sled-run',next==='run');d.toggleAttribute('data-sled-summit',next==='summit');onPhase(next);display();if(!action.hidden&&!action.disabled)action.focus({preventScroll:true});}
  function loop(now){
@@ -159,7 +162,7 @@ export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPha
   const dt=previous?Math.min(fast&&(phase==='run'||phase==='ascent')?1:.10,(now-previous)/1000):0;previous=now;age+=dt;
   if(phase==='ascent'&&age>=SLED_STATION.seconds)go('summit');
   if(phase==='summit'&&action.disabled&&age>=.60){display();action.focus({preventScroll:true});}
-  if(phase==='mount'&&age>=mountSeconds){round=newSledRun(crypto.randomUUID(),{fast});payment=null;go('run');q('[data-exit]').focus({preventScroll:true});raf=requestAnimationFrame(loop);return;}
+  if(phase==='mount'&&age>=mountSeconds){round=newSledRun(crypto.randomUUID(),{fast,values});payment=null;go('run');q('[data-exit]').focus({preventScroll:true});raf=requestAnimationFrame(loop);return;}
   if(phase==='run'){
    const values=[...held].map(k=>keys.get(k)).concat([...pointers.values()]);stepSled(round,dt,values.reduce((a,b)=>a+b,0));display();
    if(round.done){
@@ -175,7 +178,10 @@ export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPha
   button.addEventListener('pointerdown',e=>{if(phase!=='run')return;e.preventDefault();button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,dir);});
   for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>pointers.delete(e.pointerId));
  }
- for(const [button,value] of [[q('[data-walk-up]'),[0,1]],[q('[data-walk-down]'),[0,-1]],[q('[data-walk-left]'),[-1,0]],[q('[data-walk-right]'),[1,0]]]){button.addEventListener('pointerdown',e=>{if(phase!=='summit'||age<.60)return;e.preventDefault();e.stopPropagation();button.setPointerCapture(e.pointerId);walkPointers.set(e.pointerId,value);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,e=>walkPointers.delete(e.pointerId));}
+ function updateWalkStick(e){const r=walkPad.getBoundingClientRect(),radius=Math.max(1,r.width*.32),x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius,len=Math.hypot(x,y),bound=Math.max(1,len);walkKnob.style.transform='translate(calc(-50% + '+(x/bound*radius)+'px),calc(-50% + '+(y/bound*radius)+'px))';const strength=Math.max(0,(Math.min(1,len)-.12)/.88);walkPointers.set(e.pointerId,len?[x/len*strength,-y/len*strength]:[0,0]);}
+ walkPad.addEventListener('pointerdown',e=>{if(phase!=='summit'||age<.60||walkStickId!==null)return;e.preventDefault();e.stopPropagation();walkStickId=e.pointerId;walkPad.setPointerCapture(e.pointerId);updateWalkStick(e);});
+ walkPad.addEventListener('pointermove',e=>{if(e.pointerId===walkStickId){e.preventDefault();e.stopPropagation();updateWalkStick(e);}});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])walkPad.addEventListener(event,e=>{if(e.pointerId!==walkStickId)return;walkPointers.delete(e.pointerId);walkStickId=null;walkKnob.style.transform='translate(-50%,-50%)';});
  d.addEventListener('keydown',e=>{if(phase==='summit'&&walkKeys.has(e.key)){e.preventDefault();e.stopPropagation();walkHeld.add(e.key);}else if(phase==='run'&&keys.has(e.key)){e.preventDefault();e.stopPropagation();held.add(e.key);}});
  // A modal's transparent backdrop sends outside pointers to the dialog itself.
  const lookAvailable=()=>phase==='ascent'||phase==='summit';

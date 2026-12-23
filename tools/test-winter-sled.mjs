@@ -32,3 +32,23 @@ for(let seed=0;seed<25;seed++){
 }
 const fastSteer=newSledRun('fast-steer',{fast:true});stepSled(fastSteer,.2,-1);assert.ok(Math.abs(fastSteer.t-.6)<1e-9);assert.ok(fastSteer.x<-.25);
 console.log('25 fast routes: 10s, 60 coins, zero obstacles, swept pickup, real steering and exact reward.');
+
+// Check fresh random slots and the exact accepted reward, including 226/227 boundary.
+const layouts=new Set();
+for(let seed=0;seed<100;seed++){
+ const run=newSledRun('values-'+seed,{fast:true,values:true}),coins=run.objects;
+ assert.equal(coins.length,60);assert.equal(coins.filter(o=>o.value===1).length,56);
+ assert.equal(coins.filter(o=>o.value===10).length,2);
+ assert.equal(coins.filter(o=>o.value===50).length,1);assert.equal(coins.filter(o=>o.value===100).length,1);
+ assert.equal(coins.reduce((n,o)=>n+o.value,0),226);
+ layouts.add(coins.map(o=>o.value).join(','));
+ assert.equal(completedSledReward(run),0);
+ for(const o of coins){run.x=o.x;stepSled(run,(o.at-run.t)/3+1e-7,0);}
+ stepSled(run,(30-run.t)/3+1e-7,0);assert.equal(run.coins,60);assert.equal(run.reward,226);assert.equal(completedSledReward(run),226);
+ const op={source:'sled',id:run.id,amount:226},w={id:'wallet',balance:40,revision:0};
+ const earn=applyOperation(w,undefined,'earn',op);assert.equal(earn.balance,266);
+ assert.equal(applyOperation(earn.next,earn.receipt,'earn',op).duplicate,true);
+ assert.equal(applyOperation(w,undefined,'earn',{...op,amount:227}).ok,false);
+ assert.equal(applyOperation(w,undefined,'spend',op).ok,false);
+}
+assert.ok(layouts.size>90);console.log('100 layouts: 56×1, 2×10, 1×50, 1×100; distinct random placements, exact reward 226; over-cap and replay rejected.');

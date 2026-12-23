@@ -91,7 +91,7 @@ try{
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.61');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.62');
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();

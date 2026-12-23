@@ -7,3 +7,7 @@
 - 배치값은 집 로컬 좌표로 관리한다. 봇과 가구는 바닥 좌표/회전, 문은 벽 ID/벽 기준 오프셋이다. 변경안은 미리보기 후 적용하고 취소 시 이전 상태로 복귀한다.
 - 적용 전 벽·가구 겹침, 입구/출구 앞 통행 폭, 방 안에서 출구에 도달 가능한지 확인한다. 문 시각 요소·클릭 영역·상호작용 지점·실내 입장 위치를 한 데이터로 동시에 갱신한다.
 - 향후 계정/집 단위 서버 저장에는 schemaVersion, 권한, revision을 둔다. 정식/테섭 저장을 분리하고, 확장 후에도 기존 좌표를 유지한다. PC/모바일은 조작만 다르게 한다.
+
+## Shared UI selection and preview checks
+- Use semantic aria-selected tabs and aria-pressed options with the common high-contrast selection theme. Verify the selected state against inactive neighbors at desktop and mobile sizes.
+- A preview is an exclusive toggle: the same button stops it, selecting another clears the first, and leaving the category or closing the panel clears it. Buy, sell, save, close and momentary action buttons are not selection toggles.

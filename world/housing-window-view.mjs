@@ -36,7 +36,8 @@ export function buildHousingViewWindow(T,{wall='south',offset,roomHalf,width=2.4
   rail('Window beading',side*(width/2+.03),0,.129,.027,height+.125,.028,cream);
   rail('Window beading',0,side*(height/2+.03),.129,width,.027,.028,cream);
  }
- rail('Thin central bronze mullion',0,0,.06,.048,height,.068,cream);
+ // The 5.4 x 3 large picture window is one uninterrupted pane. Small and medium retain their mullion.
+ if(!(width===5.4&&height===3))rail('Thin central bronze mullion',0,0,.06,.048,height,.068,cream);
  rail('Window sill',0,-height/2-.13,.1,width+.28,.073,.36,cream);
  // Fine translucent window glint leaves the actual live exterior visible.
  const glint=new T.Mesh(new T.PlaneGeometry(width*.057,height*.87),new T.MeshBasicMaterial({color:0xc1edff,transparent:true,opacity:.115,depthWrite:false,toneMapped:false}));

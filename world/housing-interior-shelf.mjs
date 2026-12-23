@@ -2,6 +2,7 @@ import {HOUSING_INTERIOR_CATALOG,housingInteriorOffer} from './housing-interior-
 import {HOUSING_FURNITURE} from './housing-furniture.mjs';
 import {getHousingFinish} from './housing-finishes.mjs';
 import {confirmInGame} from './world-confirmation.mjs?v=1';
+import {createPreviewSelection} from './ui-preview-selection.mjs?v=1';
 
 const categories=Object.freeze({lighting:'천장 조명',furniture:'가구',floor:'바닥 마감재',wall:'벽 마감재',ceiling:'천장 마감재'});
 const money=n=>Number.isSafeInteger(n)&&n>0;
@@ -41,7 +42,8 @@ export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_
  balance.style.cssText='margin:6px 0;font-size:13px';
  root.append(balance,notice);
  const offers=(Array.isArray(catalog)?catalog:[]).filter(o=>o&&includeCategories.includes(o.category)&&housingInteriorOffer(catalog,o.id)===o);
- const rows=new Map();
+ const rows=new Map(),previewButtons=new Map();
+ const previewSelection=createPreviewSelection({buttons:()=>previewButtons,hide:()=>onPreview?.(null)});
  let token=0,busy=false,loading=true,disposed=false,balanceRevision=-1;
  function permitted(){try{return !disposed&&canAccess()===true;}catch{return false;}}
  function shown(){try{return permitted()&&isShown()===true;}catch{return false;}}
@@ -63,7 +65,7 @@ export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_
    props.style.cssText='font-size:12px;color:#f7dfae';hint.style.cssText='grid-column:1/-1;color:#d6ddeb';
    if(onPreview){
     const controls=text(doc,'div'),preview=text(doc,'button','미리보기');controls.style.cssText='display:flex;gap:4px;flex-wrap:wrap';
-    preview.type='button';preview.style.minHeight='40px';preview.dataset.ceilingPreview=offer.id;preview.onclick=()=>{if(shown())onPreview(offer);};
+    preview.type='button';preview.style.minHeight='40px';preview.dataset.ceilingPreview=offer.id;preview.setAttribute('aria-pressed','false');previewButtons.set(offer.id,preview);preview.onclick=()=>{if(shown())previewSelection.toggle(offer.id,()=>onPreview(offer));};
     controls.append(preview,action);row.append(caption,controls,props,hint);
    }else row.append(caption,action,props,hint);
    const entry={offer,name,row,props,hint,action,state:null};
@@ -137,5 +139,5 @@ export function mountHousingInteriorShelf({host,wallet,catalog=HOUSING_INTERIOR_
   finally{busy=false;paint();if(shown())void refresh();}
  }
  balance.textContent='보유 코인 · 확인 중';paint();
- return {element:root,refresh,dispose(){disposed=true;++token;root.remove();}};
+ return {element:root,refresh,clearPreview:()=>previewSelection.clear(),dispose(){previewSelection.clear();disposed=true;++token;root.remove();}};
 }

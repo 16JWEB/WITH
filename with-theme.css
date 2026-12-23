@@ -156,3 +156,30 @@ html body #abcArcadeDialog .arc-mode[data-mode=hard] strong{color:#825c26}
 html body #abcArcadeDialog .arc-mode[data-mode=hell] strong{color:#a34468}
 html body #abcArcadeDialog.playing .arc-head{background:#eee5f8;color:#40364f}
 html body #abcArcadeDialog.playing h2{color:#40364f}
+
+
+/* Shared explicit selection state: aria-selected/aria-pressed declare a real
+   current tab, equipped option, filter, or currently running preview. Never
+   apply to an ordinary buy, close, save, equip, navigation, or momentary action.
+   Important layered declarations intentionally beat legacy local styles. */
+@layer withSelection {
+ html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card){
+  --with-choice-bg:#705492;--with-choice-border:#594174;--with-choice-text:#fff;
+  background:var(--with-choice-bg)!important;
+  border-color:var(--with-choice-border)!important;
+  color:var(--with-choice-text)!important;
+  box-shadow:inset 0 0 0 1px #ffffff35!important;
+  text-shadow:none!important;
+ }
+ html body :is(#wordCatchDialog,#wordMatchingDialog,#wordAlchemistDialog,#withFootsteps) :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card){
+  --with-choice-bg:#d8c4f5;--with-choice-border:#eee0ff;--with-choice-text:#30213e;
+ }
+ html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card) :is(strong,small,span){
+  color:inherit!important;text-shadow:none!important;
+ }
+ html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):focus-visible{
+  outline:2px solid #bda7e0!important;outline-offset:2px!important;
+ }
+ html body #playerSettings input[type=checkbox]{accent-color:#705492;}
+ html body #housingSizePreview[open]>summary{color:#705492!important;font-weight:800;}
+}

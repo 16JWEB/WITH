@@ -1,6 +1,7 @@
-import {mountHousingInteriorShelf} from './housing-interior-shelf.mjs?v=2-lighting';
+import {mountHousingInteriorShelf} from './housing-interior-shelf.mjs?v=3-preview-state';
+import {createPreviewSelection} from './ui-preview-selection.mjs?v=1';
 import {HOUSING_FURNITURE} from './housing-furniture.mjs?v=1';
-import {mountHousingFinishChoices} from "./housing-finishes.mjs?v=1";
+import {mountHousingFinishChoices} from "./housing-finishes.mjs?v=2-preview-state";
 import {mountHousingExpansionPreview} from './housing-expansion-preview.mjs?v=1';
 import {HOUSING_SECOND_FLOOR_PRICE} from './housing-floor.mjs?v=1';
 import {confirmInGame} from './world-confirmation.mjs?v=1';
@@ -51,15 +52,16 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  const find=id=>dialog.querySelector('#'+id),manage=find('housingTabManage'),expand=find('housingTabExpand'),managePanel=find('housingPanelManage'),expandPanel=find('housingPanelExpand'),walletLine=find('housingWalletBalance'),status=find('housingExpansionStatus'),apply=find('housingApplyExpansion'),shop=find('housingTabShop'),shopPanel=find('housingPanelShop'),shopBalance=find('housingShopBalance'),shopStatus=find('housingShopStatus');
  const fmt=n=>n.toLocaleString('ko-KR');
  const message={placed:'배치하기에서 유리창을 회수한 뒤 판매할 수 있어요.','not-owned':'판매할 유리창이 없어요.',stale:'보유 기록이 바뀌었어요. 다시 확인해 주세요.',lock:'이 브라우저에서는 안전하게 판매할 수 없어요.',insufficient:'위드코인이 부족해요.',locked:'이전 확장 단계를 먼저 구매해 주세요.','price-changed':'가격이 바뀌었어요. 메뉴를 다시 열어 주세요.',denied:'지금은 구매할 수 없어요.',corrupt:'저장된 기록을 확인하지 못했어요.',storage:'저장 실패 · 잠시 후 다시 시도해 주세요.'};
- const furniture=find('housingTabFurniture'),furniturePanel=find('housingPanelFurniture'),furnitureFigure=find('housingFurnitureFigure');
+ const furniture=find('housingTabFurniture'),furniturePanel=find('housingPanelFurniture'),furnitureFigure=find('housingFurnitureFigure'),furnitureButtons=new Map();
+ const furniturePreview=createPreviewSelection({buttons:()=>furnitureButtons,hide:()=>{furnitureFigure.hidden=true;}});
  for(const item of Object.values(HOUSING_FURNITURE)){
   const button=doc.createElement('button');button.type='button';button.dataset.furniturePreview=item.id;button.style.minHeight='38px';button.textContent=item.label+' · 미리보기';
-  button.onclick=()=>{
+  button.onclick=()=>furniturePreview.toggle(item.id,()=>{
    const picture=furnitureFigure.querySelector('canvas');furnitureFigure.hidden=false;
    picture.hidden=!renderFurniturePreview?.(item.id,picture);
-   furnitureFigure.querySelector('figcaption').textContent=item.label+(item.liveReflection===false?' · 장식용, 실시간 반사 없음':'');
-  };
-  find('housingFurnitureOffers').append(button);
+   furnitureFigure.querySelector('figcaption').textContent=item.label+(item.liveReflection===false?' · 장식용, 실시간 반사 없음':'');return !picture.hidden;
+  });
+  furnitureButtons.set(item.id,button);button.setAttribute('aria-pressed','false');find('housingFurnitureOffers').append(button);
  }
  furniture.onclick=()=>select('furniture');
  mountHousingExpansionPreview(expandPanel);
@@ -74,24 +76,28 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  });
  const lightingSection=find('housingLightSection');
  const lightShop=mountHousingInteriorShelf({host:find('housingLightShop'),wallet,includeCategories:['lighting'],canAccess,isShown:()=>dialog.open&&!shopPanel.hidden&&!lightingSection.hidden,
-  onChanged:onCeilingTrade,onPreview:offer=>{const c=find('housingLightPreview');c.hidden=!renderCeilingPreview?.(offer.id,c);if(!c.hidden)c.scrollIntoView({block:'nearest'});}
+  onChanged:onCeilingTrade,onPreview:offer=>{const c=find('housingLightPreview');c.hidden=!offer||!renderCeilingPreview?.(offer.id,c);if(!c.hidden)c.scrollIntoView({block:'nearest'});return !c.hidden;}
  });
  const interiorCategories=[['windows','창문'],['floors','바닥재'],['walls','벽재'],['ceilings','천장재'],['lights','조명']];
  const categoryButtons=interiorCategories.map(([key,title])=>{
   const b=doc.createElement('button');b.type='button';b.textContent=title;b.dataset.housingInterior=key;b.style.minHeight='40px';b.setAttribute('role','tab');
   b.setAttribute('aria-controls',key==='windows'?'housingWindowSection':key==='lights'?'housingLightSection':'housingInteriorPending');b.onclick=()=>selectInterior(key);find('housingInteriorCategories').append(b);return b;
  });
- let finishChooser=null;
+ let finishChooser=null,interiorKey='windows',managerTab='manage';
  const finishCategory={floors:'floor',walls:'wall',ceilings:'ceiling'};
  function selectInterior(key){
   const selected=interiorCategories.find(x=>x[0]===key);if(!selected)return;
+  if(interiorKey===key&&categoryButtons.some(b=>b.getAttribute('aria-selected')==='true'))return;
+  if(interiorKey!==key){windowPreview.clear();lightShop.clearPreview();}
+  interiorKey=key;
   const isWindow=key==='windows';find('housingWindowSection').hidden=!isWindow;
   const pending=find('housingInteriorPending');pending.hidden=isWindow||key==='lights';
   lightingSection.hidden=key!=='lights';if(key==='lights')void lightShop.refresh();
   finishChooser?.dispose();finishChooser=null;
   const finishCanvas=find('housingFinishPreview');finishCanvas.hidden=true;
-  if(finishCategory[key])finishChooser=mountHousingFinishChoices(find('housingFinishChoices'),{category:finishCategory[key],onSelect:id=>{
-   finishChooser.setSelected(id);finishCanvas.hidden=!renderFinishPreview?.(finishCategory[key],id,finishCanvas);
+  if(finishCategory[key])finishChooser=mountHousingFinishChoices(find('housingFinishChoices'),{category:finishCategory[key],selected:null,allowNone:true,onSelect:id=>{
+   if(finishChooser.selected===id){finishChooser.setSelected(null);finishCanvas.hidden=true;return;}
+   finishChooser.setSelected(id);finishCanvas.hidden=!renderFinishPreview?.(finishCategory[key],id,finishCanvas);if(finishCanvas.hidden)finishChooser.setSelected(null);
   }});
   for(const b of categoryButtons){const active=b.dataset.housingInterior===key;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;}
   if(isWindow&&dialog.open&&!shopPanel.hidden)void refreshShop();
@@ -100,7 +106,8 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
   e.preventDefault();e.stopPropagation();const next=categoryButtons[(i+(e.key==='ArrowLeft'?categoryButtons.length-1:1))%categoryButtons.length];next.click();next.focus();
  }));
- const preview=find('housingWindowPreview'),previewCanvas=preview.querySelector('canvas'),figcaption=preview.querySelector('figcaption');
+ const preview=find('housingWindowPreview'),previewCanvas=preview.querySelector('canvas'),figcaption=preview.querySelector('figcaption'),windowButtons=new Map();
+ const windowPreview=createPreviewSelection({buttons:()=>windowButtons,hide:()=>{preview.hidden=true;previewCanvas.hidden=true;}});
  const windowRows=HOUSING_WINDOWS.map(product=>{
   const item=doc.createElement('div'),caption=doc.createElement('div'),buttons=doc.createElement('div');
   item.style.cssText='padding:8px;background:#30435a;border:1px solid #64758d;border-radius:8px';
@@ -111,11 +118,12 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
   };
   const view=action('미리보기','preview'),buy=action('구매','buy'),sell=action('판매','sell');
   if(product===HOUSING_WINDOWS[0]){buy.id='housingWindowBuy';sell.id='housingWindowSell';}
-  view.onclick=()=>{
+  view.setAttribute('aria-pressed','false');windowButtons.set(product.id,view);
+  view.onclick=()=>windowPreview.toggle(product.id,()=>{
    preview.hidden=false;preview.scrollIntoView({block:'nearest'});figcaption.textContent=product.label+' · 실제 설치 모델';
    try{if(!renderWindowPreview?.(product,previewCanvas)){previewCanvas.hidden=true;figcaption.textContent='미리보기를 불러오지 못했어요.';}else previewCanvas.hidden=false;}
    catch(error){console.warn('Housing preview unavailable',error);previewCanvas.hidden=true;figcaption.textContent='미리보기를 불러오지 못했어요.';}
-  };
+  });
   buy.onclick=()=>tradeWindow(product,'buy');sell.onclick=()=>tradeWindow(product,'sell');
   item.append(caption,buttons);find('housingWindowOffers').append(item);return {product,buy,sell};
  });
@@ -142,10 +150,12 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
   }
   find('housingPlace').disabled=!onPlace||busy;
  }
+ function clearPreviews(){windowPreview.clear();furniturePreview.clear();lightShop.clearPreview();finishChooser?.setSelected(null);find('housingFinishPreview').hidden=true;}
  function select(tab){
+  if(managerTab!==tab)clearPreviews();managerTab=tab;
   find('housingManagerBody').scrollTop=0;
   for(const [key,node,panel] of [['manage',manage,managePanel],['expand',expand,expandPanel],['shop',shop,shopPanel],['furniture',furniture,furniturePanel]]){const selected=key===tab;node.setAttribute('aria-selected',String(selected));node.tabIndex=selected?0:-1;panel.hidden=!selected;}
-  if(tab==='expand')void refresh();if(tab==='shop')selectInterior('windows');
+  if(tab==='expand')void refresh();if(tab==='shop')selectInterior(interiorKey);
  }
  async function refresh(){
   if(busy)return;
@@ -214,10 +224,10 @@ export function mountHousingManager({stage,canvas,onOpen,wallet,tier=100,housing
  const tabs=[manage,expand,shop,furniture];tabs.forEach((tab,i)=>tab.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const next=tabs[(i+(e.key==='ArrowLeft'?tabs.length-1:1))%tabs.length];next.click();next.focus();}}));
  find('housingClose').onclick=()=>{if(!busy)dialog.close();};
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
- dialog.addEventListener('close',()=>{++request;++shopRequest;if(!requestReload())canvas.focus({preventScroll:true});});
+ dialog.addEventListener('close',()=>{clearPreviews();++request;++shopRequest;if(!requestReload())canvas.focus({preventScroll:true});});
  bindHousingDialogDrag(dialog,find('housingManagerDrag'));
  stage.append(button);doc.body.append(dialog);
- return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';preview.hidden=true;dialog.showModal();select('manage');render();button.hidden=true;return true;}};
+ return {button,open(){if(dialog.open||!canAccess())return false;onOpen?.();status.textContent='';shopStatus.textContent='';clearPreviews();dialog.showModal();select('manage');render();button.hidden=true;return true;}};
 }
 
 // Modal stays modal when moved; only the title catches pointer movement.

@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
+import {WORLD_VERSION} from '../world/with-world-version.mjs';
+import {SLED_STATION,canSledSummitWalk} from '../world/winter-sled-layout.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH||'playwright');
 const root=process.cwd();
 const css='html,body,iframe{margin:0;width:100%;height:100%;border:0}';
@@ -11,14 +13,15 @@ const server=createServer(async (req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1');
   if(u.pathname==='/sled-test'){
    const admin=u.searchParams.has('admin');
-   const pos={version:1,map:'christmas',house:null,position:{x:u.searchParams.has('blocked')?-61.1:u.searchParams.has('old')?-72:-48.5,z:u.searchParams.has('blocked')?-57:-54,heading:Math.PI},camera:process.env.SLED_STATION_PHOTO?{yaw:.40,pitch:.32,distance:13}:{yaw:Math.PI,pitch:.28,distance:6}};
+   const pos={version:1,map:'christmas',house:null,position:{x:u.searchParams.has('blocked')?-61.1:u.searchParams.has('old')?-72:process.env.SLED_STATION_PHOTO?-40.5:-48.5,z:u.searchParams.has('blocked')?-57:process.env.SLED_STATION_PHOTO&&!u.searchParams.has('old')?-58.5:-54,heading:Math.PI},camera:process.env.SLED_STATION_PHOTO?{yaw:Math.PI/2,pitch:.29,distance:13}:{yaw:Math.PI,pitch:.28,distance:6}};
    res.setHeader('Content-Type','text/html');
    res.end('<meta charset="utf-8"><style>'+css+'</style><iframe></iframe><script>const f=document.querySelector("iframe");window.withWorldAccess=w=>w===f.contentWindow;localStorage.setItem("WITH.admin.world.test-character.v1",'+JSON.stringify(process.env.SLED_CHARACTER||'usagi')+');localStorage.setItem("WITH.'+(admin?'admin.':'')+'world.checkpoint.v1",'+JSON.stringify(JSON.stringify(pos))+');f.src="/world/?engine=1&map=christmas&sledVerify=1'+(admin?'&admin=1':'')+'"</script>');return;
   }
   const name=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));
   assert.ok(name.startsWith(root+path.sep));
   const type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'}[path.extname(name)]||'application/octet-stream';
-  const data=await fs.readFile(name);res.setHeader('Content-Type',type);res.end(data);
+    let data=await fs.readFile(name);
+  res.setHeader('Content-Type',type);res.end(data);
  }catch{res.statusCode=404;res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -32,19 +35,38 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});page.on('console',m=>{if(m.text().includes('Winter sled'))console.error(m.text());});
  await page.goto(origin+'/sled-test'+(publicRun?'':'?admin'),{waitUntil:'domcontentloaded'});
  const frame=page.frameLocator('iframe'),start=frame.locator('#winterSledStart'),dlg=frame.locator('#with-winter-sled');
- await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?'2.77':'4.61');console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
+ await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),publicRun?WORLD_VERSION.release:WORLD_VERSION.admin);console.log(publicRun?'Public station visible':'Admin station visible');if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-base.png':'sled-pc-base.png')});await start.click();
  await dlg.locator('[data-action]').click();const ascentStarted=Date.now();await page.waitForTimeout(950);
  const y=Number(await frame.locator('#stage').getAttribute('data-sled-y')),z=Number(await frame.locator('#stage').getAttribute('data-sled-z'));
- assert.ok(y>.2&&z< -58.5,'World ride must actually rise and travel north');assert.equal(await dlg.locator('canvas').isVisible(),false,'No 2D screen over the real ascent');console.log('Ascent',y,z);
+ assert.ok(y>.2&&z< -58.5,'World ride must actually rise and travel north');assert.equal(await dlg.locator('canvas').isVisible(),false,'No 2D screen over the real ascent');console.log('Ascent',y,z);if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-ascent-early.png':'sled-pc-ascent-early.png')});
  const eyeBefore=Number(await frame.locator('#stage').getAttribute('data-sled-camera-x'));
  if(mobile){const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:140,y:420}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:250,y:440}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}else{await page.mouse.move(350,400);await page.mouse.down();await page.mouse.move(520,440,{steps:5});await page.mouse.up();}
  await page.waitForTimeout(150);const cameraYaw=Number(await frame.locator('#stage').getAttribute('data-sled-look-yaw'));assert.ok(Math.abs(cameraYaw)>.35,'Actual gondola camera drag changes yaw');assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-camera-x'))-eyeBefore)>.2,'Camera position changes');console.log('Camera yaw',cameraYaw);if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-ascent.png':'sled-pc-ascent.png')});
+ if(process.env.SLED_SHOTS){
+  const live=page.frames().find(f=>f.url().includes('/world/'));
+  await live.waitForFunction(()=>Number(document.querySelector('#stage').dataset.sledY)>8.4,null,{timeout:10000});
+  await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-clear-corridor.png':'sled-pc-clear-corridor.png')});
+ }
  await dlg.getByRole('button',{name:'썰매 타기',exact:true}).waitFor({timeout:24000});
- console.log('Gondola arrived in',(Date.now()-ascentStarted)/1000,'s');assert.ok(Date.now()-ascentStarted<4500,'Gondola arrives in around three seconds');await frame.locator('#stage[data-sled-disembark="1"]').waitFor({state:'attached',timeout:15000});assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-y'))>13,'Summit rise');assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-disembark'))>.99,'Passenger disembarked');assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-player-z'))+100.5)<.2,'Passenger on summit landing');assert.ok(Date.now()-ascentStarted<6000,'3s gondola plus disembark');console.log('Summit passed in',(Date.now()-ascentStarted)/1000,'s');
+ console.log('Gondola arrived in',(Date.now()-ascentStarted)/1000,'s');assert.ok(Date.now()-ascentStarted<4500,'Gondola arrives in around three seconds');await frame.locator('#stage[data-sled-disembark="1"]').waitFor({state:'attached',timeout:15000});assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-y'))>13,'Summit rise');assert.ok(Number(await frame.locator('#stage').getAttribute('data-sled-disembark'))>.99,'Passenger disembarked');assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-player-z'))+100.5)<.2,'Passenger on summit landing');assert.ok(Date.now()-ascentStarted<6000,'3s gondola plus disembark');console.log('Summit passed in',(Date.now()-ascentStarted)/1000,'s');assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-x'))-SLED_STATION.topX)<.05);assert.ok(Math.abs(Number(await frame.locator('#stage').getAttribute('data-sled-z'))-SLED_STATION.topZ)<.05);if(process.env.SLED_SHOTS){
+  const priorYaw=Number(await frame.locator('#stage').getAttribute('data-sled-look-yaw'));
+  const desired=Math.PI/2-Math.atan2(-SLED_STATION.landingX,-SLED_STATION.landingZ),dx=(priorYaw-desired)/.009;
+  async function drag(dx){if(mobile){const cdp=await page.context().newCDPSession(page),x=dx<0?350:50;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:440}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:440}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}else{const x=dx<0?700:300;await page.mouse.move(x,430);await page.mouse.down();await page.mouse.move(x+dx,430,{steps:5});await page.mouse.up();}}
+  await drag(dx);await page.waitForTimeout(180);
+  await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-upper-station.png':'sled-pc-upper-station.png')});
+  await drag(-dx);await page.waitForTimeout(100);
+ }
  const summitX=Number(await frame.locator('#stage').getAttribute('data-sled-player-x')),summitZ=Number(await frame.locator('#stage').getAttribute('data-sled-player-z'));
  if(mobile){const bb=await dlg.locator('[data-walk-pad]').boundingBox();assert.ok(bb,'Mobile summit joystick visible');const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bb.x+bb.width/2,y:bb.y+bb.height/2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bb.x+bb.width*.82,y:bb.y+bb.height*.5}]});await page.waitForTimeout(650);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
  else{await page.keyboard.down('d');await page.waitForTimeout(650);await page.keyboard.up('d');}
  const walkedX=Number(await frame.locator('#stage').getAttribute('data-sled-player-x')),walkedZ=Number(await frame.locator('#stage').getAttribute('data-sled-player-z'));assert.ok(Math.hypot(walkedX-summitX,walkedZ-summitZ)>.7,'Actual summit movement');console.log('Summit walked',Math.hypot(walkedX-summitX,walkedZ-summitZ));
+ // Sustain input until reaching the real fenced terrace edge; never step into
+ // the two station kiosks, uncovered cabin corridor or down the snow skirt.
+ if(mobile){const bb=await dlg.locator('[data-walk-pad]').boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bb.x+bb.width/2,y:bb.y+bb.height/2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bb.x+bb.width*.88,y:bb.y+bb.height*.5}]});await page.waitForTimeout(2400);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+ else{await page.keyboard.down('d');await page.waitForTimeout(2400);await page.keyboard.up('d');}
+ const edgeX=Number(await frame.locator('#stage').getAttribute('data-sled-player-x'))-SLED_STATION.landingX,edgeZ=Number(await frame.locator('#stage').getAttribute('data-sled-player-z'))-SLED_STATION.landingZ;
+ assert.ok(canSledSummitWalk(edgeX,edgeZ),'Summit walk cannot enter empty lift corridor or kiosk');
+ console.log('Summit guard',edgeX,edgeZ);
 if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED_SHOTS,mobile?'sled-mobile-summit.png':'sled-pc-summit.png')});
  await dlg.locator('[data-action]').click();
  await frame.locator('#stage[data-sled-run-time]').waitFor({state:'attached'});
@@ -78,7 +100,7 @@ if(process.env.SLED_SHOTS)await page.screenshot({path:path.join(process.env.SLED
  assert.ok(walletCheck.awarded.ok);assert.equal(walletCheck.duplicate.duplicate,true);assert.equal(walletCheck.duplicate.balance,walletCheck.awarded.balance);assert.equal(walletCheck.tooMany.ok,false);assert.equal(walletCheck.guest.ok,true);assert.equal(walletCheck.publicTooMany.ok,false);assert.equal(walletCheck.publicDuplicate.duplicate,true);assert.equal(walletCheck.testForbidden.ok,false);
  await page.goto(origin+'/sled-test?old'+(publicRun?'':'&admin'),{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'attached'});assert.equal(await start.isVisible(),false);
  await page.goto(origin+'/sled-test?blocked'+(publicRun?'':'&admin'),{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await page.waitForTimeout(500);const outside=await page.evaluate(pub=>JSON.parse(localStorage.getItem(pub?'WITH.world.checkpoint.v1':'WITH.admin.world.checkpoint.v1')),publicRun);assert.ok(Math.hypot(outside.position.x+48.5,outside.position.z+58.5)<11,'Saved walk position inside sled footprint is recovered to gondola, not far spawn');console.log('Sled walk guard recovered',outside.position);
- await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),'2.77');
+ await page.goto(origin+'/sled-test',{waitUntil:'domcontentloaded'});await frame.locator('#loading[hidden]').waitFor({state:'attached',timeout:55000});await start.waitFor({state:'visible',timeout:55000});assert.equal(await frame.locator('#worldVersionNumber').textContent(),WORLD_VERSION.release);
  assert.deepEqual(errors,[]);
  console.log('Local test-world integration: station → gondola → summit → keyboard sled, abort, finish, retry; public and admin world have sled with independent wallet.');
 }finally{await browser?.close();server.closeAllConnections();server.close();}

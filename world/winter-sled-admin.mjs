@@ -1,7 +1,7 @@
 import {SLED_COIN_COUNT,SLED_REWARD_CAP,assignSledValues} from './winter-sled-values.mjs?v=1';
 export const SLED_SECONDS=30,SLED_COIN_CAP=SLED_COIN_COUNT,SLED_MOUND_COUNT=15;
-import {SLED_STATION} from './winter-sled-layout.mjs?v=1';
-export {SLED_STATION};
+import {SLED_STATION,SLED_PLATFORM,SLED_TERRACE,sledCabinClearance,sledBoardPoint,canSledSummitWalk} from './winter-sled-layout.mjs?v=2';
+export {SLED_STATION,sledBoardPoint,canSledSummitWalk,sledCabinClearance};
 const lanes=[-.62,0,.62];
 export function newSledRun(id,{fast=false,values=false}={}){
  let seed=[...id].reduce((a,b)=>(Math.imul(a,33)+b.charCodeAt(0))|0,5381);
@@ -38,16 +38,20 @@ export function buildSledStation(T,ground,{festive=false}={}){
  const spec=SLED_STATION,root=new T.Group();root.position.set(spec.x,ground,spec.z);root.name='East sled gondola station';
  const red=new T.MeshStandardMaterial({color:0x994344}),wood=new T.MeshStandardMaterial({color:0x553233}),ice=new T.MeshStandardMaterial({color:0xcee6fa}),glass=new T.MeshStandardMaterial({color:0x8edfff,transparent:true,opacity:.24,depthWrite:false,roughness:.18});
  function box(parent,w,h,d,x,y,z,m){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);return o;}
- for(const x of [-3,3])box(root,.2,3.8,.24,x,1.9,0,wood);
- box(root,6.6,.27,3.2,0,3.8,0,red);box(root,6.5,.1,3.3,0,3.96,0,ice);
+ const platform=SLED_PLATFORM,terrace=SLED_TERRACE;
+ const dx=spec.topX-spec.x,dz=spec.topZ-spec.z,dy=spec.topFloor-ground,top=dy-.18;
+ function stationFacade(name,x,y,z,yaw){
+  const facade=new T.Group();facade.name=name;facade.position.set(x,y,z);facade.rotation.y=yaw;root.add(facade);
+  // The real boarding deck is adjacent to the cabin, never beneath its cable.
+  box(facade,8.7,.15,3.6,0,.025,.45,wood);box(facade,8.7,.04,3.6,0,.115,.45,new T.MeshStandardMaterial({color:0xffe4ad,roughness:.72}));
  if(festive){
   // The decorative facade faces the approach (+Z); the rear and northwest cable path stay open.
   const green=new T.MeshStandardMaterial({color:0x155344,roughness:.65}),scarlet=new T.MeshStandardMaterial({color:0xa52d36,roughness:.58}),gold=new T.MeshStandardMaterial({color:0xdcb350,metalness:.38,roughness:.42}),cream=new T.MeshStandardMaterial({color:0xffe4ad,roughness:.72}),snow=new T.MeshStandardMaterial({color:0xf0f8ff,roughness:.9}),leaf=new T.MeshStandardMaterial({color:0x215d3b,roughness:.85}),bulb=new T.MeshStandardMaterial({color:0xffdf87,emissive:0xffb13b,emissiveIntensity:1.5}),glow=new T.MeshStandardMaterial({color:0xffd58b,emissive:0xffb13b,emissiveIntensity:.85});
-  const deco=new T.Group();deco.name='Christmas festival boarding station';root.add(deco);
+  const deco=new T.Group();deco.name='Christmas festival clock arch and kiosk wings';facade.add(deco);
   const B=(w,h,d,x,y,z,m)=>box(deco,w,h,d,x,y,z,m);
   const sphere=new T.SphereGeometry(1,12,8);
   function ball(x,y,z,sx,sy,sz,m){const a=new T.Mesh(sphere,m);a.scale.set(sx,sy,sz);a.position.set(x,y,z);deco.add(a);return a;}
-  const deck=B(8.7,.15,3.6,0,.025,.45,wood);B(8.7,.04,3.6,0,.115,.45,cream);
+  // The deck itself is shared by both identical station facades.
   // Two low steps keep the open boarding entrance easy to approach.
   B(5.5,.08,.55,0,.038,2.25,wood);B(5.5,.04,.55,0,.092,2.25,snow);
   for(const side of [-1,1]){
@@ -107,25 +111,40 @@ export function buildSledStation(T,ground,{festive=false}={}){
   ball(0,4.00,2.10,.13,.13,.09,scarlet);
   const star=new T.Mesh(new T.OctahedronGeometry(.25),gold);star.scale.set(.8,1.35,.42);star.position.set(0,5.55,1.91);deco.add(star);
  }
- const cabin=new T.Group();cabin.name='Moving winter gondola';root.add(cabin);
+  return facade;
+ }
+ const baseFacade=stationFacade('Ground gondola boarding platform',platform.offset,0,0,Math.PI/2);
+ const summitFacade=stationFacade('Summit gondola disembarking platform',dx-platform.offset,top-platform.deckTop,dz,-Math.PI/2);
+ // Raised wood walkways end flush beside the cabin doors; neither platform spans its route.
+ const bridgeCream=new T.MeshStandardMaterial({color:0xffe4ad,roughness:.72});
+ function bridge(name,x,y,z){
+  const g=new T.Group();g.name=name;g.position.set(x,y,z);root.add(g);
+  const w=platform.bridgeOuter-platform.bridgeInner;
+  box(g,w,.15,2.7,0,-.095,0,wood);box(g,w,.04,2.7,0,-.02,0,bridgeCream);
+  return g;
+ }
+ const mid=(platform.bridgeOuter+platform.bridgeInner)/2;
+ bridge('Boarding deck side connection',mid,platform.deckTop,0);
+ bridge('Summit deck side connection',dx-mid,top,dz);
+ const cabin=new T.Group();cabin.name='Moving winter gondola';cabin.rotation.y=Math.PI/2;root.add(cabin);
  box(cabin,3.25,.18,2.75,0,-.09,0,red);box(cabin,3.3,.20,2.8,0,3.22,0,red);
  for(const x of [-1.52,1.52])for(const z of [-1.24,1.24])box(cabin,.15,3.05,.15,x,1.57,z,wood);
  for(const x of [-1.55,1.55]){box(cabin,.14,.65,2.65,x,.33,0,red);box(cabin,.045,1.7,2.55,x,1.53,0,glass);}
- box(cabin,3.15,.65,.14,0,.33,-1.3,red);box(cabin,3.05,1.7,.045,0,1.53,-1.3,glass); // open front entrance
+ // Both east and west boarding doors stay open; the long north/south sides retain safety glass.
  box(cabin,.12,.55,.12,0,3.55,0,wood);
- const dx=spec.topX-spec.x,dz=spec.topZ-spec.z,dy=spec.topFloor-ground;
+
  const cable=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0,3.85,0),new T.Vector3(dx,dy+3.65,dz)]),new T.LineBasicMaterial({color:0x71829f}));root.add(cable);
  // Raised snow-covered landing terrain. The cabin floor meets the terrace at its north end.
- const landX=spec.landingX-spec.x,landZ=spec.landingZ-spec.z,top=dy-.18;
+ const landX=spec.landingX-spec.x,landZ=spec.landingZ-spec.z;
  const vertices=[],indices=[];
- for(const [h,wx,wz] of [[0,10.0,7.4],[top,8.2,5.2]])for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(landX+x*wx,h,landZ+z*wz);
+ for(const [h,west,east,wz] of [[0,terrace.baseWest,terrace.baseEast,terrace.baseZ],[top,terrace.topWest,terrace.topEast,terrace.topZ]])for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(landX+(x<0?-west:east),h,landZ+z*wz);
  indices.push(4,6,5,4,7,6,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7);
  const landGeo=new T.BufferGeometry();landGeo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));landGeo.setIndex(indices);landGeo.computeVertexNormals();
  const snowLand=new T.Mesh(landGeo,new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.9,flatShading:true}));snowLand.name='Snowy summit landing terrace';snowLand.castShadow=true;snowLand.receiveShadow=true;root.add(snowLand);
  // Short side railings frame the lookout without obstructing the village panorama.
- for(const side of [1]){const x=landX+side*7.9;for(let z=landZ-2;z<=landZ+4;z+=2)box(root,.16,.92,.16,x,top+.46,z,wood);box(root,.13,.13,6,x,top+.82,landZ+1,wood);}
- box(root,3.6,.12,2.9,dx,top-.06,dz,wood);
- root.userData.cabin=cabin;
+ for(const side of [-1,1]){const x=landX+terrace.topEast;for(const z of [side*3.45,side*4.85])box(root,.16,.92,.16,x,top+.46,landZ+z,wood);box(root,.13,.13,1.55,x,top+.82,landZ+side*4.15,wood);}
+ // Nothing is placed under the moving cabin at the summit: the dedicated corridor stays open.
+ root.userData.cabin=cabin;root.userData.platforms=[baseFacade,summitFacade];root.userData.clearance=sledCabinClearance();
  root.userData.setProgress=(p)=>{p=Math.max(0,Math.min(1,p));cabin.position.set(dx*p,.20+(dy-.20)*p,dz*p);return {x:spec.x+cabin.position.x,y:ground+cabin.position.y,z:spec.z+cabin.position.z};};
  root.userData.setProgress(0);
  return root;

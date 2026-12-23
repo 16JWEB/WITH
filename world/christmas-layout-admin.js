@@ -1,5 +1,5 @@
 import {CANAL_HOUSING_LOT} from './starlight-canal.mjs?v=14-house-swap';
-import {sledWalkGuards} from './winter-sled-layout.mjs?v=1';
+import {sledWalkGuards} from './winter-sled-layout.mjs?v=2';
 import {ferrisStairRoute} from './ferris-stair-route.mjs?v=1';
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
 // Christmas-only southwest rink: Three.js +Z is south.

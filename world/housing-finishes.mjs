@@ -66,13 +66,13 @@ function finishCanvas(doc,style,sample=false){
  return canvas;
 }
 // Render only a chooser. The owner UI decides whether selecting previews, applies or persists.
-export function mountHousingFinishChoices(container,{category,selected='default',onSelect=()=>{}}={}){
+export function mountHousingFinishChoices(container,{category,selected='default',allowNone=false,onSelect=()=>{}}={}){
  const list=Object.hasOwn(HOUSING_FINISH_CATALOG,category)?HOUSING_FINISH_CATALOG[category]:null;
  if(!list)throw new RangeError('Unknown housing finish category');
  const doc=container.ownerDocument,group=doc.createElement('div'),buttons=new Map();
  group.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:9px;width:100%';
  group.setAttribute('role','group');group.setAttribute('aria-label',{floor:'바닥재',wall:'벽재',ceiling:'천장재'}[category]);
- const setSelected=id=>{selected=getHousingFinish(category,id)?.id||'default';for(const [key,button] of buttons){const active=key===selected;button.setAttribute('aria-pressed',String(active));button.style.borderColor=active?'#f2d194':'#ffffff40';button.style.background=active?'#62503c':'#292523';}};
+ const setSelected=id=>{selected=id==null&&allowNone?null:getHousingFinish(category,id)?.id||'default';for(const [key,button] of buttons){const active=key===selected;button.setAttribute('aria-pressed',String(active));button.style.borderColor=active?'#f2d194':'#ffffff40';button.style.background=active?'#62503c':'#292523';}};
  for(const style of [{id:'default',name:'기본 마감',description:'처음 집의 마감으로 돌아갑니다.'},...list]){
   const button=doc.createElement('button');button.type='button';button.dataset.finishId=style.id;
   button.style.cssText='min-width:0;display:grid;gap:5px;text-align:left;border:1px solid;border-radius:10px;padding:6px;color:#fff8ea;white-space:normal;cursor:pointer';
@@ -82,7 +82,7 @@ export function mountHousingFinishChoices(container,{category,selected='default'
   const info=doc.createElement('small');info.textContent=style.description;info.style.cssText='color:#f3dfc7;line-height:1.3';
   button.append(art,name,info);button.addEventListener('click',()=>onSelect(style.id));buttons.set(style.id,button);group.append(button);
  }
- setSelected(selected);container.append(group);return {setSelected,dispose:()=>group.remove()};
+ setSelected(selected);container.append(group);return {setSelected,get selected(){return selected;},dispose:()=>group.remove()};
 }
 // Swap appearance per room without changing the shell or any navigation/collision properties.
 export function createHousingFinishController(T,room,{document:doc=globalThis.document}={}){

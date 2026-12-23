@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=winter-waygates-459-275');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=garden-waygates-460-276');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1934,7 +1934,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','winter-waygates-459-275');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','garden-waygates-460-276');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}

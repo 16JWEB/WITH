@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-hands-458':'./with-world-version.mjs?v=winter-sled-values-274');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=winter-waygates-459-275');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -553,7 +553,8 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  }
  try{const u=new URL(location.href);u.search=mapParams.toString();if(u.href!==location.href)history.replaceState(history.state,'',u.href);}catch{}
  const activeMap=(findMap(mapParams.get('map'))||MAPS[0]).id;
- const winter=activeMap==='christmas',houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
+ const winter=activeMap==='christmas',waygatesEnabled=worldAccess(),houseId=validHouse(mapParams.get('house'),winter),indoors=!!houseId;
+ const waygateModule=waygatesEnabled?await import('./winter-waygates.mjs?v=1'):null;let waygateSites=[];
  const isGameHouse=indoors&&houseId==='east-north',isFashion=indoors&&houseId==='with-fashion',isAcademy=indoors&&houseId==='motion-academy',isHousingHome=indoors&&isCanalHome(houseId,winter);
  let restoreCheckpoint=!arrivalRequested&&!mapParams.has('fromHouse')&&savedCheckpoint?.map===activeMap&&savedCheckpoint?.house===(houseId||null)?savedCheckpoint:null;
  if(indoors||winter){const title=indoors?(isGameHouse?(winter?'크리스마스 공부·게임집':'바람의 정원 게임집'):isFashion?(winter?'위드패션 · 크리스마스점':'위드패션 · 초원점'):isAcademy?'모션 아카데미':isHousingHome?HOUSING_HOME_NAME:'목조 주택 내부'):'크리스마스 마을';document.getElementById('mapName').textContent=title;document.title='WITH · '+title;}else{document.title='WITH · '+findMap(activeMap).name;}
@@ -825,6 +826,14 @@ if(winter&&worldAccess()){
  try{christmasGift=buildChristmasGift(T,{compact:compactGraphics,opened:christmasGiftStore.opened});scene.add(christmasGift.root);obstacles.push(...christmasGift.obstacles);const previous=updateWorldLights;updateWorldLights=(time,pos)=>{previous?.(time,pos);christmasGift.update(time,pos);};}catch(error){console.warn('Welcome gift unavailable',error);}
 }
 fieldSpawn={...spawn};
+ if(winter&&waygateModule&&worldAccess()){
+ const sites=waygateModule.resolveWaygates(obstacles,mapLimit,groundHeightAt);
+ const gates=waygateModule.buildWinterWaygates(T,sites,{compact:compactGraphics});
+ waygateSites=sites;scene.add(gates.root);obstacles.push(...gates.obstacles);
+ const prior=updateWorldLights;updateWorldLights=(t,pos)=>{prior?.(t,pos);gates.update(t,pos);};
+ if(mapParams.has('waygateVerify'))stage.dataset.waygateSites=JSON.stringify(sites);
+ if(arrivalRequested&&portalBook.unlocked){const target=sites.find(p=>p.id===mapParams.get('waygate'));if(target)spawn={...target.arrival};}
+ }
 doors=cottageDoors(expansion.layout.plots,winter);if(gameHouseModule)doors=doors.map(d=>d.id==='east-north'?gameHouseModule.gameHouseDoor(expansion.layout.plots.find(p=>p.id===d.id)):d);if(worldAccess()){const [{squareSpec},{fashionDoor}]=await Promise.all([import('./with-square-admin.js?v=4-outdoor-support'),import('./with-fashion-room-admin.js?v=area200-1')]);doors.push(fashionDoor(squareSpec(winter).shop));}if(academyEntrance)doors.push(academyEntrance);const housingEntrance=doors.find(d=>isCanalHome(d.id,winter));if(housingEntrance)scene.add(buildHousingEntranceIcon(T,housingEntrance));const exit=doors.find(d=>d.id===validHouse(mapParams.get('fromHouse'),winter));if(exit)spawn={...exit.front,heading:isCanalHome(exit.id,winter)&&exit.side===-1?Math.PI:0};
 }
 if(!indoors){
@@ -1854,7 +1863,7 @@ function syncPortalSkill(){syncPoly();syncCloneSkill();const learned=portalLearn
 const defaultSkillHint='';
 const destinationPanel=document.getElementById('destinationPanel'),destinationList=document.getElementById('destinationList'),destinationHint=document.getElementById('destinationHint'),destinationBack=document.getElementById('destinationBack');
 const defaultDestinationHint=indoors?'목적지를 누르면 주택 밖의 야외로 순간이동합니다.':'현재 마을을 선택하면 시작 위치로 이동합니다. 벤치에서는 자동으로 일어납니다.';
-let selectedDestination=null;
+let selectedDestination=null,selectedWaygate=null;
 // Physical shortcuts work during Shift-dash and with Korean keyboard input enabled.
 function worldShortcut(e){const c=e.code;if(c==='KeyK'||c==='KeyI'||c==='KeyF'||c==='KeyJ')return c.slice(-1).toLowerCase();return (e.key||'').toLowerCase();}
 function shortcutAllowed(e){return !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);}
@@ -1885,7 +1894,7 @@ function openDestinations(){
 }
 function setSkillHint(msg){(destinationPanel.hidden?skillHint:destinationHint).textContent=msg;}
 function isCasting(){return castClock.mode==='casting'}
-function closeCastUi(){skillButton.disabled=false;selectedDestination=null;}
+function closeCastUi(){skillButton.disabled=false;selectedDestination=null;selectedWaygate=null;}
 function cancelMagic(){
  // Closing a menu or clearing input is not a dance cancellation.
  if(isCasting()||castClock.mode==='arrival')stopMojiriDance();
@@ -1893,13 +1902,13 @@ function cancelMagic(){
  if(castClock.mode==='arrival'){castClock.finish();portalEffects.hide();closeCastUi();return true;}
  return false;
 }
-function startMagic(mapId){if(rockActive){setSkillHint('기본 우사기로 돌아온 후 사용해 주세요.');return;}
+function startMagic(mapId,waygateId=null){if(rockActive){setSkillHint('기본 우사기로 돌아온 후 사용해 주세요.');return;}
  if(!portalLearned()){menu(true);return;}
  if(rideState){setSkillHint('놀이기구에서 안전하게 하차한 뒤 순간이동해 주세요.');return;}
  if(towerMode!=='ground'&&!(towerMode==='top'&&towerDeckLevel!=='stair')){setSkillHint('엘리베이터 이동이 끝나거나 전망대 바닥에 도착한 뒤 순간이동해 주세요.');return;}
  if(doorTransition||arcadeUI?.isOpen||blockingWorldDialog())return;
  if(isCasting()||castClock.mode==='departed'||castClock.mode==='arrival')return;
- const chosen=findMap(mapId);if(!chosen){setSkillHint('이동 가능한 맵을 선택해 주세요.');return;}
+ const chosen=findMap(mapId);if(waygateId&&(!waygatesEnabled||mapId!=='christmas'||!waygateModule?.waygate(waygateId)))return;if(!chosen){setSkillHint('이동 가능한 맵을 선택해 주세요.');return;}
  if(groundDash||axelLanding){setSkillHint('활주와 착지가 끝난 다음 마법을 사용해 주세요.');return;}
  if(benchSupport||benchExit){setSkillHint('벤치에서 내려온 다음 마법을 사용해 주세요.');return;}
  if(jumpCount>0||jump>.001||queuedJump||queuedDash){setSkillHint('착지한 다음 마법을 사용해 주세요.');return;}
@@ -1907,7 +1916,7 @@ function startMagic(mapId){if(rockActive){setSkillHint('기본 우사기로 돌�
  // Validate the destination and casting guards before leaving the bench.
  if(seat&&!standUp())return;
  stopMojiriDance();cancelRoute();if(!castClock.start())return;if(towerMode==='top'&&towerScenic)setTowerScenic(false);
- windFX?.clear();skateWindFX?.clear();selectedDestination=chosen.id;resetCastMotion();selectCastMotion();articulatedRig.sync();if(activeCastMotion.id===CHARGE.id)chargeEffects.start();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
+ windFX?.clear();skateWindFX?.clear();selectedDestination=chosen.id;selectedWaygate=waygateId;resetCastMotion();selectCastMotion();articulatedRig.sync();if(activeCastMotion.id===CHARGE.id)chargeEffects.start();portalEffects.start();skillButton.disabled=true;menu(false);canvas.focus({preventScroll:true});
 }
 syncPortalSkill();
 skillToggle.addEventListener('click',()=>{if(!adminWorld||worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!blockingWorldDialog())menu(!menuIsOpen());});
@@ -1924,7 +1933,7 @@ function updateMagic(dt){
  if(mode==='casting'){applyCastMotion(elapsed);portalEffects.cast(elapsed,activeCastMotion?.id===CHARGE.id);}
  else if(mode==='departed'){applyCastMotion(5);portalEffects.cast(5,activeCastMotion?.id===CHARGE.id);
   const chosen=findMap(selectedDestination);if(!chosen){castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='목적지를 다시 선택해 주세요.';return;}
-  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');url.searchParams.set('v',adminWorld?'2.93':'1.97');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+  const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','winter-waygates-459-275');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -3056,7 +3065,8 @@ function blocked(x,z){const p={x,z};return !segmentClear(p,p,obstacles);}
  function cancelCheckpointTransition(){cloneHandoff?.cancel();checkpointTransition=false;saveCheckpoint();}
  function initCheckpoint(){
   if(!worldAccess())return;
-  if(restoreCheckpoint?.position){const saved=restoreCheckpoint.position,withinSled=sledRecoveryExit&&obstacles.some(o=>o.sledBoundary&&Math.hypot(saved.x-o.x,saved.z-o.z)<o.r+PLAYER_RADIUS+.015);const p=recoverPosition(withinSled?sledRecoveryExit:saved,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
+  if(arrivalRequested&&waygatesEnabled&&winter&&!indoors&&portalBook.unlocked&&mapParams.has('waygate')){const dest=waygateSites.find(p=>p.id===mapParams.get('waygate'));if(dest){const safe=recoverPosition(dest.arrival,spawn,WORLD_LIMIT,checkpointClear);player.position.set(safe.x,groundHeightAt(safe.x,safe.z),safe.z);heading=safe.heading;player.rotation.y=heading;yaw=viewYaw=dest.heading+.16;pitch=viewPitch=.23;distance=viewDistance=10;actualCameraDistance=10;}}
+   if(restoreCheckpoint?.position){const saved=restoreCheckpoint.position,withinSled=sledRecoveryExit&&obstacles.some(o=>o.sledBoundary&&Math.hypot(saved.x-o.x,saved.z-o.z)<o.r+PLAYER_RADIUS+.015);const p=recoverPosition(withinSled?sledRecoveryExit:saved,spawn,WORLD_LIMIT,checkpointClear);player.position.set(p.x,groundHeightAt(p.x,p.z),p.z);heading=p.heading;player.rotation.y=heading;}
   if(restoreCheckpoint?.camera){const c=restoreCheckpoint.camera;yaw=viewYaw=c.yaw;pitch=viewPitch=T.MathUtils.clamp(c.pitch,CAMERA_MIN_PITCH,CAMERA_MAX_PITCH);distance=viewDistance=T.MathUtils.clamp(c.distance,2.0,16);actualCameraDistance=distance;}
   lastSafePosition={x:player.position.x,z:player.position.z,heading};checkpointReady=true;saveCheckpoint();
   window.withSaveCheckpoint=saveCheckpoint;
@@ -6693,9 +6703,9 @@ if(worldAccess())try{
  }catch(e){console.warn('Original PMX preview unavailable',e);}
 cloneResumeReady=true;resumeStoredClones();
 if(adminWorld&&hasAdminAccess()&&!indoors&&withCoinWallet){try{const {createFieldCoins}=await import('./with-field-coins.js?v=4');if(hasAdminAccess())fieldCoins=await createFieldCoins(T,{scene,camera,canvas,stage,wallet:withCoinWallet,canAccess:hasAdminAccess,map:activeMap,spawn:fieldSpawn??spawn,getPlayer:()=>({x:player.position.x,y:jump,z:player.position.z}),heightAt:terrainMesh?groundHeightAt:null,limit:WORLD_LIMIT,clear:(a,b)=>segmentClear(a,b,obstacles,.12)&&segmentClear(b,b,obstacles,.12),compact:matchMedia('(any-pointer:coarse)').matches||(navigator.deviceMemory||8)<=4});}catch(error){console.warn('Admin field coins unavailable',error);}}
-// World map uses actual released/admin district layouts and never teleports the player.
+// Map landmarks remain read-only; learned portal skill may cast to an enabled waygate.
 try{
- const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=14');
+ const {mountWorldMap,worldQuestEntries}=await import('./world-map.mjs?v=15-waygates');
  let dailyMapResult=null,dailyMapRewards=null;
  const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
  let dailyWindow=null;
@@ -6719,12 +6729,12 @@ try{
   const {squareSpec}=await import('./with-square-admin.js?v=4-outdoor-support');
   if(isWinter){
    const m=await import(adminWorld?'./christmas-layout-admin.js?v=73-sled-guard':'./christmas-layout-release.js?v=22-sled-guard');
-   return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS.map(d=>d.number===4?{...d,name:'빈집터 · 별빛 운하'}:d),rides:m.WINTER_LAND,tower:m.TOWER_SPEC}};
+   return {layout:!indoors&&id===activeMap?expansion.layout:m.expansionLayout(true),square:squareSpec(true),winterSpecs:{districts:m.ADMIN_WINTER_DISTRICTS.map(d=>d.number===4?{...d,name:'빈집터 · 별빛 운하'}:d),rides:m.WINTER_LAND,tower:m.TOWER_SPEC},waygates:waygateModule?(!indoors&&id===activeMap?waygateSites:waygateModule.WAYGATES):[]};
   }
   const m=await import(adminWorld?'./meadow-layout-admin.js?v=appearance-lod-trial1':'./meadow-layout-release.js?v=empty-shop2');
   return {layout:!indoors&&id===activeMap?expansion.layout:adminWorld?m.meadowPreviewLayout():m.meadowReleasedLayout(),square:squareSpec(false)};
  };
- mountWorldMap({stage,canvas,activeMap,indoors,houseId,attachWindow:attachMovableWorldWindow,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clearUiInputs,back:window.withWorldBackAction,getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards?.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});
+ mountWorldMap({stage,canvas,activeMap,indoors,houseId,attachWindow:attachMovableWorldWindow,getPosition:()=>player.position,loadMap,canOpen:()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!stage.classList.contains('admin-ui-hidden'),onOpen:clearUiInputs,back:window.withWorldBackAction,canTravel:()=>portalLearned()&&!rideState&&!sledRideState&&!rockActive&&!isCasting()&&castClock.mode!=='arrival'&&castClock.mode!=='departed'&&towerMode==='ground'&&!jumpCount&&!groundDash&&!axel&&!axelLanding&&!dashing&&!seat&&!formationDanceLocked(),onWaygate:id=>{clearUiInputs();startMagic('christmas',id);},getQuests:()=>worldAccess()?[...dailyMapEntries(),...worldQuestEntries({portal:portalBook.state,giftOpened:christmasGiftStore.opened,giftOwned:christmasGiftStore.owned,poly:santaQuest.state,counts:santaQuest.counts,games:SANTA_GAMES,target:SANTA_TARGET,disciple:discipleQuest.state})]:[],refreshQuests:async()=>{if(!worldAccess())return;dailyMapResult=null;christmasGiftStore.read();await Promise.all([santaQuest.refresh(),dailyMapRewards?.settle().then(result=>{if(worldAccess())dailyMapResult=result;}).catch(error=>console.warn('Daily quest refresh',error))]);}});
 }catch(error){console.warn('World map unavailable',error);}
 
  // Shared menu is mounted after the map and inventory so their existing handlers remain intact.
@@ -6807,7 +6817,7 @@ try{
   }catch(error){console.warn('Profile HUD unavailable',error);}
  }
  await mountUnifiedWorldMenu().catch(error=>console.warn('World menu unavailable',error));
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();showWorldRecovery('그래픽 연결이 끊겼어요.');parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}// Prepare the initial view while the existing loading overlay still covers the world.
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();showWorldRecovery('그래픽 연결이 끊겼어요.');parkAudio?.pause();tower?.rideAudio?.pause();lakeAudioLost=true;lakeAudio?.pause();saveCheckpoint();clear();fieldCoins?.dispose();fieldCoins=null});if(arrivalRequested){beginArrival();const clean=new URL(location.href);clean.searchParams.delete('arrival');clean.searchParams.delete('waygate');try{history.replaceState(null,'',clean.href);}catch(e){console.warn('Arrival URL cleanup failed',e);}}// Prepare the initial view while the existing loading overlay still covers the world.
 startupStep='GPU 사전 준비';
 async function prepareWorldGpu(){
  const started=performance.now(),gl=renderer.getContext();

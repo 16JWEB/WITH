@@ -1,11 +1,10 @@
-import * as fresh from './itsme-rotation-admin.mjs?v=itsme-role-445';
+import * as fresh from './itsme-rotation-admin.mjs?v=itsme-hands-458';
 export const {tracks,shopPlans,shopTracks}=fresh;
 const names=['A','B','C','D','E'];
-function renderRow(list,{academyMode,select,play,cloneCount,cloneLimit=cloneCount,notify}){
- const prefix='itsme-new-',duetId=fresh.shopDuetId,groupId=fresh.shopGroupId;
- const titleText='V2 잇츠미';
+function renderRow(list,{academyMode,select,play,cloneCount,cloneLimit=cloneCount,notify},variant){
+ const {prefix,shopDuetId:duetId,shopGroupId:groupId,title:titleText}=variant;
  const row=document.createElement('div');
- row.dataset.danceId='itsme-new';row.className='dance-product-row itsme-product-row';
+ row.dataset.danceId=variant.rowId;row.className='dance-product-row itsme-product-row';
  row.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:7px';
  const title=document.createElement('strong');title.textContent=titleText;row.append(title);
  const modes=[];
@@ -58,7 +57,7 @@ function renderRow(list,{academyMode,select,play,cloneCount,cloneLimit=cloneCoun
     field.title=picker.disabled?'분신을 먼저 소환해 주세요.':'';
    }
    const chosen=pickers.slice(0,active+1).map(p=>p.value);
-   const plan=fresh.planRoles(chosen);
+   const plan=variant.planRoles(chosen);
    const valid=active>=1&&(mode!=='group'||active===4)&&!!plan;
    begin.disabled=!valid;
    hint.textContent=limit===0?'분신술 습득이 필요해요.':mode==='group'&&limit<4?'5인 군무는 분신술 4단계가 필요해요.':active<1?'분신을 먼저 소환해 주세요.':mode==='group'&&active<4?'분신 4명을 소환해 주세요.':new Set(chosen).size!==chosen.length?'서로 다른 배역을 선택해 주세요.':active<limit?'소환된 분신 '+active+'명 참여':'';
@@ -72,4 +71,4 @@ function renderRow(list,{academyMode,select,play,cloneCount,cloneLimit=cloneCoun
  }
  list.append(row);
 }
-export function addRow(list,options){renderRow(list,options);}
+export function addRow(list,options){for(const variant of fresh.variants)renderRow(list,options,variant);}

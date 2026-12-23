@@ -2,35 +2,76 @@ import {decodeRotationMaster} from './rotation-master.mjs?v=itsme-rotation-440';
 const dir=new URL('../assets/motion/itsme-new/',import.meta.url);
 const audio=new URL('../itsme/ITSME_S.m4a?v=1d7d9923c056',dir).href;
 const manifest={"A":{"hash":"62ccec670ddcac910792b2a4774b8da68117b69c05e3b4bbfee397188a2d3317","slot":[-1.0490423575985226,0.11484697505310086]},"B":{"hash":"33f050b42196962dca5a38306d975e1453925a8b2df34a1406bd3b6ddf2a5f16","slot":[-0.4984242556117233,0.44805261066390056]},"C":{"hash":"e4e2d5a230b3377da025fdf0dfae168eaccd0cb102c0ad99805a6d161d04e0c6","slot":[0.03162299951169878,-0.6190490796161673]},"D":{"hash":"52bd83ee9ad4ca78cf682dfe33bc85f4cc1667db1336276b5d4d0ccf51ccfbe3","slot":[0.44405194565846084,0.28221929232952514]},"E":{"hash":"47804b308c394a7ffb98ec4482780dfc758f19c432ca928913050eb13737a031","slot":[1.071791668040087,-0.22606979843035932]}};
-const names=Object.keys(manifest);
-export const tracks=Object.freeze(Object.fromEntries(names.map(k=>['itsme-new-'+k,{name:'V2 잇츠미 '+k,audio,duration:139.4}])));
-// World participants: main then summoned clones in their own slot order.
-export function planRoles(group){
- if(!Array.isArray(group)||group.length<2||group.length>5||new Set(group).size!==group.length||group.some(k=>!names.includes(k)))return null;
- const [x,z]=manifest[group[0]].slot;
- return {itsme:true,newItsme:true,roles:group.map(k=>'itsme-new-'+k),offsets:group.slice(1).map(k=>[(manifest[k].slot[0]-x)*1.55,(manifest[k].slot[1]-z)*1.55])};
+const handManifest={"A":{"hash":"001e865c06c39714044d96f69ac7db726a70b4b9cd2be3fbaaa7f4f429417684","combined":"c87d7f401eeaec8b8971f4e52cf0e6438e27326101a272b231879cc75bf9dd68","records":557},"B":{"hash":"e1a96f57021c163e73b2782a894d43b7af0e73966841dfe8473dd59ecb0ec58e","combined":"b83cccf91830935cb92a6546b6081ad30b71d65bbb8362bb3ce1b1347af3e7cc","records":483},"C":{"hash":"b06dc1cb828601ba6d38abdf97e76a24839993e999a78d79cd9ea43f59831154","combined":"cb9753cf2e8e5275d80a606890d0f245bb9f6393e7407a24aa2cf3be09587ac8","records":724},"D":{"hash":"78204215233dcbcb5df47464365319ba6d129b7f9f6a036ebba3b73e28d63e82","combined":"191bcf3a8a6420add252da9adfd9af81b7e7375b8068819834b85b6cdce643a3","records":486},"E":{"hash":"66c1fd542b7398b6bb86983641ccbd62c74015760c82a6974d8411df80b89e68","combined":"bcfce35734f6fecce8838cb9ca4cac5ca86f5a148bb44f2cc4d9cd49709c0a3f","records":453}};
+const names=Object.keys(manifest),handDir=new URL('../assets/motion/itsme-hands/',import.meta.url);
+function makeVariant(rowId,title,hands=false){
+ const prefix=rowId+'-';
+ const tracks=Object.freeze(Object.fromEntries(names.map(k=>[prefix+k,{name:title+' '+k,audio,duration:139.4}])));
+ function planRoles(group){
+  if(!Array.isArray(group)||group.length<2||group.length>5||new Set(group).size!==group.length||group.some(k=>!names.includes(k)))return null;
+  const [x,z]=manifest[group[0]].slot;
+  return {itsme:true,newItsme:true,...(hands?{itsmeLabel:title}:{}),roles:group.map(k=>prefix+k),offsets:group.slice(1).map(k=>[(manifest[k].slot[0]-x)*1.55,(manifest[k].slot[1]-z)*1.55])};
+ }
+ function plan(lead,partner,count){
+  if(count!==1&&count!==4)return null;
+  return planRoles(count===4?[lead,...names.filter(k=>k!==lead)]:[lead,partner]);
+ }
+ const shopDuetId=(a,b)=>prefix+'shop-duet-'+a+'-'+b;
+ const shopGroupId=prefix+'shop-group';
+ const shopPlans=Object.freeze(Object.fromEntries([...names.flatMap(a=>names.filter(b=>b!==a).map(b=>[shopDuetId(a,b),plan(a,b,1)])),[shopGroupId,plan('A','B',4)]]));
+ const shopTracks=Object.freeze(Object.fromEntries(Object.entries(shopPlans).map(([id,p])=>[id,tracks[p.roles[0]]])));
+ return Object.freeze({rowId,title,prefix,hands,tracks,planRoles,plan,shopDuetId,shopGroupId,shopPlans,shopTracks});
 }
-export function plan(lead,partner,count){
- if(count!==1&&count!==4)return null;
- return planRoles(count===4?[lead,...names.filter(k=>k!==lead)]:[lead,partner]);
+export const variants=Object.freeze([makeVariant('itsme-new','V2 \uC787\uCE20\uBBF8'),makeVariant('itsme-hands','V2-2 \uC787\uCE20\uBBF8',true)]);
+const [primary]=variants;
+export const {planRoles,plan,shopDuetId,shopGroupId}=primary;
+export const tracks=Object.freeze(Object.assign({},...variants.map(v=>v.tracks)));
+export const shopPlans=Object.freeze(Object.assign({},...variants.map(v=>v.shopPlans)));
+export const shopTracks=Object.freeze(Object.assign({},...variants.map(v=>v.shopTracks)));
+async function verifyHash(data,hash){
+ if(globalThis.crypto?.subtle){
+  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(actual!==hash)throw Error('Its me rotation data checksum mismatch.');
+ }
 }
-export const shopDuetId=(a,b)=>'itsme-new-shop-duet-'+a+'-'+b;
-export const shopGroupId='itsme-new-shop-group';
-export const shopPlans=Object.freeze(Object.fromEntries([...names.flatMap(a=>names.filter(b=>b!==a).map(b=>[shopDuetId(a,b),plan(a,b,1)])),[shopGroupId,plan('A','B',4)]]));
-export const shopTracks=Object.freeze(Object.fromEntries(Object.entries(shopPlans).map(([id,p])=>[id,tracks[p.roles[0]]])));
-const cache=new Map();
+async function get(url,hash){
+ const response=await fetch(url);
+ if(!response.ok)throw Error('Its me rotation data could not be loaded.');
+ const data=await response.arrayBuffer();await verifyHash(data,hash);return data;
+}
+const baseCache=new Map(),motionCache=new Map();
+function baseMotion(k){
+ if(!baseCache.has(k)){const hash=manifest[k].hash;
+  baseCache.set(k,get(new URL(k+'.rotation?v='+hash.slice(0,12),dir),hash).catch(e=>{baseCache.delete(k);throw e;}));
+ }
+ return baseCache.get(k);
+}
+// WHD1: records of (uint16 frame, uint8 hand, 15 parent-local int16[4]
+// quaternions), sorted uniquely by frame/hand. Only joints 22..51 may change.
+// Copy-on-write guarantees that an active V2 clip is never mutated.
+export function applyHandDelta(base,delta,expectedRecords){
+ const h=new DataView(delta),b=new DataView(base),n=4182,header=848,stride=442,handlen=120,record=123;
+ if(base.byteLength!==header+n*stride||b.getUint32(0)!==0x57515233||b.getUint32(4,true)!==n||b.getUint16(8,true)!==30||b.getUint16(10,true)!==52)throw Error('Invalid base rotation master');
+ if(delta.byteLength<12||h.getUint32(0)!==0x57484431||h.getUint32(4,true)!==n||h.getUint32(8,true)!==expectedRecords||delta.byteLength!==12+record*expectedRecords)throw Error('Invalid hand rotation delta');
+ const out=base.slice(0),target=new Uint8Array(out),source=new Uint8Array(delta);
+ let last=-1;
+ for(let i=0;i<expectedRecords;i++){
+  const p=12+i*record,frame=h.getUint16(p,true),side=h.getUint8(p+2),key=frame*2+side;
+  if(frame>=n||side>1||key<=last)throw Error('Invalid hand rotation delta index');
+  target.set(source.subarray(p+3,p+3+handlen),header+frame*stride+22*8+handlen*side);last=key;
+ }
+ return out;
+}
 export function motion(id){
- if(!Object.hasOwn(tracks,id))throw Error('등록된 새 잇츠미 안무가 아닙니다.');
- const k=id.slice(-1),hash=manifest[k].hash;
- if(!cache.has(k))cache.set(k,(async()=>{
-  const response=await fetch(new URL(k+'.rotation?v='+hash.slice(0,12),dir));
-  if(!response.ok)throw Error('새 잇츠미 안무 파일을 불러올 수 없습니다.');
-  const data=await response.arrayBuffer();
-  if(globalThis.crypto?.subtle){
-   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
-   if(actual!==hash)throw Error('새 잇츠미 안무 검증 실패.');
-  }
+ if(!Object.hasOwn(tracks,id))throw Error('Its me rotation track not registered.');
+ const k=id.slice(-1),hands=id.startsWith('itsme-hands-');
+ if(!motionCache.has(id))motionCache.set(id,(async()=>{
+  const base=await baseMotion(k);
+  if(!hands)return decodeRotationMaster(base);
+  const {hash,combined,records}=handManifest[k];
+  const delta=await get(new URL(k+'.hands?v='+hash.slice(0,12),handDir),hash);
+  const data=applyHandDelta(base,delta,records);await verifyHash(data,combined);
   return decodeRotationMaster(data);
- })().catch(e=>{cache.delete(k);throw e;}));
- return cache.get(k);
+ })().catch(e=>{motionCache.delete(id);throw e;}));
+ return motionCache.get(id);
 }

@@ -9,11 +9,11 @@ for(let i=1;i<300;i++){
  minRadius=Math.min(minRadius,Math.hypot(a.x-b.x,a.z-b.z)/ang);
  assert.ok(p.y<=last+.0001,'The downhill course must not rise');last=p.y;
  for(const lane of [-1.27,0,1.27]){
-  const q=c.sample(t,lane),u=(q.x+72)/31+.5,v=(q.z+90)/31;
+  const q=c.sample(t,lane),u=(q.x+72)/34+.5,v=(q.z+105)/48;
   const existingHill=u>=0&&u<=1&&v>=0&&v<=1?8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9):0;
   minClearance=Math.min(minClearance,q.y-existingHill);assert.ok(q.y>=existingHill-.01,'Rider lane must stay above the existing hill');
  }
 }
-assert.ok(c.length>45);assert.ok(minRadius>SLED_HALF_WIDTH*1.75,'No folding or overlap at the outside bank');
-assert.ok(c.sample(0).y>7&&c.sample(30).y<.10);assert.ok(Math.hypot(c.sample(30).x-SLED_FINISH.x,c.sample(30).z-SLED_FINISH.z)<.01);
+assert.ok(c.length>65);assert.ok(minRadius>SLED_HALF_WIDTH*1.75,'No folding or overlap at the outside bank');
+assert.ok(c.sample(0).y>12&&c.sample(30).y<.10);assert.ok(Math.hypot(c.sample(30).x-SLED_FINISH.x,c.sample(30).z-SLED_FINISH.z)<.01);
 console.log(JSON.stringify({length:c.length,minRadius,minClearance,finish:c.sample(30)}));

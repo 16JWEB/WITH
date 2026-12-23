@@ -1,14 +1,14 @@
 
 import { COIN_ICON } from './with-coin-effects.js?v=2';
 import {createFieldCoinFaceTexture} from './firestarter-preview-coins.js?v=1';
-import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=6';
+import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=7';
 export const SLED_HALF_WIDTH=3.25;
-export const SLED_FINISH=Object.freeze({x:-94,z:-44.5,heading:.25});
+export const SLED_FINISH=Object.freeze({x:-57,z:-54.7,heading:1.0});
 function trailPoint(t){
  const z=SLED_STATION.landingZ+(SLED_FINISH.z-SLED_STATION.landingZ)*t;
- const x=SLED_STATION.landingX+(SLED_FINISH.x-SLED_STATION.landingX)*t+6.3*Math.sin(2*Math.PI*t);
- const q=Math.max(0,Math.min(1,(t-.15)/.85)),drop=q*q*(3-2*q);
- return [x,7.06-(7.06-.075)*drop,z];
+ const x=SLED_STATION.landingX+(SLED_FINISH.x-SLED_STATION.landingX)*t-25*Math.sin(Math.PI*t);
+ const q=Math.max(0,Math.min(1,(t-.10)/.90)),drop=q*q*(3-2*q);
+ const top=SLED_STATION.topFloor-.18;return [x,top-(top-.075)*drop,z];
 }
 export const SLED_COURSE_POINTS=Object.freeze(Array.from({length:13},(_,i)=>Object.freeze(trailPoint(i/12))));
 export function courseProgress(seconds){
@@ -21,7 +21,7 @@ export function makeCourseSampler(T){
  function sample(seconds,lateral=0){
   const p=courseProgress(seconds),point=curve.getPointAt(p),tangent=curve.getTangentAt(p),flat=Math.hypot(tangent.x,tangent.z);
   const fx=tangent.x/flat,fz=tangent.z/flat,rx=-fz,rz=fx;
-  return {x:point.x+rx*lateral*SLED_HALF_WIDTH,y:Math.max(.075,Math.min(7.06,point.y)),z:point.z+rz*lateral*SLED_HALF_WIDTH,fx,fz,rx,rz,heading:Math.atan2(fx,fz),pitch:Math.atan2(-tangent.y,flat)};
+  return {x:point.x+rx*lateral*SLED_HALF_WIDTH,y:Math.max(.075,Math.min(SLED_STATION.topFloor-.18,point.y)),z:point.z+rz*lateral*SLED_HALF_WIDTH,fx,fz,rx,rz,heading:Math.atan2(fx,fz),pitch:Math.atan2(-tangent.y,flat)};
  }
  return {sample,length:curve.getLength()};
 }

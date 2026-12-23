@@ -1,5 +1,5 @@
 export const SLED_SECONDS=30,SLED_COIN_CAP=60,SLED_MOUND_COUNT=15;
-export const SLED_STATION=Object.freeze({x:-50.5,z:-58,topX:-65,topZ:-85,topFloor:7.2,landingX:-62.7,landingZ:-80.8,seconds:12});
+export const SLED_STATION=Object.freeze({x:-48.5,z:-58.5,topX:-58.2,topZ:-103.3,topFloor:13.2,landingX:-61.5,landingZ:-100.5,seconds:3});
 const lanes=[-.62,0,.62];
 export function newSledRun(id,{fast=false}={}){
  let seed=[...id].reduce((a,b)=>(Math.imul(a,33)+b.charCodeAt(0))|0,5381);
@@ -20,8 +20,8 @@ export function newSledRun(id,{fast=false}={}){
 }
 export function stepSled(s,dt,steer){
  if(s.done||!Number.isFinite(dt)||dt<=0)return;
- const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?10:1));s.stun=Math.max(0,s.stun-dt);
- s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?2.4:s.stun?.65:1.55)*(s.fast?(s.t-prior)/10:s.t-prior)));
+ const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?3:1));s.stun=Math.max(0,s.stun-dt);
+ s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?2.4:s.stun?.65:1.55)*(s.fast?(s.t-prior)/3:s.t-prior)));
  for(const o of s.objects)if(prior<o.at&&s.t>=o.at&&Math.abs((s.fast?priorX+(s.x-priorX)*(o.at-prior)/(s.t-prior):s.x)-o.x)<(o.coin?.23:.28)){
   o.hit=true;if(o.coin)s.coins++;else{s.hits++;s.stun=.65;}
  }
@@ -120,7 +120,7 @@ export function buildSledStation(T,ground,{festive=false}={}){
  const landGeo=new T.BufferGeometry();landGeo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));landGeo.setIndex(indices);landGeo.computeVertexNormals();
  const snowLand=new T.Mesh(landGeo,new T.MeshStandardMaterial({color:0xe8f4ff,roughness:.9,flatShading:true}));snowLand.name='Snowy summit landing terrace';snowLand.castShadow=true;snowLand.receiveShadow=true;root.add(snowLand);
  // Short side railings frame the lookout without obstructing the village panorama.
- for(const side of [-1,1]){const x=landX+side*5.9;for(let z=landZ-2;z<=landZ+4;z+=2)box(root,.16,.92,.16,x,top+.46,z,wood);box(root,.13,.13,6,x,top+.82,landZ+1,wood);}
+ for(const side of [1]){const x=landX+side*5.9;for(let z=landZ-2;z<=landZ+4;z+=2)box(root,.16,.92,.16,x,top+.46,z,wood);box(root,.13,.13,6,x,top+.82,landZ+1,wood);}
  box(root,3.6,.12,2.9,dx,top-.06,dz,wood);
  root.userData.cabin=cabin;
  root.userData.setProgress=(p)=>{p=Math.max(0,Math.min(1,p));cabin.position.set(dx*p,.20+(dy-.20)*p,dz*p);return {x:spec.x+cabin.position.x,y:ground+cabin.position.y,z:spec.z+cabin.position.z};};
@@ -132,31 +132,31 @@ export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPha
  const d=document.createElement('dialog');
  d.id='with-winter-sled';d.setAttribute('aria-label','별빛 눈썰매');
  d.style.cssText='box-sizing:border-box;width:min(850px,96vw);max-height:94dvh;overflow:auto;color:#eef8ff;background:#14233e;border:1px solid #87aacf;border-radius:17px;padding:12px;font:600 15px system-ui';
- const style=document.createElement('style');style.textContent='#with-winter-sled::backdrop{background:#070b20bd}#with-winter-sled button{font:700 15px system-ui;color:#fff;background:#305782;border:1px solid #7ca7cf;padding:10px 16px;border-radius:10px;min-height:44px;touch-action:none}#with-winter-sled button:disabled{opacity:.6}#with-winter-sled button[hidden]{display:none}#with-winter-sled[data-world-view]{position:fixed;top:12px;bottom:auto;margin:0 auto;background:#14233edb;width:min(380px,88vw)!important;padding:8px 12px!important}#with-winter-sled[data-world-view]::backdrop{background:transparent}#with-winter-sled[data-world-view] canvas{display:none!important}#with-winter-sled[data-sled-run]{overflow:visible}#with-winter-sled[data-sled-run] [data-left],#with-winter-sled[data-sled-run] [data-right]{position:fixed;bottom:clamp(26px,10vh,90px);width:clamp(92px,25vw,145px);height:62px;background:#233e66e8;font-size:17px;box-shadow:0 3px 12px #091b3c66}#with-winter-sled[data-sled-run] [data-left]{left:5vw}#with-winter-sled[data-sled-run] [data-right]{right:5vw}body:has(#with-winter-sled[open][data-world-view]) #touchControls{visibility:hidden}';
+ const style=document.createElement('style');style.textContent='#with-winter-sled::backdrop{background:#070b20bd}#with-winter-sled button{font:700 15px system-ui;color:#fff;background:#305782;border:1px solid #7ca7cf;padding:10px 16px;border-radius:10px;min-height:44px;touch-action:none}#with-winter-sled button:disabled{opacity:.6}#with-winter-sled button[hidden]{display:none}#with-winter-sled[data-world-view]{position:fixed;top:12px;bottom:auto;margin:0 auto;background:#14233edb;width:min(380px,88vw)!important;padding:8px 12px!important}#with-winter-sled[data-world-view]::backdrop{background:transparent;touch-action:none}#with-winter-sled[data-world-view]{touch-action:none}#with-winter-sled[data-world-view] canvas{display:none!important}#with-winter-sled[data-sled-run]{overflow:visible}#with-winter-sled[data-sled-run] [data-left],#with-winter-sled[data-sled-run] [data-right]{position:fixed;bottom:clamp(26px,10vh,90px);width:clamp(92px,25vw,145px);height:62px;background:#233e66e8;font-size:17px;box-shadow:0 3px 12px #091b3c66}#with-winter-sled[data-sled-run] [data-left]{left:5vw}#with-winter-sled[data-sled-run] [data-right]{right:5vw}body:has(#with-winter-sled[open][data-world-view]) #touchControls{visibility:hidden}';
  d.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>❄ 별빛 눈썰매</strong><button type="button" data-exit>나가기</button></header><div style="display:flex;align-items:center;gap:6px;padding:7px 0"><img data-coin-icon src="./with-coin-admin.svg?v=1" alt="WITH COIN" width="24" height="24" hidden><div data-status></div></div><p data-note role="status" style="margin:8px 0"></p><footer style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap"><button type="button" data-left aria-label="왼쪽">◀ 왼쪽</button><button type="button" data-action></button><button type="button" data-right aria-label="오른쪽">오른쪽 ▶</button></footer>';
  d.append(style);document.body.append(d);
  const q=s=>d.querySelector(s),coinIcon=q('[data-coin-icon]'),status=q('[data-status]'),note=q('[data-note]'),action=q('[data-action]'),left=q('[data-left]'),right=q('[data-right]');
- let phase='boarding',raf=0,previous=0,age=0,round=null,payment=null;
+ let phase='boarding',raf=0,previous=0,age=0,round=null,payment=null,lookYaw=0,lookPitch=0,lookDrag=null;
  const held=new Set(),keys=new Map([['a',-1],['ArrowLeft',-1],['d',1],['ArrowRight',1]]),pointers=new Map();
- const reset=()=>{held.clear();pointers.clear();};
+ const reset=()=>{held.clear();pointers.clear();lookDrag=null;};
  function display(){
   coinIcon.hidden=phase!=='run'&&phase!=='result';
-  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?10:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+(fast?'':' · 충돌 '+round.hits):caption[phase];
+  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?3:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+(fast?'':' · 충돌 '+round.hits):caption[phase];
   action.hidden=['run','ascent'].includes(phase);left.hidden=right.hidden=phase!=='run';
-  action.disabled=phase==='result'&&payment===null||phase==='summit'&&age<1.55;
+  action.disabled=phase==='result'&&payment===null||phase==='summit'&&age<.60;
   action.textContent=phase==='boarding'?'곤돌라 타기':phase==='summit'?'내려가기':'다시 타기';
-  if(phase==='boarding')note.textContent=fast?'곤돌라로 정상에 올라 3초간 달려요.':'곤돌라로 정상에 올라 30초간 달려요.';
-  if(phase==='ascent')note.textContent='설원을 따라 정상까지 이동 중';
+  if(phase==='boarding')note.textContent=fast?'곤돌라 3초 상승 후 썰매로 10초간 달려요.':'곤돌라로 정상에 올라 30초간 달려요.';
+  if(phase==='ascent')note.textContent='설원을 따라 정상까지 이동 중 · 화면을 드래그해 둘러보기';
   if(phase==='summit')note.textContent='A / D 또는 ← / →, 휴대폰은 아래 버튼. '+(fast?'코인을 모으세요.':'눈더미를 피해 코인을 모으세요.');
   if(phase==='run')note.textContent=fast?'완주하면 실제로 모은 코인만큼 지급돼요.':'완주하면 실제로 모은 코인만큼 지급돼요. 충돌하면 조작이 느려져요.';
   if(phase==='result')note.textContent='코인 '+round.coins+'개'+(fast?' · ':' · 충돌 '+round.hits+'회 · ')+(payment===null?'정산 중':payment);
  }
- function go(next){phase=next;age=0;reset();d.setAttribute('data-world-view','');d.toggleAttribute('data-sled-run',next==='run');onPhase(next);display();if(!action.hidden&&!action.disabled)action.focus({preventScroll:true});}
+ function go(next){phase=next;age=0;reset();if(next==='ascent'){lookYaw=0;lookPitch=0;}d.setAttribute('data-world-view','');d.toggleAttribute('data-sled-run',next==='run');onPhase(next);display();if(!action.hidden&&!action.disabled)action.focus({preventScroll:true});}
  function loop(now){
   if(!d.open||!eligible()){if(d.open)d.close();return;}
-  const dt=previous?Math.min(fast&&phase==='run'?1:.10,(now-previous)/1000):0;previous=now;age+=dt;
+  const dt=previous?Math.min(fast&&(phase==='run'||phase==='ascent')?1:.10,(now-previous)/1000):0;previous=now;age+=dt;
   if(phase==='ascent'&&age>=SLED_STATION.seconds)go('summit');
-  if(phase==='summit'&&action.disabled&&age>=1.55)display();
+  if(phase==='summit'&&action.disabled&&age>=.60)display();
   if(phase==='run'){
    const values=[...held].map(k=>keys.get(k)).concat([...pointers.values()]);stepSled(round,dt,values.reduce((a,b)=>a+b,0));display();
    if(round.done){
@@ -173,6 +173,11 @@ export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPha
   for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>pointers.delete(e.pointerId));
  }
  d.addEventListener('keydown',e=>{if(phase==='run'&&keys.has(e.key)){e.preventDefault();e.stopPropagation();held.add(e.key);}});
+ // A modal's transparent backdrop sends outside pointers to the dialog itself.
+ const lookAvailable=()=>phase==='ascent'||phase==='summit';
+ d.addEventListener('pointerdown',e=>{if(!lookAvailable()||e.target.closest('button')||lookDrag||e.button!==0)return;e.preventDefault();lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY};d.setPointerCapture(e.pointerId);});
+ d.addEventListener('pointermove',e=>{if(!lookAvailable()||lookDrag?.id!==e.pointerId)return;e.preventDefault();lookYaw-=(e.clientX-lookDrag.x)*.009;lookPitch=Math.max(-.20,Math.min(.7,lookPitch+(e.clientY-lookDrag.y)*.005));lookDrag.x=e.clientX;lookDrag.y=e.clientY;});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])d.addEventListener(ev,e=>{if(lookDrag?.id===e.pointerId)lookDrag=null;});
  d.addEventListener('keyup',e=>held.delete(e.key));window.addEventListener('blur',reset);
  document.addEventListener('visibilitychange',()=>{previous=0;reset();});
  q('[data-exit]').onclick=()=>d.close();
@@ -180,5 +185,5 @@ export function mountWinterSled({eligible,wallet,fast=false,onClose=()=>{},onPha
  action.onclick=()=>{if(phase==='boarding'||phase==='result')go('ascent');else if(phase==='summit'){
   round=newSledRun(crypto.randomUUID(),{fast});payment=null;go('run');q('[data-exit]').focus({preventScroll:true});
  }};
- return Object.freeze({get active(){return d.open;},get phase(){return phase;},get round(){return round;},get phaseAge(){return age;},get summitProgress(){return phase==='summit'?Math.min(1,age/1.55):0;},get ascentProgress(){return phase==='summit'?1:Math.min(1,age/SLED_STATION.seconds);},open(){if(d.open||!eligible()||document.querySelector('dialog[open]'))return false;previous=0;go('boarding');d.showModal();action.focus();raf=requestAnimationFrame(loop);return true;}});
+ return Object.freeze({get active(){return d.open;},get phase(){return phase;},get round(){return round;},get phaseAge(){return age;},get lookYaw(){return lookYaw;},get lookPitch(){return lookPitch;},get summitProgress(){return phase==='summit'?Math.min(1,age/.60):0;},get ascentProgress(){return phase==='summit'?1:Math.min(1,age/SLED_STATION.seconds);},open(){if(d.open||!eligible()||document.querySelector('dialog[open]'))return false;previous=0;go('boarding');d.showModal();action.focus();raf=requestAnimationFrame(loop);return true;}});
 }

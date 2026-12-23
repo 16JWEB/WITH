@@ -735,7 +735,7 @@ export function expansionLayout(winter){
   H(0,-36.5,144);H(0,44,74);H(0,94,74);
   V(0,34.25,19.5);V(0,101,14); // south core approach and spawn
   for(const x of [-37,37])V(x,28.75,130.5);
-  V(72,-52,31.6);V(-72,-46.25,19.5);H(-61.25,-54.8,21.5); // game house and east sled station
+  V(72,-52,31.6);V(-72,-46.25,19.5);H(-60.25,-54.8,23.5); // game house and east sled station
   V(-72,-7,14);V(72,-5.5,11);
   // Bypass the central clock tower on both sides, keeping the south gate and game house connected.
   V(72,-30.75,11.5);H(72,-25,18);H(72,-11,18);V(63,-18,14);V(81,-18,14);H(72,-55,38);
@@ -798,7 +798,7 @@ export function buildExpansion(T,winter){
  // Layout preview only: flat-world movement retained. Slope is a solid visual structure, not a playable ride.
 function buildWinterSledSlope(T,snow){
   const verts=[],idx=[],nx=18,nz=24;
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-72+(u-.5)*31,z=-90+v*31;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/nz,x=-72+(u-.5)*34,z=-105+v*48;const y=8.5*Math.pow(1-v,1.35)*Math.pow(Math.sin(Math.PI*u),.45)*Math.min(1,v*9);verts.push(x,y,z);}
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();const hill=new T.Mesh(geom,snow);hill.receiveShadow=true;hill.castShadow=true;hill.name='Northwest winter sled slope';return hill;
 }
@@ -832,8 +832,8 @@ export function buildWinterWindowLandmarks(T){
   function label(x,z,title,sub){const c=document.createElement('canvas');c.width=512;c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#684730';ctx.fillRect(0,0,512,160);ctx.strokeStyle='#e5bb78';ctx.lineWidth=10;ctx.strokeRect(8,8,496,144);ctx.textAlign='center';ctx.fillStyle='#fff3d5';ctx.font='bold 43px sans-serif';ctx.fillText(title,256,68);ctx.font='26px sans-serif';ctx.fillText(sub,256,120);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(5.8,1.8),new T.MeshBasicMaterial({map,side:T.DoubleSide}));m.position.set(x,2.4,z);root.add(m);for(const dx of [-2.3,2.3]){block(x+dx,.9,z,.18,1.8,.18,wood);solid(x+dx,z,.23,1.8);}}
   // Northwest: sculpted slope, descent faces south. Solid hill prevents walking into raised snow.
   root.add(buildWinterSledSlope(T,snow));
-  for(let x=-85;x<=-59;x+=3.3)for(let z=-87;z<=-63;z+=3.3)solid(x,z,2.45,8.5);
-  for(const x of [-88,-56])for(let z=-89;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
+  for(let x=-87;x<=-60;x+=3.3)for(let z=-103;z<=-62;z+=3.3)solid(x,z,2.45,8.5);
+  for(const x of [-90])for(let z=-104;z<=-59;z+=3){block(x,.62,z,.22,1.24,.22,wood);solid(x,z,.30,1.24);if(z< -59)block(x,.85,z+1.5,.13,.18,3,rail);}
   const tower=buildCrystalTower(T);root.add(tower.root);obstacles.push(...tower.obstacles);
   const park=buildWinterLandPreview(T);root.add(park.root);obstacles.push(...park.obstacles);
   // Reserved plots remain clear without development signs or temporary markers.

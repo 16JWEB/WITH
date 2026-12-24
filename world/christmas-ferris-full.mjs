@@ -174,6 +174,14 @@ export function buildGoldenFerrisWheel(T,root,w,{compact=false}={}){
  const cabinMeshes=cab.finish(root,12),matrix=new T.Matrix4();
  cabinMeshes.push(wheelGlowBatch(root,cabCurves,'Ferris · instanced cabin golden rims',12));
  // Procedural golden star flares. Single draw, no texture assets or bloom render pass.
+ // The dynamic cabin matrices have a known analytic swept volume. Give every
+ // batch a conservative fixed local-space bound instead of submitting all
+ // cabins when the entire wheel is outside the camera. Geometry and time stay exact.
+ for(const m of cabinMeshes){
+  const g=m.geometry.boundingSphere,scale=w.cabinWidthScale??1;
+  m.boundingSphere=new T.Sphere(new T.Vector3(g.center.x*scale,w.hub+g.center.y,w.cabinOffset+g.center.z),w.r+g.radius*Math.max(1,scale)+1.0);
+  m.frustumCulled=true;
+ }
  const selected=compact?stars.filter((p,i)=>i%2===0||p[3]>1.5):stars;
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute(selected.flatMap(p=>p.slice(0,3)),3));

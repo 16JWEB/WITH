@@ -1,7 +1,7 @@
 import {CANAL_HOUSING_LOT} from './starlight-canal.mjs?v=14-house-swap';
 import {sledWalkGuards} from './winter-sled-layout.mjs?v=2';
 import {ferrisStairRoute} from './ferris-stair-route.mjs?v=1';
-import { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView } from './christmas-ferris-full.mjs?v=1';
+import { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView } from './christmas-ferris-full.mjs?v=2-swept-bounds';
 export { buildGoldenFerrisWheel, ferrisWheelPose, winterCabinView };
 // Administrator-only Christmas layout snapshot. Released builders are not modified.
 // Christmas-only southwest rink: Three.js +Z is south.
@@ -193,14 +193,16 @@ function buildFloatingOrbs(T,root,glowTex,rink,mobile,lamps){
  }
  const clouds=[cloud('Translucent amber energy mist',0,3.7,0xffb647,.34),cloud('Flowing warm inner light',1,1.8,0xffe6a1,.52),cloud('Golden drifting sparks',2,.53,0xffe8ab,.78)];
  const cache=layout.map(p=>({last:-Infinity,counts:[0,0,0],layers:energyOrbDetail(p,0,mobile).counts.map(n=>new Float32Array(n*3))}));
- const cursors=[0,0,0];let last=-Infinity;
- function update(t,festival=1,player){
+ const cursors=[0,0,0],visibility=new Uint8Array(n).fill(1);let last=-Infinity;
+ for(let i=0;i<n;i++){const p=layout[i],state=cache[i];state.wasVisible=true;state.colors=state.layers.map((a,layer)=>{const out=new Float32Array(a.length),c=clouds[layer];for(let j=0;j<a.length/3;j++){const v=.66+.34*(.5+.5*Math.sin((i*(a.length/3)+j)*2.39996));out.set([c.tint.r*v,c.tint.g*v,c.tint.b*v],j*3);}return out;});}
+ function update(t,festival=1,player,visible){
   const f=Math.max(0,Math.min(1,festival));poolMat.opacity=.12+.26*f;clouds[0].mat.opacity=.15+.19*f;clouds[1].mat.opacity=.21+.31*f;clouds[2].mat.opacity=.28+.50*f;
-  if(!Number.isFinite(t)||t-last<(mobile?1/30:1/45))return;last=t;cursors.fill(0);
+  if(!Number.isFinite(t))return;let viewChanged=false,active=0;for(let i=0;i<n;i++){const p=layout[i],on=typeof visible!=='function'||visible(p.x,p.y,p.z,p.scale*5.5);if(Number(on)!==visibility[i])viewChanged=true;visibility[i]=Number(on);if(on)active++;}
+  if(!viewChanged&&t-last<(mobile?1/30:1/45))return;last=t;cursors.fill(0);
   for(let i=0;i<n;i++){
-   const p=layout[i],state=cache[i],distance=player?Math.hypot(p.x-player.x,p.z-player.z):0,detail=energyOrbDetail(p,distance,mobile);
+   const p=layout[i],state=cache[i];if(!visibility[i]){state.wasVisible=false;continue;}const distance=player?Math.hypot(p.x-player.x,p.z-player.z):0,detail=energyOrbDetail(p,distance,mobile);
    const changed=detail.counts!==state.counts;
-   if(changed||t-state.last>=detail.interval){
+   if(changed||!state.wasVisible||t-state.last>=detail.interval){
     state.last=t;state.counts=detail.counts;
     const s=p.scale,bob=(.38*Math.sin(t*1.15+p.phase)+.12*Math.sin(t*2.4+p.phase*1.7))*s,cy=p.y+bob;
     for(let layer=0;layer<3;layer++){
@@ -213,15 +215,13 @@ function buildFloatingOrbs(T,root,glowTex,rink,mobile,lamps){
      }
     }
    }
+   state.wasVisible=true;
    for(let layer=0;layer<3;layer++){
-    const c=clouds[layer],count=state.counts[layer],a=state.layers[layer];
-    for(let j=0;j<count;j++){
-     const k=cursors[layer]++,v=.66+.34*(.5+.5*Math.sin((i*(a.length/3)+j)*2.39996));
-     c.position.setXYZ(k,a[j*3],a[j*3+1],a[j*3+2]);c.colors.setXYZ(k,c.tint.r*v,c.tint.g*v,c.tint.b*v);c.scale.setX(k,p.scale);
-    }
+    const c=clouds[layer],count=state.counts[layer],a=state.layers[layer],k=cursors[layer];cursors[layer]+=count;
+    c.position.array.set(a.subarray(0,count*3),k*3);c.colors.array.set(state.colors[layer].subarray(0,count*3),k*3);c.scale.array.fill(p.scale,k,k+count);
    }
   }
-  for(let k=0;k<3;k++){const c=clouds[k];c.geometry.setDrawRange(0,cursors[k]);c.position.needsUpdate=c.colors.needsUpdate=c.scale.needsUpdate=true;}
+  for(let k=0;k<3;k++){const c=clouds[k],count=cursors[k];c.geometry.setDrawRange(0,count);if(count)for(const attr of [c.position,c.colors,c.scale]){attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;}}group.userData.activeOrbs=active;group.userData.totalOrbs=n;
  }
  update(0,1,{x:0,z:70});return {update,count:n};
 }
@@ -615,8 +615,8 @@ export function buildChristmas(T){
  for(const spec of specs){const p=ropePath.getPointAt(spec.t),r=Math.hypot(p.x,p.z)||1;spec.x=p.x+p.x/r*.40;spec.y=p.y;spec.z=p.z+p.z/r*.40;}
  for(const spec of specs.slice(0,mobile?2:3)){const power=spec.power*HERO_TREE_SCALE**2;const l=new T.PointLight(spec.color,power,spec.range*HERO_TREE_SCALE,2);l.position.set(spec.x*HERO_TREE_SCALE,spec.y*HERO_TREE_SCALE,spec.z*HERO_TREE_SCALE);l.castShadow=false;root.add(l);treeLights.push({light:l,power});}
  const flickerColor=new T.Color();let lastTreeLightTick=-Infinity,festivalLevel=1;
- function updateTreeLights(time,playerPos){
-  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel,p);
+ function updateTreeLights(time,playerPos,visible){
+  const p=playerPos||spawn;updateStationaryLampGlow(p);lampController.update(time,p,festivalLevel);floatingOrbs.update(time,festivalLevel,p,visible);
   if(!Number.isFinite(time)||time-lastTreeLightTick<.05)return;
   lastTreeLightTick=time;
   for(let i=0;i<festivalBulbs.length;i++){const o=festivalBulbs[i],c=festivalBaseColors[i],brightness=.78+.24*(.5+.5*Math.sin(time*1.65-o.phase));flickerColor.copy(c).multiplyScalar(brightness);festivalMesh.setColorAt(i,flickerColor);glowColor.setXYZ(festivalGlowStart+i,c.r*brightness,c.g*brightness,c.b*brightness);}
@@ -1639,6 +1639,13 @@ export function buildGoldenCarousel(T,root,spec,{compact=false}={}){
  }
  h.ell('gold',-.50,.47,0,.12,.16,.25);
  const horseMeshes=h.finish(ride,CAROUSEL_MOTION.count);
+ // Full horse orbit and vertical bob are included in each immutable bound.
+ // This safely restores native frustum culling without recalculating it each frame.
+ for(const {mesh:m} of horseMeshes){
+  const g=m.geometry.boundingSphere,s=CAROUSEL_MOTION;
+  m.boundingSphere=new T.Sphere(new T.Vector3(0,s.baseY,0),s.seatRadius+g.center.length()+g.radius+s.amplitude+.25);
+  m.frustumCulled=true;
+ }
  const colors=[0xffe1bb,0xe6b07f,0xfff0da,0xb98465];
  for(const {key,mesh} of horseMeshes)if(key==='horse'){
   for(let i=0;i<CAROUSEL_MOTION.count;i++)mesh.setColorAt(i,new T.Color(colors[i%colors.length]));mesh.instanceColor.needsUpdate=true;

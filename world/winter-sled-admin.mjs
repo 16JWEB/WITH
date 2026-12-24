@@ -34,7 +34,43 @@ export function completedSledReward(s){
  return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(s.values?SLED_REWARD_CAP:SLED_COIN_CAP,s.reward??s.coins)):0;
 }
 
-export function buildSledStation(T,ground,{festive=false}={}){
+// Bake the immutable opaque facade into local-space material/shadow batches.
+// Geometry (including every UV, normal, and triangle) is preserved; transparent
+// cabin glass, moving cable/cabin, terrain, and collision data stay independent.
+function batchStationFacade(T,facade){
+ facade.updateWorldMatrix(true,true);
+ const inv=facade.matrixWorld.clone().invert(),buckets=new Map(),all=[];
+ facade.traverse(o=>{
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.visible||Array.isArray(o.material)||o.material?.transparent||!o.geometry)return;
+  const g=o.geometry,keys=Object.keys(g.attributes).sort();if(keys.join(',')!=='normal,position,uv')return;
+  if(g.morphAttributes.position?.length||g.getAttribute('position').itemSize!==3||g.getAttribute('normal').itemSize!==3||g.getAttribute('uv').itemSize!==2)return;
+  const key=[o.material.uuid,o.castShadow,o.receiveShadow,o.renderOrder,o.frustumCulled].join(':');
+  if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(o);all.push(o);
+ });
+ const oldGeometry=new Set();let sourceTriangles=0,batchTriangles=0,removed=0,added=0;
+ const count=o=>(o.geometry.index?.count??o.geometry.getAttribute('position').count)/3;
+ for(const list of buckets.values()){
+  sourceTriangles+=list.reduce((n,o)=>n+count(o),0);
+  if(list.length<2){batchTriangles+=count(list[0]);continue;}
+  const verts=list.reduce((n,o)=>n+o.geometry.getAttribute('position').count,0);
+  const indices=list.reduce((n,o)=>n+(o.geometry.index?.count??o.geometry.getAttribute('position').count),0);
+  const arrays={position:new Float32Array(verts*3),normal:new Float32Array(verts*3),uv:new Float32Array(verts*2)},ix=new Uint32Array(indices);
+  let cursor=0,idx=0;
+  for(const o of list){
+   const g=o.geometry.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld)),n=g.getAttribute('position').count;
+   for(const [k,a] of Object.entries(arrays)){const attr=g.getAttribute(k);a.set(attr.array,cursor*attr.itemSize);}
+   const index=g.index?.array;if(index){for(let i=0;i<index.length;i++)ix[idx++]=cursor+index[i];}else{for(let i=0;i<n;i++)ix[idx++]=cursor+i;}
+   cursor+=n;g.dispose();oldGeometry.add(o.geometry);o.removeFromParent();removed++;
+  }
+  const g=new T.BufferGeometry();for(const [k,a] of Object.entries(arrays))g.setAttribute(k,new T.BufferAttribute(a,k==='uv'?2:3));g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingBox();g.computeBoundingSphere();
+  const source=list[0],m=new T.Mesh(g,source.material);m.name='Station facade • static material batch';m.castShadow=source.castShadow;m.receiveShadow=source.receiveShadow;m.renderOrder=source.renderOrder;m.frustumCulled=source.frustumCulled;facade.add(m);added++;batchTriangles+=indices/3;
+ }
+ // All geometry was freshly generated here, before its first GPU upload.
+ // Avoid disposing any geometry still referenced by an unbatched sibling.
+ const used=new Set();facade.traverse(o=>{if(o.geometry)used.add(o.geometry);});for(const g of oldGeometry)if(!used.has(g))g.dispose();
+ return Object.freeze({sourceMeshes:all.length,renderMeshes:all.length-removed+added,sourceTriangles,batchTriangles});
+}
+export function buildSledStation(T,ground,{festive=false,batchStatic=true}={}){
  const spec=SLED_STATION,root=new T.Group();root.position.set(spec.x,ground,spec.z);root.name='East sled gondola station';
  const red=new T.MeshStandardMaterial({color:0x994344}),wood=new T.MeshStandardMaterial({color:0x553233}),ice=new T.MeshStandardMaterial({color:0xcee6fa}),glass=new T.MeshStandardMaterial({color:0x8edfff,transparent:true,opacity:.24,depthWrite:false,roughness:.18});
  function box(parent,w,h,d,x,y,z,m){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);return o;}
@@ -111,6 +147,7 @@ export function buildSledStation(T,ground,{festive=false}={}){
   ball(0,4.00,2.10,.13,.13,.09,scarlet);
   const star=new T.Mesh(new T.OctahedronGeometry(.25),gold);star.scale.set(.8,1.35,.42);star.position.set(0,5.55,1.91);deco.add(star);
  }
+  if(batchStatic)facade.userData.staticBatch=batchStationFacade(T,facade);
   return facade;
  }
  const baseFacade=stationFacade('Ground gondola boarding platform',platform.offset,0,0,Math.PI/2);

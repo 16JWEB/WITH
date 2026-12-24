@@ -31,7 +31,7 @@ const {buildSledStation}=await import('../world/winter-sled-admin.mjs');
 const station=buildSledStation(T,0,{festive:true});station.updateMatrixWorld(true);
 const [base,top]=station.userData.platforms,cabin=station.userData.cabin;
 const meshCount=o=>{let n=0;o.traverse(m=>{if(m.isMesh)n++;});return n;};
-assert.equal(meshCount(base),meshCount(top));assert.ok(meshCount(base)>100);assert.equal(base.rotation.y,Math.PI/2);assert.equal(top.rotation.y,-Math.PI/2);
+assert.equal(meshCount(base),meshCount(top));assert.ok(base.userData.staticBatch.sourceMeshes>100&&meshCount(base)<30);assert.equal(base.userData.staticBatch.sourceTriangles,base.userData.staticBatch.batchTriangles);assert.equal(base.rotation.y,Math.PI/2);assert.equal(top.rotation.y,-Math.PI/2);
 const terrain=station.getObjectByName('Snowy summit landing terrace');const terraBox=new T.Box3().setFromObject(terrain);
 assert.ok(Math.abs(terraBox.max.x-(SLED_STATION.landingX+SLED_TERRACE.baseEast))<1e-5);
 assert.ok(sledCabinClearance()>1.65);

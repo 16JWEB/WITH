@@ -12,7 +12,7 @@ import {withApprenticeGroundBind} from '../apprentice-ground-bind.mjs?v=1';
 export async function createDancePose(T,options){
  const {id,characterId,original,canPlay=()=>true}=options;
  if(!canPlay()||!original)throw Error('안무 재생 준비 중 취소');
- const newItsme=/^itsme-(?:new|hands)-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-hands-458'):null;
+ const newItsme=/^itsme-(?:new|hands)-[A-E]$/.test(id)?await import('./itsme-rotation-admin.mjs?v=itsme-connected-467'):null;
  const newFirestarter=id==='firestarter-new'?await import('./firestarter-rotation-admin.mjs?v=firestarter-rotation-443'):null;
  const newArrest=id==='arrest-new'?await import('./arrest-rotation-admin.mjs?v=arrest-root-motion-449'):null;
  const newNeon=/^neon-new-[AB]$/.test(id)?await import('./neon-rotation-admin.mjs?v=neon-rotation-450'):null;
@@ -25,7 +25,7 @@ export async function createDancePose(T,options){
  let pose;
  try{
  if(rotation){
-  const [{bindRotationMaster},clip]=await Promise.all([import('./rotation-master.mjs?v=firestarter-rotation-443'),rotation.motion(id)]);
+  const [{bindRotationMaster},clip]=await Promise.all([import('./rotation-master.mjs?v=itsme-connected-467'),rotation.motion(id)]);
   if(!canPlay())throw Error('안무 재생이 취소되었습니다.');
   const bind=()=>bindRotationMaster(T,{...options,profile,clip});
   pose=profile.contact.mode==='vroid-ground-bind'?withApprenticeGroundBind(original,bind):bind();

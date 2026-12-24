@@ -36,10 +36,24 @@ for(const role of 'ABCDE'){
  assert.equal(m.tracks['itsme-new-'+role].audio,m.tracks['itsme-hands-'+role].audio);
  assert.equal(m.tracks['itsme-new-'+role].duration,m.tracks['itsme-hands-'+role].duration);
  const [first,second]=await Promise.all([m.motion('itsme-new-'+role),m.motion('itsme-hands-'+role)]);
- for(const frame of [0,60,324,1186,2416,3479,4181]){const s=first.sample(frame),t=second.sample(frame);assert.deepEqual(s.q.slice(0,22),t.q.slice(0,22));assert.deepEqual({...s,q:null},{...t,q:null});}
+ const candidate=buffer(await fs.readFile(new URL('itsme-connected/'+role+'.rotation',root)));
+ const extra=JSON.parse(await fs.readFile(new URL('itsme-connected/'+role+'.clavicle.json',root),'utf8'));
+ assert.equal(first.n,4182);assert.equal(second.n,4182);assert.equal(first.fps,30);assert.equal(second.fps,30);
+ assert.equal(candidate.byteLength,combined.byteLength);
+ const canon=new Uint8Array(candidate);
+ const approved=await fs.readFile(new URL('itsme-connected/'+role+'.rotation',root));
+ assert.deepEqual(canon.subarray(848+690*442),new Uint8Array(combined).subarray(848+690*442));
+ assert.ok(Object.keys(second.clavicle).length>100);
+ assert.deepEqual(second.clavicle,extra);
+ for(const frame of [690,1186,2416,3479,4181]){
+  const a=first.sample(frame),b=second.sample(frame);
+  const p=848+frame*442;assert.deepEqual(canon.subarray(p,p+442),new Uint8Array(combined).subarray(p,p+442));
+  assert.deepEqual({...a,q:null},{...b,q:null});
+ }
  const prev=fetches.length;assert.equal(await m.motion('itsme-new-'+role),first);assert.equal(await m.motion('itsme-hands-'+role),second);assert.equal(fetches.length,prev);
  console.log(role,n,'delta records verified, exact QA hash preserved');
 }
-assert.equal(fetches.filter(s=>s.endsWith('.rotation')).length,5);
-assert.equal(fetches.filter(s=>s.endsWith('.hands')).length,5);
-console.log('V2-2 verified all 5 roles, non-finger data immutable, exact shared audio, total delta bytes',bytes);
+assert.equal(fetches.filter(s=>s.endsWith('.rotation')).length,10);
+assert.equal(fetches.filter(s=>s.endsWith('.hands')).length,0);
+assert.equal(fetches.filter(s=>s.endsWith('.clavicle.json')).length,5);
+console.log('V2-2 verified all 5 roles, non-finger data immutable, exact shared audio, legacy delta preserved, total legacy delta bytes',bytes);

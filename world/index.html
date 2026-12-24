@@ -191,7 +191,7 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
     "shared-dance-retarget.mjs":["", "?v=common-dance-369"],
   };
   for(const [file,versions] of Object.entries(routes)){
-   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v='+(['common-dance-engine.mjs','duet-motion-admin.mjs'].includes(file)?'itsme-hands-458':'retarget-421');
+   for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v='+(['common-dance-engine.mjs','duet-motion-admin.mjs'].includes(file)?'itsme-connected-467':'retarget-421');
   }
  }
  const element=document.createElement('script');
@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=with-sled-contact-466-282');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=itsme-connected-467-283');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1970,7 +1970,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','with-sled-contact-466-282');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','itsme-connected-467-283');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -2155,7 +2155,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
- const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-hands-458').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
+ const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-connected-467').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
  const itsmeTrack=id=>itsme&&danceCatalogAccess()&&(itsme.tracks[id]??null);
  const firestarterNew=danceCatalogAccess()?await import('./retarget-test/firestarter-rotation-admin.mjs?v=firestarter-rotation-443').catch(()=>null):null;
  const arrestNew=danceCatalogAccess()?await import('./retarget-test/arrest-rotation-admin.mjs?v=arrest-root-motion-449').catch(()=>null):null;

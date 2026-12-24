@@ -1,9 +1,11 @@
-import {decodeRotationMaster} from './rotation-master.mjs?v=itsme-rotation-440';
+import {decodeRotationMaster} from './rotation-master.mjs?v=itsme-connected-467';
 const dir=new URL('../assets/motion/itsme-new/',import.meta.url);
 const audio=new URL('../itsme/ITSME_S.m4a?v=1d7d9923c056',dir).href;
 const manifest={"A":{"hash":"62ccec670ddcac910792b2a4774b8da68117b69c05e3b4bbfee397188a2d3317","slot":[-1.0490423575985226,0.11484697505310086]},"B":{"hash":"33f050b42196962dca5a38306d975e1453925a8b2df34a1406bd3b6ddf2a5f16","slot":[-0.4984242556117233,0.44805261066390056]},"C":{"hash":"e4e2d5a230b3377da025fdf0dfae168eaccd0cb102c0ad99805a6d161d04e0c6","slot":[0.03162299951169878,-0.6190490796161673]},"D":{"hash":"52bd83ee9ad4ca78cf682dfe33bc85f4cc1667db1336276b5d4d0ccf51ccfbe3","slot":[0.44405194565846084,0.28221929232952514]},"E":{"hash":"47804b308c394a7ffb98ec4482780dfc758f19c432ca928913050eb13737a031","slot":[1.071791668040087,-0.22606979843035932]}};
 const handManifest={"A":{"hash":"001e865c06c39714044d96f69ac7db726a70b4b9cd2be3fbaaa7f4f429417684","combined":"c87d7f401eeaec8b8971f4e52cf0e6438e27326101a272b231879cc75bf9dd68","records":557},"B":{"hash":"e1a96f57021c163e73b2782a894d43b7af0e73966841dfe8473dd59ecb0ec58e","combined":"b83cccf91830935cb92a6546b6081ad30b71d65bbb8362bb3ce1b1347af3e7cc","records":483},"C":{"hash":"b06dc1cb828601ba6d38abdf97e76a24839993e999a78d79cd9ea43f59831154","combined":"cb9753cf2e8e5275d80a606890d0f245bb9f6393e7407a24aa2cf3be09587ac8","records":724},"D":{"hash":"78204215233dcbcb5df47464365319ba6d129b7f9f6a036ebba3b73e28d63e82","combined":"191bcf3a8a6420add252da9adfd9af81b7e7375b8068819834b85b6cdce643a3","records":486},"E":{"hash":"66c1fd542b7398b6bb86983641ccbd62c74015760c82a6974d8411df80b89e68","combined":"bcfce35734f6fecce8838cb9ca4cac5ca86f5a148bb44f2cc4d9cd49709c0a3f","records":453}};
 const names=Object.keys(manifest),handDir=new URL('../assets/motion/itsme-hands/',import.meta.url);
+const connectedDir=new URL('../assets/motion/itsme-connected/',import.meta.url);
+const connectedManifest={"A":{"rotation":"c4389d97c73dde77de8b3bc0e2136f3194c5d5869eaa53e92376e4a8e20de42d","clavicle":"76b9caff8c784be81d220b283a2d9c0259c3e04764bc50e2b10d43a64039415b"},"B":{"rotation":"a2845773d47573fb56b2b39fd34045dc3429cc2e66b9bb328b45b5ad7b59d3a7","clavicle":"a45d619a446f1388be0829adeff58c80ae9d1fa15a85aa73f9425b42b3256160"},"C":{"rotation":"567a406a90f137a994b45dec7c5a20203d51e29d6f775f572e48e2dc645e297a","clavicle":"a1468ea53f33e07f42932e134f1ac52bbba4a80bea158f692dd9fba8d4700228"},"D":{"rotation":"08e88c1a596b4f9c6fc2b81f68cab3c5544c343135aeff9484821402ef87b9bc","clavicle":"1fd46e5428327e38360cae60b9e48086772b23c72f73f7fd8d1b69354c7179b2"},"E":{"rotation":"cd58be206f5c7237bca9b1b089990cef84c50da12054c2546ace0a8c3c5aacb6","clavicle":"c37ae533a4738706e891a497c02bd007a73ddaae81c6b6e81841970994380825"}};
 function makeVariant(rowId,title,hands=false){
  const prefix=rowId+'-';
  const tracks=Object.freeze(Object.fromEntries(names.map(k=>[prefix+k,{name:title+' '+k,audio,duration:139.4}])));
@@ -66,12 +68,13 @@ export function motion(id){
  if(!Object.hasOwn(tracks,id))throw Error('Its me rotation track not registered.');
  const k=id.slice(-1),hands=id.startsWith('itsme-hands-');
  if(!motionCache.has(id))motionCache.set(id,(async()=>{
-  const base=await baseMotion(k);
-  if(!hands)return decodeRotationMaster(base);
-  const {hash,combined,records}=handManifest[k];
-  const delta=await get(new URL(k+'.hands?v='+hash.slice(0,12),handDir),hash);
-  const data=applyHandDelta(base,delta,records);await verifyHash(data,combined);
-  return decodeRotationMaster(data);
+  if(!hands)return decodeRotationMaster(await baseMotion(k));
+  const {rotation,clavicle}=connectedManifest[k];
+  const [data,extra]=await Promise.all([get(new URL(k+'.rotation?v='+rotation.slice(0,12),connectedDir),rotation),get(new URL(k+'.clavicle.json?v='+clavicle.slice(0,12),connectedDir),clavicle)]);
+  const clip=decodeRotationMaster(data),swing=JSON.parse(new TextDecoder().decode(extra));
+  if(!swing||Array.isArray(swing)||typeof swing!=='object'||Object.entries(swing).some(([f,q])=>!/^(0|[1-9][0-9]*)$/.test(f)||+f>=clip.n||!Array.isArray(q)||q.length!==4||q.some(v=>!Number.isFinite(v))||Math.abs(Math.hypot(...q)-1)>.001))throw Error('Invalid source clavicle rotation data');
+  clip.clavicle=Object.freeze(swing);
+  return clip;
  })().catch(e=>{motionCache.delete(id);throw e;}));
  return motionCache.get(id);
 }

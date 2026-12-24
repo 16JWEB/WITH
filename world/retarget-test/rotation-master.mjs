@@ -50,6 +50,9 @@ export function bindRotationMaster(T,{original:rig,floorRoot=rig.parent,rootTrav
   const b=m['upperArm'+s]?.parent;
   if(b?.isBone&&b!==m.chest&&!Object.values(m).includes(b))m['shoulder'+s]=b;
  }
+ // Some rigs map the shoulder to a coincident arm socket. Retain the real clavicle for source-canonical swing.
+ const clavicle=m.shoulderL&&m.upperArmL&&pos(m.shoulderL).distanceTo(pos(m.upperArmL))<.005&&m.shoulderL.parent?.isBone?m.shoulderL.parent:null;
+ const extraClavicle=clip.clavicle&&clavicle&&!Object.values(m).includes(clavicle)?{b:clavicle,rest:clavicle.quaternion.clone()}:null;
  const byIndex=new Map(Object.entries(sourceIndex).filter(([k])=>m[k]).map(([k,i])=>[i,m[k]]));
  const uniq=new Set(),entries=[];
  const rdir=(a,b)=>V().fromArray(clip.rest[b]).sub(V().fromArray(clip.rest[a])).normalize();
@@ -123,7 +126,7 @@ export function bindRotationMaster(T,{original:rig,floorRoot=rig.parent,rootTrav
   if(o.morphTargetDictionary&&o.morphTargetInfluences)faceKeys.forEach((keys,c)=>{const k=keys.find(k=>Object.hasOwn(o.morphTargetDictionary,k));if(k){const j=o.morphTargetDictionary[k];morphs.push([o.morphTargetInfluences,j,c,o.morphTargetInfluences[j],k]);}});
  });
  const globals=Array.from({length:52},Q),local=Q(),desired=Q(),frame=Q(),point=V(),q0=Q(),q1=Q();
- function restore(){compact?.reset();carrier.position.copy(saveP);rig.quaternion.copy(rigRest);for(const e of entries){e.b.quaternion.copy(e.rest);e.b.position.copy(e.p);}rig.updateWorldMatrix(true,true);}
+ function restore(){compact?.reset();carrier.position.copy(saveP);rig.quaternion.copy(rigRest);if(extraClavicle)extraClavicle.b.quaternion.copy(extraClavicle.rest);for(const e of entries){e.b.quaternion.copy(e.rest);e.b.position.copy(e.p);}rig.updateWorldMatrix(true,true);}
  function shiftWorld(v){point.copy(carrier.getWorldPosition(V())).add(v);if(carrier.parent)carrier.position.copy(carrier.parent.worldToLocal(point));else carrier.position.copy(point);carrier.updateWorldMatrix(true,true);}
  function setWorld(b,q){b.quaternion.copy(b.parent?b.parent.getWorldQuaternion(Q()).invert().multiply(q):q);b.updateWorldMatrix(false,true);}
  function apply(t){
@@ -134,6 +137,13 @@ export function bindRotationMaster(T,{original:rig,floorRoot=rig.parent,rootTrav
    globals[j].copy(clip.parents[j]<0?local:globals[clip.parents[j]]).multiply(clip.parents[j]<0?Q():local);
   }
   for(const e of entries){desired.copy(frame).multiply(globals[e.i]).multiply(e.offset);setWorld(e.b,desired);}
+  if(extraClavicle){
+   const swing=Q().fromArray(clip.clavicle[i]??[0,0,0,1]).slerp(Q().fromArray(clip.clavicle[Math.min(clip.n-1,i+1)]??[0,0,0,1]),mix).normalize();
+   if(1-Math.abs(swing.w)>1e-10){
+    const cb=extraClavicle.b;setWorld(cb,frame.clone().multiply(swing).multiply(frame.clone().invert()).multiply(cb.getWorldQuaternion(Q())));
+    for(const e of entries){let p=e.b.parent;while(p&&p!==cb)p=p.parent;if(p===cb){desired.copy(frame).multiply(globals[e.i]).multiply(e.offset);setWorld(e.b,desired);}}
+   }
+  }
   if(compact)for(const part of parts){const qs=part.hand.digits.flatMap(d=>d.bones.map(b=>b.quaternion.toArray()));part.hand.applyJointQuaternions(.94,qs);}
   if(rootTravel){const d=V().fromArray(a.root).lerp(V().fromArray(b.root),mix).sub(V().fromArray(origin));d.y=0;d.multiplyScalar(stageScale).applyQuaternion(frame);shiftWorld(d);}
   rig.updateWorldMatrix(true,true);

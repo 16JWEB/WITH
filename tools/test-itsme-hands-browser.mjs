@@ -1,5 +1,6 @@
 
 import assert from 'node:assert/strict';
+import {WORLD_VERSION} from '../world/with-world-version.mjs';
 import {createRequire} from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -82,16 +83,16 @@ try{
  let inv=await openDance();
  assert.equal(await hidden(inv).count(),0);assert.equal(await previous(inv).count(),0);
  assert.equal(await inv.locator('[data-dance-id="neon"]').count(),0);
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'2.77');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),WORLD_VERSION.release);
  await inv.evaluate(el=>el.close());
  const publicShop=await openAcademy();
- assert.equal(await hidden(publicShop).count(),0);assert.equal(await previous(publicShop).count(),0);assert.equal(requests.some(x=>x.includes('/itsme-hands/')||x.includes('/itsme-new/')),false);
+ assert.equal(await hidden(publicShop).count(),0);assert.equal(await previous(publicShop).count(),0);assert.equal(requests.some(x=>x.includes('/itsme-connected/')||x.includes('/itsme-new/')),false);
  assert.equal(await publicShop.locator('[data-dance-product="neon-ab"]').count(),1);
  assert.deepEqual(errors,[]);
  await page.goto(origin+'/host?admin');
  await w.locator('#loading').waitFor({state:'hidden',timeout:90000});
  const af=page.frames().find(f=>f.url().includes('/world/'));
- assert.equal(await w.locator('#worldVersionNumber').textContent(),'4.65');
+ assert.equal(await w.locator('#worldVersionNumber').textContent(),WORLD_VERSION.admin);
  const adminDance=async()=>{await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();const d=w.locator('#avatarInventory');await d.getByRole('button',{name:'모션',exact:true}).click();await d.locator('[data-tab="dance"]').click();return d;};
  await af.evaluate(()=>window.__nearCoach());
  if(mobile)await w.locator('#touchInteract').tap();else await w.locator('#academyNpcAction').click();
@@ -113,7 +114,7 @@ try{
   await af.waitForFunction(expected=>{const s=window.__shopActors();return s.time>.15&&s.actors.length===expected.length&&s.actors.every((a,i)=>a.role===expected[i]&&a.skinned);},roles,{timeout:45000});
   assert.equal((await af.evaluate(()=>window.__shopActors())).worldClones,0);
  }
- await previous(shop).locator('[data-dance-preview="itsme-new-A"]').click();await expectCast(['itsme-new-A']);assert.ok(!requests.some(x=>x.includes('/itsme-hands/A.hands')));console.log('Previous V2 preview uses unchanged body master without hand delta.');
+ await previous(shop).locator('[data-dance-preview="itsme-new-A"]').click();await expectCast(['itsme-new-A']);assert.ok(!requests.some(x=>x.includes('/itsme-connected/A.rotation')));console.log('Previous V2 preview uses unchanged body master without hand delta.');
  for(const role of ['A','B','C','D','E']){
   await row.locator('[data-dance-preview="itsme-hands-'+role+'"]').click();
   await expectCast(['itsme-hands-'+role]);
@@ -132,6 +133,11 @@ try{
  await expectCast(['itsme-hands-E','itsme-hands-C']);
  await row.getByRole('button',{name:'5인 군무',exact:true}).click();
  await expectCast(['itsme-hands-A','itsme-hands-B','itsme-hands-C','itsme-hands-D','itsme-hands-E']);
+ for(const t of [3.10,4.53,5.97,6.5,19.93,20.17,22.3,22.87,23.1,60]){
+   await shop.locator('.dance-transport input[type=range]').evaluate((el,t)=>{el.value=String(t);el.dispatchEvent(new Event('input',{bubbles:true}));},t);
+   await af.waitForFunction(t=>{const s=window.__shopActors();return s.time>=t-.15&&s.time<t+4&&s.actors.length===5&&s.actors.every(a=>a.skinned);},t,{timeout:10000});
+ }
+ console.log('Exact connected review timestamps and unchanged tail seek passed.');
  await shop.locator('.dance-transport input[type=range]').evaluate(el=>{el.value='138.8';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await af.waitForFunction(()=>{const s=window.__shopActors();return s.time>=138.7&&s.actors.length===5;},null,{timeout:10000});
  console.log('Test shop: all solos, selectable duet, 5 unique roles, transport and no world clones.');
@@ -189,7 +195,7 @@ try{
  }
  inv=await adminDance();
  assert.equal(await hidden(inv).getByRole('button',{name:'5인 v2',exact:true}).count(),0);
- assert.equal(await retired(inv).count(),0);assert.equal(await hidden(inv).count(),1);assert.equal(await previous(inv).count(),1);assert.ok(['A','B','C','D','E'].every(r=>requests.some(x=>x.includes('/itsme-hands/'+r+'.hands'))));
+ assert.equal(await retired(inv).count(),0);assert.equal(await hidden(inv).count(),1);assert.equal(await previous(inv).count(),1);assert.ok(['A','B','C','D','E'].every(r=>requests.some(x=>x.includes('/itsme-connected/'+r+'.rotation'))));
  assert.deepEqual(errors,[]);
  console.log('Verified locked public visibility and retained paid NEON shop; admin preview, solo, duet and five unique roles at source tail.');
 }finally{await browser.close();}

@@ -1,6 +1,6 @@
-import {mountLearningSummary} from './arcade-learning-summary.mjs';
-import {mountAchievements} from './arcade-achievements.mjs';
-import {dailyWindow,dailyProgress,DAILY_REWARD} from './daily-arcade-quest.mjs?v=1';
+import {mountLearningSummary} from './arcade-learning-summary.mjs?v=2-daily10';
+import {mountAchievements} from './arcade-achievements.mjs?v=2-daily10';
+import {dailyWindow,dailyProgress,DAILY_REWARD} from './daily-arcade-quest.mjs?v=2';
 import {PLAY_BONUS_GAMES} from './game-play-bonus.js?v=2';
 export function dailyHistory(results,{year,month,now=Date.now()}={}){
  const today=dailyWindow(now).date;

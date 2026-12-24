@@ -1,4 +1,4 @@
-import {createPlayStats} from './game-play-stats.js?v=4';
+import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {COIN_ICON,coinTier,createBalanceCounter,createCoinEffects} from './with-coin-effects.js?v=2';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';

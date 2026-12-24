@@ -1,6 +1,6 @@
 import {PLAY_BONUS_GAMES} from './game-play-bonus.js?v=2';
-import {GROWTH_MODES,normalizeGamePerformance} from './arcade-growth-result.mjs?v=1';
-import {dailyWindow} from './daily-arcade-quest.mjs?v=1';
+import {GROWTH_MODES,normalizeGamePerformance} from './arcade-growth-result.mjs?v=2';
+import {dailyWindow} from './daily-arcade-quest.mjs?v=2';
 const empty=()=>({sessions:0,correct:0,attempted:0,accuracy:null});
 function add(row,p){row.sessions++;row.correct+=p.correct;row.attempted+=p.attempted;row.accuracy=Math.round(100*row.correct/row.attempted);}
 export function learningSummary(results,{since=0,until=Number.MAX_SAFE_INTEGER}={}){

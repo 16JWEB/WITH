@@ -1,7 +1,7 @@
 import {levelProgress} from './player-profile.mjs';
 import {PLAY_BONUS_GAMES} from './game-play-bonus.js?v=2';
-import {dailyWindow,dailyProgress} from './daily-arcade-quest.mjs?v=1';
-import {learningSummary} from './arcade-learning-summary.mjs';
+import {dailyWindow,dailyProgress} from './daily-arcade-quest.mjs?v=2';
+import {learningSummary} from './arcade-learning-summary.mjs?v=2-daily10';
 const names={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
 export function achievementProgress({profile,counts,results,now=Date.now()}){
  const level=levelProgress(profile.totalExp).level,summary=learningSummary(results,{until:now+1}),days=new Map();

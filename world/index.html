@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=itsme-connected-467-283');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=daily-accuracy10-468-284');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -468,9 +468,9 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
    './with-fashion-products.js?v=15-royal-public','./avatar-set-shortcuts.js?v=5',
    './mojiri-dance-admin.js?v=25','./firestarter-audio-admin.js?v=first-use1','./arrest-world-dance-admin.mjs?v=entry-priority-446',
    './original-pmx-local-admin.mjs?v=pmx-native-materials-1','./world-map.mjs?v=16-garden-waygates',
-   './daily-arcade-quest.mjs?v=1','./player-profile.mjs','./daily-arcade-history.mjs?v=3','./photo-mode.mjs?v=2-character-orbit',
+   './daily-arcade-quest.mjs?v=2','./player-profile.mjs','./daily-arcade-history.mjs?v=4-daily10','./photo-mode.mjs?v=2-character-orbit',
    './player-profile.mjs?v=1','./player-profile-hud.mjs?v=2',
-   adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall':'./with-coin.js?v=world-sled-values-274-full-wall',
+   adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall-daily10':'./with-coin.js?v=world-sled-values-274-full-wall-daily10',
    ...(adminWorld?['./with-coin-effects.js?v=2','./dance-contact-pose.mjs?v=1','./pikachu-electric-idle.mjs?v=6']:[])
   ]);
   const entryModules=new Map();
@@ -544,7 +544,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall':'./with-coin.js?v=world-sled-values-274-full-wall');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall-daily10':'./with-coin.js?v=world-sled-values-274-full-wall-daily10');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -1970,7 +1970,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','itsme-connected-467-283');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','daily-accuracy10-468-284');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -2761,13 +2761,13 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function resumeArcadeReaction(){if(!arcadeSpectators)return;releaseArcadeSpectators();if(arcadeLastReaction&&worldAccess()&&cloneFormation)arcadeReturnReaction={kind:arcadeLastReaction,start:performance.now()};arcadeLastReaction=null;}
  window.withWorldBackAction=()=>{const confirmation=document.getElementById('withGameConfirm');if(confirmation?.open){confirmation.close();return true;}const learned=document.getElementById('portalLearnedDialog');if(learned?.open){learned.close();return true;}if(apprenticeDialog?.open){apprenticeDialog.close();return true;}const motion=document.getElementById('motionAcademyDialog');if(motion?.open){motion.close();return true;}if(arcadeUI?.isOpen){arcadeUI.hardwareBack();return true;}const gift=document.getElementById('christmasGiftDialog');if(gift?.open){gift.close();return true;}const wizard=document.getElementById('wizardDialog');if(wizard?.open){wizard.close();return true;}const confirm=document.getElementById('fashionConfirm');if(confirm?.open){if(!confirm.querySelector('[data-yes]')?.disabled)confirm.close();return true;}const shop=document.getElementById('fashionShop');if(shop?.open){if(!confirm?.querySelector('[data-yes]')?.disabled){const subnav=shop.querySelector('.fashion-subnav');if(subnav&&!subnav.hidden)subnav.querySelector('[data-set-back]')?.click();else shop.close();}return true;}const inventory=document.getElementById('avatarInventory');if(inventory?.open){inventory.close();return true;}return false;};
  if(arcade&&worldAccess()){
-  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=ingame-confirm-1':'./abc-arcade-ui.js?v=ingame-confirm-1');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
+  try{const {createArcadeUI}=await import(adminWorld?'./abc-arcade-admin-fx.js?v=ingame-confirm-1-daily10':'./abc-arcade-ui.js?v=ingame-confirm-1-daily10');if(worldAccess())abcUI=createArcadeUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,canAccess:()=>worldAccess()&&isGameHouse,publicRelease:!adminWorld,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('ABC arcade UI unavailable',e);}
  }
  if(catchArcade&&worldAccess()){
-  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=ingame-confirm-1'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
+  try{const [{createWordCatchUI},{createCatchAvatar}]=await Promise.all([import('./word-catch-ui.js?v=ingame-confirm-1-daily10'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())catchUI=createWordCatchUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,winter,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD CATCH UI unavailable',e);}
  }
- if(alchemyArcade&&worldAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=sentence-contrast-1'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
- if(matchingArcade&&worldAccess())try{const [{createWordMatchingUI},{createCatchAvatar}]=await Promise.all([import('./word-matching-ui.js?v=ingame-confirm-1'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())matchingUI=createWordMatchingUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD MATCHING UI unavailable',e);}
+ if(alchemyArcade&&worldAccess())try{const [{createWordAlchemistUI},{createCatchAvatar}]=await Promise.all([import('./word-alchemist-ui.js?v=sentence-contrast-1-daily10'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())alchemyUI=createWordAlchemistUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD ALCHEMIST UI unavailable',e);}
+ if(matchingArcade&&worldAccess())try{const [{createWordMatchingUI},{createCatchAvatar}]=await Promise.all([import('./word-matching-ui.js?v=ingame-confirm-1-daily10'),import('./word-catch-avatar.js?v=3')]);if(worldAccess())matchingUI=createWordMatchingUI({wallet:withCoinWallet,onReaction:recordArcadeReaction,publicRelease:!adminWorld,avatar:createCatchAvatar(T,{renderer,rig,restRig,cloneSkeleton,canAccess:()=>worldAccess()&&isGameHouse}),canAccess:()=>worldAccess()&&isGameHouse,onOpen:()=>{clear();menu(false);window.withInstallArcadeOrientation?.();},onClose:()=>{clear();canvas.focus({preventScroll:true});}});}catch(e){console.warn('WORD MATCHING UI unavailable',e);}
  function uiFor(c){return c&&c===matchingArcade?matchingUI:c&&c===alchemyArcade?alchemyUI:c&&c===catchArcade?catchUI:c&&c===arcade?abcUI:null;}
  function activeArcadeUI(){return matchingUI?.isOpen?matchingUI:alchemyUI?.isOpen?alchemyUI:catchUI?.isOpen?catchUI:abcUI?.isOpen?abcUI:null;}
  arcadeUI={get isOpen(){return !!activeArcadeUI();},get isPlaying(){return !!activeArcadeUI()?.isPlaying;},open(c){try{if(!uiFor(c)||this.isOpen)return false;arcadeLastReaction=null;arcadeReturnReaction=null;prepareArcadeSpectators(c);const result=uiFor(c).open()??false;if(!result&&!this.isOpen)releaseArcadeSpectators();return result;}catch(error){releaseArcadeSpectators();console.error('WITH arcade open failed',error);try{uiFor(c)?.close();}catch{}clear();if(arcadeAction){arcadeAction.textContent='게임 열기 실패 · 다시 시도';arcadeAction.hidden=false;}return false;}},close(){return activeArcadeUI()?.close();},hardwareBack(){return activeArcadeUI()?.hardwareBack()??false;}};
@@ -6757,18 +6757,18 @@ try{
  const dailyNames={'word-catch':'워드 캐치','word-alchemist':'워드 알케미스트','word-matching':'워드 매칭','drop-the-beat':'DROP THE BEAT'};
  let dailyWindow=null;
  try{
-  const daily=await import('./daily-arcade-quest.mjs?v=1');dailyWindow=daily.dailyWindow;
+  const daily=await import('./daily-arcade-quest.mjs?v=2');dailyWindow=daily.dailyWindow;
   const {createPlayerProfileStore}=await import('./player-profile.mjs');
   const profile=createPlayerProfileStore({storage:()=>localStorage,admin:adminWorld,canAccess:worldAccess});
   if(withCoinWallet){
    dailyMapRewards=daily.createDailyArcadeRewards({wallet:withCoinWallet,profile});
-   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=3');
+   const {connectDailyHistorySettings}=await import('./daily-arcade-history.mjs?v=4-daily10');
    connectDailyHistorySettings({stage:document.body,wallet:withCoinWallet,profile,canAccess:worldAccess});
   }
  }catch(error){console.warn('Daily quest integration unavailable',error);}
  function dailyMapEntries(){
   if(!dailyMapResult||!dailyWindow||dailyMapResult.date!==dailyWindow().date)return [{id:'daily-status',title:'일일 퀘스트',state:'active',detail:'오늘의 기록 확인 필요 · 메뉴를 다시 열어 주세요.'}];
-  return dailyMapResult.games.map(g=>({id:'daily-'+g.game,title:'일일 · '+dailyNames[g.game],state:g.complete?'done':'active',detail:g.complete?'200 EXP + 200 위드코인 지급 완료':'NORMAL 이상 · 정확도 50% 이상 · 보상 200 EXP + 200 위드코인',steps:[{label:'오늘의 정상 클리어',value:Math.min(3,g.count),max:3}]}));
+  return dailyMapResult.games.map(g=>({id:'daily-'+g.game,title:'일일 · '+dailyNames[g.game],state:g.complete?'done':'active',detail:g.complete?'200 EXP + 200 위드코인 지급 완료':'NORMAL 이상 · 정확도 '+dailyMapResult.minAccuracyPercent+'% 이상 · 보상 200 EXP + 200 위드코인',steps:[{label:'오늘의 정상 클리어',value:Math.min(3,g.count),max:3}]}));
  }
 
  const loadMap=async id=>{

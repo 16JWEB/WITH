@@ -1,5 +1,5 @@
 import {confirmInGame} from './world-confirmation.mjs?v=1';
-import {createPlayStats} from './game-play-stats.js?v=7';
+import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {MODES,QUESTIONS,createRound,isFever,rewardText} from './word-alchemist-engine.js?v=5';
 import {createMirrorLoader} from './word-alchemist-mirror.js?v=3';
 const ADMIN_BOOK='WITH.admin.word-alchemist.book.v1',PUBLIC_BOOK='WITH.world.word-alchemist.book.v1';

@@ -1,5 +1,5 @@
 import {confirmInGame} from './world-confirmation.mjs?v=1';
-import {createPlayStats} from './game-play-stats.js?v=7';
+import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {rewardText} from './arcade-combo-reward.js?v=1';
 import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery,isFever,maxReward} from './word-catch-engine.js?v=7';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);

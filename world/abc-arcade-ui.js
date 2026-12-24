@@ -1,5 +1,5 @@
 import {createLearningStore,LEARNING_MODES} from './abc-learning.js?v=1';
-import {createPlayStats} from './game-play-stats.js?v=7';
+import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 // Released world arcade and authenticated test arcade reward settlement.
 import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=5';
 export const ARCADE_MODES=Object.freeze([

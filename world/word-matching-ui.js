@@ -1,5 +1,5 @@
 import {confirmInGame} from './world-confirmation.mjs?v=1';
-import {createPlayStats} from './game-play-stats.js?v=7';
+import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {LEVELS,preparePool,createMatching} from './word-matching-engine.js?v=6';
 import {createMatchingEffects} from './word-matching-effects.js?v=4';
 import {MODES,rewardFor,matchingBreakdown,createMatchingHistory,createMatchingRewards,isFever,rewardText,accuracy,matchingMastery} from './word-matching-progress.js?v=6';

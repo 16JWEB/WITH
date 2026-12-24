@@ -1,6 +1,6 @@
 // Shared coordinates for the real sled course, two station platforms and the clear cable corridor.
 // Cabin travels north in a separate eastern strip; the top disembark door faces west.
-export const SLED_STATION=Object.freeze({x:-48.5,z:-58.5,topX:-50.2,topZ:-100.5,topFloor:13.2,landingX:-61.5,landingZ:-100.5,seconds:3});
+export const SLED_STATION=Object.freeze({x:-48.5,z:-58.5,topX:-50.2,topZ:-100.5,topFloor:13.2,landingX:-61.5,landingZ:-100.5,seconds:2});
 export const SLED_FINISH=Object.freeze({x:-57,z:-54.7,heading:1.0});
 export const SLED_WALK_EXIT=Object.freeze({x:-48.8,z:-52.8,heading:1.0});
 export const SLED_HALF_WIDTH=3.25;

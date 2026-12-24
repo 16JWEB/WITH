@@ -1,8 +1,8 @@
 
 import { COIN_ICON } from './with-coin-effects.js?v=2';
 import {createFieldCoinFaceTexture} from './firestarter-preview-coins.js?v=1';
-import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT,SLED_SPECIAL_PICKUP_TIME } from './winter-sled-admin.mjs?v=14-swept-special';
-import {SLED_HALF_WIDTH,SLED_FINISH,SLED_WALK_EXIT,trailPoint} from './winter-sled-layout.mjs?v=2';
+import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT,SLED_SPECIAL_PICKUP_TIME } from './winter-sled-admin.mjs?v=15-double-speed-half-payout';
+import {SLED_HALF_WIDTH,SLED_FINISH,SLED_WALK_EXIT,trailPoint} from './winter-sled-layout.mjs?v=3-gondola2';
 export {SLED_HALF_WIDTH,SLED_FINISH,SLED_WALK_EXIT};
 export const SLED_COURSE_POINTS=Object.freeze(Array.from({length:13},(_,i)=>Object.freeze(trailPoint(i/12))));
 export function courseProgress(seconds){

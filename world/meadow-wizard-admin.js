@@ -146,7 +146,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
  for(const d of [-1,1]){for(let j=0;j<3;j++){const a=d*(.50+j*.35),o=star(hat,'gold',Math.sin(a)*.49,.19+j*.018,Math.cos(a)*.421,.039);o.rotation.y=a;} }
  oval(hat,'fur',.45,.77,-.067,.14,.14,.14);
  // Retain the original staff as a fallback if the prop cannot load.
- const staff=new T.Group();staff.position.set(.71,.024,.29);staff.rotation.z=-.055;root.add(staff);
+ const staff=new T.Group();staff.name='Santa Polaris staff mount';staff.position.set(-.71,.024,.29);staff.rotation.z=.055;root.add(staff);
  const shaft=mesh(staff,cyl,'wood',0,1.15,0);shaft.scale.set(.049,2.3,.049);
  for(const [y,r,h] of [[.07,.078,.13],[.23,.064,.12],[1.0,.068,.13],[2.15,.095,.18],[2.30,.11,.08]]){const band=mesh(staff,cyl,'gold',0,y,0);band.scale.set(r,h,r);}
  const hoop=mesh(staff,new T.TorusGeometry(.265,.026,compact?8:12,compact?28:44),'gold',0,2.56,0);
@@ -182,7 +182,7 @@ export function buildMeadowWizard(T,{compact=false,spawn,obstacles=[],roads=[],l
     }
    });
    staff.add(scene);
-   staff.position.x-=.105;
+   staff.position.x+=.105;
    for(const mesh of oldStaffMeshes)mesh.visible=false;
    root.userData.santaStaff='polaris-a';
    return true;
@@ -232,7 +232,7 @@ export function placeSantaAppearance(T,root,formerBody,staff,appearance){
  fit.position.set(-(bounds.min.x+bounds.max.x)*.5*scale,-bounds.min.y*scale,0);
  fit.add(appearance);root.add(fit);
  formerBody.visible=false;
- staff.position.set(.68,.024,.22);
+ staff.position.set(-.68,.024,.22);
  root.userData.santaAppearance='upright-v2';
  return true;
 }

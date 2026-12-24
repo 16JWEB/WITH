@@ -1,6 +1,8 @@
-import {SLED_COIN_COUNT,SLED_REWARD_CAP,assignSledValues} from './winter-sled-values.mjs?v=1';
+import {SLED_COIN_COUNT,SLED_RAW_REWARD_CAP,SLED_PAYOUT_RATE,assignSledValues} from './winter-sled-values.mjs?v=2';
 export const SLED_SECONDS=30,SLED_COIN_CAP=SLED_COIN_COUNT,SLED_MOUND_COUNT=15;
-import {SLED_STATION,SLED_PLATFORM,SLED_TERRACE,sledCabinClearance,sledBoardPoint,canSledSummitWalk} from './winter-sled-layout.mjs?v=2';
+export const SLED_FAST_COURSE_RATE=6,SLED_FAST_STEER_COURSE=.8;
+export const SLED_FAST_SECONDS=SLED_SECONDS/SLED_FAST_COURSE_RATE;
+import {SLED_STATION,SLED_PLATFORM,SLED_TERRACE,sledCabinClearance,sledBoardPoint,canSledSummitWalk} from './winter-sled-layout.mjs?v=3-gondola2';
 export {SLED_STATION,sledBoardPoint,canSledSummitWalk,sledCabinClearance};
 const lanes=[-.62,0,.62];
 export function newSledRun(id,{fast=false,values=false}={}){
@@ -21,7 +23,7 @@ export function newSledRun(id,{fast=false,values=false}={}){
  // reachable contact points inside the original 1-coin hit region; all values
  // can then be reached without changing actual steering speed or ride time.
  const aim=rows.map((r,i)=>{const x=lanes[r.lane];return x?x-Math.sign(x)*.215:.215*Math.sign((lanes[rows[i-1]?.lane]||0)+(lanes[rows[i+1]?.lane]||0));});
- const gaps=rows.slice(1).map((r,i)=>fast?Math.max(.24,Math.abs(aim[i+1]-aim[i])/.8+.04):Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
+ const gaps=rows.slice(1).map((r,i)=>fast?Math.max(.24,Math.abs(aim[i+1]-aim[i])/SLED_FAST_STEER_COURSE+.04):Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
  rows.forEach((r,i)=>{if(i)at+=scale*gaps[i-1];objects.push({at,x:lanes[r.lane],coin:true,value:1});if(!fast&&r.mound!==null)objects.push({at,x:lanes[r.mound],coin:false});});
  if(values)assignSledValues(objects.filter(o=>o.coin),()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;});
  return {id,t:0,x:0,coins:0,reward:0,hits:0,stun:0,done:false,objects,fast,values};
@@ -41,15 +43,19 @@ function specialPickup(o,prior,t,priorX,x){
 }
 export function stepSled(s,dt,steer){
  if(s.done||!Number.isFinite(dt)||dt<=0)return;
- const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?3:1));s.stun=Math.max(0,s.stun-dt);
- s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?2.4:s.stun?.65:1.55)*(s.fast?(s.t-prior)/3:s.t-prior)));
+ const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?SLED_FAST_COURSE_RATE:1));s.stun=Math.max(0,s.stun-dt);
+ s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?SLED_FAST_STEER_COURSE:s.stun?.65:1.55)*(s.t-prior)));
  for(const o of s.objects)if(!o.hit&&(s.fast&&o.coin&&o.value>1?specialPickup(o,prior,s.t,priorX,s.x):prior<o.at&&s.t>=o.at&&Math.abs((s.fast?priorX+(s.x-priorX)*(o.at-prior)/(s.t-prior):s.x)-o.x)<(o.coin?.23:.28))){
   o.hit=true;if(o.coin){s.coins++;s.reward+=(o.value??1);}else{s.hits++;s.stun=.65;}
  }
  s.done=s.t===SLED_SECONDS;
 }
+export function currentSledPayout(s){
+ const raw=Math.max(0,Math.min(s.values?SLED_RAW_REWARD_CAP:SLED_COIN_CAP,s.reward??s.coins));
+ return Math.floor(raw*(s.fast?SLED_PAYOUT_RATE:1));
+}
 export function completedSledReward(s){
- return s.done&&s.t===SLED_SECONDS?Math.max(0,Math.min(s.values?SLED_REWARD_CAP:SLED_COIN_CAP,s.reward??s.coins)):0;
+ return s.done&&s.t===SLED_SECONDS?currentSledPayout(s):0;
 }
 
 // Bake the immutable opaque facade into local-space material/shadow batches.
@@ -219,16 +225,16 @@ export function mountWinterSled({eligible,wallet,fast=false,values=false,onClose
  const reset=()=>{held.clear();pointers.clear();walkHeld.clear();walkPointers.clear();walkStickId=null;walkKnob.style.transform='translate(-50%,-50%)';lookDrag=null;};
  function display(){
   coinIcon.hidden=phase!=='run'&&phase!=='result';
-  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?3:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+(values?' · 획득 '+round.reward+' / '+SLED_REWARD_CAP:'')+(fast?'':' · 충돌 '+round.hits):caption[phase];
+  status.textContent=phase==='run'?'남은 시간 '+Math.ceil((SLED_SECONDS-round.t)/(fast?SLED_FAST_COURSE_RATE:1))+'초 · 코인 '+round.coins+' / '+SLED_COIN_CAP+((values||fast)?' · 예상 보상 '+currentSledPayout(round)+' / '+Math.floor((values?SLED_RAW_REWARD_CAP:SLED_COIN_CAP)*(fast?SLED_PAYOUT_RATE:1)):'')+(fast?'':' · 충돌 '+round.hits):caption[phase];
   action.hidden=['run','ascent','mount'].includes(phase);walkPad.hidden=phase!=='summit'||age<.60||!matchMedia('(any-pointer:coarse)').matches;left.hidden=right.hidden=phase!=='run';
   action.disabled=phase==='result'&&payment===null||phase==='summit'&&age<.60;
   action.textContent=phase==='boarding'?'곤돌라 타기':phase==='summit'?'썰매 타기':'다시 타기';
-  if(phase==='boarding')note.textContent=fast?'곤돌라 3초 상승 후 썰매로 10초간 달려요.':'곤돌라로 정상에 올라 30초간 달려요.';
+  if(phase==='boarding')note.textContent=fast?'곤돌라 '+SLED_STATION.seconds+'초 상승 후 썰매로 '+SLED_FAST_SECONDS+'초간 달려요.':'곤돌라로 정상에 올라 30초간 달려요.';
   if(phase==='ascent')note.textContent='설원을 따라 정상까지 이동 중 · 화면을 드래그해 둘러보기';
   if(phase==='summit')note.textContent='WASD / 방향키 또는 조이스틱으로 둘러보고, 썰매 타기를 눌러 시작하세요.';
   if(phase==='mount')note.textContent='썰매 출발 지점으로 이동 중';
-  if(phase==='run')note.textContent=fast?'완주하면 실제로 모은 코인만큼 지급돼요.':'완주하면 실제로 모은 코인만큼 지급돼요. 충돌하면 조작이 느려져요.';
-  if(phase==='result')note.textContent='코인 '+round.coins+'개'+(values?' · 획득 '+round.reward+' 위드코인':'')+(fast?' · ':' · 충돌 '+round.hits+'회 · ')+(payment===null?'정산 중':payment);
+  if(phase==='run')note.textContent=fast?'완주하면 모은 코인 액면가 합계의 '+Math.round(SLED_PAYOUT_RATE*100)+'% 지급 (소수점 버림)':'완주하면 실제로 모은 코인만큼 지급돼요. 충돌하면 조작이 느려져요.';
+  if(phase==='result')note.textContent='코인 '+round.coins+'개'+(values||fast?' · 액면 합계 '+round.reward:'')+(fast?' · '+Math.round(SLED_PAYOUT_RATE*100)+'% 정산 · ':' · 충돌 '+round.hits+'회 · ')+(payment===null?'정산 중 ('+completedSledReward(round)+'코인)':payment);
  }
  function go(next){phase=next;age=0;reset();if(next==='ascent'){lookYaw=0;lookPitch=0;}d.setAttribute('data-world-view','');d.toggleAttribute('data-sled-run',next==='run');d.toggleAttribute('data-sled-summit',next==='summit');onPhase(next);display();if(!action.hidden&&!action.disabled)action.focus({preventScroll:true});}
  function loop(now){
@@ -269,5 +275,5 @@ export function mountWinterSled({eligible,wallet,fast=false,values=false,onClose
  action.onclick=()=>{if(phase==='boarding'||phase==='result')go('ascent');else if(phase==='summit'){
   mountSeconds=Math.max(.25,Math.min(3,mountDuration()));go('mount');
  }};
- return Object.freeze({get active(){return d.open;},get phase(){return phase;},get round(){return round;},get phaseAge(){return age;},get lookYaw(){return lookYaw;},get lookPitch(){return lookPitch;},get walkVector(){const v=[...walkHeld].map(k=>walkKeys.get(k)).concat([...walkPointers.values()]);return v.reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);},get mountProgress(){return phase==='mount'?Math.min(1,age/mountSeconds):0;},get summitProgress(){return phase==='mount'?1:phase==='summit'?Math.min(1,age/.60):0;},get ascentProgress(){return phase==='summit'||phase==='mount'?1:Math.min(1,age/SLED_STATION.seconds);},open(){if(d.open||!eligible()||document.querySelector('dialog[open]'))return false;previous=0;go('boarding');d.showModal();action.focus();raf=requestAnimationFrame(loop);return true;}});
+ return Object.freeze({get active(){return d.open;},get phase(){return phase;},get round(){return round;},get phaseAge(){return age;},get lookYaw(){return lookYaw;},get lookPitch(){return lookPitch;},get walkVector(){const v=[...walkHeld].map(k=>walkKeys.get(k)).concat([...walkPointers.values()]);return v.reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]);},get mountProgress(){return phase==='mount'?Math.min(1,age/mountSeconds):0;},get summitProgress(){return phase==='mount'?1:phase==='summit'?Math.min(1,age/.60):0;},get ascentProgress(){return phase==='summit'||phase==='mount'?1:Math.min(1,age/SLED_STATION.seconds);},open(){if(d.open||!eligible()||document.querySelector('dialog[open]'))return false;previous=0;go(fast?'ascent':'boarding');d.showModal();(fast?q('[data-exit]'):action).focus();raf=requestAnimationFrame(loop);return true;}});
 }

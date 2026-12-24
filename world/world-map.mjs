@@ -1,3 +1,4 @@
+import {SANTA_TARGET} from './santa-polymorph.mjs?v=admin-complete3-target3';
 // WITH world map: north = -Z, east = +X. No travel or save-state mutations.
 const NS='http://www.w3.org/2000/svg';
 const make=(tag,attrs={},text)=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(text!=null)el.textContent=text;return el;};
@@ -24,7 +25,7 @@ export function indoorMapPosition(id,houseId,{layout,square,winterSpecs={}}){
  return p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?{x:p.x,z:p.z}:null;
 }
 // Read-only quest journal. Unknown records are never shown as completed.
-export function worldQuestEntries({portal,giftOpened,giftOwned,poly,counts,games=[],target=5,disciple}={}){
+export function worldQuestEntries({portal,giftOpened,giftOwned,poly,counts,games=[],target=SANTA_TARGET,disciple}={}){
  const entry=(id,title,state,detail,extra={})=>({id,title,state,detail,...extra});
  const rows=[entry('portal','순간이동 마법서',portal==='learned'?'done':portal==='received'?'active':'new',portal==='learned'?'순간이동 스킬 습득 완료':portal==='received'?'인벤토리에서 마법서를 읽으세요.':'바람의 정원 · 마법사 산타')];
  rows.push(entry('gift','별빛 환영 선물',giftOpened||giftOwned?'done':portal==='learned'?'active':'new',giftOpened?'크리스마스 선물상자 수령 완료':giftOwned?'기존 보유 보상 인정':'크리스마스 마을 · 중앙 트리 앞'+(portal==='learned'?'':' · 순간이동 습득 후')));

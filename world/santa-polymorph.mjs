@@ -1,5 +1,5 @@
 // Santa's second quest. Completed-round counters are read from the existing wallet.
-export const SANTA_TARGET=5;
+export const SANTA_TARGET=3;
 export const SANTA_GAMES=Object.freeze([['drop-the-beat','DROP THE BEAT'],['word-catch','워드 캐치'],['word-alchemist','워드 알케미스트'],['word-matching','워드 매칭']]);
 export function createSantaQuest({admin=false,canAccess,canTest=()=>false,storage=()=>localStorage,readGame}){
  const key='WITH.'+(admin?'admin.':'')+'world.santa-poly.v1',testKey=key+'.test-complete',valid=['none','accepted','received','learned'];

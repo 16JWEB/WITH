@@ -21,7 +21,7 @@ try{browser=await chromium.launch({channel:'chrome',headless:true,args:['--enabl
  await page.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('three@0.170.0/')){try{return r.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join(process.env.THREE_PATH,u.pathname.split('three@0.170.0/')[1]))});}catch{}}return r.abort();});
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE',e.message)});page.on('console',m=>{if(/Waygate|Shader Error|World map unavailable|world recovery/i.test(m.text()))console.log('CONSOLE',m.text())});
  await page.goto(origin+'/waygate-test?'+(garden?'garden&':'')+(pub?'public&':'')+(process.argv.includes('--locked')?'locked':''));const f=page.frameLocator('iframe');
- await f.locator('#loading[hidden]').waitFor({state:'attached',timeout:65000});assert.equal(await f.locator('#worldVersionNumber').textContent(),pub?'2.79':'4.63');
+ await f.locator('#loading[hidden]').waitFor({state:'attached',timeout:65000});assert.equal(await f.locator('#worldVersionNumber').textContent(),pub?'2.80':'4.64');
  const sites=JSON.parse(await f.locator('#stage').getAttribute('data-waygate-sites'));console.log('SITES',JSON.stringify(sites));assert.equal(sites.length,5);
  await f.locator('#worldMenuToggle').click();await f.locator('#worldMapToggle').click();const map=f.locator('#withWorldMap');
  await map.locator('[data-waygate]').first().waitFor();assert.equal(await map.locator('[data-waygate]').count(),5);
@@ -29,8 +29,9 @@ try{browser=await chromium.launch({channel:'chrome',headless:true,args:['--enabl
  else{
  if(process.env.WAYGATE_SHOTS)await page.screenshot({path:path.join(process.env.WAYGATE_SHOTS,mobile?(garden?'garden-map-mobile.png':'waygate-map-mobile.png'):(garden?'garden-map.png':'waygate-map.png'))});
  for(const id of (process.argv.includes('--all')?sites.map(s=>s.id):[process.env.WAYGATE_TARGET||(garden?'garden':'plaza')])){
- const dest=sites.find(p=>p.id===id);const marker=map.locator('[data-waygate='+id+']');if(mobile)await marker.tap();else await marker.click();await page.waitForTimeout(2400);if(process.env.WAYGATE_SHOTS)await page.screenshot({path:path.join(process.env.WAYGATE_SHOTS,'waygate-cast-'+id+(mobile?'-mobile':'')+'.png')});
- await page.waitForFunction(()=>document.querySelector('iframe').contentWindow.location.search.includes('arrival=portal'),null,{timeout:20000}).catch(()=>{});
+ await f.locator('#stage').evaluate(el=>el.dataset.worldInstance='unchanged');const dest=sites.find(p=>p.id===id);const marker=map.locator('[data-waygate='+id+']');if(mobile)await marker.tap();else await marker.click();await page.waitForTimeout(2400);if(process.env.WAYGATE_SHOTS)await page.screenshot({path:path.join(process.env.WAYGATE_SHOTS,'waygate-cast-'+id+(mobile?'-mobile':'')+'.png')});
+ await page.waitForFunction(({pub,x,z})=>{const w=document.querySelector('iframe').contentWindow;w.withSaveCheckpoint?.();const c=JSON.parse(localStorage.getItem(pub?'WITH.world.checkpoint.v1':'WITH.admin.world.checkpoint.v1'));return c&&Math.hypot(c.position.x-x,c.position.z-z)<.2},{pub,x:dest.x,z:dest.z},{timeout:20000});
+ assert.equal(await f.locator('#stage').evaluate(el=>el.dataset.worldInstance),'unchanged','Same map must keep the original world document');
  await f.locator('#loading[hidden]').waitFor({state:'attached',timeout:65000});await page.waitForTimeout(1800);
  const checkpoint=await page.evaluate(pub=>{const w=document.querySelector('iframe').contentWindow;w.withSaveCheckpoint?.();return JSON.parse(localStorage.getItem(pub?'WITH.world.checkpoint.v1':'WITH.admin.world.checkpoint.v1'));},pub);console.log('ARRIVED',id,checkpoint.position);
  assert.ok(Math.hypot(checkpoint.position.x-dest.x,checkpoint.position.z-dest.z)<.2);

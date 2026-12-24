@@ -1,7 +1,7 @@
 import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {COIN_ICON,coinTier,createBalanceCounter,createCoinEffects} from './with-coin-effects.js?v=2';
 // Released world arcade and authenticated test arcade reward settlement.
-import {ABC_BASE,createAbcRewardSession} from './abc-reward.js?v=3';
+import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=arcade-payout-20261224';
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),
@@ -63,10 +63,11 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   try{effects.play({amount:result.amount,from,to:{x:tr.left+tr.width/2,y:tr.top+tr.height/2},audioContext});}catch{}
  }
  const colors=['#397651','#3267a0','#ac631d','#ab3838'];
- for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small><small>기본 최대 '+ABC_BASE[m.id]+' 위드코인</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
+ for(const [i,m] of ARCADE_MODES.entries()){const b=document.createElement('button');b.type='button';b.className='arc-mode';b.dataset.mode=m.id;b.style.setProperty('--mode',colors[i]);b.innerHTML='<strong>'+m.icon+' '+m.name+'</strong><span>'+m.speed+'</span><small>'+m.description+'</small><small>최대 '+ABC_MAX[m.id]+' 위드코인</small>';b.addEventListener('click',()=>launch(m.id));grid.append(b);}
  const playStats=createPlayStats({game:'drop-the-beat',publicRelease,wallet,menu:picker,anchor:picker.querySelector('p')});
  const allowed=child=>!!frame&&dialog.open&&!!mode&&canAccess()&&frame.contentWindow===child;
  window.withGameAccess=(kind,child)=>(kind==='arcade'||!publicRelease&&kind==='test')&&allowed(child);
+ window.withArcadeRewardPreview=(child,score)=>allowed(child)?previewAbcReward(mode.id,score):null;
  window.withArcadeSession=child=>allowed(child)?{mode:mode.id,name:mode.name,preview:false,publicRelease}:null;
  window.withArcadeReady=child=>{if(!allowed(child))return false;ready=true;error.hidden=true;return true;};
  window.withArcadeFinished=async(child,id,score)=>{
@@ -74,9 +75,9 @@ export function createArcadeUI({canAccess,onOpen,onClose,wallet=null,publicRelea
   const f=frame;settling=true;status.textContent='게임 완료 · 보상 확인 중…';
   const promise=rewards.finish(id,score);syncBack();
   const result=await promise;
-  let bonus=0;if(result.ok){try{bonus=await playStats.complete(id,mode.id);}catch{if(frame===f&&allowed(child)){settling=false;syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
+  let bonus=0,experience=0;if(result.ok&&mode.id!=='practice'&&score.hits>0){try{bonus=await playStats.complete(id,mode.id,{correct:score.hits,attempted:26+score.wrong});experience=playStats.lastExp;}catch{if(frame===f&&allowed(child)){settling=false;syncBack();status.textContent='플레이 보너스 저장 실패 · 다시 시도해 주세요.';}return {ok:false,code:'storage'};}}
   if(frame===f&&allowed(child)){if(result.ok)onReaction?.(result.eligible?'success':'failure');settling=false;try{flyReward(f,result,id);}catch{}finally{syncBalance(wallet?.snapshot??latest);syncBack();}status.textContent=result.ok?(result.eligible?'위드코인 +'+result.amount.toLocaleString('ko-KR')+' 획득 · 저장 완료':'게임 완료 · 획득 코인 없음'):'보상 저장 실패 · 결과 화면에서 다시 시도하세요.';if(bonus)status.textContent+=' · 10회 플레이 보너스 +'+bonus+'코인!';}
-  return result;
+  return result.ok?{...result,playBonus:bonus,experience}:result;
  };
  window.withArcadeBegin=child=>{if(!allowed(child)||!ready)return null;const id=rewards.begin(mode.id);playStats.start();return id;};
  window.withArcadeStarted=child=>{if(!allowed(child)||!rewards.reset())return false;stopEffects();shownRun=null;status.textContent=mode.id==='practice'?'기존 연습 모드':mode.speed+' 연속 재생';return true;};

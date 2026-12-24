@@ -1,4 +1,4 @@
-import {isFever,matchingMastery} from './word-matching-progress.js?v=6';
+import {isFever,matchingMastery} from './word-matching-progress.js?v=arcade-payout-20261224';
 // Pure matching engine. Source vocabulary remains unchanged.
 export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고등'});
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');

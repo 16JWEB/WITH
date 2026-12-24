@@ -1,12 +1,15 @@
+import {ROUND_CAPS,scaleParts,scaledRate} from './arcade-payout-policy.mjs?v=arcade-payout-20261224';
 // WORD CATCH: deterministic round rules, data normalization and per-word history.
-const modeConfig=(label,count,life,fall,coin,fever,tiers)=>Object.freeze({label,count,life,fall,coin,fever,tiers:Object.freeze(tiers.map(Object.freeze))});
-export const MODES=Object.freeze({normal:modeConfig('노말',12,7,16,1,3,[[3,4],[6,6],[9,8],[12,12]]),hard:modeConfig('하드',18,6,12,1.5,4,[[5,8],[9,12],[14,18],[18,24]]),hell:modeConfig('헬',25,5,9,2,5,[[7,10],[13,16],[19,24],[25,35]])});
+const modeConfig=(label,count,life,fall,coin,fever,tiers,cap)=>Object.freeze({label,count,life,fall,coin,fever,cap,tiers:Object.freeze(tiers.map(Object.freeze))});
+export const MODES=Object.freeze({normal:modeConfig('노말',12,7,16,1,3,[[3,4],[6,6],[9,8],[12,12]],ROUND_CAPS.catch.normal),hard:modeConfig('하드',18,6,12,1.5,4,[[5,8],[9,12],[14,18],[18,24]],ROUND_CAPS.catch.hard),hell:modeConfig('헬',25,5,9,2,5,[[7,10],[13,16],[19,24],[25,35]],ROUND_CAPS.catch.hell)});
 export const isFever=combo=>Number.isSafeInteger(combo)&&combo>=5&&combo%5<3;
-export const maxReward=m=>Math.floor(m.count*m.coin)+m.tiers.reduce((n,[,coins])=>n+coins,0)+Array.from({length:m.count},(_,i)=>i+1).filter(isFever).length*m.fever;
+const oldMaxReward=m=>Math.floor(m.count*m.coin)+m.tiers.reduce((n,[,coins])=>n+coins,0)+Array.from({length:m.count},(_,i)=>i+1).filter(isFever).length*m.fever;
+export const maxReward=m=>m.cap;
+export const rewardRate=(n,m)=>scaledRate(n,oldMaxReward(m),m.cap);
 export function rewardBreakdown(score,best,feverHits,m,completed=true){
  if(!completed)return {base:0,comboBonus:0,feverBonus:0,amount:0};
  const base=Math.floor(score*m.coin),comboBonus=m.tiers.reduce((n,[threshold,coins])=>best>=threshold?n+coins:n,0),feverBonus=feverHits*m.fever;
- return {base,comboBonus,feverBonus,amount:base+comboBonus+feverBonus};
+ const {raw,...scaled}=scaleParts({base,comboBonus,feverBonus},oldMaxReward(m),m.cap);return scaled;
 }
 export const LEVELS=Object.freeze({elementary:'초등',middle:'중등',high:'고등'});
 export const normalize=s=>String(s??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');

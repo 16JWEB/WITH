@@ -1,7 +1,7 @@
 import {confirmInGame} from './world-confirmation.mjs?v=1';
 import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 import {rewardText} from './arcade-combo-reward.js?v=1';
-import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery,isFever,maxReward} from './word-catch-engine.js?v=7';
+import {MODES,LEVELS,normalize,wordPool,createRound,createWordHistory,updateRecord,wordMastery,isFever,maxReward,rewardRate} from './word-catch-engine.js?v=arcade-payout-20261224';
 const ROOT=new URL('../data/jini-vocabulary/',import.meta.url);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function createLanePicker(random=Math.random){
@@ -65,7 +65,7 @@ export function createWordCatchUI({wallet,canAccess,onOpen,onClose,avatar=null,w
  let bookLevel='all',bookPool=[],page=0,only=false,weakOnly=false,cardView=false,bookById=new Map(),reviewSession=null;const textCache=new Map();let cramped=false,layoutOverflow=false,speechEpoch=0;
  const playStats=createPlayStats({game:'word-catch',publicRelease,wallet,menu,anchor:menu.querySelector('p')});
  function show(p){if(p==='playing')playStats.start(false);else playStats.stop();if(p!=='playing')avatar?.dispose();phase=p;menu.hidden=p!=='menu';play.hidden=p!=='playing';result.hidden=p!=='result';collection.hidden=p!=='collection';$('[data-review]').hidden=p!=='review';if(p!=='review'&&p!=='collection'&&!(p==='result'&&round?.state.reason!=='abort'))stopSpeech();$('[data-menuhead]').hidden=p==='playing';dialog.classList.toggle('wc-playing',p==='playing');if(p!=='playing'){dialog.style.height='';dialog.style.top='';dialog.classList.remove('wc-touch');keyboard.hidden=true;input.readOnly=false;input.tabIndex=0;touchKeyboard=false;}}
- function choose(){for(const [sel,value] of [['[data-level]',level],['[data-mode]',mode]])for(const b of $$(sel+' button'))b.setAttribute('aria-pressed',String(b.dataset.value===value));const m=MODES[mode];$('[data-reward-guide]').textContent='위드코인 · 단어당 ×'+m.coin+' · 최고 콤보 보너스 · 5콤보마다 3정답 피버 +'+m.fever+' · 최대 '+maxReward(m)+'코인 · 초/중/고 '+({normal:'6/4/2',hard:'5/7/6',hell:'4/9/12'}[mode])+'개';}
+ function choose(){for(const [sel,value] of [['[data-level]',level],['[data-mode]',mode]])for(const b of $$(sel+' button'))b.setAttribute('aria-pressed',String(b.dataset.value===value));for(const b of $$('[data-mode] button')){const q=MODES[b.dataset.value];b.querySelector('small').textContent=q.count+'개 · 목숨 '+q.life+' · 최대 '+q.cap+'코인';}const m=MODES[mode];$('[data-reward-guide]').textContent='위드코인 · 단어당 약 ×'+rewardRate(m.coin,m)+' · 최고 콤보 보너스 · 5콤보마다 3정답 피버 약 +'+rewardRate(m.fever,m)+' · 최대 '+maxReward(m)+'코인 (합산 반올림) · 초/중/고 '+({normal:'6/4/2',hard:'5/7/6',hell:'4/9/12'}[mode])+'개';}
  choose();
  for(const b of $$('[data-level] button'))b.onclick=()=>{if(!busy){level=b.dataset.value;choose();}};
  for(const b of $$('[data-mode] button'))b.onclick=()=>{if(!busy){mode=b.dataset.value;choose();}};

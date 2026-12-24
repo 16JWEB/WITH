@@ -1,7 +1,7 @@
 import {createLearningStore,LEARNING_MODES} from './abc-learning.js?v=1';
 import {createPlayStats} from './game-play-stats.js?v=8-daily10';
 // Released world arcade and authenticated test arcade reward settlement.
-import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=5';
+import {ABC_MAX,createAbcRewardSession,previewAbcReward} from './abc-reward.js?v=arcade-payout-20261224';
 export const ARCADE_MODES=Object.freeze([
  Object.freeze({id:'practice',name:'연습',speed:'기존 설정',description:'글자가 도착하면 멈춰서 입력을 기다려요.',icon:'♪'}),
  Object.freeze({id:'normal',name:'노말',speed:'1.0×',description:'연속 재생 · 기본 속도',icon:'★'}),

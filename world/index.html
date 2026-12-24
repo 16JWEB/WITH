@@ -450,7 +450,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import('./with-world-version.mjs?v=with-winter-perf-465-281');
+ const {WORLD_VERSION}=await import('./with-world-version.mjs?v=with-sled-contact-466-282');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -576,7 +576,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
    winter&&adminWorld?'./game-house-admin.js?v=7':'./game-house-release.js?v=2',
    adminWorld&&!winter?'./weather-time.js?v=5':'./weather-time.js?v=4',
    './motion-academy-admin.js?v=2',
-   ...(winter?['./starlight-canal.mjs?v=14-house-swap','./winter-sled-layout.mjs?v=2','./winter-sled-admin.mjs?v=13-batched-facade','./winter-sled-course.mjs?v=8-batched-facade']:['./meadow-wizard-admin.js?v=polaris-a1-grounded1',adminWorld?'./lake-audio-admin.js?v=3':'./lake-audio-release.js?v=1']),
+   ...(winter?['./starlight-canal.mjs?v=14-house-swap','./winter-sled-layout.mjs?v=2','./winter-sled-admin.mjs?v=14-swept-special','./winter-sled-course.mjs?v=9-swept-special']:['./meadow-wizard-admin.js?v=polaris-a1-grounded1',adminWorld?'./lake-audio-admin.js?v=3':'./lake-audio-release.js?v=1']),
    ...(adminWorld?['./with-field-coins.js?v=4']:[])
   ]);
   const waygateModule=waygatesEnabled?await import('./winter-waygates.mjs?v=2-garden'):null;let waygateSites=[];
@@ -1970,7 +1970,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','with-winter-perf-465-281');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v','with-sled-contact-466-282');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -6915,8 +6915,8 @@ if(!await prepareWorldGpu()){showWorldRecovery('그래픽 연결이 끊겼어요
 footsteps.noteFirstWorld({prior:priorFootsteps});
 if(winter&&!indoors&&worldAccess()){
  try{
-  const {SLED_STATION,buildSledStation,mountWinterSled,sledBoardPoint,canSledSummitWalk}=await import('./winter-sled-admin.mjs?v=13-batched-facade');
-  const {buildSledCourse,SLED_FINISH,SLED_WALK_EXIT}=await import('./winter-sled-course.mjs?v=8-batched-facade');
+  const {SLED_STATION,buildSledStation,mountWinterSled,sledBoardPoint,canSledSummitWalk}=await import('./winter-sled-admin.mjs?v=14-swept-special');
+  const {buildSledCourse,SLED_FINISH,SLED_WALK_EXIT}=await import('./winter-sled-course.mjs?v=9-swept-special');
   const station=buildSledStation(T,groundHeightAt(SLED_STATION.x,SLED_STATION.z),{festive:true});scene.add(station);const course=buildSledCourse(T,{fast:true,values:true});scene.add(course.root);
   const ready=()=>worldAccess()&&loading.hidden&&!doorTransition&&!rideState&&towerMode==='ground'&&!seat&&!rockActive&&!jumpCount&&!groundDash&&!axel&&!dashing&&!isCasting()&&!arcadeUI?.isOpen&&!formationDanceLocked()&&(!!sledRideState||Math.hypot(player.position.x-SLED_STATION.x,player.position.z-SLED_STATION.z)<11);
   const start=document.createElement('button');start.type='button';start.id='winterSledStart';start.textContent='❄ 눈썰매장 · 곤돌라 타기';start.hidden=true;
@@ -6955,7 +6955,7 @@ if(winter&&!indoors&&worldAccess()){
    const k=1-Math.exp(-dt*20);camera.position.lerp(desired,k);focus.lerp(look,k);camera.lookAt(focus);
    if(prior.fog&&scene.fog){scene.fog.near=150;scene.fog.far=300;}
    updateWorldViewVisibility();atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);renderWorldScene();playerHudRefresh?.();
-   if(mapParams.has('sledVerify')){stage.dataset.sledRunTime=String(round.t);stage.dataset.sledRunY=String(p.y);stage.dataset.sledRunX=String(p.x);stage.dataset.sledRunZ=String(p.z);stage.dataset.sledLane=String(round.x);stage.dataset.sledCoinCount=String(round.coins);stage.dataset.sledReward=String(round.reward);stage.dataset.sledValues=round.objects.filter(o=>o.coin).map(o=>o.value??1).join(',');stage.dataset.sledCourseLength=String(course.length);stage.dataset.sledCoinFace=String(course.coinFaceReady);stage.dataset.sledCoinTotal=String(course.coinCount);stage.dataset.sledRider=originalPmxTest?.selected||'usagi';}
+   if(mapParams.has('sledVerify')){stage.dataset.sledRunTime=String(round.t);stage.dataset.sledRunY=String(p.y);stage.dataset.sledRunX=String(p.x);stage.dataset.sledRunZ=String(p.z);stage.dataset.sledLane=String(round.x);stage.dataset.sledCoinCount=String(round.coins);stage.dataset.sledReward=String(round.reward);stage.dataset.sledValues=round.objects.filter(o=>o.coin).map(o=>o.value??1).join(',');stage.dataset.sledCollectedValues=round.objects.filter(o=>o.coin&&o.hit).map(o=>o.value??1).join(',');stage.dataset.sledCourseLength=String(course.length);stage.dataset.sledCoinFace=String(course.coinFaceReady);stage.dataset.sledCoinTotal=String(course.coinCount);stage.dataset.sledRider=originalPmxTest?.selected||'usagi';}
   }
   function renderSledRide(dt){
    if(!sledRideState)return;
@@ -6971,7 +6971,7 @@ if(winter&&!indoors&&worldAccess()){
    if(e>=.999){
     if(sled.phase==='summit'){
      const [sx,sz]=sled.walkVector,mag=Math.hypot(sx,sz),view=villageYaw+sled.lookYaw;
-     if(mag>0){const dx=(sx*Math.cos(view)+sz*Math.sin(view))/mag,dz=(-sx*Math.sin(view)+sz*Math.cos(view))/mag;
+     if(mag>0){const dx=(-sx*Math.cos(view)+sz*Math.sin(view))/mag,dz=(sx*Math.sin(view)+sz*Math.cos(view))/mag;
       const nx=T.MathUtils.clamp(prior.summitX+dx*3.2*dt*Math.min(1,mag),-7.2,7.2),nz=T.MathUtils.clamp(prior.summitZ+dz*3.2*dt*Math.min(1,mag),-4.35,4.35);
       // Leave clearance around the parked cabin on the northeast corner.
 
@@ -6993,7 +6993,7 @@ if(winter&&!indoors&&worldAccess()){
    const vx=Math.sin(villageYaw),vz=Math.cos(villageYaw),scenicEye=new T.Vector3(land.x-vx*5,land.y+5.8,land.z-vz*5),scenicTarget=new T.Vector3(land.x+vx*6,land.y+2.5,land.z+vz*6);
    camera.position.lerp(scenicEye,e);focus.lerp(scenicTarget,e);if(e>=.999){camera.position.x+=prior.summitX;camera.position.z+=prior.summitZ;focus.x+=prior.summitX;focus.z+=prior.summitZ;}if(Math.abs(sled.lookYaw)+Math.abs(sled.lookPitch)>.001){const pivot=player.position.clone().add(new T.Vector3(0,1.4,0));const offset=camera.position.clone().sub(pivot),target=focus.clone().sub(pivot);offset.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);target.applyAxisAngle(new T.Vector3(0,1,0),sled.lookYaw);offset.y=Math.max(3,offset.y+Math.hypot(offset.x,offset.z)*sled.lookPitch);camera.position.copy(pivot).add(offset);focus.copy(pivot).add(target);}camera.lookAt(focus);const fov=mix(prior.fov,70,e);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    if(prior.fog&&scene.fog){scene.fog.near=mix(prior.fog.near,150,e);scene.fog.far=mix(prior.fog.far,300,e);}updateWorldViewVisibility();atmosphere?.update(dt,player.position);updateWorldLights?.(t,player.position);updateLocalShadows();expansion.update(camera,focus,sun);sceneryDetail.update(camera,t);renderWorldScene();playerHudRefresh?.();
-   if(mapParams.has('sledVerify')){stage.dataset.sledY=String(pos.y);stage.dataset.sledZ=String(pos.z);stage.dataset.sledX=String(pos.x);stage.dataset.sledPlayerX=String(player.position.x);stage.dataset.sledPlayerZ=String(player.position.z);stage.dataset.sledDisembark=String(e);stage.dataset.sledLookYaw=String(sled.lookYaw);stage.dataset.sledLookPitch=String(sled.lookPitch);stage.dataset.sledCameraX=String(camera.position.x);}
+   if(mapParams.has('sledVerify')){stage.dataset.sledY=String(pos.y);stage.dataset.sledZ=String(pos.z);stage.dataset.sledX=String(pos.x);stage.dataset.sledPlayerX=String(player.position.x);stage.dataset.sledPlayerZ=String(player.position.z);stage.dataset.sledDisembark=String(e);stage.dataset.sledLookYaw=String(sled.lookYaw);stage.dataset.sledLookPitch=String(sled.lookPitch);stage.dataset.sledCameraX=String(camera.position.x);stage.dataset.sledCameraZ=String(camera.position.z);stage.dataset.sledFocusX=String(focus.x);stage.dataset.sledFocusZ=String(focus.z);}
   }
   start.onclick=()=>{if(!ready())return;clearUiInputs();sled.open();};stage.append(start);
   winterSled={active:()=>sled.active,render:renderSledRide,refresh:()=>{start.hidden=!ready()||sled.active||!!document.querySelector('dialog[open]');}};

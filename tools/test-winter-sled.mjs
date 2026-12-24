@@ -52,3 +52,20 @@ for(let seed=0;seed<100;seed++){
  assert.equal(applyOperation(w,undefined,'spend',op).ok,false);
 }
 assert.ok(layouts.size>90);console.log('100 layouts: 56×1, 2×10, 1×50, 1×100; distinct random placements, exact reward 226; over-cap and replay rejected.');
+
+for(const value of [10,50,100])for(const frame of [1/120,1/60,1/30,1/15]){
+ const make=x=>({t:3.5,x,coins:0,reward:0,hits:0,stun:0,done:false,fast:true,values:true,objects:[{at:4,x:0,coin:true,value}]});
+ const edge=make(.34);while(edge.t<4.6)stepSled(edge,frame,0);assert.equal(edge.coins,1);assert.equal(edge.reward,value);
+ const missed=make(.62);while(missed.t<4.6)stepSled(missed,frame,0);assert.equal(missed.reward,0);
+ const ordinary=make(.34);ordinary.objects[0].value=1;while(ordinary.t<4.6)stepSled(ordinary,frame,0);assert.equal(ordinary.reward,0);
+ const crossing=make(.5);stepSled(crossing,.24,-1);while(crossing.t<4.6)stepSled(crossing,frame,0);assert.equal(crossing.reward,value);assert.equal(crossing.coins,1);
+}
+console.log('Special pickups: 10/50/100 edge and swept crossing, 15/30/60/120fps, adjacent lane miss, ordinary unchanged, no duplicate.');
+
+// Reachable intervals at every center crossing using existing 2.4/s steering,
+// 3x course clock and original 1-coin radius; no reliance on expanded special hits.
+for(let seed=0;seed<1000;seed++){
+ const run=newSledRun('reachable-route-'+seed,{fast:true,values:true});let lo=0,hi=0,last=0;
+ for(const o of run.objects){const reach=(o.at-last)*.8;lo=Math.max(o.x-.229,lo-reach);hi=Math.min(o.x+.229,hi+reach);assert.ok(lo<=hi,`unreachable pickup at seed ${seed}, ${o.at}`);last=o.at;}
+}
+console.log('1000 fast randomized routes: every pickup reachable with unchanged 10s and steering speed.');

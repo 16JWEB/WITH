@@ -9,23 +9,41 @@ export function newSledRun(id,{fast=false,values=false}={}){
  // Four staggered coins per segment; alternate lanes instead of stacking coins.
  const objects=[],rows=[];let previousLane=-1;
  for(let section=0;section<SLED_MOUND_COUNT;section++){
-  const side=pick()%2===0?0:2,pair=section%5===4?[0,2]:[1,side],first=pair[pick()%2],a=first===previousLane?pair.find(v=>v!==first):first,b=pair.find(v=>v!==a);
+  const side=pick()%2===0?0:2,pair=!fast&&section%5===4?[0,2]:[1,side],first=pair[pick()%2],a=fast&&previousLane>=0?(previousLane===1?side:1):first===previousLane?pair.find(v=>v!==first):first,b=pair.find(v=>v!==a);
   for(let j=0;j<4;j++){
    const lane=j%2===0?a:b;rows.push({lane,mound:j===1?3-a-b:null});
    previousLane=lane;
   }
  }
  // Across-lane jumps get more time, so collecting every coin remains physically possible.
- const gaps=rows.slice(1).map((r,i)=>Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
+ // Fast mode alternates the center and a side instead of forcing an impossible
+ // instantaneous opposite-lane jump. Allocate the 27 logical seconds using
+ // reachable contact points inside the original 1-coin hit region; all values
+ // can then be reached without changing actual steering speed or ride time.
+ const aim=rows.map((r,i)=>{const x=lanes[r.lane];return x?x-Math.sign(x)*.215:.215*Math.sign((lanes[rows[i-1]?.lane]||0)+(lanes[rows[i+1]?.lane]||0));});
+ const gaps=rows.slice(1).map((r,i)=>fast?Math.max(.24,Math.abs(aim[i+1]-aim[i])/.8+.04):Math.abs(r.lane-rows[i].lane)===2?.72:.40),scale=27/gaps.reduce((a,b)=>a+b,0);let at=1.8;
  rows.forEach((r,i)=>{if(i)at+=scale*gaps[i-1];objects.push({at,x:lanes[r.lane],coin:true,value:1});if(!fast&&r.mound!==null)objects.push({at,x:lanes[r.mound],coin:false});});
  if(values)assignSledValues(objects.filter(o=>o.coin),()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;});
  return {id,t:0,x:0,coins:0,reward:0,hits:0,stun:0,done:false,objects,fast,values};
+}
+// Special coins are visibly larger than the 1-coin disk. Match their
+// pickup region to the sled body rather than testing one center-line instant.
+// 0.38 * 3.25m ~= 0.65m sled half-width + 0.594m special coin radius.
+// The along-trail sweep allows contact during the same visible overlap.
+export const SLED_SPECIAL_PICKUP_X=.38,SLED_SPECIAL_PICKUP_TIME=.34;
+function specialPickup(o,prior,t,priorX,x){
+ if(o.hit||t<o.at-SLED_SPECIAL_PICKUP_TIME||prior>o.at+SLED_SPECIAL_PICKUP_TIME)return false;
+ const ax=(prior-o.at)/SLED_SPECIAL_PICKUP_TIME,ay=(priorX-o.x)/SLED_SPECIAL_PICKUP_X;
+ const bx=(t-o.at)/SLED_SPECIAL_PICKUP_TIME,by=(x-o.x)/SLED_SPECIAL_PICKUP_X;
+ const dx=bx-ax,dy=by-ay,den=dx*dx+dy*dy;
+ const u=den?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/den)):0;
+ return (ax+u*dx)**2+(ay+u*dy)**2<=1;
 }
 export function stepSled(s,dt,steer){
  if(s.done||!Number.isFinite(dt)||dt<=0)return;
  const prior=s.t,priorX=s.x;s.t=Math.min(SLED_SECONDS,s.t+dt*(s.fast?3:1));s.stun=Math.max(0,s.stun-dt);
  s.x=Math.max(-1,Math.min(1,s.x+Math.sign(steer)*(s.fast?2.4:s.stun?.65:1.55)*(s.fast?(s.t-prior)/3:s.t-prior)));
- for(const o of s.objects)if(prior<o.at&&s.t>=o.at&&Math.abs((s.fast?priorX+(s.x-priorX)*(o.at-prior)/(s.t-prior):s.x)-o.x)<(o.coin?.23:.28)){
+ for(const o of s.objects)if(!o.hit&&(s.fast&&o.coin&&o.value>1?specialPickup(o,prior,s.t,priorX,s.x):prior<o.at&&s.t>=o.at&&Math.abs((s.fast?priorX+(s.x-priorX)*(o.at-prior)/(s.t-prior):s.x)-o.x)<(o.coin?.23:.28))){
   o.hit=true;if(o.coin){s.coins++;s.reward+=(o.value??1);}else{s.hits++;s.stun=.65;}
  }
  s.done=s.t===SLED_SECONDS;

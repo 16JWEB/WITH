@@ -1,7 +1,7 @@
 
 import { COIN_ICON } from './with-coin-effects.js?v=2';
 import {createFieldCoinFaceTexture} from './firestarter-preview-coins.js?v=1';
-import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT } from './winter-sled-admin.mjs?v=13-batched-facade';
+import { SLED_SECONDS,SLED_STATION,SLED_COIN_CAP,SLED_MOUND_COUNT,SLED_SPECIAL_PICKUP_TIME } from './winter-sled-admin.mjs?v=14-swept-special';
 import {SLED_HALF_WIDTH,SLED_FINISH,SLED_WALK_EXIT,trailPoint} from './winter-sled-layout.mjs?v=2';
 export {SLED_HALF_WIDTH,SLED_FINISH,SLED_WALK_EXIT};
 export const SLED_COURSE_POINTS=Object.freeze(Array.from({length:13},(_,i)=>Object.freeze(trailPoint(i/12))));
@@ -71,7 +71,7 @@ export function buildSledCourse(T,{fast=false,values=false}={}){
  for(let i=0;i<SLED_COIN_CAP;i++){const g=coin();items.add(g);coinPool.push(g);}
  for(let i=0;i<(fast?0:SLED_MOUND_COUNT);i++){const g=new T.Mesh(moundGeo,snow);g.scale.set(.85,.56,.78);items.add(g);moundPool.push(g);}
  function begin(round){items.visible=true;sled.visible=true;let ci=0,mi=0;for(const [i,o] of round.objects.entries()){const g=o.coin?coinPool[ci++]:moundPool[mi++],p=sample(o.at,o.x);if(o.coin){const mat=specialMaterials.get(o.value??1)||specialMaterials.get(1);for(const mesh of g.children)mesh.material=mat[mesh.userData.part];g.userData.value=o.value??1;g.scale.setScalar(o.value>1?1.65:1.4);}visuals[i]=g;placements[i]=p;g.position.set(p.x,p.y+(o.coin?1.05:.20),p.z);g.rotation.y=p.heading+Math.PI;g.visible=o.at<=15;}}
- function update(round){const p=sample(round.t,round.x);sled.position.set(p.x,p.y+.02,p.z);sled.rotation.y=p.heading;chassis.rotation.x=p.pitch;chassis.rotation.z=round.stun?Math.sin(round.t*31)*.07:0;for(const [i,o] of round.objects.entries()){const g=visuals[i],at=placements[i];g.visible=!o.hit&&o.at>=round.t-.25&&o.at<=round.t+15;if(o.coin&&g.visible){g.position.y=at.y+1.05+.07*Math.sin(round.t*3+i);g.rotation.y=at.heading+Math.PI+.55*Math.sin(round.t*2+i*.3);}}return p;}
+ function update(round){const p=sample(round.t,round.x);sled.position.set(p.x,p.y+.02,p.z);sled.rotation.y=p.heading;chassis.rotation.x=p.pitch;chassis.rotation.z=round.stun?Math.sin(round.t*31)*.07:0;for(const [i,o] of round.objects.entries()){const g=visuals[i],at=placements[i];g.visible=!o.hit&&o.at>=round.t-(o.value>1?SLED_SPECIAL_PICKUP_TIME:.25)&&o.at<=round.t+15;if(o.coin&&g.visible){g.position.y=at.y+1.05+.07*Math.sin(round.t*3+i);g.rotation.y=at.heading+Math.PI+.55*Math.sin(round.t*2+i*.3);}}return p;}
  function reset(){items.visible=false;sled.visible=false;}
  return {root,sample,begin,update,reset,sled,length:sampler.length,finish,get coinFaceReady(){return [...specialMaterials.values()].every(m=>m.asset.ready);},get coinCount(){return coinPool.length;}};
 }

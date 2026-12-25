@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-shop-476-288':'./with-world-version.mjs?v=itsme-shop-476-288');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=photo-inventory-477-289':'./with-world-version.mjs?v=photo-inventory-477-289');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -470,7 +470,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
    './with-fashion-products.js?v=15-royal-public','./avatar-set-shortcuts.js?v=5',
    './mojiri-dance-admin.js?v=25','./firestarter-audio-admin.js?v=first-use1','./arrest-world-dance-admin.mjs?v=entry-priority-446',
    './original-pmx-local-admin.mjs?v=pmx-native-materials-1','./world-map.mjs?v=18-santa3-location-shortcut',
-   './daily-arcade-quest.mjs?v=2','./player-profile.mjs','./daily-arcade-history.mjs?v=4-daily10','./photo-mode.mjs?v=2-character-orbit',
+   './daily-arcade-quest.mjs?v=2','./player-profile.mjs','./daily-arcade-history.mjs?v=4-daily10','./photo-mode.mjs?v=3-inventory-toggle',
    './player-profile.mjs?v=1','./player-profile-hud.mjs?v=2',
    adminWorld?'./with-coin.js?v=admin-itsme-shop-476':'./with-coin.js?v=world-itsme-shop-288',
    ...(adminWorld?['./with-coin-effects.js?v=2','./dance-contact-pose.mjs?v=1','./pikachu-electric-idle.mjs?v=6']:[])
@@ -1972,7 +1972,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'itsme-shop-476-288':'itsme-shop-476-288');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'photo-inventory-477-289':'photo-inventory-477-289');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -2573,7 +2573,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(!allowed){const info=document.createElement('small');info.textContent='출시된 안무는 구매 가능 · 나머지는 미리보기만 가능';list.append(info);}
  }
  // Shared inventory/academy window drag, independent of preview gestures.
- function attachMovableWorldWindow(dialog,dragHead,{center=false,modal=false,reserveTop=null}={}){
+ function attachMovableWorldWindow(dialog,dragHead,{center=false,modal=false,reserveTop=null,reserveBottom=null,reserveRight=null}={}){
   dragHead.title='드래그하여 창 이동';
   let windowPosition=null,windowDrag=null;
   const touchLayout=matchMedia('(any-pointer:coarse)');
@@ -2583,7 +2583,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    if(modal)return {left:0,top:0,right:vw,bottom:vh};
    const r=stage.getBoundingClientRect();
    const left=Math.min(vw,Math.max(0,r.left)),top=Math.min(vh,Math.max(0,r.top,reserveTop?.()??0));
-   return {left,top,right:Math.max(left,Math.min(vw,r.right)),bottom:Math.max(top,Math.min(vh,r.bottom))};
+   return {left,top,right:Math.max(left,Math.min(vw,r.right,reserveRight?.()??Infinity)),bottom:Math.max(top,Math.min(vh,r.bottom,reserveBottom?.()??Infinity))};
   }
   function clampWindow(x,y,w,h,bounds){
    const clamp=(n,min,max)=>Math.max(min,Math.min(Math.max(min,max),Number.isFinite(n)?n:min));
@@ -5876,7 +5876,7 @@ function makeScarf(){
   // Keep these floating controls in the same stacking context so the menu and
   // skills remain clickable even where their windows overlap.
   (adminWorld?stage:document.body).append(dialog);
-  const {fitWindow,endWindowDrag,placeWindow}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'),{reserveTop:adminWorld?()=>document.getElementById('worldMenuButtons').getBoundingClientRect().bottom+5:null});
+  const {fitWindow,endWindowDrag,placeWindow}=attachMovableWorldWindow(dialog,dialog.querySelector('.avatar-head'),{reserveTop:()=>photoMode?.inventoryBounds?.top??(adminWorld?document.getElementById('worldMenuButtons').getBoundingClientRect().bottom+5:0),reserveBottom:()=>photoMode?.inventoryBounds?.bottom??Infinity,reserveRight:()=>photoMode?.inventoryBounds?.right??Infinity});
   const slotGrid=dialog.querySelector('.avatar-slots'),bag=dialog.querySelector('.avatar-bag'),info=dialog.querySelector('.avatar-info'),slotEls=new Map(),itemEls=new Map();
   let selectedBagItem=null,bagAnchor=null,bagMode=null;
   const bagSetColors={royal:'#f2dda3',christmas:'#f4c6cd',pikachu:'#f7ed98',elsa:'#c6e6fa',moon:'#f5d2e9',gamst:'#c7e9d9',mojiri:'#d9c6ef'};
@@ -6343,6 +6343,7 @@ function makeScarf(){
   // This is a non-modal fitting window: movement keys remain gameplay keys even when a button has focus.
   // Enter/Tab remain available for keyboard selection of inventory controls.
   dialog.addEventListener('keydown',e=>{
+   if(photoMode?.active){e.stopPropagation();return;}
    if(!adminWorld&&e.key==='Escape'||worldShortcut(e)==='i'&&shortcutAllowed(e)){
     e.stopPropagation();e.preventDefault();if(!e.repeat)dialog.close();return;
    }
@@ -6355,7 +6356,7 @@ function makeScarf(){
    // Keep world shortcuts available; do not swallow K (skills) and F (bench).
    if((!adminWorld||e.key!=='Escape')&&!['k','f'].includes(worldShortcut(e)))e.stopPropagation();
   });
-  dialog.addEventListener('keyup',e=>{const k=key(e);if(allowed.has(k))release(k);e.stopPropagation();});
+  dialog.addEventListener('keyup',e=>{if(!photoMode?.active){const k=key(e);if(allowed.has(k))release(k);}e.stopPropagation();});
   function open(){
    if(!avatarAccess()||dialog.open||motionDialog?.open||fashionShop?.dialog.open||arcadeUI?.isOpen||rideState)return;
    if(previewActive)stopPreview();
@@ -6807,12 +6808,14 @@ try{
   document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))setOpen(false);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&host.classList.contains('is-open')&&(!adminWorld||!e.defaultPrevented&&!blockingWorldDialog())){if(adminWorld)e.preventDefault();setOpen(false);toggle.focus({preventScroll:true});}});
   const priorBack=window.withWorldBackAction;
-  window.withWorldBackAction=()=>{if(photoMode?.leave())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(adminWorld&&!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
+  window.withWorldBackAction=()=>{if(photoMode?.back())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(adminWorld&&!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
   try{
-   const {mountPhotoMode}=await import('./photo-mode.mjs?v=2-character-orbit');
-   const photoAllowed=()=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!document.querySelector('dialog[open]')&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';
+   const {mountPhotoMode}=await import('./photo-mode.mjs?v=3-inventory-toggle');
+   const photoInventory=document.getElementById('avatarInventory');
+   const inventoryPopups=()=>photoInventory?.open?['withGameConfirm','portalLearnedDialog'].map(id=>document.getElementById(id)).filter(d=>d?.open):[];
+   const photoAllowed=(allowInventory=false)=>worldAccess()&&loading.hidden&&!doorTransition&&!arcadeUI?.isOpen&&!windowPlacementUI?.active&&!stage.classList.contains('housing-placement-active')&&![...document.querySelectorAll('dialog[open]')].some(d=>!allowInventory||d!==photoInventory&&!inventoryPopups().includes(d))&&!isCasting()&&castClock.mode!=='departed'&&castClock.mode!=='arrival';
    photoMode=mountPhotoMode({stage,canvas,canEnter:()=>photoAllowed()&&!groundDash&&!axel&&!axelLanding&&jump<=.001,
-    canStay:photoAllowed,getCamera:()=>({yaw,pitch,distance}),
+    canStay:()=>photoAllowed(true),inventoryDialog:photoInventory,toggleInventory:()=>inventory?.click(),inventoryPopups,getCamera:()=>({yaw,pitch,distance}),
     getDefaultCamera:()=>{const p=worldZoomDimensions(),fov=camera.fov,tan=Math.tan(fov*Math.PI/360);return {yaw:player.rotation.y,pitch:.10,distance:T.MathUtils.clamp(Math.max(p.height*.66,p.width*.68/Math.max(.25,camera.aspect))/tan+p.depth*.30, .75,16),minDistance:.3,fov};},
     setCamera:c=>{photoFrame=c;followCamera(0,true);},
     resetCamera:()=>{photoFrame=null;followCamera(0,true);},

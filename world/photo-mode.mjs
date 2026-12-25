@@ -1,15 +1,17 @@
 // Shared PC/mobile world photo controls. No additional renderer or render targets.
-export function mountPhotoMode({stage,canvas,canEnter,getCamera,getDefaultCamera=getCamera,setCamera,resetCamera,prepare,render,canStay,onExit=()=>{}}){
+export function mountPhotoMode({stage,canvas,canEnter,getCamera,getDefaultCamera=getCamera,setCamera,resetCamera,prepare,render,canStay,inventoryDialog=null,toggleInventory=()=>{},inventoryPopups=()=>[],onExit=()=>{}}){
  const panel=document.createElement('section');panel.id='worldPhotoMode';panel.hidden=true;panel.setAttribute('aria-label','포토모드');
- panel.innerHTML='<div class="photo-top"><strong>포토모드</strong><button type="button" data-photo-action="reset">초기화</button><button type="button" data-photo-action="exit">나가기</button></div><div class="photo-controls"><label>회전 <input data-photo-field="yaw" type="range" min="-180" max="180" step="1" value="0"></label><label>높이 <input data-photo-field="pitch" type="range" min="-45" max="85" step="1" value="0"></label><label>거리 <input data-photo-field="distance" type="range" min="2" max="16" step="0.1" value="8"></label></div><div class="photo-bottom"><span role="status" aria-live="polite">드래그: 회전 · 두 손가락: 이동/확대 · 휠: 확대</span><button type="button" data-photo-action="capture" aria-label="사진 촬영">📷 촬영</button></div>';
+ panel.innerHTML='<div class="photo-top"><strong>포토모드</strong><button type="button" data-photo-action="inventory" aria-controls="avatarInventory" aria-expanded="false" aria-haspopup="dialog">인벤토리</button><button type="button" data-photo-action="reset">초기화</button><button type="button" data-photo-action="exit">나가기</button></div><div class="photo-controls"><label>회전 <input data-photo-field="yaw" type="range" min="-180" max="180" step="1" value="0"></label><label>높이 <input data-photo-field="pitch" type="range" min="-45" max="85" step="1" value="0"></label><label>거리 <input data-photo-field="distance" type="range" min="2" max="16" step="0.1" value="8"></label></div><div class="photo-bottom"><span role="status" aria-live="polite">드래그: 회전 · 두 손가락: 이동/확대 · 휠: 확대</span><button type="button" data-photo-action="capture" aria-label="사진 촬영">📷 촬영</button></div>';
  stage.append(panel);
  const style=document.createElement('style');style.textContent=`
- #stage.world-photo-active>:not(canvas):not(#worldPhotoMode):not(#loading){display:none!important}
+  #stage.world-photo-active>:not(canvas):not(#worldPhotoMode):not(#avatarInventory):not(#loading){display:none!important}
  #worldPhotoMode[hidden]{display:none!important}
- #worldPhotoMode{position:absolute;inset:0;z-index:60;pointer-events:none;color:white;font:600 13px system-ui,sans-serif}
+ #worldPhotoMode{position:absolute;inset:0;z-index:1002;pointer-events:none;color:white;font:600 13px system-ui,sans-serif}
  #worldPhotoMode button,#worldPhotoMode input{pointer-events:auto;touch-action:manipulation}
  #worldPhotoMode button{min-height:42px;padding:6px 12px;border:1px solid #c5badc;border-radius:9px;background:#262034dd;color:white;font:inherit;white-space:nowrap}
  #worldPhotoMode .photo-top,#worldPhotoMode .photo-bottom{position:absolute;left:8px;right:8px;display:flex;align-items:center;gap:6px}
+ #worldPhotoMode button[hidden]{display:none!important}
+ #worldPhotoMode [data-photo-action=inventory][aria-expanded=true]{background:#68518d;color:white;border-color:#dbc5ff}
  #worldPhotoMode .photo-top{top:8px}#worldPhotoMode .photo-top strong{margin-right:auto;background:#262034c9;padding:7px;border-radius:7px}
  #worldPhotoMode .photo-bottom{bottom:8px;justify-content:space-between}
  #worldPhotoMode .photo-bottom span{padding:5px 8px;border-radius:7px;background:#262034c9;font-size:11px}
@@ -21,23 +23,46 @@ export function mountPhotoMode({stage,canvas,canEnter,getCamera,getDefaultCamera
  `;document.head.append(style);
  const fields=Object.fromEntries([...panel.querySelectorAll('[data-photo-field]')].map(e=>[e.dataset.photoField,e]));
  const hint='드래그: 회전 · 두 손가락: 이동/확대 · Shift+드래그: 이동 · 휠: 확대';
- const status=panel.querySelector('[role=status]'),shutter=panel.querySelector('[data-photo-action=capture]');
+ const status=panel.querySelector('[role=status]'),shutter=panel.querySelector('[data-photo-action=capture]'),inventoryButton=panel.querySelector('[data-photo-action=inventory]');inventoryButton.hidden=!inventoryDialog;
  const deg=180/Math.PI,rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  let saved=null,state=null,origin=null,capturing=false,epoch=0;
  const pointers=new Map();
  const active=()=>saved!==null;
+ const inventoryOpen=()=>!!inventoryDialog?.open;
+ const inventoryPopup=()=>inventoryPopups().find(d=>d?.open)||null;
+ function paintInventory(){const open=inventoryOpen();inventoryButton.setAttribute('aria-expanded',String(open));inventoryButton.textContent=open?'\uC778\uBCA4 \uB2EB\uAE30':'\uC778\uBCA4\uD1A0\uB9AC';inventoryButton.setAttribute('aria-label',open?'\uC778\uBCA4\uD1A0\uB9AC \uB2EB\uAE30':'\uC778\uBCA4\uD1A0\uB9AC \uC5F4\uAE30');}
+ if(inventoryDialog){paintInventory();const observer=new MutationObserver(paintInventory);observer.observe(inventoryDialog,{attributes:true,attributeFilter:['open']});}
+ function flipInventory(){if(!active()||!inventoryDialog||inventoryPopup())return false;clearPointers();toggleInventory();paintInventory();return true;}
+ function back(){if(!active())return false;const popup=inventoryPopup();if(popup){popup.close();return true;}if(inventoryOpen()){flipInventory();return true;}return leave();}
+ function inventoryBounds(){if(!active())return null;const top=panel.querySelector('.photo-top').getBoundingClientRect().bottom+6,controls=panel.querySelector('.photo-controls').getBoundingClientRect(),footer=panel.querySelector('.photo-bottom').getBoundingClientRect(),view=panel.getBoundingClientRect();
+  // Landscape has space beside the sliders; portrait keeps the inventory above them.
+  return view.width>=650&&view.height<500?{top,bottom:footer.top-6,right:controls.left-6}:{top,bottom:Math.min(controls.top,footer.top)-6};}
+
  function paint(){fields.yaw.value=String(Math.round(state.yaw*deg));fields.pitch.value=String(Math.round(state.pitch*deg));fields.distance.value=String(state.distance);}
  function apply(){state.yaw=Math.atan2(Math.sin(state.yaw),Math.cos(state.yaw));state.pitch=clamp(state.pitch,-45*rad,85*rad);state.distance=clamp(state.distance,Number(fields.distance.min),16);paint();setCamera({...state});}
  function clearPointers(){const ids=[...pointers.keys()];pointers.clear();for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}
- function enter(){if(active()||!canEnter())return false;prepare();saved={...getCamera()};origin={panX:0,panY:0,panZ:0,...getDefaultCamera()};state={...origin};fields.distance.min=String(Math.min(4.5,Math.max(.25,Number(origin.minDistance)||2)));stage.classList.add('world-photo-active');panel.hidden=false;status.textContent=hint;apply();return true;}
- function leave(){if(!active())return false;const previous=saved;saved=null;state=null;origin=null;epoch++;clearPointers();capturing=false;shutter.disabled=false;panel.hidden=true;stage.classList.remove('world-photo-active');resetCamera(previous);onExit();return true;}
+ function enter(){if(active()||!canEnter())return false;prepare();saved={...getCamera()};origin={panX:0,panY:0,panZ:0,...getDefaultCamera()};state={...origin};fields.distance.min=String(Math.min(4.5,Math.max(.25,Number(origin.minDistance)||2)));stage.classList.add('world-photo-active');panel.hidden=false;paintInventory();status.textContent=hint;apply();return true;}
+ function leave(){if(!active())return false;const previous=saved;for(const d of inventoryPopups())if(d?.open)d.close();if(inventoryOpen())inventoryDialog.close();paintInventory();saved=null;state=null;origin=null;epoch++;clearPointers();capturing=false;shutter.disabled=false;panel.hidden=true;stage.classList.remove('world-photo-active');resetCamera(previous);onExit();return true;}
  function reset(){if(!active())return;clearPointers();state={...origin};apply();}
  function capture(){if(!active()||capturing||!canStay())return false;capturing=true;shutter.disabled=true;const id=epoch;status.textContent='사진 저장 중…';const finish=(text)=>{if(id!==epoch)return;capturing=false;shutter.disabled=false;status.textContent=text;};try{
   // Render immediately before reading the WebGL canvas: preserveDrawingBuffer is unnecessary.
   render();canvas.toBlob(blob=>{if(id!==epoch||!active())return;if(!blob){finish('사진 저장 실패');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='WITH-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);finish('PNG 사진 저장 요청 완료');},'image/png');
  }catch(e){finish('사진 저장 실패: '+(e?.message||e));}return true;}
  for(const [name,input] of Object.entries(fields))input.addEventListener('input',()=>{if(!active())return;state[name]=Number(input.value)*(name==='distance'?1:rad);apply();});
- panel.addEventListener('click',e=>{const action=e.target.closest('[data-photo-action]')?.dataset.photoAction;if(action==='capture')capture();else if(action==='reset')reset();else if(action==='exit')leave();});
+ function activateButton(button){if(!active()||!button||button.disabled)return;const action=button.dataset.photoAction;if(action==='inventory')flipInventory();else if(action==='capture')capture();else if(action==='reset')reset();else if(action==='exit')leave();}
+ // A touch immediately following a window drag can lose its browser-generated
+ // click. Handle a completed stationary toolbar touch directly, while keeping
+ // keyboard/mouse clicks and deduplicating the corresponding synthetic click.
+ let toolbarTouch=null,lastToolbarTouch=null;
+ panel.addEventListener('touchstart',e=>{const button=e.target.closest('[data-photo-action]'),point=e.changedTouches[0];if(button&&!button.disabled&&e.touches.length===1&&point)toolbarTouch={id:point.identifier,button,x:point.clientX,y:point.clientY,moved:false};},{passive:true});
+ panel.addEventListener('touchmove',e=>{const hit=toolbarTouch,point=hit&&[...e.changedTouches].find(t=>t.identifier===hit.id);if(point&&Math.hypot(point.clientX-hit.x,point.clientY-hit.y)>12)hit.moved=true;},{passive:true});
+ panel.addEventListener('touchcancel',e=>{if(toolbarTouch&&[...e.changedTouches].some(t=>t.identifier===toolbarTouch.id))toolbarTouch=null;});
+ panel.addEventListener('touchend',e=>{const hit=toolbarTouch,point=hit&&[...e.changedTouches].find(t=>t.identifier===hit.id);if(!point)return;toolbarTouch=null;if(hit.moved||Math.hypot(point.clientX-hit.x,point.clientY-hit.y)>12||!hit.button.contains(e.target))return;
+  // Cancel the compatibility click *before* opening/closing a window. Otherwise
+  // Exit may expose the menu underneath and the same tap clicks that menu too.
+  e.preventDefault();e.stopPropagation();lastToolbarTouch={button:hit.button,time:performance.now()};activateButton(hit.button);
+ },{passive:false});
+ panel.addEventListener('click',e=>{const button=e.target.closest('[data-photo-action]');if(button&&lastToolbarTouch?.button===button&&performance.now()-lastToolbarTouch.time<800&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&e.detail>0))){e.preventDefault();lastToolbarTouch=null;return;}activateButton(button);});
  function consume(e){e.preventDefault();e.stopImmediatePropagation();}
  function span(){const a=[...pointers.values()];return a.length===2?Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)):0;}
  function pan(dx,dy){
@@ -58,8 +83,16 @@ export function mountPhotoMode({stage,canvas,canEnter,getCamera,getDefaultCamera
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(!active())return;consume(e);pointers.delete(e.pointerId);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);},true);
  canvas.addEventListener('wheel',e=>{if(!active())return;consume(e);const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);state.distance*=Math.exp(clamp(dy,-400,400)*.002);apply();},{capture:true,passive:false});
  canvas.addEventListener('contextmenu',e=>{if(active())consume(e);},true);
- window.addEventListener('keydown',e=>{if(!active())return;if(e.key==='Escape'){consume(e);leave();return;}if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){consume(e);capture();return;}if(panel.contains(e.target)){e.stopImmediatePropagation();return;}consume(e);},true);
- window.addEventListener('keyup',e=>{if(active())consume(e);},true);
+ window.addEventListener('keydown',e=>{if(!active())return;
+  const popup=inventoryPopup();if(popup?.contains(e.target))return; // The existing modal handles its own keys and Escape.
+  const shortcut=!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target?.isContentEditable&&!['TEXTAREA','SELECT'].includes(e.target?.tagName)&&(e.target?.tagName!=='INPUT'||e.target.type==='range');
+  if(e.key==='Escape'){consume(e);if(!e.repeat)back();return;}
+  if(shortcut&&e.code==='KeyI'&&inventoryDialog){consume(e);if(!e.repeat)flipInventory();return;}
+  if(shortcut&&e.code==='KeyP'){consume(e);if(!e.repeat)capture();return;}
+  if(inventoryDialog?.contains(e.target))return; // Native inventory controls own the navigation; its bubble handler blocks world movement.
+  if(panel.contains(e.target)){e.stopImmediatePropagation();return;}consume(e);
+ },true);
+ window.addEventListener('keyup',e=>{if(active()&&!inventoryDialog?.contains(e.target)&&!inventoryPopup()?.contains(e.target))consume(e);},true);
  window.addEventListener('pagehide',leave);
- return {enter,leave,capture,get active(){return active();},get savedCamera(){return saved?{...saved}:null;},check(){if(active()&&!canStay())leave();}};
+ return {enter,leave,back,capture,get inventoryBounds(){return inventoryBounds();},get active(){return active();},get savedCamera(){return saved?{...saved}:null;},check(){if(active()&&!canStay())leave();}};
 }

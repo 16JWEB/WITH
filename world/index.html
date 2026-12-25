@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-final-475-287':'./with-world-version.mjs?v=itsme-final-475-287');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-shop-476-288':'./with-world-version.mjs?v=itsme-shop-476-288');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -472,7 +472,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
    './original-pmx-local-admin.mjs?v=pmx-native-materials-1','./world-map.mjs?v=18-santa3-location-shortcut',
    './daily-arcade-quest.mjs?v=2','./player-profile.mjs','./daily-arcade-history.mjs?v=4-daily10','./photo-mode.mjs?v=2-character-orbit',
    './player-profile.mjs?v=1','./player-profile-hud.mjs?v=2',
-   adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall-daily10-half-payout':'./with-coin.js?v=world-sled-values-274-full-wall-daily10-half-payout',
+   adminWorld?'./with-coin.js?v=admin-itsme-shop-476':'./with-coin.js?v=world-itsme-shop-288',
    ...(adminWorld?['./with-coin-effects.js?v=2','./dance-contact-pose.mjs?v=1','./pikachu-electric-idle.mjs?v=6']:[])
   ]);
   const entryModules=new Map();
@@ -546,7 +546,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   if(wallet)wallet.subscribe(sync);else sync(null);
  }
  if(worldAccess())try{
-  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-sled-values-457-full-wall-daily10-half-payout':'./with-coin.js?v=world-sled-values-274-full-wall-daily10-half-payout');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
+  const {createAdminWallet,createWorldWallet,CLONE_LESSON_PRICES,POLYMORPH_REAGENTS}=await import(adminWorld?'./with-coin.js?v=admin-itsme-shop-476':'./with-coin.js?v=world-itsme-shop-288');cloneLessonPrices=CLONE_LESSON_PRICES;reagentProducts=POLYMORPH_REAGENTS;
   if(worldAccess()){
    // A ceiling-placement module load failure must not take down the wallet.
    // Ceiling resales still fail closed if occupancy cannot be verified.
@@ -1972,7 +1972,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'itsme-final-475-287':'itsme-final-475-287');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'itsme-shop-476-288':'itsme-shop-476-288');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}
@@ -2144,7 +2144,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  function nearFashion(){return !!(fashionClerk&&fashionOpen&&worldAccess()&&loading.hidden&&!seat&&!pendingRide&&!pendingDoor&&!pendingBench&&!pendingArcade&&canUseDoor()&&!document.querySelector('dialog[open]')&&fashionClerk.near(player.position));}
  function requestFashion(){if(!nearFashion())return false;fashionOpen();if(fashionAction)fashionAction.hidden=true;touchInteract.hidden=true;return true;}
  function refreshFashionAction(){if(!fashionAction)return;const show=!touchInteractionMedia.matches&&nearFashion();if(fashionAction.hidden===show)fashionAction.hidden=!show;if(!show)return;const p=fashionClerk.label;fashionLabelPoint.set(p.x,p.y,p.z).project(camera);const visible=Math.abs(fashionLabelPoint.x)<=.82&&Math.abs(fashionLabelPoint.y)<=.82&&fashionLabelPoint.z>=-1&&fashionLabelPoint.z<=1;fashionAction.style.left=visible?((fashionLabelPoint.x*.5+.5)*100)+'%':'50%';fashionAction.style.top=visible?((.5-fashionLabelPoint.y*.5)*100)+'%':'76%';}
- const {DANCE_PRODUCTS,NEON_BUNDLE_ID,NEON_BUNDLE_PRICE}=await import('./with-dance-products.mjs?v=neon-ab-paid1');
+ const {DANCE_PRODUCTS,NEON_BUNDLE_ID,NEON_BUNDLE_PRICE,ITSME_BUNDLE_ID}=await import('./with-dance-products.mjs?v=itsme-shop-476');
  const danceProfiles=worldAccess()?await import('./dance-rig-profiles.mjs'):null;
  function hasDanceRigProfile(id){
   if(!danceProfiles)return false;
@@ -2157,8 +2157,9 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
  const {neonPairPlan=null,neonEarlyPairOffset=null}=worldAccess()?await import('./neon-pair-plan.mjs?v=neon-reveal-389'):{};
  const {DUET_TRACKS,isDuetDance}=worldAccess()?await import('./duet-motion-catalog.mjs?v=neon-planted-389'):{DUET_TRACKS:{},isDuetDance:()=>false};
- const itsme=danceCatalogAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-connected-467').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
- const itsmeTrack=id=>itsme&&danceCatalogAccess()&&(itsme.tracks[id]??null);
+ const itsme=worldAccess()?await import('./retarget-test/itsme-admin.mjs?v=itsme-connected-467').catch(e=>{console.warn('잇츠미를 불러올 수 없습니다.',e);return null;}):null;
+ const itsmeTrack=id=>itsme&&itsmeWorldAccess(id)&&(itsme.tracks[id]??null);
+ const itsmePreview=id=>!!itsme&&(Object.hasOwn(itsme.tracks,id)||Object.hasOwn(itsme.shopPlans,id));
  const firestarterNew=danceCatalogAccess()?await import('./retarget-test/firestarter-rotation-admin.mjs?v=firestarter-rotation-443').catch(()=>null):null;
  const arrestNew=danceCatalogAccess()?await import('./retarget-test/arrest-rotation-admin.mjs?v=arrest-root-motion-449').catch(()=>null):null;
  const neonNew=danceCatalogAccess()?await import('./retarget-test/neon-rotation-admin.mjs?v=neon-rotation-450').catch(()=>null):null;
@@ -2170,7 +2171,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
  }
 
  const NEON_SHOP_DUET='neon-shop-duet';
- const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!testRotationTrack(id)||!!itsme&&danceCatalogAccess()&&Object.hasOwn(itsme.shopPlans,id)||!!neonNew&&danceCatalogAccess()&&Object.hasOwn(neonNew.shopPlans,id);
+ const shopNeonPreview=id=>id===NEON_SHOP_DUET||isDuetDance(id)||!!testRotationTrack(id)||itsmePreview(id)||!!neonNew&&danceCatalogAccess()&&Object.hasOwn(neonNew.shopPlans,id);
  const canInlineShopPreview=id=>shopNeonPreview(id)?academyDanceAccess()&&neonRigAvailable():worldDanceCharacterAllowed();
  let shopPreviewId=null,shopPreviewPhase='idle';
  function paintShopPreviewButton(button){
@@ -2454,6 +2455,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   const allowed=adminWorld&&hasAdminAccess()&&worldAccess();
   const allowedFor=id=>allowed&&!!id;
   const inventoryNeonOwned=allowed||danceOwnershipReady&&ownsDance(NEON_BUNDLE_ID);
+  const inventoryItsmeOwned=allowed||danceOwnershipReady&&ownsDance(ITSME_BUNDLE_ID);
   if(releasedNeon&&Object.keys(DUET_TRACKS).length===2&&inventoryNeonOwned){
    const row=document.createElement('div');row.className='dance-product-row';row.dataset.danceId='neon';
    const title=document.createElement('strong');title.textContent='NEON';
@@ -2482,12 +2484,12 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    controls.append(toggle);}
    row.append(title,controls,roleControls);if(note.textContent)row.append(note);list.append(row);
   }
-  if(itsme&&allowed&&worldDanceCharacterAllowed())itsme.addRow(list,{
+  if(itsme&&neonRigAvailable()&&(academyMode&&academyDanceAccess()||inventoryItsmeOwned))itsme.addRow(list,{
    academyMode,cloneCount:()=>cloneFormation,cloneLimit:cloneAvailableCount,
    notify:msg=>{panel.querySelector('[data-error]').textContent=msg;},
-   select:id=>{if(itsmeTrack(id)||danceCatalogAccess()&&Object.hasOwn(itsme.shopPlans,id))void playInlineDance?.(id);},
+   select:id=>{if(academyMode&&academyDanceAccess()&&itsmePreview(id))void playInlineDance?.(id);},
    play:(id,plan=null)=>{
-    if(!itsmeTrack(id)||!worldDanceCharacterAllowed())return;
+    if(!itsmeTrack(id)||!itsmeWorldAccess(id))return;
     panel.closest('#avatarInventory')?.close();clearUiInputs();stopMojiriDance();
     void startDuetTest(id,plan,{neonPolish:false});
    }
@@ -2512,13 +2514,13 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    row.append(title,controls,roleControls);list.append(row);
   }
   if(!allowed&&!academyMode){
-   if(releasedNeon&&!inventoryNeonOwned){
+   if(releasedNeon&&!inventoryNeonOwned&&!inventoryItsmeOwned){
     const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);
    }
    return;
   }
   if(!academyMode){
-   const visibleOwned=Object.entries(DANCE_PRODUCTS).filter(([id])=>id!=='arrest'&&ownsDance(id)); // Same ownership predicate as shop; keep legacy receipts.
+   const visibleOwned=Object.entries(DANCE_PRODUCTS).filter(([id])=>id!=='arrest'&&id!==ITSME_BUNDLE_ID&&ownsDance(id)); // Same ownership predicate as shop; keep legacy receipts.
    if(!visibleOwned.length){if(allowed)return;const empty=document.createElement('div');empty.className='motion-pending';empty.textContent=danceOwnershipLoading?'보유 춤 확인 중':danceOwnershipError?'보유 춤을 불러오지 못했습니다. 다시 춤 탭을 눌러 확인해 주세요.':'보유한 춤이 없습니다.';list.append(empty);return;}
    for(const [id,product] of visibleOwned){
     const compatible=hasDanceRigProfile(originalPmxTest?.selected||'usagi');
@@ -2532,8 +2534,11 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   }
   for(const [id,product] of Object.entries(DANCE_PRODUCTS)){
    if(id==='arrest')continue;
-   const neon=id===NEON_BUNDLE_ID,publicSale=neon&&publicNeonShop(),canBuy=()=>publicSale||allowedFor(id);
-   const row=document.createElement('div');row.className='dance-product-row';
+   const neon=id===NEON_BUNDLE_ID,itsmeSale=id===ITSME_BUNDLE_ID,publicSale=(neon||itsmeSale)&&publicNeonShop(),canBuy=()=>publicSale||allowedFor(id);
+   if(itsmeSale&&allowed)continue; // Admin already has the single test row; no duplicate paid row.
+   const existing=itsmeSale?list.querySelector('[data-dance-id="itsme-hands"]'):null;
+   const row=existing||document.createElement('div');if(!existing)row.className='dance-product-row';
+   if(itsmeSale){row.dataset.danceProduct=id;row.dataset.danceId='itsme-hands';}
    if(neon){row.classList.add('dance-shop-neon');row.dataset.danceProduct=id;row.dataset.danceId='neon';}
    const title=document.createElement('strong');title.textContent=neon?'NEON':product.name;
    const controls=document.createElement('div');controls.className='dance-product-controls';
@@ -2545,7 +2550,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
    }
    if(neon){
     if(Object.keys(DUET_TRACKS).length===2){preview('duet-a','A');preview('duet-b','B');preview(NEON_SHOP_DUET,'듀엣');}
-   }else preview(id);
+   }else if(!itsmeSale)preview(id);
    if(ownsDance(id)){
     const owned=document.createElement('span');owned.className='dance-shop-owned';owned.textContent='보유 중';controls.append(owned);
    }else if(!neon||publicSale){
@@ -2561,7 +2566,7 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
      let message='구매 실패';try{const r=await withCoinWallet.purchaseDance(id,product.price);if(r.ok){danceOwnershipVersion++;danceOwned.add(id);danceOwnershipReady=true;danceOwnershipError=false;message='구매 완료 · '+r.balance.toLocaleString('ko-KR')+' 위드코인 남음';}else message=r.code==='insufficient'?'위드코인이 부족합니다.':'구매 실패: '+r.code;}catch(e){message='구매 실패: '+e.message;}finally{dancePurchaseBusy=false;renderMotion();panel.querySelector('[data-error]').textContent=message;}};
     controls.append(buy);
    }
-   row.append(title,controls);
+   if(existing)row.append(controls);else row.append(title,controls);
    if(neon){const hint=document.createElement('small');hint.textContent='상점 듀엣 미리보기는 같은 외형으로 재생 · 인게임 듀엣에는 분신 필요';row.append(hint);}
    list.append(row);
   }
@@ -6598,7 +6603,8 @@ function worldDanceCharacterAllowed(){return danceCatalogAccess()&&hasDanceRigPr
 function neonRigAvailable(){return worldAccess()&&hasDanceRigProfile(originalPmxTest?.selected||'usagi');}
 function neonWorldAccess(id){return (id==='duet-a'||id==='duet-b')&&neonRigAvailable()&&(danceCatalogAccess()||publicNeonShop()&&ownsDance(NEON_BUNDLE_ID));}
 function neonDuetAccess(){return danceCatalogAccess()||neonWorldAccess('duet-a')&&clonePreviewEnabled&&(cloneFormation===1||cloneFormation===3);}
-function danceAccess(id){return !!id&&(neonWorldAccess(id)||worldDanceCharacterAllowed());}
+function itsmeWorldAccess(id){return /^itsme-(?:new|hands)-[A-E]$/.test(id)&&neonRigAvailable()&&(danceCatalogAccess()||publicNeonShop()&&danceOwnershipReady&&ownsDance(ITSME_BUNDLE_ID));}
+function danceAccess(id){return !!id&&(itsmeWorldAccess(id)||neonWorldAccess(id)||worldDanceCharacterAllowed());}
 function canMojiriDance(id=danceMode){
  return danceAccess(id)&&!rockActive&&loading.hidden&&canUseDoor()&&!seat&&!arcadeUI?.isOpen&&castClock.mode==='idle'&&!target&&!pendingBench&&!pendingDoor&&!pendingArcade&&!pendingRide&&!keys.size&&Math.hypot(stickX,stickY)<.001&&jump<=.001&&jumpId===null&&dashId===null; // UI windows and HUD visibility do not interrupt world dancing.
 }

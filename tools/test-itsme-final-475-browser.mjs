@@ -87,7 +87,7 @@ try{
  assert.equal(await frame.evaluate(()=>JSON.parse(document.querySelector('script[type=importmap]').textContent).imports['./retarget-test/itsme-rotation-admin.mjs?v=itsme-connected-467']),'./retarget-test/itsme-rotation-final-475.mjs?v=itsme-final-475-287');
  await inv.evaluate(el=>el.close());
  const publicShop=await openAcademy();
- assert.equal(await hidden(publicShop).count(),0);assert.equal(await previous(publicShop).count(),0);assert.equal(requests.some(x=>x.includes('/itsme-connected/')||x.includes('/itsme-new/')||x.includes('/itsme-test-471/')||x.includes('/itsme-test-472/')||x.includes('/itsme-test-473/')||x.includes('/itsme-test-474/')||x.includes('/itsme-final-475/')),false);
+ assert.equal(await hidden(publicShop).count(),1);assert.match(await hidden(publicShop).locator(".dance-buy").textContent(),/3,000/);assert.equal(await previous(publicShop).count(),0);assert.equal(requests.some(x=>x.includes('/itsme-connected/')||x.includes('/itsme-new/')||x.includes('/itsme-test-471/')||x.includes('/itsme-test-472/')||x.includes('/itsme-test-473/')||x.includes('/itsme-test-474/')||x.includes('/itsme-final-475/')),false);
  assert.equal(await publicShop.locator('[data-dance-product="neon-ab"]').count(),1);
  assert.deepEqual(errors,[]);
  await page.goto(origin+'/host?admin');
@@ -199,5 +199,5 @@ try{
  assert.equal(await hidden(inv).getByRole('button',{name:'5인 v2',exact:true}).count(),0);
  assert.equal(await retired(inv).count(),0);assert.equal(await hidden(inv).count(),1);assert.equal(await previous(inv).count(),0);assert.ok(['A','B','C','D','E'].every(r=>requests.some(x=>x.includes('/itsme-connected/'+r+'.rotation'))));
  assert.deepEqual(errors,[]);
- console.log('Verified locked public visibility and retained paid NEON shop; admin preview, solo, duet and five unique roles at source tail.');
+ console.log('Verified purchased-only public inventory and retained paid NEON/Its Me shop; admin preview, solo, duet and five unique roles at source tail.');
 }finally{await browser.close();}

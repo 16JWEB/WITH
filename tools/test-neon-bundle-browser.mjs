@@ -96,7 +96,7 @@ try{
  }
  let buy=shopRow.locator('button.dance-buy');
  await shopRow.locator('button.dance-buy:enabled').waitFor();
- assert.equal(await shop.locator('button.dance-buy:enabled').count(),1);
+ assert.equal(await shop.locator('button.dance-buy:enabled').count(),2);assert.match(await shop.locator('[data-dance-product="itsme-hands"] .dance-buy').textContent(),/3,000/);
  await buy.waitFor();
  assert.match(await buy.textContent(),/3,000/);
  await buy.click();

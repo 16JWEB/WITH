@@ -5,7 +5,7 @@ import {HOUSING_FLOOR_RECEIPT,HOUSING_SECOND_FLOOR_PRICE} from './housing-floor.
 import {HOUSING_WINDOWS,SMALL_HOUSING_WINDOW,housingWindow,housingWindowReceipt} from './housing-window-products.mjs?v=full-wall-1';
 import {readHousingItemOccupancy,withHousingItemLock} from './housing-item-lock.mjs?v=4-full-wall';
 import {HOUSING_UPGRADES} from './housing-expansion.mjs?v=1';
-import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-products.mjs?v=neon-ab-paid1';
+import {DANCE_PRODUCTS,danceProduct,canPurchaseDance} from './with-dance-products.mjs?v=itsme-shop-476';
 import {normalizeGamePerformance,growthGameResult,growthResults} from './arcade-growth-result.mjs?v=2';
 import {PLAY_BONUS_GAMES,playBonusPlan} from './game-play-bonus.js?v=2';
 import {PAID_FASHION_PRICES,paidFashion,FASHION_PURCHASES_ENABLED,fashionPurchaseParts,TEST_ONLY_FASHION} from './with-fashion-products.js?v=15-royal-public';

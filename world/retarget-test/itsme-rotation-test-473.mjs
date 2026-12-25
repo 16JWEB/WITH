@@ -1,0 +1,113 @@
+import {decodeRotationMaster} from './rotation-master.mjs?v=itsme-connected-467';
+const dir=new URL('../assets/motion/itsme-new/',import.meta.url);
+const audio=new URL('../itsme/ITSME_S.m4a?v=1d7d9923c056',dir).href;
+const manifest={"A":{"hash":"62ccec670ddcac910792b2a4774b8da68117b69c05e3b4bbfee397188a2d3317","slot":[-1.0490423575985226,0.11484697505310086]},"B":{"hash":"33f050b42196962dca5a38306d975e1453925a8b2df34a1406bd3b6ddf2a5f16","slot":[-0.4984242556117233,0.44805261066390056]},"C":{"hash":"e4e2d5a230b3377da025fdf0dfae168eaccd0cb102c0ad99805a6d161d04e0c6","slot":[0.03162299951169878,-0.6190490796161673]},"D":{"hash":"52bd83ee9ad4ca78cf682dfe33bc85f4cc1667db1336276b5d4d0ccf51ccfbe3","slot":[0.44405194565846084,0.28221929232952514]},"E":{"hash":"47804b308c394a7ffb98ec4482780dfc758f19c432ca928913050eb13737a031","slot":[1.071791668040087,-0.22606979843035932]}};
+const handManifest={"A":{"hash":"001e865c06c39714044d96f69ac7db726a70b4b9cd2be3fbaaa7f4f429417684","combined":"c87d7f401eeaec8b8971f4e52cf0e6438e27326101a272b231879cc75bf9dd68","records":557},"B":{"hash":"e1a96f57021c163e73b2782a894d43b7af0e73966841dfe8473dd59ecb0ec58e","combined":"b83cccf91830935cb92a6546b6081ad30b71d65bbb8362bb3ce1b1347af3e7cc","records":483},"C":{"hash":"b06dc1cb828601ba6d38abdf97e76a24839993e999a78d79cd9ea43f59831154","combined":"cb9753cf2e8e5275d80a606890d0f245bb9f6393e7407a24aa2cf3be09587ac8","records":724},"D":{"hash":"78204215233dcbcb5df47464365319ba6d129b7f9f6a036ebba3b73e28d63e82","combined":"191bcf3a8a6420add252da9adfd9af81b7e7375b8068819834b85b6cdce643a3","records":486},"E":{"hash":"66c1fd542b7398b6bb86983641ccbd62c74015760c82a6974d8411df80b89e68","combined":"bcfce35734f6fecce8838cb9ca4cac5ca86f5a148bb44f2cc4d9cd49709c0a3f","records":453}};
+const names=Object.keys(manifest),handDir=new URL('../assets/motion/itsme-hands/',import.meta.url);
+const connectedDir=new URL('../assets/motion/itsme-connected/',import.meta.url);
+const connectedManifest={"A":{"rotation":"c4389d97c73dde77de8b3bc0e2136f3194c5d5869eaa53e92376e4a8e20de42d","clavicle":"76b9caff8c784be81d220b283a2d9c0259c3e04764bc50e2b10d43a64039415b"},"B":{"rotation":"a2845773d47573fb56b2b39fd34045dc3429cc2e66b9bb328b45b5ad7b59d3a7","clavicle":"a45d619a446f1388be0829adeff58c80ae9d1fa15a85aa73f9425b42b3256160"},"C":{"rotation":"567a406a90f137a994b45dec7c5a20203d51e29d6f775f572e48e2dc645e297a","clavicle":"a1468ea53f33e07f42932e134f1ac52bbba4a80bea158f692dd9fba8d4700228"},"D":{"rotation":"08e88c1a596b4f9c6fc2b81f68cab3c5544c343135aeff9484821402ef87b9bc","clavicle":"1fd46e5428327e38360cae60b9e48086772b23c72f73f7fd8d1b69354c7179b2"},"E":{"rotation":"cd58be206f5c7237bca9b1b089990cef84c50da12054c2546ace0a8c3c5aacb6","clavicle":"c37ae533a4738706e891a497c02bd007a73ddaae81c6b6e81841970994380825"}};
+// Test-only canonical qdelta: official connected master and all non-q bytes remain immutable.
+const testDir=new URL('../assets/motion/itsme-test-471/',import.meta.url);
+const testManifest={"A":{"base":"c4389d97c73dde77de8b3bc0e2136f3194c5d5869eaa53e92376e4a8e20de42d","delta":"73c78c78dc42ee33956c10cdecd0aa481026d0fbe2dbd939d8ecb177ecf4eb22","combined":"1689c2a7cc2e481e23254b3b7adcf7f450d2e175edc04c3d75695d5d78b5a303","records":16557},"B":{"base":"a2845773d47573fb56b2b39fd34045dc3429cc2e66b9bb328b45b5ad7b59d3a7","delta":"6223be8d6d5e3a608cc4792ff89e2bc61d66b7dcd0302e2e2184cb0e9ff4046a","combined":"4bf87a535c7cd3e4418c0a012def82061d590b2c1958d31fbe7444f5d00f3305","records":16507},"C":{"base":"567a406a90f137a994b45dec7c5a20203d51e29d6f775f572e48e2dc645e297a","delta":"c6d6a106c6cd372056eb6b3eff2bfe961edfc9296febe1d8b56d0f34789bdff9","combined":"b6061ba1861a83a38b07bac95dc8b612f8b42212a0c4449e918c77d94943e03a","records":16623},"D":{"base":"08e88c1a596b4f9c6fc2b81f68cab3c5544c343135aeff9484821402ef87b9bc","delta":"cc46b7d48edd6b2a93af6900d94ad4be08056871ec3acd4cf063975ec517641c","combined":"84548d9c71a5c0827b2fcb376af0fb5add58d32fd223e1eea3e81fc88a50d702","records":16586},"E":{"base":"cd58be206f5c7237bca9b1b089990cef84c50da12054c2546ace0a8c3c5aacb6","delta":"450b14dec4aa0870dc5e92936506255a460d1d4e4e5855ce2cfc85c82ce7f591","combined":"7fefffcbf109172f373c9e3fb3f0684a751b8be064cd9d3f9510b38e45c61bd4","records":18834}};
+export function applyCanonicalDelta(base,delta,expectedRecords){
+ const h=new DataView(delta),b=new DataView(base),n=4182,header=848,stride=442,record=11;
+ if(base.byteLength!==header+n*stride||b.getUint32(0)!==0x57515233||b.getUint32(4,true)!==n||b.getUint16(8,true)!==30||b.getUint16(10,true)!==52)throw Error('Invalid test base rotation master');
+ if(delta.byteLength<12||h.getUint32(0)!==0x57514431||h.getUint32(4,true)!==n||h.getUint32(8,true)!==expectedRecords||delta.byteLength!==12+record*expectedRecords)throw Error('Invalid test canonical delta');
+ const out=base.slice(0),target=new Uint8Array(out),source=new Uint8Array(delta);
+ let last=-1;
+ for(let i=0;i<expectedRecords;i++){
+  const p=12+i*record,frame=h.getUint16(p,true),joint=h.getUint8(p+2),key=frame*52+joint;
+  if(frame>=n||joint>=52||key<=last)throw Error('Invalid test canonical delta index');
+  const q=[0,1,2,3].map(j=>h.getInt16(p+3+2*j,true)/32767);
+  if(Math.abs(Math.hypot(...q)-1)>.002)throw Error('Invalid test canonical quaternion');
+  target.set(source.subarray(p+3,p+11),header+frame*stride+joint*8);last=key;
+ }
+ return out;
+}
+const nextDir=new URL('../assets/motion/itsme-test-472/',import.meta.url);
+const nextManifest={"A":{"base":"1689c2a7cc2e481e23254b3b7adcf7f450d2e175edc04c3d75695d5d78b5a303","delta":"909de86180faa5ff842a4bbc5b6f9bcb5d31f097687ef1052997ae2b8f8f5919","combined":"646aafa5feb9ede831649503d84b1e99b085166b50ab90ac4874ce72382a61b0","records":2555},"B":{"base":"4bf87a535c7cd3e4418c0a012def82061d590b2c1958d31fbe7444f5d00f3305","delta":"9d455e7581132df322d127407d99a418ee391e326c1cac85397e9fe7a64a9323","combined":"f9f13242a6241e91f676a65b2fcd4890ec29037c2251adc60f0085573a2f2049","records":1953},"C":{"base":"b6061ba1861a83a38b07bac95dc8b612f8b42212a0c4449e918c77d94943e03a","delta":"a33f74deaa1c25abc889b3ba1afb1008771faef8b36222ce7dde77e0f075f3a8","combined":"5460404ae1820d18c2ef825d91db02206ecc0872e491495b22a0b982529d9e51","records":3534},"D":{"base":"84548d9c71a5c0827b2fcb376af0fb5add58d32fd223e1eea3e81fc88a50d702","delta":"4a48191eb74234f52d08db172388534523cd3d569807317bc3d0bf38f61fb000","combined":"de16652fd8c71ddc714e119bd6ed050f1e23e9756c2b45222890ab20bae993e8","records":3090},"E":{"base":"7fefffcbf109172f373c9e3fb3f0684a751b8be064cd9d3f9510b38e45c61bd4","delta":"dcc3ef9816dcef7444dee55d67c1fc13b7e23d5e7c9f0b045e9c15afba23e6ff","combined":"6b34763b73a27057722d9d534bfdea68d547044643f3a05b32f2298acf1b1625","records":1860}};
+const repeatDir=new URL('../assets/motion/itsme-test-473/',import.meta.url);
+const repeatManifest={"A":{"base":"646aafa5feb9ede831649503d84b1e99b085166b50ab90ac4874ce72382a61b0","delta":"7b804bfc5b5ba569a860216a2f049a771c0592e41a8c2472ca64e17eff757717","combined":"35412cbf59b0a3611383860e11c4658e8c8a9f844118fc0959d39e984b1f0d37","records":8537},"B":{"base":"f9f13242a6241e91f676a65b2fcd4890ec29037c2251adc60f0085573a2f2049","delta":"2ba79008ee4dd8fdfde528263bcda930642e06cbfed013985e303180533d967d","combined":"3bccaf1a663cf1a940fe3aad108e790feff2b0426f192109b7f513c34b327451","records":8442},"C":{"base":"5460404ae1820d18c2ef825d91db02206ecc0872e491495b22a0b982529d9e51","delta":"bcb291e7ab7a0e071a6a0b0f04d3e18d034e7cf24addccb25f099e5e9b9370a1","combined":"4b76b76e8f77b44ad8b5eddc33eb8fe867d5b99dd6b54a3b49205463c4bc6dd7","records":8493},"D":{"base":"de16652fd8c71ddc714e119bd6ed050f1e23e9756c2b45222890ab20bae993e8","delta":"cb0487ed910579d9242233413e1b16f0d9585ff4e4f43fb256205ed935451c25","combined":"006ce91650f4d8491c51c0db25bad6c1775a5d98ac035c93a1c305958446fc69","records":8627},"E":{"base":"6b34763b73a27057722d9d534bfdea68d547044643f3a05b32f2298acf1b1625","delta":"136d8903a205d6208d03c349ce06a2a56b9a44f1267d39a862e14629aadf2015","combined":"2f6fa7fe31f96ddad02e9e033bccd3d8272d628bccb8253309e23e83e297e1bd","records":8417}};
+export const approvedTestRevision='4.73';
+function makeVariant(rowId,title,hands=false){
+ const prefix=rowId+'-';
+ const tracks=Object.freeze(Object.fromEntries(names.map(k=>[prefix+k,{name:title+' '+k,audio,duration:139.4}])));
+ function planRoles(group){
+  if(!Array.isArray(group)||group.length<2||group.length>5||new Set(group).size!==group.length||group.some(k=>!names.includes(k)))return null;
+  const [x,z]=manifest[group[0]].slot;
+  return {itsme:true,newItsme:true,...(hands?{itsmeLabel:title}:{}),roles:group.map(k=>prefix+k),offsets:group.slice(1).map(k=>[(manifest[k].slot[0]-x)*1.55,(manifest[k].slot[1]-z)*1.55])};
+ }
+ function plan(lead,partner,count){
+  if(count!==1&&count!==4)return null;
+  return planRoles(count===4?[lead,...names.filter(k=>k!==lead)]:[lead,partner]);
+ }
+ const shopDuetId=(a,b)=>prefix+'shop-duet-'+a+'-'+b;
+ const shopGroupId=prefix+'shop-group';
+ const shopPlans=Object.freeze(Object.fromEntries([...names.flatMap(a=>names.filter(b=>b!==a).map(b=>[shopDuetId(a,b),plan(a,b,1)])),[shopGroupId,plan('A','B',4)]]));
+ const shopTracks=Object.freeze(Object.fromEntries(Object.entries(shopPlans).map(([id,p])=>[id,tracks[p.roles[0]]])));
+ return Object.freeze({rowId,title,prefix,hands,tracks,planRoles,plan,shopDuetId,shopGroupId,shopPlans,shopTracks});
+}
+export const variants=Object.freeze([makeVariant('itsme-new','V2 \uC787\uCE20\uBBF8'),makeVariant('itsme-hands','V2-2 \uC787\uCE20\uBBF8',true)]);
+const [primary]=variants;
+export const {planRoles,plan,shopDuetId,shopGroupId}=primary;
+export const tracks=Object.freeze(Object.assign({},...variants.map(v=>v.tracks)));
+export const shopPlans=Object.freeze(Object.assign({},...variants.map(v=>v.shopPlans)));
+export const shopTracks=Object.freeze(Object.assign({},...variants.map(v=>v.shopTracks)));
+async function verifyHash(data,hash){
+ if(globalThis.crypto?.subtle){
+  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(actual!==hash)throw Error('Its me rotation data checksum mismatch.');
+ }
+}
+async function get(url,hash){
+ const response=await fetch(url);
+ if(!response.ok)throw Error('Its me rotation data could not be loaded.');
+ const data=await response.arrayBuffer();await verifyHash(data,hash);return data;
+}
+const baseCache=new Map(),motionCache=new Map();
+function baseMotion(k){
+ if(!baseCache.has(k)){const hash=manifest[k].hash;
+  baseCache.set(k,get(new URL(k+'.rotation?v='+hash.slice(0,12),dir),hash).catch(e=>{baseCache.delete(k);throw e;}));
+ }
+ return baseCache.get(k);
+}
+// WHD1: records of (uint16 frame, uint8 hand, 15 parent-local int16[4]
+// quaternions), sorted uniquely by frame/hand. Only joints 22..51 may change.
+// Copy-on-write guarantees that an active V2 clip is never mutated.
+export function applyHandDelta(base,delta,expectedRecords){
+ const h=new DataView(delta),b=new DataView(base),n=4182,header=848,stride=442,handlen=120,record=123;
+ if(base.byteLength!==header+n*stride||b.getUint32(0)!==0x57515233||b.getUint32(4,true)!==n||b.getUint16(8,true)!==30||b.getUint16(10,true)!==52)throw Error('Invalid base rotation master');
+ if(delta.byteLength<12||h.getUint32(0)!==0x57484431||h.getUint32(4,true)!==n||h.getUint32(8,true)!==expectedRecords||delta.byteLength!==12+record*expectedRecords)throw Error('Invalid hand rotation delta');
+ const out=base.slice(0),target=new Uint8Array(out),source=new Uint8Array(delta);
+ let last=-1;
+ for(let i=0;i<expectedRecords;i++){
+  const p=12+i*record,frame=h.getUint16(p,true),side=h.getUint8(p+2),key=frame*2+side;
+  if(frame>=n||side>1||key<=last)throw Error('Invalid hand rotation delta index');
+  target.set(source.subarray(p+3,p+3+handlen),header+frame*stride+22*8+handlen*side);last=key;
+ }
+ return out;
+}
+export function motion(id){
+ if(!Object.hasOwn(tracks,id))throw Error('Its me rotation track not registered.');
+ const k=id.slice(-1),hands=id.startsWith('itsme-hands-');
+ if(!motionCache.has(id))motionCache.set(id,(async()=>{
+  if(!hands)return decodeRotationMaster(await baseMotion(k));
+  const {rotation,clavicle}=connectedManifest[k];
+  const [data,extra]=await Promise.all([get(new URL(k+'.rotation?v='+rotation.slice(0,12),connectedDir),rotation),get(new URL(k+'.clavicle.json?v='+clavicle.slice(0,12),connectedDir),clavicle)]);
+  const {base,delta,combined,records}=testManifest[k];
+  if(base!==rotation)throw Error('Test master base mismatch');
+  const changes=await get(new URL(k+'.qdelta?v='+delta.slice(0,12),testDir),delta);
+  const merged=applyCanonicalDelta(data,changes,records);await verifyHash(merged,combined);
+  const next=nextManifest[k];if(next.base!==combined)throw Error('Test 4.72 base mismatch');
+  const nextDelta=await get(new URL(k+'.qdelta?v='+next.delta.slice(0,12),nextDir),next.delta);
+  const extended=applyCanonicalDelta(merged,nextDelta,next.records);await verifyHash(extended,next.combined);
+  const repeat=repeatManifest[k];if(repeat.base!==next.combined)throw Error('Test 4.73 base mismatch');
+  const repeatDelta=await get(new URL(k+'.qdelta?v='+repeat.delta.slice(0,12),repeatDir),repeat.delta);
+  const repeated=applyCanonicalDelta(extended,repeatDelta,repeat.records);await verifyHash(repeated,repeat.combined);
+  const clip=decodeRotationMaster(repeated),swing=JSON.parse(new TextDecoder().decode(extra));
+  if(!swing||Array.isArray(swing)||typeof swing!=='object'||Object.entries(swing).some(([f,q])=>!/^(0|[1-9][0-9]*)$/.test(f)||+f>=clip.n||!Array.isArray(q)||q.length!==4||q.some(v=>!Number.isFinite(v))||Math.abs(Math.hypot(...q)-1)>.001))throw Error('Invalid source clavicle rotation data');
+  clip.clavicle=Object.freeze(swing);
+  return clip;
+ })().catch(e=>{motionCache.delete(id);throw e;}));
+ return motionCache.get(id);
+}

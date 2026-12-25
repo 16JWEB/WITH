@@ -194,8 +194,8 @@ html body #stage .destination-heading button{min-height:28px;padding:2px 5px}
    for(const query of versions)map.imports['./'+file+query]='./retarget-test/'+file+'?v='+(['common-dance-engine.mjs','duet-motion-admin.mjs'].includes(file)?'itsme-connected-467':'retarget-421');
   }
  }
- if(authorizedAdmin)map.imports['./retarget-test/itsme-rotation-admin.mjs?v=itsme-connected-467']='./retarget-test/itsme-rotation-test-472.mjs?v=itsme-approved-472';
- if(authorizedAdmin)map.imports['./retarget-test/itsme-rotation-admin.mjs?v=itsme-connected-467']='./retarget-test/itsme-rotation-test-472.mjs?v=itsme-approved-472';
+ if(authorizedAdmin)map.imports['./retarget-test/itsme-rotation-admin.mjs?v=itsme-connected-467']='./retarget-test/itsme-rotation-test-473.mjs?v=itsme-approved-473';
+ if(authorizedAdmin)map.imports['./retarget-test/itsme-rotation-admin.mjs?v=itsme-connected-467']='./retarget-test/itsme-rotation-test-473.mjs?v=itsme-approved-473';
  const element=document.createElement('script');
  element.type='importmap';element.textContent=JSON.stringify(map);
  document.head.append(element);
@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-approved-test-472-286':'./with-world-version.mjs?v=itsme-approved-test-472-286');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=itsme-approved-test-473-286':'./with-world-version.mjs?v=itsme-approved-test-473-286');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1972,7 +1972,7 @@ function updateMagic(dt){
     focus.set(player.position.x,player.position.y+1.2*player.scale.y,player.position.z);followCamera(0,true);
     portalEffects.hide();beginArrival();saveCheckpoint();return;
    }
-   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'itsme-approved-test-472-286':'itsme-approved-test-472-286');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
+   const url=new URL(location.href);url.searchParams.set('map',chosen.id);url.searchParams.delete('house');url.searchParams.delete('fromHouse');url.searchParams.delete('adminZone');url.searchParams.delete('resume');url.searchParams.set('arrival','portal');if(selectedWaygate)url.searchParams.set('waygate',selectedWaygate);else url.searchParams.delete('waygate');url.searchParams.set('v',adminWorld?'itsme-approved-test-473-286':'itsme-approved-test-473-286');prepareCheckpointTransition(chosen.id,null,url);try{location.replace(url.href);}catch(e){cancelCheckpointTransition();castClock.finish();portalEffects.hide();resetCastMotion();closeCastUi();menu(true);skillHint.textContent='맵 이동에 실패했습니다. 다시 시전해 주세요.';console.error(e);}
  }
  else if(mode==='arrival'){portalEffects.arrival(elapsed);}
  else if(mode==='cancel'){portalEffects.cancelFrame(elapsed);}

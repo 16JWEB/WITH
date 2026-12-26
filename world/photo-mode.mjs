@@ -36,7 +36,20 @@ export function mountPhotoMode({stage,canvas,canEnter,getCamera,getDefaultCamera
  function back(){if(!active())return false;const popup=inventoryPopup();if(popup){popup.close();return true;}if(inventoryOpen()){flipInventory();return true;}return leave();}
  function inventoryBounds(){if(!active())return null;const top=panel.querySelector('.photo-top').getBoundingClientRect().bottom+6,controls=panel.querySelector('.photo-controls').getBoundingClientRect(),footer=panel.querySelector('.photo-bottom').getBoundingClientRect(),view=panel.getBoundingClientRect();
   // Landscape has space beside the sliders; portrait keeps the inventory above them.
-  return view.width>=650&&view.height<500?{top,bottom:footer.top-6,right:controls.left-6}:{top,bottom:Math.min(controls.top,footer.top)-6};}
+  if(view.width>=650&&view.height<500){
+   // In touch landscape the inventory can travel in the left column.
+   // Keep every interactive photo button/slider outside its rectangle.
+   if(matchMedia('(orientation:landscape) and (any-pointer:coarse)').matches){
+    const buttonLeft=Math.min(...Array.from(panel.querySelectorAll('.photo-top button:not([hidden])'),b=>b.getBoundingClientRect().left));
+    const bottomRight=Math.min(controls.left,shutter.getBoundingClientRect().left)-6;
+    const topRight=Math.min(bottomRight,buttonLeft-6);
+    const desiredWidth=Math.min(476,innerWidth*.7-11.2);
+    const clearTop=topRight-view.left>=desiredWidth+6;
+    return {top:clearTop?view.top+6:top,bottom:view.bottom-6,right:clearTop?topRight:bottomRight};
+   }
+   return {top,bottom:footer.top-6,right:controls.left-6};
+  }
+  return {top,bottom:Math.min(controls.top,footer.top)-6};}
 
  function paint(){fields.yaw.value=String(Math.round(state.yaw*deg));fields.pitch.value=String(Math.round(state.pitch*deg));fields.distance.value=String(state.distance);}
  function apply(){state.yaw=Math.atan2(Math.sin(state.yaw),Math.cos(state.yaw));state.pitch=clamp(state.pitch,-45*rad,85*rad);state.distance=clamp(state.distance,Number(fields.distance.min),16);paint();setCamera({...state});}

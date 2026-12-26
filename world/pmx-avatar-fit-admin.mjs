@@ -27,7 +27,7 @@ export function attachPmxHeldProp(T,profile,prop){
  const sourceCenter=new T.Vector3().fromArray(prop.userData.nativeGripCenter),sourceAxis=new T.Vector3().fromArray(prop.userData.nativeGripAxis).normalize();
  if(sourceAxis.lengthSq()<.8)throw Error('Invalid accessory grip axis');
  const scale=fitGripScale(profile.palmWidth,prop.userData.nativeGripRadius);
- const mount=new T.Group();mount.name='PMX fitted held accessory';mount.scale.setScalar(scale);
+ const mount=new T.Group();mount.name='PMX fitted held accessory';mount.userData.danceAttachment='hands';mount.scale.setScalar(scale);
  mount.quaternion.setFromUnitVectors(sourceAxis,profile.axis);
  mount.position.copy(profile.center).sub(sourceCenter.multiplyScalar(scale).applyQuaternion(mount.quaternion));
  // Keep the source prop's authored wrist-local offset, including fan handle origin.

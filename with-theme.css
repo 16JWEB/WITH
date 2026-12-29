@@ -163,7 +163,7 @@ html body #abcArcadeDialog.playing h2{color:#40364f}
    apply to an ordinary buy, close, save, equip, navigation, or momentary action.
    Important layered declarations intentionally beat legacy local styles. */
 @layer withSelection {
- html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card){
+ html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true],#worldHelpToggle[aria-expanded=true]):not(.wm-card){
   --with-choice-bg:#705492;--with-choice-border:#594174;--with-choice-text:#fff;
   background:var(--with-choice-bg)!important;
   border-color:var(--with-choice-border)!important;
@@ -174,7 +174,7 @@ html body #abcArcadeDialog.playing h2{color:#40364f}
  html body :is(#wordCatchDialog,#wordMatchingDialog,#wordAlchemistDialog,#withFootsteps) :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card){
   --with-choice-bg:#d8c4f5;--with-choice-border:#eee0ff;--with-choice-text:#30213e;
  }
- html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):not(.wm-card) :is(strong,small,span){
+ html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true],#worldHelpToggle[aria-expanded=true]):not(.wm-card) :is(strong,small,span){
   color:inherit!important;text-shadow:none!important;
  }
  html body :is(button[aria-pressed=true],button[role=tab][aria-selected=true]):focus-visible{

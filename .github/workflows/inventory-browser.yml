@@ -49,7 +49,7 @@ jobs:
       matrix:
         orientation: [portrait, landscape, rotated]
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,3 +59,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tools/test-dance-shop-landscape-scroll.mjs
       - run: node tools/test-dance-shop-landscape-scroll-browser.mjs --${{ matrix.orientation }}
+
+      - run: node tools/test-public-ui-orientation-browser.mjs --${{ matrix.orientation }}

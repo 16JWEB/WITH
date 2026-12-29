@@ -97,6 +97,8 @@ try{
   await tab.evaluate(b=>b.click());
   const row=catalog.locator('[data-dance-id="firestarter"]');await row.waitFor({state:'visible',timeout:15000});
   assert(await row.getByRole('button',{name:'춤추기',exact:true}).isEnabled(),'Purchased dance cannot play');
+  // Newly purchased rows may be below the fold; prove they can be reached with real vertical touch gestures.
+  for(let n=0;n<20;n++){const visible=await row.evaluate(e=>{const r=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1;});if(visible)break;const box=await catalog.boundingBox();const x=Math.round(box.x+box.width*.7),y=Math.round(box.y+box.height*.85),dy=Math.min(120,Math.floor(box.height*.7));await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let k=1;k<=6;k++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-dy*k/6}]});await page.waitForTimeout(25);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);}
   const bounds=await catalog.evaluate(e=>{const r=e.getBoundingClientRect(),b=e.querySelector('[data-dance-id="firestarter"]').getBoundingClientRect();return {h:r.height,row:b.height,top:b.top-r.top,bottom:r.bottom-b.bottom};});
   assert(bounds.h>0&&bounds.row>0&&bounds.top>=-1&&bounds.bottom>=-1,JSON.stringify(bounds));
   await page.screenshot({path:out+'/'+label+'-owned-dance.png',timeout:60000});

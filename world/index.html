@@ -477,7 +477,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
   ]);
   const entryModules=new Map();
  const entryModule=url=>{if(!priorityEntry)return import(url);if(!entryModules.has(url))entryModules.set(url,import(url).then(value=>({value}),error=>({error})));return entryModules.get(url).then(result=>{if(result.error)throw result.error;return result.value;});};
- if(priorityEntry)for(const url of ['./world-checkpoint.js?v=2-floor','./ferris-stair-route.mjs?v=1','./with-footsteps.mjs?v=4-home','./christmas-welcome-gift.js?v=3','./portal-spellbook-admin.js?v=2','./santa-polymorph.mjs?v=admin-complete3-target3','./cottage-room.js?v=10-full-glass-wall','./housing-home.mjs?v=15-full-glass-wall','./housing-ownership.mjs?v=1','./world-confirmation.mjs?v=1','./world-global-rules.mjs?v=3-outdoor-support','./world-rig-v3.js?v=seat8-skate-ground1','./dash-trail.js?v=5','./portal.js?v=10-material-slots','./meditation-motion.js?v=2','./charge-motion.js?v=2'])void entryModule(url).catch(()=>{});
+ if(priorityEntry)for(const url of ['./world-checkpoint.js?v=2-floor','./ferris-stair-route.mjs?v=1','./with-footsteps.mjs?v=4-home','./christmas-welcome-gift.js?v=3','./portal-spellbook-admin.js?v=2','./santa-polymorph.mjs?v=walking-rock-10','./cottage-room.js?v=10-full-glass-wall','./housing-home.mjs?v=15-full-glass-wall','./housing-ownership.mjs?v=1','./world-confirmation.mjs?v=1','./world-global-rules.mjs?v=3-outdoor-support','./world-rig-v3.js?v=seat8-skate-ground1','./dash-trail.js?v=5','./portal.js?v=10-material-slots','./meditation-motion.js?v=2','./charge-motion.js?v=2'])void entryModule(url).catch(()=>{});
 
  const {checkpointKey,createCheckpointStore,safePosition,recoverPosition}=await entryModule('./world-checkpoint.js?v=2-floor');
  const {ferrisStairsIntercept}=await entryModule('./ferris-stair-route.mjs?v=1');
@@ -492,7 +492,7 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  let priorGift=false;try{priorGift=localStorage.getItem(adminWorld?'WITH.admin.world.christmas-gift.v1':'WITH.world.christmas-gift.v1')!==null;}catch{}
  const {createPortalBook}=await entryModule('./portal-spellbook-admin.js?v=2');
  const portalBook=createPortalBook({admin:adminWorld,legacy:!adminWorld&&(!!savedCheckpoint||priorAvatar||priorGift),canAccess:worldAccess});
- const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await entryModule('./santa-polymorph.mjs?v=admin-complete3-target3');
+ const {createSantaQuest,createDiscipleQuest,createRockForm,createMysteryForm,SANTA_GAMES,SANTA_TARGET}=await entryModule('./santa-polymorph.mjs?v=walking-rock-10');
  const santaQuest=createSantaQuest({admin:adminWorld,canAccess:worldAccess,canTest:()=>adminWorld&&hasAdminAccess()&&worldAccess(),readGame:id=>withCoinWallet?.readGamePlay(id,{normalOrHigher:true})});
  const discipleQuest=createDiscipleQuest({santaQuest,canAccess:worldAccess});
  const christmasGiftStore=createChristmasGiftStore({storage:()=>localStorage,admin:adminWorld,legacy:!!savedCheckpoint||priorAvatar,canAccess:worldAccess});
@@ -6168,7 +6168,7 @@ function makeScarf(){
     let target;
     if(rockActive){
      const group=new T.Group(),model=source.clone(true);group.scale.copy(player.scale);model.visible=true;group.add(model);previewScene.add(group);
-     target={group,model,label:mysteryForm.form==='tulip'?'튤립':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
+     target={group,model,label:mysteryForm.form==='rock-limbs'?'팔다리 돌멩이':'돌멩이',dispose(){group.removeFromParent();previewRig.visible=true;}};
     }else target=currentArrest2Preview();
     let move=null;try{if(!rockActive&&nativeFactories?.[target.id])move=nativeFactories[target.id](T,{mesh:target.original,group:target.original.parent});}catch(e){target.dispose();throw e;}
     const bindPose=move&&mapParams.has('pmxVerify')?target.original.skeleton.bones.map(b=>b.quaternion.clone()):null;idleCharacterPreview={source,target,move,bindPose};move?.update(0,{speed:0});previewRig.visible=false;previewDirty=true;

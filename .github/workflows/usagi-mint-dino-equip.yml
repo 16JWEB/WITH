@@ -1,0 +1,22 @@
+name: Usagi mint dino outfit test-only equip
+on:
+  pull_request:
+    paths:
+      - 'world/usagi-dino-costume-test.mjs'
+      - 'world/assets/usagi-mint-dino-candidate.glb'
+      - 'tools/test-usagi-dino-equip-browser.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  equip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/test-usagi-dino-equip-browser.mjs

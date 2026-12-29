@@ -54,9 +54,9 @@ export function createRockForm(T,{player}){
  function authored(data){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));g.setIndex(data.indices);g.computeVertexNormals();g.computeBoundingSphere();return g;}
  const armGeometry=authored(ARM),legGeometry=authored(LEG),arms=[],legs=[];
  for(const side of [-1,1]){
-  const arm=new T.Group();arm.name=side<0?'Small left arm':'Small right arm';arm.position.set(side*Math.max(.35,Math.min(.59,bounds.max.x*.78)),centerY-.045,0);arm.rotation.z=side*.55;
+  const arm=new T.Group();arm.name=side<0?'Small left arm':'Small right arm';arm.position.set((side<0?bounds.min.x:bounds.max.x)*.91,centerY-.045,0);arm.rotation.z=side*.55;
   const a=new T.Mesh(armGeometry,limbMaterial);a.castShadow=true;arm.add(a);root.add(arm);arms.push(arm);
-  const leg=new T.Group();leg.name=side<0?'Small left leg':'Small right leg';leg.position.set(side*.22,.18,.045);
+  const leg=new T.Group();leg.name=side<0?'Small left leg':'Small right leg';leg.position.set(side*.22,.23,.045);
   const l=new T.Mesh(legGeometry,limbMaterial);l.castShadow=true;leg.add(l);root.add(leg);legs.push(leg);
  }
  const previous=player.position.clone();let walkPhase=0,walkWeight=0;

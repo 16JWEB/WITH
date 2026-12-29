@@ -1,13 +1,13 @@
 // Load the externally prepared Python-authored costume asset. No mesh sculpting here.
 // Bind the authored sleeves and shoe covers to the existing Usagi skeletons.
-export const DINO_ITEM=Object.freeze({id:'usagi-dino-original',slot:'costume',name:'아기 공룡 전신옷',shortName:'아기 공룡',icon:'🦕',description:'포근한 민트색 아기 공룡 후드와 통통한 꼬리. 우사기 전용.'});
-const staticNames=['Mint_Tailored_OnePiece','Soft_Face_Opening_Binding','Cream_Plush_Scalloped_Crown','Plush_Dino_Snout','L_Bead_Eye','L_Stitched_Cheek','R_Bead_Eye','R_Stitched_Cheek','Mint_Dino_Tail'];
+export const DINO_ITEM=Object.freeze({id:'usagi-dino-original',slot:'costume',name:'아기 공룡 전신옷',shortName:'아기 공룡',icon:'🦕',description:'포근한 민트색 아기 공룡 후드와 몸통 일체형 꼬리. 우사기 전용.'});
+const staticNames=['Mint_Tailored_OnePiece','Soft_Face_Opening_Binding','Cream_Plush_Scalloped_Crown','Plush_Dino_Snout','L_Bead_Eye','L_Stitched_Cheek','R_Bead_Eye','R_Stitched_Cheek'];
 const fits={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};
 const hiddenNames=['Ear L','Ear R','Tail'];
 const savedVisibility=new WeakMap(),runtimeBindings=new WeakMap();
 export async function loadDinoAsset(){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-dino-original.glb?v=2',import.meta.url).href);
+ const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-dino-original.glb?v=3',import.meta.url).href);
  const items=new Map();gltf.scene.traverse(n=>{if(n.isMesh)items.set(n.name,n);});
  for(const name of [...staticNames,...Object.keys(fits)])if(!items.get(name)?.geometry)throw Error('Missing authored costume part '+name);
  for(const name of Object.keys(fits)){const m=items.get(name);if(!m.geometry.getAttribute('skinIndex')||!m.geometry.getAttribute('skinWeight'))throw Error('Missing authored limb weights '+name);}

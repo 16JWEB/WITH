@@ -40,9 +40,8 @@ try{
  assert.equal(await releaseItem.evaluate(e=>e.disabled&&e.style.display==='none'),true,'No paid item in inventory before buying');
  assert.equal(await official.evaluate(()=>window.__nearFashion()),true);
  const shop=w.locator('#fashionShop');await shop.waitFor({state:'visible'});
- await shop.locator('[data-category="top"]').evaluate(e=>e.click());
  const product=shop.locator('[data-fashion-product="usagi-dino-original"]');
- await product.waitFor({state:'visible'});assert.match(await product.textContent(),/1,500 WC/);
+ await product.waitFor({state:'visible'});assert.match(await product.textContent(),/공룡 세트/);assert.match(await product.textContent(),/1,500 WC/);
  await product.evaluate(e=>e.click());await official.waitForFunction(()=>window.__dinoQA().preview.visible);
  const fitting=await official.evaluate(()=>window.__dinoQA());assert.equal(fitting.world.visible,false);assert.equal(fitting.preview.parts,13);assert.equal(fitting.preview.snout,true);assert.equal(fitting.preview.bound,true);assert.deepEqual(fitting.preview.ears,[false,false,false]);
  const wallet=()=>official.evaluate(async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return await w.readFashionOwnership();}finally{w.dispose();}});
@@ -62,8 +61,8 @@ try{
  const base=await frame.evaluate(()=>window.__dinoQA());assert.equal(base.world.visible,false);
  await inv.evaluate(e=>e.close());
  assert.equal(await frame.evaluate(()=>window.__nearFashion()),true);
- await shop.waitFor({state:'visible'});await shop.locator('[data-category="top"]').evaluate(e=>e.click());
- await product.waitFor({state:'visible'});assert.match(await product.textContent(),/1,500 WC/);
+ await shop.waitFor({state:'visible'});
+ await product.waitFor({state:'visible'});assert.match(await product.textContent(),/공룡 세트/);assert.match(await product.textContent(),/1,500 WC/);
  await product.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA('usagi-dino-original').preview.visible);
  const testFitting=await frame.evaluate(()=>window.__dinoQA('usagi-dino-original'));assert.equal(testFitting.preview.parts,13);assert.equal(testFitting.preview.bound,true);assert.deepEqual(testFitting.preview.ears,[false,false,false]);
  const adminWallet=()=>frame.evaluate(async()=>{const m=await import('/world/with-coin.js');const w=m.createAdminWallet({canAccess:()=>true});try{return await w.readFashionOwnership();}finally{w.dispose();}});

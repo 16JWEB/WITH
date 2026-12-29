@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=dino-dual-484':'./with-world-version.mjs?v=dino-release-296');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=dino-dual-484':'./with-world-version.mjs?v=dino-set-297');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -4168,7 +4168,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   }
   if(worldAccess()){
    if(adminWorld&&hasAdminAccess())await registerDino('./usagi-dino-costume-test.mjs?v=2');
-   await registerDino('./usagi-dino-costume-release.mjs?v=1');
+   await registerDino('./usagi-dino-costume-release.mjs?v=2');
   }
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
@@ -6445,7 +6445,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=dino-dual-484');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=dino-set-297');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){
     const old=fashionEquipped.royalFanPreviewPose,next=state.royalFanPreviewPose;fashionEquipped=state;
     if(next&&old!==next){previewYaw=next==='closed'?-.32:.10;previewPitch=next==='closed'?.56:.15;previewZoom=1.24;previewPanX=previewPanY=0;}

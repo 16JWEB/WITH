@@ -7,7 +7,7 @@ const hiddenNames=['Ear L','Ear R','Tail'];
 const savedVisibility=new WeakMap(),runtimeBindings=new WeakMap();
 export async function loadDinoAsset(){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-dino-original.glb?v=1',import.meta.url).href);
+ const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-dino-original.glb?v=2',import.meta.url).href);
  const items=new Map();gltf.scene.traverse(n=>{if(n.isMesh)items.set(n.name,n);});
  for(const name of [...staticNames,...Object.keys(fits)])if(!items.get(name)?.geometry)throw Error('Missing authored costume part '+name);
  for(const name of Object.keys(fits)){const m=items.get(name);if(!m.geometry.getAttribute('skinIndex')||!m.geometry.getAttribute('skinWeight'))throw Error('Missing authored limb weights '+name);}

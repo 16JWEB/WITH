@@ -1,3 +1,4 @@
+import {ARM,LEG} from './rock-limbs-data.mjs?v=1';
 // Santa's second quest. Completed-round counters are read from the existing wallet.
 export const SANTA_TARGET=3;
 export const SANTA_GAMES=Object.freeze([['drop-the-beat','DROP THE BEAT'],['word-catch','워드 캐치'],['word-alchemist','워드 알케미스트'],['word-matching','워드 매칭']]);
@@ -39,18 +40,32 @@ export function createRockForm(T,{player}){
 
  // Hidden transformation pool. Persist unlock only after the reveal completes.
  export function createMysteryForm(T,{player,rock,key,storage=()=>localStorage,random=Math.random}){
- const colors=[0xe94b58,0xffcf42,0xf48cb7,0x915bc8,0xfff3df,0xf58245];
- const pool=[{id:'rock',unlock:0},{id:'tulip',unlock:10}];
+ // Existing numeric unlock records are unchanged; the former tulip slot becomes walking rock.
+ const pool=[{id:'rock',unlock:0},{id:'rock-limbs',unlock:10}];
  const saveKey=key+'.mystery.v1';let progress={count:0,unlocked:0};
  try{const v=JSON.parse(storage().getItem(saveKey));if(v&&Number.isSafeInteger(v.count)&&v.count>=0)progress={count:v.count,unlocked:v.unlocked===10?10:0};}catch{}
  function save(){try{storage().setItem(saveKey,JSON.stringify(progress));}catch{}}
- const root=new T.Group();root.visible=false;player.add(root);
- const green=new T.MeshStandardMaterial({color:0x4c9244,roughness:.84,side:T.DoubleSide});
- const petals=new T.MeshStandardMaterial({color:colors[0],roughness:.84,side:T.DoubleSide});
- const stem=new T.Mesh(new T.CylinderGeometry(.018,.024,.58,8),green);stem.position.y=.29;root.add(stem);
- function surface(rows,cols,fn,mat){const v=[],idx=[];for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){v.push(...fn(i/rows,j/cols));}for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new T.Mesh(g,mat);m.castShadow=true;root.add(m);}
- for(let k=0;k<2;k++){const a=k*2.85+.6,dx=Math.cos(a),dz=Math.sin(a);surface(8,4,(t,u)=>{const w=.092*Math.pow(Math.sin(Math.PI*t),.85),v=u*2-1,d=.31*t*t;return [dx*d-dz*w*v,.08+k*.09+.43*t-.1*t*t+.028*(1-v*v)*Math.sin(Math.PI*t),dz*d+dx*w*v];},green);}
- for(let k=0;k<6;k++){const a=k*Math.PI/3,ca=Math.cos(a),sa=Math.sin(a),inner=k%2;surface(7,6,(t,u)=>{const v=u*2-1,w=(.035+.087*Math.sin(Math.PI*t*.78))*Math.pow(Math.max(.005,1-t*.98),.40),radius=.042+.111*Math.sin(t*Math.PI*.61)-.029*t*t+(inner?.008:0),r=radius-.025*v*v*Math.sin(Math.PI*t);return [ca*r-sa*w*v,.535+.235*t+.045*(1-v*v)*t*t+(inner?.014:0),sa*r+ca*w*v];},petals);}
+ const root=new T.Group();root.name='Polymorph · small walking rock';root.visible=false;player.add(root);
+ // Keep the original rock mesh unmodified. Load tiny separately authored indexed limb buffers.
+ const stone=rock.root.children.find(n=>n.isMesh).clone();stone.name='Original rough stone';stone.rotation.set(0,0,0);
+ stone.geometry.computeBoundingBox();const bounds=stone.geometry.boundingBox;
+ const centerY=-bounds.min.y+.16;stone.position.set(0,centerY,0);root.add(stone);
+ const limbMaterial=new T.MeshStandardMaterial({color:0x89827a,roughness:1,metalness:0});
+ function authored(data){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));g.setIndex(data.indices);g.computeVertexNormals();g.computeBoundingSphere();return g;}
+ const armGeometry=authored(ARM),legGeometry=authored(LEG),arms=[],legs=[];
+ for(const side of [-1,1]){
+  const arm=new T.Group();arm.name=side<0?'Small left arm':'Small right arm';arm.position.set((side<0?bounds.min.x:bounds.max.x)*.91,centerY-.045,0);arm.rotation.z=side*.55;
+  const a=new T.Mesh(armGeometry,limbMaterial);a.castShadow=true;arm.add(a);root.add(arm);arms.push(arm);
+  const leg=new T.Group();leg.name=side<0?'Small left leg':'Small right leg';leg.position.set(side*.22,.23,.045);
+  const l=new T.Mesh(legGeometry,limbMaterial);l.castShadow=true;leg.add(l);root.add(leg);legs.push(leg);
+ }
+ const previous=player.position.clone();let walkPhase=0,walkWeight=0;
+ function resetWalk(){previous.copy(player.position);walkPhase=0;walkWeight=0;root.rotation.set(0,0,0);stone.position.y=centerY;for(let i=0;i<2;i++){arms[i].rotation.set(0,0,i===0?-.55:.55);legs[i].rotation.set(0,0,0);}}
+ function walk(dt){const dx=player.position.x-previous.x,dz=player.position.z-previous.z,d=Math.hypot(dx,dz);previous.copy(player.position);
+  const moving=d>.00001&&d<2;walkWeight+=(Number(moving)-walkWeight)*(1-Math.exp(-dt*14));if(moving)walkPhase+=d*15;
+  const idle=.025*Math.sin(elapsed*2.6),bounce=.018*Math.abs(Math.sin(walkPhase))*walkWeight;stone.position.y=centerY+bounce;stone.rotation.z=.035*Math.sin(walkPhase)*walkWeight+idle;
+  for(let i=0;i<2;i++){const swing=Math.sin(walkPhase+i*Math.PI)*walkWeight;arms[i].rotation.x=-swing*.34;arms[i].rotation.z=(i===0?-.55:.55)+idle;legs[i].rotation.x=swing*.42;}
+ }
  const glow=new T.Group();glow.visible=false;player.add(glow);
  const gm=new T.MeshBasicMaterial({color:0xffd45c,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending});
  const rayCore=new T.MeshBasicMaterial({color:0xfff4b5,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending});
@@ -101,7 +116,7 @@ export function createRockForm(T,{player}){
  }
  function stopBurst(){burstAge=-1;burst.visible=false;}
  let active=false,form='rock',elapsed=0,reveal=false;
- function show(id){form=id;rock.set(id==='rock');root.visible=id==='tulip';if(root.visible)petals.color.setHex(colors[Math.floor(random()*colors.length)]);}
+ function show(id){form=id;rock.set(id==='rock');root.visible=id==='rock-limbs';if(root.visible)resetWalk();}
  function paintGathering(t){
   glow.visible=true;
   const intensity=.78+.14*Math.sin(t*8);
@@ -116,7 +131,7 @@ export function createRockForm(T,{player}){
   }
  }
  function set(on){active=!!on;stopBurst();glow.visible=false;root.visible=false;rock.set(false);elapsed=0;reveal=false;if(!active)return;progress.count=Math.min(Number.MAX_SAFE_INTEGER,progress.count+1);reveal=progress.count>=10&&progress.unlocked<10;save();const available=pool.filter(x=>x.unlock<=progress.unlocked);show(reveal?'rock':available[Math.floor(random()*available.length)].id);if(reveal)paintGathering(0);}
- function update(dt){if(!active)return;const step=Math.max(0,dt||0);elapsed+=step;if(burstAge>=0){burstAge+=step;paintBurst(burstAge);}if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('tulip');progress.unlocked=10;save();startBurst();}else if(reveal){paintGathering(elapsed);}if(form==='rock')rock.update();else root.rotation.z=.045*Math.sin(elapsed*3);}
+ function update(dt){if(!active)return;const step=Math.max(0,dt||0);elapsed+=step;if(burstAge>=0){burstAge+=step;paintBurst(burstAge);}if(reveal&&elapsed>=5){reveal=false;glow.visible=false;show('rock-limbs');progress.unlocked=10;save();startBurst();}else if(reveal){paintGathering(elapsed);}if(form==='rock')rock.update();else walk(step);}
  // Recast in place without resetting an in-progress first unlock animation.
  function reroll(){if(!active||reveal)return false;set(true);return true;}
  return {set,reroll,update,get previewRoot(){return form==='rock'?rock.root:root;},get form(){return form;}};

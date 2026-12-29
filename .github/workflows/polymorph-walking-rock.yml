@@ -1,0 +1,19 @@
+name: Walking rock polymorph regression
+on:
+  pull_request:
+    paths:
+      - 'world/santa-polymorph.mjs'
+      - 'world/rock-limbs-data.mjs'
+      - 'tools/test-polymorph-walking-rock.mjs'
+  workflow_dispatch:
+jobs:
+  unlock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock three@0.170.0
+      - run: node tools/test-polymorph-walking-rock.mjs
+      - run: node tools/test-santa-polymorph.mjs

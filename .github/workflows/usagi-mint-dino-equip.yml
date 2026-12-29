@@ -1,9 +1,10 @@
-name: Usagi mint dino outfit test-only equip
+name: Usagi integrated dino outfit equip
 on:
   pull_request:
     paths:
-      - 'world/usagi-dino-costume-test.mjs'
-      - 'world/assets/usagi-mint-dino-candidate.glb'
+      - 'world/usagi-dino-costume-release.mjs'
+      - 'world/assets/usagi-dino-original.glb'
+      - 'world/index.html'
       - 'tools/test-usagi-dino-equip-browser.mjs'
   workflow_dispatch:
 permissions:

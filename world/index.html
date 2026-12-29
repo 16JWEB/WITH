@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=dino-dual-484':'./with-world-version.mjs?v=dino-set-297');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=dino-integrated-485':'./with-world-version.mjs?v=dino-integrated-298');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -1562,14 +1562,14 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const members=Array.from({length:4},(_,j)=>{
    const active=oldLayouts[formation-1]?.members?.[j];
    const m=Array.isArray(raw?.members)?raw.members[j]:isConfigured(active)?active:oldLayouts.map(l=>l?.members?.[j]).find(isConfigured)??active;
-   const avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
+   const avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&v!=='usagi-mint-dino'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
    return {character:cloneCharacters.includes(m?.character)?m.character:'same',avatarMode:m?.avatarMode==='custom'?'custom':'same',avatar};
   });
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants,members,active:raw?.active===true};
  }
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
- if(clonePreviewEnabled)try{cloneSettings=normalizeCloneSettings(JSON.parse(localStorage.getItem(cloneSettingsKey)||'null'));}catch{}
+ if(clonePreviewEnabled)try{const saved=localStorage.getItem(cloneSettingsKey)||'null';cloneSettings=normalizeCloneSettings(JSON.parse(saved));if(saved.includes('"usagi-mint-dino"')&&worldAccess())localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));}catch{}
  function saveCloneSettings(){if(!clonePreviewEnabled||!worldAccess())return false;try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  let cloneResumeReady=false,cloneResumeCharacterReady=true,cloneResumePending=clonePreviewEnabled&&cloneSettings.active;
  function cloneActivationAllowed(){return !rockActive&&!seat&&!photoMode?.active&&!arcadeUI?.isOpen&&canUseDoor();}
@@ -4160,15 +4160,14 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
     slots.unshift(['costume','전신']);items.push({id:'pikachu-outfit',slot:'costume',name:'피카츄 옷',shortName:'피카츄 옷',icon:'👕',description:'관리자 테스트 · 원본 체형 유지, 노란 옷·후드·귀·등 무늬. 꼬리 별도 장착.'},{id:'pikachu-tail',slot:'back',name:'피카츄 꼬리',shortName:'피카츄 꼬리',icon:'⚡',description:'관리자 테스트 · 번개 모양 꼬리, 갈색 뿌리와 움직임. 옷과 독립 장착.'});
    }catch(error){console.warn('Pikachu costume test unavailable',error);}
   }
-  // Keep the existing test candidate and the approved paid outfit in independent slots of the catalog.
+  // One approved integrated-tail outfit, same SKU in both worlds.
   const dinoOutfits=new Map();
   async function registerDino(modulePath){
    try{const module=await import(modulePath),asset=await module.loadDinoAsset();dinoOutfits.set(module.DINO_ITEM.id,{module,asset});if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(module.DINO_ITEM);}
    catch(error){console.warn('Dino costume unavailable',error);}
   }
   if(worldAccess()){
-   if(adminWorld&&hasAdminAccess())await registerDino('./usagi-dino-costume-test.mjs?v=2');
-   await registerDino('./usagi-dino-costume-release.mjs?v=2');
+   await registerDino('./usagi-dino-costume-release.mjs?v=3');
   }
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.
   let elsaCostume=null;
@@ -5128,13 +5127,13 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const presetKey=adminWorld?'WITH.admin.world.avatar.presets.v1':'WITH.world.avatar.presets.v1',presetCount=5;
   function normalizePresets(value){return Array.from({length:presetCount},(_,i)=>Array.isArray(value)&&value[i]&&typeof value[i]==='object'&&!Array.isArray(value[i])?normalize(value[i]):null);}
   let presets=normalizePresets(null),presetWarning=false;
-  try{presets=normalizePresets(JSON.parse(localStorage.getItem(presetKey)||'null'));}catch{presetWarning=true;}
+  try{const saved=localStorage.getItem(presetKey)||'null';presets=normalizePresets(JSON.parse(saved));if(saved.includes('"usagi-mint-dino"'))localStorage.setItem(presetKey,JSON.stringify(presets));}catch{presetWarning=true;}
   function savePresets(){try{localStorage.setItem(presetKey,JSON.stringify(presets));presetWarning=false;}catch{presetWarning=true;}}
   let equipped={},storageWarning=false;
   try{
    const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'),migrated=migrateRoyalFanState(saved);
    equipped=normalize(migrated);
-   if(migrated!==saved)localStorage.setItem(storageKey,JSON.stringify(migrated));
+   if(migrated.costume==='usagi-mint-dino'){const cleaned={...migrated};delete cleaned.costume;localStorage.setItem(storageKey,JSON.stringify(cleaned));}else if(migrated!==saved)localStorage.setItem(storageKey,JSON.stringify(migrated));
   }catch{storageWarning=true;}
   const cache=new Map(),materials={};
   function material(name,color){return materials[name]||(materials[name]=new T.MeshStandardMaterial({color,roughness:.88,metalness:0}));}
@@ -6445,7 +6444,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=dino-set-297');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=dino-integrated-298');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){
     const old=fashionEquipped.royalFanPreviewPose,next=state.royalFanPreviewPose;fashionEquipped=state;
     if(next&&old!==next){previewYaw=next==='closed'?-.32:.10;previewPitch=next==='closed'?.56:.15;previewZoom=1.24;previewPanX=previewPanY=0;}

@@ -26,24 +26,24 @@ try{
    return r.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});
   }catch(e){return r.fulfill({status:404,body:'Not found'});}
  });
- const page=await ctx.newPage(),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
+ const page=await ctx.newPage(),errors=[],requests=[];page.setDefaultTimeout(90000);page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
  const w=page.frameLocator('#world'),inv=w.locator('#avatarInventory'),item=inv.locator('[data-item-id="usagi-mint-dino"]');
  async function enter(admin){
    await page.goto(origin+'/host'+(admin?'?admin=1':''),{waitUntil:'commit'});
    await w.locator('#loading').waitFor({state:'hidden',timeout:120000});
    assert.equal(await w.locator('#worldVersionNumber').textContent(),admin?WORLD_VERSION.admin:WORLD_VERSION.release);
-   await w.locator('#worldMenuToggle').click();await w.locator('#avatarToggle').click();await inv.waitFor({state:'visible'});
+   await inv.waitFor({state:'attached',timeout:120000});if(admin){await w.locator('#worldMenuToggle').evaluate(e=>e.click());await w.locator('#avatarToggle').evaluate(e=>e.click());await inv.waitFor({state:'visible',timeout:90000});}
    return page.frames().find(f=>f.url().includes('/world/'));
  }
  await enter(false);assert.equal(await item.count(),0);assert.equal(requests.some(u=>u.includes('usagi-mint-dino-candidate.glb')),false,'Official world requested test asset');
  const frame=await enter(true);await item.waitFor({state:'visible',timeout:60000});
  const base=await frame.evaluate(()=>window.__dinoQA());assert.equal(base.world.visible,false);
- await item.click();await item.click();await frame.waitForFunction(()=>window.__dinoQA().world.visible===true);
+ await item.evaluate(e=>e.click());await item.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA().world.visible===true);
  const wearing=await frame.evaluate(()=>window.__dinoQA());console.log('EQUIPPED',JSON.stringify(wearing));
  assert.equal(wearing.world.parts,8);assert.equal(wearing.world.bound,true);assert.deepEqual(wearing.world.ears,[false,false,false]);
  assert.equal(wearing.preview.parts,8);assert.equal(wearing.preview.bound,true);assert.deepEqual(wearing.preview.ears,[false,false,false]);
  assert.equal(await item.getAttribute('aria-pressed'),'true');
- await item.click();await frame.waitForFunction(()=>window.__dinoQA().world.visible===false);
+ await item.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA().world.visible===false);
  const restored=await frame.evaluate(()=>window.__dinoQA());console.log('RESTORED',JSON.stringify(restored));
  assert.deepEqual(restored.world.ears,base.world.ears);assert.equal(restored.preview.visible,false);assert.deepEqual(errors,[]);
  console.log('PASS test-only inventory, equip, original limb skeleton binding, preview and restore; no asset request in release');

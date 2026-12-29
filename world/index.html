@@ -6859,7 +6859,7 @@ try{
   document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))setOpen(false);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&host.classList.contains('is-open')&&(!adminWorld||!e.defaultPrevented&&!blockingWorldDialog())){if(adminWorld)e.preventDefault();setOpen(false);toggle.focus({preventScroll:true});}});
   const priorBack=window.withWorldBackAction;
-  window.withWorldBackAction=()=>{if(photoMode?.back())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(adminWorld&&!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
+  window.withWorldBackAction=()=>{if(photoMode?.back())return true;const d=document.getElementById('playerSettings');if(d?.open){d.close();return true;}if(host.classList.contains('is-open')){setOpen(false);return true;}if(!blockingWorldDialog()&&menuIsOpen()){menu(false);return true;}return priorBack?.()||false;};
   try{
    const {mountPhotoMode}=await import('./photo-mode.mjs?v=photo-ui-held-480');
    const photoInventory=document.getElementById('avatarInventory');

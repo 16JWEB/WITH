@@ -34,7 +34,7 @@ try{
   await el.waitFor({state:'visible',timeout:90000});
   await el.evaluate(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(!e.contains(hit))throw new Error('Element is obscured: '+e.id+' '+e.textContent);e.click();});
  };
- const results=[];
+ const results=[]; const remaining=process.argv.includes('--remaining'),menusOnly=process.argv.includes('--menus');
  async function check(label,el){
   await el.waitFor({state:'visible',timeout:20000});
   const info=await el.evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,viewport:[innerWidth,innerHeight],scroll:e.scrollHeight,client:e.clientHeight};});
@@ -43,10 +43,11 @@ try{
  }
  async function open(id){if(await menu.getAttribute('aria-expanded')!=='true')await tap(menu);await tap(w.locator('#'+id));}
  async function close(el){await tap(el.locator('[data-close]'));await el.waitFor({state:'hidden',timeout:20000});}
- await tap(w.locator('#worldHelpToggle'));await check('help',w.locator('#worldHelpPanel'));await tap(w.locator('#worldHelpToggle'));
  const inv=w.locator('#avatarInventory');
+ if(!remaining){
+ await tap(w.locator('#worldHelpToggle'));await check('help',w.locator('#worldHelpPanel'));await tap(w.locator('#worldHelpToggle'));
  await open('avatarToggle');await check('inventory',inv);
- for(const label of ['아바타','모션','일반 아이템','하우징']){
+ for(const label of ['아바타','모션','하우징']){
    const btn=inv.getByRole('button',{name:label,exact:true});if(await btn.count()&&await btn.isVisible()){await tap(btn);await check('inventory:'+label,inv);}
    else {results.push({label:'inventory:'+label,unavailable:true});console.log('UI unavailable',label);}
  }
@@ -54,10 +55,14 @@ try{
  await open('worldMapToggle');const map=w.locator('#withWorldMap');await check('map',map);await close(map);
  await open('worldQuestToggle');await check('quest',map.locator('#wmQuestPanel'));await close(map);
  await open('worldSettingsToggle');const settings=w.locator('#playerSettings');await check('settings',settings);await close(settings);
+ }
+ if(!menusOnly){
+ await open('avatarToggle');const general=inv.getByRole('button',{name:/^일반 아이템/});await tap(general);assert.equal(await general.getAttribute('aria-pressed'),'true');await check('inventory:일반 아이템',inv);await close(inv);
  await open('skillToggle');const skill=w.locator('#skillPanel');await check('skill',skill);
- await w.locator('#skillPanel').evaluate(()=>window.withWorldBackAction());await skill.waitFor({state:'hidden',timeout:15000});
+ assert.equal(await w.locator('#skillPanel').evaluate(()=>window.withWorldBackAction()),true);await skill.waitFor({state:'hidden',timeout:90000});
  await open('worldPhotoToggle');const photo=w.locator('#worldPhotoMode');await check('photo',photo);await tap(photo.locator('[data-photo-action=inventory]'));await check('photo-inventory',inv);await close(inv);
  await tap(photo.locator('[data-photo-action=exit]'));await photo.waitFor({state:'hidden'});
+ }
  assert.deepEqual(errors,[]);
  console.log('UI SUMMARY',JSON.stringify(results));assert(results.every(x=>x.unavailable||x.fits),'At least one UI exceeds viewport');
 }finally{await browser.close();}

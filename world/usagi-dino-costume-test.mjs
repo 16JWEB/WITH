@@ -1,13 +1,13 @@
 // Load the externally prepared Python-authored costume asset. No mesh sculpting here.
 // Bind the authored sleeves and shoe covers to the existing Usagi skeletons.
-export const DINO_ITEM=Object.freeze({id:'usagi-mint-dino',slot:'costume',name:'민트 공룡 전신옷',shortName:'민트 공룡',icon:'🦕',description:'테섭 전용 · 달걀 껍데기 후드, 민트색 전신옷과 꼬리. 우사기 전용.'});
-const staticNames=['Mint_Tailored_OnePiece','Soft_Face_Opening_Binding','Cream_Scalloped_Egg_Hood','Mint_Dino_Tail'];
+export const DINO_ITEM=Object.freeze({id:'usagi-mint-dino',slot:'costume',name:'민트 공룡 전신옷',shortName:'민트 공룡',icon:'🦕',description:'테섭 전용 · 아기 공룡 후드, 등 돌기와 통통한 꼬리. 우사기 전용.'});
+const staticNames=['Mint_Tailored_OnePiece','Soft_Face_Opening_Binding','Mint_Dino_Dorsal_Crests','Mint_Dino_Tail'];
 const fits={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};
 const hiddenNames=['Ear L','Ear R','Tail'];
 const savedVisibility=new WeakMap(),runtimeBindings=new WeakMap();
 export async function loadDinoAsset(){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-mint-dino-candidate.glb?v=1',import.meta.url).href);
+ const gltf=await new GLTFLoader().loadAsync(new URL('./assets/usagi-mint-dino-candidate.glb?v=2',import.meta.url).href);
  const items=new Map();gltf.scene.traverse(n=>{if(n.isMesh)items.set(n.name,n);});
  for(const name of [...staticNames,...Object.keys(fits)])if(!items.get(name)?.geometry)throw Error('Missing authored costume part '+name);
  for(const name of Object.keys(fits)){const m=items.get(name);if(!m.geometry.getAttribute('skinIndex')||!m.geometry.getAttribute('skinWeight'))throw Error('Missing authored limb weights '+name);}

@@ -48,8 +48,9 @@ jobs:
       fail-fast: false
       matrix:
         orientation: [portrait, landscape, rotated]
+        scope: [menus, remaining]
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,5 +58,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock three@0.170.0 playwright
       - run: npx playwright install --with-deps chromium
-      - run: node tools/test-dance-shop-landscape-scroll.mjs
-      - run: node tools/test-dance-shop-landscape-scroll-browser.mjs --${{ matrix.orientation }}
+      - if: matrix.scope == 'menus'
+        run: node tools/test-dance-shop-landscape-scroll.mjs
+      - if: matrix.scope == 'menus'
+        run: node tools/test-dance-shop-landscape-scroll-browser.mjs --${{ matrix.orientation }}
+
+      - run: node tools/test-public-ui-orientation-browser.mjs --${{ matrix.orientation }} --${{ matrix.scope }}

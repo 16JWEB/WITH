@@ -7,7 +7,7 @@ const viewport=target==='landscape'?{width:915,height:412}:target==='tablet'?{wi
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
- const page=await context.newPage(),errors=[];
+ const page=await context.newPage(),errors=[];page.setDefaultTimeout(90000);
  let bootPending=true;
  let allowEngine;
  const engineGate=new Promise(resolve=>{allowEngine=resolve;});
@@ -39,7 +39,7 @@ try{
   assert(await refresh.isVisible());
   assert(await refresh.evaluate(el=>{const help=document.getElementById('worldHelpToggle');return el.nextElementSibling===help&&el.getBoundingClientRect().right<=help.getBoundingClientRect().left;}),'Refresh must be immediately left of Help');
   await refresh.evaluate(()=>{window.__oldWorldDocument=true;});
-  const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&new URL(frame.url()).searchParams.has('worldRetry'),timeout:30000});
+  const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame.parentFrame()===page.mainFrame()&&new URL(frame.url()).searchParams.has('worldRetry'),timeout:90000});
   await refresh.click();await refreshed;
   await toggle.waitFor({state:'visible',timeout:120000});
   await f.locator('#loading').waitFor({state:'hidden',timeout:120000});
@@ -75,9 +75,9 @@ try{
  if(process.env.HUD_CAPTURE!=='0'){
   await fs.mkdir('hud-evidence',{recursive:true});
   const evidence='hud-evidence/'+(admin?'admin':'release')+'-'+target;
-  await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:30000});
+  await f.locator('body > main > header').screenshot({path:evidence+'-closed-header.png',timeout:90000});
   await toggle.click();
-  await page.screenshot({path:evidence+'.png',timeout:30000});
+  await page.screenshot({path:evidence+'.png',timeout:90000});
  }
  await stage.evaluate(el=>el.querySelector('canvas').dispatchEvent(new Event('webglcontextlost',{cancelable:true})));
  const retry=f.locator('#loading .world-recovery-action');

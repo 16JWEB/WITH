@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=walking-rock-482-294':'./with-world-version.mjs?v=hud-audit-295');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=baby-dino-483':'./with-world-version.mjs?v=hud-audit-295');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -4163,7 +4163,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   // Admin-only Python-authored GLB. Release never loads or registers this item.
   let dinoCostume=null,dinoAsset=null;
   if(adminWorld&&hasAdminAccess()&&worldAccess()){
-   try{dinoCostume=await import('./usagi-dino-costume-test.mjs?v=1');dinoAsset=await dinoCostume.loadDinoAsset();if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(dinoCostume.DINO_ITEM);}
+   try{dinoCostume=await import('./usagi-dino-costume-test.mjs?v=2');dinoAsset=await dinoCostume.loadDinoAsset();if(!slots.some(s=>s[0]==='costume'))slots.unshift(['costume','전신']);items.push(dinoCostume.DINO_ITEM);}
    catch(error){dinoCostume=null;dinoAsset=null;console.warn('Dino costume test unavailable',error);}
   }
   // Elsa is a separate admin-only collection using the existing equipment and preset schema.

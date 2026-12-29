@@ -9,7 +9,7 @@ const rotated=process.argv.includes('--rotated'),portrait=process.argv.includes(
 const viewport={width:1100,height:750};
 const source=await fs.readFile('world/index.html','utf8'),marker='  function commit(message){';
 assert(source.includes(marker));
-const probe=`  window.__dinoQA=()=>{const get=model=>{const r=model?.getObjectByName('Usagi Mint Dino Outfit');return {exists:!!r,visible:!!r?.visible,parts:r?.children.length||0,bound:r?.children.filter(n=>n.isSkinnedMesh).every(n=>{const names={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};return n.skeleton===model.getObjectByName(names[n.name])?.skeleton;})??false,ears:['Ear L','Ear R','Tail'].map(n=>model?.getObjectByName(n)?.visible)};};return {world:get(rig),preview:get(previewRig)};};\n`;
+const probe=`  window.__dinoQA=()=>{const get=model=>{const r=model?.getObjectByName('Usagi Mint Dino Outfit');return {exists:!!r,visible:!!r?.visible,parts:r?.children.length||0,crest:!!r?.getObjectByName('Mint_Dino_Dorsal_Crests'),egg:!!r?.getObjectByName('Cream_Scalloped_Egg_Hood'),bound:r?.children.filter(n=>n.isSkinnedMesh).every(n=>{const names={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};return n.skeleton===model.getObjectByName(names[n.name])?.skeleton;})??false,ears:['Ear L','Ear R','Tail'].map(n=>model?.getObjectByName(n)?.visible)};};return {world:get(rig),preview:get(previewRig)};};\n`;
 const html=source.replace(marker,probe+marker);
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.m4a':'audio/mp4','.mp3':'audio/mpeg','.ogg':'audio/ogg'};
 const browser=await chromium.launch({...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:(process.env.CHROME_CHANNEL?{channel:process.env.CHROME_CHANNEL}:{})),headless:true,args:['--enable-unsafe-swiftshader','--mute-audio','--autoplay-policy=user-gesture-required','--no-sandbox']});
@@ -40,8 +40,8 @@ try{
  const base=await frame.evaluate(()=>window.__dinoQA());assert.equal(base.world.visible,false);
  await item.evaluate(e=>e.click());await item.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA().world.visible===true);
  const wearing=await frame.evaluate(()=>window.__dinoQA());console.log('EQUIPPED',JSON.stringify(wearing));
- assert.equal(wearing.world.parts,8);assert.equal(wearing.world.bound,true);assert.deepEqual(wearing.world.ears,[false,false,false]);
- assert.equal(wearing.preview.parts,8);assert.equal(wearing.preview.bound,true);assert.deepEqual(wearing.preview.ears,[false,false,false]);
+ assert.equal(wearing.world.parts,8);assert.equal(wearing.world.crest,true);assert.equal(wearing.world.egg,false);assert.equal(wearing.world.bound,true);assert.deepEqual(wearing.world.ears,[false,false,false]);
+ assert.equal(wearing.preview.parts,8);assert.equal(wearing.preview.crest,true);assert.equal(wearing.preview.egg,false);assert.equal(wearing.preview.bound,true);assert.deepEqual(wearing.preview.ears,[false,false,false]);
  assert.equal(await item.getAttribute('aria-pressed'),'true');
  await item.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA().world.visible===false);
  const restored=await frame.evaluate(()=>window.__dinoQA());console.log('RESTORED',JSON.stringify(restored));

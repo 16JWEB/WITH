@@ -9,7 +9,7 @@ const rotated=process.argv.includes('--rotated'),portrait=process.argv.includes(
 const viewport={width:1100,height:750};
 const source=await fs.readFile('world/index.html','utf8'),marker='  function commit(message){';
 assert(source.includes(marker));
-const probe=`  window.__dinoQA=()=>{const get=model=>{const r=model?.getObjectByName('Usagi Mint Dino Outfit');return {exists:!!r,visible:!!r?.visible,parts:r?.children.length||0,crest:!!r?.getObjectByName('Mint_Dino_Dorsal_Crests'),egg:!!r?.getObjectByName('Cream_Scalloped_Egg_Hood'),bound:r?.children.filter(n=>n.isSkinnedMesh).every(n=>{const names={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};return n.skeleton===model.getObjectByName(names[n.name])?.skeleton;})??false,ears:['Ear L','Ear R','Tail'].map(n=>model?.getObjectByName(n)?.visible)};};return {world:get(rig),preview:get(previewRig)};};\n`;
+const probe=`  window.__dinoQA=()=>{const get=model=>{const r=model===rig?cache.get(dinoItemId):(fashionMode?fashionPreviewItems:previewItems).get(dinoItemId);return {exists:!!r,visible:!!r?.visible,parts:r?.children.length||0,snout:!!r?.getObjectByName('Plush_Dino_Snout'),crest:!!r?.getObjectByName('Mint_Dino_Dorsal_Crests'),egg:!!r?.getObjectByName('Cream_Scalloped_Egg_Hood'),bound:r?.children.filter(n=>n.isSkinnedMesh).every(n=>{const names={'L_Sleeve':'L arm skin','R_Sleeve':'R arm skin','L_Foot_Cover':'L leg skin','R_Foot_Cover':'R leg skin'};return n.skeleton===model.getObjectByName(names[n.name])?.skeleton;})??false,ears:['Ear L','Ear R','Tail'].map(n=>model?.getObjectByName(n)?.visible)};};return {world:get(rig),preview:get(previewRig)};};window.__nearFashion=()=>{player.position.set(0,0,-2.5);return requestFashion();};\n`;
 const html=source.replace(marker,probe+marker);
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.m4a':'audio/mp4','.mp3':'audio/mpeg','.ogg':'audio/ogg'};
 const browser=await chromium.launch({...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:(process.env.CHROME_CHANNEL?{channel:process.env.CHROME_CHANNEL}:{})),headless:true,args:['--enable-unsafe-swiftshader','--mute-audio','--autoplay-policy=user-gesture-required','--no-sandbox']});
@@ -20,7 +20,7 @@ try{
   try{
    if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('three@0.170.0/'))return r.fulfill({contentType:'application/javascript',body:await fs.readFile(path.join(vendor,u.pathname.split('three@0.170.0/')[1]))});
    if(u.origin!==origin)return r.abort();
-   if(u.pathname==='/host')return r.fulfill({contentType:mime['.html'],body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style><iframe id="world"></iframe><script>const w=document.querySelector("#world");const admin=location.search.includes("admin");window.withWorldAccess=w2=>admin&&w2===w.contentWindow;window.withWorldDirection=()=>"landscape";w.src="/world/?map=meadow&ui=2"+(admin?"&admin=1":"");</script>'});
+   if(u.pathname==='/host')return r.fulfill({contentType:mime['.html'],body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style><iframe id="world"></iframe><script>const w=document.querySelector("#world");const admin=location.search.includes("admin");window.withWorldAccess=w2=>admin&&w2===w.contentWindow;window.withWorldDirection=()=>"landscape";w.src="/world/?map=meadow&ui=2"+(admin?"&admin=1":"&house=with-fashion");</script>'});
    if(u.pathname==='/world/')return r.fulfill({contentType:mime['.html'],body:html});
    const file=path.resolve(root,'.'+decodeURIComponent(u.pathname)+(u.pathname.endsWith('/')?'index.html':''));assert.ok(file.startsWith(root+path.sep));
    return r.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});
@@ -35,9 +35,30 @@ try{
    await inv.waitFor({state:'attached',timeout:120000});if(admin){await w.locator('#worldMenuToggle').evaluate(e=>e.click());await w.locator('#avatarToggle').evaluate(e=>e.click());await inv.waitFor({state:'visible',timeout:90000});}
    return page.frames().find(f=>f.url().includes('/world/'));
  }
- await enter(false);assert.equal(await item.count(),0);assert.equal(requests.some(u=>u.includes('usagi-mint-dino-candidate.glb')),false,'Official world requested test asset');
+ const official=await enter(false);assert.equal(await item.count(),0);assert.equal(requests.some(u=>u.includes('usagi-mint-dino-candidate.glb')),false,'Official world requested test asset');
+ const releaseItem=inv.locator('[data-item-id="usagi-dino-original"]');
+ assert.equal(await releaseItem.evaluate(e=>e.disabled&&e.style.display==='none'),true,'No paid item in inventory before buying');
+ assert.equal(await official.evaluate(()=>window.__nearFashion()),true);
+ const shop=w.locator('#fashionShop');await shop.waitFor({state:'visible'});
+ await shop.locator('[data-category="top"]').evaluate(e=>e.click());
+ const product=shop.locator('[data-fashion-product="usagi-dino-original"]');
+ await product.waitFor({state:'visible'});assert.match(await product.textContent(),/1,500 WC/);
+ await product.evaluate(e=>e.click());await official.waitForFunction(()=>window.__dinoQA().preview.visible);
+ const fitting=await official.evaluate(()=>window.__dinoQA());assert.equal(fitting.world.visible,false);assert.equal(fitting.preview.parts,13);assert.equal(fitting.preview.snout,true);assert.equal(fitting.preview.bound,true);assert.deepEqual(fitting.preview.ears,[false,false,false]);
+ const wallet=()=>official.evaluate(async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{return await w.readFashionOwnership();}finally{w.dispose();}});
+ await official.evaluate(async()=>{const m=await import('/world/with-coin.js');const w=m.createWorldWallet({canAccess:()=>true});try{const r=await w.earn({id:'dino-purchase-fixture',source:'event',amount:1800});if(!r.ok)throw Error(JSON.stringify(r));}finally{w.dispose();}});
+ const buy=shop.locator('.fashion-buy');await shop.locator('[data-balance]').filter({hasText:'1,800 WC'}).waitFor();
+ await buy.evaluate(e=>e.click());await w.locator('#fashionConfirm [data-yes]').evaluate(e=>e.click());
+ await shop.locator('.fashion-purchase-status').filter({hasText:'구매 완료'}).waitFor();
+ const purchased=await wallet();assert.equal(purchased.balance,300);assert.ok(purchased.ids.includes('usagi-dino-original'));assert.equal(await buy.isDisabled(),true);
+ await shop.locator('[data-close]').evaluate(e=>e.click());
+ await w.locator('#worldMenuToggle').evaluate(e=>e.click());await w.locator('#avatarToggle').evaluate(e=>e.click());await inv.waitFor({state:'visible'});
+ await releaseItem.waitFor({state:'visible'});const releaseBase=await official.evaluate(()=>window.__dinoQA());await releaseItem.evaluate(e=>e.click());await releaseItem.evaluate(e=>e.click());await official.waitForFunction(()=>window.__dinoQA().world.visible);
+ const live=await official.evaluate(()=>window.__dinoQA());console.log('PUBLIC EQUIPPED',JSON.stringify(live));assert.equal(live.world.parts,13);assert.equal(live.world.snout,true);assert.equal(live.world.bound,true);assert.deepEqual(live.world.ears,[false,false,false]);assert.equal(live.preview.bound,true);
+ await releaseItem.evaluate(e=>e.click());await official.waitForFunction(()=>!window.__dinoQA().world.visible);assert.deepEqual((await official.evaluate(()=>window.__dinoQA())).world.ears,releaseBase.world.ears);assert.deepEqual(errors,[]);
+ console.log('PASS public fitting, 1500 WC purchase, inventory, equip and restore');
  const frame=await enter(true);await item.waitFor({state:'visible',timeout:60000});
- const base=await frame.evaluate(()=>window.__dinoQA());assert.equal(base.world.visible,false);
+ assert.equal(await releaseItem.count(),0);const base=await frame.evaluate(()=>window.__dinoQA());assert.equal(base.world.visible,false);
  await item.evaluate(e=>e.click());await item.evaluate(e=>e.click());await frame.waitForFunction(()=>window.__dinoQA().world.visible===true);
  const wearing=await frame.evaluate(()=>window.__dinoQA());console.log('EQUIPPED',JSON.stringify(wearing));
  assert.equal(wearing.world.parts,8);assert.equal(wearing.world.crest,true);assert.equal(wearing.world.egg,false);assert.equal(wearing.world.bound,true);assert.deepEqual(wearing.world.ears,[false,false,false]);

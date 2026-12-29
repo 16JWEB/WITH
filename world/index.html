@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=photo-held-480-292':'./with-world-version.mjs?v=photo-held-480-292');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=photo-held-480-292':'./with-world-version.mjs?v=dance-shop-scroll-293');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -2627,6 +2627,33 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
   if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(fitWindow);observer.observe(dialog);if(!modal)observer.observe(stage);}
   return {fitWindow,endWindowDrag,placeWindow};
  }
+  // Handle touch in the rotated iframe's own coordinate space, without moving the
+  // preview or treating a swipe that starts on an item button as an equip click.
+  function bindLandscapeCatalogScroll(catalog,isActive){
+   const landscapeTouch=matchMedia('(orientation:landscape) and (any-pointer:coarse)');
+   let drag=null;
+   const enabled=()=>isActive()&&landscapeTouch.matches;
+   catalog.addEventListener('touchstart',e=>{
+    drag=null;if(!enabled()||e.touches.length!==1||catalog.scrollHeight<=catalog.clientHeight)return;
+    const t=e.changedTouches[0];drag={id:t.identifier,x:t.clientX,y:t.clientY,top:catalog.scrollTop,moved:false};
+   },{passive:true});
+   catalog.addEventListener('touchmove',e=>{
+    if(!drag||!enabled()||e.touches.length!==1){drag=null;return;}
+    const t=Array.from(e.touches).find(t=>t.identifier===drag.id);if(!t)return;
+    const dy=t.clientY-drag.y,dx=t.clientX-drag.x;
+    if(!drag.moved&&Math.abs(dy)<5)return;
+    if(!drag.moved&&Math.abs(dx)>Math.abs(dy)*1.5){drag=null;return;}
+    drag.moved=true;
+    if(e.cancelable)e.preventDefault();
+    e.stopPropagation();
+    catalog.scrollTop=drag.top-dy;
+   },{passive:false});
+   catalog.addEventListener('touchend',e=>{
+    if(drag?.moved){if(e.cancelable)e.preventDefault();e.stopPropagation();}
+    drag=null;
+   },{passive:false});
+   catalog.addEventListener('touchcancel',()=>{drag=null;},{passive:true});
+  }
  function mountMotion(){
   if(!worldAccess())return;
   const style=document.createElement('style');style.textContent=`
@@ -2723,12 +2750,18 @@ const benchAction=document.getElementById('benchAction'),houseAction=document.ge
     html body #motionAcademyDialog [data-head]{grid-column:1/-1}
     html body #motionAcademyDialog .with-motion-panel{justify-content:flex-start}
    }
+   /* Official dance shop: retain local-coordinate touch scrolling in a rotated mobile frame. */
+   @media (orientation:landscape) and (any-pointer:coarse){
+    html body #motionAcademyDialog.public-dance-scroll[data-motion-tab=dance] .with-motion-panel>[data-list],
+    html body #motionAcademyDialog.public-dance-scroll[data-motion-tab=dance] .with-motion-panel>[data-list] *{touch-action:none!important}
+   }
    /* Only exceptionally short viewports may scroll the whole modal; no nested list scrollbar. */
    @media(max-height:250px){html body #motionAcademyDialog[open]{overflow-y:auto;grid-template-rows:auto minmax(72px,1fr) auto}html body #motionAcademyDialog[open] [data-academy-preview]{min-height:72px}}
 
    `;document.head.append(style);
   motionDialog=document.createElement('dialog');motionDialog.id='motionAcademyDialog';motionDialog.setAttribute('aria-labelledby','motionAcademyTitle');motionDialog.innerHTML='<div data-head><h2 id="motionAcademyTitle">모션 아카데미</h2><button type="button" data-close aria-label="닫기">닫기</button></div><div data-academy-preview></div><section data-motion-panel></section>';document.body.append(motionDialog);
   buildMotionPanel(motionDialog.querySelector('[data-motion-panel]'));
+  if(!adminWorld){motionDialog.classList.add('public-dance-scroll');bindLandscapeCatalogScroll(motionDialog.querySelector('.with-motion-panel>[data-list]'),()=>motionDialog.open&&motionDialog.dataset.motionTab==='dance');}
   const academyWindow=attachMovableWorldWindow(motionDialog,motionDialog.querySelector('[data-head]'),{center:true,modal:true});academyWindowFit=academyWindow.fitWindow;
   motionDialog.querySelector('[data-close]').onclick=()=>{stopInlineDance?.();motionDialog.close();};
   motionDialog.addEventListener('keydown',e=>e.stopPropagation());motionDialog.addEventListener('keyup',e=>e.stopPropagation());
@@ -5765,34 +5798,7 @@ function makeScarf(){
    else syncWallet(null);
   }
 
-  // Handle touch in the rotated iframe's own coordinate space, without moving the
-  // preview or treating a swipe that starts on an item button as an equip click.
-  function bindLandscapeCatalogScroll(catalog,tab){
-   const landscapeTouch=matchMedia('(orientation:landscape) and (any-pointer:coarse)');
-   let drag=null;
-   const enabled=()=>dialog.open&&dialog.dataset.inventoryTab===tab&&landscapeTouch.matches;
-   catalog.addEventListener('touchstart',e=>{
-    drag=null;if(!enabled()||e.touches.length!==1||catalog.scrollHeight<=catalog.clientHeight)return;
-    const t=e.changedTouches[0];drag={id:t.identifier,x:t.clientX,y:t.clientY,top:catalog.scrollTop,moved:false};
-   },{passive:true});
-   catalog.addEventListener('touchmove',e=>{
-    if(!drag||!enabled()||e.touches.length!==1){drag=null;return;}
-    const t=Array.from(e.touches).find(t=>t.identifier===drag.id);if(!t)return;
-    const dy=t.clientY-drag.y,dx=t.clientX-drag.x;
-    if(!drag.moved&&Math.abs(dy)<5)return;
-    if(!drag.moved&&Math.abs(dx)>Math.abs(dy)*1.5){drag=null;return;}
-    drag.moved=true;
-    if(e.cancelable)e.preventDefault();
-    e.stopPropagation();
-    catalog.scrollTop=drag.top-dy;
-   },{passive:false});
-   catalog.addEventListener('touchend',e=>{
-    if(drag?.moved){if(e.cancelable)e.preventDefault();e.stopPropagation();}
-    drag=null;
-   },{passive:false});
-   catalog.addEventListener('touchcancel',()=>{drag=null;},{passive:true});
-  }
-  bindLandscapeCatalogScroll(dialog.querySelector('.avatar-scroll'),'avatar');
+  bindLandscapeCatalogScroll(dialog.querySelector('.avatar-scroll'),()=>dialog.open&&dialog.dataset.inventoryTab==='avatar');
   let refreshSpellbook=()=>{};
   let showSpellInventory=()=>{},showHousingInventory=()=>{};
   if(portalBook&&worldAccess()){
@@ -5800,7 +5806,7 @@ function makeScarf(){
    const avatarTab=document.createElement('button'),motionTabButton=document.createElement('button'),generalTab=document.createElement('button');for(const b of [avatarTab,motionTabButton,generalTab]){b.type='button';tabs.append(b);}avatarTab.textContent='아바타';motionTabButton.textContent='모션';generalTab.textContent='일반 아이템';
    const housingTab=document.createElement('button');housingTab.id='housingInventoryTab';housingTab.type='button';housingTab.textContent='하우징';housingTab.setAttribute('aria-controls','housingInventoryPanel');tabs.append(housingTab);tabs.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
    const housingPanel=document.createElement('section');housingPanel.id='housingInventoryPanel';housingPanel.className='avatar-spellbook';housingPanel.hidden=true;housingPanel.style.cssText='flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:8px';housingPanel.setAttribute('aria-labelledby',housingTab.id);
-   motionInventoryPanel=document.createElement('section');motionInventoryPanel.hidden=true;buildMotionPanel(motionInventoryPanel);bindLandscapeCatalogScroll(motionInventoryPanel.querySelector('[data-list]'),'motion');layout.querySelector('.avatar-scroll').append(motionInventoryPanel);const motionTabsHost=document.createElement('div');motionTabsHost.className='with-motion-panel inventory-motion-tabs';motionTabsHost.hidden=true;motionTabsHost.append(motionInventoryPanel.motionTabs);
+   motionInventoryPanel=document.createElement('section');motionInventoryPanel.hidden=true;buildMotionPanel(motionInventoryPanel);bindLandscapeCatalogScroll(motionInventoryPanel.querySelector('[data-list]'),()=>dialog.open&&dialog.dataset.inventoryTab==='motion');layout.querySelector('.avatar-scroll').append(motionInventoryPanel);const motionTabsHost=document.createElement('div');motionTabsHost.className='with-motion-panel inventory-motion-tabs';motionTabsHost.hidden=true;motionTabsHost.append(motionInventoryPanel.motionTabs);
    const spell=document.createElement('section');spell.id='avatarGeneralItems';spell.className='avatar-spellbook';spell.hidden=true;
    const heading=document.createElement('h3');heading.textContent='일반 아이템';
    const card=document.createElement('div');card.className='spellbook-card';card.hidden=true;

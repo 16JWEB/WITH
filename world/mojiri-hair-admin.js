@@ -58,7 +58,7 @@ export function createMojiriHair(T,sample,compact=false){
 }
 
 // Stage 2: separate face-slot marker. No modification to painted facial expressions.
-export const MOJIRI_MARKER=Object.freeze({id:'mojiri-marker',slot:'face',name:'모지리 마커 분장',shortName:'모지리 마커',icon:'⭕',description:'관리자 테스트 · 입과 떨어진 둥근 검은색 마커 분장. 원래 입모양과 표정 유지.'});
+export const MOJIRI_MARKER=Object.freeze({id:'mojiri-marker',slot:'face2',name:'모지리 마커 분장',shortName:'모지리 마커',icon:'⭕',description:'관리자 테스트 · 입과 떨어진 둥근 검은색 마커 분장. 원래 입모양과 표정 유지.'});
 export function mojiriMarkerSpec(refined=false){
  return {centerY:refined?1.195:1.18,rx:refined?.21:.218,ry:.18,width:.024,power:2.5};
 }

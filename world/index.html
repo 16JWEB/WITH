@@ -452,7 +452,7 @@ function destinationMap(id,current,inside=false){const map=findMap(id);return ma
 function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent!==window&&window.parent.withWorldAccess?.(window)===true;}catch(e){return false;}}
  const adminWorld=hasAdminAccess();
  if(adminWorld){document.documentElement.classList.add('admin-world-fit');document.body.classList.add('admin-world');}
- const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=dino-integrated-485':'./with-world-version.mjs?v=dino-integrated-298');
+ const {WORLD_VERSION}=await import(adminWorld?'./with-world-version.mjs?v=face2-486':'./with-world-version.mjs?v=face2-299');
  document.getElementById('worldVersionNumber').textContent=adminWorld?WORLD_VERSION.admin:WORLD_VERSION.release;
  if(!adminWorld&&mapParams.get('admin')!=='1'){const {enterPublicGame}=await import('./with-save-lock.mjs?v=1');if(!await enterPublicGame()){loading.textContent='백업 또는 복원이 진행 중입니다. WITH 홈으로 돌아가 복원 완료 후 다시 입장하세요.';return;}}
  const worldAccess=()=>adminWorld?hasAdminAccess():mapParams.get('admin')!=='1';
@@ -464,10 +464,10 @@ function hasAdminAccess(){try{return mapParams.get('admin')==='1'&&window.parent
  if(worldAccess())preloadEntryScripts([
    './winter-waygates.mjs?v=2-garden','./usagi-contact-shadow.mjs?v=dance-floor-follow1',
    './fashion-item-icons.mjs?v=1','./pikachu-costume.js?v=rest-coordinates-264','./elsa-costume-admin.js?v=28',
-   './mojiri-hair-admin.js?v=6','./mojiri-top-admin.js?v=3','./mojiri-bottom-admin.js?v=2','./mojiri-feet-admin.js?v=2',
+   './mojiri-hair-admin.js?v=face2-1','./mojiri-top-admin.js?v=3','./mojiri-bottom-admin.js?v=2','./mojiri-feet-admin.js?v=2',
    adminWorld?'./gamst-costume-admin.js?v=retarget-421':'./gamst-costume-admin.js?v=25',
    './moon-costume-admin.js?v=24','./royal-costume-admin.mjs?v=fan-ab-persist1',
-   './with-fashion-products.js?v=dino-release-296','./avatar-set-shortcuts.js?v=5',
+   './with-fashion-products.js?v=dino-release-296','./avatar-set-shortcuts.js?v=face2-1',
    './mojiri-dance-admin.js?v=25','./firestarter-audio-admin.js?v=first-use1','./arrest-world-dance-admin.mjs?v=entry-priority-446',
    './original-pmx-local-admin.mjs?v=pmx-native-materials-1','./world-map.mjs?v=18-santa3-location-shortcut',
    './daily-arcade-quest.mjs?v=2','./player-profile.mjs','./daily-arcade-history.mjs?v=4-daily10','./photo-mode.mjs?v=photo-ui-held-480',
@@ -1547,7 +1547,8 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
  const cloneCharacters=['same','usagi','leni','felix','apprentice'];
  const cloneCharacterAvailable=id=>id==='same'||id==='usagi'||adminCloneTools||((id==='leni'||id==='felix')&&santaQuest.learned&&reagentReady&&reagentStates[id]==='learned');
  const formationCharacterId=(member,main)=>cloneCharacterAvailable(member?.character)&&member.character!=='same'?member.character:main;
- const cloneAvatarSlots=['head','face','neck','top','bottom','back','feet','hands','accessory','effect','costume'];
+ const {migrateFaceSlots,hasLegacyFaceSlots}=await import('./avatar-face-slots.mjs?v=1');
+ const cloneAvatarSlots=['head','face','face2','neck','top','bottom','back','feet','hands','accessory','effect','costume'];
  function normalizeCloneSettings(raw){
   const count=Number.isInteger(raw?.count)&&raw.count>=1&&raw.count<=4?raw.count:1;
   const formation=Number.isInteger(raw?.formation)&&raw.formation>=1&&raw.formation<=10?raw.formation:1;
@@ -1562,14 +1563,14 @@ const skillToggle=document.getElementById('skillToggle'),skillPanel=document.get
   const members=Array.from({length:4},(_,j)=>{
    const active=oldLayouts[formation-1]?.members?.[j];
    const m=Array.isArray(raw?.members)?raw.members[j]:isConfigured(active)?active:oldLayouts.map(l=>l?.members?.[j]).find(isConfigured)??active;
-   const avatar={};for(const k of cloneAvatarSlots){const v=m?.avatar?.[k];if(typeof v==='string'&&v!=='usagi-mint-dino'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
+   const avatar={},legacy=migrateFaceSlots(m?.avatar);for(const k of cloneAvatarSlots){const v=legacy?.[k];if(typeof v==='string'&&v!=='usagi-mint-dino'&&/^[a-z0-9_-]{1,100}$/i.test(v))avatar[k]=v;}
    return {character:cloneCharacters.includes(m?.character)?m.character:'same',avatarMode:m?.avatarMode==='custom'?'custom':'same',avatar};
   });
   const variants={3:raw?.variants?.[3]===1?1:0,4:raw?.variants?.[4]===1?1:0,5:raw?.variants?.[5]===1?1:0};
   return {count,formation:cloneLayoutId(cloneGroup(formation),count),layouts,variants,members,active:raw?.active===true};
  }
  let cloneSettings=normalizeCloneSettings(null),cloneAvatarCatalog=()=>[],cloneAvatarSets=()=>[],cloneEquipAvatarSet=()=>null,cloneAvatarIcon=(node,item)=>{node.textContent=item?.icon||'—';},cloneAvatarRuntime=null;
- if(clonePreviewEnabled)try{const saved=localStorage.getItem(cloneSettingsKey)||'null';cloneSettings=normalizeCloneSettings(JSON.parse(saved));if(saved.includes('"usagi-mint-dino"')&&worldAccess())localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));}catch{}
+ if(clonePreviewEnabled)try{const saved=localStorage.getItem(cloneSettingsKey)||'null';cloneSettings=normalizeCloneSettings(JSON.parse(saved));if((saved.includes('"usagi-mint-dino"')||hasLegacyFaceSlots(saved))&&worldAccess())localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));}catch{}
  function saveCloneSettings(){if(!clonePreviewEnabled||!worldAccess())return false;try{localStorage.setItem(cloneSettingsKey,JSON.stringify(cloneSettings));return true;}catch{return false;}}
  let cloneResumeReady=false,cloneResumeCharacterReady=true,cloneResumePending=clonePreviewEnabled&&cloneSettings.active;
  function cloneActivationAllowed(){return !rockActive&&!seat&&!photoMode?.active&&!arcadeUI?.isOpen&&canUseDoor();}
@@ -4146,7 +4147,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
  async function createAvatarInventory(){
   const {setFashionIcon}=await import('./fashion-item-icons.mjs?v=1');
   const AVATAR_INVENTORY_CAPACITY=70;
-  const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
+  const slots=[['head','머리'],['face','얼굴1'],['face2','얼굴2'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'최종 밀착 이중감기 양모 니트, 눈꽃 자수와 도톰하고 자연스럽게 움직이는 두 끝단.'}
@@ -4177,7 +4178,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   }
   let mojiriCostume=null;
   if(worldAccess()){
-   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=6');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
+   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=face2-1');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
    catch(error){console.warn('Mojiri hair test unavailable',error);}
   }
   let mojiriTop=null;
@@ -4207,7 +4208,7 @@ updateAdminAvatar?.(dt,actualSpeed);if(rockActive){rig.visible=false;mysteryForm
   const ownedListeners=new Set();
   if(worldAccess())try{const products=await import('./with-fashion-products.js?v=dino-release-296');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-|gamst-)/.test(id)));
-  const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet,toggleOwnedSet}=await import('./avatar-set-shortcuts.js?v=5');
+  const {AVATAR_SETS:allAvatarSets,ownedSetParts,equipOwnedSet,toggleOwnedSet}=await import('./avatar-set-shortcuts.js?v=face2-1');
   // Keep all owned pieces of a set adjacent regardless of purchase order or missing pieces.
   const setOrder=new Map();allAvatarSets.forEach((set,g)=>set.parts.forEach((id,p)=>{if(!setOrder.has(id))setOrder.set(id,[g,p]);}));
   const orderedAvatarItems=()=>items.map((item,index)=>({item,index,rank:setOrder.get(item.id)})).sort((a,b)=>(a.rank?.[0]??allAvatarSets.length)-(b.rank?.[0]??allAvatarSets.length)||(a.rank?.[1]??a.index)-(b.rank?.[1]??b.index)||a.index-b.index).map(x=>x.item);
@@ -5117,6 +5118,7 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const isOtherFan=(item,obj,state)=>item.id===ROYAL_FAN_ITEM&&obj.userData.royalFanStyle!==styleOf(state);
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
   function normalize(value){
+   value=migrateFaceSlots(value);
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
    for(const item of items)if(value[item.slot]===item.id)result[item.slot]=item.id;
    const fan=migrateRoyalFanState(value);if(Object.hasOwn(fan,'royalFanStyle'))result.royalFanStyle=fan.royalFanStyle;
@@ -5127,11 +5129,11 @@ function straightenOverlapHems(T,mesh,compact,motion){
   const presetKey=adminWorld?'WITH.admin.world.avatar.presets.v1':'WITH.world.avatar.presets.v1',presetCount=5;
   function normalizePresets(value){return Array.from({length:presetCount},(_,i)=>Array.isArray(value)&&value[i]&&typeof value[i]==='object'&&!Array.isArray(value[i])?normalize(value[i]):null);}
   let presets=normalizePresets(null),presetWarning=false;
-  try{const saved=localStorage.getItem(presetKey)||'null';presets=normalizePresets(JSON.parse(saved));if(saved.includes('"usagi-mint-dino"'))localStorage.setItem(presetKey,JSON.stringify(presets));}catch{presetWarning=true;}
+  try{const saved=localStorage.getItem(presetKey)||'null';presets=normalizePresets(JSON.parse(saved));if(saved.includes('"usagi-mint-dino"')||hasLegacyFaceSlots(saved))localStorage.setItem(presetKey,JSON.stringify(presets));}catch{presetWarning=true;}
   function savePresets(){try{localStorage.setItem(presetKey,JSON.stringify(presets));presetWarning=false;}catch{presetWarning=true;}}
   let equipped={},storageWarning=false;
   try{
-   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'),migrated=migrateRoyalFanState(saved);
+   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}'),migrated=migrateFaceSlots(migrateRoyalFanState(saved));
    equipped=normalize(migrated);
    if(migrated.costume==='usagi-mint-dino'){const cleaned={...migrated};delete cleaned.costume;localStorage.setItem(storageKey,JSON.stringify(cleaned));}else if(migrated!==saved)localStorage.setItem(storageKey,JSON.stringify(migrated));
   }catch{storageWarning=true;}
@@ -6444,7 +6446,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=dino-integrated-298');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=face2-299');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,allowMoon:worldAccess()&&!!moonCostume,allowRoyal:worldAccess()&&!!royalCostume,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clearUiInputs();menu(false);fashionMode=true;fashionEquipped=state;startPreview();},onFit(state){
     const old=fashionEquipped.royalFanPreviewPose,next=state.royalFanPreviewPose;fashionEquipped=state;
     if(next&&old!==next){previewYaw=next==='closed'?-.32:.10;previewPitch=next==='closed'?.56:.15;previewZoom=1.24;previewPanX=previewPanY=0;}

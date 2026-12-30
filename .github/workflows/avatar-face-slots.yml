@@ -1,0 +1,27 @@
+name: Avatar independent face slots
+on:
+  pull_request:
+    paths:
+      - 'world/avatar-face-slots.mjs'
+      - 'world/index.html'
+      - 'world/mojiri-hair-admin.js'
+      - 'world/avatar-set-shortcuts.js'
+      - 'world/with-fashion-shop-admin.js'
+      - 'tools/test-avatar-face-slots*.mjs'
+      - '.github/workflows/avatar-face-slots.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  equip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/test-avatar-face-slots.mjs
+      - run: npm install --no-save --no-package-lock three@0.170.0 playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/test-avatar-face-slots-browser.mjs

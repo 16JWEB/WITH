@@ -2391,7 +2391,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
 
  // Released cosmetic inventory; administrator mode retains a separate save namespace. Attach to the existing rig, never to collision or export data.
  async function createAvatarInventory(){
-  const slots=[['head','머리'],['face','얼굴'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
+  const slots=[['head','머리'],['face','얼굴1'],['face2','얼굴2'],['neck','목'],['top','상의'],['bottom','하의'],['back','등'],['feet','신발'],['hands','손'],['accessory','장신구'],['effect','이펙트']];
   const items=[
    {id:'santa-hat',slot:'head',name:'산타 모자',icon:'🎅',description:'우사기의 귀 곡면에 맞춘 산타 모자와 움직이는 방울.'},
    {id:'winter-scarf',slot:'neck',name:'크리스마스 목도리',icon:'🧣',description:'최종 밀착 이중감기 양모 니트, 눈꽃 자수와 도톰하고 자연스럽게 움직이는 두 끝단.'}
@@ -2411,7 +2411,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   }
   let mojiriCostume=null;
   if(worldAccess()){
-   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=6');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
+   try{mojiriCostume=await import('./mojiri-hair-admin.js?v=face2-1');items.push(mojiriCostume.MOJIRI_HAIR,mojiriCostume.MOJIRI_MARKER);}
    catch(error){console.warn('Mojiri hair test unavailable',error);}
   }
   let mojiriTop=null;
@@ -2434,7 +2434,7 @@ updateAdminAvatar?.(dt,actualSpeed);followCamera(dt,firstFrame);renderer.render(
   const ownedListeners=new Set();
   if(worldAccess())try{const products=await import('./with-fashion-products.js?v=3');paidFashion=products.paidFashion;items.push(...products.PAID_FASHION_ITEMS);paidItems=items.filter(i=>paidFashion(i.id));}catch(error){console.warn('Fashion products unavailable',error);}
   const isOwned=id=>CHRISTMAS_GIFT_PARTS.includes(id)?christmasGiftStore.owned:(!paidFashion(id)||ownedPaid.has(id)||(adminWorld&&/^(elsa-|mojiri-|pikachu-)/.test(id)));
-  const {AVATAR_SETS,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=1');
+  const {AVATAR_SETS,ownedSetParts,equipOwnedSet}=await import('./avatar-set-shortcuts.js?v=face2-1');
   const isHat=item=>item.id==='santa-hat'||item.id==='fashion-lavender-hat'||item.id==='fashion-ivory-hat';
   async function readOwnership(){
    if(!worldAccess()||!withCoinWallet?.readFashionOwnership)return false;
@@ -3330,7 +3330,9 @@ function straightenOverlapHems(T,mesh,compact,motion){
 
    buildScarfOverlapNine=(T,surface,compact)=>{const g=scarfMotionEight.build(T,surface,compact,true);straightenOverlapHems(T,g.children[0],compact,scarfMotionEight);g.name='Avatar · overlapping wool scarf';g.children[0].name='Stage 9 — overlapping wrap and straightened hems';return g;};
   const storageKey=adminWorld?'WITH.admin.world.avatar.v1':'WITH.world.avatar.v1';
+  const {migrateFaceSlots}=await import('./avatar-face-slots.mjs?v=1');
   function normalize(value){
+   value=migrateFaceSlots(value);
    const result={};if(!value||typeof value!=='object'||Array.isArray(value))return result;
    for(const item of items)if(value[item.slot]===item.id)result[item.slot]=item.id;
    if(adminWorld&&typeof value.neck==='string'&&["winter-scarf-stage1","winter-scarf-stage2","winter-scarf-stage3","winter-scarf-stage4","winter-scarf-stage4-volume","winter-scarf-stage-double","winter-scarf-stage-reference","winter-scarf-stage-puffy","winter-scarf-stage-knit","winter-scarf-stage-soft-knit","winter-scarf-stage-balanced-knit","winter-scarf-stage-design-six","winter-scarf-stage-wool-seven","winter-scarf-stage-motion-eight","winter-scarf-stage-overlap-nine"].includes(value.neck))result.neck='winter-scarf';
@@ -4020,7 +4022,7 @@ function makeScarf(){
   const ownership={has:id=>isOwned(id),hasPurchased:id=>ownedPaid.has(id),get ready(){return ownershipReady;},async refresh(){await readOwnership();if(!worldAccess())return;apply();syncPreview();refresh();for(const fn of ownedListeners)try{fn();}catch{}},subscribe(fn){ownedListeners.add(fn);return ()=>ownedListeners.delete(fn);}};
   if(worldAccess()&&paidItems.length&&withCoinWallet){let seen=-1;withCoinWallet.subscribe(s=>{if(s.available&&s.revision!==seen){seen=s.revision;void ownership.refresh().catch(error=>console.warn('Fashion ownership refresh',error));}});}
   if(isFashion&&worldAccess())try{
-   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=18');fashionFittingVisible=fittingVisible;
+   const {createFashionShop,fittingVisible}=await import('./with-fashion-shop-admin.js?v=face2-299');fashionFittingVisible=fittingVisible;
    fashionShop=createFashionShop({items,slots,ownership,wallet:withCoinWallet,canAccess:()=>isFashion&&worldAccess(),canOpen:()=>!dialog.open&&nearFashion(),previewSection:dialog.querySelector('.avatar-preview-section'),getEquipped:()=>({...equipped}),onOpen(state){clear();menu(false);fashionMode=true;fashionEquipped=state;startPreview();previewStatus.textContent='';},onFit(state){fashionEquipped=state;syncPreview();},onClose(){stopPreview();fashionMode=false;fashionEquipped={};syncPreview();canvas.focus({preventScroll:true});}});
    fashionOpen=()=>fashionShop.open();
   }catch(error){console.warn('Fashion shop preview unavailable',error);}
